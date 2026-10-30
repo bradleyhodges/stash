@@ -166,7 +166,7 @@ async function context(db: Database, userId: string) {
             })),
     };
 }
-interface FeedRow {
+type FeedRow = {
     id: string;
     user_redbark_id: string;
     account_id: string;
@@ -178,7 +178,7 @@ interface FeedRow {
     currency: string | null;
     status: string | null;
     category_id: string | null;
-}
+};
 
 interface CategoryAppearance {
     name: string | null;

@@ -859,7 +859,7 @@ function buildPieSeries(ctx: OptionBuildContext): PieSeriesOption[] {
         );
     };
 
-    const label = {
+    const label: PieSeriesOption["label"] = {
         show: showLabel,
         // Inner value labels sit on the colored sector (background-colored text);
         // outer name labels sit past the rim in muted-foreground with a leader.

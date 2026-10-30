@@ -46,21 +46,22 @@ export interface BudgetEditorItem extends BudgetAssignment {
     budget?: Budget;
 }
 
-export interface BudgetSaveFailure {
+export type BudgetSaveFailure = {
     kind: "item" | "rule" | "delete";
     sourceKey: string;
     ruleId?: string;
     error: string;
-}
+};
 
-export interface BudgetItemsSaveResult {
+/** Closed JSON payload persisted verbatim for idempotent budget command replay. */
+export type BudgetItemsSaveResult = {
     success: true;
     revision: string;
     savedSourceKeys: string[];
     savedRuleIds: string[];
     deletedBudgetIds: string[];
     failures: BudgetSaveFailure[];
-}
+};
 
 export type BudgetPlanResult =
     | { success: true; id: string }

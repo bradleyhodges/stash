@@ -2131,7 +2131,8 @@ function usePdfSecurityActions({
     };
     const handleApply = () => {
         if (!documentManager || !canApply) return;
-        let flags = PdfPermissionFlag.AllowAll;
+        // The engine accepts a numeric bitmask, including zero when no rights are granted.
+        let flags: number = PdfPermissionFlag.AllowAll;
         if (restrictPermissions) {
             flags = 0;
             for (const flag of allowedFlags) flags |= flag;

@@ -7,18 +7,19 @@ export interface TickingLabel {
     ttl: number | null;
 }
 
-const isUnchanged = (current: TickingLabel, next: TickingLabel) => {
-    const keys = Object.keys(current);
+/** Compare visible own fields without treating the scheduling TTL as rendered content. */
+const isUnchanged = (current: TickingLabel, next: TickingLabel): boolean => {
+    const entries: [string, unknown][] = Object.entries(current);
+    const nextEntries = new Map<string, unknown>(Object.entries(next));
 
-    if (keys.length !== Object.keys(next).length) {
+    if (entries.length !== nextEntries.size) {
         return false;
     }
 
-    return keys.every(
-        (key) =>
+    return entries.every(
+        ([key, value]) =>
             key === "ttl" ||
-            (current as Record<string, unknown>)[key] ===
-                (next as Record<string, unknown>)[key],
+            (nextEntries.has(key) && value === nextEntries.get(key)),
     );
 };
 

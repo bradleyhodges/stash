@@ -33,6 +33,32 @@ import { mapStyles as defaultStyles } from "./map-styles";
 
 export { mapStyles } from "./map-styles";
 
+/** Forward asynchronous worker failures through the map's existing error channel. */
+const reportSourceError = (map: MapLibreGL.Map, error: unknown): void => {
+    map.fire(
+        new MapLibreGL.ErrorEvent(
+            error instanceof Error
+                ? error
+                : new Error("Map data could not be updated"),
+        ),
+    );
+};
+
+/** Update only GeoJSON sources and settle the v6 worker promise even during style removal. */
+const updateGeoJSONData = (
+    map: MapLibreGL.Map,
+    sourceId: string,
+    data: GeoJSON.GeoJSON | string,
+): void => {
+    const source = map.getSource(sourceId);
+    if (!(source instanceof MapLibreGL.GeoJSONSource)) return;
+
+    void source.setData(data).catch((error: unknown) => {
+        // Removal supersedes the update; surviving sources must expose their worker failure.
+        if (map.getSource(sourceId) === source) reportSourceError(map, error);
+    });
+};
+
 // A tile-less, dependency-free style with a transparent background. Use it for
 // data visualizations (choropleths, world arcs, dot maps) where you draw your
 // own layers and don't need a street basemap. The easiest way to opt in is the
@@ -1229,14 +1255,11 @@ function MapRoute({
     useEffect(() => {
         if (!isLoaded || !map || coordinates.length < 2) return;
 
-        const source = map.getSource(sourceId)!;
-        if (source) {
-            source.setData({
-                type: "Feature",
-                properties: {},
-                geometry: { type: "LineString", coordinates },
-            });
-        }
+        updateGeoJSONData(map, sourceId, {
+            type: "Feature",
+            properties: {},
+            geometry: { type: "LineString", coordinates },
+        });
     }, [isLoaded, map, coordinates, sourceId]);
 
     useEffect(() => {
@@ -1439,10 +1462,7 @@ function MapGeoJSON<
     // Sync data when it changes.
     useEffect(() => {
         if (!isLoaded || !map) return;
-        const source = map.getSource(sourceId) as
-            | MapLibreGL.GeoJSONSource
-            | undefined;
-        source?.setData(data);
+        updateGeoJSONData(map, sourceId, data);
     }, [isLoaded, map, data, sourceId]);
 
     // Sync layers and paint when visibility or styling changes.
@@ -1829,10 +1849,7 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     // Sync features when data / curvature / samples change.
     useEffect(() => {
         if (!isLoaded || !map) return;
-        const source = map.getSource(sourceId) as
-            | MapLibreGL.GeoJSONSource
-            | undefined;
-        source?.setData(geoJSON);
+        updateGeoJSONData(map, sourceId, geoJSON);
     }, [isLoaded, map, geoJSON, sourceId]);
 
     // Sync paint/layout when they change.
@@ -2097,10 +2114,7 @@ function MapClusterLayer<
     useEffect(() => {
         if (!isLoaded || !map || typeof data === "string") return;
 
-        const source = map.getSource(sourceId)!;
-        if (source) {
-            source.setData(data);
-        }
+        updateGeoJSONData(map, sourceId, data);
     }, [isLoaded, map, data, sourceId]);
 
     // Update layer styles when props change
@@ -2206,12 +2220,19 @@ function MapClusterLayer<
 
             if (!onClusterSelected(clusterId, coordinates, pointCount)) {
                 // Default behavior: zoom to cluster expansion zoom
-                const source = map.getSource(sourceId)!;
-                const zoom = await source.getClusterExpansionZoom(clusterId);
-                map.easeTo({
-                    center: coordinates,
-                    zoom,
-                });
+                const source = map.getSource(sourceId);
+                if (!(source instanceof MapLibreGL.GeoJSONSource)) return;
+
+                try {
+                    const zoom =
+                        await source.getClusterExpansionZoom(clusterId);
+                    if (map.getSource(sourceId) !== source) return;
+
+                    map.easeTo({ center: coordinates, zoom });
+                } catch (error) {
+                    if (map.getSource(sourceId) === source)
+                        reportSourceError(map, error);
+                }
             }
         };
 

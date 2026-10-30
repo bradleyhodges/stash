@@ -26,11 +26,12 @@ export const INITIAL_SPLITS: DocumentSplit[] = [
     },
 ];
 
-export function createInitialSplits(pageCount: number) {
+/** Divide source pages into three ordered groups while retaining typed page identities. */
+export const createInitialSplits = (pageCount: number): DocumentSplit[] => {
     if (pageCount <= 0) return INITIAL_SPLITS;
     const pages = Array.from(
         { length: pageCount },
-        (_, index) => `page-${index + 1}`,
+        (_, index): PageId => `page-${index + 1}`,
     );
     const chunkSize = Math.max(1, Math.ceil(pageCount / 3));
 
@@ -52,7 +53,7 @@ export function createInitialSplits(pageCount: number) {
             };
         },
     );
-}
+};
 
 export function getPageNumber(pageId: PageId) {
     return Number(pageId.replace("page-", ""));
