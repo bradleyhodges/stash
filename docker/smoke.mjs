@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -11,6 +11,16 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
+const passwordHash = async (password) => {
+    const salt = randomBytes(16).toString("hex");
+    const value = await promisify(scrypt)(password, salt, 64);
+    return `${salt}:${value.toString("hex")}`;
+};
+const responseCookies = (response) =>
+    response.headers
+        .getSetCookie()
+        .map((value) => value.split(";")[0])
+        .join("; ");
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(
     new URL("../apps/server/package.json", import.meta.url),
@@ -158,8 +168,19 @@ const smoke = async (image) => {
         );
 
         // Seed only this disposable database; provider credentials are never used for the smoke test.
+        const password = `Smoke-${randomBytes(16).toString("hex")}!`;
+        secrets.push(password);
+        const hash = await passwordHash(password);
         await sql(
-            `insert into stash."user"(id,email,username) values('smoke-admin','smoke@example.invalid','smoke-admin'); insert into stash.user_role("user",role) values('smoke-admin','admin')`,
+            `insert into stash."user"(id,email,username,password) values('smoke-admin','smoke@example.invalid','smoke-admin','${hash}'); insert into stash.user_role("user",role) values('smoke-admin','admin'); insert into stash.holding("user",name,symbol,type,units,current_price,currency,price_date) values('smoke-admin','Restore holding','TEST','share',123456.12345678,0.12345678,'AUD','2026-10-30')`,
+        );
+        await compose(
+            "exec",
+            "-T",
+            "stash",
+            "node",
+            "-e",
+            "require('node:fs').writeFileSync('/data/storage/smoke-binary',Buffer.from([0,1,255,99]))",
         );
         const token = await encode({
             secret: secrets[1],
@@ -252,6 +273,157 @@ const smoke = async (image) => {
         assert.equal(after.backups[0].id, backups[0].id);
         console.log(
             "Container restart preserved the database, migration checksums, credentials and local archive",
+        );
+
+        // Replace only this generated fixture stack. The destination deliberately retains AUTH_SECRET
+        // to prove restoration invalidates an old signed cookie independently from secret rotation.
+        await compose(
+            "down",
+            "--volumes",
+            "--remove-orphans",
+            "--timeout",
+            "30",
+        );
+        const destinationKey = randomBytes(32).toString("hex");
+        secrets.push(destinationKey);
+        environment.STASH_ENCRYPTION_KEY = destinationKey;
+        await compose("up", "--detach", "--wait", "--wait-timeout", "120");
+        const freshResponse = await get("/_core/setup/status");
+        const fresh = await freshResponse.json();
+        assert.equal(fresh.configured, false);
+        assert.equal(fresh.recoveryAvailable, true);
+        const setupCookies = responseCookies(freshResponse);
+        const restoreHeaders = {
+            cookie: setupCookies,
+            origin,
+            "content-type": "application/json",
+            "x-stash-setup-token": fresh.csrfToken,
+        };
+        const begin = await get("/_core/setup/recovery/begin", {
+            method: "POST",
+            headers: restoreHeaders,
+            body: JSON.stringify({
+                source: "upload",
+                archiveSize: bytes.length,
+                encryptionKey: recovery.key,
+            }),
+        });
+        assert.equal(begin.status, 202);
+        const operation = await begin.json();
+        assert.equal(operation.phase, "awaiting_upload");
+        const uploaded = await get("/_core/setup/recovery/upload", {
+            method: "PUT",
+            headers: {
+                cookie: setupCookies,
+                origin,
+                "content-type": "application/octet-stream",
+            },
+            body: bytes,
+        });
+        assert.equal(uploaded.status, 202);
+        let restored;
+        for (let attempt = 0; attempt < 180; attempt++) {
+            const response = await get("/_core/setup/recovery/status", {
+                headers: { cookie: setupCookies, origin },
+            });
+            assert.equal(response.status, 200);
+            restored = (await response.json()).operation;
+            assert.equal(restored?.id, operation.id);
+            if (["completed", "failed", "cancelled"].includes(restored.phase))
+                break;
+            await delay(500);
+        }
+        assert.equal(
+            restored?.phase,
+            "completed",
+            `Restore failed (${restored?.errorCode ?? "deadline"})`,
+        );
+        assert.equal(
+            await sql("select units::text from stash.holding"),
+            "123456.12345678",
+        );
+        assert.equal(
+            await sql("select is_setup_complete from stash.instance_config"),
+            "t",
+        );
+        assert.equal(
+            await compose(
+                "exec",
+                "-T",
+                "stash",
+                "node",
+                "-e",
+                "process.stdout.write(require('node:fs').readFileSync('/data/storage/smoke-binary').toString('hex'))",
+            ),
+            "0001ff63",
+        );
+        assert.equal(
+            (await get("/_core/admin/jobs", { headers })).status,
+            401,
+            "Restoration accepted a cookie signed before the restore",
+        );
+        assert.deepEqual(
+            await (await get("/api/auth/session", { headers })).json(),
+            {},
+            "Next authentication accepted a cookie signed before the restore",
+        );
+        assert.equal(
+            (await (await get("/_core/setup/status")).json()).configured,
+            true,
+        );
+        assert.equal((await get("/auth")).status, 200);
+
+        const authCsrfResponse = await get("/api/auth/csrf");
+        const authCsrf = await authCsrfResponse.json();
+        const signedIn = await get("/api/auth/callback/credentials", {
+            method: "POST",
+            headers: {
+                cookie: responseCookies(authCsrfResponse),
+                origin,
+                "content-type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({
+                csrfToken: authCsrf.csrfToken,
+                username: "smoke-admin",
+                password,
+                callbackUrl: `${origin}/dashboard`,
+                json: "true",
+            }),
+        });
+        assert.ok([200, 302].includes(signedIn.status));
+        const restoredCookie = responseCookies(signedIn);
+        assert.ok(
+            restoredCookie.includes("next-auth.session-token="),
+            "Fresh sign-in did not return a session",
+        );
+        assert.equal(
+            (
+                await get("/_core/admin/jobs", {
+                    headers: { cookie: restoredCookie, origin },
+                })
+            ).status,
+            200,
+            "Fresh restored login was refused by core",
+        );
+        const session = await (
+            await get("/api/auth/session", {
+                headers: { cookie: restoredCookie },
+            })
+        ).json();
+        assert.equal(session.user.id, "smoke-admin");
+        await compose("restart", "stash");
+        await compose("up", "--detach", "--wait", "--wait-timeout", "120");
+        assert.equal(
+            (
+                await get("/_core/admin/jobs", {
+                    headers: { cookie: restoredCookie, origin },
+                })
+            ).status,
+            200,
+        );
+        assert.equal((await get("/_core/admin/jobs", { headers })).status, 401);
+        console.log(
+            "Streamed encrypted restore, data/files, original-password login, old-cookie invalidation and restart passed",
         );
     } finally {
         // The generated project is the only cleanup target; existing stacks and volumes are never addressed.
