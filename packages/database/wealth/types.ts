@@ -338,7 +338,7 @@ export interface WealthState {
     liabilityPayments: LiabilityPayment[];
     valuations: Valuation[];
     planning: PlanningSettings;
-    reportingCurrency: "AUD";
+    reportingCurrency: string;
     summary: WealthSummary;
     /** Each collection is paged independently by GET ?page=1&limit=100. */
     pagination: Record<

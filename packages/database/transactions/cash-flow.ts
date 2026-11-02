@@ -24,7 +24,7 @@ export type CashFlowFilters = z.infer<typeof cashFlowFilters>;
 export interface FlowEntry {
     links?: { account: RecordLink | null; source: RecordLink | null };
     date: string;
-    /** AUD cents, keeping accumulation exact. */
+    /** Cents in the selected reporting currency, keeping accumulation exact. */
     cents: number;
     category: string;
     source: "employment" | "rental" | "other";
@@ -45,7 +45,7 @@ export interface FlowPoint {
 export interface CashFlow {
     from: string;
     to: string;
-    currency: "AUD";
+    currency: string;
     inflow: number;
     outflow: number;
     net: number;
@@ -92,12 +92,13 @@ function nextBucket(day: string, interval: CashFlow["interval"]) {
 
     return next.toISOString().slice(0, 10);
 }
-/** Totals are computed over the full selected period, independently of table pagination. */
-export function aggregateCashFlow(
+/** Aggregate preselected same-currency entries over the full period, independently of table pagination. */
+export const aggregateCashFlow = (
     entries: FlowEntry[],
     q: CashFlowFilters,
     coverage: CashFlow["coverage"],
-): CashFlow {
+    currency = "AUD",
+): CashFlow => {
     const days = (Date.parse(q.to) - Date.parse(q.from)) / 86400000 + 1;
     const interval = days <= 45 ? "day" : days <= 180 ? "week" : "month";
     const buckets = new Map<
@@ -200,7 +201,7 @@ export function aggregateCashFlow(
     return {
         from: q.from,
         to: q.to,
-        currency: "AUD",
+        currency,
         inflow: major(inflow),
         outflow: major(outflow),
         net: major(inflow - outflow),
@@ -217,7 +218,7 @@ export function aggregateCashFlow(
         interval,
         coverage,
     };
-}
+};
 
 /** Preserve all spending while limiting the number of slices and flow destinations. */
 export function leadingCategories(

@@ -92,14 +92,17 @@ export const snapshotDetailsSchema = z.strictObject({
 });
 export type WealthSnapshotDetails = z.infer<typeof snapshotDetailsSchema>;
 
-/** The saved projection uses the same resolved balances and terms as portfolio totals. */
-export function snapshotDetails(portfolio: {
-    assets: Asset[];
-    accounts: BankAccount[];
-    holdings: Holding[];
-    superAccounts: SuperAccount[];
-    liabilities: Liability[];
-}): WealthSnapshotDetails {
+/** Preserve source currencies and mark bank inclusion using the snapshot's reporting currency. */
+export const snapshotDetails = (
+    portfolio: {
+        assets: Asset[];
+        accounts: BankAccount[];
+        holdings: Holding[];
+        superAccounts: SuperAccount[];
+        liabilities: Liability[];
+    },
+    currency = "AUD",
+): WealthSnapshotDetails => {
     return snapshotDetailsSchema.parse({
         version: 1,
         assets: portfolio.assets.map((asset) => ({
@@ -123,9 +126,11 @@ export function snapshotDetails(portfolio: {
             observedAt: account.observedAt,
             freshness: account.freshness,
             includedInTotals:
-                account.currency === "AUD" &&
+                account.currency === currency &&
                 !portfolio.liabilities.some(
-                    (loan) => loan.linkedAccountId === account.id,
+                    (loan) =>
+                        loan.linkedAccountId === account.id &&
+                        loan.currency === currency,
                 ),
         })),
         holdings: portfolio.holdings.map((holding) => ({
@@ -176,4 +181,4 @@ export function snapshotDetails(portfolio: {
             observedAt: loan.bankObservedAt,
         })),
     });
-}
+};

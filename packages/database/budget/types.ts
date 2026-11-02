@@ -48,7 +48,7 @@ export interface PlanEntry {
 }
 export interface BudgetPlan {
     asOf: string;
-    currency: "AUD";
+    currency: string;
     entries: PlanEntry[];
     monthlyIncome: number;
     monthlyExpenses: number;
