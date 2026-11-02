@@ -64,13 +64,14 @@ export function LotsSection() {
                     }}
                     intro={
                         <Notice key="lots-intro">
-                            Enter the complete trade sequence for one AUD
-                            investment. This local scenario does not read your
-                            account history. Purchase brokerage enters cost
-                            base; sale brokerage reduces proceeds. Trades on the
-                            same day follow the order entered. Corporate
-                            actions, transfers, cost-base adjustments and pre-22
-                            September 1999 acquisitions are unsupported.
+                            Enter the complete trade sequence for one investment
+                            in the scenario currency. This local scenario does
+                            not read your account history. Purchase brokerage
+                            enters cost base; sale brokerage reduces proceeds.
+                            Trades on the same day follow the order entered.
+                            Corporate actions, transfers, cost-base adjustments
+                            and pre-22 September 1999 acquisitions are
+                            unsupported.
                         </Notice>
                     }
                     footer={

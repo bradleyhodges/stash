@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { FormGrid } from "../../forms/form-layout";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
+import { ScenarioCurrency } from "../scenario-currency";
 import { PlanningError } from "../scenario-error";
 import { FireActions } from "./actions";
 import { AssumptionInputs } from "./assumption-inputs";
@@ -28,6 +29,7 @@ export function FireForm({
                 <FireActions state={state} />
             </SectionHeader>
             <SectionContent>
+                <ScenarioCurrency currency={state.currency} />
                 <fieldset
                     disabled={pending}
                     className="space-y-4 disabled:opacity-70"

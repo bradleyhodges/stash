@@ -12,6 +12,8 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
         setPortfolio,
         data,
         query,
+        currency,
+        hasMatchingPortfolio,
     } = state;
 
     return (
@@ -25,15 +27,21 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
                 <option value="manual">Enter an accessible amount</option>
                 <option
                     value="tracked"
-                    disabled={!data || data.summary.incomplete || !!query.error}
+                    disabled={
+                        !data ||
+                        !hasMatchingPortfolio ||
+                        data.summary.incomplete ||
+                        !!query.error
+                    }
                 >
-                    Tracked AUD investable assets
+                    Tracked {currency} investable assets
                     {data?.summary.incomplete ? " · incomplete" : ""}
                 </option>
             </SelectField>
             {portfolioSource === "manual" ? (
                 <PlanningNumber
-                    label="Accessible portfolio (AUD)"
+                    label="Accessible portfolio"
+                    currency={currency}
                     help="Include savings and investments you can use before accessing super. Exclude your home unless this scenario explicitly assumes selling it, and keep super in its separate field."
                     value={portfolio}
                     onValueChange={setPortfolio}
@@ -42,10 +50,12 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
             ) : (
                 <div className="space-y-1.5">
                     <p className="text-sm font-medium">
-                        Tracked AUD investable assets
+                        Tracked {currency} investable assets
                     </p>
                     <p className="py-2 font-semibold tabular-nums">
-                        {money(data?.summary.investable)}
+                        {hasMatchingPortfolio
+                            ? money(data?.summary.investable, currency)
+                            : "Unavailable"}
                     </p>
                     <p className="text-sm leading-5 text-kumo-subtle">
                         Assets before debt, based on recorded balances and

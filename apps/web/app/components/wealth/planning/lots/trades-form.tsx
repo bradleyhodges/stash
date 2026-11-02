@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { today } from "../../forms/values";
 import { EmptyState } from "../../shared/empty-state";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
+import { ScenarioCurrency } from "../scenario-currency";
 import { TradeFields } from "./trade-fields";
 import type { LotsScenarioState } from "./use-scenario";
 
@@ -15,7 +16,7 @@ export function TradesForm({
     state: LotsScenarioState;
     heading: ReactNode;
 }) {
-    const { trades, setTrades, nextId, setNextId } = state;
+    const { trades, setTrades, nextId, setNextId, currency } = state;
 
     return (
         <Section>
@@ -31,7 +32,7 @@ export function TradesForm({
                             {
                                 id: String(nextId),
                                 holdingId: "scenario",
-                                currency: "AUD",
+                                currency,
                                 side: "buy",
                                 date: today(),
                                 units: 0,
@@ -46,6 +47,7 @@ export function TradesForm({
                 </Button>
             </SectionHeader>
             <SectionContent>
+                <ScenarioCurrency currency={currency} />
                 {trades.length === 0 ? (
                     <EmptyState
                         title="Build a trade scenario"

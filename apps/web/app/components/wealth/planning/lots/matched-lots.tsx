@@ -61,13 +61,13 @@ export function MatchedLots({
                                         {lot.units}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(lot.costBase)}
+                                        {money(lot.costBase, sale.currency)}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(lot.netProceeds)}
+                                        {money(lot.netProceeds, sale.currency)}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(lot.gain)}
+                                        {money(lot.gain, sale.currency)}
                                     </TableCell>
                                     <TableCell>
                                         {lot.heldOverTwelveMonths

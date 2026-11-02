@@ -1,6 +1,8 @@
 "use client";
+
 import { useRef, useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import { projectFire } from "@/lib/finance/fire";
 import { boundedInteger, boundedNumber } from "@/lib/finance/validation";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
@@ -12,22 +14,31 @@ import {
 
 import { scenarioResult } from "../scenario-result";
 
-export function useFireScenario() {
+/** Keep scenario amounts in one currency and reject incompatible connected reports. */
+export const useFireScenario = () => {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [currency] = useState(defaultCurrency);
     const query = useWealth(1, "planning");
     const command = useWealthCommand();
     const plan = useBudgetPlan();
     const [cashFlowSource, setCashFlowSource] = useState("plan");
-    const [manualSettings, setSettings] = useState<PlanningSettings>(
-        DEFAULT_PLANNING_SETTINGS,
-    );
-    const settings =
-        cashFlowSource === "plan" && plan.data
+    const [manualSettings, setSettings] = useState<PlanningSettings>(() => ({
+        ...DEFAULT_PLANNING_SETTINGS,
+        currency,
+    }));
+    // A refresh may return the new default while this page still holds an older draft.
+    const hasMatchingPlan = plan.data?.currency === currency;
+    const settings = {
+        ...manualSettings,
+        currency,
+        includeSuper: currency === "AUD" && manualSettings.includeSuper,
+        ...(cashFlowSource === "plan" && hasMatchingPlan && plan.data
             ? {
-                  ...manualSettings,
                   annualIncome: plan.data.annualIncome,
                   annualExpenses: plan.data.annualExpenses,
               }
-            : manualSettings;
+            : {}),
+    };
     const [portfolioSource, setPortfolioSource] = useState("manual");
     const [portfolio, setPortfolio] = useState(0);
     const [superBalance, setSuperBalance] = useState(0);
@@ -44,7 +55,14 @@ export function useFireScenario() {
         setSaveMessage("");
     };
     const data = query.data;
+    const hasMatchingPortfolio = data?.reportingCurrency === currency;
+    const hasSavedSettings =
+        hasMatchingPortfolio && (data?.planning.currency ?? "AUD") === currency;
     const { result, error } = scenarioResult(() => {
+        if (cashFlowSource === "plan" && plan.data && !hasMatchingPlan)
+            throw new RangeError(
+                `Your connected budget is in ${plan.data.currency}. This scenario remains in ${currency}. Enter a scenario or reopen Planning to use the new reporting currency.`,
+            );
         if (
             cashFlowSource === "plan" &&
             (!plan.data || plan.data.incomplete || plan.error)
@@ -73,7 +91,10 @@ export function useFireScenario() {
         );
         if (
             portfolioSource === "tracked" &&
-            (!data || data.summary.incomplete || query.error)
+            (!data ||
+                !hasMatchingPortfolio ||
+                data.summary.incomplete ||
+                query.error)
         )
             throw new RangeError(
                 "The tracked portfolio is unavailable or incomplete. Enter an accessible portfolio amount to continue.",
@@ -125,6 +146,10 @@ export function useFireScenario() {
     };
 
     return {
+        currency,
+        hasMatchingPlan,
+        hasMatchingPortfolio,
+        hasSavedSettings,
         query,
         plan,
         cashFlowSource,
@@ -149,5 +174,5 @@ export function useFireScenario() {
         save,
         update,
     };
-}
+};
 export type FireScenarioState = ReturnType<typeof useFireScenario>;

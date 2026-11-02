@@ -225,6 +225,30 @@ changes were rolled back. Web/database typechecks and scoped Biome (10 files) pa
 Forms stage is complete. Next: planning scenario currencies and settings copy,
 then the remaining notification/container/final acceptance work.
 
+## Planning scenarios and settings copy — completed 2026-11-02
+
+FIRE, loan and FIFO scenarios capture the reporting currency when opened and keep
+it with their amounts. Inputs, charts, tooltips, result metrics and tables use that
+currency. FIRE accepts connected budgets, tracked portfolios and saved assumptions
+only when their currencies match; refreshes cannot relabel an existing draft.
+Saves carry an explicit currency, while retries keep their request identity.
+Manual scenarios remain available if connected reports are unavailable or change
+currency. The page identifies its currency and explains a changed instance default.
+Australian tax and super projections remain explicitly AUD-specific; foreign
+scenarios do not silently apply Australian super assumptions. FIFO remains a local
+gross-gain calculation without tax discounts. Settings now describe report/form
+defaults and the absence of currency conversion accurately.
+
+Validation: 20 component checks pass across planning workflows and chart callbacks,
+covering AUD/NZD/USD, saved/manual assumptions, incompatible connected reports,
+draft retention, FIFO and loan schedules, axes, tooltips and target labels. The 23
+finance calculation and server-chart tests pass; web typecheck passes; scoped Biome
+checks 33 files with no findings. Real authenticated Planning loaded through HTTPS
+Portless, displayed connected FIRE data and rendered its chart/table. A local-only
+3,000 balance / 100 monthly payment scenario produced 30 months and a paginated
+schedule. Browser console had no errors; no financial records or settings saved.
+Temporary verification tab closed. Full acceptance suites are next.
+
 ## Discovery pointers
 
 - Instance default exists: `stash.instance_config.currency`; its current schema

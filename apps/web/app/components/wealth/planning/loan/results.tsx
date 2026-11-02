@@ -8,7 +8,7 @@ import { LoanSchedule } from "./schedule";
 import type { LoanScenarioState } from "./use-scenario";
 
 export function LoanResults({ state }: { state: LoanScenarioState }) {
-    const { input, base, result, error } = state;
+    const { input, base, result, error, currency } = state;
 
     return (
         <>
@@ -32,7 +32,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                         <Notice>
                             The balance is not paid off within {input.maxMonths}{" "}
                             months. Remaining balance:{" "}
-                            {money(result.remainingBalance)}.
+                            {money(result.remainingBalance, currency)}.
                         </Notice>
                     )}
                     <Metrics
@@ -47,7 +47,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                             },
                             {
                                 label: "Total interest",
-                                value: money(result.totalInterest),
+                                value: money(result.totalInterest, currency),
                                 detail:
                                     result.status !== "paid-off"
                                         ? "For the calculated period only"
@@ -55,7 +55,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                             },
                             {
                                 label: "Total fees",
-                                value: money(result.totalFees),
+                                value: money(result.totalFees, currency),
                             },
                             {
                                 label: "Interest saved",
@@ -65,6 +65,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                                         ? money(
                                               base.result.totalInterest -
                                                   result.totalInterest,
+                                              currency,
                                           )
                                         : "Not available",
                                 detail: "Compared with the base payment",
@@ -73,6 +74,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                     />
                     {result.schedule.length > 1 && (
                         <PlanningChart
+                            currency={currency}
                             xLabel="Month"
                             label="Balance owing by month"
                             points={[

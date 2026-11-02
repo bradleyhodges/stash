@@ -11,7 +11,15 @@ export function SuperInputs({ state }: { state: FireScenarioState }) {
         setSuperBalance,
         superContribution,
         setSuperContribution,
+        currency,
     } = state;
+    if (currency !== "AUD")
+        return (
+            <p className="text-sm text-kumo-subtle">
+                Superannuation projections are currently available for AUD
+                scenarios only.
+            </p>
+        );
 
     return (
         <>

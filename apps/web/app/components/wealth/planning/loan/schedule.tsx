@@ -28,7 +28,7 @@ import {
 import type { LoanScenarioState } from "./use-scenario";
 
 export function LoanSchedule({ state }: { state: LoanScenarioState }) {
-    const { result, activePage, totalPages, setPage } = state;
+    const { result, activePage, totalPages, setPage, currency } = state;
     if (!result || result.schedule.length === 0) return null;
 
     return (
@@ -77,19 +77,19 @@ export function LoanSchedule({ state }: { state: LoanScenarioState }) {
                                 <TableRow key={month.month}>
                                     <TableCell>{month.month}</TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(month.payment)}
+                                        {money(month.payment, currency)}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(month.interest)}
+                                        {money(month.interest, currency)}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(month.fees)}
+                                        {money(month.fees, currency)}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(month.principal)}
+                                        {money(month.principal, currency)}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(month.closingBalance)}
+                                        {money(month.closingBalance, currency)}
                                     </TableCell>
                                 </TableRow>
                             ))}

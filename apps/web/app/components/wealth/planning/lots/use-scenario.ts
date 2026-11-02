@@ -1,11 +1,16 @@
 "use client";
+
 import { useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import { calculateFifo, type FifoTrade } from "@/lib/finance/fifo";
 
 import { scenarioResult } from "../scenario-result";
 
-export function useLotsScenario() {
+/** Keep one complete local trade history in the currency selected when the page opened. */
+export const useLotsScenario = () => {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [currency] = useState(defaultCurrency);
     const [trades, setTrades] = useState<FifoTrade[]>([]);
     const [confirmed, setConfirmed] = useState(false);
     const [nextId, setNextId] = useState(1);
@@ -29,6 +34,7 @@ export function useLotsScenario() {
     const summary = calculation?.result?.summary[0];
 
     return {
+        currency,
         trades,
         setTrades,
         confirmed,
@@ -39,5 +45,5 @@ export function useLotsScenario() {
         calculation,
         summary,
     };
-}
+};
 export type LotsScenarioState = ReturnType<typeof useLotsScenario>;

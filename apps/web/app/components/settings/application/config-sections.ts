@@ -85,7 +85,7 @@ export const configSections: Record<
                     key: "currency",
                     label: "Default currency",
                     kind: "currency",
-                    hint: "Used for precious metal quotes. Existing account and report currencies stay unchanged.",
+                    hint: "Used for report totals, new records, planning scenarios and new metal quotes. Existing records keep their currency. Other currencies remain separate; amounts are not converted.",
                 },
                 {
                     key: "timezone",

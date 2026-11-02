@@ -16,7 +16,7 @@ export function PlanningPage() {
         <Workspace
             refined
             title="Planning"
-            description="Compare scenarios in Australian dollars. Results are estimates."
+            description="Compare scenarios in your reporting currency. Salary and tax calculations use Australian rules and AUD. Results are estimates."
         >
             <UrlTabs
                 values={["tax", "fire", "loan"]}

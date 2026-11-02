@@ -50,12 +50,14 @@ export function TradeFields({
                     onValueChange={(value) => update(trade.id, "units", value)}
                 />
                 <PlanningNumber
-                    label="Unit price (AUD)"
+                    label="Unit price"
+                    currency={trade.currency}
                     value={trade.price}
                     onValueChange={(value) => update(trade.id, "price", value)}
                 />
                 <PlanningNumber
-                    label="Brokerage (AUD)"
+                    label="Brokerage"
+                    currency={trade.currency}
                     value={trade.fees}
                     onValueChange={(value) => update(trade.id, "fees", value)}
                 />

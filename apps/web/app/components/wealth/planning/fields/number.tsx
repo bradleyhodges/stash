@@ -1,24 +1,42 @@
 "use client";
+
 import { maskitoTransform } from "@maskito/core";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useMemo, useState } from "react";
 
 import { numberMask } from "@/lib/maskito";
 
 import { NumberField } from "../../forms/number-field";
 
-export function PlanningNumber({
+/** Retain decimal drafts and format monetary inputs in their scenario's currency. */
+export const PlanningNumber = ({
     value,
     label,
     step,
     onValueChange,
+    currency,
     ...props
 }: Omit<
     ComponentProps<typeof NumberField>,
     "value" | "onChange" | "onValueChange"
 > & {
     value: number;
+    currency?: string;
     onValueChange: (value: number) => void;
-}) {
+}) => {
+    const amountCurrency =
+        currency ?? (label.includes("AUD") ? "AUD" : undefined);
+    const prefix = useMemo(
+        () =>
+            amountCurrency
+                ? new Intl.NumberFormat("en-AU", {
+                      style: "currency",
+                      currency: amountCurrency,
+                  })
+                      .formatToParts(0)
+                      .find((part) => part.type === "currency")?.value
+                : undefined,
+        [amountCurrency],
+    );
     const decimals = String(step) === "1" ? 0 : 2;
     const grouped = String(step) !== "1";
     const [draft, setDraft] = useState<{ value: number; text: string } | null>(
@@ -36,7 +54,7 @@ export function PlanningNumber({
     return (
         <NumberField
             decimals={decimals}
-            prefix={label.includes("AUD") ? "$" : undefined}
+            prefix={prefix}
             suffix={label.endsWith("(%)") ? "%" : undefined}
             label={label.replace(/\s*\((AUD(?:\/year)?|%)\)$/, "")}
             grouped={grouped}
@@ -54,4 +72,4 @@ export function PlanningNumber({
             }}
         />
     );
-}
+};

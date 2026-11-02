@@ -30,8 +30,9 @@ validate mixed-currency UI workflows. Full
 AUD/NZD/USD support is explicitly required by the source plan but is not complete
 yet. Employment/manual-loan defaults and existing bill-rule fallback are now
 connected and validated (43 component cases). Asset/metal currency preservation
-also passes component, API and rollback-only database checks; next are planning
-and settings copy. Notification deployment audit and
+also passes component, API and rollback-only database checks. Planning and settings
+copy are now connected, with 20 component/23 finance checks and live browser
+verification passing. Next are full currency acceptance suites. Notification deployment audit and
 updated-container/final checks remain.
 
 The local-development follow-up is committed: b4a0ee9 restores `pnpm dev` from

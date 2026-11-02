@@ -1,11 +1,16 @@
 "use client";
+
 import { useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import { type LoanScenario, projectLoanPayoff } from "@/lib/finance/loan";
 
 import { scenarioResult } from "../scenario-result";
 
-export function useLoanScenario() {
+/** Keep local repayment amounts and their creation currency together until the page closes. */
+export const useLoanScenario = () => {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [currency] = useState(defaultCurrency);
     const [input, setInput] = useState<LoanScenario>({
         principal: 0,
         annualRate: 0,
@@ -38,6 +43,7 @@ export function useLoanScenario() {
     const activePage = Math.min(page, totalPages);
 
     return {
+        currency,
         input,
         update,
         extra,
@@ -49,5 +55,5 @@ export function useLoanScenario() {
         totalPages,
         activePage,
     };
-}
+};
 export type LoanScenarioState = ReturnType<typeof useLoanScenario>;
