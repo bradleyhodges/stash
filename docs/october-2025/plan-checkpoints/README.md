@@ -12,8 +12,13 @@ AUD, with separate saved planning and savings choices per currency. All 14
 migration tests passed; the local automatic upgrade now verifies 16 migrations.
 See 13-currency-support.md for exact evidence and remaining currency work.
 
-Next: connect effective reporting currency to readers, allocation/planning
-commands and form/chart defaults, then validate mixed-currency workflows. Full
+Effective reporting currency is now connected to readers, allocation/planning
+commands and snapshots (checkpoint13 runtime stage). Validation: 1,563 web unit
+tests, 390 server tests, three rollback-only PostgreSQL currency scenarios, both
+type checks and scoped Biome pass. User WIP remains excluded.
+
+Next: connect public currency context, query cache isolation, form/chart defaults
+and labels, then validate mixed-currency UI workflows. Full
 AUD/NZD/USD support is explicitly required by the source plan but is not complete
 yet. Notification deployment audit and updated-container/final checks remain.
 

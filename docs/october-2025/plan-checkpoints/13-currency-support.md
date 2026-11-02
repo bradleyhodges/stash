@@ -25,19 +25,12 @@ Executed checks:
 
 ## Remaining implementation stages
 
-1. Persistence schema is now prepared (details below). Still connect currency to
-   the allocation command/DTO, account/goal validation and planning command/DTO.
-2. Resolve reporting currency from effective instance configuration and use it
-   throughout budget/allocation/payday reads and writes, cash-flow selection,
-   wealth reads and automatic/manual snapshots. Keep environment overrides
-   authoritative and avoid exposing/decrypting secrets merely to read currency.
-   Prevent requests from mixing a changed configuration with previously loaded
-   unlabeled amounts. Preserve explicit source-record currencies.
-3. Connect setup/settings and financial forms to AUD/NZD/USD, AUD default.
+1. Backend readers, commands and snapshots are complete (runtime stage below).
+2. Connect setup/settings and financial forms to AUD/NZD/USD, AUD default.
    Replace hard-coded AUD filters/labels in budget, goals, assets, investments,
    charts and planning. Honor edited-record currency over creation defaults.
    Keep Australian tax/super rules explicitly Australian; no NZ/US tax engine.
-4. Validate mixed-currency persistence, UI rendering and default changes, with
+3. Validate UI rendering and default changes, with
    existing AUD regressions, complete type checks and appropriate browser checks.
 
 ## Persistence foundation — completed 2026-11-02
@@ -72,6 +65,42 @@ The automatic migration succeeded. HTTPS `/_core/startup/status` reports ready,
 100%, all four tasks complete and **16 of 16 updates checked**. Portless remains
 at `https://web.stash.localhost`; no local business amounts were changed.
 
+## Runtime currency stage — completed 2026-11-02
+
+`instance-config/currency.ts` reads only the public currency column, with a bounded
+query and explicit environment precedence. It does not load/decrypt credentials.
+Transaction reads hold a share lock on the configuration row. Empty or invalid
+overrides fail clearly instead of falling back to another currency.
+
+Budget, payday routing, cash flow and wealth readers now use that currency.
+Allocation commands/DTOs carry currency, validate accounts and goals, and scope
+preset/remainder uniqueness accordingly. Existing allocations cannot be relabelled.
+Planning commands save separate assumptions per currency. Omitted currency remains
+AUD without adding a field to the parsed command, preserving old idempotency ledger
+bodies and preventing a changed default from reinterpreting an older form.
+
+Manual/automatic snapshots retain per-currency identities and details. A completed
+snapshot job does not delay a new currency's capture behind the failure cooldown.
+Cash-flow major-unit conversion uses the selected currency's minor-unit precision.
+
+Executed validation:
+
+- Full web unit suite: **1,563 passed, 24 skipped, zero failures**.
+- Three rollback-only PostgreSQL integration scenarios in
+  `tests/reporting-currency.integration.ts`: pass. Cover separate saved assumptions,
+  allocations, account/goal ownership and currency checks, legacy retry bodies,
+  matching payday sources, same-day snapshots, monthly upgrades and environment
+  precedence. Command: `pnpm exec tsx --conditions=react-server --env-file=.env
+  --test tests/reporting-currency.integration.ts` from `packages/database`.
+- Full server suite: **390 passed, one Windows symlink skip, zero failures**.
+  Includes reporting-currency job selection/capture and cancellation regressions.
+- Database and web type checks pass. Scoped Biome: 23 files, zero findings.
+- HTTPS Portless startup status reports ready. No user settings or financial
+  records were committed by the integration fixtures.
+
+UI defaults, labels and currency-aware query caches remain to be implemented;
+do not treat this backend stage as complete end-to-end currency support.
+
 ## Discovery pointers
 
 - Instance default exists: `stash.instance_config.currency`; its current schema
@@ -79,11 +108,9 @@ at `https://web.stash.localhost`; no local business amounts were changed.
   No per-user reporting-currency preference exists in wealth preferences.
 - Allocation records/uniqueness: `budget_allocation` in `drizzle/schema.ts`,
   `budget/plan-inputs.ts`, `budget/write.ts`, `budget/allocations.ts`.
-- `wealth_planning` now has a user-and-currency primary key. The TypeScript
-  reader/writer in `wealth/read.ts` and `wealth/planning.ts` still explicitly use
-  AUD. The new migration preserves legacy SQL function behavior separately.
-- `wealth/schemas.ts` still requires `reportingCurrency: z.literal("AUD")`;
-  update it with the readers. Type interfaces already accept a currency string.
+- `wealth_planning` has a user-and-currency primary key. TypeScript readers/writers
+  and response schemas now support explicit currencies. Migration0016 preserves
+  legacy SQL functions' AUD behavior separately.
 - Public browser identity lives in `apps/web/app/context/instance-config.tsx`,
   supplied by `app/components/layout/index.tsx`; it does not yet include currency.
   The admin config mutation refreshes the layout but must also invalidate the
@@ -91,11 +118,9 @@ at `https://web.stash.localhost`; no local business amounts were changed.
 - Settings currently offers all ISO currencies, whereas the shared supported
   currency catalogue lists only AUD. Preserve existing record currencies and
   avoid silently relabelling other configured quote currencies during cutover.
-- Snapshot uniqueness already includes currency. `wealth/snapshots.ts` and
-  `wealth/jobs.ts` still hard-code AUD. Snapshot details now accept currency.
-- `transactions/insights.ts` still selects AUD before aggregation.
-- `budget/payday-options.ts`, `apps/web/lib/wealth/budget-editor.ts`, form
-  defaults and many display components still hard-code AUD.
+- Snapshot capture/jobs, transaction insights and payday options now use the
+  reporting currency. `apps/web/lib/wealth/budget-editor.ts`, form defaults and
+  many display components still hard-code AUD.
 - Repository migration runner is `scripts/migrations.mjs`, not Drizzle Kit's
   generated initial schema workflow. Drizzle skill check: installed revision12,
   matching the current skills. Do not generate/reapply a replacement baseline.

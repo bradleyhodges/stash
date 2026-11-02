@@ -27,6 +27,8 @@ export interface BudgetAssignment {
     extraMonthlyPayment?: number;
 }
 export interface SavingsAllocation {
+    /** Older drafts omit this field and retain their original AUD denomination. */
+    currency?: string;
     id: string;
     name: string;
     preset: keyof typeof SAVINGS_PRESETS;

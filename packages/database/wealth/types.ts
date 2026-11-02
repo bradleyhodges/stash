@@ -277,6 +277,8 @@ export interface Snapshot {
     incomplete: boolean;
 }
 export interface PlanningSettings {
+    /** Legacy requests without a denomination remain AUD; new forms submit it explicitly. */
+    currency?: string;
     annualIncome: number;
     annualExpenses: number;
     retirementAge: number;
@@ -287,6 +289,7 @@ export interface PlanningSettings {
     includeSuper: boolean;
 }
 export const DEFAULT_PLANNING_SETTINGS: PlanningSettings = {
+    currency: "AUD",
     annualIncome: 0,
     annualExpenses: 0,
     retirementAge: 60,

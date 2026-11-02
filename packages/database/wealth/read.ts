@@ -1,6 +1,7 @@
 import "server-only";
 
 import { queryRecordResult, queryResult, sql } from "../drizzle/query";
+import { readReportingCurrency } from "../instance-config/currency";
 import { collectRows, pageRows, queryData, queryTimeout } from "../query";
 import { toPublicId } from "../records/identifiers";
 import { recordHref, recordLink } from "../records/links";
@@ -522,6 +523,7 @@ export async function readWealth(
     scope: WealthReadScope = "all",
 ): Promise<WealthState> {
     const db = await createDatabaseClient();
+    const reportingCurrency = await readReportingCurrency(db);
     const from = (page - 1) * limit,
         to = page * limit - 1;
     const emptyCollection: { data: never[]; count: number; error: null } = {
@@ -694,7 +696,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} and t."currency" = 'AUD' limit ${2} offset ${0}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} and t."currency" = ${reportingCurrency} limit ${2} offset ${0}) q`,
                   queryTimeout(),
               )
             : { data: null, error: null },
@@ -839,6 +841,7 @@ export async function readWealth(
         })),
         planning: p
             ? {
+                  currency: reportingCurrency,
                   annualIncome: p.annual_income,
                   annualExpenses: p.annual_expenses,
                   retirementAge: p.retirement_age,
@@ -848,9 +851,13 @@ export async function readWealth(
                   withdrawalRate: p.withdrawal_rate,
                   includeSuper: p.include_super,
               }
-            : DEFAULT_PLANNING_SETTINGS,
-        reportingCurrency: "AUD",
-        summary: calculateWealthSummary(portfolio),
+            : { ...DEFAULT_PLANNING_SETTINGS, currency: reportingCurrency },
+        reportingCurrency,
+        summary: calculateWealthSummary(
+            portfolio,
+            new Date(),
+            reportingCurrency,
+        ),
         pagination: {
             assets: assets.pagination,
             liabilities: liabilities.pagination,

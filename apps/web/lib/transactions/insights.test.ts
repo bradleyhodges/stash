@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ page: vi.fn(), classify: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    page: vi.fn(),
+    classify: vi.fn(),
+    currency: vi.fn(),
+}));
+vi.mock("@repo/database/instance-config/currency", () => ({
+    readReportingCurrency: mocks.currency,
+}));
 vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
 vi.mock("@repo/database/drizzle/query", async (original) => ({
     ...(await original<typeof import("@repo/database/drizzle/query")>()),
@@ -194,10 +201,42 @@ const filters = {
 describe("owned cached cash flow", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.currency.mockResolvedValue("AUD");
         mocks.classify.mockImplementation(async (_db, _user, candidates) =>
             candidates.map((c: Row) => ({ ...c, target: null })),
         );
     });
+    it.each(["AUD", "NZD", "USD"])(
+        "totals only %s while retaining exclusions and receipt currency",
+        async (currency) => {
+            mocks.currency.mockResolvedValue(currency);
+            fixture(
+                ["AUD", "NZD", "USD"].flatMap((code) => [
+                    bank(`${code}-income`, 12345, {
+                        currency: code.toLowerCase(),
+                    }),
+                    bank(`${code}-expense`, -2345, { currency: code }),
+                ]),
+            );
+            const result = await readCashFlow("owner", filters);
+            expect(result).toMatchObject({
+                currency,
+                inflow: 123.45,
+                outflow: 23.45,
+                net: 100,
+                count: 2,
+            });
+            expect(result.coverage.excludedCurrencyCount).toBe(4);
+            expect(result.coverage.excludedCurrencies.sort()).toEqual(
+                ["AUD", "NZD", "USD"]
+                    .filter((code) => code !== currency)
+                    .sort(),
+            );
+            expect(mocks.classify.mock.calls[0][2]).toEqual([
+                expect.objectContaining({ currency }),
+            ]);
+        },
+    );
     it("requires complete condition groups before excluding transfer payments", async () => {
         fixture(
             [

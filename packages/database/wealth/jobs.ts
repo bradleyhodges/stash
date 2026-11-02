@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readReportingCurrencyInTransaction } from "../instance-config/currency";
 import { DomainError } from "../query";
 import { inTransaction } from "../transaction";
 import { captureSnapshot, wealthToday } from "./snapshots";
@@ -20,13 +21,14 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
         if (Date.now() >= deadline) break;
         const outcome = await inTransaction(async (sql) => {
             signal.throwIfAborted();
+            const currency = await readReportingCurrencyInTransaction(sql);
             const [owner] = await sql<
                 { id: string }[]
             >`select u.id from stash."user" u left join stash.wealth_snapshot_job j on j."user"=u.id
                 where u.id <> all(${[...attemptedOwners]}::text[])
-                and not exists(select 1 from stash.wealth_snapshot s where s."user"=u.id and s.date=${date}::date and s.currency='AUD'
+                and not exists(select 1 from stash.wealth_snapshot s where s."user"=u.id and s.date=${date}::date and s.currency=${currency}
                     and (not ${monthly}::boolean or s.details is not null))
-                and (j.last_attempt_at is null or j.snapshot_date<>${date}::date or j.last_attempt_at<now()-interval '30 minutes')
+                and (j.status='complete' or j.last_attempt_at is null or j.snapshot_date<>${date}::date or j.last_attempt_at<now()-interval '30 minutes')
                 and (exists(select 1 from stash.redbark_account a where a."user"=u.id and a.deleted_at is null)
                     or exists(select 1 from stash.property a where a."user"=u.id and a.deleted_at is null)
                     or exists(select 1 from stash.vehicle a where a."user"=u.id and a.deleted_at is null)
@@ -52,6 +54,7 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
                     if (wealthToday(now) !== date) return "rollover";
                     await captureSnapshot(child, owner.id, date, {
                         automatic: true,
+                        currency,
                         now,
                     });
                     signal.throwIfAborted();

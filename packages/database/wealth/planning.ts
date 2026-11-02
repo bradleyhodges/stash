@@ -95,7 +95,9 @@ export async function savePlanning(
             withdrawal_rate: p.withdrawalRate,
             include_super: p.includeSuper,
         };
-    await sql`insert into stash.wealth_planning ${sql({ ...values, user, currency: "AUD" })} on conflict("user",currency) do update set ${sql(values)},updated_at=now()`;
+    // Legacy requests retain AUD; changing the installation default cannot relabel an open form.
+    const currency = p.currency ?? "AUD";
+    await sql`insert into stash.wealth_planning ${sql({ ...values, user, currency })} on conflict("user",currency) do update set ${sql(values)},updated_at=now()`;
 
     return user;
 }

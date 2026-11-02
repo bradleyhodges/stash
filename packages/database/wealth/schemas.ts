@@ -193,6 +193,7 @@ const goal = z.strictObject({
     targetDate: date.nullable(),
 });
 export const planningSchema = z.strictObject({
+    currency: currency.optional(),
     annualIncome: money,
     annualExpenses: money,
     retirementAge: z.number().int().min(18).max(100),
@@ -581,7 +582,7 @@ export const wealthStateSchema = z.object({
         }),
     ),
     planning: planningSchema,
-    reportingCurrency: z.literal("AUD"),
+    reportingCurrency: currency,
     summary: z.object({
         assets: numeric,
         liabilities: numeric,

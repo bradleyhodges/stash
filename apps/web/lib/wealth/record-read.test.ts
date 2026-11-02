@@ -179,9 +179,11 @@ describe("wealth read contract", () => {
             asset: recordLink("asset", testId(1)),
         });
         expect(owners.length).toBeGreaterThan(10);
-        expect(owners.every((call) => call.params.includes("owner"))).toBe(
-            true,
-        );
+        expect(
+            owners
+                .filter((call) => call.table !== "instance_config")
+                .every((call) => call.params.includes("owner")),
+        ).toBe(true);
     });
 });
 

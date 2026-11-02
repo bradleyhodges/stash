@@ -52,7 +52,10 @@ export async function nativeTableFixture(
     });
     clients.push(client);
     await client`begin`;
-    const tables: Record<string, FixtureRow[]> = structuredClone(input);
+    const tables: Record<string, FixtureRow[]> = structuredClone({
+        instance_config: [{ singleton: true, currency: "AUD" }],
+        ...input,
+    });
     const add = (name: string, row: FixtureRow, keys: string[] = ["id"]) => {
         tables[name] ??= [];
         const rows = tables[name];

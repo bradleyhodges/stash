@@ -12,6 +12,10 @@ const snapshotUrl = new URL(
     "../../../../../../packages/database/wealth/snapshots.ts",
     import.meta.url,
 );
+const currencyUrl = new URL(
+    "../../../../../../packages/database/instance-config/currency.ts",
+    import.meta.url,
+);
 const { wealthToday } = await import(
     "../../../../../../packages/database/wealth/reporting-date.ts"
 );
@@ -75,6 +79,11 @@ mock.module(snapshotUrl, {
         },
     },
 });
+mock.module(currencyUrl, {
+    exports: {
+        readReportingCurrencyInTransaction: async () => scenario.currency,
+    },
+});
 
 const { captureDailySnapshots } = await import(
     "../../../../../../packages/database/wealth/jobs.ts"
@@ -84,6 +93,7 @@ afterEach(() => mock.timers.reset());
 
 function setup(overrides = {}) {
     scenario = {
+        currency: "AUD",
         owners: ["owner-a"],
         busy: [],
         failures: {},
@@ -102,6 +112,18 @@ function setup(overrides = {}) {
 }
 
 const signal = () => new AbortController().signal;
+
+test("selection and capture share the reporting currency and completed captures do not block a new currency", async () => {
+    for (const currency of ["AUD", "NZD", "USD"]) {
+        const state = setup({ currency });
+        assert.equal((await captureDailySnapshots(signal())).captured, 1);
+        const selection = state.queries[0];
+        assert.match(selection.query, /s\.currency=\?/);
+        assert.ok(selection.values.includes(currency));
+        assert.match(selection.query, /j\.status='complete' or/);
+        assert.equal(state.captures[0].options.currency, currency);
+    }
+});
 
 test("automatic captures use a fresh timestamp for each owner on the reporting date", async () => {
     const now = Date.parse("2026-10-31T12:00:00.000Z");

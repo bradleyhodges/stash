@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { fromMinorUnits } from "../money";
 import type { RecordLink } from "../records/links";
 import {
     filterInstant,
@@ -24,7 +25,7 @@ export type CashFlowFilters = z.infer<typeof cashFlowFilters>;
 export interface FlowEntry {
     links?: { account: RecordLink | null; source: RecordLink | null };
     date: string;
-    /** Cents in the selected reporting currency, keeping accumulation exact. */
+    /** Integer minor units (cents for AUD/NZD/USD) in the selected reporting currency. */
     cents: number;
     category: string;
     source: "employment" | "rental" | "other";
@@ -181,7 +182,10 @@ export const aggregateCashFlow = (
         )
             throw new Error("cash_flow_total_out_of_range");
 
-        return Number(cents) / 100;
+        const amount = fromMinorUnits(Number(cents), currency);
+        if (amount === null) throw new Error("cash_flow_currency_unavailable");
+
+        return amount;
     };
     const groups = (map: typeof sources) =>
         [...map]

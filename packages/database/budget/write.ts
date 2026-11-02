@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readReportingCurrencyInTransaction } from "../instance-config/currency";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
 import {
@@ -77,8 +78,11 @@ async function dispatch(
             !combinedPaydayFrequency(command.paydaySource)
         ) {
             const income = await source(sql, user, command.paydaySource);
-            if (income.direction !== "income" || income.currency !== "AUD")
-                throw new DomainError("Choose an available AUD income source");
+            const currency = await readReportingCurrencyInTransaction(sql);
+            if (income.direction !== "income" || income.currency !== currency)
+                throw new DomainError(
+                    `Choose an available ${currency} income source`,
+                );
         }
         await sql`insert into stash.budget_editor_state("user") values(${user}) on conflict("user") do nothing`;
         await sql`update stash.budget_editor_state set
@@ -140,24 +144,29 @@ async function dispatch(
             >`update stash.budget_allocation set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
         ).id;
     const a = command.allocation;
+    const currency = a.currency ?? "AUD";
     const existing = await sql<
-        { user: string; deleted_at: string | null }[]
-    >`select "user",deleted_at from stash.budget_allocation where id=${a.id}`;
+        { user: string; deleted_at: string | null; currency: string }[]
+    >`select "user",deleted_at,currency from stash.budget_allocation where id=${a.id}`;
     if (
         existing.length &&
         (existing[0].user !== user || existing[0].deleted_at)
     )
         throw new DomainError("Allocation is unavailable");
-    await account(sql, user, a.accountId, "AUD");
+    if (existing[0] && existing[0].currency !== currency)
+        throw new DomainError(
+            "Create a new allocation to use a different currency",
+        );
+    await account(sql, user, a.accountId, currency);
     if (a.goalId)
         requireRow(
-            await sql`select id from stash.wealth_goal where id=${a.goalId} and "user"=${user} and currency='AUD' and deleted_at is null`,
-            "Choose an active goal in AUD",
+            await sql`select id from stash.wealth_goal where id=${a.goalId} and "user"=${user} and currency=${currency} and deleted_at is null`,
+            `Choose an active goal in ${currency}`,
         );
     if (
         a.preset !== "custom" &&
         (
-            await sql`select id from stash.budget_allocation where "user"=${user} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and currency=${currency} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError(
@@ -174,13 +183,14 @@ async function dispatch(
         a.mode === "remainder" &&
         a.enabled &&
         (
-            await sql`select id from stash.budget_allocation where "user"=${user} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and currency=${currency} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError(
             "Only one allocation can receive the remaining income",
         );
     const values = {
+        currency,
         name: a.name,
         preset: a.preset,
         mode: a.mode,

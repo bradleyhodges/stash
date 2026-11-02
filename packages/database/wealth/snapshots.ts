@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readReportingCurrencyInTransaction } from "../instance-config/currency";
 import { fromMinorUnits } from "../money";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
@@ -18,15 +19,17 @@ export async function captureSnapshot(
     sql: Transaction,
     user: string,
     date: string,
-    options: { automatic?: boolean; now?: Date } = {},
+    options: { automatic?: boolean; now?: Date; currency?: string } = {},
 ) {
     const now = options.now ?? new Date();
     if (date !== wealthToday(now))
         throw new DomainError("Current snapshots must use today");
     const monthly = options.automatic && date.endsWith("-01");
+    const currency =
+        options.currency ?? (await readReportingCurrencyInTransaction(sql));
     const [existing] = await sql<{ id: string; has_details: boolean }[]>`
         select id,details is not null as has_details from stash.wealth_snapshot
-        where "user"=${user} and date=${date}::date and currency='AUD'`;
+        where "user"=${user} and date=${date}::date and currency=${currency}`;
     if (existing && (!monthly || existing.has_details)) return existing.id;
     async function rows<
         T extends
@@ -99,8 +102,8 @@ export async function captureSnapshot(
         holdings,
         supers,
     );
-    const summary = calculateWealthSummary(portfolio, now);
-    const details = monthly ? snapshotDetails(portfolio) : null;
+    const summary = calculateWealthSummary(portfolio, now, currency);
+    const details = monthly ? snapshotDetails(portfolio, currency) : null;
     const values = {
         assets: summary.assets,
         liabilities: summary.liabilities,
@@ -117,7 +120,7 @@ export async function captureSnapshot(
     };
     const [saved] = await sql<
         { id: string }[]
-    >`insert into stash.wealth_snapshot ${sql({ ...values, user, date })}
+    >`insert into stash.wealth_snapshot ${sql({ ...values, user, date, currency })}
         on conflict("user",date,currency) do update set ${sql(values)}
         where wealth_snapshot.details is null and excluded.details is not null returning id`;
 
@@ -125,7 +128,7 @@ export async function captureSnapshot(
         saved?.id ??
         requireRow(
             await sql<{ id: string }[]>`
-        select id from stash.wealth_snapshot where "user"=${user} and date=${date}::date and currency='AUD'`,
+        select id from stash.wealth_snapshot where "user"=${user} and date=${date}::date and currency=${currency}`,
         ).id
     );
 }
