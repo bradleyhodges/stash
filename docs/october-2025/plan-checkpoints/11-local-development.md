@@ -45,7 +45,24 @@ active and `open-matching.md` remains excluded.
 - Supervisor regression checks and final scoped checks are recorded in the startup
   checkpoint after the complete follow-up slice settles.
 
-## Resume broader work
+## Windows Portless route liveness — 2026-11-02
+
+- Reproduced Portless 0.15.8 discarding routes owned by elevated Windows launchers:
+  its RouteStore treated `process.kill(pid, 0)` returning `EPERM` as a dead process.
+  Its public process-liveness helper already handles that case correctly.
+- Added an exact-version pnpm patch reusing that helper. Real temporary RouteStore
+  fixtures prove protected routes survive both reads and another registration,
+  conflicts are retained, and genuinely absent processes are still removed.
+- Repaired only the stale local web route under Portless's route lock after proving
+  its recorded upstream had no listener and the replacement core was healthy.
+  Preserved the separate Pro route and existing launchers; no processes were killed.
+- Verified the real signed-in dashboard through `https://web.stash.localhost`, no
+  browser console errors. Startup status reports 100%, all 16 migrations checked.
+- Validation: both Portless regression tests and both existing development-launcher
+  tests pass. Patch installation succeeded. Only the three patch-related lockfile
+  changes are staged; existing user dependency changes remain uncommitted.
+
+## Remaining broader work
 
 The hosted-notification adapter still needs its deployment/configuration audit;
 the web component fixes from prior agents still need final review/commits.

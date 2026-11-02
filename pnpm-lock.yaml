@@ -172,6 +172,7 @@ overrides:
 patchedDependencies:
   '@mintlify/link-rot': 23ddd6a02c4d18703735e25db29a10b0a48f3a5669ba4f9b1df7d6f905080987
   next-auth@4.24.15: e0df9185b173ad2069016076ae394c776b6bf59e391a3cea676151f043ce0a99
+  portless@0.15.8: b88957d401c712bfde12ef63aa16678763ea78dc3054c8e9ea69a1e4295bf4ea
   postgres@3.4.9: 8b724788c2464ca085758ee9600cef0999d06b9292fba7e7396a4df3a6dfdc45
 
 importers:
@@ -228,7 +229,7 @@ importers:
         version: 8.0.1
       portless:
         specifier: ^0.15.8
-        version: 0.15.8
+        version: 0.15.8(patch_hash=b88957d401c712bfde12ef63aa16678763ea78dc3054c8e9ea69a1e4295bf4ea)
       prettier:
         specifier: ^3.9.10
         version: 3.9.10
@@ -23731,7 +23732,7 @@ snapshots:
 
   pony-cause@1.1.1: {}
 
-  portless@0.15.8: {}
+  portless@0.15.8(patch_hash=b88957d401c712bfde12ef63aa16678763ea78dc3054c8e9ea69a1e4295bf4ea): {}
 
   possible-typed-array-names@1.1.0: {}
 

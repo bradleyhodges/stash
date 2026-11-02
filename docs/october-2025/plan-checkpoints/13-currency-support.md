@@ -119,7 +119,9 @@ Validation: web typecheck passes; 28 changed files pass scoped Biome. Eleven
 focused component checks and two query-hook checks pass. The first complete
 component run passed 716 tests and timed out in two existing five-second cases;
 all 57 cases in those files plus the new currency/mutation cases pass with two
-workers. A complete two-worker rerun is in progress; do not assume its result.
+workers. The complete two-worker rerun passed all 718 tests with no failures or
+skips (`pnpm exec vitest run --config vitest.components.config.mts --maxWorkers=2`
+from apps/web). Browser foundation commit: f479c7f.
 The local authenticated dashboard was verified through HTTPS Portless, loaded
 its real data and reported no browser errors. No settings were changed.
 
