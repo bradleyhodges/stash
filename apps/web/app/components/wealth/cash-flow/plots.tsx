@@ -65,7 +65,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         tickFormatter={shortDate}
                         tick={{
                             fontSize: 12,
-                            fill: "var(--color-kumo-subtle)",
+                            fill: "var(--text-color-kumo-subtle)",
                         }}
                         dy={8}
                     />
@@ -77,7 +77,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         width={68}
                         tick={{
                             fontSize: 12,
-                            fill: "var(--color-kumo-subtle)",
+                            fill: "var(--text-color-kumo-subtle)",
                         }}
                     />
 
@@ -258,7 +258,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                                         x={labelX}
                                         y={labelY + 20}
                                         textAnchor={left ? "end" : "start"}
-                                        fill="var(--color-kumo-subtle)"
+                                        fill="var(--text-color-kumo-subtle)"
                                         fontSize={13}
                                     >
                                         {money(node.amount, flow.currency)}
