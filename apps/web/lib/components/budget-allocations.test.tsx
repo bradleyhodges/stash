@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { SavingsAllocation } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
@@ -16,8 +18,10 @@ import {
 import { AllocationDialog } from "../../app/components/wealth/budget/allocation-dialog";
 import { BudgetSavings } from "../../app/components/wealth/budget/allocation-list";
 import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/assignment-dialog";
+import { BudgetInsights } from "../../app/components/wealth/budget/insights";
 import { BudgetPayday } from "../../app/components/wealth/budget/payday";
 import { GoalFunding } from "../../app/components/wealth/goals/funding";
+import { money } from "../wealth/format";
 
 const save = vi.hoisted(() => vi.fn().mockResolvedValue({ success: true }));
 vi.mock("@/lib/wealth/budget-plan", () => ({
@@ -109,6 +113,80 @@ const plan = allocateBudget(
     ],
     [goal],
 );
+
+/** Stable valid identifiers keep fixtures on the production record-link path. */
+const fixtureId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
+/** Keep three real record currencies available while selecting one report. */
+const currencyPlan = (currency: string) =>
+    allocateBudget(
+        composeBudgetPlan(
+            {
+                budgets: ["AUD", "NZD", "USD"].flatMap((code) => [
+                    {
+                        id: fixtureId(`${code}-income`),
+                        name: `${code} salary`,
+                        currency: code,
+                        direction: "income",
+                        amount: 4000,
+                        frequency: "month",
+                        nextDue: "2026-10-01",
+                    },
+                    {
+                        id: fixtureId(`${code}-cost`),
+                        name: `${code} utilities`,
+                        currency: code,
+                        direction: "expense",
+                        amount: 500,
+                        frequency: "month",
+                        nextDue: "2026-10-01",
+                    },
+                ]),
+                employments: [],
+                rentals: [],
+                liabilities: [],
+            },
+            "2026-10-09",
+            currency,
+        ),
+        ["AUD", "NZD", "USD"].flatMap((code) =>
+            ["income", "cost"].map((kind) => ({
+                sourceKey: `budget:${fixtureId(`${code}-${kind}`)}`,
+                category: `${code} bills`,
+                merchant: "",
+                accountId: fixtureId(`${code}-account`),
+                fundingSourceKey: null,
+            })),
+        ),
+        ["AUD", "NZD", "USD"].map((code) => ({
+            ...allocation,
+            id: fixtureId(`${code}-allocation`),
+            currency: code,
+            accountId: fixtureId(`${code}-account`),
+            goalId: fixtureId(`${code}-goal`),
+        })),
+        ["AUD", "NZD", "USD"].map((code) => ({
+            ...plan.accounts[0],
+            id: fixtureId(`${code}-account`),
+            name: `${code} account`,
+            currency: code,
+        })),
+        ["AUD", "NZD", "USD"].flatMap((code) => [
+            {
+                ...goal,
+                id: fixtureId(`${code}-goal`),
+                name: `${code} buffer`,
+                currency: code,
+            },
+            {
+                ...goal,
+                id: fixtureId(`${code}-spare-goal`),
+                name: `${code} holiday`,
+                currency: code,
+            },
+        ]),
+    );
 let root: Root, container: HTMLDivElement;
 beforeAll(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -153,6 +231,21 @@ function button(text: string) {
 async function click(text: string) {
     await act(async () => button(text).click());
 }
+/** Exercise the labelled select even when its empty value uses a placeholder. */
+const openSelect = async (name: string) => {
+    const label = [
+        ...document.querySelectorAll<HTMLLabelElement>("label"),
+    ].find((node) => node.textContent === name);
+    const trigger = label && document.getElementById(label.htmlFor);
+    if (!trigger) throw new Error(`Missing ${name}`);
+    await act(async () => trigger.click());
+    const list = document.getElementById(
+        trigger.getAttribute("aria-controls") ?? "",
+    );
+    if (!list) throw new Error(`Missing open ${name} choices`);
+
+    return [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+};
 async function submit() {
     const form = document.querySelector<HTMLFormElement>(
         '[role="dialog"] form',
@@ -166,6 +259,116 @@ async function submit() {
 }
 
 describe("budget allocation workflow", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "renders %s balances, breakdowns, payday routing and goal contributions without mixing currencies",
+        async (currency) => {
+            const current = currencyPlan(currency);
+            const currentGoal = current.goals.find(
+                (item) => item.id === fixtureId(`${currency}-goal`),
+            );
+            if (!currentGoal) throw new Error("Missing goal");
+            await act(async () =>
+                root.render(
+                    <>
+                        <BudgetInsights
+                            plan={current}
+                            balanceHeading={<h2>Balance</h2>}
+                            breakdownHeading={<h2>Breakdown</h2>}
+                        />
+                        <BudgetPayday
+                            plan={current}
+                            heading={<h2>Payday</h2>}
+                        />
+                        <BudgetSavings
+                            plan={current}
+                            heading={<h2>Savings</h2>}
+                        />
+                        <GoalFunding plan={current} goal={currentGoal} />
+                    </>,
+                ),
+            );
+            expect(container.textContent).toContain(money(4000, currency));
+            expect(container.textContent).toContain(
+                `Planned expenses ${money(500, currency)}`,
+            );
+            expect(container.textContent).toContain(
+                `${money(250, currency)} planned each month`,
+            );
+            expect(container.textContent).toContain(
+                `Emergency fund ${money(115.38, currency)}`,
+            );
+            expect(container.textContent).toContain("Keep here");
+            expect(container.textContent).toContain(
+                `excluded from this ${currency} summary`,
+            );
+            for (const other of ["AUD", "NZD", "USD"].filter(
+                (code) => code !== currency,
+            )) {
+                expect(container.textContent).not.toContain(`${other} bills`);
+                expect(container.textContent).not.toContain(`${other} account`);
+            }
+        },
+    );
+    it.each(["AUD", "NZD", "USD"])(
+        "pins new %s allocation currency and limits destinations and goals to it",
+        async (currency) => {
+            const current = currencyPlan(currency);
+            await act(async () =>
+                root.render(
+                    <AllocationDialog plan={current} preset="cash_savings" />,
+                ),
+            );
+            await click("Cash savings");
+            // A reporting preference refresh must not reinterpret an already open form.
+            await act(async () =>
+                root.render(
+                    <AllocationDialog
+                        plan={{
+                            ...current,
+                            currency: currency === "USD" ? "AUD" : "USD",
+                        }}
+                        preset="cash_savings"
+                    />,
+                ),
+            );
+            let options = await openSelect("Savings destination");
+            expect(options.map((option) => option.textContent)).toEqual([
+                "Choose an account later",
+                `${currency} account`,
+            ]);
+            await act(async () => options[1].click());
+            options = await openSelect("Linked savings goal (optional)");
+            expect(options.map((option) => option.textContent)).toEqual([
+                "No linked goal",
+                `${currency} holiday`,
+            ]);
+            await act(async () => options[1].click());
+            await submit();
+            expect(save.mock.calls[0][0].allocation).toMatchObject({
+                currency,
+                mode: "remainder",
+                accountId: fixtureId(`${currency}-account`),
+                goalId: fixtureId(`${currency}-spare-goal`),
+            });
+        },
+    );
+    it("preserves the currency of an existing legacy allocation when the reporting default changes", async () => {
+        await act(async () =>
+            root.render(
+                <AllocationDialog
+                    plan={{ ...plan, currency: "NZD" }}
+                    allocation={allocation}
+                />,
+            ),
+        );
+        await click("Edit Emergency fund allocation");
+        await submit();
+        expect(save.mock.calls[0][0].allocation).toMatchObject({
+            currency: "AUD",
+            amount: 250,
+            accountId: allocation.accountId,
+        });
+    });
     it("opens a remainder preset and retains separate entity and request IDs after a failed save", async () => {
         await act(async () =>
             root.render(

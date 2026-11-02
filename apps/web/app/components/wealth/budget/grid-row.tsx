@@ -92,6 +92,7 @@ export function BudgetGridRow({
             )}
 
             <BudgetEntryName
+                currency={plan.currency}
                 entry={entry}
                 editor={editor}
                 handleRef={handleRef}
@@ -360,10 +361,12 @@ function BudgetStatusCell({
 }
 
 function BudgetEntryName({
+    currency,
     entry,
     editor,
     handleRef,
 }: {
+    currency: string;
     entry: RoutedEntry;
     editor: ReturnType<typeof useBudgetEditor>;
     handleRef: ReturnType<typeof useSortable>["handleRef"];
@@ -398,13 +401,13 @@ function BudgetEntryName({
 
                     {(entry.issue ||
                         !entry.active ||
-                        entry.currency !== "AUD" ||
+                        entry.currency !== currency ||
                         entry.direction === "income") && (
                         <span className="block text-xs text-kumo-subtle">
                             {entry.issue ??
                                 (!entry.active
                                     ? "Upcoming"
-                                    : entry.currency !== "AUD"
+                                    : entry.currency !== currency
                                       ? entry.currency
                                       : `${capitalizeFirstLetter(entry.source)} income`)}
                         </span>

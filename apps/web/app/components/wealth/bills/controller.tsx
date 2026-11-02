@@ -104,14 +104,16 @@ export function BillsController({
                                 .filter(
                                     (row) =>
                                         row.entry.direction === "expense" &&
-                                        row.entry.currency === "AUD",
+                                        row.entry.currency ===
+                                            query.data.currency,
                                 )
                                 .reduce(
                                     (sum, row) => sum + row.entry.amount,
                                     0,
                                 ),
+                            query.data.currency,
                         ),
-                        detail: `${title} · AUD`,
+                        detail: `${title} · ${query.data.currency}`,
                     },
                     {
                         label: "Dated income",
@@ -120,20 +122,22 @@ export function BillsController({
                                 .filter(
                                     (row) =>
                                         row.entry.direction === "income" &&
-                                        row.entry.currency === "AUD",
+                                        row.entry.currency ===
+                                            query.data.currency,
                                 )
                                 .reduce(
                                     (sum, row) => sum + row.entry.amount,
                                     0,
                                 ),
+                            query.data.currency,
                         ),
-                        detail: `${title} · AUD`,
+                        detail: `${title} · ${query.data.currency}`,
                     },
                     {
                         label: "Scheduled payments",
                         value: occurrences.length,
                         detail: "All currencies · linked sources and budget",
-                        help: "Planned dates are not payment confirmations. The calendar brings together employment, rent, loan repayments and budget schedules. Totals include dated AUD payments only. Monthly budget averages can differ because the number of payments in a month varies.",
+                        help: `Planned dates are not payment confirmations. The calendar brings together employment, rent, loan repayments and budget schedules. Totals include dated ${query.data.currency} payments only. Monthly budget averages can differ because the number of payments in a month varies.`,
                     },
                 ]}
             />

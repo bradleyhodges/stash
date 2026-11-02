@@ -111,7 +111,7 @@ export function GoalsList({
                                 asOf={asOf}
                                 actions={<GoalActions goal={goal} />}
                                 funding={
-                                    plan && goal.currency === "AUD" ? (
+                                    plan && goal.currency === plan.currency ? (
                                         <GoalFunding goal={goal} plan={plan} />
                                     ) : undefined
                                 }

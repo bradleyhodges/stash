@@ -252,6 +252,40 @@ afterEach(async () => {
 });
 
 describe("budget row action menus", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "creates a budget item in the %s plan currency and previews its amount",
+        async (currency) => {
+            const originalCurrency = plan.currency;
+            plan.currency = currency;
+            try {
+                await act(async () => session.beginEdit());
+                await act(async () => button("Add new item").click());
+                await input('input[name="name"]', `${currency} new expense`);
+                await input('input[name="amount"]', "75");
+                await act(async () =>
+                    element<HTMLFormElement>(
+                        '[role="dialog"] form',
+                    ).dispatchEvent(
+                        new Event("submit", {
+                            bubbles: true,
+                            cancelable: true,
+                        }),
+                    ),
+                );
+                const added = session.draft?.items.find(
+                    (item) => item.budget?.name === `${currency} new expense`,
+                );
+                expect(added?.budget).toMatchObject({ currency, amount: 75 });
+                expect(session.preview).toMatchObject({
+                    currency,
+                    monthlyExpenses: currency === "AUD" ? 175 : 75,
+                });
+            } finally {
+                await act(async () => session.cancelEdit());
+                plan.currency = originalCurrency;
+            }
+        },
+    );
     it("sorts categories and keeps repeated category choices until Apply", async () => {
         await openRowAction("Internet", "Modify");
         const dialog = element('[role="dialog"]');

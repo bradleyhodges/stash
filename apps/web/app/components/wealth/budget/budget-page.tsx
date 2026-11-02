@@ -115,7 +115,8 @@ export async function BudgetPage() {
                                         </div>
                                         <SectionDescription>
                                             Income, planned costs and savings ·
-                                            monthly average in AUD
+                                            monthly averages in your reporting
+                                            currency
                                         </SectionDescription>
                                     </div>
                                 }

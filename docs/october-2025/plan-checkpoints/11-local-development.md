@@ -62,6 +62,14 @@ active and `open-matching.md` remains excluded.
   tests pass. Patch installation succeeded. Only the three patch-related lockfile
   changes are staged; existing user dependency changes remain uncommitted.
 
+A separate protected launcher subsequently replaced the web route again at 16:17
+with a port that had no listener. Core and Next remained healthy. At 16:22 restored
+only the web entry under the same lock, after rechecking the dead upstream and
+healthy replacement; preserved the new Pro route. HTTPS startup status again
+reports ready/100%. The shared routing file can be changed by other launchers;
+verify it if a future browser request returns Portless's 502 page. Do not kill
+unidentified protected processes or force-replace the Pro route.
+
 ## Remaining broader work
 
 The hosted-notification adapter still needs its deployment/configuration audit;

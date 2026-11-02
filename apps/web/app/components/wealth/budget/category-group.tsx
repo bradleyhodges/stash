@@ -145,7 +145,7 @@ export function BudgetCategoryGroup({
                             ) : (
                                 money(
                                     (monthly * 12) / periodFactor[column],
-                                    currencies[0] ?? "AUD",
+                                    currencies[0] ?? plan.currency,
                                     !(plan.editor?.showCents ?? true),
                                 )
                             ))}

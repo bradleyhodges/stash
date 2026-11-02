@@ -38,7 +38,8 @@ export function BudgetPayday({
     const choosePayingFrom =
         !!combinedPaydayFrequency(source) && receivingAccounts.length > 1;
     const receiving = plan.accounts.find(
-        (a) => a.id === payday?.income.accountId && a.currency === "AUD",
+        (a) =>
+            a.id === payday?.income.accountId && a.currency === plan.currency,
     );
 
     return (
@@ -67,7 +68,10 @@ export function BudgetPayday({
                                     income
                                 </p>
                                 <p className="mt-1 text-2xl font-semibold tabular-nums">
-                                    {money(payday.income.amount ?? 0)}
+                                    {money(
+                                        payday.income.amount ?? 0,
+                                        plan.currency,
+                                    )}
                                 </p>
                             </div>
                         </div>
@@ -161,18 +165,24 @@ export function BudgetPayday({
                                             {destination.items
                                                 .map(
                                                     (i) =>
-                                                        `${i.name} ${money(i.amount)}`,
+                                                        `${i.name} ${money(i.amount, plan.currency)}`,
                                                 )
                                                 .join(" · ")}
                                         </p>
                                     </div>
                                     <p className="pl-6 font-semibold tabular-nums sm:pl-0">
-                                        {money(destination.amount)}
+                                        {money(
+                                            destination.amount,
+                                            plan.currency,
+                                        )}
                                     </p>
                                 </div>
                             ))}
                         </div>
-                        <PaydayRemaining unallocated={payday.unallocated} />
+                        <PaydayRemaining
+                            unallocated={payday.unallocated}
+                            currency={plan.currency}
+                        />
                         <p className="text-sm leading-6 text-kumo-subtle">
                             Suggested transfers only. This does not send money
                             or assume a standing order exists. Weekly and
@@ -189,7 +199,14 @@ export function BudgetPayday({
     );
 }
 
-function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
+/** Format the remaining amount in the same currency as its income plan. */
+const PaydayRemaining = ({
+    unallocated,
+    currency,
+}: {
+    unallocated: number | null;
+    currency: string;
+}) => {
     return (
         <div className="flex flex-wrap justify-between gap-3 border-t border-kumo-line pt-4 text-sm">
             <span>
@@ -204,8 +221,8 @@ function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
             >
                 {unallocated === null
                     ? "Needs review"
-                    : money(Math.abs(unallocated))}
+                    : money(Math.abs(unallocated), currency)}
             </strong>
         </div>
     );
-}
+};

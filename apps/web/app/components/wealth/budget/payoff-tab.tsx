@@ -151,7 +151,7 @@ export function BudgetPayoffTab({
                                                 i % 5 !== 0 && "opacity-0",
                                             )}
                                         >
-                                            {money(i * 100, true)}
+                                            {money(i * 100, currency, true)}
                                         </span>
                                     </span>
                                 ))}

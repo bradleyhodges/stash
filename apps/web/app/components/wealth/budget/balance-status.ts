@@ -21,10 +21,11 @@ export function budgetBalanceStatus(
 
 /** Explain which source setup hides available money while preserving known totals. */
 export function budgetPlanReviewMessage(
-    plan: Pick<AllocationPlan, "entries" | "allocations">,
+    plan: Pick<AllocationPlan, "entries" | "allocations" | "currency">,
 ) {
     const missing = plan.entries.filter(
-        (entry) => entry.active && entry.currency === "AUD" && entry.issue,
+        (entry) =>
+            entry.active && entry.currency === plan.currency && entry.issue,
     ).length;
     if (missing)
         return `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`;

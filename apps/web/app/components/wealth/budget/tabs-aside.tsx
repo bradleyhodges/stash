@@ -51,6 +51,7 @@ export function BudgetTabsAside() {
     const spendingAssessment =
         !plan.incomplete &&
         currentSpending.data &&
+        currentSpending.data.currency === plan.currency &&
         currentSpending.data.coverage.unavailable === 0
             ? assessMonthlySpending(
                   plan.monthlyExpenses,
@@ -75,7 +76,10 @@ export function BudgetTabsAside() {
                                         font.figtree.className,
                                     )}
                                 >
-                                    {money(allocationPlan.monthlySavings)}
+                                    {money(
+                                        allocationPlan.monthlySavings,
+                                        allocationPlan.currency,
+                                    )}
                                 </span>
                             ),
                             showLabel: true,
@@ -148,12 +152,23 @@ export function BudgetTabsAside() {
                             <TooltipContent className="max-w-72 text-center">
                                 <p>
                                     You&apos;ve spent{" "}
-                                    {money(currentSpending.data.outflow)} of{" "}
-                                    {money(spendingAssessment.expectedToDate)}{" "}
+                                    {money(
+                                        currentSpending.data.outflow,
+                                        plan.currency,
+                                    )}{" "}
+                                    of{" "}
+                                    {money(
+                                        spendingAssessment.expectedToDate,
+                                        plan.currency,
+                                    )}{" "}
                                     expected by today. At your current daily
                                     pace, you&apos;re projected to spend{" "}
-                                    {money(spendingAssessment.projectedTotal)}{" "}
-                                    of your {money(plan.monthlyExpenses)}{" "}
+                                    {money(
+                                        spendingAssessment.projectedTotal,
+                                        plan.currency,
+                                    )}{" "}
+                                    of your{" "}
+                                    {money(plan.monthlyExpenses, plan.currency)}{" "}
                                     monthly budget.
                                 </p>
                             </TooltipContent>

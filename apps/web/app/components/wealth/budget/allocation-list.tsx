@@ -83,7 +83,7 @@ export function BudgetSavings({
                                             "Choose a savings account"
                                         )}
                                         {allocation.goalName
-                                            ? ` Ã‚· ${allocation.goalName}`
+                                            ? ` · ${allocation.goalName}`
                                             : ""}
                                     </p>
                                     {allocation.issue && (
@@ -93,8 +93,7 @@ export function BudgetSavings({
                                     )}
                                     {allocation.goalRemaining === 0 && (
                                         <p className="mt-1 text-sm text-teal-700 dark:text-teal-300">
-                                            Goal reached Ã‚· contributions
-                                            paused
+                                            Goal reached · contributions paused
                                         </p>
                                     )}
                                 </div>
@@ -102,13 +101,16 @@ export function BudgetSavings({
                                     <p className="font-semibold tabular-nums">
                                         {allocation.monthlyAmount === null
                                             ? "Needs review"
-                                            : money(allocation.monthlyAmount)}
+                                            : money(
+                                                  allocation.monthlyAmount,
+                                                  allocation.currency ?? "AUD",
+                                              )}
                                     </p>
                                     <p className="mt-1 text-xs text-kumo-subtle">
                                         {allocation.mode === "remainder"
                                             ? "Remaining income"
                                             : allocation.mode === "percent"
-                                              ? `${allocation.amount}% of income Ã‚· monthly`
+                                              ? `${allocation.amount}% of income · monthly`
                                               : "per month"}
                                     </p>
                                 </div>

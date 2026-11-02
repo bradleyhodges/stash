@@ -21,7 +21,9 @@ Backend runtime commit: 3611f00. Public currency context, report cache isolation
 and shared form defaults are committed in f479c7f; all 718 component tests pass.
 The local Portless route store now has a version-pinned Windows process-liveness
 fix and two regression tests; see checkpoint11 for the route repair and evidence.
-Next: connect individual financial screens, form/chart defaults and labels, then
+Budget display, allocation/item forms, goal funding and bills metrics now use
+their report/record currencies; 65 unit and 73 component checks pass. Next: connect
+wealth and cash-flow screens, remaining form/chart defaults and planning, then
 validate mixed-currency UI workflows. Full
 AUD/NZD/USD support is explicitly required by the source plan but is not complete
 yet. Notification deployment audit and updated-container/final checks remain.

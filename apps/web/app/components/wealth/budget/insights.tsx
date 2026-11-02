@@ -45,7 +45,7 @@ export function BudgetInsights({
                                 Income
                             </span>
                             <p className="mt-2 text-xl font-semibold tabular-nums">
-                                {money(income)}
+                                {money(income, plan.currency)}
                             </p>
                         </div>
                         <div>
@@ -57,7 +57,7 @@ export function BudgetInsights({
                                 Planned spending
                             </span>
                             <p className="mt-2 text-xl font-semibold tabular-nums">
-                                {money(spending)}
+                                {money(spending, plan.currency)}
                             </p>
                         </div>
                     </div>
@@ -66,7 +66,7 @@ export function BudgetInsights({
                             Reserved for savings
                         </span>
                         <strong className="tabular-nums">
-                            {money(plan.monthlySavings)}
+                            {money(plan.monthlySavings, plan.currency)}
                         </strong>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -81,7 +81,7 @@ export function BudgetInsights({
                             >
                                 {surplus === null
                                     ? "Complete your plan"
-                                    : money(Math.abs(surplus))}
+                                    : money(Math.abs(surplus), plan.currency)}
                             </p>
                         </div>
                         <ToneBadge tone={status.tone}>
@@ -112,7 +112,7 @@ export function BudgetInsights({
                     {!plan.entries.some(
                         (entry) =>
                             entry.active &&
-                            entry.currency === "AUD" &&
+                            entry.currency === plan.currency &&
                             entry.direction === "expense" &&
                             entry.source === "budget",
                     ) && (
@@ -125,7 +125,7 @@ export function BudgetInsights({
                     {plan.excludedCurrencies.length > 0 && (
                         <p className="text-sm text-kumo-subtle">
                             {plan.excludedCurrencies.join(", ")} amounts are
-                            excluded from this AUD summary.
+                            excluded from this {plan.currency} summary.
                         </p>
                     )}
                 </SectionContent>

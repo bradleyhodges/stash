@@ -319,6 +319,7 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
             liabilities: [],
         },
         draft.base.asOf,
+        draft.base.currency,
     );
     const originals = new Map(
         draft.base.entries.map((entry) => [entry.id, entry]),
@@ -340,7 +341,7 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
         ];
     });
     const active = entries.filter(
-        (entry) => entry.active && entry.currency === "AUD",
+        (entry) => entry.active && entry.currency === draft.base.currency,
     );
     const round = (value: number) =>
         Math.round((value + Number.EPSILON) * 100) / 100;

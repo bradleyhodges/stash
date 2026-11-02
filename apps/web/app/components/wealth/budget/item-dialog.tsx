@@ -128,7 +128,7 @@ export function BudgetItemDialog({
             item?.category ?? category ?? "Uncategorised",
         ]),
     ].sort((a, b) => a.localeCompare(b));
-    const currency = item?.budget?.currency ?? entry?.currency ?? "AUD";
+    const currency = item?.budget?.currency ?? entry?.currency ?? plan.currency;
     const sourceAccount =
         entry?.source === "employment" || entry?.source === "rental";
 
@@ -211,7 +211,9 @@ export function BudgetItemDialog({
                                   name: "",
                                   direction,
                                   amount: 0,
-                                  currency: "AUD",
+                                  currency:
+                                      editor.draft?.base.currency ??
+                                      plan.currency,
                                   frequency: "month",
                                   nextDue: plan.asOf,
                               },

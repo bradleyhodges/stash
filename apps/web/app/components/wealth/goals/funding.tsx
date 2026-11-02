@@ -26,7 +26,7 @@ export function GoalFunding({
                           ? "Contributions paused"
                           : allocation.monthlyAmount === null
                             ? "Contribution needs review"
-                            : `${money(allocation.monthlyAmount)} planned each month`}
+                            : `${money(allocation.monthlyAmount, allocation.currency ?? "AUD")} planned each month`}
                 </p>
                 <p className="mt-1 leading-5 text-kumo-subtle">
                     {allocation ? (

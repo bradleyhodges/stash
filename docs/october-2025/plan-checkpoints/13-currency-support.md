@@ -125,13 +125,31 @@ from apps/web). Browser foundation commit: f479c7f.
 The local authenticated dashboard was verified through HTTPS Portless, loaded
 its real data and reported no browser errors. No settings were changed.
 
-Next screen groups:
+## Budget currency screens — completed 2026-11-02
 
-- Budget: editor draft composition, overview/status/breakdown/payday/savings
-  amount formatters, allocation currency payload and account/goal filtering,
-  item creation defaults, grid foreign-currency warnings and bill selection.
+Budget draft previews, balances, breakdowns, savings, payday transfers and bills
+metrics use the returned plan currency. Other-currency records remain visible in
+the table/calendar and are excluded from totals. Spending comparisons require
+matching report currencies. New budget items use the draft's currency. Allocation
+forms submit an explicit currency, pin it while open and restrict account/goal
+choices to matching records. Existing legacy allocations remain AUD. Goal funding
+is available for the matching reporting currency and formats the allocation's own
+amount. Loan payoff slider labels use the loan currency.
+
+Validation: 65 focused unit tests pass; 73 component tests across allocations,
+editor, payday, payoff, save/navigation, calendar and bills currency pass. The first
+allocation run exposed fixture identifier and select-lookup mistakes; corrected
+fixtures use production-valid IDs and scope options through the control's
+accessible relationship. All 11 allocation cases pass on the final rerun. Web
+typecheck and scoped Biome (21 files) pass. No financial records/settings were
+modified during validation. The real authenticated Budget overview loaded through
+HTTPS Portless with no browser console errors after the external route repair
+recorded in checkpoint11.
+
+Remaining screen groups:
+
 - Wealth: overview summary and history series/axes, asset/investment metrics,
-  goal funding eligibility and currency-aware liability metric defaults.
+  and currency-aware liability metric defaults.
 - Forms: loan default, other-asset valuation fallback, employment currency input
   and any source-specific hard-coded AUD defaults.
 - Planning: pin each scenario's currency; explicit FIRE planning currency on
