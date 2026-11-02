@@ -179,6 +179,29 @@ Remaining screen groups:
   lots. Keep the Australian tax calculator clearly AUD/Australia-specific.
 - Settings: replace the old quote-only currency hint and AUD-only reports copy.
 
+## Employment and liability form currencies — completed 2026-11-02
+
+New manual loans capture the default for each editing session; existing loans and
+explicitly linked bank accounts retain their own currency. The form now displays
+that currency. Employment exposes the shared currency field instead of silently
+submitting AUD, pins the creation default, and preserves edited records. Non-AUD
+employment does not receive Australian tax/super defaults; saved legacy Australian
+details remain intact. Existing bill-rule drafts also use the instance default
+when neither a source nor transaction supplies a currency. This does not implement
+the excluded open-matching contribution feature.
+
+Validation: 43 component tests pass across income (18), loan autofill (7), and
+existing bill matching (18). New coverage checks AUD/NZD/USD creation, an open
+session surviving a changed default, reopening with the new default, linked
+account priority, and saving an AUD employment while NZD is configured. Initial
+test failures came from an optional-field label lookup, an asynchronous navigation
+boundary and a duplicate fixed-AUD test mock; corrected those fixtures and all
+18 income cases pass. Web typecheck and scoped Biome pass.
+
+Next: ordinary/precious-metal asset defaults, including fixing the discovered
+editor behavior that relabels an existing asset with a different quote currency.
+Then planning, settings copy and the remaining broader-goal validation.
+
 ## Discovery pointers
 
 - Instance default exists: `stash.instance_config.currency`; its current schema

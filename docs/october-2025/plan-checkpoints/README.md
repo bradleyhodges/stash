@@ -28,7 +28,10 @@ Wealth and cash-flow report displays are also complete, with 54 component checks
 remaining form defaults and planning, then
 validate mixed-currency UI workflows. Full
 AUD/NZD/USD support is explicitly required by the source plan but is not complete
-yet. Notification deployment audit and updated-container/final checks remain.
+yet. Employment/manual-loan defaults and existing bill-rule fallback are now
+connected and validated (43 component cases); next are asset/metal currency
+preservation and planning. Notification deployment audit and
+updated-container/final checks remain.
 
 The local-development follow-up is committed: b4a0ee9 restores `pnpm dev` from
 apps/server through HTTPS Portless and repairs the verified local migration issues;

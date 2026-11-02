@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 
 import type { Employment } from "@/lib/income/types";
 
+import { CurrencyField } from "../../wealth/forms/currency-field";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { FieldError } from "../../wealth/forms/form-state";
@@ -76,12 +77,6 @@ export function EmployerFields({
 
     return (
         <>
-            <input
-                type="hidden"
-                name="currency"
-                value={employment?.currency ?? "AUD"}
-            />
-
             <Field
                 name="legalName"
                 label="Employer name"
@@ -139,6 +134,8 @@ export function EmployerFields({
                     })}
                 />
             </FormGrid>
+
+            <CurrencyField value={employment?.currency} />
 
             <FormGrid
                 className={cn(

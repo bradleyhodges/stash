@@ -19,6 +19,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconGitCompare, IconHelp } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
 import { billMatchingRuleSchema } from "@/lib/wealth/budget-schemas";
@@ -70,6 +71,7 @@ export function BillRuleDialog({
     ) => void;
 }) {
     const save = useBillMatchingCommand();
+    const { currency } = useInstanceIdentity();
     const [draft, setDraft] = useState<MatchingDraft | null>(null);
     const [initial, setInitial] = useState("");
     const [chosen, setChosen] = useState<Transaction[]>([]);
@@ -86,7 +88,8 @@ export function BillRuleDialog({
         sourceKey: source?.id ?? "",
         name: source?.name ?? "",
         enabled: true,
-        currency: source?.currency ?? initialTransactions[0]?.currency ?? "AUD",
+        currency:
+            source?.currency ?? initialTransactions[0]?.currency ?? currency,
         merchantId: null,
         merchantName: source?.merchant || null,
         amount: null,

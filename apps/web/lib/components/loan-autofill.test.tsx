@@ -7,9 +7,10 @@ import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import { LoanDialog } from "../../app/components/wealth/liabilities/loan-dialog";
 import type { BankAccount } from "../wealth/types";
 
+const identity = vi.hoisted(() => ({ currency: "AUD" }));
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
-        currency: "AUD",
+        currency: identity.currency,
         brandfetchClientId: "test-client",
         instanceName: "Stash",
     }),
@@ -19,8 +20,19 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/lib/wealth/client", () => ({ useWealthCommand: () => vi.fn() }));
 vi.mock("../../app/components/wealth/forms/entry-dialog", () => ({
-    EntryDialog: ({ children }: { children: ReactNode }) => (
-        <form>{children}</form>
+    EntryDialog: ({
+        children,
+        onOpen,
+    }: {
+        children: ReactNode;
+        onOpen: () => void;
+    }) => (
+        <form>
+            <button type="button" onClick={onOpen}>
+                Reopen
+            </button>
+            {children}
+        </form>
     ),
 }));
 
@@ -71,10 +83,40 @@ const mortgage: BankAccount = {
 };
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
+    identity.currency = "AUD";
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
+});
+
+it.each(["AUD", "NZD", "USD"])(
+    "pins a manual loan's %s creation currency until its next session",
+    async (currency) => {
+        identity.currency = currency;
+        await act(async () => root.render(<LoanDialog accounts={[]} />));
+        expect(formData().get("currency")).toBe(currency);
+        identity.currency = currency === "AUD" ? "USD" : "AUD";
+        await act(async () => root.render(<LoanDialog accounts={[]} />));
+        expect(formData().get("currency")).toBe(currency);
+        const reopen = container.querySelector<HTMLButtonElement>("button");
+        if (!reopen) throw new Error("Missing test session trigger");
+        await act(async () => reopen.click());
+        expect(formData().get("currency")).toBe(identity.currency);
+    },
+);
+
+it("uses the deliberately linked account's currency before the reporting default", async () => {
+    identity.currency = "NZD";
+    await act(async () =>
+        root.render(
+            <LoanDialog accounts={[{ ...mortgage, currency: "USD" }]} />,
+        ),
+    );
+    expect(formData().get("currency")).toBe("NZD");
+    await chooseAccount(mortgage.name);
+    expect(formData().get("currency")).toBe("USD");
+    expect(readLoan(formData(), "USD", mortgage.id).currency).toBe("USD");
 });
 afterEach(async () => {
     await act(async () => root.unmount());

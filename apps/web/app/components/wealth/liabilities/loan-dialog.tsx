@@ -5,16 +5,19 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconCreditCard, IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { BankAccount, Liability, WealthState } from "@/lib/wealth/types";
 
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
 import { LoanFields } from "../forms/loan-fields";
 import { readLoan } from "../forms/loan-values";
 import { SelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
 
-export function LoanDialog({
+/** Preserve an edited loan's currency and capture the default for each new session. */
+export const LoanDialog = ({
     loan,
     accounts,
     currency,
@@ -27,8 +30,12 @@ export function LoanDialog({
     currency?: WealthState["reportingCurrency"];
     noTriggerIcon?: boolean;
     customTrigger?: React.ReactElement;
-} & EntryDialogControl) {
+} & EntryDialogControl) => {
     const save = useWealthCommand();
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [sessionCurrency, setSessionCurrency] = useState(
+        currency ?? defaultCurrency,
+    );
     const [accountId, setAccountId] = useState(loan?.linkedAccountId ?? "");
     const [balanceSource, setBalanceSource] = useState(
         loan?.balanceSource ?? "manual",
@@ -37,8 +44,9 @@ export function LoanDialog({
         (account) => account.id === accountId,
     );
     const loanCurrency =
-        loan?.currency ?? selectedAccount?.currency ?? currency ?? "AUD";
+        loan?.currency ?? selectedAccount?.currency ?? sessionCurrency;
     const reset = () => {
+        setSessionCurrency(currency ?? defaultCurrency);
         setAccountId(loan?.linkedAccountId ?? "");
         setBalanceSource(loan?.balanceSource ?? "manual");
     };
@@ -117,6 +125,13 @@ export function LoanDialog({
             />
 
             <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
+                <Field
+                    name="currency"
+                    label="Currency"
+                    value={loanCurrency}
+                    readOnly
+                    hint="Uses the saved liability or linked account currency. New manual liabilities use the reporting currency when the form opens."
+                />
                 <h3 className="text-[15px] font-[650]">Balance tracking</h3>
                 <p className="mb-6 text-xs text-kumo-subtle">
                     Choose between manually recording repayments as you go, or
@@ -145,9 +160,10 @@ export function LoanDialog({
             </section>
         </EntryDialog>
     );
-}
+};
 
-function linkedAccountLoanType(account: BankAccount | undefined) {
+/** Map supported bank products to the existing liability editor's defaults. */
+const linkedAccountLoanType = (account: BankAccount | undefined) => {
     if (account?.type === "credit-card") return "credit";
     if (
         account?.type === "loan" &&
@@ -157,4 +173,4 @@ function linkedAccountLoanType(account: BankAccount | undefined) {
         return "mortgage";
 
     return undefined;
-}
+};
