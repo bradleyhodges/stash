@@ -157,6 +157,7 @@ async function fixture(failedTable?: string) {
         ],
         wealth_planning: [
             {
+                currency: "AUD",
                 annual_income: 80000,
                 annual_expenses: 40000,
                 retirement_age: 65,
@@ -165,6 +166,17 @@ async function fixture(failedTable?: string) {
                 inflation: 2,
                 withdrawal_rate: 3,
                 include_super: true,
+            },
+            {
+                currency: "NZD",
+                annual_income: 95000,
+                annual_expenses: 50000,
+                retirement_age: 65,
+                current_age: 40,
+                expected_return: 6,
+                inflation: 2,
+                withdrawal_rate: 3,
+                include_super: false,
             },
         ],
     };

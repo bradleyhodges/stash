@@ -60,6 +60,13 @@ preservation, separate NZD/USD rows, duplicate savings choices, invalid currency
 legacy SQL calls, repeat startup and retained RLS/runtime grants. Database and web
 type checks pass; scoped Biome reports zero findings.
 
+Post-migration follow-up: 19 focused read/schema tests pass after updating the
+native planning fixture with explicit AUD and NZD rows. The real reconstruction
+integration also passes **12 tests**, including restricted staging, rollback,
+constraints, cancellation and a 10,000-transaction copy (1.933 seconds for the
+measured copy, 5,174 transactions/second on this workstation). Disposable test
+databases were removed by the test cleanup.
+
 Restarted the existing local development supervisor through its source watcher.
 The automatic migration succeeded. HTTPS `/_core/startup/status` reports ready,
 100%, all four tasks complete and **16 of 16 updates checked**. Portless remains
@@ -72,9 +79,18 @@ at `https://web.stash.localhost`; no local business amounts were changed.
   No per-user reporting-currency preference exists in wealth preferences.
 - Allocation records/uniqueness: `budget_allocation` in `drizzle/schema.ts`,
   `budget/plan-inputs.ts`, `budget/write.ts`, `budget/allocations.ts`.
-- `wealth_planning` currently has a user-only primary key, with read/write in
-  `wealth/read.ts` and `wealth/planning.ts`. Bootstrap SQL also contains legacy
-  wealth functions referencing this table; verify their current use/contracts.
+- `wealth_planning` now has a user-and-currency primary key. The TypeScript
+  reader/writer in `wealth/read.ts` and `wealth/planning.ts` still explicitly use
+  AUD. The new migration preserves legacy SQL function behavior separately.
+- `wealth/schemas.ts` still requires `reportingCurrency: z.literal("AUD")`;
+  update it with the readers. Type interfaces already accept a currency string.
+- Public browser identity lives in `apps/web/app/context/instance-config.tsx`,
+  supplied by `app/components/layout/index.tsx`; it does not yet include currency.
+  The admin config mutation refreshes the layout but must also invalidate the
+  relevant financial queries when the default currency changes.
+- Settings currently offers all ISO currencies, whereas the shared supported
+  currency catalogue lists only AUD. Preserve existing record currencies and
+  avoid silently relabelling other configured quote currencies during cutover.
 - Snapshot uniqueness already includes currency. `wealth/snapshots.ts` and
   `wealth/jobs.ts` still hard-code AUD. Snapshot details now accept currency.
 - `transactions/insights.ts` still selects AUD before aggregation.

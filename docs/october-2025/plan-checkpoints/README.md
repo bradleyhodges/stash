@@ -4,13 +4,18 @@ Source of truth: [../plan.md](../plan.md). `open-matching.md` is explicitly excl
 
 ## Latest resume point — 2026-11-02
 
-The web acceptance repairs are complete and validated (712 component tests,
-11 setup/auth proxy tests, web typecheck and scoped Biome). See
-12-web-acceptance.md. The next major implementation is full AUD/NZD/USD support,
-explicitly required by the source plan but missing from the older stage list.
-Preserve the currency of existing allocations and planning records when adding
-configurable reporting/default currencies. Notification deployment audit and
-updated-container/final acceptance checks also remain.
+The web acceptance repairs are committed in 90d256b and validated (712 component
+tests, 11 setup/auth proxy tests, web typecheck and scoped Biome). See
+12-web-acceptance.md. Currency calculation foundation 22a0925 and persistence
+migration cbf5364 are also committed. Existing allocations/planning amounts retain
+AUD, with separate saved planning and savings choices per currency. All 14
+migration tests passed; the local automatic upgrade now verifies 16 migrations.
+See 13-currency-support.md for exact evidence and remaining currency work.
+
+Next: connect effective reporting currency to readers, allocation/planning
+commands and form/chart defaults, then validate mixed-currency workflows. Full
+AUD/NZD/USD support is explicitly required by the source plan but is not complete
+yet. Notification deployment audit and updated-container/final checks remain.
 
 The local-development follow-up is committed: b4a0ee9 restores `pnpm dev` from
 apps/server through HTTPS Portless and repairs the verified local migration issues;
@@ -22,9 +27,9 @@ retry states and automatic readiness handoff. See 11-local-development.md and
 The proprietary workers now live in `C:/Users/bradley/Projects/stash-pro/workers`,
 tracked by the separate Stash Pro repository. The prior notification-adapter files
 are already tracked there. The older paragraphs below are historical and do not
-prove current completion. Resume with the web regression changes still in this
-web acceptance checkpoint, the current notification deployment audit, updated-container smoke,
-and a complete requirement-by-requirement plan audit. Docker Desktop was stopped
+prove current completion. Resume from checkpoint13, then the notification
+deployment audit, updated-container smoke and requirement-by-requirement review.
+Docker Desktop was stopped
 at the latest check. Do not mark the overall goal complete yet.
 
 ## Recovery instructions
