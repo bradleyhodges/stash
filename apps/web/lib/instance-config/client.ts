@@ -52,9 +52,31 @@ export function useInstanceConfigMutation() {
                 }),
                 "Application settings could not be saved",
             ),
-        onSuccess: async (state) => {
+        onSuccess: async (state, input) => {
             await client.cancelQueries({ queryKey });
             client.setQueryData(queryKey, state);
+            if (input.values?.currency !== undefined) {
+                // Abort pre-change reads before refreshing the public currency context.
+                const reports = [
+                    ["wealth"],
+                    ["budget-plan"],
+                    ["transactions", "insights"],
+                ] as const;
+                await Promise.all(
+                    reports.map((queryKey) =>
+                        client.cancelQueries({ queryKey }),
+                    ),
+                );
+                // Refetch only after the new currency key is mounted by the refreshed layout.
+                await Promise.all(
+                    reports.map((queryKey) =>
+                        client.invalidateQueries({
+                            queryKey,
+                            refetchType: "none",
+                        }),
+                    ),
+                );
+            }
             router.refresh();
             await Promise.all([
                 client.invalidateQueries({

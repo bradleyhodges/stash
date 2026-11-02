@@ -1,4 +1,5 @@
 "use client";
+
 import type {
     CashFlow,
     CashFlowFilters,
@@ -14,6 +15,7 @@ import {
 } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";
+import { useInstanceIdentity } from "@/app/context/instance-config";
 
 import { cashFlowFilters } from "./schemas";
 import type {
@@ -56,10 +58,11 @@ export function useSuggestions() {
     });
 }
 export function useCashFlow(filters: CashFlowFilters) {
+    const { currency } = useInstanceIdentity();
     const params = transactionQueryParams(filters);
 
     return useQuery({
-        queryKey: ["transactions", "insights", params.toString()],
+        queryKey: ["transactions", "insights", params.toString(), currency],
         queryFn: ({ signal }) =>
             load<CashFlow>(`/api/transactions/insights?${params}`, signal),
         enabled: cashFlowFilters.safeParse(filters).success,

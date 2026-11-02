@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
+
 import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
 
@@ -39,11 +41,13 @@ export function useEntrySession({
     url?: string | false;
     returnUrl?: string;
 }) {
+    const { currency: defaultCurrency } = useInstanceIdentity();
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [session, setSession] = useState(0);
-    const [currency, setCurrency] = useState("AUD");
+    const [currency, setCurrency] = useState(defaultCurrency);
+    const sessionCurrency = useRef(defaultCurrency);
     const appForm = useAppForm(validate);
     const { reset } = appForm.methods;
     const saving = useRef(false);
@@ -69,6 +73,8 @@ export function useEntrySession({
         );
     const begin = useCallback(() => {
         dismissed.current = false;
+        sessionCurrency.current = defaultCurrency;
+        setCurrency(defaultCurrency);
         requestId.current = crypto.randomUUID();
         submittedSnapshot.current = null;
         reset();
@@ -76,7 +82,7 @@ export function useEntrySession({
         setError(null);
         onOpen?.();
         setOpen(true);
-    }, [onOpen, reset]);
+    }, [defaultCurrency, onOpen, reset]);
     useEffect(() => {
         if (!initiallyOpen || openedInitially.current) return;
         openedInitially.current = true;
@@ -90,7 +96,9 @@ export function useEntrySession({
     });
     const readCurrency = useCallback((element: HTMLFormElement | null) => {
         if (!element) return;
-        const value = String(new FormData(element).get("currency") ?? "AUD");
+        const value = String(
+            new FormData(element).get("currency") ?? sessionCurrency.current,
+        );
         if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
     }, []);
     const attachForm = useCallback(

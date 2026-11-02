@@ -913,6 +913,7 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),

@@ -79,6 +79,7 @@ it("keeps unknown transfers and ordinary merchants as plain text", async () => {
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),

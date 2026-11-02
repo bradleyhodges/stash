@@ -17,8 +17,10 @@ commands and snapshots (checkpoint13 runtime stage). Validation: 1,563 web unit
 tests, 390 server tests, three rollback-only PostgreSQL currency scenarios, both
 type checks and scoped Biome pass. User WIP remains excluded.
 
-Next: connect public currency context, query cache isolation, form/chart defaults
-and labels, then validate mixed-currency UI workflows. Full
+Backend runtime commit: 3611f00. Public currency context, report cache isolation
+and shared form defaults are also implemented; see checkpoint13 for validation.
+Next: connect individual financial screens, form/chart defaults and labels, then
+validate mixed-currency UI workflows. Full
 AUD/NZD/USD support is explicitly required by the source plan but is not complete
 yet. Notification deployment audit and updated-container/final checks remain.
 

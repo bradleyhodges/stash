@@ -12,6 +12,7 @@ import { InstanceConfigProvider } from "../../app/context/instance-config";
 
 const defaults = {
     instanceName: "Fixture",
+    currency: "AUD",
     brandfetchClientId: "",
     dateFormat: "DD/MM/YYYY",
     timeFormat: "h:mm a",

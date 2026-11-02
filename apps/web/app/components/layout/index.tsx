@@ -38,6 +38,7 @@ export const AuthenticatedLayout = async ({
                     ? config.brandfetch_client_id
                     : "",
                 instanceName: config.instance_name,
+                currency: config.currency,
                 dateFormat: config.date_format,
                 timeFormat: config.time_format,
             }}

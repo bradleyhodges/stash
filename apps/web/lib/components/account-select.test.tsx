@@ -10,6 +10,7 @@ import { AccountSelectField } from "../../app/components/wealth/forms/account-se
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),

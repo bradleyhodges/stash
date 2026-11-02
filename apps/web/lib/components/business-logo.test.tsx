@@ -8,6 +8,7 @@ import type { Transaction } from "../transactions/types";
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client",
         instanceName: "Stash",
     }),

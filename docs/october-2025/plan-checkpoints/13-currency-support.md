@@ -26,7 +26,8 @@ Executed checks:
 ## Remaining implementation stages
 
 1. Backend readers, commands and snapshots are complete (runtime stage below).
-2. Connect setup/settings and financial forms to AUD/NZD/USD, AUD default.
+2. Public currency context, shared form defaults and report cache isolation are
+   connected (browser foundation below). Finish the individual financial screens.
    Replace hard-coded AUD filters/labels in budget, goals, assets, investments,
    charts and planning. Honor edited-record currency over creation defaults.
    Keep Australian tax/super rules explicitly Australian; no NZ/US tax engine.
@@ -101,6 +102,42 @@ Executed validation:
 UI defaults, labels and currency-aware query caches remain to be implemented;
 do not treat this backend stage as complete end-to-end currency support.
 
+## Browser currency foundation — completed 2026-11-02
+
+Authenticated layout exposes the effective public currency. Wealth, Budget and
+cash-flow query keys include it. A successful currency-setting change cancels old
+reads and marks all report currencies stale before refreshing the layout; stale
+requests cannot overwrite the replacement data. Reports use their returned currency
+when the remaining display stage is connected.
+
+Shared CurrencyField uses the edited record or installation default and pins it
+for the open form session. Entry-dialog money controls also retain their session
+currency. Later forms pick up a changed default. The shared supported catalogue
+now lists AUD, NZD and USD without removing existing ISO record currencies.
+
+Validation: web typecheck passes; 28 changed files pass scoped Biome. Eleven
+focused component checks and two query-hook checks pass. The first complete
+component run passed 716 tests and timed out in two existing five-second cases;
+all 57 cases in those files plus the new currency/mutation cases pass with two
+workers. A complete two-worker rerun is in progress; do not assume its result.
+The local authenticated dashboard was verified through HTTPS Portless, loaded
+its real data and reported no browser errors. No settings were changed.
+
+Next screen groups:
+
+- Budget: editor draft composition, overview/status/breakdown/payday/savings
+  amount formatters, allocation currency payload and account/goal filtering,
+  item creation defaults, grid foreign-currency warnings and bill selection.
+- Wealth: overview summary and history series/axes, asset/investment metrics,
+  goal funding eligibility and currency-aware liability metric defaults.
+- Forms: loan default, other-asset valuation fallback, employment currency input
+  and any source-specific hard-coded AUD defaults.
+- Planning: pin each scenario's currency; explicit FIRE planning currency on
+  save and matching connected portfolio/budget currency; chart/table labels and
+  lots. Keep the Australian tax calculator clearly AUD/Australia-specific.
+- Cash flow: chart axes, tooltips, summaries, empty-state and coverage copy.
+- Settings: replace the old quote-only currency hint and AUD-only reports copy.
+
 ## Discovery pointers
 
 - Instance default exists: `stash.instance_config.currency`; its current schema
@@ -111,12 +148,10 @@ do not treat this backend stage as complete end-to-end currency support.
 - `wealth_planning` has a user-and-currency primary key. TypeScript readers/writers
   and response schemas now support explicit currencies. Migration0016 preserves
   legacy SQL functions' AUD behavior separately.
-- Public browser identity lives in `apps/web/app/context/instance-config.tsx`,
-  supplied by `app/components/layout/index.tsx`; it does not yet include currency.
-  The admin config mutation refreshes the layout but must also invalidate the
-  relevant financial queries when the default currency changes.
-- Settings currently offers all ISO currencies, whereas the shared supported
-  currency catalogue lists only AUD. Preserve existing record currencies and
+- Public browser identity in `apps/web/app/context/instance-config.tsx` now
+  includes currency. Financial queries and settings mutations are connected.
+- Settings offers all ISO currencies; the shared supported catalogue now lists
+  AUD/NZD/USD. Preserve existing record currencies and
   avoid silently relabelling other configured quote currencies during cutover.
 - Snapshot capture/jobs, transaction insights and payday options now use the
   reporting currency. `apps/web/lib/wealth/budget-editor.ts`, form defaults and

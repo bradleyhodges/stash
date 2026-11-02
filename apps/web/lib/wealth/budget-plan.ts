@@ -6,14 +6,16 @@ import type { BudgetPlanCommand } from "@repo/database/budget/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";
+import { useInstanceIdentity } from "@/app/context/instance-config";
 
 /** Current local date is shared by Budget, Bills and Planning through a single query key. */
 export function useBudgetPlan() {
+    const { currency } = useInstanceIdentity();
     const now = new Date();
     const asOf = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     return useQuery<AllocationPlan, Error>({
-        queryKey: ["budget-plan", asOf],
+        queryKey: ["budget-plan", asOf, currency],
         queryFn: async ({ signal }) => {
             const response = await fetch(`/api/budget/plan?asOf=${asOf}`, {
                 signal,

@@ -10,6 +10,9 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "csrf-token" }),
 }));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({ currency: "AUD" }),
+}));
 const { useWealth, useWealthCommand } = await import("./client");
 interface QueryOptions {
     queryKey: readonly unknown[];
@@ -30,9 +33,9 @@ describe("wealth scoped queries", () => {
             ([value]) => value as QueryOptions,
         );
         expect(options.map((value) => value.queryKey)).toEqual([
-            ["wealth", 1, "all"],
-            ["wealth", 1, "portfolio"],
-            ["wealth", 2, "portfolio"],
+            ["wealth", 1, "all", "AUD"],
+            ["wealth", 1, "portfolio", "AUD"],
+            ["wealth", 2, "portfolio", "AUD"],
         ]);
         const fetch = vi
             .fn()
