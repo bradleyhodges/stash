@@ -5,6 +5,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import { money } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
 
@@ -24,6 +25,10 @@ type OtherAssetType = NonNullable<Asset["other"]>["type"];
 
 /** Every open editor shares the saved prices; this endpoint never fetches market prices. */
 export function OtherAssetFields({ asset }: { asset?: Asset }) {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [currency, setCurrency] = useState(
+        asset?.currency ?? defaultCurrency,
+    );
     const [type, setType] = useState<OtherAssetType>(
         asset?.other?.type ?? "other",
     );
@@ -32,13 +37,16 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
     );
     const isMetal = type !== "other";
     const query = useQuery<MetalPrices>({
-        queryKey: ["wealth", "metal-prices"],
+        queryKey: ["wealth", "metal-prices", currency],
         enabled: isMetal,
         queryFn: async ({ signal }) => {
-            const response = await fetch("/api/wealth/metals", {
-                signal,
-                cache: "no-store",
-            });
+            const response = await fetch(
+                `/api/wealth/metals?currency=${encodeURIComponent(currency)}`,
+                {
+                    signal,
+                    cache: "no-store",
+                },
+            );
             if (!response.ok)
                 throw new Error("Metal prices could not be loaded.");
 
@@ -90,6 +98,8 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
                 asset={asset}
                 type={type}
                 quantity={quantity}
+                defaultCurrency={currency}
+                onCurrencyChange={setCurrency}
                 query={query}
             />
         </>
@@ -101,11 +111,15 @@ function OtherAssetValueFields({
     type,
     quantity,
     query,
+    defaultCurrency,
+    onCurrencyChange,
 }: {
     asset?: Asset;
     type: OtherAssetType;
     quantity: string;
     query: ReturnType<typeof useQuery<MetalPrices>>;
+    defaultCurrency: string;
+    onCurrencyChange: (currency: string) => void;
 }) {
     const {
         isMetal,
@@ -114,7 +128,7 @@ function OtherAssetValueFields({
         currency,
         estimate,
         unchangedManualAsset,
-    } = otherAssetValuation(asset, type, quantity, query.data);
+    } = otherAssetValuation(asset, type, quantity, query.data, defaultCurrency);
 
     return (
         <FormSection title="Value">
@@ -122,7 +136,7 @@ function OtherAssetValueFields({
                 <MoneyField
                     name="purchaseValue"
                     label="Purchase value"
-                    currency={currency}
+                    currency={isMetal ? currency : undefined}
                     defaultValue={asset?.purchaseValue}
                 />
                 {price ? (
@@ -140,7 +154,7 @@ function OtherAssetValueFields({
                         key={`manual-${type}`}
                         name="currentValue"
                         label="Current value"
-                        currency={currency}
+                        currency={isMetal ? currency : undefined}
                         defaultValue={asset?.currentValue}
                         readOnly={unchangedManualAsset}
                         hint={manualAssetValueHint(
@@ -203,16 +217,20 @@ function OtherAssetValueFields({
                         required
                     />
                 )}
-                {isMetal && query.data ? (
+                {isMetal ? (
                     <Field
                         name="currency"
                         label="Currency"
                         value={currency}
                         readOnly
-                        hint={`Daily metal prices are quoted in ${currency}.`}
+                        hint={`Uses cached ${currency} metal prices when available. New daily quotes follow the reporting currency.`}
                     />
                 ) : (
-                    <CurrencyField key={`currency-${type}`} value={currency} />
+                    <CurrencyField
+                        key={`currency-${type}`}
+                        value={currency}
+                        onCurrencyChange={onCurrencyChange}
+                    />
                 )}
             </FormGrid>
         </FormSection>

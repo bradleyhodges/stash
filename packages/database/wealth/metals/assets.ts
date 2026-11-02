@@ -1,10 +1,8 @@
 import "server-only";
 
-import { DomainError } from "../../query";
 import type { Transaction } from "../../transaction";
 import { wealthToday } from "../reporting-date";
 import type { AssetInput, OtherAssetDetails } from "../types";
-import { instanceCurrency } from "./repository";
 import { METAL_TYPES } from "./types";
 
 /** Resolve authoritative values from the cache inside the asset's save transaction. */
@@ -42,8 +40,8 @@ export async function resolveOtherAsset(
             automatic: false,
             changed: false,
         };
-    if (data.currency !== (await instanceCurrency(sql)))
-        throw new DomainError("Use the instance currency for precious metals");
+    // A reporting-currency change must not prevent editing existing holdings or
+    // reinterpret their amounts. Only a quote in the asset's currency can value it.
     const [quote] = await sql<
         { id: string; value: string; observed_at: string }[]
     >`select id,

@@ -20,9 +20,17 @@ import { fieldNumber } from "../../app/components/wealth/forms/values";
 import type { Asset } from "../wealth/types";
 
 const mocks = vi.hoisted(() => ({
+    currency: "AUD",
     query: vi.fn(),
     save: vi.fn(),
     refetch: vi.fn(),
+}));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        currency: mocks.currency,
+        brandfetchClientId: "",
+        instanceName: "Stash",
+    }),
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: mocks.query }));
 vi.mock("@/lib/wealth/client", () => ({
@@ -62,9 +70,10 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    mocks.currency = "AUD";
     mocks.query.mockReturnValue({
         data: {
-            currency: "USD",
+            currency: "AUD",
             prices: [
                 {
                     type: "gold",
@@ -107,6 +116,109 @@ async function selectType(type: string) {
 }
 
 describe("precious metal asset editor", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "keeps a new %s asset's currency while the default changes and its metal quote loads",
+        async (currency) => {
+            mocks.currency = currency;
+            mocks.query.mockReturnValue({
+                data: undefined,
+                isLoading: true,
+                isError: false,
+            });
+            await act(async () =>
+                root.render(
+                    <form>
+                        <OtherAssetFields />
+                    </form>,
+                ),
+            );
+            expect(formData().get("currency")).toBe(currency);
+            mocks.currency = currency === "AUD" ? "USD" : "AUD";
+            await act(async () =>
+                root.render(
+                    <form>
+                        <OtherAssetFields />
+                    </form>,
+                ),
+            );
+            expect(formData().get("currency")).toBe(currency);
+            await selectType("Gold");
+            expect(formData().get("currency")).toBe(currency);
+            expect(
+                element<HTMLInputElement>('[name="currency"]').readOnly,
+            ).toBe(true);
+            expect(mocks.query.mock.lastCall?.[0].queryKey).toEqual([
+                "wealth",
+                "metal-prices",
+                currency,
+            ]);
+        },
+    );
+
+    it("uses an explicitly entered currency when a new ordinary asset becomes a metal", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <OtherAssetFields />
+                </form>,
+            ),
+        );
+        const currency = element<HTMLInputElement>('[name="currency"]');
+        await act(async () => {
+            currency.value = "NZD";
+            currency.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await selectType("Gold");
+        expect(formData().get("currency")).toBe("NZD");
+        expect(mocks.query.mock.lastCall?.[0].queryKey).toEqual([
+            "wealth",
+            "metal-prices",
+            "NZD",
+        ]);
+    });
+
+    it("rejects a foreign quote without relabelling a saved holding or its purchase value", async () => {
+        mocks.currency = "USD";
+        mocks.query.mockReturnValue({
+            data: {
+                currency: "USD",
+                prices: [
+                    {
+                        type: "gold",
+                        pricePerGram: 100,
+                        priceDate: "2026-10-13",
+                        observedAt: "2026-10-08T18:00:00.000Z",
+                    },
+                ],
+            },
+            isLoading: false,
+            isError: false,
+        });
+        await act(async () =>
+            root.render(
+                <form>
+                    <OtherAssetFields asset={asset} />
+                </form>,
+            ),
+        );
+        expect(formData().get("currency")).toBe("AUD");
+        expect(fieldNumber(formData(), "currentValue")).toBe(2500);
+        expect(fieldNumber(formData(), "purchaseValue")).toBe(2000);
+        expect(formData().get("valuationDate")).toBe(asset.valuationDate);
+        const fetchPrices = vi
+            .spyOn(globalThis, "fetch")
+            .mockResolvedValue(
+                new Response(JSON.stringify({ currency: "AUD", prices: [] })),
+            );
+        const signal = new AbortController().signal;
+        await mocks.query.mock.lastCall?.[0].queryFn({ signal });
+        expect(fetchPrices).toHaveBeenCalledExactlyOnceWith(
+            "/api/wealth/metals?currency=AUD",
+            { signal, cache: "no-store" },
+        );
+        fetchPrices.mockRestore();
+    });
+
     it("opens new finance fields with a working manual loan state", async () => {
         await act(async () =>
             root.render(
@@ -158,13 +270,14 @@ describe("precious metal asset editor", () => {
                 asset: expect.objectContaining({
                     currentValue: 3110.35,
                     valuationDate: "2026-10-09",
-                    currency: "USD",
+                    currency: "AUD",
                     other: { type: "gold", quantityGrams: 31.103476 },
                 }),
             }),
         );
     });
-    it("round trips fractional grams and computes the estimate in the instance currency", async () => {
+    it("round trips fractional grams and computes the estimate in the saved currency", async () => {
+        mocks.currency = "NZD";
         await act(async () =>
             root.render(
                 <form>
@@ -176,7 +289,12 @@ describe("precious metal asset editor", () => {
             other: { type: "gold", quantityGrams: 31.103476 },
         });
         expect(fieldNumber(formData(), "currentValue")).toBe(3110.35);
-        expect(formData().get("currency")).toBe("USD");
+        expect(formData().get("currency")).toBe("AUD");
+        expect(mocks.query.mock.lastCall?.[0].queryKey).toEqual([
+            "wealth",
+            "metal-prices",
+            "AUD",
+        ]);
         expect(element<HTMLInputElement>('[name="currency"]').readOnly).toBe(
             true,
         );

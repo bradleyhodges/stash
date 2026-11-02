@@ -10,9 +10,11 @@ import { Field } from "./field";
 export const CurrencyField = ({
     value,
     hint,
+    onCurrencyChange,
 }: {
     value?: string;
     hint?: string;
+    onCurrencyChange?: (currency: string) => void;
 }) => {
     const { currency } = useInstanceIdentity();
     const [initialCurrency] = useState(value ?? currency);
@@ -29,6 +31,8 @@ export const CurrencyField = ({
                 event.currentTarget.value = event.currentTarget.value
                     .toUpperCase()
                     .replace(/[^A-Z]/g, "");
+                if (/^[A-Z]{3}$/.test(event.currentTarget.value))
+                    onCurrencyChange?.(event.currentTarget.value);
             }}
             required
             hint={hint}

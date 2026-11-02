@@ -12,8 +12,16 @@ vi.mock("@/lib/wealth/server", () => ({
 vi.mock("@repo/database/wealth/metals/read", () => ({
     readMetalPrices: mocks.read,
 }));
-const { GET } = await import("../../app/api/wealth/metals/route");
+const { GET: readPrices } = await import("../../app/api/wealth/metals/route");
 const { WealthAccessError } = await import("./security");
+
+/** Exercise the route with a real URL, including optional saved-record currencies. */
+const GET = (currency?: string) =>
+    readPrices(
+        new Request(
+            `https://stash.test/api/wealth/metals${currency === undefined ? "" : `?currency=${encodeURIComponent(currency)}`}`,
+        ),
+    );
 
 describe("cached metal prices", () => {
     beforeEach(() => vi.resetAllMocks());
@@ -42,7 +50,7 @@ describe("cached metal prices", () => {
         expect(await response.json()).toEqual(prices);
         expect(response.headers.get("cache-control")).toBe("private, no-store");
         expect(response.headers.get("vary")).toBe("Cookie");
-        expect(mocks.read).toHaveBeenCalledExactlyOnceWith();
+        expect(mocks.read).toHaveBeenCalledExactlyOnceWith(undefined);
     });
     it("returns empty cache data so the editor can offer a manual estimate", async () => {
         mocks.user.mockResolvedValue("owner");
@@ -52,6 +60,23 @@ describe("cached metal prices", () => {
             prices: [],
         });
     });
+    it.each(["AUD", "NZD", "USD"])(
+        "reads cached %s quotes for a saved holding",
+        async (currency) => {
+            mocks.read.mockResolvedValue({ currency, prices: [] });
+            const response = await GET(currency);
+            expect(response.status).toBe(200);
+            expect(await response.json()).toEqual({ currency, prices: [] });
+            expect(mocks.read).toHaveBeenCalledExactlyOnceWith(currency);
+        },
+    );
+    it.each(["", "usd", "US", "USDD", "USD' OR true"])(
+        "rejects an invalid currency parameter %j before any cache query",
+        async (currency) => {
+            expect((await GET(currency)).status).toBe(400);
+            expect(mocks.read).not.toHaveBeenCalled();
+        },
+    );
     it("reports failures without exposing database diagnostics", async () => {
         mocks.user.mockResolvedValue("owner");
         mocks.read.mockRejectedValue(

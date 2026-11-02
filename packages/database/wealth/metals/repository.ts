@@ -11,7 +11,7 @@ export async function lockMetalValuations(sql: Transaction) {
     await sql`select pg_advisory_xact_lock(hashtextextended('goldapi:asset-valuations',0))`;
 }
 
-/** One instance currency is shared by all provider requests and all metal holdings. */
+/** Provider requests use the instance currency; saved holdings retain their own currency. */
 export async function instanceCurrency(sql: Transaction): Promise<string> {
     if (process.env.STASH_CURRENCY !== undefined)
         return instanceConfigFields.shape.currency.parse(

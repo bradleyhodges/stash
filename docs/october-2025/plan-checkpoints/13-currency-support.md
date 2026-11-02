@@ -202,6 +202,29 @@ Next: ordinary/precious-metal asset defaults, including fixing the discovered
 editor behavior that relabels an existing asset with a different quote currency.
 Then planning, settings copy and the remaining broader-goal validation.
 
+## Asset currencies and cached metal quotes — completed 2026-11-02
+
+Ordinary assets use the instance creation default and keep it for the open form.
+Choosing an explicit currency before selecting a metal retains that choice. Metal
+editors pin saved-record currency, request a currency-specific authenticated cache,
+and ignore mismatched quote responses. Purchase values and recorded history are
+never relabelled by a changed default. The database now permits saving holdings
+outside the current reporting currency and resolves only matching cached prices.
+Daily provider jobs still request the configured currency; this change adds no
+provider requests or quota consumption. Forms explain that distinction.
+
+Validation: 19 component tests pass (14 metal/editor and five report-cache/shared
+currency-field cases); 12 authenticated route/validation/error tests pass. The
+real PostgreSQL precious-metals integration passes in one rollback-only transaction,
+including quota, reservations, complete quotes, quantity history, stale-price
+ordering, ownership and manual assets. Added a default-change regression: an NZD
+holding still saves using its NZD quote after USD is configured; changing the
+currency of recorded valuations remains rejected. All fixtures and configuration
+changes were rolled back. Web/database typechecks and scoped Biome (10 files) pass.
+
+Forms stage is complete. Next: planning scenario currencies and settings copy,
+then the remaining notification/container/final acceptance work.
+
 ## Discovery pointers
 
 - Instance default exists: `stash.instance_config.currency`; its current schema
