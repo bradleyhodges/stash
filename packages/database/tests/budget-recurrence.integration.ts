@@ -29,6 +29,7 @@ async function main() {
                 excludedDates: ["2028-02-29"],
             };
             const id = await writeBudget(sql, user, {
+                requestId: randomUUID(),
                 action: "budget.create",
                 budget: input,
             });
@@ -105,6 +106,7 @@ async function main() {
                 ...legacyInput
             } = input;
             await writeBudget(sql, user, {
+                requestId: randomUUID(),
                 action: "budget.update",
                 id,
                 budget: legacyInput,
