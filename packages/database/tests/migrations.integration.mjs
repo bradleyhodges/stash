@@ -13,6 +13,60 @@ process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
     randomBytes(32).toString("base64");
 
+test("verified pre-formatting checksums normalize without replaying migrations; unknown hashes fail closed", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database);
+        await database.query(
+            "UPDATE stash.instance_config SET country='AU', region='WA'",
+        );
+        const canonical = (await migrationManifest()).find(
+            (entry) => entry.name === "0003-instance-config.sql",
+        ).sha256;
+        for (const checksum of [
+            "fd46815044100045941afdf210cfa6d564e81d1f1be15f74afe9a38ec0031f89",
+            "ce49192708b29b19ff767249ac24ac6068569dc9df37db7499bf92990a47acc9",
+        ]) {
+            await database.query(
+                "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0003-instance-config.sql'",
+                [checksum],
+            );
+            await migrateDatabase(database);
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                    )
+                ).rows[0].sha256,
+                canonical,
+            );
+            assert.deepEqual(
+                (
+                    await database.query(
+                        "SELECT country,region FROM stash.instance_config",
+                    )
+                ).rows[0],
+                { country: "AU", region: "WA" },
+            );
+        }
+        await database.query(
+            "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0003-instance-config.sql'",
+            ["0".repeat(64)],
+        );
+        await assert.rejects(
+            migrateDatabase(database),
+            /Migration checksum changed: 0003-instance-config.sql/,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                )
+            ).rows[0].sha256,
+            "0".repeat(64),
+        );
+    });
+});
+
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
     assert.equal(manifest.length, 15);

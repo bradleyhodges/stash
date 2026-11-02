@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { connect } from "node:net";
@@ -111,6 +111,13 @@ export function superviseCore(
         snapshotLeaseMs = 20 * 60_000,
         signals = process,
         spawnChild = spawn,
+        killWindowsTree = (pid, callback) =>
+            execFile(
+                "taskkill.exe",
+                ["/PID", String(pid), "/T", "/F"],
+                { windowsHide: true },
+                callback,
+            ),
         platform = process.platform,
         groupRunning = linuxGroupRunning,
         waitWeb = waitForWeb,
@@ -144,7 +151,14 @@ export function superviseCore(
         function terminateChild(child, signal, reason = "shutdown") {
             expected.set(child, reason);
             try {
-                if (child === web && child.pid && platform !== "win32")
+                if (platform === "win32" && child.pid) {
+                    // Next dev forks a worker; killing only its parent leaves the port occupied.
+                    killWindowsTree(child.pid, (error) => {
+                        if (!error || !children.has(child)) return;
+                        result ||= 1;
+                        log({ level: "error", event: "service_signal_failed" });
+                    });
+                } else if (child === web && child.pid && platform !== "win32")
                     process.kill(-child.pid, signal);
                 else child.kill(signal);
             } catch (error) {
@@ -357,6 +371,7 @@ export function superviseCore(
                             : "inherit",
                     detached: command.name === "web" && platform !== "win32",
                     env: command.env,
+                    cwd: command.cwd,
                     windowsHide: true,
                 });
             } catch {

@@ -2,6 +2,28 @@
 
 `server` is a Node service. It listens on port 6350 and forwards web traffic to a separate Next standalone process on loopback port 6351. It never imports or creates a custom Next server.
 
+## Local development
+
+Run `pnpm dev` from `apps/server` (or the repository root). Portless publishes
+`https://web.stash.localhost`; one launcher starts core and Next's normal development
+server. Core listens on Portless's assigned loopback port and Next uses a separate,
+available loopback port. Running `pnpm dev` from `apps/web` delegates to the same
+launcher. Stop any older standalone web development session before starting it.
+
+The launcher preserves shell variables, including Portless's `PORT`, then loads
+`apps/server/.env.local`, `apps/server/.env`, `apps/web/.env.local`, `apps/web/.env`
+and finally `packages/database/.env` as fallbacks. Server settings take precedence;
+existing web credentials and storage remain available while migrating local setup.
+The public instance and auth origins use `PORTLESS_URL` so cookies, redirects and
+same-origin checks agree. Both processes share the same explicit storage path.
+Migration-owner and legacy decryption credentials are withheld from Next.
+
+Core source changes restart the supervised pair; Next handles its own hot reload.
+Restart `pnpm dev` after changing environment files or shared server packages.
+`STASH_NEXT_PORT` optionally fixes the private web port. Windows shutdown stops
+the owned process trees, including Next's worker, to release ports and build locks.
+Production continues to use the container supervisor and its Linux snapshot controls.
+
 ```sh
 pnpm --filter server dev
 pnpm --filter server build

@@ -1,10 +1,10 @@
 {
     "name": "server",
     "private": true,
-    "portless": "server.stash",
+    "portless": "web.stash",
     "type": "module",
     "scripts": {
-        "dev": "tsx watch --conditions=react-server src/index.ts",
+        "dev": "portless run tsx watch --include \"src/**/*.ts\" scripts/dev.mjs",
         "build": "node scripts/build.mjs",
         "start": "node --conditions=react-server dist/index.js",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",

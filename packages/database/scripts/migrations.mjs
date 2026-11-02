@@ -60,6 +60,18 @@ const companions = new Map([
     ],
 ]);
 
+// c8fb18d inserted three blank lines into the 0003 companion. Accept only
+// that verified historical content, and only against its exact current digest.
+const historicalChecksums = new Map([
+    [
+        "f90b4858558a6f2d210ce1306c956b2547ac3a227d2b788fc4038a6119da3cc3",
+        [
+            "fd46815044100045941afdf210cfa6d564e81d1f1be15f74afe9a38ec0031f89",
+            "ce49192708b29b19ff767249ac24ac6068569dc9df37db7499bf92990a47acc9",
+        ],
+    ],
+]);
+
 /** Read installed sources once, preserving the historical companion checksum format. */
 const migrationSources = async () =>
     Promise.all(
@@ -149,7 +161,13 @@ export const migrateDatabase = async (client, options = {}) => {
             );
             if (applied.rows.length) {
                 // Windows checkouts may have recorded CRLF before canonical hashing.
-                if (![hash, windowsHash].includes(applied.rows[0].sha256))
+                if (
+                    ![
+                        hash,
+                        windowsHash,
+                        ...(historicalChecksums.get(hash) ?? []),
+                    ].includes(applied.rows[0].sha256)
+                )
                     throw new Error(`Migration checksum changed: ${name}`);
                 if (applied.rows[0].sha256 !== hash)
                     await client.query(

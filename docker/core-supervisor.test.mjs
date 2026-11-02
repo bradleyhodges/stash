@@ -101,6 +101,25 @@ test("runtime separates the core and Next ports and React conditions", () => {
     );
 });
 
+test("Windows shutdown terminates each owned child tree so Next workers cannot retain their port", async () => {
+    const terminated = [];
+    const h = harness(500, {
+        platform: "win32",
+        killWindowsTree: (pid, callback) => {
+            terminated.push(pid);
+            callback(null);
+        },
+    });
+    h.children[0].pid = 101;
+    h.children[1].pid = 102;
+    h.signals.emit("SIGTERM");
+    assert.deepEqual(terminated, [101]);
+    h.children[0].emit("close", 0, null);
+    assert.deepEqual(terminated, [101, 102]);
+    h.children[1].emit("close", 0, null);
+    assert.equal(await h.running, 0);
+});
+
 test("graceful shutdown drains core before stopping its Next upstream", async () => {
     const h = harness();
     h.signals.emit("SIGTERM");

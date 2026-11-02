@@ -12,7 +12,7 @@
     },
     "scripts": {
         "build": "pnpm run images:optimize && turbo build",
-        "dev": "portless run turbo dev",
+        "dev": "pnpm --filter server dev",
         "images:optimize": "node scripts/optimize-images/index.mjs",
         "images:check": "node scripts/optimize-images/index.mjs --check",
         "lint": "biome check . --config-path ./biome.json",
