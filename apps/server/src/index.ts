@@ -94,11 +94,19 @@ export async function start() {
         config,
         dependencies: {
             ...dependencies,
-            migrate: async (signal) => {
+            ...(process.env.STASH_SUPERVISED === "1"
+                ? {
+                      webReady: (signal: AbortSignal) =>
+                          webHealthy(config.nextOrigin, signal),
+                  }
+                : {}),
+            migrate: async (signal, progress) => {
+                progress?.({ phase: "recovery" });
                 await reconcileRecoveryFiles({ signal });
                 await services.recovery.initialize(signal);
                 background.reconciled(signal);
-                await dependencies.migrate(signal);
+                progress?.({ phase: "migrations" });
+                await dependencies.migrate(signal, progress);
             },
             close: async () => {
                 const { closeConfiguredNetwork } = await import(

@@ -25,6 +25,7 @@ import {
 } from "./maintenance.js";
 import { maintenanceStatic } from "./maintenance-static.js";
 import { createNextProxy } from "./proxy.js";
+import { startupContentSecurityPolicy, startupHtml } from "./startup-page.js";
 import { createSupervisorControl } from "./supervisor-control.js";
 import { REQUEST_LOG_REDACT } from "./utils/logger.js";
 
@@ -77,8 +78,6 @@ const isCore = (path: string) =>
 const isStatic = (path: string) =>
     path.startsWith("/_next/static/") || path === "/favicon.ico";
 const unavailable = { error: "Service unavailable", maintenance: true };
-const startupHtml =
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stash is starting</title><main><h1>Stash is starting</h1><p>Please try again shortly.</p></main></html>';
 const maintenanceHtml =
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stash maintenance</title><main><h1>Stash is temporarily unavailable</h1><p>Maintenance is in progress. Please try again shortly.</p></main></html>';
 function maintenanceRead(request: FastifyRequest, path: string) {
@@ -89,6 +88,7 @@ function maintenanceRead(request: FastifyRequest, path: string) {
         (["GET", "HEAD"].includes(request.method) &&
             (path.startsWith("/_core/health/") ||
                 path === "/_core/maintenance/status" ||
+                path === "/_core/startup/status" ||
                 path === "/_core/admin/jobs" ||
                 request.routeOptions.config.maintenanceRead === true))
     );
@@ -217,6 +217,7 @@ export async function buildServer({
             if (
                 path === "/_core/health/live" ||
                 path === "/_core/health/ready" ||
+                path === "/_core/startup/status" ||
                 path === "/_core/maintenance/status"
             )
                 return;
@@ -252,7 +253,9 @@ export async function buildServer({
                       .type("text/html; charset=utf-8")
                       .header(
                           "Content-Security-Policy",
-                          "default-src 'none'; frame-ancestors 'none'",
+                          maintenance.state.active
+                              ? "default-src 'none'; frame-ancestors 'none'"
+                              : startupContentSecurityPolicy,
                       )
                       .send(
                           maintenance.state.active
@@ -269,6 +272,11 @@ export async function buildServer({
         });
     });
     server.get("/_core/health/live", async () => ({ status: "ok" }));
+    server.get("/_core/startup/status", async () => ({
+        ...lifecycle.progress.snapshot(),
+        ready: ready(),
+        maintenance: maintenance.state.active,
+    }));
     server.get("/_core/maintenance/status", async () => ({
         maintenance: maintenance.state.active,
         phase: maintenance.state.phase,

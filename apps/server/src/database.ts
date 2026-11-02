@@ -107,7 +107,13 @@ export function createDatabaseDependencies(
 
                 return version;
             }),
-        migrate: (signal) => session(signal, "migration", migrateDatabase),
+        migrate: (signal, progress) =>
+            session(signal, "migration", (client) =>
+                migrateDatabase(client, {
+                    onProgress: (completed, total) =>
+                        progress?.({ phase: "migrations", completed, total }),
+                }),
+            ),
         quiesceWeb: (signal) =>
             session(signal, "quiescence", async (client) => {
                 const tag = env.STASH_WEB_DATABASE_APPLICATION_NAME;

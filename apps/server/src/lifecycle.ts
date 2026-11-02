@@ -1,9 +1,14 @@
 import { type SafeDiagnostic, safeDiagnostic } from "./diagnostics.js";
 import { waitUnlessAborted } from "./lib/abort.js";
+import { createStartupProgress, type StartupUpdate } from "./startup.js";
 
 export interface RuntimeDependencies {
     probe(signal: AbortSignal): Promise<void>;
-    migrate(signal: AbortSignal): Promise<void>;
+    migrate(
+        signal: AbortSignal,
+        progress?: (update: StartupUpdate) => void,
+    ): Promise<void>;
+    webReady?(signal: AbortSignal): Promise<boolean>;
     hasAdministrator(signal: AbortSignal): Promise<boolean>;
     quiesceWeb?(signal: AbortSignal): Promise<void>;
     close(): Promise<void>;
@@ -11,7 +16,13 @@ export interface RuntimeDependencies {
 
 export interface RuntimeState {
     ready: boolean;
-    phase: "starting" | "connectivity" | "migrations" | "ready" | "stopping";
+    phase:
+        | "starting"
+        | "connectivity"
+        | "migrations"
+        | "web"
+        | "ready"
+        | "stopping";
 }
 
 interface LifecycleOptions {
@@ -31,6 +42,7 @@ export function createLifecycle(
     ) => void = () => {},
 ) {
     const state: RuntimeState = { ready: false, phase: "starting" };
+    const progress = createStartupProgress();
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt: Promise<void> = Promise.resolve();
@@ -47,14 +59,26 @@ export function createLifecycle(
             if (abort.signal.aborted) return;
             if (!migrated) {
                 state.phase = "migrations";
-                await dependencies.migrate(abort.signal);
+                progress.phase("migrations");
+                await dependencies.migrate(abort.signal, progress.update);
                 if (abort.signal.aborted) return;
                 migrated = true;
             }
+            if (!state.ready && dependencies.webReady) {
+                state.phase = "web";
+                progress.phase("web");
+                if (!(await dependencies.webReady(abort.signal))) {
+                    delay = 1000;
+                    return;
+                }
+                if (abort.signal.aborted) return;
+            }
             state.ready = true;
             state.phase = "ready";
+            progress.finish();
         } catch (error) {
             if (abort.signal.aborted) return;
+            const wasReady = state.ready;
             state.ready = false;
             migrated = false;
             const failure =
@@ -68,10 +92,16 @@ export function createLifecycle(
                       )
                     : options.connectivityRetryMs;
             report(failure, safeDiagnostic(error));
+            if (failure === "connectivity")
+                progress.reset({ preserveElapsed: !wasReady });
+            progress.retry(delay);
         } finally {
             if (!abort.signal.aborted) {
                 timer = setTimeout(() => {
                     state.phase = migrated ? state.phase : "connectivity";
+                    if (!migrated) {
+                        progress.reset({ preserveElapsed: true });
+                    }
                     attempt = run();
                 }, delay);
                 timer.unref();
@@ -88,6 +118,7 @@ export function createLifecycle(
 
     return {
         state,
+        progress,
         signal: abort.signal,
         start() {
             if (started || abort.signal.aborted) return;
@@ -101,6 +132,7 @@ export function createLifecycle(
                 migrated = false;
                 state.ready = false;
                 state.phase = "connectivity";
+                progress.reset();
             }
         },
         stop,

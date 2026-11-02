@@ -8,5 +8,8 @@ export function migrationManifest(): Promise<
 /** Apply trusted migrations transactionally, optionally stopping at an exact installed prefix. */
 export function migrateDatabase(
     client: Client,
-    options?: { through?: string },
+    options?: {
+        through?: string;
+        onProgress?: (completed: number, total: number) => void;
+    },
 ): Promise<void>;

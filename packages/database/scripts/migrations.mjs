@@ -105,7 +105,7 @@ export const migrationManifest = async () =>
  * Recovery may build a fresh trusted schema through an exact installed migration;
  * ordinary startup always applies the complete manifest and never downgrades.
  * @param {import("pg").Client} client
- * @param {{ through?: string }} options
+ * @param {{ through?: string, onProgress?: (completed: number, total: number) => void }} options
  */
 export const migrateDatabase = async (client, options = {}) => {
     const sources = await migrationSources();
@@ -116,6 +116,8 @@ export const migrateDatabase = async (client, options = {}) => {
             : sources.findIndex(({ name }) => name === through);
     if (end < 0) throw new Error("Unknown migration target");
     const selected = sources.slice(0, end + 1);
+    let completed = 0;
+    options.onProgress?.(completed, selected.length);
     await client.query("BEGIN");
     try {
         await client.query("SET LOCAL lock_timeout = '10s'");
@@ -174,6 +176,7 @@ export const migrateDatabase = async (client, options = {}) => {
                         "UPDATE stash.schema_migration SET sha256=$2 WHERE name=$1",
                         [name, hash],
                     );
+                options.onProgress?.(++completed, selected.length);
                 continue;
             }
             await client.query(source);
@@ -182,6 +185,7 @@ export const migrateDatabase = async (client, options = {}) => {
                 "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
                 [name, hash],
             );
+            options.onProgress?.(++completed, selected.length);
         }
         await client.query("COMMIT");
     } catch (error) {
