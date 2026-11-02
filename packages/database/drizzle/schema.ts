@@ -23,6 +23,225 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const stash = pgSchema("stash");
+
+/** Owner-only evidence that restored rows committed with a particular filesystem journal. */
+export const recovery_commitInStash = stash.table.withRLS(
+    "recovery_commit",
+    {
+        singleton: boolean().primaryKey().default(true),
+        operation: uuid().notNull().unique(),
+        auth_epoch: uuid().notNull().default(sql`pg_catalog.gen_random_uuid()`),
+        committed_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`clock_timestamp()`),
+    },
+    (table) => [
+        check("recovery_commit_singleton_check", sql`${table.singleton}`),
+    ],
+);
+
+export const market_fxInStash = stash.table.withRLS(
+    "market_fx",
+    {
+        currency: text().notNull(),
+        date: date().notNull(),
+        rate: numeric().notNull(),
+        observed_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }).notNull(),
+        fetched_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`now()`),
+    },
+    (table) => [
+        primaryKey({ columns: [table.currency, table.date] }),
+        check(
+            "market_fx_currency_check",
+            sql`${table.currency} IN ('AUD','NZD','CAD','GBP','EUR','DKK','NOK','PLN','SEK','BRL')`,
+        ),
+        check(
+            "market_fx_rate_check",
+            sql`${table.rate}>0 AND ${table.rate}<'Infinity'::numeric AND length(${table.rate}::text)<=100`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+export const market_quoteInStash = stash.table.withRLS(
+    "market_quote",
+    {
+        kind: text().notNull(),
+        symbol: text().notNull(),
+        price: numeric().notNull(),
+        observed_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }).notNull(),
+        fetched_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`now()`),
+    },
+    (table) => [
+        primaryKey({ columns: [table.kind, table.symbol] }),
+        check(
+            "market_quote_price_check",
+            sql`${table.price}>0 AND ${table.price}<'Infinity'::numeric AND length(${table.price}::text)<=100`,
+        ),
+        check(
+            "market_quote_check",
+            sql`(${table.kind}='crypto' AND ${table.symbol} IN ('BTC','ETH')) OR (${table.kind}='metal' AND ${table.symbol} IN ('XAU','XAG','XPT','XPD'))`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+
+export const job_scheduleInStash = stash.table.withRLS(
+    "job_schedule",
+    {
+        id: text().primaryKey(),
+        enabled: boolean().notNull().default(true),
+        schedule: text().notNull(),
+        timezone: text().notNull(),
+        version: integer().notNull().default(1),
+        next_run_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }).notNull(),
+        updated_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`clock_timestamp()`),
+        updated_by: text().references(() => userInStash.id, {
+            onDelete: "set null",
+        }),
+    },
+    (table) => [
+        index("job_schedule_due_idx")
+            .on(table.next_run_at)
+            .where(sql`${table.enabled}`),
+        check(
+            "job_schedule_id_check",
+            sql`${table.id} ~ '^[a-z][a-z0-9-]{0,63}$'`,
+        ),
+        check(
+            "job_schedule_schedule_check",
+            sql`length(${table.schedule}) BETWEEN 9 AND 100`,
+        ),
+        check(
+            "job_schedule_timezone_check",
+            sql`length(${table.timezone}) BETWEEN 1 AND 64`,
+        ),
+        check("job_schedule_version_check", sql`${table.version}>0`),
+    ],
+);
+export const job_runInStash = stash.table.withRLS(
+    "job_run",
+    {
+        id: text().primaryKey().default(sql`stash.generate_ulid()`),
+        job_id: text()
+            .notNull()
+            .references(() => job_scheduleInStash.id),
+        concurrency_group: text().notNull(),
+        trigger: text().notNull(),
+        scheduled_for: timestamp({ mode: "string", withTimezone: true }),
+        requested_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`clock_timestamp()`),
+        requested_by: text().references(() => userInStash.id, {
+            onDelete: "set null",
+        }),
+        started_at: timestamp({ mode: "string", withTimezone: true }),
+        finished_at: timestamp({ mode: "string", withTimezone: true }),
+        status: text().notNull().default("queued"),
+        counts: jsonb().notNull().default({}),
+        error_code: text(),
+        cancel_requested_at: timestamp({ mode: "string", withTimezone: true }),
+        lease_token: uuid(),
+        lease_expires_at: timestamp({ mode: "string", withTimezone: true }),
+    },
+    (table) => [
+        uniqueIndex("job_run_occurrence_idx")
+            .on(table.job_id, table.scheduled_for)
+            .where(sql`${table.trigger}='scheduled'`),
+        uniqueIndex("job_run_pending_idx")
+            .on(table.job_id, table.trigger)
+            .where(sql`${table.status}='queued'`),
+        index("job_run_queue_idx")
+            .on(table.requested_at, table.id)
+            .where(sql`${table.status}='queued'`),
+        index("job_run_history_idx").on(table.id.desc()),
+        index("job_run_finished_idx")
+            .on(table.finished_at)
+            .where(sql`${table.finished_at} IS NOT NULL`),
+        check(
+            "job_run_trigger_check",
+            sql`${table.trigger} IN ('scheduled','manual')`,
+        ),
+        check(
+            "job_run_status_check",
+            sql`${table.status} IN ('queued','running','completed','deferred','skipped','busy','partial','failed','cancelled','timed_out','interrupted')`,
+        ),
+        check(
+            "job_run_counts_check",
+            sql`jsonb_typeof(${table.counts})='object' AND octet_length(${table.counts}::text)<=2048`,
+        ),
+        check(
+            "job_run_error_code_check",
+            sql`${table.error_code} IN ('provider_unavailable','work_failed','lease_lost','runtime_stopped','deadline_exceeded')`,
+        ),
+        check(
+            "job_run_check",
+            sql`(${table.trigger}='scheduled')=(${table.scheduled_for} IS NOT NULL)`,
+        ),
+        check(
+            "job_run_check1",
+            sql`(${table.status} IN ('queued','running'))=(${table.finished_at} IS NULL)`,
+        ),
+    ],
+);
+export const job_leaseInStash = stash.table.withRLS(
+    "job_lease",
+    {
+        concurrency_group: text().primaryKey(),
+        run_id: text()
+            .notNull()
+            .unique()
+            .references(() => job_runInStash.id, { onDelete: "cascade" }),
+        owner: uuid().notNull(),
+        token: uuid().notNull(),
+        expires_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+    },
+    (table) => [index("job_lease_expiry_idx").on(table.expires_at)],
+);
+export const job_requestInStash = stash.table.withRLS(
+    "job_request",
+    {
+        actor: text()
+            .notNull()
+            .references(() => userInStash.id, { onDelete: "cascade" }),
+        request_id: uuid().notNull(),
+        action: text().notNull(),
+        target: text().notNull(),
+        run_id: text()
+            .notNull()
+            .references(() => job_runInStash.id, { onDelete: "cascade" }),
+    },
+    (table) => [
+        primaryKey({ columns: [table.actor, table.request_id] }),
+        check(
+            "job_request_action_check",
+            sql`${table.action} IN ('run','cancel')`,
+        ),
+    ],
+);
+
 export const au_medicare_exemption_typeInStash = stash.enum(
     "au_medicare_exemption_type",
     ["none", "full", "half"],
@@ -300,6 +519,7 @@ export const budget_allocationInStash = stash.table.withRLS(
         preset: text().notNull(),
         mode: text().notNull(),
         amount: numeric({ precision: 14, scale: 2 }).notNull(),
+        currency: text().default("AUD").notNull(),
         account_id: text(),
         goal_id: text(),
         enabled: boolean().default(true).notNull(),
@@ -354,14 +574,23 @@ export const budget_allocationInStash = stash.table.withRLS(
             .using(
                 "btree",
                 table.user.asc().nullsLast(),
+                table.currency.asc().nullsLast(),
                 table.preset.asc().nullsLast(),
             )
             .where(sql`((preset <> 'custom'::text) AND (deleted_at IS NULL))`),
         uniqueIndex("budget_allocation_remainder")
-            .using("btree", table.user.asc().nullsLast())
+            .using(
+                "btree",
+                table.user.asc().nullsLast(),
+                table.currency.asc().nullsLast(),
+            )
             .where(
                 sql`((mode = 'remainder'::text) AND enabled AND (deleted_at IS NULL))`,
             ),
+        check(
+            "budget_allocation_currency_check",
+            sql`${table.currency} ~ '^[A-Z]{3}$'`,
+        ),
         check(
             "budget_allocation_amount_check",
             sql`((amount >= (0)::numeric) AND (amount <= (1000000000)::numeric))`,
@@ -793,6 +1022,9 @@ export const holdingInStash = stash.table.withRLS(
             dataType: () => "stash.wealth_precision",
         })().notNull(),
         price_date: date(),
+        price_source: text().notNull().default("manual"),
+        price_observed_at: timestamp({ mode: "string", withTimezone: true }),
+        price_fx_date: date(),
         created_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)
             .notNull(),
@@ -820,6 +1052,14 @@ export const holdingInStash = stash.table.withRLS(
         check(
             "holding_type_check",
             sql`(type = ANY (ARRAY['share'::text, 'etf'::text, 'crypto'::text, 'managed-fund'::text, 'other'::text]))`,
+        ),
+        check(
+            "holding_price_source_check",
+            sql`${table.price_source} IN ('manual','stash_pro')`,
+        ),
+        check(
+            "holding_pro_symbol",
+            sql`${table.price_source}='manual' OR (${table.type}='crypto' AND ${table.symbol} IN ('BTC','ETH'))`,
         ),
     ],
 );
@@ -998,6 +1238,7 @@ export const instance_configInStash = stash.table.withRLS(
         is_redbark_api_enabled: boolean().default(true).notNull(),
         is_coinmarketcap_api_enabled: boolean().default(false).notNull(),
         is_brandfetch_api_enabled: boolean().default(false).notNull(),
+        is_logo_contribution_enabled: boolean().default(true).notNull(),
         is_goldapi_api_enabled: boolean().default(false).notNull(),
         is_openai_api_enabled: boolean().default(false).notNull(),
         is_stripe_api_enabled: boolean().default(false).notNull(),
@@ -1496,7 +1737,7 @@ export const notification_deliveryInStash = stash.table.withRLS(
         ),
         check(
             "notification_delivery_event_check",
-            sql`(event = ANY (ARRAY['monthly_digest'::text, 'bill_due'::text, 'large_purchase'::text, 'rent_overdue'::text, 'test'::text]))`,
+            sql`(event = ANY (ARRAY['monthly_digest'::text, 'bill_due'::text, 'large_purchase'::text, 'rent_overdue'::text, 'test'::text, 'pro_issue'::text]))`,
         ),
         check(
             "notification_delivery_id_ulid",
@@ -1699,8 +1940,8 @@ export const precious_metal_priceInStash = stash.table.withRLS(
         exchange: text(),
         provider_symbol: text(),
         unit: text().default("troy_ounce").notNull(),
-        price_per_gram: numeric({ precision: 24, scale: 8 }).notNull(),
-        price_per_troy_ounce: numeric({ precision: 24, scale: 8 }).notNull(),
+        price_per_gram: numeric().notNull(),
+        price_per_troy_ounce: numeric().notNull(),
         open_price: numeric({ precision: 24, scale: 8 }),
         previous_close_price: numeric({ precision: 24, scale: 8 }),
         low_price: numeric({ precision: 24, scale: 8 }),
@@ -1724,7 +1965,8 @@ export const precious_metal_priceInStash = stash.table.withRLS(
             table.observed_at.desc().nullsFirst(),
             table.price_date.desc().nullsFirst(),
         ),
-        unique("precious_metal_price_metal_currency_price_date_key").on(
+        unique("precious_metal_price_provider_metal_currency_date_key").on(
+            table.provider,
             table.metal,
             table.currency,
             table.price_date,
@@ -1756,7 +1998,7 @@ export const precious_metal_priceInStash = stash.table.withRLS(
         ),
         check(
             "precious_metal_price_provider_check",
-            sql`(provider = 'goldapi'::text)`,
+            sql`provider IN ('goldapi','stash_pro')`,
         ),
         check(
             "precious_metal_price_raw_response_check",
@@ -1773,6 +2015,7 @@ export const precious_metal_requestInStash = stash.table.withRLS(
     "precious_metal_request",
     {
         id: uuid().defaultRandom().primaryKey(),
+        provider: text().notNull().default("goldapi"),
         price_date: date().notNull(),
         metal: text().notNull(),
         currency: customType<{ data: string }>({
@@ -1790,9 +2033,18 @@ export const precious_metal_requestInStash = stash.table.withRLS(
             "btree",
             table.started_at.asc().nullsLast(),
         ),
-        unique("precious_metal_request_price_date_metal_key").on(
+        unique("precious_metal_request_provider_date_metal_key").on(
+            table.provider,
             table.price_date,
             table.metal,
+            table.currency,
+        ),
+        uniqueIndex("precious_metal_request_goldapi_daily")
+            .on(table.price_date, table.metal)
+            .where(sql`${table.provider}='goldapi'`),
+        check(
+            "precious_metal_request_provider_check",
+            sql`${table.provider} IN ('goldapi','stash_pro')`,
         ),
         check(
             "precious_metal_request_error_code_check",
@@ -3644,8 +3896,9 @@ export const wealth_planningInStash = stash.table.withRLS(
     "wealth_planning",
     {
         user: text()
-            .primaryKey()
+            .notNull()
             .references(() => userInStash.id, { onDelete: "cascade" }),
+        currency: text().default("AUD").notNull(),
         annual_income: customType<{ data: string }>({
             dataType: () => "stash.wealth_money",
         })().notNull(),
@@ -3662,7 +3915,15 @@ export const wealth_planningInStash = stash.table.withRLS(
             .default(sql`now()`)
             .notNull(),
     },
-    () => [
+    (table) => [
+        primaryKey({
+            columns: [table.user, table.currency],
+            name: "wealth_planning_pkey",
+        }),
+        check(
+            "wealth_planning_currency_check",
+            sql`${table.currency} ~ '^[A-Z]{3}$'`,
+        ),
         check(
             "wealth_planning_current_age_check",
             sql`((current_age >= 18) AND (current_age <= 100))`,

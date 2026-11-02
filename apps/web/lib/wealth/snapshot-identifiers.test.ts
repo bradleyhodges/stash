@@ -128,6 +128,7 @@ function stateWithSnapshots(snapshots: Snapshot[]): WealthState {
         liabilityPayments: [],
         valuations: [],
     };
+
     return {
         ...collections,
         planning: DEFAULT_PLANNING_SETTINGS,

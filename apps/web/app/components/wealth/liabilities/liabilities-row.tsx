@@ -5,10 +5,12 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLink } from "@tabler/icons-react";
+
 import Link from "@/lib/link";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS_SINGULAR } from "@/lib/wealth/presentation";
 import type { Liability, WealthState } from "@/lib/wealth/types";
+
 import styles from "../accounts/account-row.module.css";
 import { BankLogo } from "../shared/bank-logo";
 import { ArchiveLoan } from "./archive-loan";
@@ -33,19 +35,20 @@ export function LiabilitiesRow({
             : loan.bankObservedAt
               ? `Bank balance last updated ${dateLabel(loan.bankObservedAt)}.${loan.bankFreshness === "stale" || loan.bankFreshness === "unavailable" ? " The bank feed may be out of date." : ""}`
               : "Linked bank balance. The last update time is not recorded.";
+
     return (
         <div className="relative border-b border-b-kumo-line/60 last:border-0">
             <div
                 className={cn(
-                    "group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base text-body transition-colors xl:gap-6",
+                    "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
                     styles.row,
                 )}
             >
                 <span className="space-1.5 flex min-w-0 flex-col">
-                    <span className="wrap-break-word font-medium">
+                    <span className="font-medium wrap-break-word">
                         {loan.name}
                     </span>
-                    <span className="text-kumo-subtle text-sm xl:hidden">
+                    <span className="text-sm text-kumo-subtle xl:hidden">
                         {money(loan.effectiveBalance, loan.currency)}
                     </span>
                 </span>
@@ -124,7 +127,7 @@ export function LiabilitiesRow({
                             </span>
                         </Link>
                     ) : (
-                        <span className="inline-flex items-center gap-1 text-ellipsis whitespace-nowrap text-kumo-subtle text-xstruncate">
+                        <span className="text-xstruncate inline-flex items-center gap-1 text-ellipsis whitespace-nowrap text-kumo-subtle">
                             No linked account
                         </span>
                     )}

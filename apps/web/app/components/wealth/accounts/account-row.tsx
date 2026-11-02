@@ -1,8 +1,10 @@
 import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
+
 import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { money } from "@/lib/wealth/format";
 import type { BankAccount } from "@/lib/wealth/types";
+
 import { AccountLabel } from "../shared/account-label";
 import { Status } from "../shared/status";
 import styles from "./account-row.module.css";
@@ -23,10 +25,10 @@ export function AccountRow({
                 href={`/transactions?account=${encodeURIComponent(account.id)}`}
                 prefetch={false}
                 id={`account-${account.id}`}
-                className={`group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 py-2 pr-14 pl-4 text-base text-body transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 xl:gap-6 ${styles.row}`}
+                className={`group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 py-2 pr-14 pl-4 text-base transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 xl:gap-6 ${styles.row}`}
             >
                 <span className="space-1.5 flex min-w-0 flex-col">
-                    <span className="wrap-break-word font-medium">
+                    <span className="font-medium wrap-break-word">
                         <AccountLabel
                             name={account.name}
                             logo={account.institutionLogo}

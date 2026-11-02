@@ -2,6 +2,7 @@
 
 import type { WhatsNewState } from "@repo/shared/release-notes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import { settingsResponse } from "@/lib/notifications/settings-response";
 
@@ -23,6 +24,7 @@ export function useWhatsNew() {
 export function useDismissWhatsNew() {
     const { csrfToken } = useCsrf();
     const queryClient = useQueryClient();
+
     return useMutation({
         mutationFn: async () =>
             settingsResponse<WhatsNewState>(

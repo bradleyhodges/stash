@@ -10,27 +10,27 @@ import {
     useState,
 } from "react";
 
-export type BreadcrumbItem = {
+export interface BreadcrumbItem {
     label: string;
     href?: string;
     loading?: boolean;
-};
+}
 
 export type BreadcrumbMode = "append" | "replace";
 
-type BreadcrumbOptions = {
+interface BreadcrumbOptions {
     mode?: BreadcrumbMode;
     currentLoading?: boolean;
-};
+}
 
-type BreadcrumbState = {
+interface BreadcrumbState {
     pathname: string;
     mode: BreadcrumbMode;
     items: BreadcrumbItem[];
     currentLoading: boolean;
-};
+}
 
-type BreadcrumbContextValue = {
+interface BreadcrumbContextValue {
     state: BreadcrumbState | null;
     setBreadcrumbs: (
         items: BreadcrumbItem[],
@@ -46,7 +46,7 @@ type BreadcrumbContextValue = {
     ) => void;
     resetBreadcrumbs: () => void;
     setCurrentBreadcrumbLoading: (loading: boolean) => void;
-};
+}
 
 const BreadcrumbContext = createContext<BreadcrumbContextValue | null>(null);
 

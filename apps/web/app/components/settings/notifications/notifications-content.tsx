@@ -2,9 +2,11 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { channels } from "@repo/notifications/schemas";
+
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useNotificationSettings } from "@/lib/notifications/client";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+
 import { RefreshNotice } from "../../wealth/shared/load-state";
 import { PreferencesForm } from "./preferences-form";
 import type { NotificationSections } from "./sections";
@@ -34,6 +36,7 @@ export function NotificationsContent({
                 </Button>
             </div>
         );
+
     return (
         <>
             <RefreshNotice

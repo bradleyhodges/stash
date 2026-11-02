@@ -1,5 +1,6 @@
 import { Field as FieldBase } from "@base-ui/react/field";
 import type { ReactNode } from "react";
+
 import { cn } from "../../utils/cn";
 import { Label } from "../label/label";
 import { fieldVariants, type KumoFieldVariantsProps } from "./field.variants";
@@ -79,7 +80,7 @@ export function Field({
     return (
         <FieldBase.Root className={fieldVariants({ controlFirst })}>
             {!hideLabel && (
-                <FieldBase.Label className="m-0 select-none font-medium text-base text-kumo-default">
+                <FieldBase.Label className="text-kumo-default m-0 text-base font-medium select-none">
                     <Label
                         showOptional={showOptional}
                         tooltip={labelTooltip}

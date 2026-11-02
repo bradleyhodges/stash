@@ -164,6 +164,7 @@ export class RedbarkTransport {
         ...[input, options]: RequestArgs<K>
     ): Promise<RedbarkResponse<Output<K>>> {
         const wire = (input ?? {}) as WireInput;
+
         return this.#send(
             operation,
             this.#url(operation, wire),
@@ -249,6 +250,7 @@ export class RedbarkTransport {
             );
         const url = new URL(`${this.#baseUrl.href.replace(/\/$/, "")}${path}`);
         url.search = query.toString();
+
         return url;
     }
 
@@ -380,6 +382,7 @@ export class RedbarkTransport {
                             "invalid_response",
                             "Redbark returned a non-object response.",
                         );
+
                     return { data: payload as Output<K>, metadata: info };
                 }
                 const apiError = new RedbarkApiError(info, parseError(payload));
@@ -429,7 +432,7 @@ export class RedbarkTransport {
             1,
             1_000_000,
         );
-        let url = this.#url(operation, (input ?? {}) as WireInput);
+        let url = this.#url(operation, input ?? {});
         const first = new URL(url);
         const visited = new Set<string>();
         for (let count = 0; ; count++) {
@@ -467,7 +470,7 @@ export class RedbarkTransport {
             yield data;
             if (page.next_page_url === null) return;
             try {
-                url = new URL(page.next_page_url as string, first);
+                url = new URL(page.next_page_url, first);
             } catch {
                 throw new RedbarkClientError(
                     "pagination",
@@ -527,6 +530,7 @@ function parseError(payload: unknown): RedbarkErrorBody["error"] | null {
         typeof value.request_id !== "string"
     )
         return null;
+
     return value as unknown as RedbarkErrorBody["error"];
 }
 
@@ -543,6 +547,7 @@ function validateParameter(value: unknown, schema: object, name: string): void {
         for (const option of s.anyOf) {
             try {
                 validateParameter(value, option, name);
+
                 return;
             } catch {
                 /* Try the next documented alternative. */
@@ -565,6 +570,7 @@ function validateParameter(value: unknown, schema: object, name: string): void {
         if (Array.isArray(value))
             for (const item of value)
                 validateParameter(item, s.items ?? {}, name);
+
         return;
     }
     throw new RedbarkClientError(

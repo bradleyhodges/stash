@@ -6,6 +6,7 @@ import {
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { publicTransactionCategory } from "@repo/database/records/wire/transactions";
 import { describe, expect, it } from "vitest";
+
 import { budgetCategoryColor, budgetSummary } from "./budget-summary";
 
 function plan() {

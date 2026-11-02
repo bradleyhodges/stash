@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useEffect, useRef, useState } from "react";
+
 import type {
     TaxPlanningEstimate,
     TaxPlanningInput,
@@ -47,6 +48,7 @@ export function TaxReportActions({
             setFeedback(
                 "Printing is unavailable. Download or copy the estimate instead.",
             );
+
             return;
         }
         doc.title = `Stash tax estimate ${input.year}`;
@@ -69,6 +71,7 @@ export function TaxReportActions({
             );
         }
     };
+
     return (
         <div className="space-y-2 print:hidden">
             <div className="flex flex-wrap gap-2">
@@ -117,7 +120,7 @@ export function TaxReportActions({
                     Print estimate
                 </Button>
             </div>
-            <p className="text-kumo-subtle text-sm" role="status">
+            <p className="text-sm text-kumo-subtle" role="status">
                 {feedback ||
                     "Exports include the amounts and assumptions you entered."}
             </p>

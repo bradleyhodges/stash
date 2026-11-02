@@ -95,6 +95,8 @@ async function fixture(failedTable?: string) {
                 currency: "AUD",
                 frequency: "month",
                 next_due: date,
+                additional_dates: [],
+                excluded_dates: [],
             },
         ],
         wealth_goal: [
@@ -155,6 +157,7 @@ async function fixture(failedTable?: string) {
         ],
         wealth_planning: [
             {
+                currency: "AUD",
                 annual_income: 80000,
                 annual_expenses: 40000,
                 retirement_age: 65,
@@ -163,6 +166,17 @@ async function fixture(failedTable?: string) {
                 inflation: 2,
                 withdrawal_rate: 3,
                 include_super: true,
+            },
+            {
+                currency: "NZD",
+                annual_income: 95000,
+                annual_expenses: 50000,
+                retirement_age: 65,
+                current_age: 40,
+                expected_return: 6,
+                inflation: 2,
+                withdrawal_rate: 3,
+                include_super: false,
             },
         ],
     };
@@ -180,15 +194,16 @@ async function fixture(failedTable?: string) {
         failedTable,
     );
     mocks.client.mockResolvedValue(db);
+
     return calls;
 }
 
 describe("wealth read scopes", () => {
-    it("keeps the complete default response and all sixteen source reads", async () => {
+    it("keeps the complete default response and bounded currency plus source reads", async () => {
         const calls = await fixture();
         const state = wealthStateSchema.parse(await readWealth("owner"));
         expect(calls.map((call) => call.table).sort()).toEqual(
-            [...portfolioTables, ...additionalTables].sort(),
+            ["instance_config", ...portfolioTables, ...additionalTables].sort(),
         );
         expect(calls.every((call) => !/[a-z]\.\*/.test(call.sql))).toBe(true);
         expect(state.budgets).toHaveLength(1);
@@ -224,7 +239,7 @@ describe("wealth read scopes", () => {
                 await readWealth("owner", 1, 1, scope),
             );
             expect(calls.map((call) => call.table).sort()).toEqual(
-                [...portfolioTables, ...included].sort(),
+                ["instance_config", ...portfolioTables, ...included].sort(),
             );
             expect(Object.keys(scoped).sort()).toEqual(
                 [...Object.keys(all), "scope"].sort(),
@@ -246,6 +261,12 @@ describe("wealth read scopes", () => {
                 scope === "planning" ? all.planning : DEFAULT_PLANNING_SETTINGS,
             );
             for (const call of calls) {
+                if (call.table === "instance_config") {
+                    expect(call.sql).toMatch(
+                        /select currency .*where singleton/,
+                    );
+                    continue;
+                }
                 expect(call.params).toContain("owner");
                 if (call.table === "redbark_account") {
                     expect(

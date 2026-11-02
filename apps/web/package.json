@@ -3,7 +3,7 @@
     "portless": "web.stash",
     "private": true,
     "scripts": {
-        "dev": "portless run next dev --turbo",
+        "dev": "pnpm --filter server dev",
         "prebuild": "pnpm --workspace-root run images:optimize -- --scope apps/web",
         "build": "next build",
         "start": "next start --port 6350",

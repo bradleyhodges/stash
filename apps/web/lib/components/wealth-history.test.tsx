@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { HistoryPage } from "../../app/components/wealth/history/history-page";
 import { SnapshotTable } from "../../app/components/wealth/history/snapshot-table";
 import type { Snapshot } from "../wealth/types";

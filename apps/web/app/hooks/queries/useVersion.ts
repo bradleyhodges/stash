@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { settingsResponse } from "@/lib/notifications/settings-response";
+
 import type { VersionStatus } from "../../../lib/instance-config/version";
 
 const updateQueryFn = async ({ signal }: { signal: AbortSignal }) =>

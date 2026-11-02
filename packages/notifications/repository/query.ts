@@ -1,4 +1,5 @@
 import "server-only";
+
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryRows, type SQL } from "@repo/database/drizzle/query";
 import { queryTimeout } from "@repo/database/query";

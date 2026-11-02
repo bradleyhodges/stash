@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { version } from "../../../../package.json";
 import { WealthAccessError } from "../wealth/security";
 

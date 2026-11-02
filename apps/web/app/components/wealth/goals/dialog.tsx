@@ -1,10 +1,11 @@
 "use client";
 import { recordHref } from "@repo/database/records/links";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Goal } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -17,6 +18,7 @@ export function GoalDialog({
     ...control
 }: { goal?: Goal } & EntryDialogControl) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             url={recordHref("goal", goal?.id ?? "new")}
@@ -41,6 +43,7 @@ export function GoalDialog({
                     savedAmount: fieldNumber(form, "savedAmount"),
                     targetDate: fieldText(form, "targetDate") || null,
                 };
+
                 return save(
                     goal
                         ? {

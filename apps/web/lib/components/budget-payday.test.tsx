@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+
 import type {
     AllocationPlan,
     BudgetAssignment,
@@ -8,6 +9,7 @@ import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { BudgetPayday } from "../../app/components/wealth/budget/payday";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -84,6 +86,7 @@ function fixture(): AllocationPlan {
         accountId: testId(index % 2 === 0 ? "a" : "b"),
         fundingSourceKey: null,
     }));
+
     return allocateBudget(
         composeBudgetPlan(
             { budgets, employments: [], rentals: [], liabilities: [] },

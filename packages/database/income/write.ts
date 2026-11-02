@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import type { SqlRow } from "../transaction";
 import {
@@ -60,6 +61,7 @@ async function saveEmployer(
                 >`update stash.employer set ${sql(fields)},modified_at=now() where id=${old.id} and "user"=${user} returning id`,
             ).id;
     }
+
     return requireRow(
         await sql<
             { id: string }[]
@@ -133,6 +135,7 @@ async function dispatch(
                     ? { au_voluntary_super_amount: e.voluntarySuperAmount }
                     : {}),
             };
+
             return requireRow(
                 c.action === "employment.create"
                     ? await sql<
@@ -187,6 +190,7 @@ async function dispatch(
                     ? {}
                     : { payment_provider: r.paymentProvider }),
             };
+
             return requireRow(
                 c.action === "rental.create"
                     ? await sql<
@@ -224,6 +228,7 @@ async function dispatch(
                 target_id: "id" in r.target ? r.target.id : null,
                 enabled: r.enabled,
             };
+
             return requireRow(
                 c.action === "rule.create"
                     ? await sql<
@@ -243,6 +248,7 @@ async function dispatch(
                 "rental.archive": "stash.rental_income",
                 "rule.archive": "stash.income_rule",
             }[c.action];
+
             return requireRow(
                 await sql<
                     { id: string }[]
@@ -265,10 +271,12 @@ async function dispatch(
                 });
                 await sql`insert into stash.income_assignment ${sql({ user, provider: s.provider, connection_id: s.connectionId, account_id: account, transaction_id: s.transactionId, target_type: c.target.type, target_id: "id" in c.target ? c.target.id : null })} on conflict("user",provider,connection_id,account_id,transaction_id) do update set target_type=excluded.target_type,target_id=excluded.target_id,updated_at=now()`;
             }
+
             return s.transactionId;
         }
         case "preference.weekStart":
             await sql`insert into stash.user_preferences("user",start_of_week) values(${user},${c.startOfWeek}) on conflict("user") do update set start_of_week=excluded.start_of_week,modified_at=now()`;
+
             return user;
     }
 }
@@ -289,6 +297,7 @@ export async function writeIncomeInTransaction(
             throw new DomainError(
                 "Income request key already used with different data",
             );
+
         return prior.result;
     }
     const [{ count }] = await sql<
@@ -300,9 +309,11 @@ export async function writeIncomeInTransaction(
         id: await dispatch(sql, user, command),
     };
     await sql`insert into stash.income_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+
     return result;
 }
 export function writeIncome(user: string, command: IncomeCommand) {
     const parsed = incomeCommandSchema.parse(command);
+
     return inTransaction((sql) => writeIncomeInTransaction(sql, user, parsed));
 }

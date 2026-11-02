@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+
 import { RedbarkClient } from "../client.ts";
 import { RedbarkApiError, RedbarkClientError } from "../errors.ts";
 import { metadata } from "../http.ts";
@@ -60,6 +61,7 @@ for (const [path, methods] of Object.entries(spec.paths)) {
                 assert.equal(init.redirect, "error");
                 if (operation.requestBody?.required)
                     assert.equal(init.body, "{}");
+
                 return json({ object: "test" });
             });
             const input = {};
@@ -83,6 +85,7 @@ test("serializes bracket arrays, scalar strings, zero values and encoded path se
     const urls = [];
     const sdk = client(async (url) => {
         urls.push(new URL(url));
+
         return json({});
     });
     await sdk.listSyncs({
@@ -181,6 +184,7 @@ test("mutation retry requires a caller key and preserves exact body and key", as
     const calls = [];
     const sdk = client(async (_url, init) => {
         calls.push(init);
+
         return calls.length % 2 ? json(error(), 500) : json({});
     });
     const input = {
@@ -227,6 +231,7 @@ for (const status of [400, 401, 403, 404, 409, 410, 424]) {
         let calls = 0;
         const sdk = client(async () => {
             calls++;
+
             return json(error(), status, { "Request-Id": "req_error" });
         });
         await assert.rejects(
@@ -256,6 +261,7 @@ test("retry budget is finite and large Retry-After is not shortened", async () =
     let calls = 0;
     const sdk = client(async () => {
         calls++;
+
         return json(error(), 429);
     });
     await assert.rejects(sdk.getMe(), RedbarkApiError);
@@ -263,6 +269,7 @@ test("retry budget is finite and large Retry-After is not shortened", async () =
     calls = 0;
     const slow = client(async () => {
         calls++;
+
         return json(error(), 429, { "Retry-After": "3600" });
     });
     await assert.rejects(
@@ -335,6 +342,7 @@ test("caller cancellation aborts fetch and pre-aborted requests never dispatch",
     let signal;
     const pending = client((_url, init) => {
         signal = init.signal;
+
         return new Promise(() => {});
     }).getMe({}, { signal: active.signal });
     active.abort();
@@ -374,6 +382,7 @@ test("JSON bodies reject cycles and BigInt; no-store provider header is explicit
     cyclic.self = cyclic;
     const sdk = client(async (_url, init) => {
         assert.equal(init.headers.get("Cache-Control"), "no-store");
+
         return json({});
     });
     await assert.rejects(
@@ -394,6 +403,7 @@ test("pagination is lazy and follows opaque URLs without replaying initial filte
     const urls = [];
     const sdk = client(async (url) => {
         urls.push(url);
+
         return json(
             urls.length === 1
                 ? list(
@@ -421,6 +431,7 @@ test("early break does not prefetch the next page", async () => {
     let calls = 0;
     const sdk = client(async () => {
         calls++;
+
         return json(list([{ id: "one" }, { id: "two" }], "?page=next"));
     });
     for await (const _item of sdk.iterate("list_accounts")) break;
@@ -439,6 +450,7 @@ for (const next of [
         let calls = 0;
         const sdk = client(async () => {
             calls++;
+
             return json(list([], next));
         });
         await assert.rejects(async () => {
@@ -467,6 +479,7 @@ test("cancellation between yielded items stops without another fetch", async () 
     let calls = 0;
     const sdk = client(async () => {
         calls++;
+
         return json(list([{ id: "first" }, { id: "second" }]));
     });
     const items = sdk.iterate(
@@ -492,6 +505,7 @@ test("reused idempotency keys are definitive even on keyed mutations", async () 
     let calls = 0;
     const sdk = client(async () => {
         calls++;
+
         return json(error("idempotency_key_reused", "idempotency_error"), 409);
     });
     await assert.rejects(

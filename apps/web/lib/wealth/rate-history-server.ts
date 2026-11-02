@@ -1,4 +1,5 @@
 import "server-only";
+
 import {
     assertRateHistoryRefresh,
     bundledRateHistory,
@@ -30,6 +31,7 @@ export async function loadRateHistory(): Promise<LoadedRateHistory> {
             new Date().toISOString(),
         );
         assertRateHistoryRefresh(bundledRateHistory, data);
+
         return { data, source: "live" };
     } catch {
         captureSentryException(
@@ -39,6 +41,7 @@ export async function loadRateHistory(): Promise<LoadedRateHistory> {
                 tags: { feature: "wealth", operation: "load_rate_history" },
             },
         );
+
         return { data: bundledRateHistory, source: "bundled" };
     }
 }

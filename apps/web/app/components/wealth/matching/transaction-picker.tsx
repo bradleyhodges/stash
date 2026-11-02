@@ -29,12 +29,14 @@ import {
     useRef,
     useState,
 } from "react";
+
 import type { Transaction } from "@/lib/transactions/types";
 import {
     useBillMatchingCommand,
     useBillTransactions,
     useSelectedBillPayments,
 } from "@/lib/wealth/bill-matching";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { PaymentChoice } from "./payment-choice";
@@ -90,6 +92,7 @@ export function BillTransactionPicker({
                 !current.some((item) => billTransactionKey(item) === key)
             )
                 return current;
+
             return checked
                 ? [
                       ...current.filter(
@@ -159,6 +162,7 @@ export function BillTransactionPicker({
             onSubmit={async () => {
                 if (!selected.length) {
                     onSelect([], null, []);
+
                     return;
                 }
                 const conditions = await suggest({
@@ -231,6 +235,7 @@ function PaymentChoices({
     const [queryText, setQueryText] = useState("");
     useEffect(() => {
         const timer = setTimeout(() => setQueryText(search.trim()), 250);
+
         return () => clearTimeout(timer);
     }, [search]);
     const query = useBillTransactions(queryText, true);
@@ -255,6 +260,7 @@ function PaymentChoices({
             { root: viewport.current, rootMargin: "160px" },
         );
         observer.observe(sentinel.current);
+
         return () => observer.disconnect();
     }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError]);
     const priorKeys = new Set(prior.map(billTransactionKey));
@@ -309,7 +315,7 @@ function PaymentChoices({
             <AnimatePresence mode="popLayout">
                 {query.isPending ? (
                     <p
-                        className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                        className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 text-sm font-semibold text-kumo-subtle"
                         role="status"
                     >
                         <Spinner className="size-4 text-kumo-subtle" />
@@ -320,7 +326,7 @@ function PaymentChoices({
                         {savedChoices}
 
                         {prior.length > 0 && (
-                            <h3 className="flex flex-row items-center gap-2 font-semibold text-[#32373d] text-sm!">
+                            <h3 className="flex flex-row items-center gap-2 text-sm! font-semibold text-[#32373d]">
                                 <IconTagPlus stroke={2} className="size-4" />
                                 <span>Select more payments</span>
                             </h3>
@@ -336,9 +342,9 @@ function PaymentChoices({
                             sentinel={sentinel}
                         />
 
-                        <div className="flex items-center justify-between gap-2 text-kumo-subtle text-xs">
+                        <div className="flex items-center justify-between gap-2 text-xs text-kumo-subtle">
                             {selected.length > 0 ? (
-                                <span className="flex flex-row items-center gap-1 text-kumo-subtle text-xs">
+                                <span className="flex flex-row items-center gap-1 text-xs text-kumo-subtle">
                                     <IconInfoCircle
                                         stroke={2}
                                         className="size-4"
@@ -400,7 +406,7 @@ function PaymentResults({
         >
             {query.isPending && (
                 <p
-                    className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                    className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 text-sm font-semibold text-kumo-subtle"
                     role="status"
                 >
                     <Spinner className="size-4 text-kumo-subtle" />
@@ -414,11 +420,11 @@ function PaymentResults({
                         stroke={2}
                         className="size-8 text-kumo-subtle/60"
                     />
-                    <p className="font-bold text-base">
+                    <p className="text-base font-bold">
                         She's not out there...
                     </p>
 
-                    <p className="max-w-xs text-center text-kumo-subtle text-sm">
+                    <p className="max-w-xs text-center text-sm text-kumo-subtle">
                         We couldn't find any expenses that match that merchant
                         or description. Try something else maybe?
                     </p>
@@ -428,6 +434,7 @@ function PaymentResults({
             {rows.map((row) => {
                 const key = keyFor(row),
                     checked = selectedKeys.has(key);
+
                 return (
                     <PaymentChoice
                         key={key}
@@ -441,7 +448,7 @@ function PaymentResults({
 
             {query.error && (
                 <div className="space-y-2 p-4">
-                    <p role="alert" className="text-destructive text-sm">
+                    <p role="alert" className="text-sm text-destructive">
                         {query.error.message}
                     </p>
                     <Button
@@ -467,7 +474,7 @@ function PaymentResults({
                             "flex w-full flex-row items-center justify-center gap-2.5 font-semibold",
                             query.isFetching ||
                                 (query.isFetchingNextPage &&
-                                    "text-kumo-subtle text-sm"),
+                                    "text-sm text-kumo-subtle"),
                         )}
                     >
                         {query.isFetching || query.isFetchingNextPage ? (

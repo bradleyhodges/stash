@@ -11,7 +11,9 @@ import {
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import { IconArrowRight } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
@@ -36,14 +38,16 @@ export function BudgetPayday({
     const choosePayingFrom =
         !!combinedPaydayFrequency(source) && receivingAccounts.length > 1;
     const receiving = plan.accounts.find(
-        (a) => a.id === payday?.income.accountId && a.currency === "AUD",
+        (a) =>
+            a.id === payday?.income.accountId && a.currency === plan.currency,
     );
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
             <SectionContent>
                 {!payday ? (
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Add take-home pay or rental income to build your
                         transfer plan.{" "}
                         <TextLink href="/income">Configure income</TextLink>.
@@ -59,12 +63,15 @@ export function BudgetPayday({
                                 containerClassName="min-w-52 flex-1 sm:max-w-sm"
                             />
                             <div className="text-right">
-                                <p className="text-kumo-subtle text-sm">
+                                <p className="text-sm text-kumo-subtle">
                                     {PLAN_FREQUENCIES[payday.income.frequency]}{" "}
                                     income
                                 </p>
-                                <p className="mt-1 font-semibold text-2xl tabular-nums">
-                                    {money(payday.income.amount ?? 0)}
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                                    {money(
+                                        payday.income.amount ?? 0,
+                                        plan.currency,
+                                    )}
                                 </p>
                             </div>
                         </div>
@@ -103,7 +110,7 @@ export function BudgetPayday({
                             </p>
                         )}
                         {payday.issues.length > 0 && (
-                            <div className="space-y-1 rounded-lg bg-amber-500/10 p-3 text-amber-800 text-sm leading-6 dark:text-amber-200">
+                            <div className="space-y-1 rounded-lg bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-200">
                                 {payday.issues.map((issue) => (
                                     <p key={issue}>{issue}</p>
                                 ))}
@@ -154,23 +161,29 @@ export function BudgetPayday({
                                                       : "Transfer"}
                                             </ToneBadge>
                                         </div>
-                                        <p className="mt-2 pl-6 text-kumo-subtle text-sm">
+                                        <p className="mt-2 pl-6 text-sm text-kumo-subtle">
                                             {destination.items
                                                 .map(
                                                     (i) =>
-                                                        `${i.name} ${money(i.amount)}`,
+                                                        `${i.name} ${money(i.amount, plan.currency)}`,
                                                 )
                                                 .join(" · ")}
                                         </p>
                                     </div>
                                     <p className="pl-6 font-semibold tabular-nums sm:pl-0">
-                                        {money(destination.amount)}
+                                        {money(
+                                            destination.amount,
+                                            plan.currency,
+                                        )}
                                     </p>
                                 </div>
                             ))}
                         </div>
-                        <PaydayRemaining unallocated={payday.unallocated} />
-                        <p className="text-kumo-subtle text-sm leading-6">
+                        <PaydayRemaining
+                            unallocated={payday.unallocated}
+                            currency={plan.currency}
+                        />
+                        <p className="text-sm leading-6 text-kumo-subtle">
                             Suggested transfers only. This does not send money
                             or assume a standing order exists. Weekly and
                             fortnightly months vary;{" "}
@@ -186,9 +199,16 @@ export function BudgetPayday({
     );
 }
 
-function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
+/** Format the remaining amount in the same currency as its income plan. */
+const PaydayRemaining = ({
+    unallocated,
+    currency,
+}: {
+    unallocated: number | null;
+    currency: string;
+}) => {
     return (
-        <div className="flex flex-wrap justify-between gap-3 border-kumo-line border-t pt-4 text-sm">
+        <div className="flex flex-wrap justify-between gap-3 border-t border-kumo-line pt-4 text-sm">
             <span>
                 {unallocated === null
                     ? "Complete your funding setup"
@@ -201,8 +221,8 @@ function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
             >
                 {unallocated === null
                     ? "Needs review"
-                    : money(Math.abs(unallocated))}
+                    : money(Math.abs(unallocated), currency)}
             </strong>
         </div>
     );
-}
+};

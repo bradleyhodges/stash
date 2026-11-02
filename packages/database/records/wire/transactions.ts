@@ -29,6 +29,7 @@ export function publicTransaction(transaction: Transaction): Transaction {
         accountId: toPublicId("account", transaction.accountId),
     };
     const link = transaction.presentation?.link;
+
     return {
         ...transaction,
         ...identity,
@@ -184,6 +185,7 @@ export function publicCashFlow(flow: CashFlow): CashFlow {
                   }
                 : {}),
         }));
+
     return {
         ...flow,
         sources: amounts(flow.sources),

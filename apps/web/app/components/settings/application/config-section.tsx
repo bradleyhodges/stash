@@ -1,4 +1,5 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
 
@@ -11,12 +12,12 @@ export const ConfigSectionHeader = ({
 }) => {
     return (
         <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
-            <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
+            <h1 className="flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
                 {title}
             </h1>
 
             {description && (
-                <p className="max-w-3xl text-base text-kumo-subtle leading-5 dark:text-kumo-subtle">
+                <p className="max-w-3xl text-base leading-5 text-kumo-subtle dark:text-kumo-subtle">
                     {description}
                 </p>
             )}
@@ -46,7 +47,7 @@ export function ConfigSectionFields({
 
 export function ConfigSubsectionHeader({ title }: { title: string }) {
     return (
-        <h2 className="mt-12 mb-4 flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
+        <h2 className="mt-12 mb-4 flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
             {title}
         </h2>
     );
@@ -106,7 +107,7 @@ export function ConfigSection({
                             </Button>
 
                             {dirty && (
-                                <p className="text-kumo-subtle text-sm">
+                                <p className="text-sm text-kumo-subtle">
                                     Save or discard your changes before
                                     generating keys.
                                 </p>

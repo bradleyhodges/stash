@@ -17,6 +17,7 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { IconArchive, IconDots, IconPencil } from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
+
 import { ArchiveBudgetItemDialog } from "./archive-item-dialog";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
@@ -88,7 +89,7 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
                                         disabled
                                         closeOnClick={false}
                                         aria-describedby={archiveHelpId}
-                                        className="data-disabled:pointer-events-auto! cursor-not-allowed"
+                                        className="cursor-not-allowed data-disabled:pointer-events-auto!"
                                     />
                                 }
                             >

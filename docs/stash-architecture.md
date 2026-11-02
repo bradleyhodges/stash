@@ -1,13 +1,19 @@
 # Stash architecture and operations
 
-This document describes the implemented wealth application and its operating boundaries. It supplements the [README](../README.md), [calculation rules](finance-calculations.md), [Redbark consumer guide](../apps/api/app/cron/redbark/consumer/README.md) and [merchant enrichment guide](../apps/api/app/cron/merchants/README.md).
+This document describes the implemented wealth application and its operating boundaries. It supplements the [README](../README.md), [self-hosting guide](self-hosting.md), [calculation rules](finance-calculations.md), [Redbark consumer guide](../apps/server/src/jobs/redbark/README.md) and [merchant enrichment guide](../apps/server/src/jobs/merchants/README.md).
 
 ## Data flow
 
 ```mermaid
 flowchart LR
-    Portal[Browser portal] --> Web[Authenticated Stash web APIs]
+    Portal[Browser portal] --> Core[Fastify core on port 6350]
+    Core --> Web[Next web routes on loopback 6351]
+    Core --> Jobs[Internal job scheduler]
     Web --> DB[(PostgreSQL cache and wealth ledger)]
+    Jobs --> Redbark
+    Jobs --> Merchants
+    Jobs --> Snapshots
+    Jobs --> StripeImport
     Redbark[Scheduled Redbark consumer] -->|GET requests| Provider[Redbark v2]
     Redbark --> DB
     Merchants[Scheduled merchant enrichment] --> DB
@@ -17,7 +23,9 @@ flowchart LR
     StripeImport --> DB
 ```
 
-The web application's accounts and transactions read the owned PostgreSQL cache. No bank-provider call occurs during those reads or a portal refresh. Redbark remains authoritative for cached bank records. The API worker synchronizes pages, handles leases/retries and records provider freshness; it does not initiate transfers or provider refreshes. Merchant enrichment runs separately so external provider latency does not block bank ingestion.
+One application container supervises core and Next, alongside a separate PostgreSQL 18 container. Core owns `/_core/` routes, startup migrations, internal jobs, maintenance and instance services; other routes retain Next behavior. Dynamic traffic waits for database/migration readiness. The supervisor drains core before stopping Next and stops the restart unit if either child exits unexpectedly.
+
+The web application's accounts and transactions read the owned PostgreSQL cache. No bank-provider call occurs during those reads or a portal refresh. Redbark remains authoritative for cached bank records. Core's Redbark jobs synchronize pages, handle leases/retries and record provider freshness; they do not initiate transfers or provider refreshes. Merchant enrichment runs separately so external provider latency does not block bank ingestion.
 
 Manual wealth records are a separate ledger. Recording a property, vehicle or other asset can atomically create a new liability, attach owned existing liabilities or mark it outright. Valuations, payments, trades, distributions and super contributions remain separate dated records. Bank transactions do not silently become liability payments or investment trades.
 
@@ -34,26 +42,30 @@ The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`,
 | Portal routes | `apps/web/app/(routes)/(authenticated)/` | Overview, accounts, property, vehicles, other assets, liabilities, investments, super, budget, goals, history, planning, transactions, rules and bills |
 | Shared wealth interface | `apps/web/app/components/wealth/` | Page sections, dialogs, tables, pagination, financial screens and planning controls |
 | Navigation and appearance | `apps/web/app/conf/routes.tsx`, `app/components/layout/`, `app/styles.css` | Portal shell, navigation, Stash color tokens and theme behavior |
-| Application identity | `packages/auth/index.ts`, `packages/auth/identity.ts` | Credentials sign-in, signed JWT subject and session user ID |
+| Application identity | `packages/auth/index.ts`, `packages/auth/identity.ts`, `packages/auth/restore-epoch.ts` | Credentials sign-in, signed JWT subject, session user ID and restored-instance session invalidation |
+| Public runtime and supervision | `apps/server/src/index.ts`, `apps/server/src/server.ts`, `docker/core-supervisor.mjs` | Core routes, Next proxy, readiness, maintenance and bounded shutdown |
+| Jobs and instance services | `apps/server/src/jobs/`, `apps/server/src/services/` | Durable scheduling, backups, recovery, Pro monitoring, market data, shared logos and service lifecycle |
 | Wealth API | `apps/web/app/api/wealth/route.ts`, `apps/web/lib/wealth/` | Session resolution, request validation/CSRF, bounded reads, typed commands, responses and safe diagnostics |
 | Transactions API | `apps/web/app/api/transactions/route.ts`, `apps/web/lib/transactions/` | Owned cached reads, annotations/rules, recurring evidence and explicit decisions |
 | Income | `apps/web/app/components/income/`, `apps/web/lib/income/`, `apps/web/app/api/income/` | Employment, rentals, cached receipt attribution and restricted Stripe connection controls |
-| Stripe importer | `packages/database/stripe/`, `apps/api/app/cron/stripe/` | Encrypted credentials, bounded provider reads, resumable cache writes and durable import health |
+| Stripe importer | `packages/database/stripe/`, `apps/server/src/jobs/domain.ts` | Encrypted credentials, bounded provider reads, resumable cache writes and durable import health |
 | Planning calculations | `apps/web/lib/finance/` | Versioned bounded tax, monthly loan payoff, accessible FIRE and isolated complete-history FIFO |
 | Merchant artwork | `apps/web/app/api/merchants/[id]/logo/route.ts` | Authenticated, ownership-checked access to cached bytes; no provider call |
-| Bank synchronization | `apps/api/app/cron/redbark/consumer/` | Scheduled enqueue/drain, durable jobs, resource projection and aggregate health |
-| Merchant worker | `apps/api/app/cron/merchants/` | Independent identity/logo enrichment, budgets, leases and provider error handling |
-| Daily snapshots | `apps/api/app/cron/wealth/route.ts`, `packages/database/wealth/jobs.ts` | Authorized bounded capture using application-side transactions |
+| Bank synchronization | `apps/server/src/jobs/redbark/` | Scheduled enqueue/drain, durable jobs, resource projection and aggregate health |
+| Merchant worker | `apps/server/src/jobs/merchants/` | Independent identity/logo enrichment, budgets, leases and provider error handling |
+| Daily snapshots | `apps/server/src/jobs/domain.ts`, `packages/database/wealth/jobs.ts` | Bounded internal capture using application-side transactions |
 | Domain queries and writes | `packages/database/wealth/`, `income/`, `transactions/`, `stripe/`, `redbark/`, `merchants/` | Direct cache queries, owner checks and atomic application transactions |
 | Notifications and administration | `packages/notifications/`, `apps/web/app/components/notifications/` | Roles, settings, scheduling, delivery and cached monthly digests |
 | Email | `packages/email/notification.tsx`, `templates/notification.tsx` | HTML/plain-text rendering and Resend delivery |
-| Database migrations | `packages/setup/supabase/migrations/`, `packages/database/tests/` | Schema history and rollback integration tests |
-| Database client/types | `packages/database/keys.ts`, `server.ts`, `types/supabase.ts` | Environment validation, server service client and generated schema contracts |
-| App verification | `apps/web/vitest.config.mts`, `apps/api/tests/`, app package scripts | Focused tests and type checks; `STASH_NEXT_DIST_DIR` isolates build output |
+| Database migrations | `packages/database/scripts/migrations.mjs`, `packages/database/drizzle/bootstrap/`, `packages/database/tests/` | Trusted fresh baseline, checksum-checked upgrades and native integration tests |
+| Database client/types | `packages/database/connection-settings.ts`, `transaction.ts`, `drizzle/` | Environment validation, bounded server pool, typed schema and parameterized queries |
+| App verification | `apps/web/vitest.config.mts`, `apps/server/tests/`, app package scripts | Focused tests and type checks; `STASH_NEXT_DIST_DIR` isolates web build output |
 
 ## Identity and trust boundary
 
 Stash financial ownership uses the **text ID from `stash.user`**, carried as NextAuth's verified JWT subject and exposed as `session.user.id`. It must not be cast to a UUID. Financial APIs verify that the signed subject still exists in `stash.user`; they do not resolve ownership from a request parameter or email fallback.
+
+After first-run recovery, signed cookies must match the destination's private random authentication generation. Only verified credentials sign-in stamps that claim; client session updates cannot replace it. NextAuth, its proxy boundary and direct core authentication use the same check, so retaining `AUTH_SECRET` does not preserve cookies from the archived instance. A generation lookup failure denies access.
 
 Server code uses a shared PostgreSQL pool and parameterized Drizzle queries. The restricted `stash_app` role has server policies; every read and write constrains ownership explicitly. Browsers receive no database credentials. Repository query modules enforce owner/link constraints and transactions serialize conflicting writes. Historical compatibility functions remain in the schema; application routes use repository code. See [self-hosting](self-hosting.md) for migrations, runtime roles and persistent photo storage.
 
@@ -69,7 +81,7 @@ New stored monetary amounts use PostgreSQL decimal types: ordinary ledger money 
 
 Cached Redbark records retain the provider's monetary amounts in minor units. The wealth read/DTO boundary and transaction shaping convert them using the currency's exponent, including zero- and three-decimal currencies. Missing values stay unavailable. Row formatting respects currency precision; foreign amounts are not treated as AUD.
 
-AUD is the reporting currency. Summaries exclude other currencies and identify those exclusions; no FX conversion exists. Net worth is known assets plus separately visible super minus liabilities. Investable assets exclude vehicles and a marked primary residence, but are assets before debt. A manual FIRE amount should deduct debt and assets the user cannot access.
+AUD is the reporting currency. Bank summaries exclude other currencies and identify those exclusions; bank reports do not automatically convert them. Net worth is known assets plus separately visible super minus liabilities. Investable assets exclude vehicles and a marked primary residence, but are assets before debt. A manual FIRE amount should deduct debt and assets the user cannot access.
 
 A linked liability explicitly chooses `balanceSource: "manual"` or `"bank"`. The manual ledger remains in `currentBalance`; `effectiveBalance` is the amount used for reporting. Bank authority uses the linked owned same-currency account's cached debt balance. The account is removed from the separate bank total to prevent double-counting. Manual authority uses the recorded ledger even when linked. Bank-authoritative liabilities cannot accept manual principal payments because the cached balance already includes bank activity; manual payments preserve principal, interest and fees separately and reject overpayment.
 
@@ -77,52 +89,59 @@ Known stale values remain visible with warnings; freshness is not an availabilit
 
 ## Configuration
 
-Use the existing Stash database baseline and migration workflow described in the README. A fresh-install release requires a reviewed schema-only baseline and a complete empty-database replay; current migrations alone do not define the original `User`, `user_redbark`, property, vehicle, liability or ULID dependencies. No production data dump is needed for that prerequisite.
+Core applies `packages/database/drizzle/bootstrap/schema.sql` for an empty database and then the installed numbered migrations before opening dynamic traffic. The runner uses a transaction, advisory lock and immutable checksums; a failed upgrade remains unready and retries safely. Native integration tests cover empty-database installation, upgrades and repeat initialization. Preserve existing volumes and secrets when adopting the combined deployment; see [self-hosting](self-hosting.md).
 
-Shared app validation lives in `packages/auth/keys.ts`, `packages/database/keys.ts`, `packages/observability/keys.ts` and `packages/security/keys.ts`. Worker-specific validation is lazy in the cron routes, so missing worker credentials do not mean that an otherwise passing app build has provisioned a worker.
+Instance/provider settings live in `stash.instance_config`, with exact `STASH_` column-name overrides. Core adapters load their provider configuration when work runs; startup health does not require provider credentials. Shared deployment validation lives in the auth/database packages and `apps/server/src/config.ts`. A passing local build does not establish hosted-provider availability.
 
 | Variable | Consumer | Contract |
 | --- | --- | --- |
 | `AUTH_SECRET` | Shared authentication | At least 32 characters; server-only NextAuth signing secret |
-| `NEXTAUTH_URL` | Web authentication | Public web application origin; the existing NextAuth warning remains when absent |
-| `STASH_PUBLIC_ORIGIN` | Web mutations | Exact public origin for reverse proxies; falls back to `NEXTAUTH_URL`, then the request origin. No path, query or credentials. Forwarded host headers do not override it. |
-| `DATABASE_URL` | Web and API server queries and transactions | PostgreSQL connection URL for the restricted server role. Bounded shared pool; optional verified TLS through `DATABASE_SSL` and `DATABASE_SSL_CA`. Never expose to browsers. See [database guide](../packages/database/README.md). |
-| `DATABASE_SSL_CA` | PostgreSQL TLS | Optional PEM root for a different deployment; defaults to the bundled public Supabase root |
-| `CRON_SECRET` | Scheduled API endpoints | Secret sent only as `Authorization: Bearer <CRON_SECRET>`; use at least 16 characters |
-| `STASH_INTEGRATION_ENCRYPTION_KEY` | Web and API servers | Same stable base64-encoded 32-byte key for Stripe and notification credentials; required when storing or decrypting integration secrets |
-| `REDBARK_API_KEY` | Redbark consumer | Server credential for one configured upstream account; required resource scopes must be provisioned |
-| `REDBARK_API_BASE_URL` | Redbark consumer | Optional; defaults to `https://api.redbark.com/v2`; route validation permits only that v2 origin/path |
-| `OPENAI_API_KEY` | Merchant worker | Server provider credential |
-| `BRANDFETCH_API_KEY`, `BRANDFETCH_CLIENT_ID` | Merchant worker | Provider key and client ID |
+| `STASH_INSTANCE_URL` | Instance configuration, web/core authentication and links | Actual browser origin, including port; no path, query or credentials. Set this for the combined deployment. |
+| `STASH_PUBLIC_ORIGIN`, `NEXTAUTH_URL` | Authentication compatibility | Legacy origin fallbacks when no effective instance origin is set; untrusted forwarded host headers cannot override the configured origin. |
+| `DATABASE_URL` / `STASH_DATABASE_URL_FILE` | Core and Next queries | Restricted runtime connection; a direct URL takes precedence. Bounded pool and timeouts; never expose to browsers. |
+| `MIGRATION_DATABASE_URL` | Core migrations, full backups and recovery | Owner connection to the same database; excluded from Next's environment. First-run recovery also needs isolated database/role creation and cleanup privileges. |
+| `DATABASE_SSL`, `DATABASE_SSL_CA` | PostgreSQL TLS | Literal `true` enables certificate verification; an optional PEM root supplies custom trust. The provided private Docker network uses explicit `false`. |
+| `STASH_ENCRYPTION_KEY` | Core and Next stored credentials | Stable 64-character hexadecimal encoding of 32 random bytes; used for current purpose-bound encrypted records. |
+| `STASH_INTEGRATION_ENCRYPTION_KEY` | Core legacy credential migration | Old base64 key, needed only when upgrading historical encrypted integration records; excluded from Next. |
+| `STASH_REDBARK_API_KEY` | Redbark consumer | Overrides the saved credential for the configured account; required resource scopes must be provisioned. |
+| `REDBARK_API_BASE_URL` | Redbark consumer | Optional; accepts only `https://api.redbark.com/v2` with an optional trailing slash. |
+| `STASH_OPENAI_API_KEY` | Merchant worker | Overrides the saved provider credential; the integration switch still applies. |
+| `STASH_BRANDFETCH_API_KEY`, `STASH_BRANDFETCH_CLIENT_ID` | Merchant worker | Override saved provider key/client ID; the integration switch still applies. |
 | `MERCHANT_OPENAI_MODEL` | Merchant worker | Optional model override; current configured default is `gpt-5.4-mini` |
 | `BRANDFETCH_LOGO_CACHE_AUTHORIZED` | Merchant worker | `true`/`false`, currently defaults to `true`; set false when image caching is not authorized |
-| `RESEND_TOKEN` | Notification email | Optional server-only fallback when no encrypted admin-configured Resend key is stored |
-| `STASH_NEXT_DIST_DIR` | Both app Next.js configurations | Optional output directory; defaults to `.next` |
+| `STASH_NOTIFY_EMAIL_RESEND_API_KEY` | Notification email | Overrides the encrypted saved Resend credential; email must be enabled and its sender configured. |
+| `STASH_DATA_DIR`, `STASH_STORAGE_DIR` | Core persistent paths | `/data` and `/data/storage` in the supplied container. Preserve application state, archives and storage together. |
+| `STASH_NEXT_DIST_DIR` | Next web build | Optional output directory; defaults to `.next`. |
 
-The shared keys also define optional Sentry/Better Stack settings and `SECRET_ARCJET_APIKEY`. The app env files define optional `SECRET_HEALTHCHECK_AUTH_KEY`; consult the actual key files before enabling a feature. No key value belongs in source, screenshots or this documentation. Set `NEXTAUTH_URL` and build-time public URLs to the deployed origin as described in the self-hosting guide.
+The shared keys also define optional Sentry/Better Stack settings and `SECRET_ARCJET_APIKEY`. Cron and healthcheck secrets are obsolete: core owns scheduling and exposes minimal liveness/readiness responses. Provider switches and environment precedence are documented in [instance configuration](instance-configuration.md). No credential belongs in source, screenshots, public environment variables or documentation.
 
 The Redbark association is `user_redbark.user` → the local text `User.id`, and `account_id` → the provider account identity verified through that credential's `/me` response. A financial bank account is a separate `redbark_account` record. Provision the association only through trusted ownership verification. The current consumer uses one configured provider credential; the presence of another owner's association does not provision another credential automatically.
 
-Merchant enrichment is an external-processing feature already separate from transaction reads and recurring detection. Its documented request shaping omits account IDs, user IDs, amounts and full transactions. Review the [merchant guide](../apps/api/app/cron/merchants/README.md) for descriptor privacy, caching permissions, provider budgets and failure codes before enabling its scheduler.
+Merchant enrichment is an external-processing feature already separate from transaction reads and recurring detection. Its documented request shaping omits account IDs, user IDs, amounts and full transactions. Review the [merchant guide](../apps/server/src/jobs/merchants/README.md) for descriptor privacy, caching permissions, provider budgets and failure codes before enabling its scheduler.
 
 ## Scheduled work and operations
 
-`apps/api/vercel.json` records these cron expressions. They describe scheduler requirements; checking in a schedule or passing a build does not prove that calls are running in an environment.
+Core registers these initial schedules in `apps/server/src/jobs/domain.ts` and the backup service. Defaults are inserted once; upgrades preserve administrator edits. All expressions below initially use UTC. Inspect persisted history in **Application settings > Jobs** to verify actual runs.
 
-| Endpoint | Expression (UTC) | Work |
+| Internal job | Initial expression (UTC) | Work |
 | --- | --- | --- |
-| `GET /cron/redbark/consumer` | `0 * * * *` | Enqueue/resume hourly ingestion |
-| `GET /cron/redbark/consumer/drain` | `*/5 * * * *` | Drain existing work; does not create a cycle |
-| `GET /cron/merchants` | `2-59/5 * * * *` | Independent enrichment drain |
-| `GET /cron/wealth` | `15 * * * *` | Bounded daily snapshot capture |
-| `GET /cron/stripe` | `*/5 * * * *` | Resume cached Stripe history and refresh pending receipts |
-| `GET /cron/notifications` | `*/5 * * * *` | Schedule opted-in events and process durable notification deliveries |
+| `redbark-snapshot` | `0 * * * *` | Enqueue/resume hourly ingestion |
+| `redbark-drain` | `*/5 * * * *` | Drain existing work; does not create a cycle |
+| `merchants` | `2-59/5 * * * *` | Independent enrichment drain |
+| `metals` | `5 0 * * *` | Refresh configured manual-provider metal prices |
+| `wealth` | `15 * * * *` | Bounded daily snapshot capture |
+| `stripe` | `*/5 * * * *` | Resume cached Stripe history and refresh pending receipts |
+| `notifications` | `*/5 * * * *` | Schedule opted-in events and process durable notification deliveries |
+| `market` | `7 * * * *` | Refresh supported Pro FX, crypto and metal observations |
+| `backups` | `0 3 * * *` (disabled initially) | Create and retain local archives; upload when configured |
 
-Every scheduler request must carry the exact bearer header. Query-string secrets are not accepted. Unauthorized calls do not create credentialed clients or touch the database. The shared Redbark/wealth handler rejects a missing/short cron secret, cancels work at its time budget, reports recorded failures and returns no-store aggregate results: 401 unauthorized, 503 failure/configuration errors, 202 pending work, or 200 complete/idle/busy outcomes. Merchant work uses the same header comparator and its own failure response handling.
+There are no HTTP job execution routes. `/_core/admin/jobs` exposes bounded history, and its `/commands` endpoint persists authenticated administrator commands after origin/CSRF checks. Schedules, enablement and manual runs are durable. Shared groups prevent overlap; Redbark snapshot/drain jobs share one group. Timeout and cancellation are cooperative, and an interrupted lease is recorded instead of blindly replaying side effects. Disabling a schedule does not cancel queued/running work. See the [internal job contract](../apps/server/src/jobs/README.md).
 
-The wealth route has a 45-second work budget and calls `captureDailySnapshots(signal, 100)` in `packages/database/wealth/jobs.ts`. That function accepts batches of 1–500 and uses per-owner repeatable-read transactions with row locks and savepoints. Eligible owners are processed in bounded order; workers skip owners already locked by another worker. It captures current cached totals for the **Australia/Perth date**, not reconstructed historical prices. Owners already captured that day are skipped. Failed owners wait at least 30 minutes before another attempt; one owner's failure does not erase other successful captures.
+Core separately runs minute heartbeats and hourly entitlement checks so it can report unhealthy database state. Previously confirmed Pro features survive check failures. Backup maintenance drains writers and pauses supervised Next before capture. Local archives retain the latest five successful backups and cannot exceed the supported 16 GiB restore limit, including encryption overhead; failed creation preserves previous archives. Remote upload failure preserves the local archive and reports a partial result. The first-run recovery pipeline only accepts empty destinations, reconstructs trusted schemas, rekeys credentials and reconciles database/file commit evidence after interruption. Follow [self-hosting](self-hosting.md) for recovery keys, storage and upgrade operations.
 
-`wealth_snapshot_job` is private service-only operational state. For each owner it records `last_attempt_at`, `snapshot_date`, `status` (`complete` or `failed`) and an SQLSTATE `error_code`. It contains no browser-facing queue controls. Operators should inspect failed statuses alongside the cron response and safe telemetry. A job can complete with an incomplete snapshot when source values are missing or stale; `wealth_snapshot.incomplete` and excluded currencies remain part of the record. Manual capture also uses today's Perth date and can update that day's available totals. No provider is refreshed by either path.
+The wealth job has a 45-second work budget and calls `captureDailySnapshots(signal, 100)` in `packages/database/wealth/jobs.ts`. That function accepts batches of 1–500 and uses per-owner repeatable-read transactions with row locks and savepoints. Eligible owners are processed in bounded order; workers skip owners already locked by another worker. It captures current cached totals for the **Australia/Perth date**, not reconstructed historical prices. Owners already captured that day are skipped. Failed owners wait at least 30 minutes before another attempt; one owner's failure does not erase other successful captures.
+
+`wealth_snapshot_job` is private service-only operational state. For each owner it records `last_attempt_at`, `snapshot_date`, `status` (`complete` or `failed`) and a safe `error_code`. It contains no browser-facing queue controls. Operators should inspect failed statuses alongside internal job history and safe telemetry. A job can complete with an incomplete snapshot when source values are missing or stale; `wealth_snapshot.incomplete` and excluded currencies remain part of the record. Manual capture also uses today's Perth date and can update that day's available totals. No provider is refreshed by either path.
 
 Redbark ingestion and merchant enrichment have their own durable health, leases, retries, usage budgets and retention details in their linked guides. An hourly schedule is not a promise of hourly bank freshness. Monitor backlog, provider limits, failed jobs and observation dates.
 
@@ -142,21 +161,8 @@ Administrators configure global delivery providers, notification identity, diges
 
 The README contains the exact application test, type-check and isolated-build commands used for verification. The web suite covers wealth API/ownership/validation, transaction transformations/recurrence, planning boundaries and chart server rendering. Redbark and merchant tests exercise their worker contracts separately. Focused checks passed; this does not assert that every legacy repository check or external provider scenario is covered.
 
-Current application-side rollback suites and exact commands are listed in the [database guide](../packages/database/README.md#verification). They cover the migrated TypeScript transaction paths. The following older SQL suites verify historical migrations and compatibility functions; they are retained for rollout comparisons and passed against the existing Supabase project. To reproduce through `psql`, configure an authorized PostgreSQL connection to the intended migrated project first, then run from the repository root:
+Current application-side transaction suites and exact commands are listed in the [database guide](../packages/database/README.md#verification). `pnpm --filter @repo/database test:migrations` covers the installed baseline and upgrades; core's tests cover scheduler/service/authentication boundaries. Native recovery tests create and remove uniquely named disposable databases. Use dedicated test configuration, never a production database, for integration verification. Historical SQL under `packages/setup/supabase` is archival context, not the current installation or verification path.
 
-```powershell
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/wealth_integration.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/wealth_bank_money.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/wealth_balance_authority.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/transaction_automation.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/daily_wealth_snapshots.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/domain_table_names.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/income_integration.sql
-psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/stripe_cache.sql
-```
+Current functional limits are explicit: investment prices remain manual by default, with an explicit cached Pro option for supported crypto/metals; asset valuations remain recorded values. There is no brokerage-to-manual-ledger import, general FX conversion of bank reports, workbook import or automatic movement of money. FIFO remains a manual complete-history analytical scenario with no taxable net gain calculation. Salary estimates support bounded adult single resident scenarios for 2025–26 and 2026–27; FIRE keeps super separate and models accumulation rather than retirement withdrawals. See the calculation document for the full assumptions and official sources.
 
-These reproduction commands require database connection configuration and permission to assume `service_role`. Completed project checks executed the rollback files against the existing schema; they did not verify an empty-database install. Each file opens a transaction and rolls back synthetic fixtures. The snapshot test temporarily isolates real owners from its candidate batch inside that transaction.
-
-Current functional limits are explicit: manual investment prices/asset valuations, no brokerage-to-manual-ledger import, no FX conversion, no workbook import, and no automatic movement of money. FIFO remains a manual complete-history analytical scenario with no taxable net gain calculation. Salary estimates support bounded adult single resident scenarios for 2025–26 and 2026–27; FIRE keeps super separate and models accumulation rather than retirement withdrawals. See the calculation document for the full assumptions and official sources.
-
-Desktop/mobile/theme browser checks passed for the documented navigation, financed-asset dialogs, income forms, matching rules and theme flows. The implementation plan records verification and commits. Fresh-install reproducibility remains a separate release prerequisite until the missing baseline and empty-database replay are delivered.
+The implementation checkpoints record which native, container and browser checks actually ran. Earlier financial-screen browser checks do not establish coverage of later setup/recovery or settings changes. The fresh-install baseline is implemented; final image/browser checks and hosted-provider configuration must be assessed against the exact release being shipped.

@@ -13,7 +13,9 @@ import { IconEye, IconEyeOff } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useController } from "react-hook-form";
 import zxcvbn from "zxcvbn";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
+
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
@@ -57,17 +59,17 @@ export const PasswordField = ({
             }, 10000);
         }
 
-        return () => clearTimeout(timeout.current as NodeJS.Timeout);
+        return () => clearTimeout(timeout.current!);
     }, [isVisible, timeout]);
 
     const strength = useMemo(() => {
         if (!checkPasswordStrength || !password) return null;
 
-        return /.{8,}/.test(password)
+        return /.{12,}/.test(password)
             ? zxcvbn(password)
             : {
                   score: 0,
-                  feedback: ["Password must be at least 8 characters long"],
+                  feedback: ["Password must be at least 12 characters long"],
               };
     }, [checkPasswordStrength, password]);
 
@@ -123,7 +125,7 @@ export const PasswordField = ({
                                 size="sm"
                                 data-slot="end-children-button"
                                 className={cn(
-                                    "group mt-px flex h-8.5 w-11 items-center justify-center rounded-r-xl rounded-l-none border-0! p-0 pr-1 hover:border-0!",
+                                    "group mt-px flex h-8.5 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0! p-0 pr-1 hover:border-0!",
                                 )}
                                 aria-controls="password"
                                 aria-label={
@@ -217,5 +219,6 @@ const getStrengthColor = (score: number, length: number) => {
     if (score <= 1) return "bg-red-500";
     if (score <= 2) return "bg-orange-500";
     if (score === 3) return "bg-amber-500";
+
     return "bg-emerald-500";
 };

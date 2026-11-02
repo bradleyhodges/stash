@@ -30,6 +30,7 @@ import {
 } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo } from "react";
+
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import { ConfigSectionContent, ConfigSubsectionHeader } from "./config-section";
 import { useApplicationLogs } from "./use-application-logs";
@@ -51,14 +52,14 @@ export function LogsPanel() {
 
             <ConfigSectionContent>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-                    <p role="status" className="text-kumo-subtle text-xs">
+                    <div role="status" className="text-xs text-kumo-subtle">
                         {logs.paused ? (
                             "Updates paused"
                         ) : logs.status === "reconnecting" ? (
                             <div className="flex flex-row items-center gap-2 rounded-full border border-kumo-line px-2 py-1 text-xs leading-none">
                                 <div className="relative h-1 w-6 overflow-hidden rounded-full bg-gray-100 shadow-inner dark:bg-gray-800">
                                     <div
-                                        className="absolute h-full animate-stretch-bounce rounded-full bg-primary"
+                                        className="animate-stretch-bounce absolute h-full rounded-full bg-primary"
                                         style={{ width: "20px" }}
                                     />
                                 </div>
@@ -89,7 +90,7 @@ export function LogsPanel() {
                         ) : (
                             logs.message
                         )}
-                    </p>
+                    </div>
 
                     <div className="flex gap-2">
                         {logs.status === "reconnecting" ||
@@ -139,22 +140,21 @@ export function LogsPanel() {
                 )}
 
                 {logs.rotated && (
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Older entries have expired. Showing the current log.
                     </p>
                 )}
 
                 {!logs.entries.length && logsReady && (
-                    <p className="py-6 text-kumo-subtle text-sm">
+                    <p className="py-6 text-sm text-kumo-subtle">
                         No server events have been recorded yet.
                     </p>
                 )}
 
                 {logs.entries.length > 0 && (
                     <ScrollArea>
-                        <ol
+                        <div
                             data-slot="table"
-                            aria-label="Application log entries"
                             className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                             style={
                                 {
@@ -165,9 +165,9 @@ export function LogsPanel() {
                                 } as React.CSSProperties
                             }
                         >
-                            <li
+                            <div
                                 data-slot="header"
-                                className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-kumo-subtle text-sm xl:gap-6"
+                                className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-sm font-semibold text-kumo-subtle xl:gap-6"
                             >
                                 <span>Timestamp</span>
                                 <span>Level</span>
@@ -175,12 +175,16 @@ export function LogsPanel() {
                                     Operation
                                 </span>
                                 <span>Message</span>
-                            </li>
+                            </div>
 
-                            <div className="w-full divide-y divide-kumo-line rounded-lg border-kumo-line border-t bg-accent text-sm">
+                            <ol
+                                aria-label="Application log entries"
+                                className="m-0! w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm"
+                            >
                                 <AnimatePresence>
                                     {logsReady && !logs.paused && (
                                         <motion.li
+                                            key="waiting-for-entries"
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{
                                                 opacity: 1,
@@ -194,7 +198,7 @@ export function LogsPanel() {
                                             className="flex flex-row items-center justify-center gap-2 space-y-1 bg-accent/10 px-4 py-3 text-xs"
                                         >
                                             <Spinner className="size-4 text-gray-400" />
-                                            <span className="text-gray-600 leading-none">
+                                            <span className="leading-none text-gray-600">
                                                 Waiting for new log entries…
                                             </span>
                                         </motion.li>
@@ -209,8 +213,8 @@ export function LogsPanel() {
                                             />
                                         ))}
                                 </AnimatePresence>
-                            </div>
-                        </ol>
+                            </ol>
+                        </div>
                     </ScrollArea>
                 )}
             </ConfigSectionContent>
@@ -224,6 +228,7 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
 
     return (
         <motion.li
+            data-slot="log-entry"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -240,7 +245,7 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                         font.GeistMono.className,
                     )}
                 >
-                    <span className="flex items-center gap-1 font-medium leading-none">
+                    <span className="flex items-center gap-1 leading-none font-medium">
                         <Timestamp
                             value={entry.timestamp}
                             preset="dateTimeSeconds"
@@ -249,15 +254,15 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                         />
                     </span>
 
-                    <span className="flex items-center gap-1 font-medium leading-none">
+                    <span className="flex items-center gap-1 leading-none font-medium">
                         <LogEntryLevelBadge level={entry.level} />
                     </span>
 
-                    <span className="hidden items-center gap-1 text-left font-normal leading-none lg:block">
+                    <span className="hidden items-center gap-1 text-left leading-none font-normal lg:block">
                         {entry.details.operation}
                     </span>
 
-                    <div className="flex min-w-0 flex-wrap items-baseline gap-4 truncate text-ellipsis font-normal">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-4 truncate font-normal text-ellipsis">
                         <span className="flex-inline">{entry.message}</span>
                         {entry.details.error && (
                             <span className="flex-inline truncate text-left text-kumo-danger opacity-50 transition-opacity group-hover:opacity-100 group-data-open:opacity-100">
@@ -313,7 +318,7 @@ function LogEntryLevelBadge({
     level: ApplicationLogEntry["level"];
 }) {
     const className = cn(
-        "rounded-sm border font-normal text-[11px]!",
+        "rounded-sm border text-[11px]! font-normal",
         font.inter.className,
     );
 

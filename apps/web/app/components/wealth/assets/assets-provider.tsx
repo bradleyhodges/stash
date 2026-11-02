@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, useContext, useState } from "react";
+
 import { useWealth } from "@/lib/wealth/client";
 import type { AssetKind } from "@/lib/wealth/types";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
@@ -48,5 +49,6 @@ export function useAssets() {
     const context = useContext(AssetsContext);
     if (!context)
         throw new Error("Asset components must be used within AssetsProvider");
+
     return context;
 }

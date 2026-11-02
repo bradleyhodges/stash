@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+
 import postgres from "postgres";
 
-type Feed = {
+interface Feed {
     total: number;
     totalEntries: number;
     page: number;
     rows: { id: string; transfer_counterpart_id: string | null }[];
-};
+}
 
 /** Run only against a disposable local database; schema and all fixtures roll back. */
 async function main() {
@@ -44,9 +45,10 @@ async function main() {
                 new URL("../drizzle/bootstrap/schema.sql", import.meta.url),
                 "utf8",
             );
-            const definition = bootstrap.match(
-                /CREATE FUNCTION stash\.stash_transaction_feed\([\s\S]*?\n\$_\$;/,
-            )?.[0];
+            const definition =
+                /CREATE FUNCTION stash\.stash_transaction_feed\([\s\S]*?\n\$_\$;/.exec(
+                    bootstrap,
+                )?.[0];
             assert.ok(definition, "Bootstrap must define the transaction feed");
             await sql.unsafe(definition);
             await sql`revoke all on function stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer) from public`;
@@ -87,6 +89,7 @@ async function main() {
                 const [result] = await sql<
                     { value: Feed }[]
                 >`select stash.stash_transaction_feed(${options.user ?? "owner"},${options.accounts ?? []}::text[],${options.direction ?? "any"},${options.search ?? ""},${options.selection ? sql.json(options.selection) : null},${options.page ?? 1},${options.limit ?? 50}) as value`;
+
                 return result.value;
             };
             const assertStablePage = async (

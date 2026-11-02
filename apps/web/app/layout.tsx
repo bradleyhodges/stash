@@ -1,19 +1,21 @@
+import "./styles.css";
+
 import { DesignSystemProvider } from "@repo/design-system";
 import { font, fonts } from "@repo/design-system/fonts";
 import { cn } from "cnfast";
 import type { ReactNode } from "react";
+
 import { ActivateTextTruncateScroll } from "@/lib/activateTextTruncateScroll";
+
 import { ErrorBoundary } from "./components/error-boundary";
 import { HapticFeedbackBridge } from "./components/haptics/haptic-feedback-bridge";
 import { CsrfProvider } from "./context/csrf-provider";
 import { MaintenanceProvider } from "./hooks/useMaintenanceMode";
 import { getCsrfToken } from "./utils/csrf";
 
-import "./styles.css";
-
-type RootLayoutProperties = {
+interface RootLayoutProperties {
     readonly children: ReactNode;
-};
+}
 
 const RootLayout = async ({ children }: RootLayoutProperties) => {
     // Get the CSRF token

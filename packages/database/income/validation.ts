@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 import type { IncomeRuleInput, IncomeSource, IncomeTarget } from "./types";
@@ -96,5 +97,6 @@ export async function checkReceipt(
             : await sql<
                   { currency: string | null }[]
               >`select currency from stash.stripe_transaction where "user"=${user} and connection_id::text=${source.connectionId} and id=${source.transactionId} and status='available'`;
+
     return requireRow(rows, "Receipt is unavailable");
 }

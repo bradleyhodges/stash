@@ -8,8 +8,10 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive, IconTarget } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
@@ -33,6 +35,7 @@ export function BudgetSavings({
                 (allocation) => allocation.preset === preset,
             ),
     );
+
     return (
         <Section>
             <SectionHeader>
@@ -57,7 +60,7 @@ export function BudgetSavings({
                                             <ToneBadge>Paused</ToneBadge>
                                         )}
                                     </p>
-                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                    <p className="mt-1 text-sm text-kumo-subtle">
                                         {allocation.accountId ? (
                                             <AccountLabel
                                                 name={
@@ -80,18 +83,17 @@ export function BudgetSavings({
                                             "Choose a savings account"
                                         )}
                                         {allocation.goalName
-                                            ? ` Ã‚· ${allocation.goalName}`
+                                            ? ` · ${allocation.goalName}`
                                             : ""}
                                     </p>
                                     {allocation.issue && (
-                                        <p className="mt-1 text-amber-700 text-sm dark:text-amber-300">
+                                        <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
                                             {allocation.issue}
                                         </p>
                                     )}
                                     {allocation.goalRemaining === 0 && (
                                         <p className="mt-1 text-sm text-teal-700 dark:text-teal-300">
-                                            Goal reached Ã‚· contributions
-                                            paused
+                                            Goal reached · contributions paused
                                         </p>
                                     )}
                                 </div>
@@ -99,13 +101,16 @@ export function BudgetSavings({
                                     <p className="font-semibold tabular-nums">
                                         {allocation.monthlyAmount === null
                                             ? "Needs review"
-                                            : money(allocation.monthlyAmount)}
+                                            : money(
+                                                  allocation.monthlyAmount,
+                                                  allocation.currency ?? "AUD",
+                                              )}
                                     </p>
-                                    <p className="mt-1 text-kumo-subtle text-xs">
+                                    <p className="mt-1 text-xs text-kumo-subtle">
                                         {allocation.mode === "remainder"
                                             ? "Remaining income"
                                             : allocation.mode === "percent"
-                                              ? `${allocation.amount}% of income Ã‚· monthly`
+                                              ? `${allocation.amount}% of income · monthly`
                                               : "per month"}
                                     </p>
                                 </div>
@@ -149,7 +154,7 @@ export function BudgetSavings({
                 )}
                 {suggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="mr-1 text-kumo-subtle text-sm">
+                        <span className="mr-1 text-sm text-kumo-subtle">
                             Start with
                         </span>
                         {suggestions.map((preset) => (

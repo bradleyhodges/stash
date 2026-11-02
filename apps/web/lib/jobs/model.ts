@@ -1,0 +1,98 @@
+import type { DurableJobStore } from "@repo/database/jobs";
+import { jobCountKeys } from "@repo/database/jobs/types";
+
+import { SettingsRequestError } from "../notifications/settings-response";
+
+export type JobsPage = Awaited<ReturnType<DurableJobStore["read"]>>;
+export type JobSchedule = JobsPage["schedules"][number];
+export type JobRun = JobsPage["runs"][number];
+export type ScheduleDraft = Pick<
+    JobSchedule,
+    "enabled" | "schedule" | "timezone"
+>;
+
+const statuses = new Map([
+    ["queued", "Queued"],
+    ["running", "Running"],
+    ["completed", "Completed"],
+    ["deferred", "Deferred"],
+    ["skipped", "Skipped"],
+    ["busy", "Busy"],
+    ["partial", "Partially completed"],
+    ["failed", "Failed"],
+    ["cancelled", "Cancelled"],
+    ["timed_out", "Timed out"],
+    ["interrupted", "Interrupted"],
+]);
+const errors = new Map([
+    ["provider_unavailable", "The provider was unavailable."],
+    ["work_failed", "Some work could not be completed."],
+    ["lease_lost", "The run lost ownership before it finished."],
+    ["runtime_stopped", "The server stopped before this run finished."],
+    ["deadline_exceeded", "The run exceeded its time limit."],
+]);
+export const schedulePresets = [
+    { label: "Daily at 9 am", value: "0 9 * * *" },
+    { label: "Mondays at 9 am", value: "0 9 * * 1" },
+    { label: "Monthly on the 1st at 9 am", value: "0 9 1 * *" },
+];
+export function jobStatus(status: string) {
+    return statuses.get(status) ?? "Unknown status";
+}
+export function jobRunError(code: string | null) {
+    return code ? (errors.get(code) ?? "This run needs attention.") : null;
+}
+export function activeRun(run: JobRun) {
+    return run.status === "queued" || run.status === "running";
+}
+export function jobCounts(run: JobRun) {
+    return jobCountKeys
+        .flatMap((key) => {
+            const count = run.counts[key];
+
+            return Number.isSafeInteger(count) &&
+                count >= 0 &&
+                count <= 1_000_000_000
+                ? [`${count.toLocaleString()} ${key}`]
+                : [];
+        })
+        .join(" · ");
+}
+
+/** Never surface provider, proxy or transport error text in administrator feedback. */
+export function jobRequestError(error: unknown, fallback: string) {
+    if (!(error instanceof SettingsRequestError)) return fallback;
+    if (error.code === "csrf_invalid")
+        return "Your security token expired. Reload this page before trying again.";
+    if (error.status === 429)
+        return "Too many settings changes. Try again shortly.";
+    if (error.status === 409)
+        return "The job changed or already has a queued run. Refresh and review its current state.";
+    if (error.status === 400)
+        return "Check the five-field schedule and timezone, then try again.";
+    if (error.status === 404)
+        return "This job or run is no longer available. Refresh to see the latest jobs.";
+
+    return fallback;
+}
+
+/** The server validates cron grammar and computes the next occurrence in the selected zone. */
+export function scheduleErrors(draft: ScheduleDraft) {
+    const errors: Record<string, string> = {};
+    if (
+        draft.schedule.trim().split(/\s+/).length !== 5 ||
+        draft.schedule.length > 100
+    )
+        errors.schedule =
+            "Enter five fields: minute, hour, day of month, month and day of week.";
+    try {
+        if (!draft.timezone.trim() || draft.timezone.length > 64)
+            throw new Error();
+        new Intl.DateTimeFormat("en", { timeZone: draft.timezone.trim() });
+    } catch {
+        errors.timezone =
+            "Enter a valid timezone, such as UTC or Australia/Perth.";
+    }
+
+    return errors;
+}

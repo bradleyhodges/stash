@@ -9,11 +9,13 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { FireSection } from "../../app/components/wealth/planning/fire/section";
 import { LoanSection } from "../../app/components/wealth/planning/loan/section";
 import { LotsSection } from "../../app/components/wealth/planning/lots/section";
 import { PlanningPage } from "../../app/components/wealth/planning/planning-page";
 import { TaxSection } from "../../app/components/wealth/planning/tax/section";
+import { money } from "../wealth/format";
 import { DEFAULT_PLANNING_SETTINGS } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -25,9 +27,17 @@ vi.mock("../../app/components/wealth/planning/chart", () => ({
     ),
 }));
 const mocks = vi.hoisted(() => ({
+    currency: "AUD",
     wealth: vi.fn(),
     plan: vi.fn(),
     save: vi.fn(),
+}));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        currency: mocks.currency,
+        instanceName: "Stash",
+        brandfetchClientId: "",
+    }),
 }));
 vi.mock("@/lib/wealth/client", () => ({
     useWealth: mocks.wealth,
@@ -44,9 +54,11 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    mocks.currency = "AUD";
     mocks.save.mockResolvedValue(undefined);
     mocks.wealth.mockReturnValue({
         data: {
+            reportingCurrency: "AUD",
             summary: {
                 investable: 200000,
                 incomplete: false,
@@ -64,6 +76,7 @@ beforeEach(() => {
     });
     mocks.plan.mockReturnValue({
         data: {
+            currency: "AUD",
             annualIncome: 80000,
             annualExpenses: 40000,
             incomplete: false,
@@ -86,6 +99,7 @@ function button(text: string) {
         container.querySelectorAll<HTMLButtonElement>("button"),
     ).find((element) => element.textContent?.trim() === text);
     if (!found) throw new Error(`Missing button: ${text}`);
+
     return found;
 }
 function input(label: string, scope: ParentNode = container) {
@@ -103,6 +117,7 @@ function input(label: string, scope: ParentNode = container) {
     );
     if (!(field instanceof HTMLInputElement))
         throw new Error(`Missing input: ${label}`);
+
     return field;
 }
 async function enter(
@@ -141,10 +156,146 @@ function metric(label: string) {
     const term = Array.from(container.querySelectorAll("dt")).find(
         (element) => element.textContent === label,
     );
+
     return term?.nextElementSibling?.textContent;
 }
 
 describe("planning scenarios", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "saves a %s FIRE scenario with matching connected data and keeps its manual draft after a default change",
+        async (currency) => {
+            mocks.currency = currency;
+            mocks.wealth.mockReturnValue({
+                data: {
+                    reportingCurrency: currency,
+                    summary: {
+                        investable: 200000,
+                        incomplete: false,
+                        excludedCurrencies: [],
+                    },
+                    planning: {
+                        ...DEFAULT_PLANNING_SETTINGS,
+                        currency,
+                        annualIncome: 90000,
+                        annualExpenses: 45000,
+                    },
+                },
+                error: null,
+            });
+            mocks.plan.mockReturnValue({
+                data: {
+                    currency,
+                    annualIncome: 80000,
+                    annualExpenses: 40000,
+                    incomplete: false,
+                },
+                error: null,
+            });
+            await render(<FireSection />);
+            expect(metric("Accessible FIRE target")).toBe(
+                money(1000000, currency),
+            );
+            expect(container.textContent).toContain(
+                `Scenario currency: ${currency}`,
+            );
+            await act(async () => button("Save assumptions").click());
+            expect(mocks.save.mock.calls[0][0].settings).toMatchObject({
+                currency,
+                annualIncome: 80000,
+                annualExpenses: 40000,
+            });
+            await act(async () => button("Load saved assumptions").click());
+            expect(input("Annual take-home income").value).toBe("90,000");
+            await enter("Annual take-home income", "95000");
+            await enter("Accessible portfolio", "123000");
+            mocks.currency = currency === "AUD" ? "USD" : "AUD";
+            mocks.wealth.mockReturnValue({
+                data: {
+                    reportingCurrency: mocks.currency,
+                    planning: {
+                        ...DEFAULT_PLANNING_SETTINGS,
+                        currency: mocks.currency,
+                    },
+                    summary: {
+                        investable: 999999,
+                        incomplete: false,
+                        excludedCurrencies: [],
+                    },
+                },
+                error: null,
+            });
+            mocks.plan.mockReturnValue({
+                data: {
+                    currency: mocks.currency,
+                    annualIncome: 999999,
+                    annualExpenses: 99999,
+                    incomplete: false,
+                },
+                error: null,
+            });
+            await render(<FireSection />);
+            expect(input("Annual take-home income").value).toBe("95,000");
+            expect(input("Accessible portfolio").value).toBe("123,000");
+            expect(metric("Annual saving")).toBe(money(50000, currency));
+            expect(button("Load saved assumptions").disabled).toBe(true);
+            await act(async () => button("Save assumptions").click());
+            expect(mocks.save.mock.calls[1][0].settings).toMatchObject({
+                currency,
+                annualIncome: 95000,
+                annualExpenses: 45000,
+            });
+        },
+    );
+
+    it("refuses connected figures from another currency and keeps manual scenarios available", async () => {
+        mocks.currency = "NZD";
+        await render(<FireSection />);
+        expect(metric("Accessible FIRE target")).toBeUndefined();
+        expect(button("Save assumptions").disabled).toBe(true);
+        expect(button("Load saved assumptions").disabled).toBe(true);
+        expect(container.textContent).toContain(
+            "Your connected budget is in AUD. This scenario remains in NZD.",
+        );
+        await choose("Income and spending source", "Enter a scenario");
+        await enter("Annual take-home income", "60000");
+        await enter("Annual spending", "30000");
+        expect(metric("Annual saving")).toBe(money(30000, "NZD"));
+        await act(async () => button("Save assumptions").click());
+        expect(mocks.save.mock.calls[0][0].settings.currency).toBe("NZD");
+        expect(container.textContent).toContain(
+            "Superannuation projections are currently available for AUD scenarios only.",
+        );
+    });
+
+    it("drops tracked projection results when a refresh returns a different currency", async () => {
+        await render(<FireSection />);
+        await choose(
+            "Accessible portfolio source",
+            "Tracked AUD investable assets",
+        );
+        expect(metric("Accessible FIRE target")).toBe(money(1000000, "AUD"));
+        mocks.wealth.mockReturnValue({
+            data: {
+                reportingCurrency: "NZD",
+                summary: {
+                    investable: 900000,
+                    incomplete: false,
+                    excludedCurrencies: [],
+                },
+                planning: { ...DEFAULT_PLANNING_SETTINGS, currency: "NZD" },
+            },
+            error: null,
+        });
+        await render(<FireSection />);
+        expect(metric("Accessible FIRE target")).toBeUndefined();
+        expect(container.textContent).toContain(
+            "The tracked portfolio is unavailable or incomplete.",
+        );
+        expect(container.textContent).not.toContain(money(900000, "AUD"));
+        expect(button("Save assumptions").disabled).toBe(true);
+        expect(button("Load saved assumptions").disabled).toBe(true);
+    });
+
     it("retains calculator drafts across tabs and mounts one FIRE query owner", async () => {
         await render(<PlanningPage />);
         expect(container.querySelector("h1")?.textContent).toBe("Planning");
@@ -205,27 +356,45 @@ describe("planning scenarios", () => {
         expect(container.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it("paginates the payoff schedule and resets it when extra payments change", async () => {
-        await render(<LoanSection />);
-        await enter("Current balance", "3000");
-        await enter("Monthly payment", "100");
-        expect(metric("Payoff")).toBe("30 months");
-        expect(metric("Total interest")).toBe("$0.00");
-        await act(async () => button("Next").click());
-        expect(container.querySelector("tbody td")?.textContent).toBe("13");
-        await enter("Extra monthly payment", "100");
-        expect(metric("Payoff")).toBe("15 months");
-        expect(container.querySelector("tbody td")?.textContent).toBe("1");
-        expect(container.textContent).toContain("Page 1 of 2");
-        await enter("Current balance", "");
-        expect(metric("Payoff")).toBeUndefined();
-        expect(container.querySelector("table")).toBeNull();
-        expect(container.querySelector('[role="alert"]')).not.toBeNull();
-    });
+    it.each(["AUD", "NZD", "USD"])(
+        "paginates the %s payoff schedule and preserves currency when the default changes",
+        async (currency) => {
+            mocks.currency = currency;
+            await render(<LoanSection />);
+            await enter("Current balance", "3000");
+            await enter("Monthly payment", "100");
+            expect(metric("Payoff")).toBe("30 months");
+            expect(metric("Total interest")).toBe(money(0, currency));
+            mocks.currency = currency === "AUD" ? "USD" : "AUD";
+            await render(<LoanSection />);
+            expect(metric("Total interest")).toBe(money(0, currency));
+            expect(container.textContent).toContain(
+                `Scenario currency: ${currency}`,
+            );
+            expect(container.querySelector("table")?.textContent).toContain(
+                money(100, currency),
+            );
+            await act(async () => button("Next").click());
+            expect(container.querySelector("tbody td")?.textContent).toBe("13");
+            await enter("Extra monthly payment", "100");
+            expect(metric("Payoff")).toBe("15 months");
+            expect(container.querySelector("tbody td")?.textContent).toBe("1");
+            expect(container.textContent).toContain("Page 1 of 2");
+            await enter("Current balance", "");
+            expect(metric("Payoff")).toBeUndefined();
+            expect(container.querySelector("table")).toBeNull();
+            expect(container.querySelector('[role="alert"]')).not.toBeNull();
+        },
+    );
 
     it("keeps incomplete connected plans explicit and allows loading a saved manual scenario", async () => {
         mocks.plan.mockReturnValue({
-            data: { annualIncome: 80000, annualExpenses: 0, incomplete: true },
+            data: {
+                currency: "AUD",
+                annualIncome: 80000,
+                annualExpenses: 0,
+                incomplete: true,
+            },
             error: null,
         });
         await render(<FireSection />);
@@ -272,49 +441,59 @@ describe("planning scenarios", () => {
         );
     });
 
-    it("keeps FIFO scenarios local and requires a complete history before showing gains", async () => {
-        await render(<LotsSection />);
-        await act(async () =>
-            button("Explore realised gains with a FIFO scenario").click(),
-        );
-        expect(container.textContent).toContain(
-            "This local scenario does not read your account history.",
-        );
-        await act(async () => button("Add trade").click());
-        await enter("Units", "10");
-        await enter("Unit price", "20");
-        await act(async () => button("Add trade").click());
-        const sale = container.querySelectorAll("fieldset")[1];
-        const tradeType =
-            sale.querySelector<HTMLButtonElement>('[role="combobox"]');
-        if (!tradeType) throw new Error("Trade type missing");
-        await act(async () => tradeType.click());
-        const sell = Array.from(
-            document.querySelectorAll<HTMLElement>('[role="option"]'),
-        ).find((element) => element.textContent?.trim() === "Sell");
-        if (!sell) throw new Error("Sell option missing");
-        await act(async () => sell.click());
-        await enter("Units", "5", sale);
-        await enter("Unit price", "30", sale);
-        expect(metric("Realised gain / loss")).toBeUndefined();
-        await check(
-            "This is the complete acquisition and disposal history for this scenario",
-        );
-        expect(metric("Realised gain / loss")).toBe("$50.00");
-        expect(container.querySelector("table")?.textContent).toContain(
-            "$100.00",
-        );
-        expect(container.querySelector("table")?.textContent).toContain(
-            "$150.00",
-        );
-        await enter("Units", "");
-        expect(metric("Realised gain / loss")).toBeUndefined();
-        expect(container.querySelector('[role="alert"]')).not.toBeNull();
-        await act(async () => button("Remove").click());
-        await act(async () => button("Remove").click());
-        expect(container.textContent).toContain("Build a trade scenario");
-        expect(mocks.wealth).not.toHaveBeenCalled();
-        expect(mocks.plan).not.toHaveBeenCalled();
-        expect(mocks.save).not.toHaveBeenCalled();
-    });
+    it.each(["AUD", "NZD", "USD"])(
+        "keeps %s FIFO scenarios local and requires a complete history before showing gains",
+        async (currency) => {
+            mocks.currency = currency;
+            await render(<LotsSection />);
+            await act(async () =>
+                button("Explore realised gains with a FIFO scenario").click(),
+            );
+            expect(container.textContent).toContain(
+                "This local scenario does not read your account history.",
+            );
+            await act(async () => button("Add trade").click());
+            await enter("Units", "10");
+            await enter("Unit price", "20");
+            await act(async () => button("Add trade").click());
+            const sale = container.querySelectorAll("fieldset")[1];
+            const tradeType =
+                sale.querySelector<HTMLButtonElement>('[role="combobox"]');
+            if (!tradeType) throw new Error("Trade type missing");
+            await act(async () => tradeType.click());
+            const sell = Array.from(
+                document.querySelectorAll<HTMLElement>('[role="option"]'),
+            ).find((element) => element.textContent?.trim() === "Sell");
+            if (!sell) throw new Error("Sell option missing");
+            await act(async () => sell.click());
+            await enter("Units", "5", sale);
+            await enter("Unit price", "30", sale);
+            expect(metric("Realised gain / loss")).toBeUndefined();
+            await check(
+                "This is the complete acquisition and disposal history for this scenario",
+            );
+            expect(metric("Realised gain / loss")).toBe(money(50, currency));
+            expect(container.querySelector("table")?.textContent).toContain(
+                money(100, currency),
+            );
+            expect(container.querySelector("table")?.textContent).toContain(
+                money(150, currency),
+            );
+            mocks.currency = currency === "AUD" ? "USD" : "AUD";
+            await render(<LotsSection />);
+            expect(metric("Realised gain / loss")).toBe(money(50, currency));
+            expect(container.textContent).toContain(
+                `Scenario currency: ${currency}`,
+            );
+            await enter("Units", "");
+            expect(metric("Realised gain / loss")).toBeUndefined();
+            expect(container.querySelector('[role="alert"]')).not.toBeNull();
+            await act(async () => button("Remove").click());
+            await act(async () => button("Remove").click());
+            expect(container.textContent).toContain("Build a trade scenario");
+            expect(mocks.wealth).not.toHaveBeenCalled();
+            expect(mocks.plan).not.toHaveBeenCalled();
+            expect(mocks.save).not.toHaveBeenCalled();
+        },
+    );
 });

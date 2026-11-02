@@ -10,7 +10,7 @@ export function SuperPage() {
                 headers={{
                     superAccounts: (
                         <header className="flex items-center gap-1">
-                            <h2 className="font-bold text-lg tracking-tight">
+                            <h2 className="text-lg font-bold tracking-tight">
                                 Your super accounts
                             </h2>
                             <InfoPopover title="Your super accounts">
@@ -23,10 +23,10 @@ export function SuperPage() {
                     ),
                     superContributions: (
                         <header>
-                            <h2 className="font-bold text-lg tracking-tight">
+                            <h2 className="text-lg font-bold tracking-tight">
                                 Contribution history
                             </h2>
-                            <p className="mt-1 text-kumo-subtle text-sm">
+                            <p className="mt-1 text-sm text-kumo-subtle">
                                 Employer, salary sacrifice and personal
                                 contributions to your funds.
                             </p>
@@ -34,7 +34,7 @@ export function SuperPage() {
                     ),
                 }}
                 notice={
-                    <p className="text-kumo-subtle text-xs leading-5">
+                    <p className="text-xs leading-5 text-kumo-subtle">
                         Net worth uses your recorded statement balances.
                         Contributions are tracked separately and do not change
                         those balances.

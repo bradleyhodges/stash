@@ -28,6 +28,7 @@ it("retains object and numeric option label state when generic items reorder", a
     let created = 0;
     function OptionLabel({ name }: { name: string }) {
         const [identity] = useState(() => ++created);
+
         return <span data-identity={identity}>{name}</span>;
     }
     const first = { id: "first" },
@@ -164,6 +165,7 @@ it("initializes slider text once and retains edited values across parent renders
             initialValue: initial,
             defaultValue: [5],
         });
+
         return (
             <button type="button" onClick={() => state.handleSliderChange([8])}>
                 {state.inputValues.join(",")}

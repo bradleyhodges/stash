@@ -1,4 +1,5 @@
 import { cn } from "@repo/design-system/lib/utils";
+
 import { BankLogo } from "./bank-logo";
 
 /** Keep bank identity beside account names, including accounts without a cached logo. */
@@ -18,7 +19,7 @@ export function AccountLabel({
     return (
         <span
             className={cn(
-                "inline-flex min-w-0 max-w-full items-center gap-2 align-middle",
+                "inline-flex max-w-full min-w-0 items-center gap-2 align-middle",
                 className,
             )}
         >

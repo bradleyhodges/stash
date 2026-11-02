@@ -15,6 +15,7 @@ export function merchantDomain(value: unknown): string | null {
         .trim()
         .toLowerCase()
         .replace(/^www\./, "");
+
     return host.length <= 253 &&
         /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) &&
         !/\.(local|internal|localhost|test|invalid)$/.test(host)
@@ -26,6 +27,7 @@ export function merchantWebsite(value: unknown): string | null {
     if (typeof value !== "string") return null;
     try {
         const url = new URL(value);
+
         return url.protocol === "https:" &&
             merchantDomain(url.hostname) &&
             !url.username &&
@@ -57,6 +59,7 @@ export function merchantDetails(value: unknown): MerchantDetails | null {
     const brand = text("brand");
     if (!brand) return null;
     const domain = merchantDomain(data.domain);
+
     return {
         brand: (domain && brands[domain]) || brand,
         domain,

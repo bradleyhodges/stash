@@ -126,6 +126,7 @@ export function hslToRgb(hsl: HslColor): RgbColor {
 
 function srgbToLinear(channel: number): number {
     const c = channel / 255;
+
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
@@ -134,6 +135,7 @@ function linearToSrgb(channel: number): number {
         channel <= 0.0031308
             ? channel * 12.92
             : 1.055 * channel ** (1 / 2.4) - 0.055;
+
     return c * 255;
 }
 
@@ -161,6 +163,7 @@ function rgbToOklab(rgb: RgbColor): OklabColor {
 
 function oklchToOklab({ l, c, h }: OklchColor): OklabColor {
     const hueRad = (normalizeHue(h) * Math.PI) / 180;
+
     return { l, a: c * Math.cos(hueRad), b: c * Math.sin(hueRad) };
 }
 
@@ -199,6 +202,7 @@ function oklabToLinearSrgb({ l, a, b }: OklabColor): {
 
 function oklabToRgbRaw(lab: OklabColor): RgbColor {
     const linear = oklabToLinearSrgb(lab);
+
     return {
         r: linearToSrgb(linear.r),
         g: linearToSrgb(linear.g),
@@ -212,6 +216,7 @@ function oklchToRgbRaw(oklch: OklchColor): RgbColor {
 
 function isInSrgbGamut(rgb: RgbColor): boolean {
     const eps = 0.001;
+
     return (
         rgb.r >= -eps &&
         rgb.r <= 255 + eps &&
@@ -234,6 +239,7 @@ function deltaEok(first: OklabColor, second: OklabColor): number {
     const dl = first.l - second.l;
     const da = first.a - second.a;
     const db = first.b - second.b;
+
     return Math.sqrt(dl * dl + da * da + db * db);
 }
 
@@ -350,11 +356,13 @@ function findCusp(a: number, b: number): { l: number; c: number } {
     const sCusp = computeMaxSaturation(a, b);
     const rgbAtMax = oklabToLinearSrgb({ l: 1, a: sCusp * a, b: sCusp * b });
     const lCusp = Math.cbrt(1 / Math.max(rgbAtMax.r, rgbAtMax.g, rgbAtMax.b));
+
     return { l: lCusp, c: lCusp * sCusp };
 }
 
 export function maxChromaForHue(hue: number): number {
     const hueRad = (normalizeHue(hue) * Math.PI) / 180;
+
     return findCusp(Math.cos(hueRad), Math.sin(hueRad)).c;
 }
 
@@ -363,6 +371,7 @@ export function cuspColorForHue(hue: number): RgbColor {
     const aUnit = Math.cos(hueRad);
     const bUnit = Math.sin(hueRad);
     const cusp = findCusp(aUnit, bUnit);
+
     return clampRgb(
         oklabToRgbRaw({ l: cusp.l, a: cusp.c * aUnit, b: cusp.c * bUnit }),
     );
@@ -379,6 +388,7 @@ export function oklchPlaneToRgb({ h, s, v }: HsvColor): RgbColor {
     const s01 = clamp(s, 0, 100) / 100;
     const floor = planeLightnessFloor(s01);
     const lightness = floor + (clamp(v, 0, 100) / 100) * (1 - floor);
+
     return clampRgb(
         oklchToRgbRaw({ l: lightness, c: s01 * maxChromaForHue(h), h }),
     );
@@ -391,6 +401,7 @@ export function rgbToOklchPlane(rgb: RgbColor, fallbackHue = 0): HsvColor {
     const cMax = maxChromaForHue(hue);
     const s01 = cMax > 0 ? clamp(oklch.c / cMax, 0, 1) : 0;
     const floor = planeLightnessFloor(s01);
+
     return {
         h: hue,
         s: s01 * 100,
@@ -438,6 +449,7 @@ export function formatNumber(value: number, maxDecimals: number): string {
     const fixed = value.toFixed(maxDecimals);
     if (!fixed.includes(".")) return fixed;
     const trimmed = fixed.replace(/0+$/, "").replace(/\.$/, "");
+
     return trimmed === "-0" ? "0" : trimmed;
 }
 
@@ -450,6 +462,7 @@ function toHexPair(channel: number): string {
 
 export function rgbaToHex(rgb: RgbColor, alpha = 1): string {
     const base = `#${toHexPair(rgb.r)}${toHexPair(rgb.g)}${toHexPair(rgb.b)}`;
+
     return alpha >= 1 ? base : `${base}${toHexPair(alpha * 255)}`;
 }
 
@@ -487,6 +500,7 @@ export function formatCssColor(
             const channels = `${Math.round(clamp(parts.rgb.r, 0, 255))}, ${Math.round(
                 clamp(parts.rgb.g, 0, 255),
             )}, ${Math.round(clamp(parts.rgb.b, 0, 255))}`;
+
             return includeAlpha
                 ? `rgba(${channels}, ${alphaNumber})`
                 : `rgb(${channels})`;
@@ -496,6 +510,7 @@ export function formatCssColor(
                 parts.hsl.l,
                 2,
             )}%`;
+
             return includeAlpha
                 ? `hsla(${channels}, ${alphaNumber})`
                 : `hsl(${channels})`;
@@ -505,6 +520,7 @@ export function formatCssColor(
                 parts.oklch.h,
                 2,
             )}`;
+
             return includeAlpha
                 ? `oklch(${channels} / ${alphaNumber})`
                 : `oklch(${channels})`;
@@ -522,6 +538,7 @@ function parseNumericToken(token: string): NumericToken | null {
     if (!match) return null;
     const value = Number.parseFloat(match[1] ?? "");
     if (!Number.isFinite(value)) return null;
+
     return { value, percent: match[2] === "%" };
 }
 
@@ -530,6 +547,7 @@ function parseAlphaToken(token: string): number | null {
     if (!parsed) return null;
     const value =
         parsed.percent || parsed.value > 1 ? parsed.value / 100 : parsed.value;
+
     return clamp(value, 0, 1);
 }
 
@@ -545,6 +563,7 @@ function rgbFromTokens(
         );
     const channels = tokens.map((token) => {
         if (token.percent) return (token.value / 100) * 255;
+
         return scaleUnit ? token.value * 255 : token.value;
     });
 
@@ -557,6 +576,7 @@ function rgbFromTokens(
 
 function hslFromTokens(tokens: NumericToken[]): RgbColor | null {
     if (tokens.length !== 3) return null;
+
     return hslToRgb({
         h: normalizeHue(tokens[0]?.value ?? 0),
         s: clamp(tokens[1]?.value ?? 0, 0, 100),
@@ -587,8 +607,10 @@ function splitAlpha(
     if (slashParts.length === 2) {
         const alpha = parseAlphaToken(slashParts[1] ?? "");
         if (alpha === null) return null;
+
         return { main: slashParts[0] ?? "", alpha };
     }
+
     return { main: body, alpha: null };
 }
 
@@ -603,6 +625,7 @@ function tokenize(main: string): NumericToken[] | null {
         if (!parsed) return null;
         tokens.push(parsed);
     }
+
     return tokens;
 }
 
@@ -694,6 +717,7 @@ function parseWithBrowser(raw: string): ParsedColor | null {
     // Browser fallback should not change the selected format.
     if (normalized.startsWith("#")) {
         const hex = parseHexBody(normalized);
+
         return hex ? { ...hex, format: null } : null;
     }
     const functional = /^(rgba?)\(\s*(.+?)\s*\)$/i.exec(normalized);
@@ -702,8 +726,10 @@ function parseWithBrowser(raw: string): ParsedColor | null {
             (functional[1] ?? "").toLowerCase(),
             functional[2] ?? "",
         );
+
         return parsed ? { ...parsed, format: null } : null;
     }
+
     return null;
 }
 
@@ -721,6 +747,7 @@ export function parseColorInput(
         if (["rgb", "rgba", "hsl", "hsla", "oklch"].includes(name)) {
             return parseFunctional(name, functional[2] ?? "");
         }
+
         return parseWithBrowser(raw);
     }
 
@@ -758,6 +785,7 @@ export function rgbTupleToHex(tuple: [number, number, number]): string {
 export function hexToRgbTuple(value: string): [number, number, number] | null {
     const parsed = parseColorInput(value, "hex");
     if (!parsed) return null;
+
     return [
         Math.round(parsed.rgb.r),
         Math.round(parsed.rgb.g),

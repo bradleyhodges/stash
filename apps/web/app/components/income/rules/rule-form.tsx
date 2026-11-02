@@ -3,6 +3,7 @@
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useId, useState } from "react";
+
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type {
     IncomeReceipt,
@@ -10,6 +11,7 @@ import type {
     IncomeRuleInput,
     IncomeState,
 } from "@/lib/income/types";
+
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { Field } from "../../wealth/forms/field";
 import { fieldText } from "../../wealth/forms/values";
@@ -41,6 +43,7 @@ export function IncomeRuleForm({
         defaults.connection,
     );
     const [selectedAccount, setSelectedAccount] = useState(defaults.account);
+
     return (
         <EntryDialog
             title={rule ? "Edit income rule" : "Add income rule"}
@@ -188,5 +191,6 @@ function incomeRuleDefaults(
                   ? receipt.source.accountId
                   : null))
             : null;
+
     return { provider, field, connection, account };
 }

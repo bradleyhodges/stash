@@ -1,84 +1,79 @@
 # Self-hosting Stash
 
-The Compose stack runs PostgreSQL 18, the web application, and the API with its scheduled jobs. A migration service finishes before either application starts. Application containers run as a non-root user and connect as `stash_runtime`, which inherits the limited `stash_app` database role. The administrative password is used only by PostgreSQL and the migration service.
+Stash runs as two containers: one application container and PostgreSQL 18. Fastify core owns public port 6350, startup migrations, internal jobs, backups and Pro services. It supervises Next.js on a private loopback port. The application runs as UID/GID 1000 and normally connects through the restricted `stash_runtime` database login; only core receives the separate owner connection for migrations and complete backups.
 
 ## Configure and start
 
-Use Docker Engine with a recent Compose v2 release supporting optional `env_file` entries. Allow several gigabytes for images and build cache: the migration image retains build tooling, while the web/API runtime images contain standalone application output. Copy `docker/.env.example` to `docker/.env`. Generate a separate 32-byte hexadecimal value for each of the four required secrets: `STASH_ENCRYPTION_KEY`, `AUTH_SECRET`, `SECRET_HEALTHCHECK_AUTH_KEY`, and `CRON_SECRET`:
+Use Docker Engine and Docker Compose v2.23.1 or newer (the compose file uses inline configuration content). Copy `docker/.env.example` to `docker/.env`. Generate a different random value for each of `STASH_ENCRYPTION_KEY`, `AUTH_SECRET`, `PG_PASSWORD` and `DB_PASSWORD`:
 
 ```sh
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+openssl rand -hex 32
 ```
 
-`STASH_ENCRYPTION_KEY` encrypts stored configuration, Stripe credentials, Discord webhooks and web-push credentials through `packages/crypto`. Preserve it across deployments and retain it with backups. On upgrade, supply the old `STASH_INTEGRATION_ENCRYPTION_KEY` to the migration service if legacy ciphertext exists; it is used only to migrate those values. See [Instance configuration](instance-configuration.md).
+Keep all four values across upgrades. Set `STASH_INSTANCE_URL` to the actual browser origin, including its port: for example `http://192.168.1.20:6350` or `https://stash.example.net`. `STASH_WEB_PORT` changes only the host port mapping. Database passwords in the provided compose file must be URL-safe; hexadecimal values avoid escaping mistakes.
 
-On a fresh install, the credential bootstrap service generates separate administrative and runtime database passwords in two persistent secret volumes. Only the runtime volume is mounted in application containers. Connection URLs are read from files, so no database environment secret is required. For an existing database, retain its current `POSTGRES_PASSWORD` and `STASH_DB_PASSWORD` during the first upgrade to populate these volumes. Missing credentials for initialized database storage fail before generating replacements. This does not rotate a database password.
-
-Set the application origin in Settings or use `STASH_INSTANCE_URL` in `docker/integrations.env` for the actual browser URL, especially behind an HTTPS reverse proxy. This runtime setting controls authentication, mutation-origin checks and notification links. Optional `STASH_PUBLIC_URL` and `STASH_API_URL` remain build arguments for consumers of public build-time URLs, defaulting to localhost. Server secrets are supplied at runtime and are never sent as build arguments.
-
-From the repository root:
+For a published image:
 
 ```sh
 docker compose --env-file docker/.env config --quiet
-docker compose --env-file docker/.env up --build -d --wait
+docker compose --env-file docker/.env pull
+docker compose --env-file docker/.env up -d --wait
 ```
 
-The default web and API bindings are `127.0.0.1:3000` and `127.0.0.1:3001`. PostgreSQL has no published host port. For remote access, place an HTTPS reverse proxy in front of the application ports, preserve the original host and forwarded protocol headers, and configure `STASH_INSTANCE_URL` before starting. Change `STASH_BIND_ADDRESS` only when deliberately exposing the application ports on another interface.
+Images are not automatically published by this repository change. To build and test the checked-out source locally:
+
+```sh
+docker build --build-arg APP_COMMIT="$(git rev-parse HEAD)" -t stash:local .
+node docker/smoke.mjs stash:local
+```
+
+For a persistent local deployment, set the `stash.image` value in your compose file to `stash:local` and run `up -d --wait`. The build embeds the supplied Git revision into core; it requires `APP_COMMIT` so production activation metadata is meaningful. Runtime secrets are never build arguments. The image build calls Next directly: the repository image-optimization hook requires a Git checkout and should run before packaging source.
+
+The default deployment exposes only 6350; PostgreSQL and Next's 6351 are private. Behind an HTTPS proxy, set the correct public origin and `TRUST_PROXY` to the proxy's IP/CIDR. The proxy must replace forwarded host, protocol and client-address headers. Do not trust arbitrary forwarded headers. An optional exact `CORS_ORIGIN` list permits other configured mutation origins; it never grants wildcard cookie trust.
 
 ## Accounts and integrations
 
-An empty database passes readiness checks; it does not automatically create an account. Create the first administrator after migrations finish. In Bash, enter the credentials interactively so the password is not saved in shell history:
+Open the application to complete first-run setup. The wizard creates the administrator, validates Redbark access and saves encrypted settings together. Any existing user closes anonymous provisioning. If Pro activation fails after account creation, sign in and retry activation in instance settings; do not recreate the account.
 
-```bash
-read -r -p "Username: " STASH_ADMIN_USERNAME
-read -r -p "Email: " STASH_ADMIN_EMAIL
-read -r -s -p "Password: " STASH_ADMIN_PASSWORD
-printf '\n'
-export STASH_ADMIN_USERNAME STASH_ADMIN_EMAIL STASH_ADMIN_PASSWORD
-docker compose --env-file docker/.env run --rm \
-  -e STASH_ADMIN_USERNAME -e STASH_ADMIN_EMAIL -e STASH_ADMIN_PASSWORD \
-  migrate node --import tsx --conditions=react-server scripts/create-admin.ts
-unset STASH_ADMIN_USERNAME STASH_ADMIN_EMAIL STASH_ADMIN_PASSWORD
-```
+Configure optional providers in settings. Individual `STASH_` environment overrides remain authoritative, including `false`, `0` and empty secrets. Add overrides to the `stash.environment` section when needed; omit unused variables. Keep credentials out of `NEXT_PUBLIC_` values. Redbark is required; optional integrations can remain disabled.
 
-The command uses the migration service's administrative connection, creates only the first administrator, and refuses to overwrite an existing administrator. Sign in at the application URL using the supplied username and password.
+Jobs are internal core operations. Administrators can change schedules/timezones, enable or disable jobs, request runs, cancel work and inspect history. There are no HTTP cron execution routes or cron secrets. One app instance owns one persistent data directory; do not run multiple replicas against the same directory.
 
-Configure providers in Application settings, or override individual fields in `docker/integrations.env`, which is excluded from image builds. For example, use `STASH_REDBARK_API_KEY`; GoldAPI requires both `STASH_IS_GOLDAPI_API_ENABLED=true` and `STASH_GOLDAPI_API_KEY`. Optional integrations start disabled. Redbark is required and cannot be disabled. Omit unused variables: an empty override deliberately clears a string setting. Both application services read this file. Keep service credentials out of public `NEXT_PUBLIC_` settings.
+## Persistent data and upgrades
 
-The API container starts both the standalone Next.js server and the scheduler. The scheduler reads `apps/api/vercel.json`, uses UTC, and calls its own API over loopback with `CRON_SECRET`. If either process exits, the supervisor stops the other and Docker restarts the container. Shutdown signals reach both processes, and requests are cancelled before forced termination. Run one API replica with this built-in scheduler to avoid duplicate schedules.
+The default named volumes are:
 
-## Upgrades and existing databases
+- `stash-data`, mounted at `/data`: private images in `storage`, instance/Pro state in `application`, and the latest five local archives in `backups`.
+- `stash-db`, mounted at `/var/lib/postgresql`: PostgreSQL 18 records and migration history.
 
-Back up the database and photo volume before updating. Build and start the new stack with the same command above; migrations run before the updated applications start. Check `docker compose --env-file docker/.env logs migrate` if deployment stops at the migration step. Migrations are transactional and tracked by the database migration journal.
+Docker initializes the application volume with the correct non-root ownership. If you prefer a bind mount such as `./stash/data:/data`, create the host directory first and grant UID/GID 1000 ownership. Bind mounts do not inherit the image's directory ownership. Preserve the complete `/data` tree when moving an instance; mounting only `/data/storage` would lose local archives and Pro identity.
 
-For an existing instance, follow the database adoption instructions in the root README before switching application connections. The PostgreSQL initialization script runs only for a new data volume: attaching an existing database does not create or rotate `stash_runtime`. Create the runtime login with a securely supplied password and grant it `stash_app`; run migrations with a separate administrative connection. Do not point application containers at the administrative account. Changing a password in the Compose environment alone does not change a password already stored in PostgreSQL.
+For an existing installation, retain its original database and storage volumes, database login passwords and application encryption key. The old `postgres-data` and `storage-data` volumes are not automatically imported into the new names. Map the existing PostgreSQL volume explicitly and copy private images into the new `/data/storage` directory while application writes are stopped. Never switch an existing stack to empty default volumes and assume its data has migrated.
 
-This stack uses the PostgreSQL 18 volume location `/var/lib/postgresql`. Do not attach an older major-version data directory directly; use a supported PostgreSQL upgrade or dump/restore procedure.
+The database initialization script runs only for an empty PostgreSQL volume. It creates `stash_runtime` with `stash_app` membership and no administrative or RLS-bypass permissions. When adopting an existing database, provide its existing runtime login and owner credentials; changing environment values does not rotate passwords in PostgreSQL. For historical encrypted credentials, pass the old `STASH_INTEGRATION_ENCRYPTION_KEY` to core for the migration. Both database connections must identify the same database.
 
-## Backups and restoration
+Before updating, create and download a backup. Pull/build the new image, then recreate the app with the same volumes and secrets. Core applies new migrations under the existing transaction/advisory-lock/checksum boundary before allowing dynamic requests. Failed migrations remain visible in readiness and safe logs; core retries without allowing traffic into a partially migrated schema. PostgreSQL major upgrades require a supported PostgreSQL upgrade or dump/restore procedure; do not mount an older major-version data directory into PostgreSQL 18.
 
-Four named volumes contain persistent state:
+## Backups and recovery keys
 
-- `postgres-data`: database records, encrypted integration credentials, and cached database artwork.
-- `storage-data`: private property photos mounted at `/data/storage` in the web container.
-- `database-admin-secrets`: administrative database password and connection file.
-- `database-runtime-secrets`: restricted runtime password and connection file.
+In instance settings, download the recovery key before enabling encrypted backups. Encryption is on by default. The scheduled job pauses other writers and the supervised web process, captures a complete native database dump plus images and application state, compresses the archive, encrypts it and resumes the web process. Completed archives are published atomically; only the latest five local archives are retained. Use daily, weekly or monthly schedules, or request a manual run through the Jobs/Backups interface.
 
-Database backups do not contain the photo files. Stop application writes or coordinate a consistent backup of both stores. For a database dump, run the following from a POSIX shell and store the result outside the containers:
+Keep the downloaded recovery key separately from the archives. Full archives contain the original application encryption key inside their encrypted payload so encrypted configuration can be recovered. Disabling backup encryption exposes those secrets to anyone who can read the archive. Pro remote upload is optional; failed upload preserves the successful local backup and reports a partial result. Remote replacement is confirmed before the previous remote archive is removed.
 
-```sh
-docker compose --env-file docker/.env exec -T postgres pg_dump -U stash_admin -d stash -Fc > stash.dump
-```
+Restore from the first-run setup screen of an empty instance using the supervised Docker deployment. Choose a downloaded Stash archive (up to16 GiB) and, for encrypted archives, its separately downloaded recovery-key JSON file. To restore the current Pro backup on another instance, revoke the old instance and enter a new unused product key from the same Pro account. Existing accounts close first-run recovery; the workflow never overwrites an already configured instance.
 
-Back up the `storage-data` volume separately using your Docker volume backup tooling, and retain the runtime encryption key securely. Restore the database and photos together, retaining ownership compatible with container UID/GID 1000 for the photo files. Test restoration before relying on a backup. `docker compose down` keeps named volumes; `docker compose down -v` deletes them.
+Recovery authenticates the complete archive, rebuilds its data through the installed application schemas, re-encrypts stored credentials with the destination's deployment key, and upgrades older supported schemas before replacing live data. Archives must use this platform's native backup format and contain migration0010 or later from the installed migration history. The current destination's Pro identity is retained. After completion, sign in with an account and password from the original instance.
 
-## Health and logs
+Keep the original archive, recovery key and existing instance until the restored data has been checked. If recovery reports that the application cannot safely reopen, retain the entire data volume and recovery journals, restore database connectivity, and restart the app so it can reconcile the database commit and files. Never delete recovery journals to bypass that check. `docker compose down` keeps volumes; `docker compose down -v` deletes them.
 
-Container health checks call `/healthz` using `SECRET_HEALTHCHECK_AUTH_KEY` and verify database readiness. They do not require a user account or expose database details. Inspect state and operational logs with:
+## Health, logs and verification
 
 ```sh
 docker compose --env-file docker/.env ps
-docker compose --env-file docker/.env logs --tail=100 web api migrate
+docker compose --env-file docker/.env logs --tail=100 stash postgres
 ```
 
-A failing readiness check marks a container unhealthy; Docker's restart policy restarts exited processes, not merely unhealthy containers. Monitor health status and investigate database connectivity or migration failures rather than relying on restarts alone.
+`/_core/health/live` reports process liveness. `/_core/health/ready` reports database/migration readiness and the maintenance gate. Neither requires a secret or exposes connection details. The container health check additionally requires an exact successful `/health` response from supervised Next through the public proxy, within one eight-second deadline. It refuses redirects or unrelated successful responses. Pro heartbeats also check the web process. If either supervised process exits unexpectedly, the app container exits so Docker can restart the pair. Docker does not restart a running container merely because its health is unhealthy.
+
+`node docker/smoke.mjs <local-image>` creates uniquely named disposable containers/volumes and synthetic credentials, verifies first-run routes and restricted permissions, runs an encrypted native backup through the real maintenance/supervisor bridge, downloads it, restarts the app and compares persistent state and migration checksums. It removes only its own generated project. It never uses provider credentials or an existing application database.
+

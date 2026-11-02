@@ -6,9 +6,7 @@ export const THEMES = { light: "", dark: ".dark" } as const;
 type ThemeKey = keyof typeof THEMES;
 
 // All Keys are optional at first
-type ThemeColorsBase = {
-    [K in ThemeKey]?: string[];
-};
+type ThemeColorsBase = Partial<Record<ThemeKey, string[]>>;
 
 // Require at least one theme key
 type AtLeastOneThemeColor = {
@@ -96,15 +94,13 @@ export function getPayloadConfigFromPayload(
         key in payload &&
         typeof payload[key as keyof typeof payload] === "string"
     ) {
-        configLabelKey = payload[key as keyof typeof payload] as string;
+        configLabelKey = payload[key as keyof typeof payload];
     } else if (
         payloadPayload &&
         key in payloadPayload &&
         typeof payloadPayload[key as keyof typeof payloadPayload] === "string"
     ) {
-        configLabelKey = payloadPayload[
-            key as keyof typeof payloadPayload
-        ] as string;
+        configLabelKey = payloadPayload[key as keyof typeof payloadPayload];
     }
 
     return configLabelKey in config ? config[configLabelKey] : config[key];
@@ -121,17 +117,15 @@ export function getColorsCount(config: ChartConfig[string]): number {
     const counts = VALID_THEME_KEYS.map(
         (theme) => config.colors?.[theme]?.length ?? 0,
     );
+
     return Math.max(...counts, 1);
 }
 
 // Generate random loading data for skeleton/loading state
 // min/max represent percentage of the range (0-100), defaults to 20-80 for realistic look
-export const getLoadingData = (
-    points: number = 10,
-    min: number = 0,
-    max: number = 70,
-) => {
+export const getLoadingData = (points = 10, min = 0, max = 70) => {
     const range = max - min;
+
     return Array.from({ length: points }, () => ({
         loading: Math.floor(Math.random() * range) + min,
     }));

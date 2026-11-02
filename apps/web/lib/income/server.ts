@@ -1,4 +1,5 @@
 import "server-only";
+
 import { readIncomeState as readState } from "@repo/database/income/read";
 import {
     type ReceiptQuery,
@@ -16,6 +17,7 @@ import {
     publicIncomeResult,
     publicIncomeState,
 } from "@repo/database/records/wire/income";
+
 import { WealthAccessError } from "../wealth/security";
 import { reportWealthFailure } from "../wealth/server";
 import { incomeCommandSchema } from "./schemas";
@@ -76,6 +78,7 @@ export async function readIncomeState(
                 503,
             );
         }
+
         return publicIncomeState(parsed.data);
     });
 }
@@ -97,6 +100,7 @@ export async function readIncomeReceipts(
                 503,
             );
         }
+
         return publicIncomeReceipts(parsed.data);
     });
 }
@@ -115,6 +119,7 @@ export async function executeIncomeCommand(
             user,
             privateIncomeCommand(parsed.data),
         );
+
         return publicIncomeResult(parsed.data, result);
     });
 }

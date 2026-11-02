@@ -30,11 +30,11 @@ Run `pnpm exec tsx tests/asset-details.integration.ts` from this package with `N
 
 ## Transactions
 
-Set server-only `DATABASE_URL` or `STASH_DATABASE_URL_FILE` in both applications; a direct URL takes precedence. Compose provisions separate credential files for runtime and migrations. Never prefix connection details with `NEXT_PUBLIC_`. Each process shares a bounded pool (five connections by default), with connection, idle, statement and lock timeouts. See `connection-settings.ts` for validated limits. Set `DATABASE_SSL=true` to verify TLS; `DATABASE_SSL_CA` optionally supplies a PEM trust root. TLS options in connection URLs are rejected to prevent conflicting policies.
+Core and the supervised Next process use server-only `DATABASE_URL` or `STASH_DATABASE_URL_FILE`; a direct URL takes precedence. The supplied Compose file sets a restricted runtime URL and a separate core-only `MIGRATION_DATABASE_URL` for migrations, full backups and recovery. Both identify the same database; the supervisor excludes the owner URL from Next. Never prefix connection details with `NEXT_PUBLIC_`. Each process shares a bounded pool (five connections by default), with connection, idle, statement and lock timeouts. See `connection-settings.ts` for validated limits. Set `DATABASE_SSL=true` to verify TLS; `DATABASE_SSL_CA` optionally supplies a PEM trust root. TLS options in connection URLs are rejected to prevent conflicting policies.
 
 `drizzle/schema.ts` maps the imported `stash` schema. `drizzle/client.ts` shares the transaction pool; `drizzle/query.ts` binds values and preserves numeric/date JSON contracts. Queries are cancellable and paginated; financial responses remain private/no-store. Cached bank/provider data is read locally without triggering provider requests.
 
-Run `db:migrate` with a database administrator connection before startup. `drizzle/bootstrap/schema.sql` is the schema-only fresh-install baseline; numbered files under `drizzle/bootstrap` are checksum-verified upgrades. The runner serializes concurrent deployment attempts and rolls back the entire batch on failure. Do not use schema push against an existing installation.
+Core runs migrations automatically before admitting dynamic traffic. `db:migrate` remains available for explicit development/operator use with an administrator connection. `drizzle/bootstrap/schema.sql` is the schema-only fresh-install baseline; numbered files under `drizzle/bootstrap` are checksum-verified upgrades. The runner serializes concurrent deployment attempts and rolls back the entire batch on failure; failed startup migration keeps core unready. Do not use schema push against an existing installation or change applied migration files.
 
 `inTransaction` uses transaction-local statement, lock and idle timeouts, because poolers do not accept these as startup parameters. `lockOwner` serializes writes for one owner. Existing advisory locks are retained during rolling upgrades. Request IDs and the original result are stored in the same transaction as ledger changes. Retry the same body with the same request ID after an uncertain response. Snapshot transactions use repeatable-read isolation so a provider refresh cannot split the captured portfolio across different observations.
 
@@ -54,7 +54,7 @@ Transaction annotations, rule changes and recurring-payment decisions live in `t
 
 Overview uses a Sankey with a mobile amount-list alternative. Transactions uses adaptive daily/weekly/monthly bars and a category doughnut, with exact-value disclosures and an explicit reporting basis. UI code is in `apps/web/app/components/wealth/cash-flow-panel.tsx` and `cash-flow-plots.tsx`. Chart code loads on demand, decorative motion respects reduced-motion preferences, and data shapes do not animate from zero.
 
-Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Their cron routes inject these transaction functions into the workers; neither store calls an RPC.
+Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Core's internal job adapters inject these transaction functions into the workers; neither store calls an RPC.
 
 Instance settings and encrypted secrets live in `instance-config/` and the singleton `stash.instance_config` table. Runtime reads cache for five seconds and apply exact `STASH_` column-name overrides. Admin writes serialize with role changes, validate a versioned partial patch and encrypt secret fields using `packages/crypto`. See [Instance configuration](../../docs/instance-configuration.md) for migration and field mappings.
 
@@ -64,7 +64,7 @@ Historical Supabase migrations remain under `packages/setup/supabase/migrations`
 
 ## Verification
 
-From the repository root, run `pnpm --filter web exec vitest run lib/wealth`, `pnpm --filter web typecheck` and `pnpm --filter api typecheck`.
+From the repository root, run `pnpm --filter web exec vitest run lib/wealth`, `pnpm --filter web typecheck`, `pnpm --filter server typecheck` and `pnpm --filter server test`.
 
 To compare cached read responses and verify atomic writes against the configured database, run from `packages/database`:
 

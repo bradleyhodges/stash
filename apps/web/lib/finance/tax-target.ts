@@ -73,6 +73,7 @@ export function solveTargetSalary(
                 else lower = middle;
             }
             const estimate = evaluate(lower);
+
             return estimate.status === "estimated" && !crossed(estimate)
                 ? { cents: lower, estimate }
                 : null;
@@ -115,6 +116,7 @@ export function solveTargetSalary(
             )
                 return candidate;
         }
+
         return null;
     };
     // When a cap prevents a larger salary, locate the last supported salary rather than silently changing super settings.
@@ -129,6 +131,7 @@ export function solveTargetSalary(
                 low = 0;
                 break;
             }
+
             return {
                 status: "unsupported",
                 reasons: [
@@ -185,6 +188,7 @@ export function solveTargetSalary(
             highResult = result;
         }
     }
+
     return {
         status: "solved",
         salary: high / 100,

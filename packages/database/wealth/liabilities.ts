@@ -1,4 +1,5 @@
 import "server-only";
+
 import { defaultBudgetCategory } from "../budget/categories";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
@@ -32,6 +33,7 @@ async function hasAssetLinks(
         exists(select 1 from stash.property where "user"=${user} and ${id}=any(array[loan1_linked_liability,loan2_linked_liability,loan3_linked_liability,loan4_linked_liability]) and (not ${activeOnly} or deleted_at is null))
         or exists(select 1 from stash.vehicle where "user"=${user} and loan_linked_liability=${id} and (not ${activeOnly} or deleted_at is null))
         or exists(select 1 from stash.other_asset where "user"=${user} and linked_liability=${id} and (not ${activeOnly} or deleted_at is null)) as linked`;
+
     return row?.linked === true;
 }
 
@@ -247,6 +249,7 @@ export async function saveLiability(
             values(${user},${`liability:${savedId}`},${defaultBudgetCategory("liability")},${lender})
             on conflict("user",source_key) do update set merchant=excluded.merchant,updated_at=now()
             where btrim(budget_assignment.merchant)=''`;
+
     return savedId;
 }
 
@@ -259,6 +262,7 @@ export async function archiveLiability(
         throw new DomainError(
             "Unlink this liability from its assets before archiving",
         );
+
     return requireRow(
         await sql<
             { id: string }[]
@@ -300,5 +304,6 @@ export async function recordLiabilityPayment(
     await sql`insert into stash.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,${command.date}::date,now(),current_balance,null,'payment' from stash.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     // Recording a backdated payment also changes the balance known now.
     await sql`insert into stash.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from stash.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
+
     return row.id;
 }

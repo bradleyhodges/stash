@@ -4,6 +4,7 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
+
 import { BudgetItems } from "@/app/components/wealth/budget/items";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
@@ -30,6 +31,7 @@ import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
+
 import { BudgetEditActionBar } from "./editor-actions";
 import { BudgetSavingsHeading } from "./savings-heading";
 
@@ -113,7 +115,8 @@ export async function BudgetPage() {
                                         </div>
                                         <SectionDescription>
                                             Income, planned costs and savings ·
-                                            monthly average in AUD
+                                            monthly averages in your reporting
+                                            currency
                                         </SectionDescription>
                                     </div>
                                 }

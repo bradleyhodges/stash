@@ -10,7 +10,7 @@ export function Notice({
     return (
         <div
             className={cn(
-                "flex items-start gap-2 border-kumo-line border-l-2 pl-4 text-kumo-subtle text-sm leading-6",
+                "flex items-start gap-2 border-l-2 border-kumo-line pl-4 text-sm leading-6 text-kumo-subtle",
                 className,
             )}
             {...props}

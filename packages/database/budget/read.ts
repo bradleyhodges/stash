@@ -1,6 +1,8 @@
 import "server-only";
+
 import { readBillMatchingProjection } from "../budget-matching/read";
 import { employmentDto, rentalDto } from "../income/read";
+import { readReportingCurrency } from "../instance-config/currency";
 import { readPayeeNames } from "../payees/read";
 import { DomainError } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
@@ -23,7 +25,10 @@ export async function readBudgetPlan(
     signal?: AbortSignal,
 ) {
     const client = db ?? (await createDatabaseClient());
-    const editor = await readBudgetEditor(client, user, signal);
+    const [editor, currency] = await Promise.all([
+        readBudgetEditor(client, user, signal),
+        readReportingCurrency(client, signal),
+    ]);
     const {
         budgets,
         jobs,
@@ -62,6 +67,7 @@ export async function readBudgetPlan(
             liabilities: debts.map((loan) => {
                 const dto = liabilityDto(loan, accounts);
                 const details = detailsByAccount.get(loan.linked_account ?? "");
+
                 return {
                     ...dto,
                     payoff: loanPayoffDetails(
@@ -81,6 +87,7 @@ export async function readBudgetPlan(
             }),
         },
         asOf,
+        currency,
     );
     const incomeAccounts = Object.fromEntries([
         ...jobs.map(
@@ -123,6 +130,7 @@ export async function readBudgetPlan(
                 preset: a.preset as SavingsAllocation["preset"],
                 mode: a.mode as SavingsAllocation["mode"],
                 amount: a.amount,
+                currency: a.currency,
                 accountId: a.account_id,
                 goalId: a.goal_id,
                 enabled: a.enabled,
@@ -178,5 +186,6 @@ export async function readBudgetPlan(
                 lastPaidDate: null,
             };
     }
+
     return allocated;
 }

@@ -72,7 +72,7 @@ export interface Asset {
     vehicle?: VehicleDetails;
     property?: PropertyDetails;
     other?: OtherAssetDetails;
-    valuationSource?: "manual" | "goldapi";
+    valuationSource?: "manual" | "goldapi" | "stash_pro";
     /** Authenticated application URL; photo storage paths cannot be set through asset commands. */
     coverPhotoUrl?: string | null;
 }
@@ -187,6 +187,9 @@ export interface Holding {
     units: number;
     currentPrice: number;
     priceDate: string | null;
+    priceSource?: "manual" | "stash_pro";
+    priceObservedAt?: string | null;
+    priceFxDate?: string | null;
 }
 export interface Trade {
     links?: { holding: RecordLink };
@@ -274,6 +277,8 @@ export interface Snapshot {
     incomplete: boolean;
 }
 export interface PlanningSettings {
+    /** Legacy requests without a denomination remain AUD; new forms submit it explicitly. */
+    currency?: string;
     annualIncome: number;
     annualExpenses: number;
     retirementAge: number;
@@ -284,6 +289,7 @@ export interface PlanningSettings {
     includeSuper: boolean;
 }
 export const DEFAULT_PLANNING_SETTINGS: PlanningSettings = {
+    currency: "AUD",
     annualIncome: 0,
     annualExpenses: 0,
     retirementAge: 60,
@@ -308,7 +314,7 @@ export type WealthCollection =
     | "liabilityPayments"
     | "valuations";
 export interface WealthSummary {
-    /** AUD totals across all active records, independent of pagination. */
+    /** Reporting-currency totals across all active records, independent of pagination. */
     assets: number;
     liabilities: number;
     super: number;
@@ -335,7 +341,7 @@ export interface WealthState {
     liabilityPayments: LiabilityPayment[];
     valuations: Valuation[];
     planning: PlanningSettings;
-    reportingCurrency: "AUD";
+    reportingCurrency: string;
     summary: WealthSummary;
     /** Each collection is paged independently by GET ?page=1&limit=100. */
     pagination: Record<
@@ -426,6 +432,11 @@ export type WealthCommand = { requestId: string } & (
       }
     | { action: "investment.price"; id: string; price: number; date: string }
     | {
+          action: "investment.pricing";
+          id: string;
+          source: "manual" | "stash_pro";
+      }
+    | {
           action: "investment.dividend";
           holdingId: string;
           amount: number;
@@ -453,8 +464,11 @@ export type WealthCommand = { requestId: string } & (
     | { action: "planning.save"; settings: PlanningSettings }
     | { action: "snapshot.create"; date: string }
 );
-export type WealthResult = { success: true; id?: string };
-export type WealthError = {
+export interface WealthResult {
+    success: true;
+    id?: string;
+}
+export interface WealthError {
     error: string;
     fieldErrors?: Record<string, string[]>;
-};
+}

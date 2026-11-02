@@ -1,4 +1,5 @@
 import type { AssetKind } from "@/lib/wealth/types";
+
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
 import { ArchiveAsset } from "./archive-asset";
@@ -19,6 +20,7 @@ export function AssetsCollection({
     ...pagination
 }: AssetCollectionProps & { kind: Exclude<AssetKind, "property"> }) {
     const label = ASSET_LABELS[kind];
+
     return (
         <Section>
             {sectionHeader}

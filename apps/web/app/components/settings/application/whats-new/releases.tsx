@@ -48,6 +48,7 @@ function withInlineCode(text: string): ReactNode[] {
         cursor = match.index + match[0].length;
     }
     parts.push(text.slice(cursor));
+
     return parts;
 }
 
@@ -92,21 +93,21 @@ export function ReleaseSection({
                 </span>
                 {installed && <Badge variant="secondary">Installed</Badge>}
                 {latest && <Badge>Latest</Badge>}
-                <span className="text-muted-foreground text-xs">
+                <span className="text-xs text-muted-foreground">
                     {count}
                     <span className="sm:hidden"> · {date}</span>
                 </span>
-                <span className="ml-auto hidden text-muted-foreground text-xs sm:inline">
+                <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
                     {date}
                 </span>
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-4 px-6 pb-5">
                 {notes.headline && (
                     <div className="py-4 text-center">
-                        <p className="font-medium text-primary text-xs uppercase tracking-wide">
+                        <p className="text-xs font-medium tracking-wide text-primary uppercase">
                             {`${parsed.major}.${parsed.minor}`}
                         </p>
-                        <p className="mt-1.5 text-balance font-semibold text-lg">
+                        <p className="mt-1.5 text-lg font-semibold text-balance">
                             {notes.headline}
                         </p>
                     </div>
@@ -116,12 +117,12 @@ export function ReleaseSection({
                         {notes.highlights.map((highlight) => (
                             <div
                                 key={highlight.title}
-                                className="rounded-lg border bg-card-raised p-4"
+                                className="bg-card-raised rounded-lg border p-4"
                             >
-                                <h3 className="font-medium text-sm">
+                                <h3 className="text-sm font-medium">
                                     {highlight.title}
                                 </h3>
-                                <p className="wrap-anywhere mt-1 max-w-prose text-muted-foreground text-sm leading-relaxed">
+                                <p className="mt-1 max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">
                                     {withInlineCode(highlight.body)}
                                 </p>
                                 {highlight.docs && (
@@ -129,7 +130,7 @@ export function ReleaseSection({
                                         href={highlight.docs}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="mt-2 inline-flex items-center gap-1 text-primary text-xs hover:underline"
+                                        className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
                                     >
                                         {releaseLinkLabel(highlight.docs) ===
                                         "GitHub"
@@ -156,7 +157,7 @@ export function ReleaseSection({
                             >
                                 {change.type}
                             </Badge>
-                            <p className="wrap-anywhere inline min-w-0 text-sm leading-6 sm:block sm:leading-5">
+                            <p className="inline min-w-0 text-sm leading-6 wrap-anywhere sm:block sm:leading-5">
                                 {withInlineCode(change.text)}
                                 {change.refs?.map((ref) => (
                                     <span key={ref}>
@@ -165,7 +166,7 @@ export function ReleaseSection({
                                             href={`${ISSUES_URL}/${ref.slice(1)}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="text-muted-foreground text-xs hover:text-foreground"
+                                            className="text-xs text-muted-foreground hover:text-foreground"
                                         >
                                             {ref}
                                         </a>
@@ -178,7 +179,7 @@ export function ReleaseSection({
                                             href={change.docs}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-0.5 whitespace-nowrap text-primary text-xs hover:underline"
+                                            className="inline-flex items-center gap-0.5 text-xs whitespace-nowrap text-primary hover:underline"
                                         >
                                             {releaseLinkLabel(change.docs) ===
                                             "GitHub"

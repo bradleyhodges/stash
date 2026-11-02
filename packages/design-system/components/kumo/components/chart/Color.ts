@@ -169,6 +169,7 @@ export namespace ChartPalette {
             light: { primary: "#6B7280", secondary: "#9CA3AF" },
             dark: { primary: "#9CA3AF", secondary: "#6B7280" },
         };
+
         return isDarkMode ? colors.dark[variant] : colors.light[variant];
     }
 }

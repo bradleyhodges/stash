@@ -24,10 +24,11 @@ import {
 import { font } from "@repo/design-system/fonts";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "cn";
-import { CheckIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useController } from "react-hook-form";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
+
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
@@ -39,7 +40,10 @@ type InputFieldName = {
         : never;
 }[keyof FormSchema];
 
-type Item = { value: string; label: string };
+interface Item {
+    value: string;
+    label: string;
+}
 type SelectProps = React.ComponentProps<typeof Select>;
 type SelectContentProps = React.ComponentProps<typeof SelectContent>;
 type MustHaveEitherItemsOrChildren =
@@ -67,6 +71,7 @@ export const SelectField = ({
     help,
     helpLabel,
     clearErrors,
+    onChangeValue,
     ...props
 }: {
     name: InputFieldName;
@@ -75,6 +80,7 @@ export const SelectField = ({
     children?: React.ReactNode;
     renderValue?: (value: string, label: string) => React.ReactNode;
     placeholder?: string;
+    onChangeValue?: () => void;
 } & CommonFieldProps &
     Omit<SelectProps, "name" | "value" | "children" | "items"> &
     MustHaveEitherItemsOrChildren) => {
@@ -85,9 +91,7 @@ export const SelectField = ({
         fieldState.invalid,
     );
     const selectedValue = field.value
-        ? (items?.find(
-              (item) => item.value === (field.value as string),
-          ) as Item)
+        ? items?.find((item) => item.value === field.value)
         : null;
 
     return (
@@ -113,6 +117,7 @@ export const SelectField = ({
                     onValueChange={(value) => {
                         clearErrors(name);
                         field.onChange(value);
+                        onChangeValue?.();
                     }}
                     value={field.value}
                     aria-invalid={fieldState.invalid}
@@ -128,7 +133,7 @@ export const SelectField = ({
                             {selectedValue ? (
                                 renderValue ? (
                                     renderValue(
-                                        field.value as string,
+                                        field.value,
                                         selectedValue?.label,
                                     )
                                 ) : field.value ? (
@@ -146,7 +151,7 @@ export const SelectField = ({
                         position={position}
                         className={cn(
                             font.inter.className,
-                            "font-medium text-base",
+                            "text-base font-medium",
                         )}
                     >
                         {children
@@ -166,7 +171,7 @@ export const SelectField = ({
 
                 <div
                     className={cn(
-                        "pointer-events-none absolute -inset-px z-10 select-none rounded-[12px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-[aria-invalid=true]:opacity-100",
+                        "pointer-events-none absolute -inset-px z-10 rounded-xl bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-[aria-invalid=true]:opacity-100",
                         fieldState.invalid && "opacity-100",
                     )}
                     aria-hidden={true}
@@ -181,6 +186,7 @@ export const SelectField = ({
     );
 };
 
+/** Commit an explicit menu selection to the form, including custom-rendered choices. */
 export const SearchableSelectField = ({
     label,
     control,
@@ -203,33 +209,30 @@ export const SearchableSelectField = ({
     name: InputFieldName;
     position?: SelectContentProps["position"];
     items?: Item[];
-    children?: React.ReactNode;
+    children?: (select: (value: string) => void) => React.ReactNode;
     renderValue?: (value: string, label: string) => React.ReactNode;
     placeholder?: string;
     searchPlaceholder?: string;
     emptySearchMessage?: string;
 } & CommonFieldProps &
-    Omit<SelectProps, "name" | "value" | "children" | "items"> &
-    MustHaveEitherItemsOrChildren) => {
+    Omit<SelectProps, "name" | "value" | "children" | "items">) => {
     const id = useId();
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef } = useFieldErrorAnimation<HTMLDivElement>(
         control,
         fieldState.invalid,
     );
-    const selectedValue = field.value
-        ? (items?.find(
-              (item) => item.value === (field.value as string),
-          ) as Item)
-        : null;
     const [open, setOpen] = useState(false);
-    const [search, setSearch] = useState("");
+
+    /** Selection belongs to each command item; highlighting must not change the saved value. */
+    const selectValue = (value: string): void => {
+        clearErrors(name);
+        field.onChange(value);
+        setOpen(false);
+    };
 
     useEffect(() => {
-        if (open) {
-            setSearch("");
-            clearErrors(name);
-        }
+        if (open) clearErrors(name);
     }, [open]);
 
     return (
@@ -254,7 +257,7 @@ export const SearchableSelectField = ({
                 >
                     <div
                         className={cn(
-                            "pointer-events-none absolute -inset-px z-10 select-none rounded-[12px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-[aria-invalid=true]:opacity-100",
+                            "pointer-events-none absolute -inset-px z-10 rounded-xl bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-[aria-invalid=true]:opacity-100",
                             fieldState.invalid && "opacity-100",
                         )}
                         aria-hidden={true}
@@ -266,7 +269,7 @@ export const SearchableSelectField = ({
                         {...field}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-gray-300/80 border-input bg-white px-3.5 py-0 font-medium text-base text-black shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-9 data-[size=sm]:h-8 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 [&>svg:last-child]:hidden [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 border-input bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                         )}
                         role="combobox"
                         type="button"
@@ -313,36 +316,33 @@ export const SearchableSelectField = ({
                             const normalizedSearch = search
                                 .toLowerCase()
                                 .replace(/\s+/g, "");
+
                             return normalizedValue.includes(normalizedSearch)
                                 ? 1
                                 : 0;
                         }}
                         className="p-0!"
-                        onSelect={(value) => {
-                            clearErrors(name);
-                            field.onChange(value);
-                            setOpen(false);
-                        }}
                     >
-                        <div className="border-input border-b p-1">
+                        <div className="border-b border-input p-1">
                             <CommandInput placeholder="Search timezone..." />
                         </div>
 
                         <CommandList
                             className={cn(
                                 font.inter.className,
-                                "p-1 font-medium text-base",
+                                "p-1 text-base font-medium",
                             )}
                         >
                             <CommandEmpty>{emptySearchMessage}</CommandEmpty>
 
                             <CommandGroup>
                                 {children
-                                    ? children
+                                    ? children(selectValue)
                                     : items?.map((item) => (
                                           <CommandItem
                                               key={item.value}
                                               value={item.value}
+                                              onSelect={selectValue}
                                           >
                                               {item.label}
                                           </CommandItem>

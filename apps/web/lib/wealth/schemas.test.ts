@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { wealthCommandSchema, wealthPaginationSchema } from "./schemas";
 
 const requestId = "66b60f01-2c29-481b-826f-92b91f701b30";

@@ -1,9 +1,10 @@
-import { queryRecordResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryRecordResult, sql } from "../drizzle/query";
 import { DomainError, queryData, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
+import type { Tables } from "../types/supabase";
 import {
     type WealthPreferences,
     wealthPreferencesSchema,
@@ -27,6 +28,7 @@ export async function readWealthPreferences(
             queryTimeout(),
         ),
     );
+
     return {
         useHistoricalRateScenarios:
             row?.use_historical_loan_rate_scenarios ?? true,
@@ -51,6 +53,7 @@ export async function saveWealthPreferencesInTransaction(
         on conflict ("user") do update set
             use_historical_loan_rate_scenarios=excluded.use_historical_loan_rate_scenarios,
             modified_at=now()`;
+
     return parsed.data;
 }
 

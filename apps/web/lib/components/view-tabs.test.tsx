@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { CollectionFooter } from "../../app/components/wealth/shared/collection-footer";
 import {
     ViewTabsList,
@@ -69,6 +70,7 @@ async function renderTabs(keepMounted = false) {
             </Tabs>,
         ),
     );
+
     return Array.from(
         container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
     );

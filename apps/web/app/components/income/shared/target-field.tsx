@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+
 import type { IncomeState, IncomeTarget } from "@/lib/income/types";
+
 import { SelectField } from "../../wealth/forms/select-field";
 import { targetValue } from "./target";
 export function TargetField({
@@ -16,6 +18,7 @@ export function TargetField({
     manual?: boolean;
 }) {
     const [selected, setSelected] = useState(() => targetValue(target));
+
     return (
         <SelectField
             label="Attribute to"

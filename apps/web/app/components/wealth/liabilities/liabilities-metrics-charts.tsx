@@ -7,6 +7,7 @@ import {
 import { EChartsLineChart } from "@repo/design-system/components/evilcharts/charts/echarts-line-chart";
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
+
 import {
     balanceChartTooltip,
     compactAmount,
@@ -14,6 +15,7 @@ import {
     progressChartOptions,
 } from "@/lib/wealth/liability-chart-options";
 import type { LoanPerformance } from "@/lib/wealth/liability-performance";
+
 import { MetricsItem, MetricsItemTitle } from "../shared/metrics";
 
 export function AllLoansPaydownEstimationChart({
@@ -51,7 +53,7 @@ export function AllLoansPaydownEstimationChart({
                         />
                     </div>
                 ) : (
-                    <p className="py-8 text-kumo-subtle text-sm">
+                    <p className="py-8 text-sm text-kumo-subtle">
                         Add a loan balance to see repayment progress.
                     </p>
                 )}
@@ -61,7 +63,7 @@ export function AllLoansPaydownEstimationChart({
                         loan.status === "not-repaying" ||
                         loan.status === "beyond-horizon",
                 ) && (
-                    <p className="mt-2 text-kumo-subtle text-xs">
+                    <p className="mt-2 text-xs text-kumo-subtle">
                         Loans without a payoff date show the next 12 months.
                         Review their repayment assumptions below.
                     </p>

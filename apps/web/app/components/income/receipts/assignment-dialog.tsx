@@ -1,7 +1,9 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
+
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { fieldText } from "../../wealth/forms/values";
 import { MoreIncomeChoices } from "../shared/choices";
@@ -17,6 +19,7 @@ export function ReceiptAssignment({
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const save = useIncomeCommand();
+
     return (
         <EntryDialog
             title="Attribute receipt"

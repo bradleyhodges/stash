@@ -3,9 +3,11 @@ import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
+
 import { SetupBackground } from "@/app/components/setup/background";
 import { SetupFooter } from "@/app/components/setup/footer";
 import { SetupSteps } from "@/app/components/setup/steps";
+
 import { SetupForm } from "./form";
 
 export const metadata: Metadata = createMetadata({
@@ -22,10 +24,10 @@ export const Page = () => {
                 <Image
                     src={StashLogoBlack}
                     alt="Stash"
-                    className="mt-6 h-8 w-auto shrink-0 drop-shadow-logo dark:invert"
+                    className="drop-shadow-logo mt-6 h-8 w-auto shrink-0 dark:invert"
                 />
 
-                <div className="relative flex h-auto w-full max-w-132 shrink-0 grow-0 flex-col items-stretch rounded-2xl border bg-white not-dark:bg-clip-padding text-slate-950 shadow-xs/5 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-2xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]">
+                <div className="relative flex h-auto w-full max-w-132 shrink-0 grow-0 flex-col items-stretch rounded-2xl border bg-white text-slate-950 shadow-xs/5 not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-2xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]">
                     <SetupForm>
                         <ScrollArea className="relative flex h-auto max-h-200 min-h-0 w-full flex-col">
                             <SetupSteps />

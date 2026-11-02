@@ -2,6 +2,7 @@ import type { AdminSettingsState } from "@repo/notifications/store";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { UsersPanel } from "../../app/components/settings/application/users-panel";
 
 let root: Root;
@@ -39,10 +40,13 @@ afterEach(async () => {
 });
 
 function row(name: string) {
-    const element = [...container.querySelectorAll("tr")].find((item) =>
-        item.querySelector("strong")?.textContent?.includes(name),
-    );
+    const element = [
+        ...container.querySelectorAll(
+            'ol[aria-label="Application users"] > li',
+        ),
+    ].find((item) => item.querySelector("strong")?.textContent?.includes(name));
     if (!element) throw new Error(`Missing row: ${name}`);
+
     return element;
 }
 
@@ -65,19 +69,20 @@ describe("application users", () => {
             ),
         );
         const own = row("Self");
-        expect(own.textContent).toContain("(you)");
-        expect(own.textContent).toContain(
-            "Another administrator must change your role",
-        );
-        const [ownRole, ownUpdate] = own.querySelectorAll("button");
-        expect(ownRole?.disabled).toBe(true);
-        expect(ownUpdate?.disabled).toBe(true);
+        expect(own.textContent).toContain("You");
+        expect(own.textContent).toContain("Admin");
+        expect(own.querySelectorAll("button")).toHaveLength(0);
 
         const other = row("Person");
-        expect(other.textContent).not.toContain("(you)");
+        expect(other.textContent).not.toContain("You");
+        expect(other.querySelectorAll("button")).toHaveLength(2);
+        expect(other.querySelector("button button")).toBeNull();
         const [otherRole, otherUpdate] = other.querySelectorAll("button");
         expect(otherRole?.disabled).toBe(false);
         expect(otherUpdate?.disabled).toBe(false);
+        expect(otherUpdate?.getAttribute("aria-label")).toBe(
+            "Update role for person",
+        );
         await act(async () => otherUpdate?.click());
         expect(action).toHaveBeenCalledWith(
             { action: "role", userId: "person", role: "user" },

@@ -3,8 +3,12 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Progress } from "@repo/design-system/components/progress";
 import { useMemo, useState } from "react";
+
+import { useInstanceIdentity } from "@/app/context/instance-config";
+
 import { money, percent } from "@/lib/wealth/format";
 import { useLiabilityPerformance } from "@/lib/wealth/use-liability-performance";
+
 import { SelectField } from "../forms/select-field";
 import { RefreshNotice } from "../shared/load-state";
 import {
@@ -21,11 +25,13 @@ import { LiabilityPerformanceDetails } from "./liability-performance-details";
 
 export function LiabilityMetrics() {
     const query = useLiabilityPerformance();
-    const [selectedCurrency, setCurrency] = useState("AUD");
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [selectedCurrency, setCurrency] = useState<string | null>(null);
+    const preferredCurrency = selectedCurrency ?? defaultCurrency;
     const data = query.data;
-    const currency = data?.currencies.includes(selectedCurrency)
-        ? selectedCurrency
-        : (data?.currencies[0] ?? "AUD");
+    const currency = data?.currencies.includes(preferredCurrency)
+        ? preferredCurrency
+        : (data?.currencies[0] ?? defaultCurrency);
     const loans = useMemo(
         () => data?.loans.filter((loan) => loan.currency === currency) ?? [],
         [data, currency],
@@ -36,7 +42,7 @@ export function LiabilityMetrics() {
                 className="rounded-lg border border-kumo-line p-5"
                 role={query.error ? "alert" : "status"}
             >
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     {query.error?.message ??
                         "Loading loan history and forecasts…"}
                 </p>
@@ -59,7 +65,7 @@ export function LiabilityMetrics() {
                     isFetching={query.isFetching}
                     retry={() => void query.refetch()}
                 />
-                <div className="rounded-lg border border-kumo-line p-5 text-kumo-subtle text-sm">
+                <div className="rounded-lg border border-kumo-line p-5 text-sm text-kumo-subtle">
                     Add your first liability to see balances, repayment history
                     and a payoff estimate.
                 </div>
@@ -76,6 +82,7 @@ export function LiabilityMetrics() {
         principal === null || original <= 0
             ? null
             : Math.min(100, (principal / original) * 100);
+
     return (
         <section aria-label="Loan performance" className="space-y-3">
             <RefreshNotice
@@ -85,7 +92,7 @@ export function LiabilityMetrics() {
             />
             {data.currencies.length > 1 && (
                 <div className="flex flex-wrap items-end justify-between gap-3">
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-xs text-kumo-subtle">
                         {loans.length} {loans.length === 1 ? "loan" : "loans"}
                         {" · "}
                         {currency} · Currencies are shown separately
@@ -104,7 +111,7 @@ export function LiabilityMetrics() {
 
             <Metrics className="grid grid-cols-1 items-stretch lg:grid lg:grid-cols-3">
                 <div className="flex min-w-0 flex-col">
-                    <div className="flex flex-col border-kumo-line border-b xl:flex-row">
+                    <div className="flex flex-col border-b border-kumo-line xl:flex-row">
                         <MetricsItem className="gap-3 border-b lg:px-6 lg:py-4 lg:pb-6 xl:w-1/2 xl:border-r xl:border-b-0">
                             <MetricsItemTitle
                                 label="Balance remaining"
@@ -129,7 +136,7 @@ export function LiabilityMetrics() {
                         <MetricsItemTitle label="Original principal cleared" />
                         <dd className="flex items-center gap-2">
                             {progress === null ? (
-                                <span className="text-kumo-subtle text-sm">
+                                <span className="text-sm text-kumo-subtle">
                                     Add the missing balances to see progress.
                                 </span>
                             ) : (
@@ -139,7 +146,7 @@ export function LiabilityMetrics() {
                                         aria-label="Original principal cleared"
                                         className="h-3 w-full"
                                     />
-                                    <span className="shrink-0 font-semibold text-sm tabular-nums">
+                                    <span className="shrink-0 text-sm font-semibold tabular-nums">
                                         {percent(progress, 1)}
                                     </span>
                                 </>

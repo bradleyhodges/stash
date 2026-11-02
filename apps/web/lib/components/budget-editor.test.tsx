@@ -11,6 +11,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { BudgetGridRowActions } from "../../app/components/wealth/budget/grid-row-actions";
 import { BudgetItems } from "../../app/components/wealth/budget/items";
 import {
@@ -45,6 +46,7 @@ vi.mock("@/lib/wealth/payees", () => ({
 vi.mock("../../app/components/wealth/matching/rule-dialog", () => ({
     BillRuleDialog: (props: Record<string, unknown>) => {
         mocks.matchingDialog(props);
+
         return null;
     },
 }));
@@ -54,6 +56,7 @@ vi.mock(
         EChartsPieChart: Object.assign(
             (props: Record<string, unknown>) => {
                 mocks.chart(props);
+
                 return null;
             },
             {
@@ -68,6 +71,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test",
         instanceName: "Stash",
     }),
@@ -128,6 +132,7 @@ let container: HTMLDivElement;
 let session: ReturnType<typeof useBudgetEditor>;
 function Probe() {
     session = useBudgetEditor();
+
     return (
         <output data-testid="total">{session.preview?.monthlyExpenses}</output>
     );
@@ -135,6 +140,7 @@ function Probe() {
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 function button(text: string, scope: ParentNode = document) {
@@ -142,6 +148,7 @@ function button(text: string, scope: ParentNode = document) {
         scope.querySelectorAll<HTMLButtonElement>("button"),
     ).find((node) => node.textContent === text);
     if (!node) throw new Error(`Missing button ${text}`);
+
     return node;
 }
 async function openRowAction(name: string, label: string, keyboard = false) {
@@ -165,6 +172,7 @@ async function openRowAction(name: string, label: string, keyboard = false) {
             );
         } else item.click();
     });
+
     return trigger;
 }
 async function input(selector: string, value: string) {
@@ -187,6 +195,7 @@ async function selectField(label: string) {
     const trigger = field && document.getElementById(field.htmlFor);
     if (!trigger) throw new Error(`Missing ${label}`);
     await act(async () => trigger.click());
+
     return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 }
 async function editAmount(value: string, name = "Internet") {
@@ -243,6 +252,40 @@ afterEach(async () => {
 });
 
 describe("budget row action menus", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "creates a budget item in the %s plan currency and previews its amount",
+        async (currency) => {
+            const originalCurrency = plan.currency;
+            plan.currency = currency;
+            try {
+                await act(async () => session.beginEdit());
+                await act(async () => button("Add new item").click());
+                await input('input[name="name"]', `${currency} new expense`);
+                await input('input[name="amount"]', "75");
+                await act(async () =>
+                    element<HTMLFormElement>(
+                        '[role="dialog"] form',
+                    ).dispatchEvent(
+                        new Event("submit", {
+                            bubbles: true,
+                            cancelable: true,
+                        }),
+                    ),
+                );
+                const added = session.draft?.items.find(
+                    (item) => item.budget?.name === `${currency} new expense`,
+                );
+                expect(added?.budget).toMatchObject({ currency, amount: 75 });
+                expect(session.preview).toMatchObject({
+                    currency,
+                    monthlyExpenses: currency === "AUD" ? 175 : 75,
+                });
+            } finally {
+                await act(async () => session.cancelEdit());
+                plan.currency = originalCurrency;
+            }
+        },
+    );
     it("sorts categories and keeps repeated category choices until Apply", async () => {
         await openRowAction("Internet", "Modify");
         const dialog = element('[role="dialog"]');

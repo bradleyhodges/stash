@@ -10,12 +10,14 @@ import {
 import { isSortable } from "@dnd-kit/react/sortable";
 import { MAX_RULE_CONDITIONS } from "@repo/database/transactions/rule-conditions";
 import { useEffect, useId, useRef } from "react";
+
 import {
     conditionGroups,
     moveRuleCondition,
     type RuleConditionRow,
     removeRuleCondition,
 } from "@/lib/transactions/rule-conditions";
+
 import { ConditionRow } from "./condition-row";
 
 const accessibility = Accessibility.configure({
@@ -88,15 +90,16 @@ export function RuleConditionEditor({
         focusId.current = next[Math.min(index, next.length - 1)].id;
         onChange(next);
     };
+
     return (
         <fieldset
             className="flex min-w-0 flex-col gap-2"
             aria-describedby={`${id}-help`}
         >
-            <legend className="mb-2 w-full font-medium text-sm">
+            <legend className="mb-2 w-full text-sm font-medium">
                 <span className="flex items-center justify-between gap-2">
                     <span>Merchant or description contains</span>
-                    <span className="font-normal text-kumo-subtle text-xs">
+                    <span className="text-xs font-normal text-kumo-subtle">
                         {rows.length} / {MAX_RULE_CONDITIONS}
                     </span>
                 </span>
@@ -142,7 +145,7 @@ export function RuleConditionEditor({
                     ))}
                 </ol>
             </DragDropProvider>
-            <p id={`${id}-help`} className="text-kumo-subtle text-xs leading-5">
+            <p id={`${id}-help`} className="text-xs leading-5 text-kumo-subtle">
                 Match every phrase in a group, or any alternative group.
                 Capitalisation doesn’t matter.
                 {rows.length > 1 &&
@@ -162,6 +165,7 @@ export function RuleConditionEditor({
                                         JSON.stringify(phrase || "…"),
                                     )
                                     .join(" AND ");
+
                                 return group.length > 1
                                     ? `(${phrases})`
                                     : phrases;

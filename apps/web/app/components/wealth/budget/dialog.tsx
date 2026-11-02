@@ -1,12 +1,13 @@
 "use client";
 import { recordHref } from "@repo/database/records/links";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
+
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Budget, Frequency } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -36,6 +37,7 @@ export function BudgetDialog({
         calendarDraft ?? entry?.showInBillsCalendar ?? true;
     const notifyUpcomingPayments =
         remindersDraft ?? entry?.notifyUpcomingPayments ?? false;
+
     return (
         <EntryDialog
             url={recordHref("budget", budget?.id ?? "new")}
@@ -78,6 +80,7 @@ export function BudgetDialog({
                     showInBillsCalendar,
                     notifyUpcomingPayments,
                 };
+
                 return save(
                     budget
                         ? {

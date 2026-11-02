@@ -3,7 +3,7 @@
 `stash.instance_config` is the singleton source for application, integration,
 notification and outbound network settings. Administrators edit it in **Settings >
 Application**. Sections can move between tabs without changing the persistence
-contract. The API and web app read the same configuration; other processes see a
+contract. Core and the supervised Next web process read the same configuration; other processes see a
 saved change within five seconds. Database failures are surfaced rather than
 silently replacing settings with defaults.
 
@@ -17,15 +17,17 @@ the saved value. Empty strings explicitly clear string settings; booleans accept
 only `true` or `false`, and numeric settings accept whole numbers in their stated
 range. Invalid values stop configuration-dependent work with a safe error.
 
-In Compose, put optional overrides in `docker/integrations.env`. Both apps load
-that file. No build is required to change these settings. Do not put credentials
-in `NEXT_PUBLIC_` variables.
+In Compose, add optional overrides to the `stash.environment` section of
+`docker-compose.yaml`, then recreate the app container. The default compose file
+does not load a separate integrations file. No image build is required to change
+these settings. Do not put credentials in `NEXT_PUBLIC_` variables.
 
 | Area | Database columns (add `STASH_` and uppercase for environment names) |
 | --- | --- |
 | General | `instance_name`, `instance_url`, `currency`, `timezone`, `date_format`, `time_format`, `is_setup_complete`, `is_version_check_enabled` |
-| Integrations | `stash_api_key`, `redbark_api_key`, `coinmarketcap_api_key`, `brandfetch_api_key`, `brandfetch_client_id`, `goldapi_api_key`, `openai_api_key`, `stash_pro_product_key` |
+| Integrations | `stash_api_key`, `redbark_api_key`, `coinmarketcap_api_key`, `brandfetch_api_key`, `brandfetch_client_id`, `goldapi_api_key`, `openai_api_key` |
 | Integration switches | `is_stash_api_enabled`, `is_redbark_api_enabled`, `is_coinmarketcap_api_enabled`, `is_brandfetch_api_enabled`, `is_goldapi_api_enabled`, `is_openai_api_enabled`, `is_stripe_api_enabled` |
+| Logo contributions | `is_logo_contribution_enabled` (default true; opt-out in application settings) |
 | Network | `is_network_use_dns_cache`, `network_dns_cache_min_ttl`, `network_dns_cache_max_ttl`, `is_network_use_custom_dns_resolver`, `network_custom_dns_resolver_ipv4_primary`, `network_custom_dns_resolver_ipv4_secondary`, `network_custom_dns_resolver_ipv6_primary`, `network_custom_dns_resolver_ipv6_secondary`, `is_network_force_ipv4_resolution`, `is_network_api_request_timeout_secs` |
 | Digest | `is_digest_enabled`, `digest_day`, `digest_hour` |
 | Discord | `is_notify_discord_provider_enabled`, `notify_discord_bot_username`, `notify_discord_bot_avatar_url`, `notify_discord_mention_role_id`, `notify_discord_use_thread_id`, `is_notify_discord_use_mentions` |
@@ -33,10 +35,14 @@ in `NEXT_PUBLIC_` variables.
 | SMS | `is_notify_sms_provider_enabled`, `notify_sms_twilio_account_sid`, `notify_sms_twilio_sender_number`, `notify_sms_twilio_auth_token` |
 | Web push | `is_notify_webpush_provider_enabled`, `notify_webpush_vapid_contact_email`, `notify_webpush_vapid_public_key`, `notify_webpush_vapid_private_key`, `notify_webpush_vapid_subject` |
 
-The exact rule also applies to names already beginning with `stash`:
-`STASH_STASH_API_KEY` and `STASH_STASH_PRO_PRODUCT_KEY`. `singleton`, `version`
-and `updated_at` are internal metadata, not settings. The schema and validators
-live in `packages/database/instance-config/schema.ts`.
+The exact rule also applies to names already beginning with `stash`, such as
+`STASH_STASH_API_KEY`. The retained legacy `stash_pro_product_key` column still
+accepts `STASH_STASH_PRO_PRODUCT_KEY` for compatibility, but neither activates
+the current Pro service. Activate through the **Stash Pro** settings panel or
+first-run setup; core stores the resulting instance identity under the persistent
+application directory. `singleton`, `version` and `updated_at` are internal
+metadata, not settings. The schema and validators live in
+`packages/database/instance-config/schema.ts`.
 
 The Stash API key and CoinMarketCap key can be stored for their corresponding
 integrations; saving them does not add a data importer or enable unsupported
@@ -60,8 +66,8 @@ enabled value. Redbark is required: `is_redbark_api_enabled` is always `true`, a
 attempts to disable it are rejected by the settings API and database.
 
 Disabling an integration keeps its credentials and previously stored data. The
-API and web handlers treat it as unavailable, just as when its credentials are
-missing. GoldAPI and Stripe scheduled jobs skip without claiming work; merchant
+core and web handlers treat it as unavailable, just as when its credentials are
+missing. GoldAPI and Stripe internal jobs skip without claiming work; merchant
 enrichment omits disabled OpenAI and Brandfetch providers. Disabled Brandfetch
 also stops supplying its client ID to newly rendered logo components. Existing
 in-flight requests may finish before the new setting takes effect.
@@ -79,12 +85,15 @@ switch when adopting the new environment names.
 
 ## Credentials
 
-The four deployment secrets are `STASH_ENCRYPTION_KEY`, `AUTH_SECRET`,
-`CRON_SECRET` and `SECRET_HEALTHCHECK_AUTH_KEY`. Generate independent values.
+The supplied Compose deployment requires four independent secrets:
+`STASH_ENCRYPTION_KEY`, `AUTH_SECRET`, `PG_PASSWORD` and `DB_PASSWORD`.
 `STASH_ENCRYPTION_KEY` is 32 random bytes encoded as 64 hexadecimal characters.
-Both apps and the migration service must use the same stable encryption key.
-The other three secrets protect authentication, scheduled requests and readiness
-checks; they are never stored in the configuration table.
+The application container shares it between core and Next. `AUTH_SECRET` protects
+signed sessions; the two database passwords belong to the owner and restricted
+runtime logins. Core receives the owner URL for migrations, full backups and
+recovery; Next does not. Preserve all four across ordinary upgrades. Internal
+jobs and health endpoints do not use cron or healthcheck secrets. See
+[self-hosting](self-hosting.md) for generation, URLs and existing-volume adoption.
 
 Configuration secrets, Stripe credentials, personal Discord webhooks and push
 subscription credentials use `packages/crypto` AES-256-GCM envelopes. The
@@ -93,22 +102,26 @@ contain only presence flags, never plaintext or ciphertext. Blank replacement
 fields keep the current value; removal is an explicit control. Environment
 overrides are never copied into the database during a settings save.
 
-Keep the encryption key with your recovery material, separately from database
-backups. Replacing it without re-encrypting stored values makes them unreadable.
-Backups and old deployment files can still contain historical credentials and
-must be protected too.
+Keep deployment secrets and downloaded backup recovery keys safely. Full Stash
+archives contain the original application encryption key inside their payload;
+archive encryption is enabled by default and uses its separate downloaded key.
+Disabling archive encryption exposes the contained credentials. Existing database
+dumps and deployment files may also contain historical secrets.
 
 ## Upgrade
 
-Stop old application processes before applying migration `0003-instance-config`.
-The migration merges legacy settings into the new table, preserves values already
+Core applies the installed baseline and pending migrations automatically before
+opening dynamic traffic. Stop old application processes before upgrading; do not
+run them against the upgraded database. Migration `0003-instance-config`
+merges legacy settings into the new table, preserves values already
 present there, encrypts plaintext secrets and migrates older encrypted Stripe and
 notification credentials. Supply the old base64 `STASH_INTEGRATION_ENCRYPTION_KEY`
-to the migration service once if the database contains legacy ciphertext. An
+to core if the database contains legacy ciphertext. An
 unreadable or unrecognized credential fails and rolls back the migration; no
 secret is discarded. After successful migration, the legacy key is not used for
 normal writes, and both old tables and the obsolete settings SQL function are
-removed. Do not run the old app against the upgraded database.
+removed. Failed migrations roll back and keep core unready; do not edit applied
+migration files or their checksums to bypass a failure.
 
 Old integration environment variable names no longer supply these settings.
 Rename overrides using the column rule above, or enter the values in Settings.
@@ -116,8 +129,8 @@ Back up first and retain both keys until you have verified your upgraded backup.
 
 ## Network behavior
 
-The settings control Redbark, Stripe, merchant enrichment, metals, RBA reference
-reads, version checks and notification transports in the Node applications.
+The settings control configured Redbark, Stripe, merchant enrichment, metals,
+Pro, RBA reference reads, version checks and notification transports in Node.
 Browser logo requests and database connections use their own network stacks.
 Custom DNS uses only the configured resolver addresses and fails visibly if they
 cannot resolve a host. Turn custom DNS off to use OS hosts files and split DNS.
@@ -129,6 +142,21 @@ TTL-zero answers; maximum `-1` means no additional cap. IPv4-only mode uses A
 records and IPv4 resolver addresses. The request timeout covers the response
 body as well as connection setup. See `packages/network/README.md` for limits,
 cancellation, connection reuse and SDK details.
+
+## Jobs, backups and Pro state
+
+Job schedules, timezones, enablement and run history live in separate durable
+job tables, not `instance_config`. Administrators manage them in **Jobs**;
+commands persist intent and core executes it internally. Disabling a schedule
+does not cancel an existing run. See the [job contract](../apps/server/src/jobs/README.md).
+
+Backup encryption/remote preferences and recovery keys live under `/data/backups`
+by default; Pro identity and confirmed entitlements live under `/data/application`.
+Keep the complete `/data` volume. `STASH_BACKUP_ENCRYPTION` and
+`STASH_BACKUP_REMOTE` are optional literal `true`/`false` overrides. Encrypted
+backup creation requires a generated recovery key; download and store it before
+running or scheduling backups. Remote upload requires confirmed Pro entitlement.
+An entitlement-check outage retains previously confirmed local features.
 
 ## Administration
 

@@ -1,15 +1,126 @@
 import assert from "node:assert/strict";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import {
+    createCipheriv,
+    createHash,
+    randomBytes,
+    randomUUID,
+} from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+
 import pg from "pg";
+
 import { migrateInstanceConfig } from "../scripts/instance-config-migration.mjs";
-import { migrateDatabase } from "../scripts/migrations.mjs";
+import { migrateDatabase, migrationManifest } from "../scripts/migrations.mjs";
 
 // Test-only keys, never read from or written into the configured user database.
 process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
     randomBytes(32).toString("base64");
+
+test("verified pre-formatting checksums normalize without replaying migrations; unknown hashes fail closed", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database);
+        await database.query(
+            "UPDATE stash.instance_config SET country='AU', region='WA'",
+        );
+        const canonical = (await migrationManifest()).find(
+            (entry) => entry.name === "0003-instance-config.sql",
+        ).sha256;
+        for (const checksum of [
+            "fd46815044100045941afdf210cfa6d564e81d1f1be15f74afe9a38ec0031f89",
+            "ce49192708b29b19ff767249ac24ac6068569dc9df37db7499bf92990a47acc9",
+        ]) {
+            await database.query(
+                "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0003-instance-config.sql'",
+                [checksum],
+            );
+            await migrateDatabase(database);
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                    )
+                ).rows[0].sha256,
+                canonical,
+            );
+            assert.deepEqual(
+                (
+                    await database.query(
+                        "SELECT country,region FROM stash.instance_config",
+                    )
+                ).rows[0],
+                { country: "AU", region: "WA" },
+            );
+        }
+        await database.query(
+            "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0003-instance-config.sql'",
+            ["0".repeat(64)],
+        );
+        await assert.rejects(
+            migrateDatabase(database),
+            /Migration checksum changed: 0003-instance-config.sql/,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                )
+            ).rows[0].sha256,
+            "0".repeat(64),
+        );
+    });
+});
+
+test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
+    const manifest = await migrationManifest();
+    assert.equal(manifest.length, 16);
+    assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
+    assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
+    await isolatedDatabase(async (database) => {
+        await assert.rejects(
+            migrateDatabase(database, { through: "unknown.sql" }),
+            /Unknown migration/,
+        );
+        assert.equal(
+            (await database.query("SELECT to_regnamespace('stash') AS schema"))
+                .rows[0].schema,
+            null,
+        );
+        await migrateDatabase(database, { through: manifest[9].name });
+        const applied = (
+            await database.query(
+                "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+            )
+        ).rows;
+        assert.deepEqual(applied, manifest.slice(0, 10));
+        const column = await database.query(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema='stash' AND table_name='instance_config' AND column_name='is_logo_contribution_enabled'",
+        );
+        assert.equal(column.rowCount, 0);
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$3)',
+            ["prefix-owner", "prefix@example.invalid", "prefix-owner"],
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                )
+            ).rows,
+            manifest,
+        );
+        assert.equal(
+            (await database.query('SELECT id FROM stash."user"')).rows[0].id,
+            "prefix-owner",
+        );
+        await assert.rejects(
+            migrateDatabase(database, { through: manifest[9].name }),
+            /beyond the requested migration/,
+        );
+    });
+});
 
 test("fresh bootstrap, imported function repair, idempotency, and runtime grants", async () => {
     assert.ok(
@@ -43,6 +154,14 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0006-holiday-location.sql",
                 "0007-recurrence-exceptions.sql",
                 "0008-whats-new.sql",
+                "0009-internal-jobs.sql",
+                "0010-pro-product-key-secret.sql",
+                "0011-logo-contributions.sql",
+                "0012-pro-market-data.sql",
+                "0013-pro-issue-notifications.sql",
+                "0014-recovery-commit.sql",
+                "0015-auth-restore-epoch.sql",
+                "0016-plan-currencies.sql",
             ],
         );
         assert.deepEqual(
@@ -52,6 +171,26 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 )
             ).rows[0],
             { country: "", region: "" },
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT is_logo_contribution_enabled FROM stash.instance_config",
+                )
+            ).rows[0].is_logo_contribution_enabled,
+            true,
+        );
+        await database.query(
+            "UPDATE stash.instance_config SET is_logo_contribution_enabled=false",
+        );
+        await migrateDatabase(database);
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT is_logo_contribution_enabled FROM stash.instance_config",
+                )
+            ).rows[0].is_logo_contribution_enabled,
+            false,
         );
         await assert.rejects(
             database.query("UPDATE stash.instance_config SET region='WA'"),
@@ -220,6 +359,142 @@ async function isolatedDatabase(run) {
     }
 }
 
+test("plan currencies preserve legacy AUD amounts and isolate saved assumptions and savings choices", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, {
+            through: "0015-auth-restore-epoch.sql",
+        });
+        const user = "currency-owner";
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$1)',
+            [user, "currencies@example.invalid"],
+        );
+        await database.query("UPDATE stash.instance_config SET currency='USD'");
+        await database.query(
+            `INSERT INTO stash.wealth_planning
+            ("user",annual_income,annual_expenses,current_age,retirement_age,expected_return,inflation,withdrawal_rate,include_super)
+            VALUES ($1,100,25,30,60,7,2.5,4,false)`,
+            [user],
+        );
+        await database.query(
+            `INSERT INTO stash.budget_allocation ("user",name,preset,mode,amount)
+            VALUES ($1,'Cash savings','cash_savings','fixed',35),($1,'Remaining','custom','remainder',0)`,
+            [user],
+        );
+
+        // Reconstructing and upgrading an older backup must retain its AUD meaning.
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT currency,annual_income FROM stash.wealth_planning WHERE "user"=$1',
+                    [user],
+                )
+            ).rows,
+            [{ currency: "AUD", annual_income: "100.00" }],
+        );
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT DISTINCT currency FROM stash.budget_allocation WHERE "user"=$1',
+                    [user],
+                )
+            ).rows,
+            [{ currency: "AUD" }],
+        );
+        for (const [currency, income] of [
+            ["NZD", 200],
+            ["USD", 300],
+        ]) {
+            await database.query(
+                `INSERT INTO stash.wealth_planning
+                ("user",currency,annual_income,annual_expenses,current_age,retirement_age,expected_return,inflation,withdrawal_rate,include_super)
+                VALUES ($1,$2,$3,25,30,60,7,2.5,4,false)`,
+                [user, currency, income],
+            );
+            await database.query(
+                `INSERT INTO stash.budget_allocation ("user",currency,name,preset,mode,amount)
+                VALUES ($1,$2,'Cash savings','cash_savings','fixed',50),($1,$2,'Remaining','custom','remainder',0)`,
+                [user, currency],
+            );
+        }
+        await assert.rejects(
+            database.query(
+                `INSERT INTO stash.budget_allocation ("user",currency,name,preset,mode,amount)
+            VALUES ($1,'NZD','Duplicate preset','cash_savings','fixed',1)`,
+                [user],
+            ),
+            { code: "23505" },
+        );
+        await assert.rejects(
+            database.query(
+                `INSERT INTO stash.budget_allocation ("user",currency,name,preset,mode,amount)
+            VALUES ($1,'USD','Duplicate remainder','custom','remainder',0)`,
+                [user],
+            ),
+            { code: "23505" },
+        );
+        await assert.rejects(
+            database.query(
+                `UPDATE stash.wealth_planning SET currency='usd' WHERE "user"=$1 AND currency='USD'`,
+                [user],
+            ),
+            { code: "23514" },
+        );
+        await assert.rejects(
+            database.query(
+                `UPDATE stash.wealth_planning SET currency='AUD' WHERE "user"=$1 AND currency='USD'`,
+                [user],
+            ),
+            { code: "23505" },
+        );
+
+        // Existing SQL clients continue to update/read only their original AUD plan.
+        await database.query("SELECT stash.wealth_command($1,$2::jsonb)", [
+            user,
+            JSON.stringify({
+                requestId: randomUUID(),
+                action: "planning.save",
+                settings: {
+                    annualIncome: 125,
+                    annualExpenses: 25,
+                    currentAge: 30,
+                    retirementAge: 60,
+                    expectedReturn: 7,
+                    inflation: 2.5,
+                    withdrawalRate: 4,
+                    includeSuper: false,
+                },
+            }),
+        ]);
+        const state = (
+            await database.query("SELECT stash.wealth_state($1) AS data", [
+                user,
+            ])
+        ).rows[0].data;
+        assert.equal(state.reportingCurrency, "AUD");
+        assert.equal(state.planning.annualIncome, 125);
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT currency,annual_income FROM stash.wealth_planning WHERE "user"=$1 ORDER BY currency',
+                    [user],
+                )
+            ).rows,
+            [
+                { currency: "AUD", annual_income: "125.00" },
+                { currency: "NZD", annual_income: "200.00" },
+                { currency: "USD", annual_income: "300.00" },
+            ],
+        );
+        const protection = await database.query(`SELECT c.relrowsecurity AS rls,
+            has_table_privilege('stash_app',c.oid,'SELECT,INSERT,UPDATE,DELETE') AS accessible
+            FROM pg_class c WHERE c.oid IN ('stash.wealth_planning'::regclass,'stash.budget_allocation'::regclass)`);
+        assert.ok(protection.rows.every((row) => row.rls && row.accessible));
+    });
+});
+
 test("release-note migration and account-scoped dismissals survive reads and concurrent initialization", async () => {
     await isolatedDatabase(async (database) => {
         await migrateDatabase(database);
@@ -361,6 +636,7 @@ async function instanceConfigDatabase(database) {
         [name, checksum],
     );
     await database.query("COMMIT");
+
     return checksum;
 }
 
@@ -567,6 +843,7 @@ function legacyEnvelope(value, purpose, prefix = "v1:") {
         cipher.update(value, "utf8"),
         cipher.final(),
     ]);
+
     return (
         prefix +
         Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString(
@@ -581,6 +858,210 @@ async function assertSecret(envelope, purpose, value) {
     assert.notEqual(envelope, value);
     assert.deepEqual(JSON.parse(decrypt(envelope)), { purpose, value });
 }
+
+const productKeyMigration = "0010-pro-product-key-secret.sql";
+const productKeyPurpose = "instance-config:stash_pro_product_key";
+
+async function beforeProductKeyNormalization(database, value) {
+    await migrateDatabase(database);
+    await database.query("DELETE FROM stash.schema_migration WHERE name=$1", [
+        productKeyMigration,
+    ]);
+    await database.query(
+        "UPDATE stash.instance_config SET stash_pro_product_key=$1,version=17",
+        [value],
+    );
+
+    return (
+        await database.query(
+            "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+        )
+    ).rows[0].sha256;
+}
+
+test("product key forward migration seals plaintext without changing historical checksums or effective environment precedence", async () => {
+    await isolatedDatabase(async (database) => {
+        const plaintext = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+        const historicalChecksum = await beforeProductKeyNormalization(
+            database,
+            plaintext,
+        );
+        const previousOverride = process.env.STASH_STASH_PRO_PRODUCT_KEY;
+        process.env.STASH_STASH_PRO_PRODUCT_KEY = "";
+        try {
+            await migrateDatabase(database);
+        } finally {
+            if (previousOverride === undefined)
+                delete process.env.STASH_STASH_PRO_PRODUCT_KEY;
+            else process.env.STASH_STASH_PRO_PRODUCT_KEY = previousOverride;
+        }
+        const row = (
+            await database.query(
+                "SELECT stash_pro_product_key,version FROM stash.instance_config",
+            )
+        ).rows[0];
+        await assertSecret(
+            row.stash_pro_product_key,
+            productKeyPurpose,
+            plaintext,
+        );
+        assert.equal(row.version, 17);
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT stash_pro_product_key,version FROM stash.instance_config",
+                )
+            ).rows[0],
+            row,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                )
+            ).rows[0].sha256,
+            historicalChecksum,
+        );
+        const canonical = async (path) =>
+            (await readFile(new URL(path, import.meta.url), "utf8")).replace(
+                /\r\n/g,
+                "\n",
+            );
+        const source = await canonical(
+            `../drizzle/bootstrap/${productKeyMigration}`,
+        );
+        const helper = await canonical(
+            "../scripts/pro-product-key-migration.mjs",
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name=$1",
+                    [productKeyMigration],
+                )
+            ).rows[0].sha256,
+            createHash("sha256").update(`${source}\n${helper}`).digest("hex"),
+        );
+    });
+});
+
+test("product key normalization preserves authenticated envelopes and empty storage without requiring a key for empty values", async () => {
+    await isolatedDatabase(async (database) => {
+        const { encrypt } = await import("@repo/crypto");
+        const sealed = encrypt(
+            JSON.stringify({
+                purpose: productKeyPurpose,
+                value: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+            }),
+        );
+        for (const value of [sealed, "", null]) {
+            await beforeProductKeyNormalization(database, value);
+            const encryptionKey = process.env.STASH_ENCRYPTION_KEY;
+            try {
+                if (!value) delete process.env.STASH_ENCRYPTION_KEY;
+                await migrateDatabase(database);
+            } finally {
+                process.env.STASH_ENCRYPTION_KEY = encryptionKey;
+            }
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT stash_pro_product_key FROM stash.instance_config",
+                    )
+                ).rows[0].stash_pro_product_key,
+                value,
+            );
+        }
+    });
+});
+
+test("product key normalization fails closed and rolls back for corrupt or foreign envelopes and missing encryption keys", async () => {
+    await isolatedDatabase(async (database) => {
+        const { encrypt } = await import("@repo/crypto");
+        const tampered = encrypt(
+            JSON.stringify({
+                purpose: productKeyPurpose,
+                value: "private-key",
+            }),
+        ).split(".");
+        tampered[2] = Buffer.alloc(16).toString("base64url");
+        for (const value of [
+            "v1.invalid-envelope-do-not-log",
+            "v2.unsupported-envelope",
+            tampered.join("."),
+            encrypt(
+                JSON.stringify({
+                    purpose: "instance-config:redbark_api_key",
+                    value: "private-value",
+                }),
+            ),
+            encrypt(JSON.stringify({ purpose: productKeyPurpose, value: 42 })),
+            encrypt("null"),
+        ]) {
+            await beforeProductKeyNormalization(database, value);
+            await assert.rejects(migrateDatabase(database), (error) => {
+                assert.equal(
+                    error.message,
+                    "Saved Pro product key failed authentication",
+                );
+                assert.ok(!error.message.includes(value));
+
+                return true;
+            });
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT stash_pro_product_key FROM stash.instance_config",
+                    )
+                ).rows[0].stash_pro_product_key,
+                value,
+            );
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT count(*)::int count FROM stash.schema_migration WHERE name=$1",
+                        [productKeyMigration],
+                    )
+                ).rows[0].count,
+                0,
+            );
+            // Repair the fixture before asking the runner to create the next pre-upgrade snapshot.
+            await database.query(
+                "UPDATE stash.instance_config SET stash_pro_product_key=null",
+            );
+        }
+        await beforeProductKeyNormalization(database, "private-plaintext");
+        const encryptionKey = process.env.STASH_ENCRYPTION_KEY;
+        try {
+            delete process.env.STASH_ENCRYPTION_KEY;
+            await assert.rejects(
+                migrateDatabase(database),
+                /Pro product key migration requires STASH_ENCRYPTION_KEY/,
+            );
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT stash_pro_product_key FROM stash.instance_config",
+                    )
+                ).rows[0].stash_pro_product_key,
+                "private-plaintext",
+            );
+        } finally {
+            process.env.STASH_ENCRYPTION_KEY = encryptionKey;
+        }
+        await migrateDatabase(database);
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT stash_pro_product_key FROM stash.instance_config",
+                )
+            ).rows[0].stash_pro_product_key,
+            productKeyPurpose,
+            "private-plaintext",
+        );
+    });
+});
 
 test("legacy configuration, currency, notifications, and Stripe credentials are preserved with authenticated encryption", async () => {
     await isolatedDatabase(async (database) => {

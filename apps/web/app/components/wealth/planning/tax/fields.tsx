@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { TaxPlanningInput } from "@/lib/finance/tax-planning";
+
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
 import type { TaxScenarioState } from "./use-scenario";
@@ -62,8 +64,8 @@ export function TaxDetails({
     children: ReactNode;
 }) {
     return (
-        <details className="group border-kumo-line border-t pt-3">
-            <summary className="min-h-10 cursor-pointer py-2 font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary">
+        <details className="group border-t border-kumo-line pt-3">
+            <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary">
                 {title}
             </summary>
             <div className="space-y-5 pt-4 pb-2">{children}</div>

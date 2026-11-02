@@ -4,18 +4,14 @@ import { Field, FieldError } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
 import { useId } from "react";
-import { useController } from "react-hook-form";
+import { type FieldPathByValue, useController } from "react-hook-form";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
+
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
-type InputFieldName = {
-    [Key in keyof FormSchema]-?: NonNullable<FormSchema[Key]> extends
-        | string
-        | number
-        ? Key
-        : never;
-}[keyof FormSchema];
+type InputFieldName = FieldPathByValue<FormSchema, string | number>;
 
 export const InputField = ({
     label,

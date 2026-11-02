@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+
 import {
     type BreadcrumbItem,
     type BreadcrumbMode,
     useBreadcrumbs,
 } from "./provider";
 
-type BreadcrumbControllerProps = {
+interface BreadcrumbControllerProps {
     items: BreadcrumbItem[];
     mode?: BreadcrumbMode;
     currentLoading?: boolean;
-};
+}
 
 export const BreadcrumbController = ({
     items,

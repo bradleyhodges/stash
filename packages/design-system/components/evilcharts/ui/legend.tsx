@@ -11,6 +11,7 @@ import type {
     DefaultLegendContentProps,
     LegendProps as RechartsLegendProps,
 } from "recharts";
+
 import { useRecharts } from "./recharts-loader";
 
 type ChartLegendVariant =
@@ -50,7 +51,7 @@ function ChartLegendContent({
     return (
         <div
             className={cn(
-                "flex select-none items-center gap-4",
+                "flex items-center gap-4 select-none",
                 align === "left" && "justify-start",
                 align === "center" && "justify-center",
                 align === "right" && "justify-end",
@@ -215,6 +216,7 @@ function getLegendFillStyle(
 
     const stops = Array.from({ length: colorsCount }, (_, i) => {
         const offset = (i / (colorsCount - 1)) * 100;
+
         return `var(--color-${dataKey}-${i}) ${offset}%`;
     }).join(", ");
 
@@ -248,6 +250,7 @@ function getLegendOutlineStyle(
 
     const stops = Array.from({ length: colorsCount }, (_, i) => {
         const offset = (i / (colorsCount - 1)) * 100;
+
         return `var(--color-${dataKey}-${i}) ${offset}%`;
     }).join(", ");
 

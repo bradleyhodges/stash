@@ -270,6 +270,7 @@ function command(value: WealthCommand, convert: ConvertId): WealthCommand {
                 }),
             };
         case "investment.price":
+        case "investment.pricing":
             return { ...value, id: convert("holding", value.id) };
         case "investment.dividend":
             return { ...value, holdingId: convert("holding", value.holdingId) };
@@ -327,6 +328,7 @@ export function publicWealthResult(
             kind = "trade";
             break;
         case "investment.price":
+        case "investment.pricing":
             kind = "holding";
             break;
         case "investment.dividend":
@@ -348,5 +350,6 @@ export function publicWealthResult(
             kind = "snapshot";
             break;
     }
+
     return { ...result, id: toPublicId(kind, result.id) };
 }

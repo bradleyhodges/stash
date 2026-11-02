@@ -12,7 +12,9 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive, IconDots, IconPencil } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import type { IncomeState, RentalIncome } from "@/lib/income/types";
+
 import { ArchiveIncome } from "../shared/archive";
 import { RentalForm } from "./rental-form";
 
@@ -26,6 +28,7 @@ export function RentalActions({
     const trigger = useRef<HTMLButtonElement>(null);
     const [edit] = useState(() => createDialogHandle());
     const [archive] = useState(() => createDialogHandle());
+
     return (
         <>
             <DropdownMenu>

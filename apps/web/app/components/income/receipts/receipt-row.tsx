@@ -3,11 +3,12 @@
 import { TableCell, TableRow } from "@repo/design-system/components/table";
 import { IconChevronDown } from "@tabler/icons-react";
 import { useId, useState } from "react";
+
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { AccountLabel } from "../../wealth/shared/account-label";
 import { Status } from "../../wealth/shared/status";
-
 import { ReceiptDetails } from "./receipt-details";
 
 const labels = {
@@ -29,6 +30,7 @@ export function ReceiptRow({
 }) {
     const [expanded, setExpanded] = useState(false);
     const id = useId();
+
     return (
         <>
             <TableRow>
@@ -48,7 +50,7 @@ export function ReceiptRow({
                             <span className="block max-w-64 truncate font-medium">
                                 {row.description || "Receipt"}
                             </span>
-                            <span className="mt-1 block text-kumo-subtle text-sm">
+                            <span className="mt-1 block text-sm text-kumo-subtle">
                                 {dateLabel(row.date.slice(0, 10))} ·{" "}
                                 {row.source.provider === "bank" ? (
                                     <AccountLabel
@@ -81,7 +83,7 @@ export function ReceiptRow({
                     id={id}
                     className="bg-kumo-tint/20 hover:bg-kumo-tint/20"
                 >
-                    <TableCell colSpan={4} className="whitespace-normal p-5">
+                    <TableCell colSpan={4} className="p-5 whitespace-normal">
                         <ReceiptDetails row={row} state={state} />
                     </TableCell>
                 </TableRow>

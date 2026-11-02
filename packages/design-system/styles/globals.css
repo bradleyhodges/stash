@@ -248,7 +248,7 @@
         @apply hidden!;
     }
     .maplibregl-ctrl-attrib {
-        @apply bg-background! text-muted-foreground! border-border! rounded-md! border! shadow-sm!;
+        @apply rounded-md! border! border-border! bg-background! text-muted-foreground! shadow-sm!;
     }
     .maplibregl-ctrl-attrib a {
         @apply text-muted-foreground!;

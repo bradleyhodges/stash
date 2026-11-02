@@ -1,5 +1,6 @@
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
 import type * as React from "react";
+
 import { cn } from "../../utils/cn";
 
 const DropdownMenuLabel = ({
@@ -13,7 +14,7 @@ const DropdownMenuLabel = ({
     <DropdownMenuPrimitive.GroupLabel
         ref={ref}
         className={cn(
-            "px-2 py-1.5 font-semibold text-base",
+            "px-2 py-1.5 text-base font-semibold",
             inset && "pl-8",
             className,
         )}

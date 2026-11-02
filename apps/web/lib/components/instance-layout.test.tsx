@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+
 import { AuthenticatedLayout } from "../../app/components/layout";
 
 const config = vi.hoisted(() => vi.fn());
@@ -38,7 +39,12 @@ it.each([true, false])(
             brandfetch_client_id: "saved-public-client",
             brandfetch_api_key: "private-key-fixture",
             instance_name: "Fixture",
-            stash_pro_product_key: "",
+            currency: "NZD",
+            get stash_pro_product_key(): string {
+                throw new Error(
+                    "Branding must not read the legacy product key",
+                );
+            },
             date_format: "MM/DD/YYYY",
             time_format: "HH:mm",
         };
@@ -47,6 +53,7 @@ it.each([true, false])(
         expect(layout.props.value).toEqual({
             brandfetchClientId: enabled ? "saved-public-client" : "",
             instanceName: "Fixture",
+            currency: "NZD",
             dateFormat: "MM/DD/YYYY",
             timeFormat: "HH:mm",
         });

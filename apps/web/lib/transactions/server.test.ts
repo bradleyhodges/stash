@@ -1,4 +1,3 @@
-import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { closeDatabase, transactionClient } from "@repo/database/transaction";
 import { selectedAccounts } from "@repo/database/transactions/filters";
 import {
@@ -76,12 +75,12 @@ const {
 } = await import("./server");
 
 type Row = Record<string, unknown>;
-type Call = {
+interface Call {
     table: string;
     sql: string;
     params: unknown[];
     parameterBytes: number;
-};
+}
 
 describe.skipIf(!integration)("native transaction read integration", () => {
     async function cacheFixture(
@@ -177,6 +176,7 @@ describe.skipIf(!integration)("native transaction read integration", () => {
             const result = pending.finally(() => {
                 if (lookup) activeLookups--;
             });
+
             return Object.assign(result, { cancel: () => pending.cancel() });
         };
         const rpc = vi.fn(
@@ -258,6 +258,7 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                         args.p_page,
                         Math.max(1, Math.ceil(rows.length / args.p_limit)),
                     );
+
                     return {
                         error: null,
                         data: {
@@ -284,7 +285,7 @@ describe.skipIf(!integration)("native transaction read integration", () => {
         );
         mocks.client.mockReturnValue({
             $client: { unsafe },
-        } as unknown as DatabaseClient);
+        });
         mocks.feed.mockImplementation(
             async (_db, user, filters, selection, signal) => {
                 signal?.throwIfAborted();
@@ -309,9 +310,11 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                         ),
                     }),
                 }).abortSignal();
+
                 return result.data;
             },
         );
+
         return {
             calls,
             rpc,

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 import {
     TableCell as BaseTableCell,
@@ -19,7 +20,7 @@ export function TableHeader({
         <BaseTableHeader
             data-slot="table-header"
             className={cn(
-                "[&_tr>th:first-child]:pl-4! [&_tr>th:last-child]:pr-4! [&_tr]:border-b",
+                "[&_tr]:border-b [&_tr>th:first-child]:pl-4! [&_tr>th:last-child]:pr-4!",
                 className,
             )}
             {...props}
@@ -77,7 +78,7 @@ export function TableCell({
             <BaseTableCell
                 data-slot="table-cell"
                 className={cn(
-                    "whitespace-nowrap p-0 align-middle has-[[role=checkbox]]:pr-0 [&>a]:block [&>a]:w-full [&>a]:p-2 first:[&>a]:pl-4 last:[&>a]:pr-4 *:[[role=checkbox]]:translate-y-0.5",
+                    "p-0 align-middle whitespace-nowrap has-[[role=checkbox]]:pr-0 *:[[role=checkbox]]:translate-y-0.5 [&>a]:block [&>a]:w-full [&>a]:p-2 first:[&>a]:pl-4 last:[&>a]:pr-4",
                     className,
                 )}
                 {...props}
@@ -98,7 +99,7 @@ export function TableCell({
         <BaseTableCell
             data-slot="table-cell"
             className={cn(
-                "whitespace-nowrap p-2 align-middle has-[[role=checkbox]]:pr-0 *:[[role=checkbox]]:translate-y-0.5",
+                "p-2 align-middle whitespace-nowrap has-[[role=checkbox]]:pr-0 *:[[role=checkbox]]:translate-y-0.5",
                 className,
             )}
             onClick={onClick}

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+
 import type { useSuggestions } from "@/lib/transactions/client";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { AccountLabel } from "../shared/account-label";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState } from "../shared/load-state";
@@ -33,10 +35,10 @@ export function BillsSuggestions({
                                         className="flex flex-wrap items-center justify-between gap-4 py-4"
                                     >
                                         <div>
-                                            <div className="font-medium text-sm">
+                                            <div className="text-sm font-medium">
                                                 {row.name}
                                             </div>
-                                            <div className="mt-1 text-kumo-subtle text-sm">
+                                            <div className="mt-1 text-sm text-kumo-subtle">
                                                 {row.occurrences} similar{" "}
                                                 {row.direction === "income"
                                                     ? "deposits"
@@ -55,7 +57,7 @@ export function BillsSuggestions({
                                                     row.currency,
                                                 )}{" "}
                                                 / {row.frequency}
-                                                <div className="mt-1 text-kumo-subtle text-sm">
+                                                <div className="mt-1 text-sm text-kumo-subtle">
                                                     Next estimated{" "}
                                                     {dateLabel(row.nextDue)}
                                                 </div>
@@ -77,7 +79,7 @@ export function BillsSuggestions({
                                 description="Suggestions appear after at least three settled payments with a consistent amount and schedule. Your accepted and dismissed suggestions stay out of this list."
                             />
                         )}
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Based on {query.data.sampleSize.toLocaleString()}{" "}
                             cached transactions
                             {query.data.limited ? " (scan limit reached)" : ""}.

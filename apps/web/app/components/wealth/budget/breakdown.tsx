@@ -1,8 +1,11 @@
 "use client";
+
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Cell, Pie, PieChart } from "recharts";
+
 import { money } from "@/lib/wealth/format";
+
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
@@ -16,13 +19,6 @@ const colours = [
     "#1e40af",
     "#94a3b8",
 ];
-const compactFormatter = new Intl.NumberFormat("en-AU", {
-    style: "currency",
-    currency: "AUD",
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
-const compact = (value: number) => compactFormatter.format(value);
 export function BudgetBreakdown({
     plan,
     heading,
@@ -31,6 +27,16 @@ export function BudgetBreakdown({
     heading: ReactNode;
 }) {
     const [group, setGroup] = useState("category");
+    const compactFormatter = useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", {
+                style: "currency",
+                currency: plan.currency,
+                notation: "compact",
+                maximumFractionDigits: 1,
+            }),
+        [plan.currency],
+    );
     const totals = new Map<
         string,
         { id: string; name: string; amount: number }
@@ -41,7 +47,7 @@ export function BudgetBreakdown({
         amount: number,
     ) => {
         const account = plan.accounts.find(
-            (a) => a.id === accountId && a.currency === "AUD",
+            (a) => a.id === accountId && a.currency === plan.currency,
         );
         const id =
             group === "category" ? category : (account?.id ?? "unassigned");
@@ -59,7 +65,7 @@ export function BudgetBreakdown({
         if (
             entry.active &&
             entry.direction === "expense" &&
-            entry.currency === "AUD" &&
+            entry.currency === plan.currency &&
             (entry.monthlyAmount ?? 0) > 0
         )
             add(entry.category, entry.accountId, entry.monthlyAmount ?? 0);
@@ -81,6 +87,7 @@ export function BudgetBreakdown({
               ]
             : all;
     const total = all.reduce((sum, row) => sum + row.amount, 0);
+
     return (
         <Section>
             <SectionHeader>
@@ -128,11 +135,11 @@ export function BudgetBreakdown({
                                 </Pie>
                             </PieChart>
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-kumo-subtle text-xs">
+                                <span className="text-xs text-kumo-subtle">
                                     Allocated / month
                                 </span>
                                 <strong className="mt-1 text-xl tabular-nums">
-                                    {compact(total)}
+                                    {compactFormatter.format(total)}
                                 </strong>
                             </div>
                         </div>
@@ -168,7 +175,7 @@ export function BudgetBreakdown({
                                         )}
                                     </dt>
                                     <dd className="shrink-0 text-right font-medium tabular-nums">
-                                        {money(row.amount)}
+                                        {money(row.amount, plan.currency)}
                                         <span className="ml-2 font-normal text-kumo-subtle">
                                             {Math.round(
                                                 (row.amount / total) * 100,
@@ -181,14 +188,15 @@ export function BudgetBreakdown({
                         </dl>
                     </div>
                 ) : (
-                    <p className="py-8 text-kumo-subtle text-sm">
+                    <p className="py-8 text-sm text-kumo-subtle">
                         Your spending categories and savings destinations will
                         appear here as you build your plan.
                     </p>
                 )}
-                <p className="text-kumo-subtle text-sm">
-                    Planned expenses {money(plan.monthlyExpenses)} · Savings{" "}
-                    {money(plan.monthlySavings)}
+                <p className="text-sm text-kumo-subtle">
+                    Planned expenses{" "}
+                    {money(plan.monthlyExpenses, plan.currency)} · Savings{" "}
+                    {money(plan.monthlySavings, plan.currency)}
                 </p>
             </SectionContent>
         </Section>

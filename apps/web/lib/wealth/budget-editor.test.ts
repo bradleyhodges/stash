@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
+
 import {
     budgetDraftGroups,
     changedBudgetItems,
@@ -74,6 +76,84 @@ plan.categories = ["Groceries", "Insurance", "Pets"].map((name) => ({
 }));
 
 describe("budget edit session", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "keeps %s draft totals and remainder savings separate from other currencies",
+        (currency) => {
+            const mixed = allocateBudget(
+                composeBudgetPlan(
+                    {
+                        budgets: ["AUD", "NZD", "USD"].flatMap((code) => [
+                            {
+                                id: testId(`${code}-income`),
+                                name: `${code} income`,
+                                direction: "income",
+                                amount: 1000,
+                                currency: code,
+                                frequency: "month",
+                                nextDue: "2026-10-01",
+                            },
+                            {
+                                id: testId(`${code}-expense`),
+                                name: `${code} cost`,
+                                direction: "expense",
+                                amount: 100,
+                                currency: code,
+                                frequency: "month",
+                                nextDue: "2026-10-01",
+                            },
+                        ]),
+                        employments: [],
+                        rentals: [],
+                        liabilities: [],
+                    },
+                    "2026-10-12",
+                    currency,
+                ),
+                [],
+                ["AUD", "NZD", "USD"].map((code) => ({
+                    id: testId(`${code}-savings`),
+                    name: `${code} savings`,
+                    currency: code,
+                    preset: "custom",
+                    mode: "remainder",
+                    amount: 0,
+                    accountId: null,
+                    goalId: null,
+                    enabled: true,
+                })),
+                [],
+                [],
+            );
+            const draft = createBudgetDraft(mixed);
+            const expense = draft.items.find(
+                (item) => item.budget?.name === `${currency} cost`,
+            );
+            if (!expense?.budget)
+                throw new Error("Missing selected-currency expense");
+            const changed = setDraftItem(draft, {
+                ...expense,
+                budget: { ...expense.budget, amount: 250 },
+            });
+            const preview = previewBudgetDraft(changed);
+            expect(preview).toMatchObject({
+                currency,
+                monthlyIncome: 1000,
+                monthlyExpenses: 250,
+                monthlySavings: 750,
+                monthlyUnallocated: 0,
+                incomplete: false,
+            });
+            expect(preview.allocations).toHaveLength(1);
+            expect(preview.allocations[0]).toMatchObject({
+                currency,
+                monthlyAmount: 750,
+            });
+            expect(
+                preview.entries.filter((entry) => entry.currency !== currency),
+            ).toHaveLength(4);
+            expect(mixed.monthlyExpenses).toBe(100);
+        },
+    );
     it("keeps calendar and reminder changes in the draft without changing allocations", () => {
         const draft = createBudgetDraft(plan);
         const item = draft.items[0];

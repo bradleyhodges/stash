@@ -11,6 +11,7 @@ const submit = vi.fn();
 
 function Harness({ minLength = 1 }: { minLength?: number }) {
     const [tags, setTags] = useState<string[]>([]);
+
     return (
         <form
             onSubmit={(event) => {
@@ -39,6 +40,7 @@ function Harness({ minLength = 1 }: { minLength?: number }) {
 function input() {
     const element = container.querySelector("input");
     if (!element) throw new Error("Tag input missing");
+
     return element;
 }
 async function type(text: string) {

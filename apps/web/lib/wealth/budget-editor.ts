@@ -11,6 +11,7 @@ import {
 import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import type { Budget } from "@repo/database/wealth/types";
+
 import {
     BUDGET_INCOME_GROUP,
     budgetCategoryNames,
@@ -122,6 +123,7 @@ export function createBudgetDraft(
     // Match displayed groups so a drag without a visible move leaves the draft clean.
     draft.itemOrder = Object.values(budgetDraftGroups(draft)).flat();
     draft.original = fingerprint(draft);
+
     return draft;
 }
 
@@ -136,6 +138,7 @@ export function changedBudgetItems(draft: BudgetDraft): BudgetEditorItem[] {
             JSON.stringify(item),
         ]),
     );
+
     return draft.items.filter(
         (item) => original.get(item.sourceKey) !== JSON.stringify(item),
     );
@@ -177,6 +180,7 @@ export function rebaseBudgetDraft(
         paydaySource: draft.base.editor?.paydaySource ?? "all:fortnight",
     };
     const baseline = createBudgetDraft(base);
+
     return {
         ...draft,
         base,
@@ -220,6 +224,7 @@ export function budgetDraftGroups(
             groups[group].push(key);
         }
     }
+
     return groups;
 }
 
@@ -238,6 +243,7 @@ export function reorderBudgetDraft(
                 categoryFor.set(key, group.slice(9));
         }
     }
+
     return {
         ...draft,
         items: draft.items.map((item) => ({
@@ -255,6 +261,7 @@ export function setDraftItem(
     const exists = draft.items.some(
         (current) => current.sourceKey === item.sourceKey,
     );
+
     return {
         ...draft,
         items: exists
@@ -296,6 +303,7 @@ export function moveDraftItem(
           ? order.indexOf(destination[destination.length - 1]) + 1
           : draft.itemOrder.indexOf(key);
     order.splice(position, 0, key);
+
     return { ...draft, items, itemOrder: order };
 }
 
@@ -311,6 +319,7 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
             liabilities: [],
         },
         draft.base.asOf,
+        draft.base.currency,
     );
     const originals = new Map(
         draft.base.entries.map((entry) => [entry.id, entry]),
@@ -322,6 +331,7 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
         const entry =
             manualEntries.get(item.sourceKey) ?? originals.get(item.sourceKey);
         if (!entry) return [];
+
         return [
             {
                 ...entry,
@@ -331,7 +341,7 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
         ];
     });
     const active = entries.filter(
-        (entry) => entry.active && entry.currency === "AUD",
+        (entry) => entry.active && entry.currency === draft.base.currency,
     );
     const round = (value: number) =>
         Math.round((value + Number.EPSILON) * 100) / 100;
@@ -353,6 +363,7 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
     const incomplete = active.some(
         (entry) => entry.amount === null || entry.issue !== null,
     );
+
     return allocateBudget(
         {
             ...draft.base,

@@ -339,7 +339,7 @@ const formatCalendar = (
     );
 };
 
-export type FormatOptions = {
+export interface FormatOptions {
     target: ZoneTarget;
     /**
      * A Day.js-style token pattern or explicit `Intl` options. Takes precedence
@@ -354,7 +354,7 @@ export type FormatOptions = {
     now?: number;
     /** Whether the value carries a time of day. Only the `calendar` preset cares. */
     hasTime?: boolean;
-};
+}
 
 export const formatTimestamp = (
     epochMs: number,

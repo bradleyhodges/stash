@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import {
     useApplicationSettings,
     useSettingsMutation,
@@ -20,6 +21,7 @@ const fetchMock = vi.fn<typeof fetch>();
 function Settings() {
     const query = useApplicationSettings(1);
     save = useSettingsMutation(true).mutateAsync;
+
     return (
         <output>
             {query.data ? "Private settings" : "Settings unavailable"}
@@ -68,6 +70,7 @@ it.each([401, 403])(
         fetchMock.mockImplementation(async (_url, init) => {
             if (init?.method === "POST")
                 return Response.json({ error: "Access denied" }, { status });
+
             return new Promise<Response>((resolve) => {
                 finishRead = resolve;
             });

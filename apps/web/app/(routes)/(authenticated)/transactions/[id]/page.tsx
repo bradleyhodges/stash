@@ -5,6 +5,7 @@ import {
     publicTransactionCategory,
 } from "@repo/database/records/wire/transactions";
 import { notFound } from "next/navigation";
+
 import { TextLink } from "@/app/components/wealth/shared/text-link";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { TransactionRecordDialog } from "@/app/components/wealth/transactions/record-dialog";
@@ -47,6 +48,7 @@ export default async function Page({
     } catch (error) {
         if (error instanceof DomainError && error.status === 404) notFound();
         reportWealthFailure("transaction_detail", error);
+
         return (
             <Workspace title="Unable to load this transaction">
                 <p>Try opening it again shortly.</p>
@@ -54,6 +56,7 @@ export default async function Page({
             </Workspace>
         );
     }
+
     return (
         <Workspace title="Transactions">
             <TextLink href="/transactions">Return to transactions</TextLink>

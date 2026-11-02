@@ -99,6 +99,7 @@ function fixture(amount: number, nickname: string | null = null) {
         const table = /from\s+stash\.(\w+)/i.exec(compiled.sql)?.[1];
         if (!table) throw new Error("Unexpected query");
         selections.push({ table, columns: compiled.sql });
+
         return tables[table] ?? [];
     };
     mocks.rows.mockImplementation(async (...args) => resolve(args[0], args[1]));
@@ -107,6 +108,7 @@ function fixture(amount: number, nickname: string | null = null) {
         count: null,
         error: null,
     }));
+
     return selections;
 }
 

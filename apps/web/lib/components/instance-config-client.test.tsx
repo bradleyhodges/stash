@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { useInstanceConfigMutation } from "../instance-config/client";
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -46,6 +47,7 @@ it("refreshes server-rendered display preferences only after a successful versio
     let mutation: ReturnType<typeof useInstanceConfigMutation> | undefined;
     function Probe() {
         mutation = useInstanceConfigMutation();
+
         return null;
     }
     try {
@@ -76,6 +78,79 @@ it("refreshes server-rendered display preferences only after a successful versio
                 }),
             ).rejects.toThrow();
         });
+        expect(refresh).toHaveBeenCalledOnce();
+    } finally {
+        await act(async () => root.unmount());
+        client.clear();
+        container.remove();
+    }
+});
+
+it("cancels old financial reads and marks each currency stale before refreshing settings", async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const state = publicInstanceConfig(
+        {
+            version: 2,
+            updated_at: "2026-11-02T00:00:00Z",
+            values: instanceConfigFields.parse({ currency: "USD" }),
+        },
+        {},
+    );
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify(state))),
+    );
+    const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+    });
+    const keys = [
+        ["wealth", 1, "all", "AUD"],
+        ["budget-plan", "2026-11-02", "NZD"],
+        ["transactions", "insights", "fixture", "AUD"],
+    ];
+    const late: (() => void)[] = [];
+    const signals: AbortSignal[] = [];
+    const requests = keys.map((queryKey) => {
+        client.setQueryData(queryKey, "previous");
+        return client
+            .fetchQuery({
+                queryKey,
+                queryFn: ({ signal }) => {
+                    signals.push(signal);
+                    return new Promise<string>((resolve) =>
+                        late.push(() => resolve("stale response")),
+                    );
+                },
+            })
+            .catch(() => undefined);
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    let mutation: ReturnType<typeof useInstanceConfigMutation> | undefined;
+    const Probe = () => {
+        mutation = useInstanceConfigMutation();
+        return null;
+    };
+    try {
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={client}>
+                    <Probe />
+                </QueryClientProvider>,
+            ),
+        );
+        await act(async () =>
+            mutation?.mutateAsync({ version: 1, values: { currency: "USD" } }),
+        );
+        expect(signals).toHaveLength(3);
+        expect(signals.every((signal) => signal.aborted)).toBe(true);
+        for (const resolve of late) resolve();
+        await Promise.all(requests);
+        for (const key of keys) {
+            expect(client.getQueryData(key)).toBe("previous");
+            expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+        }
         expect(refresh).toHaveBeenCalledOnce();
     } finally {
         await act(async () => root.unmount());

@@ -21,6 +21,7 @@ import { Separator } from "@repo/design-system/components/ui/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCalendar, IconCheck } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
+
 import {
     type DateSelection,
     datePresets,
@@ -29,6 +30,7 @@ import {
     rangeInput,
     rangeLabel,
 } from "@/lib/transactions/date-range";
+
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 
@@ -109,7 +111,7 @@ export function TransactionDateFilter({
                         Date range
                     </PopoverTitle>
 
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-xs text-muted-foreground">
                         {viewerZone} ({timeZoneOffset})
                     </span>
                 </div>
@@ -147,7 +149,7 @@ export function TransactionDateFilter({
                     >
                         <span
                             aria-hidden="true"
-                            className="mb-0 w-full px-2 py-1 font-medium text-muted-foreground text-xs! data-[variant=label]:text-sm data-[variant=legend]:text-base"
+                            className="mb-0 w-full px-2 py-1 text-xs! font-medium text-muted-foreground data-[variant=label]:text-sm data-[variant=legend]:text-base"
                         >
                             Preset range
                         </span>
@@ -227,7 +229,7 @@ export function TransactionDateFilter({
                     </FormGrid>
 
                     {!valid && (
-                        <p role="status" className="text-destructive text-xs">
+                        <p role="status" className="text-xs text-destructive">
                             Start date must be before the end date.
                         </p>
                     )}

@@ -5,8 +5,10 @@ import { IconChevronDown } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import type { CSSProperties } from "react";
+
 import { accountHealth } from "@/lib/wealth/account-view";
 import type { BankAccount } from "@/lib/wealth/types";
+
 import { BankLogo } from "../shared/bank-logo";
 import { AccountRow } from "./account-row";
 
@@ -57,7 +59,7 @@ export function AccountGroup({
                             }
                         />
 
-                        <span className="font-medium text-base">
+                        <span className="text-base font-medium">
                             {institution}
                         </span>
 
@@ -80,14 +82,14 @@ export function AccountGroup({
                                 />
                             </span>
 
-                            <span className="font-medium text-xs leading-none">
+                            <span className="text-xs leading-none font-medium">
                                 {allFresh ? "Connected" : "Out of sync"}
                             </span>
                         </Badge>
                     </div>
 
                     <div className="ml-auto flex items-center justify-end gap-3">
-                        <span className="font-normal text-base text-kumo-subtle">
+                        <span className="text-base font-normal text-kumo-subtle">
                             Last updated:{" "}
                             {shortRelativeSuffix(
                                 dayjs().to(dayjs(mostRecentObservedAt)),
@@ -118,7 +120,7 @@ export function AccountGroup({
                         } as CSSProperties
                     }
                 >
-                    <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 py-2.5 pr-14 pl-4 font-semibold text-base text-kumo-subtle xl:gap-6">
+                    <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 py-2.5 pr-14 pl-4 text-base font-semibold text-kumo-subtle xl:gap-6">
                         <span>Account</span>
                         <span className="hidden xl:block">Number</span>
                         <span className="hidden xl:block">Type</span>

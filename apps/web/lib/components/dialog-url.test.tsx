@@ -1,6 +1,7 @@
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
 import { Field } from "../../app/components/wealth/forms/field";
 import { useUnsavedChanges } from "../wealth/use-unsaved-changes";
@@ -37,6 +38,7 @@ function button(label: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((b) => b.textContent === label);
     if (!result) throw new Error(`Missing ${label}`);
+
     return result;
 }
 async function traverse(direction: "back" | "forward") {
@@ -162,6 +164,7 @@ it("keeps nested actions on the primary URL and blocks dirty Close", async () =>
 it("retains the dirty dialog when Back is declined with an existing clean page guard", async () => {
     function Page() {
         useUnsavedChanges(() => false);
+
         return dialog();
     }
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);

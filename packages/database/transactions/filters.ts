@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { receiptDate } from "../income/matching";
 
 export const transactionDate = z.union([
@@ -29,6 +30,7 @@ export function transactionQueryInput(params: URLSearchParams) {
     const result: Record<string, unknown> = Object.fromEntries(params);
     for (const key of ["accounts", "categories"])
         if (params.has(key)) result[key] = params.getAll(key);
+
     return result;
 }
 
@@ -54,6 +56,7 @@ export function transactionQueryParams(
         } else if (value !== undefined && value !== "")
             params.set(key, String(value));
     }
+
     return params;
 }
 
@@ -106,6 +109,7 @@ export function matchesTransactionDate(
             (!filters.to || date <= filterDay(filters.to))
         );
     const instant = Date.parse(date);
+
     return (
         (!filters.from || instant >= filterInstant(filters.from)) &&
         (!filters.to || instant <= filterInstant(filters.to, true))

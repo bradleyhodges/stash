@@ -1,5 +1,6 @@
 import { Tooltip as TooltipBase } from "@base-ui/react/tooltip";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+
 import { cn } from "../../utils/cn";
 import {
     type PortalContainer,
@@ -143,8 +144,8 @@ export function Tooltip({
                 >
                     <TooltipBase.Popup
                         className={cn(
-                            "flex origin-(--transform-origin) flex-col rounded-md bg-kumo-base px-2.5 py-1.5 text-kumo-default text-sm",
-                            "shadow-kumo-tip-shadow shadow-lg outline outline-kumo-fill",
+                            "bg-kumo-base text-kumo-default flex origin-(--transform-origin) flex-col rounded-md px-2.5 py-1.5 text-sm",
+                            "shadow-kumo-tip-shadow outline-kumo-fill shadow-lg outline",
                             "transition-[transform,scale,opacity] duration-150",
                             "data-starting-style:scale-90 data-starting-style:opacity-0",
                             "data-ending-style:scale-90 data-ending-style:opacity-0",

@@ -26,7 +26,7 @@ export type PdfEditorRightPanel =
     | "signatures"
     | "forms";
 
-export type PdfEditorFeatureFlags = {
+export interface PdfEditorFeatureFlags {
     /** Text markup, drawing, shapes, text boxes, notes, links, and image stamps. */
     annotate?: boolean;
     /** Mark text or areas for redaction and permanently apply them. */
@@ -51,7 +51,7 @@ export type PdfEditorFeatureFlags = {
     /** Comment threads sidebar. */
     comments?: boolean;
     fullscreen?: boolean;
-};
+}
 
 export type PdfEditorResolvedFeatures = Required<PdfEditorFeatureFlags>;
 
@@ -71,14 +71,14 @@ export const PDF_EDITOR_DEFAULT_FEATURES: PdfEditorResolvedFeatures = {
     fullscreen: true,
 };
 
-export type PdfEditorNormalizedRect = {
+export interface PdfEditorNormalizedRect {
     top: number;
     left: number;
     width: number;
     height: number;
-};
+}
 
-export type PdfEditorSelectionPage = {
+export interface PdfEditorSelectionPage {
     pageIndex: number;
     pageNumber: number;
     pageSize: Size;
@@ -88,7 +88,7 @@ export type PdfEditorSelectionPage = {
     rects: Rect[];
     normalizedRect: PdfEditorNormalizedRect;
     normalizedRects: PdfEditorNormalizedRect[];
-};
+}
 
 export type PdfEditorSelectionPayload = PdfEditorSelectionPage & {
     documentId: string;
@@ -98,7 +98,7 @@ export type PdfEditorSelectionPayload = PdfEditorSelectionPage & {
     pages: PdfEditorSelectionPage[];
 };
 
-export type PdfEditorSelectionAction = {
+export interface PdfEditorSelectionAction {
     id: string;
     label: string;
     icon?: React.ReactNode;
@@ -106,7 +106,7 @@ export type PdfEditorSelectionAction = {
     onSelect?: (payload: PdfEditorSelectionPayload) => void;
     /** Keep the text selected after the action runs. Defaults to false. */
     keepSelection?: boolean;
-};
+}
 
 export type PdfEditorDialogRequest =
     | {
@@ -139,7 +139,7 @@ export type PdfEditorDialogRequest =
 
 export type PdfEditorNoticeTone = "info" | "success" | "error";
 
-export type PdfEditorContextValue = {
+export interface PdfEditorContextValue {
     documentId: string;
     document: PdfDocumentObject | null;
     fileName: string;
@@ -178,4 +178,4 @@ export type PdfEditorContextValue = {
         payload: PdfEditorSelectionPayload,
     ) => void;
     signatureFontsStylesheetUrl: string | null;
-};
+}

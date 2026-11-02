@@ -4,6 +4,7 @@ import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { BudgetItemDialog } from "../../app/components/wealth/budget/item-dialog";
 import { BudgetLinkedItem } from "../../app/components/wealth/budget/linked-item";
 import {
@@ -33,6 +34,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test",
         instanceName: "Stash",
     }),
@@ -71,12 +73,14 @@ let container: HTMLDivElement;
 let session: ReturnType<typeof useBudgetEditor>;
 function Probe() {
     session = useBudgetEditor();
+
     return null;
 }
 function checkbox(index: number) {
     const node =
         document.querySelectorAll<HTMLElement>('[role="checkbox"]')[index];
     if (!node) throw new Error(`Missing checkbox ${index}`);
+
     return node;
 }
 function button(label: string) {
@@ -84,6 +88,7 @@ function button(label: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((node) => node.textContent === label);
     if (!node) throw new Error(`Missing ${label}`);
+
     return node;
 }
 async function open(current?: RoutedEntry) {

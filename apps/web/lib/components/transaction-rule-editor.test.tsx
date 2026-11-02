@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { RuleDialog } from "../../app/components/wealth/rules/rule-dialog";
 import type { TransactionRule } from "../transactions/types";
 
@@ -65,6 +66,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string): T {
     const found = document.querySelector<T>(selector);
     if (!found) throw new Error(`Missing ${selector}`);
+
     return found;
 }
 async function click(label: string) {

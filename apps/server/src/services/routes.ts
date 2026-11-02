@@ -1,0 +1,245 @@
+import type { ServiceAction } from "@repo/database/administration";
+import { JobAccessError } from "@repo/database/jobs/types";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+
+import { backupId, settingsPatchSchema } from "./backups/contracts.js";
+import { BackupError } from "./backups/errors.js";
+import type { createBackupService } from "./backups/service.js";
+import { productKeySchema } from "./pro/contracts.js";
+import { ProError } from "./pro/errors.js";
+import type { createProService } from "./pro/service.js";
+
+const settingsInput = z.strictObject({
+    revision: z.number().int().positive(),
+    changes: settingsPatchSchema,
+});
+const activationInput = z.strictObject({
+    productKey: productKeySchema,
+    replacePending: z.boolean().optional(),
+});
+const downloadInput = z.strictObject({ id: backupId });
+
+interface ServiceRoutesOptions {
+    backups: Pick<
+        ReturnType<typeof createBackupService>,
+        "settings" | "list" | "updateSettings" | "recoveryKey" | "download"
+    >;
+    pro: Pick<ReturnType<typeof createProService>, "getStatus" | "activate">;
+    actor(request: FastifyRequest): string;
+    authorizeAction(actor: string, action: ServiceAction): Promise<void>;
+}
+
+function failure(error: unknown, reply: FastifyReply) {
+    if (error instanceof JobAccessError || error instanceof BackupError)
+        return reply.code(error.status).send({
+            error: error.message,
+            ...(error instanceof BackupError ? { code: error.code } : {}),
+        });
+    if (error instanceof ProError) {
+        const status =
+            error.code === "invalid_request"
+                ? 400
+                : [
+                        "activation_conflict",
+                        "activation_pending",
+                        "busy",
+                    ].includes(error.code)
+                  ? 409
+                  : ["rate_limited", "retry_deferred"].includes(error.code)
+                    ? 429
+                    : ["invalid_license", "license_revoked"].includes(
+                            error.code,
+                        )
+                      ? 422
+                      : 503;
+        if (error.retryable)
+            reply.header(
+                "Retry-After",
+                Math.max(1, Math.ceil(error.retryAfterMs / 1000)),
+            );
+
+        return reply
+            .code(status)
+            .send({ error: error.message, code: error.code });
+    }
+
+    return reply
+        .code(503)
+        .send({ error: "Instance services are temporarily unavailable" });
+}
+
+async function requestOperation<T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    operation: (signal: AbortSignal) => Promise<T>,
+) {
+    const disconnected = new AbortController();
+    const abort = () => disconnected.abort();
+    request.raw.once("aborted", abort);
+    reply.raw.once("close", abort);
+    try {
+        return await operation(
+            AbortSignal.any([disconnected.signal, AbortSignal.timeout(25_000)]),
+        );
+    } finally {
+        request.raw.off("aborted", abort);
+        reply.raw.off("close", abort);
+    }
+}
+
+/** Mount only inside the signed-session administrator boundary. Backups run as durable jobs. */
+export function serviceRoutes(
+    options: ServiceRoutesOptions,
+): FastifyPluginAsync {
+    return async (app) => {
+        app.get(
+            "/backups",
+            { config: { maintenanceRead: true }, handlerTimeout: 15_000 },
+            async (_request, reply) => {
+                try {
+                    const [settings, backups] = await Promise.all([
+                        options.backups.settings(),
+                        options.backups.list(),
+                    ]);
+
+                    return { settings, backups };
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.patch(
+            "/backups/settings",
+            { bodyLimit: 4096, handlerTimeout: 30_000 },
+            async (request, reply) => {
+                try {
+                    const parsed = settingsInput.safeParse(request.body);
+                    if (!parsed.success)
+                        throw new JobAccessError("Check backup settings");
+                    await options.authorizeAction(
+                        options.actor(request),
+                        "backup_settings",
+                    );
+                    if (
+                        parsed.data.changes.remote === true &&
+                        !(await options.pro.getStatus()).features.some(
+                            (feature) => feature === "remote_backups",
+                        )
+                    )
+                        throw new JobAccessError(
+                            "Activate Stash Pro before enabling remote backups",
+                            409,
+                        );
+
+                    return await requestOperation(request, reply, (signal) =>
+                        options.backups.updateSettings(
+                            parsed.data.revision,
+                            parsed.data.changes,
+                            signal,
+                        ),
+                    );
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.post(
+            "/backups/recovery-key",
+            { bodyLimit: 1024, handlerTimeout: 30_000 },
+            async (request, reply) => {
+                try {
+                    if (
+                        !z.strictObject({}).safeParse(request.body ?? {})
+                            .success
+                    )
+                        throw new JobAccessError(
+                            "Invalid recovery key request",
+                        );
+                    await options.authorizeAction(
+                        options.actor(request),
+                        "backup_recovery_key",
+                    );
+                    const key = await requestOperation(
+                        request,
+                        reply,
+                        (signal) => options.backups.recoveryKey(signal),
+                    );
+
+                    return reply
+                        .type("application/json")
+                        .header(
+                            "Content-Disposition",
+                            'attachment; filename="stash-recovery-key.json"',
+                        )
+                        .send(key);
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.get(
+            "/backups/:id/download",
+            { handlerTimeout: 30_000 },
+            async (request, reply) => {
+                try {
+                    const parsed = downloadInput.safeParse(request.params);
+                    if (!parsed.success)
+                        throw new JobAccessError("Invalid backup identifier");
+                    await options.authorizeAction(
+                        options.actor(request),
+                        "backup_download",
+                    );
+                    const download = await options.backups.download(
+                        parsed.data.id,
+                    );
+
+                    return reply
+                        .type("application/octet-stream")
+                        .header(
+                            "Content-Disposition",
+                            `attachment; filename="${download.filename}"`,
+                        )
+                        .header("Content-Length", download.metadata.size)
+                        .send(download.stream);
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.get(
+            "/pro",
+            { config: { maintenanceRead: true }, handlerTimeout: 15_000 },
+            async (_request, reply) => {
+                try {
+                    return await options.pro.getStatus();
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.post(
+            "/pro/activate",
+            { bodyLimit: 4096, handlerTimeout: 30_000 },
+            async (request, reply) => {
+                try {
+                    const parsed = activationInput.safeParse(request.body);
+                    if (!parsed.success)
+                        throw new JobAccessError("Check the product key");
+                    await options.authorizeAction(
+                        options.actor(request),
+                        "pro_activate",
+                    );
+
+                    return await requestOperation(request, reply, (signal) =>
+                        options.pro.activate(parsed.data.productKey, signal, {
+                            replacePending: parsed.data.replacePending,
+                        }),
+                    );
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+    };
+}

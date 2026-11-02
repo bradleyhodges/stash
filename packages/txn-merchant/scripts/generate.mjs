@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+
 import { z } from "zod";
+
 import { ruleDocumentSchema } from "../schema.ts";
 import { loadCatalogue } from "./catalogue.mjs";
 

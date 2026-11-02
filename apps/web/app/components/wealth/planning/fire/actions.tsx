@@ -1,5 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDeviceFloppy } from "@tabler/icons-react";
+
 import type { FireScenarioState } from "./use-scenario";
 
 export function FireActions({ state }: { state: FireScenarioState }) {
@@ -11,15 +12,18 @@ export function FireActions({ state }: { state: FireScenarioState }) {
         setCashFlowSource,
         setSaveMessage,
         save,
+        hasSavedSettings,
+        currency,
     } = state;
+
     return (
         <div className="flex flex-wrap gap-2">
             <Button
                 variant="secondary"
-                disabled={!data || pending}
+                disabled={!hasSavedSettings || pending}
                 onClick={() => {
-                    if (data) {
-                        setSettings(data.planning);
+                    if (data && hasSavedSettings) {
+                        setSettings({ ...data.planning, currency });
                         setCashFlowSource("manual");
                         setSaveMessage("Saved assumptions loaded.");
                     }

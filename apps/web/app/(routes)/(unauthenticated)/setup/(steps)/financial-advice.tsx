@@ -4,6 +4,7 @@ import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
+
 import ICantBelieveWeActuallyHaveToDoThisShit from "@/app/assets/img/reallybruh.png";
 import { CheckboxField } from "@/app/components/setup/form-fields/checkbox";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
@@ -73,7 +74,7 @@ export const FinancialAdviceStep = () => {
                     aria-hidden={true}
                 />
                 <p
-                    className="absolute right-0 bottom-0 left-0 z-10 w-full py-3 text-center font-semibold text-shadow-lg text-shadow-slate-950/10 text-sm text-white"
+                    className="absolute right-0 bottom-0 left-0 z-10 w-full py-3 text-center text-sm font-semibold text-white text-shadow-lg text-shadow-slate-950/10"
                     aria-hidden={true}
                 >
                     Yep, in a damn open source project.. sigh..

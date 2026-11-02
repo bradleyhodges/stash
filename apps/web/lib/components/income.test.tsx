@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { EmploymentForm } from "../../app/components/income/employment/employment-form";
 import { IncomePage } from "../../app/components/income/income-page";
 import { RentalPaymentDetails } from "../../app/components/income/rental/payment-status";
@@ -31,6 +32,7 @@ vi.mock("@repo/design-system/branding/stripe/logo@black.svg", () => ({
     default: { src: "/stripe-test.svg", width: 468, height: 222 },
 }));
 const hooks = vi.hoisted(() => ({
+    currency: "AUD",
     config: vi.fn(),
     receipts: vi.fn(),
     rentalPayments: vi.fn(),
@@ -61,6 +63,7 @@ vi.mock("@/lib/income/client", () => ({
 
 function incomeState(page = 1): IncomeState {
     const pagination = { page, limit: 50, total: 60, hasMore: page === 1 };
+
     return {
         employments: [],
         employers: [],
@@ -142,6 +145,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    hooks.currency = "AUD";
     vi.spyOn(window, "confirm").mockReturnValue(false);
     window.history.replaceState(null, "", "/income");
     hooks.config.mockImplementation((page = 1) => ({
@@ -174,6 +178,7 @@ function button(text: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((node) => node.textContent?.trim() === text);
     if (!match) throw new Error(`Missing button ${text}`);
+
     return match;
 }
 function select(label: string) {
@@ -182,6 +187,7 @@ function select(label: string) {
     );
     const trigger = node && document.getElementById(node.htmlFor);
     if (!trigger) throw new Error(`Missing select ${label}`);
+
     return trigger;
 }
 async function choose(label: string, value: string) {
@@ -207,6 +213,7 @@ async function tabSection(value: string) {
     ].find((node) => node.textContent?.startsWith(value));
     if (!tab) throw new Error(`Missing tab ${value}`);
     await act(async () => tab.click());
+
     return tab;
 }
 
@@ -221,6 +228,68 @@ async function submitEmployment() {
 }
 
 describe("Income composition", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "pins new employment to %s and saves its entered amounts without foreign tax defaults",
+        async (currency) => {
+            hooks.currency = currency;
+            await act(async () =>
+                root.render(<EmploymentForm state={incomeState()} />),
+            );
+            await act(async () => button("Add employment").click());
+            expect((select("Currency") as HTMLInputElement).value).toBe(
+                currency,
+            );
+            await enter("Employer name", "Currency employer");
+            hooks.currency = currency === "AUD" ? "USD" : "AUD";
+            await act(async () =>
+                root.render(<EmploymentForm state={incomeState()} />),
+            );
+            expect((select("Currency") as HTMLInputElement).value).toBe(
+                currency,
+            );
+            await tabSection("Pay");
+            await enter("Annual salary before tax", "100000");
+            const netPay = document.querySelector<HTMLInputElement>(
+                'input[name="netPay"]',
+            );
+            if (!netPay) throw new Error("Missing take-home pay field");
+            await act(async () => {
+                netPay.value = "2500";
+                netPay.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            await enter("Next pay date", "30/10/2026");
+            await tabSection("Tax & Super");
+            if (currency !== "AUD") {
+                expect(document.body.textContent).toContain(
+                    `For ${currency}, enter your actual take-home`,
+                );
+                expect(
+                    document
+                        .querySelector('input[name="superPercent"]')
+                        ?.getAttribute("type"),
+                ).toBe("hidden");
+            }
+            await submitEmployment();
+            expect(hooks.save).toHaveBeenCalledOnce();
+            expect(hooks.save.mock.calls[0][0].employment).toMatchObject({
+                currency,
+                annualSalary: 100000,
+                netPay: 2500,
+                superPercent: currency === "AUD" ? 12 : null,
+                claimTaxFreeThreshold: currency === "AUD",
+            });
+            await act(async () =>
+                vi.waitFor(() =>
+                    expect(window.location.pathname).toBe("/income"),
+                ),
+            );
+            await act(async () => button("Add employment").click());
+            expect((select("Currency") as HTMLInputElement).value).toBe(
+                hooks.currency,
+            );
+        },
+    );
+
     it("shows administrator-disabled Stripe while keeping cached status and Disconnect available", async () => {
         const state = incomeState();
         state.preferences = {
@@ -352,6 +421,7 @@ describe("Income composition", () => {
         expect(hooks.save).not.toHaveBeenCalled();
     });
     it("submits employer, regular pay and collapsed optional fields together with a request identity", async () => {
+        hooks.currency = "NZD";
         const employment: Employment = {
             id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             employerId: "employer_01ARZ3NDEKTSV4RRFFQ69G5FAV",
@@ -741,6 +811,7 @@ describe("rental agreement tabs", () => {
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: hooks.currency,
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),

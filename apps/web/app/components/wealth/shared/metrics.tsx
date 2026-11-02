@@ -1,16 +1,17 @@
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
+
 import { InfoPopover } from "./info-popover";
 import styles from "./workspace-motion.module.css";
 
-export type MetricsItemProps = {
+export interface MetricsItemProps {
     label: string;
     value: ReactNode;
     detail?: string;
     valueClassName?: string;
     nakedValue?: boolean;
     help?: string;
-};
+}
 
 export function Metrics({
     items,
@@ -91,7 +92,7 @@ export const MetricsItemTitle = ({
     return (
         <dt
             className={cn(
-                "flex min-h-3 items-center gap-1 font-medium text-kumo-subtle text-sm",
+                "flex min-h-3 items-center gap-1 text-sm font-medium text-kumo-subtle",
                 className,
             )}
             {...props}
@@ -120,7 +121,7 @@ export const MetricsItemValue = ({
     return (
         <dd
             className={cn(
-                "mt-2 font-semibold text-2xl tabular-nums leading-tight tracking-tight",
+                "mt-2 text-2xl leading-tight font-semibold tracking-tight tabular-nums",
                 className,
             )}
             {...props}
@@ -141,7 +142,7 @@ const MetricsItemDetail = ({
 }) => {
     return (
         <p
-            className={cn("mt-1 text-kumo-subtle text-xs leading-5", className)}
+            className={cn("mt-1 text-xs leading-5 text-kumo-subtle", className)}
             {...props}
         >
             {children ? children : detail}

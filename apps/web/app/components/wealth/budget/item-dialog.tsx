@@ -26,6 +26,7 @@ import {
     IconPlus,
 } from "@tabler/icons-react";
 import { type ReactElement, useEffect, useState } from "react";
+
 import { env } from "@/env";
 import Link from "@/lib/link";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
@@ -33,6 +34,7 @@ import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
 import { budgetEditorItemSchema } from "@/lib/wealth/budget-schemas";
 import type { Frequency } from "@/lib/wealth/types";
+
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -126,7 +128,7 @@ export function BudgetItemDialog({
             item?.category ?? category ?? "Uncategorised",
         ]),
     ].sort((a, b) => a.localeCompare(b));
-    const currency = item?.budget?.currency ?? entry?.currency ?? "AUD";
+    const currency = item?.budget?.currency ?? entry?.currency ?? plan.currency;
     const sourceAccount =
         entry?.source === "employment" || entry?.source === "rental";
 
@@ -151,6 +153,7 @@ export function BudgetItemDialog({
         eligibleForAcceleratedPayoff,
         setPendingTag,
     };
+
     return (
         <EntryDialog
             {...control}
@@ -208,7 +211,9 @@ export function BudgetItemDialog({
                                   name: "",
                                   direction,
                                   amount: 0,
-                                  currency: "AUD",
+                                  currency:
+                                      editor.draft?.base.currency ??
+                                      plan.currency,
                                   frequency: "month",
                                   nextDue: plan.asOf,
                               },
@@ -322,7 +327,7 @@ export function BudgetItemDialog({
     );
 }
 
-type BudgetItemFieldContext = {
+interface BudgetItemFieldContext {
     item: BudgetEditorItem;
     entry: RoutedEntry | undefined;
     currency: string;
@@ -344,7 +349,7 @@ type BudgetItemFieldContext = {
     editor: ReturnType<typeof useBudgetEditor>;
     eligibleForAcceleratedPayoff: boolean | null | undefined;
     setPendingTag: React.Dispatch<React.SetStateAction<boolean>>;
-};
+}
 
 function BudgetPaymentFields({
     item,
@@ -519,7 +524,7 @@ function BudgetPaymentFields({
                     />
                 </>
             ) : (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     The amount and cadence come from{" "}
                     <TextLink href={entry?.href ?? "/budget"}>
                         {entry?.source === "liability"
@@ -660,7 +665,7 @@ function BudgetFundingFields({
             {" "}
             <FormGrid>
                 {sourceAccount ? (
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Choose the receiving account in{" "}
                         <TextLink href={entry?.href ?? "/income"}>
                             Income
@@ -757,8 +762,8 @@ function BudgetMatchingFields({
         <>
             {" "}
             {(item.budget?.direction ?? entry?.direction) === "expense" && (
-                <div className="space-y-2 border-kumo-line border-t pt-4">
-                    <p className="flex items-center gap-1 font-semibold text-[#32373d] text-sm">
+                <div className="space-y-2 border-t border-kumo-line pt-4">
+                    <p className="flex items-center gap-1 text-sm font-semibold text-[#32373d]">
                         Automatic bill matching{" "}
                         <InfoPopover title="Automatic bill matching">
                             Stash can automatically match future transactions to
@@ -776,7 +781,7 @@ function BudgetMatchingFields({
 
                     <div className="flex flex-row items-center gap-2">
                         {rules.isPending ? (
-                            <p className="flex flex-row items-center gap-2 text-kumo-subtle text-xs">
+                            <p className="flex flex-row items-center gap-2 text-xs text-kumo-subtle">
                                 <Spinner className="size-4" />
                                 Loading matching rules…
                             </p>
@@ -784,7 +789,7 @@ function BudgetMatchingFields({
                             <div>
                                 <p
                                     role="alert"
-                                    className="text-destructive text-sm"
+                                    className="text-sm text-destructive"
                                 >
                                     Matching rules could not be loaded.
                                 </p>
@@ -851,7 +856,7 @@ function BudgetMatchingFields({
                         )}
 
                         {localRule && (
-                            <p className="text-kumo-subtle text-xs">
+                            <p className="text-xs text-kumo-subtle">
                                 This matching rule will be saved with your
                                 budget.
                             </p>
@@ -892,7 +897,7 @@ function BudgetPayoffPanel({
                     noWorkspaceStyles
                 >
                     {entry?.loan && entry.amount === null ? (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Set the scheduled repayment and cadence in{" "}
                             <TextLink href={entry.href}>Liabilities</TextLink>{" "}
                             before adding an extra payment.

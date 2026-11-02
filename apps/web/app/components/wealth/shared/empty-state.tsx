@@ -21,7 +21,7 @@ export function EmptyState({
             {...props}
         >
             <h3 className="font-medium">{title}</h3>
-            <p className="max-w-md text-kumo-subtle text-sm leading-6">
+            <p className="max-w-md text-sm leading-6 text-kumo-subtle">
                 {description}
             </p>
             {action}

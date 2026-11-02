@@ -18,6 +18,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowBackUp, IconEraser } from "@tabler/icons-react";
 import { Fragment } from "react";
+
 import { Field } from "../../../wealth/forms/field";
 import { NumberField } from "../../../wealth/forms/number-field";
 import {
@@ -121,7 +122,7 @@ export function ConfigField({
                             removing ? (
                                 <span
                                     key="removing-hint"
-                                    className="mt-1 flex flex-row items-center gap-1.5 font-medium text-xs"
+                                    className="mt-1 flex flex-row items-center gap-1.5 text-xs font-medium"
                                 >
                                     <IconEraser
                                         stroke={2}
@@ -138,12 +139,14 @@ export function ConfigField({
                                 </Fragment>
                             ),
                         ].filter(Boolean)
-                    ) : undefined
+                    ) : (
+                        description
+                    )
                 }
                 className={cn(
                     "peer/input relative",
                     overridden
-                        ? "pointer-not-allowed border-gray-400/80 bg-gray-200 placeholder:text-gray-700! placeholder:text-xs"
+                        ? "pointer-not-allowed border-gray-400/80 bg-gray-200 placeholder:text-xs placeholder:text-gray-700!"
                         : state.secrets[key].saved &&
                               "placeholder:text-gray-400!",
                     state.secrets[key].saved &&
@@ -151,10 +154,10 @@ export function ConfigField({
                         cn(
                             "pr-15",
                             !removing &&
-                                "[&:not(:placeholder-shown)+div]:pointer-events-none! not-placeholder-shown:pr-3.5! [&:not(:placeholder-shown)+div]:opacity-0!",
+                                "not-placeholder-shown:pr-3.5! [&:not(:placeholder-shown)+div]:pointer-events-none! [&:not(:placeholder-shown)+div]:opacity-0!",
                         ),
                     removing &&
-                        "border! placeholder:italic! border-gray-200 placeholder:text-gray-700!",
+                        "border! border-gray-200 placeholder:text-gray-700! placeholder:italic!",
                 )}
                 data-removing={removing}
                 placeholder={
@@ -174,37 +177,45 @@ export function ConfigField({
                             data-slot="end-children"
                         >
                             <Tooltip>
-                                <TooltipTrigger delay={400}>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            onChange(
-                                                key,
-                                                removing ? undefined : "",
-                                            )
-                                        }
-                                        data-slot="end-children-button"
-                                        className={cn(
-                                            "group flex h-9 w-11 items-center justify-center rounded-r-xl rounded-l-none border-0 p-0 pr-1",
-                                            removing &&
-                                                "bg-gray-200 text-gray-500 hover:text-black",
-                                        )}
-                                    >
-                                        {removing ? (
-                                            <IconArrowBackUp
-                                                stroke={2}
-                                                className="size-5"
-                                            />
-                                        ) : (
-                                            <IconEraser
-                                                stroke={2}
-                                                className="size-5 text-kumo-subtle group-hover:text-kumo-default"
-                                            />
-                                        )}
-                                    </Button>
+                                <TooltipTrigger
+                                    delay={400}
+                                    render={
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={busy}
+                                            aria-label={
+                                                removing
+                                                    ? `Keep ${label}`
+                                                    : `Remove ${label}`
+                                            }
+                                            onClick={() =>
+                                                onChange(
+                                                    key,
+                                                    removing ? undefined : "",
+                                                )
+                                            }
+                                            data-slot="end-children-button"
+                                            className={cn(
+                                                "group flex h-9 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0 p-0 pr-1",
+                                                removing &&
+                                                    "bg-gray-200 text-gray-500 hover:text-black",
+                                            )}
+                                        />
+                                    }
+                                >
+                                    {removing ? (
+                                        <IconArrowBackUp
+                                            stroke={2}
+                                            className="size-5"
+                                        />
+                                    ) : (
+                                        <IconEraser
+                                            stroke={2}
+                                            className="size-5 text-kumo-subtle group-hover:text-kumo-default"
+                                        />
+                                    )}
                                 </TooltipTrigger>
 
                                 <TooltipContent className="px-2 py-1 text-xs">
@@ -253,6 +264,7 @@ export function ConfigField({
         const country = draft.country ?? state.values.country;
         const options =
             kind === "country" ? holidayLocations : holidayRegions(country);
+
         return (
             <SelectField
                 {...common}
@@ -390,6 +402,7 @@ function RequiredConfigField({
 }: Pick<ConfigFieldDefinition, "label" | "hint"> &
     Pick<ConfigFieldProps, "orientation"> & { containerClassName?: string }) {
     const Comp = orientation === "horizontal" ? "li" : "div";
+
     return (
         <Comp
             className={cn(
@@ -398,8 +411,8 @@ function RequiredConfigField({
                 containerClassName,
             )}
         >
-            <p className="font-medium text-sm">{label} · Required</p>
-            <p className="text-kumo-subtle text-sm">{hint}</p>
+            <p className="text-sm font-medium">{label} · Required</p>
+            <p className="text-sm text-kumo-subtle">{hint}</p>
         </Comp>
     );
 }

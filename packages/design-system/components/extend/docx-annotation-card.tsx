@@ -82,6 +82,7 @@ function DocxAnnotationCard({
             : "rgb(244 244 245 / 0.75)",
         color: mutedTextColor,
     };
+
     return (
         <Card
             style={cardStyle}
@@ -89,7 +90,7 @@ function DocxAnnotationCard({
         >
             <div className="flex min-w-0 items-start justify-between gap-2">
                 <div
-                    className="min-w-0 font-medium text-[11px] leading-tight"
+                    className="min-w-0 text-[11px] leading-tight font-medium"
                     style={{ color: mutedTextColor }}
                 >
                     <div className="truncate">{meta}</div>
@@ -121,13 +122,13 @@ function DocxAnnotationCard({
             </div>
             {anchorText ? (
                 <div
-                    className="rounded-md px-2 py-1 text-[11px] italic leading-snug"
+                    className="rounded-md px-2 py-1 text-[11px] leading-snug italic"
                     style={anchorStyle}
                 >
                     {anchorText}
                 </div>
             ) : null}
-            <div className="wrap-break-word text-xs leading-snug">
+            <div className="text-xs leading-snug wrap-break-word">
                 {snippet}
             </div>
         </Card>
@@ -170,6 +171,7 @@ export function createDocxCommentCardRenderer(
             : comment.parentId !== undefined
               ? "Reply"
               : "Comment";
+
         return (
             <DocxAnnotationCard
                 anchorText={comment.anchorText}

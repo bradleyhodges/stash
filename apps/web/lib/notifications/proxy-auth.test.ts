@@ -1,5 +1,6 @@
 import { type NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { proxy } from "../../proxy";
 
 const auth = vi.hoisted(() => vi.fn());
@@ -16,6 +17,37 @@ const event = {} as NextFetchEvent;
 beforeEach(() => auth.mockReset());
 
 describe("proxy authentication responses", () => {
+    it("admits anonymous first-run setup without dropping security or CSRF headers", async () => {
+        auth.mockResolvedValue(
+            NextResponse.redirect("https://stash.test/auth"),
+        );
+        const response = await proxy(
+            new NextRequest("https://stash.test/setup?source=auth"),
+            event,
+        );
+
+        expect(response?.status).toBe(200);
+        expect(auth).not.toHaveBeenCalled();
+        expect(response?.headers.get("location")).toBeNull();
+        expect(response?.headers.get("x-middleware-next")).toBe("1");
+        expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+        expect(response?.headers.get("set-cookie")).toContain("csrfToken=");
+    });
+    it.each(["/setup/private", "/setup-other", "/settings/application"])(
+        "keeps %s protected when setup is public",
+        async (path) => {
+            auth.mockResolvedValue(
+                NextResponse.redirect("https://stash.test/auth"),
+            );
+            const response = await proxy(
+                new NextRequest(`https://stash.test${path}`),
+                event,
+            );
+
+            expect(response?.status).toBe(307);
+            expect(auth).toHaveBeenCalledOnce();
+        },
+    );
     it("returns JSON for sign-in redirects to a configured external origin behind a proxy", async () => {
         auth.mockResolvedValue(
             NextResponse.redirect(

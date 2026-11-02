@@ -1,5 +1,6 @@
 import type { PlanEntry } from "@repo/database/budget/types";
 import { describe, expect, it } from "vitest";
+
 import { billsCashflowMonths } from "./bills-chart";
 
 const entry = (overrides: Partial<PlanEntry> = {}): PlanEntry => ({

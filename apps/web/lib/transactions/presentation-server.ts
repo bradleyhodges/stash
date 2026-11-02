@@ -1,4 +1,5 @@
 import "server-only";
+
 import {
     isBillCharge,
     transactionIdentity,
@@ -11,6 +12,7 @@ import { incomeContext } from "@repo/database/income/read";
 import { classifyIncomeCandidates } from "@repo/database/income/receipts";
 import { toPublicId } from "@repo/database/records/identifiers";
 import { recordLink } from "@repo/database/records/links";
+
 import {
     type TransferAccount,
     transactionKey,
@@ -43,6 +45,7 @@ export async function presentTransactions(
     const candidates = rows
         .flatMap((r) => {
             const date = receiptDate(r.date);
+
             return date ? [{ ...r, date }] : [];
         })
         .filter(
@@ -97,6 +100,7 @@ export async function presentTransactions(
             )?.target?.type === "transfer",
     );
     const transferIds = new Set(transfers.map(transactionKey));
+
     return rows.map((row) => {
         if (transferIds.has(transactionKey(row))) {
             const counterpart =
@@ -107,6 +111,7 @@ export async function presentTransactions(
                     a.id === row.accountId &&
                     a.connectionId === row.connectionId,
             );
+
             return {
                 ...row,
                 presentation: transferPresentation(row, counterpart, own),
@@ -133,6 +138,7 @@ export async function presentTransactions(
             bill && billProjection?.sources.find((s) => s.rule.id === bill.id);
         if (bill && source && isBillCharge(row)) {
             const [kind, id] = bill.sourceKey.split(":");
+
             return {
                 ...row,
                 presentation: {
@@ -197,6 +203,7 @@ export async function presentTransactions(
                     },
                 };
         }
+
         return row;
     });
 }

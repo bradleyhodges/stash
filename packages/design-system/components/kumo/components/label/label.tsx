@@ -1,5 +1,6 @@
 import { Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+
 import { cn } from "../../utils/cn";
 import { Button } from "../button/button";
 import { Tooltip } from "../tooltip/tooltip";
@@ -76,7 +77,7 @@ export function Label({
         <>
             {children}
             {showOptional && (
-                <span className="font-normal text-kumo-subtle">(optional)</span>
+                <span className="text-kumo-subtle font-normal">(optional)</span>
             )}
             {tooltip && (
                 <Tooltip

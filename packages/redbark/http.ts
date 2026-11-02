@@ -12,6 +12,7 @@ export function integer(
             `${name} must be an integer between ${minimum} and ${maximum}.`,
         );
     }
+
     return value;
 }
 
@@ -31,14 +32,16 @@ export function headerValue(
             `${name} must be a nonempty printable ASCII string of at most ${maximum} characters.`,
         );
     }
+
     return value;
 }
 
 export function metadata(response: Response): ResponseMetadata {
     const number = (name: string) => {
         const value = response.headers.get(name);
-        if (value === null || !value.trim()) return null;
+        if (!value?.trim()) return null;
         const parsed = Number(value);
+
         return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
     };
     const retry = response.headers.get("retry-after");
@@ -50,6 +53,7 @@ export function metadata(response: Response): ResponseMetadata {
         if (Number.isFinite(milliseconds))
             retryAfterMs = Math.max(0, milliseconds);
     }
+
     return {
         status: response.status,
         requestId: response.headers.get("request-id"),

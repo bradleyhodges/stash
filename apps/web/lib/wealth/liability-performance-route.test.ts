@@ -1,5 +1,6 @@
 import { bundledRateHistory } from "@repo/database/wealth/rate-history";
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "./security";
 
 const mocks = vi.hoisted(() => ({

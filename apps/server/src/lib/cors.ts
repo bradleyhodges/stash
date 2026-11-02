@@ -13,12 +13,10 @@
  */
 
 import { BlockList, isIP } from "node:net";
-import cors from "@fastify/cors";
-import type { FastifyInstance } from "fastify";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-type TrustProxy = (address: string, hop: number) => boolean;
+export type TrustProxy = (address: string, hop: number) => boolean;
 
 /** proxy-addr hands Fastify IPv4 peers in their IPv6-mapped form. */
 function unmapped(address: string): string {
@@ -59,9 +57,11 @@ export function trustProxyFromEnv(
         if (bits === undefined) proxies.addAddress(address, type);
         else proxies.addSubnet(address, bits, type);
     }
+
     return (address) => {
         const peer = unmapped(address);
         const family = isIP(peer);
+
         return !!family && proxies.check(peer, family === 6 ? "ipv6" : "ipv4");
     };
 }
@@ -70,17 +70,21 @@ export function trustProxyFromEnv(
  * The host a handshake was addressed to, read the way Fastify's request.host reads it:
  * x-forwarded-host (its last entry) only from a peer TRUST_PROXY trusts, else Host.
  */
-export function requestHost(req: {
-    headers: Record<string, string | string[] | undefined>;
-    socket: { remoteAddress?: string | undefined };
-}): string | undefined {
+export function requestHost(
+    req: {
+        headers: Record<string, string | string[] | undefined>;
+        socket: { remoteAddress?: string | undefined };
+    },
+    trust: false | TrustProxy = trustProxyFromEnv(),
+): string | undefined {
     const forwarded = req.headers["x-forwarded-host"];
     const peer = req.socket.remoteAddress;
-    const trust = trustProxyFromEnv();
+
     if (typeof forwarded === "string" && trust && peer && trust(peer, 0)) {
         return forwarded.split(",").pop()?.trim();
     }
     const host = req.headers.host;
+
     return typeof host === "string" ? host : undefined;
 }
 
@@ -104,10 +108,12 @@ export function corsAllowsAnyOrigin(): boolean {
 export function isTrustedOrigin(
     origin: string,
     host: string | undefined,
+    origins: readonly string[] = configuredOrigins(),
 ): boolean {
     if (host && (origin === `http://${host}` || origin === `https://${host}`))
         return true;
-    return configuredOrigins().includes(origin);
+
+    return origins.includes(origin);
 }
 
 interface RequestShape {
@@ -116,43 +122,20 @@ interface RequestShape {
     headers: Record<string, string | string[] | undefined>;
 }
 
-export function isCrossSiteCookieWrite(request: RequestShape): boolean {
+export function isCrossSiteCookieWrite(
+    request: RequestShape,
+    origins: readonly string[] = configuredOrigins(),
+): boolean {
     if (!UNSAFE_METHODS.has(request.method)) return false;
-    const authorization = request.headers.authorization;
+
     if (!request.headers.cookie) return false;
-    if (typeof authorization === "string" && /^bearer /i.test(authorization))
-        return false;
+
     const origin = request.headers.origin;
     if (typeof origin === "string")
-        return !isTrustedOrigin(origin, request.host);
+        return !isTrustedOrigin(origin, request.host, origins);
     const site = request.headers["sec-fetch-site"];
+
     return (
         typeof site === "string" && site !== "same-origin" && site !== "none"
     );
-}
-
-/** CORS for the API and the refusal of cross-site cookie writes. */
-export async function registerOriginPolicy(
-    server: FastifyInstance,
-): Promise<void> {
-    await server.register(cors, {
-        delegator: (request, callback) => {
-            const origin = request.headers.origin;
-            if (origin && isTrustedOrigin(origin, request.host)) {
-                callback(null, { origin: true, credentials: true });
-            } else {
-                callback(null, { origin: corsAllowsAnyOrigin() ? "*" : false });
-            }
-        },
-    });
-
-    server.addHook("onRequest", async (request, reply) => {
-        if (isCrossSiteCookieWrite(request)) {
-            return reply.code(403).send({
-                error: "Forbidden",
-                message:
-                    "The request was rejected as it did not originate from a trusted origin.",
-            });
-        }
-    });
 }

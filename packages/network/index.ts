@@ -1,10 +1,17 @@
 import "server-only";
-import { getInstanceConfig } from "@repo/database/instance-config";
+
 import { createNetworkClient } from "./client";
 
 export type { ConfiguredHttpsOptions } from "./client";
 
-const client = createNetworkClient(getInstanceConfig);
+const client = createNetworkClient(async () => {
+    // Liveness and shutdown must work before credentials and database recovery.
+    const { getInstanceConfig } = await import(
+        "@repo/database/instance-config"
+    );
+
+    return getInstanceConfig();
+});
 
 /** Fetch using the current instance DNS policy and an absolute request/body deadline. */
 export const configuredFetch = client.fetch;

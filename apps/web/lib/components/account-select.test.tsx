@@ -5,10 +5,12 @@ import {
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { AccountSelectField } from "../../app/components/wealth/forms/account-select-field";
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),
@@ -33,6 +35,7 @@ afterEach(async () => {
 
 function AccountForm() {
     const [value, setValue] = useState("everyday");
+
     return (
         <form>
             <AccountSelectField
@@ -56,6 +59,7 @@ function trigger() {
     const element =
         container.querySelector<HTMLButtonElement>("[role=combobox]");
     if (!element) throw new Error("Account selector missing");
+
     return element;
 }
 function option(label: string) {
@@ -63,18 +67,20 @@ function option(label: string) {
         ...document.querySelectorAll<HTMLElement>("[role=option]"),
     ].find((item) => item.textContent === label);
     if (!element) throw new Error(`Account choice missing: ${label}`);
+
     return element;
 }
 function selectedId() {
     const form = container.querySelector("form");
     if (!form) throw new Error("Account form missing");
+
     return new FormData(form).get("accountId");
 }
 
-it("shows Brandfetch logos in choices and the selected nickname while submitting only the ID", async () => {
+it("shows shared logos in choices and the selected nickname while submitting only the ID", async () => {
     await act(async () => root.render(<AccountForm />));
     expect(trigger().querySelector("img")?.getAttribute("src")).toContain(
-        "cdn.brandfetch.io/domain/anz.com.au/",
+        "/_core/logos?domain=anz.com.au",
     );
     expect(selectedId()).toBe("everyday");
     await act(async () => trigger().click());
@@ -82,7 +88,7 @@ it("shows Brandfetch logos in choices and the selected nickname while submitting
         option("Holiday savings (AUD)")
             .querySelector("img")
             ?.getAttribute("src"),
-    ).toContain("cdn.brandfetch.io/domain/bankwest.com.au/");
+    ).toContain("/_core/logos?domain=bankwest.com.au");
     expect(option("Not assigned").querySelector("img, svg")).toBeNull();
     expect(option("Unavailable account").getAttribute("aria-disabled")).toBe(
         "true",
@@ -91,7 +97,7 @@ it("shows Brandfetch logos in choices and the selected nickname while submitting
     expect(selectedId()).toBe("saver");
     expect(trigger().textContent).toContain("Holiday savings (AUD)");
     expect(trigger().querySelector("img")?.getAttribute("src")).toContain(
-        "/bankwest.com.au/",
+        "/_core/logos?domain=bankwest.com.au",
     );
     await act(async () => trigger().click());
     await act(async () => option("Not assigned").click());
@@ -148,7 +154,7 @@ it("keeps groups, separators, and other children around account options", async 
     ).toContain("Linked accounts");
     expect(
         option("Everyday (AUD)").querySelector("img")?.getAttribute("src"),
-    ).toContain("cdn.brandfetch.io/domain/anz.com.au/");
+    ).toContain("/_core/logos?domain=anz.com.au");
     await act(async () => option("Holiday savings (AUD)").click());
     expect(selectedId()).toBe("saver");
 });
@@ -168,6 +174,6 @@ it("supports keyboard typeahead for rich account options", async () => {
     );
     expect(selectedId()).toBe("saver");
     expect(trigger().querySelector("img")?.getAttribute("src")).toContain(
-        "/bankwest.com.au/",
+        "/_core/logos?domain=bankwest.com.au",
     );
 });

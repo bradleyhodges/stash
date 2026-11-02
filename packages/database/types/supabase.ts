@@ -6,7 +6,7 @@ export type Json =
     | { [key: string]: Json | undefined }
     | Json[];
 
-export type Database = {
+export interface Database {
     // Allows to automatically instantiate createClient with right options
     // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
     __InternalSupabase: {
@@ -251,6 +251,7 @@ export type Database = {
                 Row: {
                     account_id: string | null;
                     amount: number;
+                    currency: string;
                     deleted_at: string | null;
                     enabled: boolean;
                     goal_id: string | null;
@@ -264,6 +265,7 @@ export type Database = {
                 Insert: {
                     account_id?: string | null;
                     amount: number;
+                    currency?: string;
                     deleted_at?: string | null;
                     enabled?: boolean;
                     goal_id?: string | null;
@@ -277,6 +279,7 @@ export type Database = {
                 Update: {
                     account_id?: string | null;
                     amount?: number;
+                    currency?: string;
                     deleted_at?: string | null;
                     enabled?: boolean;
                     goal_id?: string | null;
@@ -4019,6 +4022,7 @@ export type Database = {
                 Row: {
                     annual_expenses: number;
                     annual_income: number;
+                    currency: string;
                     current_age: number;
                     expected_return: number;
                     include_super: boolean;
@@ -4031,6 +4035,7 @@ export type Database = {
                 Insert: {
                     annual_expenses: number;
                     annual_income: number;
+                    currency?: string;
                     current_age: number;
                     expected_return: number;
                     include_super: boolean;
@@ -4043,6 +4048,7 @@ export type Database = {
                 Update: {
                     annual_expenses?: number;
                     annual_income?: number;
+                    currency?: string;
                     current_age?: number;
                     expected_return?: number;
                     include_super?: boolean;
@@ -4056,7 +4062,7 @@ export type Database = {
                     {
                         foreignKeyName: "wealth_planning_user_fkey";
                         columns: ["user"];
-                        isOneToOne: true;
+                        isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
                     },
@@ -5044,9 +5050,7 @@ export type Database = {
                 | "percent";
             salary_frequency: "m" | "x2m" | "2m" | "w" | "2w" | "4w";
         };
-        CompositeTypes: {
-            [_ in never]: never;
-        };
+        CompositeTypes: Record<never, never>;
     };
     realtime: {
         Tables: {
@@ -5141,9 +5145,7 @@ export type Database = {
                 Relationships: [];
             };
         };
-        Views: {
-            [_ in never]: never;
-        };
+        Views: Record<never, never>;
         Functions: {
             apply_rls: {
                 Args: { max_record_bytes?: number; wal: Json };
@@ -5657,9 +5659,7 @@ export type Database = {
                 ];
             };
         };
-        Views: {
-            [_ in never]: never;
-        };
+        Views: Record<never, never>;
         Functions: {
             allow_any_operation: {
                 Args: { expected_operations: string[] };
@@ -5824,11 +5824,9 @@ export type Database = {
         Enums: {
             buckettype: "STANDARD" | "ANALYTICS" | "VECTOR";
         };
-        CompositeTypes: {
-            [_ in never]: never;
-        };
+        CompositeTypes: Record<never, never>;
     };
-};
+}
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 

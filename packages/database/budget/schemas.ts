@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { ulidSchema } from "../records/identifiers";
 import {
     budgetItemsSaveSchema,
@@ -62,6 +63,10 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
                 ]),
                 mode: z.enum(["fixed", "percent", "remainder"]),
                 amount: money,
+                currency: z
+                    .string()
+                    .regex(/^[A-Z]{3}$/)
+                    .optional(),
                 accountId,
                 goalId: z.string().min(1).max(128).nullable(),
                 enabled: z.boolean(),

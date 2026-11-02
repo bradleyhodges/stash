@@ -1,11 +1,14 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { useIncomeCommand } from "@/lib/income/client";
+
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { Field } from "../../wealth/forms/field";
 import { fieldText } from "../../wealth/forms/values";
 export function StripeConnectionDialog({ hasKey }: { hasKey: boolean }) {
     const save = useIncomeCommand();
+
     return (
         <EntryDialog
             url="/income/stripe/new"
@@ -44,7 +47,7 @@ export function StripeConnectionDialog({ hasKey }: { hasKey: boolean }) {
                 href="https://dashboard.stripe.com/apikeys"
                 target="_blank"
                 rel="noreferrer"
-                className="text-kumo-link text-sm underline"
+                className="text-sm text-kumo-link underline"
             >
                 Open Stripe API keys
             </a>

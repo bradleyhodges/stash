@@ -4,6 +4,7 @@ import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
+
 import { MONEY_QUOTES } from "../quotes";
 
 export const RandomQuote = ({ className }: { className?: string }) => {
@@ -23,7 +24,7 @@ export const RandomQuote = ({ className }: { className?: string }) => {
                 exit={{ opacity: 0, filter: "blur(10px)", y: -2 }}
                 transition={{ duration: 0.7, ease: "easeInOut", delay: 0.5 }}
                 className={cn(
-                    "inline-block w-fit max-w-xs text-pretty text-center text-[19px] text-slate-950/90 italic leading-5 dark:text-white/60",
+                    "inline-block w-fit max-w-xs text-center text-[19px] leading-5 text-pretty text-slate-950/90 italic dark:text-white/60",
                     font.crimsonPro.className,
                     className,
                 )}

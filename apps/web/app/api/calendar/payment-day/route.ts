@@ -2,6 +2,7 @@ import { paymentDay } from "@repo/database/calendar/holidays";
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
+
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
                 { error: "Choose a date between 1970 and 2079" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             { day: paymentDay(parsed.data, await getInstanceConfig()) },
             { headers },
@@ -32,6 +34,7 @@ export async function GET(request: Request) {
                 { status: error.status, headers },
             );
         reportWealthFailure("payment_day", error);
+
         return NextResponse.json(
             { error: "Holiday information is temporarily unavailable" },
             { status: 503, headers },

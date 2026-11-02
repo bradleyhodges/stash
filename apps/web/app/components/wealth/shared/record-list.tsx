@@ -22,7 +22,7 @@ export function RecordList({
         >
             <div
                 aria-hidden="true"
-                className="hidden grid-cols-(--record-columns) items-center gap-6 px-4 py-3 font-medium text-kumo-subtle text-sm xl:grid"
+                className="hidden grid-cols-(--record-columns) items-center gap-6 px-4 py-3 text-sm font-medium text-kumo-subtle xl:grid"
             >
                 {headings.map((heading) => (
                     <span key={heading}>{heading}</span>
@@ -31,7 +31,7 @@ export function RecordList({
             </div>
             <ul
                 aria-label={label}
-                className="divide-y divide-kumo-line/60 rounded-lg bg-kumo-base xl:border-kumo-line xl:border-t"
+                className="divide-y divide-kumo-line/60 rounded-lg bg-kumo-base xl:border-t xl:border-kumo-line"
             >
                 {children}
             </ul>
@@ -70,12 +70,12 @@ export function RecordListValue({
 }) {
     return (
         <div className="min-w-0">
-            <dt className="mb-1 text-kumo-subtle text-xs xl:sr-only">
+            <dt className="mb-1 text-xs text-kumo-subtle xl:sr-only">
                 {label}
             </dt>
             <dd
                 className={cn(
-                    "wrap-break-word text-sm tabular-nums",
+                    "text-sm wrap-break-word tabular-nums",
                     className,
                 )}
             >

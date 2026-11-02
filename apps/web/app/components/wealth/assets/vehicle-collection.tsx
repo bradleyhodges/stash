@@ -1,4 +1,5 @@
 import type { VehicleAsset } from "@repo/database/wealth/types";
+
 import { EmptyState } from "../shared/empty-state";
 import { AssetDialog } from "./asset-dialog";
 import {

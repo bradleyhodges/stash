@@ -28,16 +28,16 @@ type Control = HTMLElement & {
     validationMessage?: string;
     disabled?: boolean;
 };
-type FieldRegistration = {
+interface FieldRegistration {
     node: Control | null;
     read: () => FormValue;
     validate: () => string | true;
-};
+}
 export type FormValidation = (data: FormData) => Record<string, string>;
-type FormState = {
+interface FormState {
     methods: UseFormReturn<FormValues>;
     fields: Map<string, FieldRegistration>;
-};
+}
 const FormContext = createContext<FormState | null>(null);
 
 /** Shared registration keeps custom controls and native fields in the same validation lifecycle. */
@@ -67,11 +67,13 @@ export function useAppForm(validate?: FormValidation) {
                 if (message !== true)
                     errors[name] = { type: "validate", message };
             }
+
             return Object.keys(errors).length
                 ? { values: {}, errors }
                 : { values, errors: {} };
         },
     });
+
     return { methods, fields: fields.current };
 }
 
@@ -128,7 +130,7 @@ export function useFieldBinding({
             label,
         };
     }, [value, defaultValue, required, disabled, validate, label]);
-    const { register, unregister, resetField, setValue, getValues } =
+    const { register, unregister, resetField, setValue, getValues, trigger } =
         form?.methods ?? {};
     const fields = form?.fields;
     const submitted = form?.methods.formState.isSubmitted ?? false;
@@ -137,6 +139,7 @@ export function useFieldBinding({
         const current = options.current;
         const result =
             current.value ?? node.current?.value ?? current.defaultValue ?? "";
+
         return typeof result === "boolean" ? result : String(result);
     }, []);
     useEffect(() => {
@@ -155,6 +158,7 @@ export function useFieldBinding({
                         String(currentValue).trim() === "")
                 )
                     return `${current.label} is required.`;
+
                 return (
                     current.validate?.(currentValue) ||
                     node.current?.validationMessage ||
@@ -165,6 +169,7 @@ export function useFieldBinding({
         fields.set(name, field);
         register(name);
         resetField(name, { defaultValue: read() });
+
         return () => {
             fields.delete(name);
             unregister(name);
@@ -179,6 +184,15 @@ export function useFieldBinding({
                 shouldValidate: submitted,
             });
     }, [value, name, getValues, setValue, submitted]);
+    const constraints = useRef({ required, disabled });
+    useEffect(() => {
+        const changed =
+            constraints.current.required !== required ||
+            constraints.current.disabled !== disabled;
+        constraints.current = { required, disabled };
+        // A condition can invalidate or resolve a submitted field without changing its value.
+        if (changed && submitted) void trigger?.(name);
+    }, [required, disabled, submitted, trigger, name]);
     const ref = useCallback(
         (element: Control | null) => {
             node.current = element;
@@ -187,6 +201,7 @@ export function useFieldBinding({
         },
         [fields, name],
     );
+
     return {
         name,
         error,
@@ -257,7 +272,7 @@ export function FieldError({
             role="alert"
             aria-live="polite"
             className={cn(
-                "mt-2 flex flex-row items-center gap-1 text-red-700 text-xs dark:text-red-400",
+                "mt-2 flex flex-row items-center gap-1 text-xs text-red-700 dark:text-red-400",
                 className,
             )}
         >
@@ -278,6 +293,7 @@ export function FormTabErrors({ value }: { value: string }) {
                 if (panel.getAttribute("data-form-tab") === value) return true;
                 panel = panel.parentElement?.closest("[data-form-tab]");
             }
+
             return false;
         },
     ).length;
@@ -291,7 +307,7 @@ export function FormTabErrors({ value }: { value: string }) {
                 exit={{ opacity: 0, scale: 0.5 }}
                 transition={{ duration: 0.2, ease: "easeInOut" }}
                 data-slot="form-tab-errors"
-                className="-ml-1 inline-flex size-4.5 items-center justify-center rounded-full bg-red-600/15 text-red-700 text-xs tabular-nums transition-colors group-hover/tabs-trigger:bg-gray-400/20 group-hover/tabs-trigger:text-inherit group-data-active/tabs-trigger:hidden dark:bg-red-400/15 dark:text-red-300"
+                className="-ml-1 inline-flex size-4.5 items-center justify-center rounded-full bg-red-600/15 text-xs text-red-700 tabular-nums transition-colors group-hover/tabs-trigger:bg-gray-400/20 group-hover/tabs-trigger:text-inherit group-data-active/tabs-trigger:hidden dark:bg-red-400/15 dark:text-red-300"
             >
                 <Tooltip>
                     <TooltipTrigger

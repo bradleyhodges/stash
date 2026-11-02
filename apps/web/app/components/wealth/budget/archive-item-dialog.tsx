@@ -1,7 +1,9 @@
 "use client";
 
 import type { RoutedEntry } from "@repo/database/budget/allocation-types";
+
 import { money } from "@/lib/wealth/format";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { useBudgetEditor } from "./plan-provider";
 

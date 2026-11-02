@@ -1,5 +1,6 @@
 import type { Session } from "@repo/auth";
 import { createContext } from "react";
+
 import type { User } from "@/app/utils/getUserFromSession";
 
 export const UserContext = createContext<{

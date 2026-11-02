@@ -367,7 +367,7 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
         if (this.isAdditionalWorkingDay()) {
             return true;
         }
-        if (workingWeekdays.includes(this.day() as BusinessWeekday)) {
+        if (workingWeekdays.includes(this.day())) {
             return true;
         }
 
@@ -513,6 +513,7 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
     ): Dayjs | undefined {
         const businessDays = this.businessDaysInMonth();
         const lastBusinessDay = businessDays[businessDays.length - 1];
+
         return lastBusinessDay;
     };
 

@@ -3,6 +3,7 @@ import {
     IdentifierError,
 } from "@repo/database/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readPropertyCover,
@@ -22,7 +23,9 @@ const headers = {
     Vary: "Cookie",
     "X-Content-Type-Options": "nosniff",
 };
-type Context = { params: Promise<{ id: string }> };
+interface Context {
+    params: Promise<{ id: string }>;
+}
 function failure(error: unknown) {
     if (error instanceof IdentifierError)
         return NextResponse.json(
@@ -35,6 +38,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("property_cover_request", error);
+
     return NextResponse.json(
         {
             error: "The cover photo could not be updated or loaded. Please try again.",
@@ -52,12 +56,14 @@ async function mutationUser(request: NextRequest) {
         )
     )
         throw new WealthAccessError("Reload the page and try again", 403);
+
     return user;
 }
 export async function GET(_request: NextRequest, context: Context) {
     try {
         const user = await requireWealthUser();
         const { id } = await context.params;
+
         return new NextResponse(
             await readPropertyCover(user, fromPublicId("property", id)),
             {
@@ -72,6 +78,7 @@ export async function PUT(request: NextRequest, context: Context) {
     try {
         const user = await mutationUser(request);
         const { id } = await context.params;
+
         return NextResponse.json(
             await savePropertyCover(
                 user,
@@ -90,6 +97,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     try {
         const user = await mutationUser(request);
         const { id } = await context.params;
+
         return NextResponse.json(
             await removePropertyCover(user, fromPublicId("property", id)),
             {

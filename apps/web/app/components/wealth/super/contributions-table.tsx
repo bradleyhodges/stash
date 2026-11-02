@@ -1,7 +1,9 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactNode } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { SuperContribution, WealthState } from "@/lib/wealth/types";
+
 import { AccountLabel } from "../shared/account-label";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
@@ -50,10 +52,10 @@ export function ContributionsTable({
                     {rows.map((item) => (
                         <RecordListItem key={item.id}>
                             <div className="col-span-2 min-w-0 xl:col-auto">
-                                <p className="wrap-break-word font-medium text-sm">
+                                <p className="text-sm font-medium wrap-break-word">
                                     <AccountLabel name={item.accountName} />
                                 </p>
-                                <p className="mt-1 text-kumo-subtle text-xs">
+                                <p className="mt-1 text-xs text-kumo-subtle">
                                     {dateLabel(item.date)} · {item.currency}
                                 </p>
                             </div>

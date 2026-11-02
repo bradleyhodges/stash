@@ -1,12 +1,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { BusinessLogo } from "../../app/components/wealth/shared/business-logo";
 import { MerchantLogo } from "../../app/components/wealth/transactions/merchant-logo";
 import type { Transaction } from "../transactions/types";
 
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client",
         instanceName: "Stash",
     }),
@@ -25,6 +27,7 @@ afterEach(async () => {
 function image() {
     const img = container.querySelector("img");
     if (!img) throw new Error("Missing logo image");
+
     return img;
 }
 async function fail() {
@@ -38,6 +41,9 @@ it("tries cached artwork before website providers and retains an honest fallback
         ),
     );
     expect(new URL(image().src).pathname).toBe("/cached-logo");
+    await fail();
+    expect(new URL(image().src).pathname).toBe("/_core/logos");
+    expect(new URL(image().src).searchParams.get("domain")).toBe("example.com");
     await fail();
     expect(image().src).toContain("cdn.brandfetch.io/domain/example.com/");
     await fail();
@@ -71,6 +77,23 @@ it("keeps the cached merchant logo when a linked bill presentation has no logo",
     );
 });
 
+it("checks shared artwork before an external source without forwarding its URL", async () => {
+    await act(async () =>
+        root.render(
+            <BusinessLogo
+                sources={["https://provider.example/private-logo?key=secret"]}
+                domain="example.com"
+            />,
+        ),
+    );
+    expect(new URL(image().src).pathname).toBe("/_core/logos");
+    expect(new URL(image().src).search).toBe("?domain=example.com");
+    await fail();
+    expect(image().src).toBe(
+        "https://provider.example/private-logo?key=secret",
+    );
+});
+
 it("uses the employer's website when salary has no cached employer or merchant artwork", async () => {
     const transaction = {
         merchantId: "merchant_01ARZ3NDEKTSV4RRFFQ69G5FAV",
@@ -86,6 +109,8 @@ it("uses the employer's website when salary has no cached employer or merchant a
         root.render(<MerchantLogo transaction={transaction} />),
     );
     expect(new URL(image().src).pathname).toBe("/api/employers/employer/logo");
+    await fail();
+    expect(new URL(image().src).pathname).toBe("/_core/logos");
     await fail();
     expect(image().src).toContain("cdn.brandfetch.io/domain/example.com/");
 });

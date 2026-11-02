@@ -3,7 +3,10 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import { useCallback, useState } from "react";
+
 import type { Employment } from "@/lib/income/types";
+
+import { CurrencyField } from "../../wealth/forms/currency-field";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { FieldError } from "../../wealth/forms/form-state";
@@ -48,6 +51,7 @@ function proRataPercent(
 
 function formatProRataPercent(percent: number): string {
     const rounded = Math.round(percent * 10) / 10;
+
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
@@ -73,12 +77,6 @@ export function EmployerFields({
 
     return (
         <>
-            <input
-                type="hidden"
-                name="currency"
-                value={employment?.currency ?? "AUD"}
-            />
-
             <Field
                 name="legalName"
                 label="Employer name"
@@ -136,6 +134,8 @@ export function EmployerFields({
                     })}
                 />
             </FormGrid>
+
+            <CurrencyField value={employment?.currency} />
 
             <FormGrid
                 className={cn(
@@ -241,6 +241,7 @@ function ProRataHoursFields({
                     period: null,
                 };
                 if (base[key] === message) return current;
+
                 return { ...base, [key]: message };
             });
         },
@@ -248,9 +249,10 @@ function ProRataHoursFields({
     );
 
     if (employmentType === "full") return null;
+
     return (
         <div className="flex flex-col items-start justify-end gap-1">
-            <span className="flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm">
+            <span className="flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]">
                 Pro-rata / part-time hours
                 {!["part"].includes(employmentType) && (
                     <Badge variant="secondary" className="text-gray-500">
@@ -262,7 +264,7 @@ function ProRataHoursFields({
             <FormGrid
                 className={cn(
                     "flex! w-fit grow-0 flex-row items-center gap-1",
-                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
                 )}
             >
                 <NumberField
@@ -312,7 +314,7 @@ function ProRataHoursFields({
                     <option value="day">days</option>
                 </SelectField>
 
-                <span className="px-2 font-semibold text-kumo-subtle text-sm">
+                <span className="px-2 text-sm font-semibold text-kumo-subtle">
                     per
                 </span>
 
@@ -349,7 +351,7 @@ function ProRataHoursFields({
             {proRataCasualFigure &&
                 proRataCasualUnit &&
                 proRataCasualPeriod && (
-                    <span className="mt-0.5 text-kumo-subtle text-xs">
+                    <span className="mt-0.5 text-xs text-kumo-subtle">
                         You work {proRataCasualFigure} {proRataCasualUnit}
                         {proRataCasualFigure === 1 ? "" : "s"} per{" "}
                         {proRataCasualPeriod}
@@ -369,6 +371,7 @@ function ProRataErrors({ errors }: { errors: ProRataCasualErrorFields }) {
     const messages = [errors?.figure, errors?.unit, errors?.period].filter(
         (error) => error !== null,
     );
+
     return messages.length > 0 ? (
         <FieldError id="proRataCasualError" message={messages.join(", ")} />
     ) : null;

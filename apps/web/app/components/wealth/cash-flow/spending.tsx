@@ -7,16 +7,18 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
+
 import { spendingColours } from "@/lib/transactions/insight-colours";
 import { money } from "@/lib/wealth/format";
+
 import { SpendingRing } from "./charts";
 import { FlowList } from "./details";
 
 export function FlowSpending({ flow }: { flow: CashFlow }) {
     return (
         <div className="min-w-0">
-            <h3 className="font-medium text-sm">What you spent on</h3>
-            <p className="mt-1 text-kumo-subtle text-sm">
+            <h3 className="text-sm font-medium">What you spent on</h3>
+            <p className="mt-1 text-sm text-kumo-subtle">
                 Largest categories · bank and reviewed labels
             </p>
             {flow.outflow > 0 ? (
@@ -46,7 +48,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                                         {row.name}
                                     </span>
                                     <span className="shrink-0 font-medium tabular-nums">
-                                        {money(row.amount)}
+                                        {money(row.amount, flow.currency)}
                                     </span>
                                     <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
                                         {(row.amount / flow.outflow) * 100 < 1
@@ -71,6 +73,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                                     <FlowList
                                         title="Spending by category"
                                         rows={flow.categories}
+                                        currency={flow.currency}
                                     />
                                 </div>
                             </CollapsibleContent>
@@ -78,7 +81,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                     )}
                 </>
             ) : (
-                <p className="py-16 text-center text-kumo-subtle text-sm">
+                <p className="py-16 text-center text-sm text-kumo-subtle">
                     No spending in this selection.
                 </p>
             )}

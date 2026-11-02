@@ -1,6 +1,7 @@
 /** Disposable fixtures and preference writes are rolled back together. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import { saveWealthPreferencesInTransaction } from "../wealth/preferences";
 

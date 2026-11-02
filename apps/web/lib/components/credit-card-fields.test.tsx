@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { LoanFields } from "../../app/components/wealth/forms/loan-fields";
 import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import type { Liability } from "../wealth/types";
@@ -43,7 +44,7 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
 });
-const form = () => container.querySelector("form") as HTMLFormElement;
+const form = () => container.querySelector("form")!;
 
 it("shows the percentage and optional floor in the former repayment slot without a cadence selector", async () => {
     await act(async () =>

@@ -1,8 +1,8 @@
-type Waitable<T> = {
+interface Waitable<T> {
     wait(onSuccess: (value: T) => void, onError: () => void): void;
-};
-type PdfDocumentLoadManager = {
-    getOpenDocuments(): Array<{ id: string }>;
+}
+interface PdfDocumentLoadManager {
+    getOpenDocuments(): { id: string }[];
     openDocumentUrl(options: {
         url: string;
         mode: "full-fetch" | "auto";
@@ -11,7 +11,7 @@ type PdfDocumentLoadManager = {
         task: Waitable<{ pageCount: number }>;
     }>;
     closeDocument(id: string): Waitable<void>;
-};
+}
 
 /** Owns one PDF source load and rejects completions after its viewer session ends. */
 export function startPdfViewerDocumentLoad({
@@ -51,12 +51,14 @@ export function startPdfViewerDocumentLoad({
             ownedDocumentId = response.documentId;
             if (cancelled) {
                 closeOwnedDocument();
+
                 return;
             }
             onOpened?.(response.documentId);
             response.task.wait((openedDocument) => {
                 if (cancelled) {
                     closeOwnedDocument();
+
                     return;
                 }
                 onLoaded(openedDocument.pageCount);
@@ -68,6 +70,7 @@ export function startPdfViewerDocumentLoad({
                 });
             }, handleOpenError);
         }, handleOpenError);
+
     return () => {
         cancelled = true;
         closeOwnedDocument();

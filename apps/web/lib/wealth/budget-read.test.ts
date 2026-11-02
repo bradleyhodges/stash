@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+
 import {
     closeNativeFixtures,
     nativeTableFixture,
@@ -33,6 +34,7 @@ const { readBudgetPlan } = await import("@repo/database/budget/read");
 type Row = Record<string, unknown>;
 async function client(tables: Record<string, Row[]>, fail?: string) {
     const fixture = await nativeTableFixture(tables, fail);
+
     return fixture;
 }
 

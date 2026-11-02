@@ -13,9 +13,9 @@ const amount = (value: number) => decimalUnits(value, scale);
 function decimalNumber(value: bigint) {
     return fromDecimalUnits(value, scale);
 }
-/** AUD portfolio totals use all records and exact decimal addition; linked banks are counted once. */
-export function calculateWealthSummary(
-    data: {
+/** Total one currency exactly, counting linked banks once and excluding other currencies without conversion. */
+export const calculateWealthSummary = (
+    portfolio: {
         assets: Asset[];
         accounts: BankAccount[];
         liabilities: Liability[];
@@ -23,18 +23,27 @@ export function calculateWealthSummary(
         superAccounts: SuperAccount[];
     },
     now = new Date(),
-): WealthSummary {
+    currency = "AUD",
+): WealthSummary => {
+    // Coverage and freshness describe the records used in these totals only.
+    const data = {
+        assets: portfolio.assets.filter((row) => row.currency === currency),
+        accounts: portfolio.accounts.filter((row) => row.currency === currency),
+        liabilities: portfolio.liabilities.filter(
+            (row) => row.currency === currency,
+        ),
+        holdings: portfolio.holdings.filter((row) => row.currency === currency),
+        superAccounts: portfolio.superAccounts.filter(
+            (row) => row.currency === currency,
+        ),
+    };
     const accounts = data.accounts.filter(
         (a) => !data.liabilities.some((l) => l.linkedAccountId === a.id),
     );
     const sum = <T extends { currency: string }>(
         rows: T[],
         value: (row: T) => bigint,
-    ) =>
-        rows.reduce(
-            (total, row) => total + (row.currency === "AUD" ? value(row) : 0n),
-            0n,
-        );
+    ) => rows.reduce((total, row) => total + value(row), 0n);
     const bankAssets = sum(accounts, (a) =>
         amount(Math.max(a.balance ?? 0, 0)),
     );
@@ -91,16 +100,17 @@ export function calculateWealthSummary(
     const excludedCurrencies = [
         ...new Set(
             [
-                ...data.assets,
-                ...data.liabilities,
-                ...accounts,
-                ...data.holdings,
-                ...data.superAccounts,
+                ...portfolio.assets,
+                ...portfolio.liabilities,
+                ...portfolio.accounts,
+                ...portfolio.holdings,
+                ...portfolio.superAccounts,
             ]
                 .map((a) => a.currency)
-                .filter((c) => c !== "AUD"),
+                .filter((c) => c !== currency),
         ),
     ].sort();
+
     return {
         assets: decimalNumber(assets),
         liabilities: decimalNumber(liabilities),
@@ -121,4 +131,4 @@ export function calculateWealthSummary(
         incomplete,
         missingBalances,
     };
-}
+};

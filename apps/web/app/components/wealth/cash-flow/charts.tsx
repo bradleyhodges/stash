@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 function PlotLoading() {
     return (
         <div
-            className="flex h-64 items-center justify-center text-kumo-subtle text-sm"
+            className="flex h-64 items-center justify-center text-sm text-kumo-subtle"
             role="status"
         >
             Preparing chart…
@@ -20,15 +20,4 @@ export const CashFlowTrend = dynamic(
 export const SpendingRing = dynamic(
     () => import("./plots").then((module) => module.SpendingRing),
     { loading: () => <div className="mx-auto h-48 w-48" />, ssr: false },
-);
-export const MoneySankey = dynamic(
-    () => import("./plots").then((module) => module.MoneySankey),
-    {
-        loading: () => (
-            <div className="hidden h-90 md:block">
-                <PlotLoading />
-            </div>
-        ),
-        ssr: false,
-    },
 );

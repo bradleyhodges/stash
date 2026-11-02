@@ -1,0 +1,414 @@
+import { randomBytes } from "node:crypto";
+import { lstat } from "node:fs/promises";
+import { isAbsolute, join, parse, resolve } from "node:path";
+
+import type pg from "pg";
+import { z } from "zod";
+
+import type { Environment } from "../../config.js";
+import { withDatabaseEnvironment } from "../backups/database.js";
+import {
+    privateDirectory,
+    readPrivateJson,
+    writePrivateJson,
+} from "../backups/private-files.js";
+import { runBackupProcess } from "../backups/process.js";
+
+import {
+    cleanupDatabaseResources,
+    configuration,
+    createDatabaseResources,
+    RecoveryDatabaseError,
+    resources,
+    session,
+    withDatabaseResources,
+} from "./database-resources.js";
+
+export { RecoveryDatabaseError } from "./database-resources.js";
+
+/** Dispose only an untrusted candidate journal; target journals have a separate entry point. */
+export const cleanupRecoveryDatabase = (options: {
+    metadataPath: string;
+    env?: Environment;
+}): Promise<void> =>
+    cleanupDatabaseResources({
+        ...options,
+        parseMetadata: (value) => metadataSchema.parse(value),
+    });
+
+const metadataSchema = z.strictObject({
+    version: z.literal(1),
+    token: z.string().regex(/^[a-f0-9]{64}$/),
+    cluster: z.string().regex(/^[a-f0-9]{64}$/),
+    lockKey: z.tuple([
+        z.number().int().min(-2147483648).max(2147483647),
+        z.number().int().min(-2147483648).max(2147483647),
+    ]),
+    database: z.string().regex(/^stash_restore_[a-f0-9]{32}$/),
+    role: z.string().regex(/^stash_restore_role_[a-f0-9]{32}$/),
+    databaseOid: z.number().int().positive().nullable(),
+    roleOid: z.number().int().positive().nullable(),
+    phase: z.enum(["creating", "restoring", "untrusted", "reading"]),
+});
+type Metadata = z.infer<typeof metadataSchema>;
+
+export interface RecoveryMigration {
+    name: string;
+    sha256: string;
+}
+
+interface Options {
+    input: string;
+    workingDirectory: string;
+    env?: Environment;
+    signal: AbortSignal;
+    /** Trusted installed migration order, never obtained from the candidate itself. */
+    expectedMigrations: readonly RecoveryMigration[];
+    timeoutMs?: number;
+}
+
+export interface RecoveryDatabaseCandidate {
+    /** Successful restore is not proof that archived functions, triggers or types are safe. */
+    trust: "untrusted";
+    database: string;
+    role: string;
+    databaseOid: number;
+    roleOid: number;
+    metadataPath: string;
+    migrations: readonly RecoveryMigration[];
+    dispose(): Promise<void>;
+}
+
+/** Queries remain on the restricted source session; credentials and connection control never leave this module. */
+export interface RecoveryDatabaseReader {
+    readonly migrations: readonly RecoveryMigration[];
+    readonly signal: AbortSignal;
+    query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
+        text: string,
+        values?: readonly unknown[],
+    ): Promise<pg.QueryResult<Row>>;
+}
+
+/**
+ * Read a sealed UNTRUSTED candidate through a fresh restricted login and a stable read-only snapshot.
+ *
+ * Only trusted internal extraction code may supply the callback. It must use fixed, validated
+ * queries; the source's executable objects remain untrusted. Never pass the reader to HTTP code.
+ * A crashed prior read is resealed before reopening, and every outcome reseals with fresh control
+ * authority rather than running archive SQL as the migration owner.
+ * The callback must use reader.signal for all other I/O and settle cooperatively. Its
+ * settlement is always awaited so caller rollback cannot race late target writes.
+ */
+export const readRecoveryDatabase = async <T>(
+    options: {
+        metadataPath: string;
+        env?: Environment;
+        signal: AbortSignal;
+        expectedMigrations: readonly RecoveryMigration[];
+        timeoutMs?: number;
+    },
+    operation: (source: RecoveryDatabaseReader) => Promise<T>,
+): Promise<T> => {
+    const env = options.env ?? process.env;
+    const timeoutMs = options.timeoutMs ?? 15 * 60_000;
+    let config: ReturnType<typeof configuration>;
+    let metadata: Metadata;
+    try {
+        config = configuration(env);
+        if (!isAbsolute(options.metadataPath))
+            throw new RecoveryDatabaseError("invalid_configuration");
+        metadata = metadataSchema.parse(
+            await readPrivateJson(options.metadataPath),
+        );
+        if (
+            !isAbsolute(options.metadataPath) ||
+            !["untrusted", "reading"].includes(metadata.phase) ||
+            metadata.databaseOid === null ||
+            metadata.roleOid === null ||
+            config.cluster !== metadata.cluster ||
+            decodeURIComponent(config.url.pathname.slice(1)) ===
+                metadata.database ||
+            !Number.isSafeInteger(timeoutMs) ||
+            timeoutMs < 1 ||
+            timeoutMs > 3_600_000 ||
+            !options.expectedMigrations.length ||
+            options.expectedMigrations.length > 1000 ||
+            options.expectedMigrations.some(
+                (migration, index) =>
+                    !migration.name.startsWith(
+                        `${String(index + 1).padStart(4, "0")}-`,
+                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
+            )
+        )
+            throw new RecoveryDatabaseError("invalid_configuration");
+    } catch {
+        throw new RecoveryDatabaseError("invalid_configuration");
+    }
+    if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
+    return withDatabaseResources(
+        {
+            config,
+            metadata,
+            metadataPath: options.metadataPath,
+            signal: options.signal,
+            timeoutMs,
+            activePhase: "reading",
+            sealedPhase: "untrusted",
+            failureCode: "read_failed",
+        },
+        (client, signal) =>
+            withRecoveryReader(
+                client,
+                signal,
+                options.expectedMigrations,
+                operation,
+            ),
+    );
+};
+
+/** Internal read-only adapter used only with a direct verified candidate or trusted-target session. */
+export const withRecoveryReader = async <T>(
+    client: pg.Client,
+    signal: AbortSignal,
+    expectedMigrations: readonly RecoveryMigration[],
+    operation: (reader: RecoveryDatabaseReader) => Promise<T>,
+): Promise<T> => {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    let reading = true;
+    try {
+        const migrations = await validateCandidate(client, expectedMigrations);
+        const reader: RecoveryDatabaseReader = {
+            migrations,
+            signal,
+            async query<Row extends pg.QueryResultRow>(
+                text: string,
+                values?: readonly unknown[],
+            ): Promise<pg.QueryResult<Row>> {
+                if (!reading) throw new RecoveryDatabaseError("read_failed");
+                if (signal.aborted)
+                    throw new RecoveryDatabaseError("cancelled");
+                const result = await client.query<Row>(
+                    text,
+                    values ? [...values] : undefined,
+                );
+                if (!reading || signal.aborted)
+                    throw new RecoveryDatabaseError("cancelled");
+                return result;
+            },
+        };
+        if (signal.aborted) throw new RecoveryDatabaseError("cancelled");
+        // Await target-side cancellation too; a Promise.race would allow late writes after rollback.
+        const value = await operation(reader);
+        if (signal.aborted) throw new RecoveryDatabaseError("cancelled");
+        return value;
+    } finally {
+        reading = false;
+        if (!signal.aborted) await client.query("ROLLBACK");
+    }
+};
+
+/** Check compatibility as the restore login, without executing migrations or trusting archived executable objects. */
+export const validateCandidate = async (
+    client: pg.Client,
+    expected: readonly RecoveryMigration[],
+): Promise<readonly RecoveryMigration[]> => {
+    const tables = await client.query<{ relname: string }>(
+        "SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stash' AND c.relkind='r' AND c.relname = ANY($1::text[])",
+        [["user", "user_role", "account", "schema_migration"]],
+    );
+    const columns = await client.query<{ attname: string }>(
+        "SELECT a.attname FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stash' AND c.relname='schema_migration' AND a.atttypid=25 AND a.attname IN ('name','sha256') AND NOT a.attisdropped",
+    );
+    if (tables.rowCount !== 4 || columns.rowCount !== 2)
+        throw new RecoveryDatabaseError("incompatible_dump");
+
+    const rows = (
+        await client.query<RecoveryMigration>(
+            'SELECT name,sha256 FROM stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1',
+            [expected.length + 1],
+        )
+    ).rows;
+    if (
+        !rows.length ||
+        rows.length > expected.length ||
+        rows.some(
+            (row, index) =>
+                row.name !== expected[index].name ||
+                row.sha256 !== expected[index].sha256,
+        )
+    )
+        throw new RecoveryDatabaseError("incompatible_dump");
+    return rows;
+};
+
+/**
+ * Restore untrusted archive SQL directly as a fresh restricted login in a disposable database.
+ *
+ * The sealed result remains UNTRUSTED: matching migrations do not authorize promotion or
+ * execution as the migration owner. No ownership transfer, live rename or migration occurs.
+ */
+export const restoreRecoveryDatabase = async (
+    options: Options,
+): Promise<RecoveryDatabaseCandidate> => {
+    const env = options.env ?? process.env;
+    let config: ReturnType<typeof configuration>;
+    const timeoutMs = options.timeoutMs ?? 15 * 60_000;
+    const workingDirectory = resolve(options.workingDirectory);
+    try {
+        config = configuration(env);
+        if (
+            !isAbsolute(options.input) ||
+            !isAbsolute(options.workingDirectory) ||
+            workingDirectory === parse(workingDirectory).root ||
+            !Number.isSafeInteger(timeoutMs) ||
+            timeoutMs < 1 ||
+            timeoutMs > 3_600_000 ||
+            !options.expectedMigrations.length ||
+            options.expectedMigrations.length > 1000 ||
+            options.expectedMigrations.some(
+                (migration, index) =>
+                    !migration.name.startsWith(
+                        `${String(index + 1).padStart(4, "0")}-`,
+                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
+            )
+        )
+            throw new RecoveryDatabaseError("invalid_configuration");
+    } catch {
+        throw new RecoveryDatabaseError("invalid_configuration");
+    }
+    if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
+    try {
+        const input = await lstat(options.input);
+        if (
+            !input.isFile() ||
+            input.isSymbolicLink() ||
+            input.size < 5 ||
+            input.size > 64 * 1024 ** 3
+        )
+            throw new RecoveryDatabaseError("invalid_dump");
+    } catch {
+        throw new RecoveryDatabaseError("invalid_dump");
+    }
+    const suffix = randomBytes(16).toString("hex");
+    const lockKey = randomBytes(8);
+    const metadata: Metadata = {
+        version: 1,
+        token: randomBytes(32).toString("hex"),
+        cluster: config.cluster,
+        // Unlike the role comment marker, the cleanup lock remains private to the journal.
+        lockKey: [lockKey.readInt32BE(0), lockKey.readInt32BE(4)],
+        database: `stash_restore_${suffix}`,
+        role: `stash_restore_role_${suffix}`,
+        databaseOid: null,
+        roleOid: null,
+        phase: "creating",
+    };
+    const metadataPath = join(workingDirectory, `database-${suffix}.json`);
+    try {
+        await privateDirectory(workingDirectory);
+        await writePrivateJson(metadataPath, metadata);
+    } catch {
+        throw new RecoveryDatabaseError("restore_failed");
+    }
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const signal = AbortSignal.any([options.signal, deadline]);
+    const password = randomBytes(32).toString("hex");
+    try {
+        await createDatabaseResources(
+            config,
+            metadata,
+            metadataPath,
+            password,
+            signal,
+        );
+        metadata.phase = "restoring";
+        await writePrivateJson(metadataPath, metadata);
+
+        const restrictedURL = new URL(config.url);
+        restrictedURL.pathname = `/${metadata.database}`;
+        restrictedURL.username = metadata.role;
+        restrictedURL.password = password;
+        const restricted = { ...config, url: restrictedURL };
+        await session(restricted, signal, (client) =>
+            client.query(
+                `REVOKE CONNECT,TEMPORARY ON DATABASE "${metadata.database}" FROM PUBLIC`,
+            ),
+        );
+
+        // pg_restore never receives the owner login, and RESET ROLE cannot escape this session identity.
+        await withDatabaseEnvironment(
+            {
+                workingDirectory,
+                env: {
+                    DATABASE_URL: restrictedURL.href,
+                    DATABASE_SSL: env.DATABASE_SSL,
+                    DATABASE_SSL_CA: env.DATABASE_SSL_CA,
+                },
+            },
+            (childEnv) =>
+                runBackupProcess({
+                    executable: env.STASH_PG_RESTORE_PATH ?? "pg_restore",
+                    args: [
+                        "--format=custom",
+                        "--no-owner",
+                        "--no-acl",
+                        "--single-transaction",
+                        "--exit-on-error",
+                        "--no-password",
+                        `--dbname=${childEnv.PGDATABASE}`,
+                        options.input,
+                    ],
+                    env: { ...childEnv, PGAPPNAME: "stash-recovery-restore" },
+                    signal,
+                    timeoutMs,
+                }),
+        );
+        signal.throwIfAborted();
+        const migrations = await session(restricted, signal, async (client) => {
+            await client.query("BEGIN READ ONLY");
+            const result = await validateCandidate(
+                client,
+                options.expectedMigrations,
+            );
+            await client.query("ROLLBACK");
+            return result;
+        });
+        await session(config, signal, async (client) => {
+            await resources(client, metadata);
+            await client.query(
+                `ALTER ROLE "${metadata.role}" NOLOGIN PASSWORD NULL`,
+            );
+            await client.query(
+                `ALTER DATABASE "${metadata.database}" ALLOW_CONNECTIONS false`,
+            );
+            await client.query(
+                "SELECT pg_catalog.pg_terminate_backend(pid) FROM pg_catalog.pg_stat_activity WHERE usesysid=$1",
+                [metadata.roleOid],
+            );
+        });
+        metadata.phase = "untrusted";
+        await writePrivateJson(metadataPath, metadata);
+        signal.throwIfAborted();
+        if (metadata.databaseOid === null || metadata.roleOid === null)
+            throw new RecoveryDatabaseError("restore_failed");
+
+        return {
+            trust: "untrusted",
+            database: metadata.database,
+            role: metadata.role,
+            databaseOid: metadata.databaseOid,
+            roleOid: metadata.roleOid,
+            metadataPath,
+            migrations,
+            dispose: () => cleanupRecoveryDatabase({ metadataPath, env }),
+        };
+    } catch (error) {
+        await cleanupRecoveryDatabase({ metadataPath, env });
+        if (options.signal.aborted)
+            throw new RecoveryDatabaseError("cancelled");
+        if (deadline.aborted) throw new RecoveryDatabaseError("timeout");
+        throw error instanceof RecoveryDatabaseError
+            ? error
+            : new RecoveryDatabaseError("restore_failed");
+    }
+};

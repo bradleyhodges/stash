@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+
 import { fromMinorUnits } from "./money";
 
 it("converts cached integer minor units for two, zero and three decimal currencies", () => {

@@ -14,5 +14,6 @@ export function creditCardMinimum(
         (owing * decimalUnits(percentage, 4) + 500000n) / 1000000n;
     const baseline = decimalUnits(floor ?? 0, 2);
     const minimum = percentageAmount > baseline ? percentageAmount : baseline;
+
     return fromDecimalUnits(minimum > owing ? owing : minimum, 2);
 }

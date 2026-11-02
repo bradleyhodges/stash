@@ -1,7 +1,9 @@
 "use client";
 
 import type { ComponentProps } from "react";
+
 import type { Frequency } from "@/lib/wealth/types";
+
 import { MoneyField } from "./number-field";
 import { ListSelectField, SelectField } from "./select-field";
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, useContext, useState } from "react";
+
 import { useWealth } from "@/lib/wealth/client";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 
@@ -37,5 +38,6 @@ export function useAccounts() {
         throw new Error(
             "Account components must be used within AccountsProvider",
         );
+
     return context;
 }

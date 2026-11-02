@@ -23,6 +23,7 @@ export function accountHealth(
         observed < now - 2 * 86_400_000
     )
         return "older";
+
     return "recent";
 }
 
@@ -35,6 +36,7 @@ export function filterAccounts(
     now = Date.now(),
 ) {
     const needle = search.trim().toLocaleLowerCase();
+
     return accounts.filter(
         (account) =>
             (!needle ||
@@ -60,5 +62,6 @@ export function groupAccounts(accounts: BankAccount[]) {
         rows.push(account);
         groups.set(name, rows);
     }
+
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
 }

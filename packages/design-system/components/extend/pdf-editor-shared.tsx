@@ -10,6 +10,7 @@ import {
 } from "@repo/design-system/components/ui/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
+
 import {
     DEFAULT_SCROLL_AREA_VIEWPORT_SELECTOR,
     PdfEditorScrollAreaResolverContext,
@@ -282,11 +283,11 @@ export function PdfEditorPanelHeader({
     return (
         <div className="flex shrink-0 items-start justify-between gap-2 border-b px-3 py-2.5">
             <div className="min-w-0">
-                <div className="truncate font-medium text-foreground text-sm">
+                <div className="truncate text-sm font-medium text-foreground">
                     {title}
                 </div>
                 {description ? (
-                    <div className="mt-0.5 text-muted-foreground text-xs">
+                    <div className="mt-0.5 text-xs text-muted-foreground">
                         {description}
                     </div>
                 ) : null}
@@ -332,9 +333,9 @@ export function PdfEditorEmptyState({
                     <Glyph className="size-5" />
                 </div>
             ) : null}
-            <div className="font-medium text-foreground text-sm">{title}</div>
+            <div className="text-sm font-medium text-foreground">{title}</div>
             {description ? (
-                <div className="max-w-56 text-muted-foreground text-xs">
+                <div className="max-w-56 text-xs text-muted-foreground">
                     {description}
                 </div>
             ) : null}
@@ -359,7 +360,7 @@ export function PdfEditorSection({
             {title || actions ? (
                 <div className="flex items-center justify-between gap-2">
                     {title ? (
-                        <div className="font-medium text-muted-foreground text-xs">
+                        <div className="text-xs font-medium text-muted-foreground">
                             {title}
                         </div>
                     ) : (
@@ -386,7 +387,7 @@ export function PdfEditorFieldLabel({
         <label
             htmlFor={htmlFor}
             className={cn(
-                "block font-medium text-foreground text-xs",
+                "block text-xs font-medium text-foreground",
                 className,
             )}
         >
@@ -436,7 +437,7 @@ export function PdfEditorCheckbox({
             <span className="min-w-0">
                 <span className="block leading-4">{label}</span>
                 {description ? (
-                    <span className="block text-muted-foreground text-xs">
+                    <span className="block text-xs text-muted-foreground">
                         {description}
                     </span>
                 ) : null}
@@ -467,7 +468,7 @@ export function PdfEditorSwatch({
             aria-pressed={active}
             onClick={onClick}
             className={cn(
-                "relative shrink-0 rounded-full border border-black/10 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring dark:border-white/15",
+                "relative shrink-0 rounded-full border border-black/10 transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/15",
                 size === "sm" ? "size-4" : "size-5",
                 active &&
                     "ring-2 ring-ring ring-offset-2 ring-offset-background",
@@ -483,6 +484,7 @@ export function PdfEditorSwatch({
             }
         />
     );
+
     return label ? (
         <PdfEditorTooltip label={label}>{swatch}</PdfEditorTooltip>
     ) : (
@@ -536,11 +538,14 @@ export function PdfEditorScrollArea({
             console.error(
                 `PDFEditor could not resolve the scroll viewport. Add ${DEFAULT_SCROLL_AREA_VIEWPORT_SELECTOR} to your ScrollArea viewport or pass resolveScrollAreaViewport.`,
             );
+
             return;
         }
         setViewportRef(viewport);
+
         return () => setViewportRef(null);
     }, [resolveViewport, setViewportRef]);
+
     return (
         <div
             ref={containerRef}

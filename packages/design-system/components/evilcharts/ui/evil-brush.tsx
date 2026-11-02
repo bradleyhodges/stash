@@ -19,6 +19,7 @@ import * as m from "motion/react-m";
 import * as React from "react";
 import { useCallback } from "react";
 import type { AreaProps as RechartsAreaProps } from "recharts";
+
 import { useRecharts } from "./recharts-loader";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -133,6 +134,7 @@ function useBrushDrag({
     const toIndexDelta = useCallback(
         (px: number) => {
             if (!containerRef.current || totalPoints <= 1) return 0;
+
             return Math.round(
                 (px / containerRef.current.getBoundingClientRect().width) *
                     (totalPoints - 1),
@@ -296,12 +298,14 @@ function EvilBrushContent({
             if (mode === "left") {
                 const maxStart = Math.max(0, endIndex - minSpan);
                 startIndex = Math.min(startIndex, maxStart);
+
                 return { startIndex, endIndex };
             }
 
             if (mode === "right") {
                 const minEnd = Math.min(maxIndex, startIndex + minSpan);
                 endIndex = Math.max(endIndex, minEnd);
+
                 return { startIndex, endIndex };
             }
 
@@ -311,6 +315,7 @@ function EvilBrushContent({
                     startIndex = Math.max(0, endIndex - minSpan);
                 }
             }
+
             return { startIndex, endIndex };
         },
         [totalPoints, minSpan],
@@ -419,6 +424,7 @@ function EvilBrushContent({
         (idx: number) => {
             if (!xDataKey) return String(idx);
             const v = data[idx]?.[xDataKey];
+
             return formatLabel ? formatLabel(v, idx) : String(v ?? idx);
         },
         [data, xDataKey, formatLabel],
@@ -541,7 +547,7 @@ function BrushHandle({
             {label && (
                 <div
                     className={cn(
-                        "pointer-events-none absolute -bottom-3 -translate-y-1/2 whitespace-nowrap rounded-[3px] bg-foreground px-1 py-px font-medium text-[8px] text-background leading-tight opacity-0 group-hover:opacity-100",
+                        "pointer-events-none absolute -bottom-3 -translate-y-1/2 rounded-[3px] bg-foreground px-1 py-px text-[8px] leading-tight font-medium whitespace-nowrap text-background opacity-0 group-hover:opacity-100",
                         isLeft ? "left-1.5" : "right-1.5",
                     )}
                 >
@@ -722,6 +728,7 @@ function MiniChart({
 
     if (variant === "bar") {
         const r = barRadius ?? 3;
+
         return (
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart

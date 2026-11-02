@@ -15,7 +15,9 @@ import {
 } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 import { type ReactNode, useState } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { BudgetGridRow, periodFactor } from "./grid-row";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
@@ -88,7 +90,7 @@ export function BudgetCategoryGroup({
         >
             <tr
                 className={cn(
-                    "peer/row w-full border-kumo-line border-y bg-kumo-tint",
+                    "peer/row w-full border-y border-kumo-line bg-kumo-tint",
                     isDropTarget &&
                         editor.editing &&
                         "bg-blue-50 dark:bg-blue-950/40",
@@ -124,7 +126,7 @@ export function BudgetCategoryGroup({
                     <td
                         key={column}
                         className={cn(
-                            "items-center gap-2 px-3 font-semibold text-kumo-subtle/70 text-sm tabular-nums transition-none",
+                            "items-center gap-2 px-3 text-sm font-semibold text-kumo-subtle/70 tabular-nums transition-none",
                             isDropTarget && editor.editing && "opacity-0",
                             index === 0
                                 ? "text-left font-normal"
@@ -137,13 +139,13 @@ export function BudgetCategoryGroup({
                                 column === "weekly" ||
                                 column === "yearly") &&
                             (currencies.length > 1 ? (
-                                <span className="font-normal text-kumo-subtle text-xs">
+                                <span className="text-xs font-normal text-kumo-subtle">
                                     Mixed currencies
                                 </span>
                             ) : (
                                 money(
                                     (monthly * 12) / periodFactor[column],
-                                    currencies[0] ?? "AUD",
+                                    currencies[0] ?? plan.currency,
                                     !(plan.editor?.showCents ?? true),
                                 )
                             ))}
@@ -276,7 +278,7 @@ function CategoryAddItemRow({
                                 variant="ghost"
                                 disabled={editor.saving}
                                 className={cn(
-                                    "min-h-10 w-full justify-start border border-kumo-line border-dashed px-3 text-kumo-subtle text-sm hover:border-primary/50 hover:text-primary",
+                                    "min-h-10 w-full justify-start border border-dashed border-kumo-line px-3 text-sm text-kumo-subtle hover:border-primary/50 hover:text-primary",
                                     isDropTarget &&
                                         "border-primary/50 text-primary",
                                 )}

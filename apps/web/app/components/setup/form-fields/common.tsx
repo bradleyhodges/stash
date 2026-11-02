@@ -3,10 +3,11 @@ import { FieldLabel as BaseFieldLabel } from "@repo/design-system/components/fie
 import { cn } from "@repo/design-system/lib/utils";
 import { Fragment } from "react";
 import type { Control, UseFormClearErrors } from "react-hook-form";
+
 import { InfoPopover } from "@/app/components/wealth/shared/info-popover";
 import type { FormSchema } from "@/app/schemas/setup/form";
 
-export type CommonFieldProps = {
+export interface CommonFieldProps {
     control: Control<FormSchema>;
     label: string;
     optional?: boolean | undefined;
@@ -14,7 +15,7 @@ export type CommonFieldProps = {
     help?: string | React.ReactNode | undefined;
     helpLabel?: string;
     clearErrors: UseFormClearErrors<FormSchema>;
-};
+}
 
 export const HelpLabel = ({
     fieldLabel,
@@ -43,7 +44,7 @@ export const FieldLabel = ({
             htmlFor={id}
             data-slot="field-label"
             className={cn(
-                "flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground",
+                "flex items-center gap-0.5 text-sm font-semibold text-[#32373d] dark:text-foreground",
                 className,
             )}
         >

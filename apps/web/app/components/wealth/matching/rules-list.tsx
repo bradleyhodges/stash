@@ -4,12 +4,14 @@ import { billMerchantNames } from "@repo/database/budget-matching/matcher";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
+
 import {
     useBillMatchingCommand,
     useBillMatchingRules,
 } from "@/lib/wealth/bill-matching";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { LoadState } from "../shared/load-state";
 import { TextLink } from "../shared/text-link";
@@ -17,6 +19,7 @@ import { BillRuleDialog } from "./rule-dialog";
 
 function describeRule(rule: BillMatchingRule) {
     const names = billMerchantNames(rule);
+
     return [
         rule.merchantId || names.length
             ? names.length
@@ -68,10 +71,11 @@ export function BillMatchingRulesList() {
         (source) =>
             !query.data.rules.some((rule) => rule.sourceKey === source.id),
     );
+
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-2xl text-kumo-subtle text-sm">
+                <p className="max-w-2xl text-sm text-kumo-subtle">
                     Link bank charges to budget items. All enabled conditions
                     must match, and transfers are excluded.
                 </p>
@@ -91,7 +95,7 @@ export function BillMatchingRulesList() {
                 )}
             </div>
             {(query.error || budget.error) && (
-                <p role="alert" className="text-destructive text-sm">
+                <p role="alert" className="text-sm text-destructive">
                     The latest matching rules could not be loaded. Refresh
                     before making changes.
                 </p>
@@ -108,15 +112,16 @@ export function BillMatchingRulesList() {
                                 ? "This item's currency changed or it is no longer available."
                                 : null);
                         const available = !sourceIssue;
+
                         return (
                             <li
                                 key={rule.id}
                                 className="flex flex-wrap items-center gap-3 px-4 py-4"
                             >
                                 <div className="min-w-0 flex-1">
-                                    <p className="font-medium text-sm">
+                                    <p className="text-sm font-medium">
                                         {rule.name}
-                                        <span className="ml-2 font-normal text-kumo-subtle text-xs">
+                                        <span className="ml-2 text-xs font-normal text-kumo-subtle">
                                             {!available
                                                 ? "Needs review"
                                                 : rule.enabled
@@ -125,15 +130,15 @@ export function BillMatchingRulesList() {
                                         </span>
                                     </p>
                                     {!available && (
-                                        <p className="mt-1 text-amber-800 text-xs dark:text-amber-300">
+                                        <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
                                             {sourceIssue} Remove this rule to
                                             set up matching again.
                                         </p>
                                     )}
-                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                    <p className="mt-1 text-sm text-kumo-subtle">
                                         {describeRule(rule)}
                                     </p>
-                                    <p className="mt-1 text-kumo-subtle text-xs">
+                                    <p className="mt-1 text-xs text-kumo-subtle">
                                         Budget item:{" "}
                                         {source?.name ?? "Unavailable item"}
                                     </p>
@@ -180,9 +185,9 @@ export function BillMatchingRulesList() {
                     })}
                 </ul>
             ) : (
-                <div className="rounded-lg border border-kumo-line border-dashed px-6 py-10 text-center">
+                <div className="rounded-lg border border-dashed border-kumo-line px-6 py-10 text-center">
                     <p className="font-medium">Link your first bill</p>
-                    <p className="mt-2 text-kumo-subtle text-sm">
+                    <p className="mt-2 text-sm text-kumo-subtle">
                         Choose an expense and select past payments to build a
                         matching rule.
                     </p>

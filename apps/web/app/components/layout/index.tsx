@@ -1,10 +1,5 @@
 import { getInstanceConfig } from "@repo/database/instance-config";
-import IconBlack from "@repo/design-system/branding/stash/icon@black.svg";
-import IconColour from "@repo/design-system/branding/stash/icon@colour.svg";
-import IconWhite from "@repo/design-system/branding/stash/icon@colour.svg";
-import ProBadgeColour from "@repo/design-system/branding/stash/pro-badge@colour.svg";
 import WordmarkColour from "@repo/design-system/branding/stash/wordmark@black.svg";
-import WordmarkWhite from "@repo/design-system/branding/stash/wordmark@white.svg";
 import {
     Sidebar,
     SidebarHeader,
@@ -15,12 +10,15 @@ import { IconMenu2 } from "@tabler/icons-react";
 import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
+
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
+
 import { WhatsNewAutoOpen } from "../settings/application/whats-new";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
+import { InstanceBrand } from "./instance-brand";
 import { SidebarFooter } from "./sidebar/footer";
 import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
@@ -32,7 +30,7 @@ export const AuthenticatedLayout = async ({
     children: ReactNode;
 }) => {
     const config = await getInstanceConfig();
-    const isPro = Boolean(config.stash_pro_product_key);
+
     return (
         <InstanceConfigProvider
             value={{
@@ -40,6 +38,7 @@ export const AuthenticatedLayout = async ({
                     ? config.brandfetch_client_id
                     : "",
                 instanceName: config.instance_name,
+                currency: config.currency,
                 dateFormat: config.date_format,
                 timeFormat: config.time_format,
             }}
@@ -64,44 +63,10 @@ export const AuthenticatedLayout = async ({
                     resizable={false}
                 >
                     <Sidebar className="group/sidebar peer/sidebar-rail relative! z-50 hidden h-dvh w-full data-[mobile=true]:flex data-[resizing=true]:animate-none data-[resizing=true]:transition-none data-[resizing=true]:duration-0 data-[resizing=true]:**:animate-none! data-[resizing=true]:**:transition-none! data-[resizing=true]:**:duration-0! md:top-(--preview-banner-height,0px) md:flex md:h-[calc(100vh-var(--preview-banner-height,0))] md:w-77.5! print:hidden">
-                        <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-kumo-line border-r bg-kumo-elevated md:fixed md:w-77.5!">
+                        <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-r border-kumo-line bg-kumo-elevated md:fixed md:w-77.5!">
                             <div className="flex size-full flex-col">
-                                <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-kumo-line border-b px-6">
-                                    <div className="flex items-center gap-1">
-                                        <Image
-                                            src={isPro ? IconBlack : IconColour}
-                                            className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
-                                            aria-hidden={true}
-                                            alt=""
-                                        />
-                                        <Image
-                                            src={IconWhite}
-                                            className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
-                                            aria-hidden={true}
-                                            alt=""
-                                        />
-                                        <Image
-                                            src={WordmarkColour}
-                                            className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
-                                            alt="Stash"
-                                            aria-hidden={true}
-                                        />
-                                        <Image
-                                            src={WordmarkWhite}
-                                            className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
-                                            alt="Stash"
-                                            aria-hidden={true}
-                                        />
-
-                                        {isPro && (
-                                            <Image
-                                                src={ProBadgeColour}
-                                                className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 select-none drop-shadow-md drop-shadow-primary/20"
-                                                alt="Pro"
-                                                aria-hidden={true}
-                                            />
-                                        )}
-                                    </div>
+                                <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-b border-kumo-line px-6">
+                                    <InstanceBrand />
                                 </SidebarHeader>
 
                                 <SidebarNavigation />
@@ -112,7 +77,7 @@ export const AuthenticatedLayout = async ({
                     </Sidebar>
 
                     <div className="flex min-h-[calc(100vh-56px)] min-w-0 flex-col">
-                        <header className="sticky top-(--preview-banner-height,0px) z-20 flex shrink-0 flex-col items-center border-kumo-line border-b bg-kumo-elevated/95 backdrop-blur-sm md:h-14.5">
+                        <header className="sticky top-(--preview-banner-height,0px) z-20 flex shrink-0 flex-col items-center border-b border-kumo-line bg-kumo-elevated/95 backdrop-blur-sm md:h-14.5">
                             <div className="flex w-full items-center justify-between gap-3 px-4 py-1 sm:gap-8 sm:px-6">
                                 <div className="flex shrink-0 flex-row items-center gap-2 md:hidden">
                                     <SidebarTrigger
@@ -143,7 +108,7 @@ export const AuthenticatedLayout = async ({
                                 </div>
                             </div>
 
-                            <div className="block w-full border-kumo-hairline border-t px-4 sm:px-6 md:hidden">
+                            <div className="block w-full border-t border-kumo-hairline px-4 sm:px-6 md:hidden">
                                 <HeaderBreadcrumbs className="h-8" />
                             </div>
                         </header>

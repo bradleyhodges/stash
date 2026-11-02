@@ -1,4 +1,5 @@
 import type { FC } from "react";
+
 import type { BrushProps } from "./echarts-brush-renderer";
 
 export type {

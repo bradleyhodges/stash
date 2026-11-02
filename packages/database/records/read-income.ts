@@ -1,6 +1,6 @@
-import { queryRecordResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryRecordResult, sql } from "../drizzle/query";
 import { readIncomeDetailChoices } from "../income/detail-choices";
 import { propertyDto } from "../income/dto";
 import { employerReferences, incomeEmployersQuery } from "../income/queries";
@@ -12,6 +12,7 @@ import {
 } from "../income/read";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { ownedRecord, unavailable } from "./owned";
 import type { RecordDetail } from "./types";
 
@@ -22,6 +23,7 @@ async function employer(db: DatabaseClient, user: string, id: string) {
             signal: queryTimeout(),
         }),
     );
+
     return row?.[0] ? employerDto(row[0]) : null;
 }
 
@@ -54,6 +56,7 @@ export async function readIncomeRecord(
                 : null,
         ]);
         const record = employmentDto(row, company ? [company] : []);
+
         return {
             kind,
             record,
@@ -79,6 +82,7 @@ export async function readIncomeRecord(
         ).then((result) => queryData(result) ?? unavailable()),
     ]);
     const record = rentalDto(row, property.name ?? "Property");
+
     return {
         kind,
         record,

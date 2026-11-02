@@ -1,7 +1,9 @@
 import LogoBrandStripe from "@repo/design-system/branding/stripe/logo@black.svg";
 import Image from "next/image";
 import type { ReactNode } from "react";
+
 import type { IncomeState } from "@/lib/income/types";
+
 import { InfoPopover } from "../../wealth/shared/info-popover";
 import { Notice } from "../../wealth/shared/notice";
 import {
@@ -69,7 +71,7 @@ export function StripeSection({
                         ))}
                     </div>
                 )}
-                <p className="mt-4 text-kumo-subtle text-sm leading-5">
+                <p className="mt-4 text-sm leading-5 text-kumo-subtle">
                     Stripe payouts are transfers, not additional income. Keep
                     bank payout deposits marked as transfers in your bank rules.
                     Stripe fees, refunds and gross receipts remain separate.

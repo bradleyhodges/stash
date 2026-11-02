@@ -1,4 +1,5 @@
 import { RRule, RRuleSet } from "rrule";
+
 import type { PlanSchedule } from "./types";
 
 export interface RecurrenceExceptions {
@@ -15,6 +16,7 @@ export function recurrenceDate(value: string): Date {
         date.toISOString().slice(0, 10) !== value
     )
         throw new RangeError("Use a valid calendar date");
+
     return date;
 }
 /** Each monthly slot clamps independently; set semantics deduplicate coincident slots. */
@@ -68,6 +70,7 @@ export function recurrenceSet(
             throw new RangeError("Use at most 100 recurrence exceptions");
         for (const value of dates) add(recurrenceDate(value));
     }
+
     return set;
 }
 /** RFC 5545 recurrence lines for future calendar integration. */
@@ -123,6 +126,7 @@ export function recurrenceBetween(
                 };
         }
     }
+
     return recurrenceSet(aligned, exceptions)
         .between(start, end, true, (_, index) => index < 500)
         .map((date) => date.toISOString().slice(0, 10));
@@ -135,6 +139,7 @@ export function nextRecurrence(
 ): string | null {
     const end = recurrenceDate(from);
     end.setUTCDate(end.getUTCDate() + 366);
+
     return (
         recurrenceBetween(
             schedule,

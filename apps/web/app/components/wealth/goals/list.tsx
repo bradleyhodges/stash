@@ -4,8 +4,10 @@ import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconSearch } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
+
 import { goalProgress } from "@/lib/wealth/presentation";
 import type { Goal, WealthState } from "@/lib/wealth/types";
+
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { CollectionFooter } from "../shared/collection-footer";
@@ -45,12 +47,13 @@ export function GoalsList({
         setSearch("");
         setStatus("all");
     };
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
             <SectionContent className="space-y-0 p-0 sm:p-0">
                 {goals.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b p-4">
+                    <div className="flex flex-wrap items-center gap-3 border-b border-kumo-line p-4">
                         <Field
                             name="goalSearch"
                             label="Search savings goals"
@@ -92,7 +95,7 @@ export function GoalsList({
                         )}
                         <span
                             role="status"
-                            className="text-kumo-subtle text-sm tabular-nums sm:ml-auto"
+                            className="text-sm text-kumo-subtle tabular-nums sm:ml-auto"
                         >
                             {filtered.length} of {goals.length} goals on this
                             page
@@ -108,7 +111,7 @@ export function GoalsList({
                                 asOf={asOf}
                                 actions={<GoalActions goal={goal} />}
                                 funding={
-                                    plan && goal.currency === "AUD" ? (
+                                    plan && goal.currency === plan.currency ? (
                                         <GoalFunding goal={goal} plan={plan} />
                                     ) : undefined
                                 }

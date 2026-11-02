@@ -1,5 +1,6 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import type { ComponentPropsWithoutRef, ReactNode, Ref } from "react";
+
 import { cn } from "../../utils/cn";
 import { resolveVariant } from "../../utils/resolve-variant";
 import { Field, type FieldErrorMatch } from "../field/field";
@@ -79,7 +80,7 @@ export function inputVariants({
 }: KumoInputVariantsProps = {}) {
     return cn(
         // Base styles
-        "border-0 bg-kumo-control text-kumo-default outline-none ring ring-kumo-line focus:outline-none",
+        "bg-kumo-control text-kumo-default ring-kumo-line border-0 ring outline-none focus:outline-none",
         // Disabled state and placeholder styles (using vanilla CSS class for Chrome compatibility)
         "kumo-input-placeholder disabled:text-kumo-disabled",
         // Apply size styles from KUMO_INPUT_VARIANTS
@@ -97,12 +98,12 @@ export function inputVariants({
         // Focus state handling
         parentFocusIndicator &&
             (variant === "error"
-                ? "focus-within:ring-[1.5px] focus-within:ring-kumo-danger/50"
-                : "focus-within:ring-[1.5px] focus-within:ring-kumo-focus/50"),
+                ? "focus-within:ring-kumo-danger/50 focus-within:ring-[1.5px]"
+                : "focus-within:ring-kumo-focus/50 focus-within:ring-[1.5px]"),
         focusIndicator &&
             (variant === "error"
-                ? "focus:ring-[1.5px] focus:ring-kumo-danger/50"
-                : "focus:ring-[1.5px] focus:ring-kumo-focus/50"),
+                ? "focus:ring-kumo-danger/50 focus:ring-[1.5px]"
+                : "focus:ring-kumo-focus/50 focus:ring-[1.5px]"),
     );
 }
 

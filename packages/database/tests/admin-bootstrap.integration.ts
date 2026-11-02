@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+
 import { config } from "dotenv";
 import pg from "pg";
+
 import { bootstrapAdministrator } from "../../auth/bootstrap";
 import { verifyPassword } from "../../auth/crypto";
 import { migrateDatabase } from "../scripts/migrations.mjs";
@@ -28,6 +30,8 @@ test("fresh installation provisions one administrator with a verifiable password
             username: "first-admin",
             email: "admin@example.invalid",
             password: "long-test-password-123",
+            country: "AU",
+            region: "WA",
         };
         await bootstrapAdministrator(input);
         const result = await db.query(

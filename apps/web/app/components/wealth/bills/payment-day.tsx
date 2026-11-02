@@ -2,6 +2,7 @@
 
 import type { PaymentDay } from "@repo/database/calendar/holidays";
 import { useQuery } from "@tanstack/react-query";
+
 import { dateLabel } from "@/lib/wealth/format";
 
 /** Fetch only the selected payment date; holiday datasets never enter the browser. */
@@ -17,6 +18,7 @@ export function PaymentDayNotice({ date }: { date: string }) {
                 throw new Error(
                     "Holiday information is temporarily unavailable",
                 );
+
             return response.json();
         },
         staleTime: 60_000,
@@ -24,13 +26,13 @@ export function PaymentDayNotice({ date }: { date: string }) {
     });
     if (query.isPending)
         return (
-            <p className="text-kumo-subtle text-sm" role="status">
+            <p className="text-sm text-kumo-subtle" role="status">
                 Checking public and bank holidays…
             </p>
         );
     if (query.error)
         return (
-            <p className="text-kumo-subtle text-sm" role="status">
+            <p className="text-sm text-kumo-subtle" role="status">
                 Holiday information is unavailable. Check the payment date with
                 your bank.
             </p>
@@ -38,20 +40,21 @@ export function PaymentDayNotice({ date }: { date: string }) {
     const day = query.data.day;
     if (!day)
         return (
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Set your country and region in application settings to see
                 holiday guidance.
             </p>
         );
     if (!day.weekend && !day.holidays.length)
         return (
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 No public or bank holiday is listed for this date in your
                 configured region.
             </p>
         );
+
     return (
-        <p className="text-kumo-subtle text-sm">
+        <p className="text-sm text-kumo-subtle">
             {day.holidays.length
                 ? day.holidays.map((holiday) => holiday.name).join(", ")
                 : "This payment falls on a weekend"}

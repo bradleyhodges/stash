@@ -7,6 +7,7 @@ import {
     readDigest,
 } from "@repo/notifications/store";
 import type { NextRequest } from "next/server";
+
 import { notificationFailure, privateHeaders } from "@/lib/notifications/api";
 import { requireWealthUser } from "@/lib/wealth/server";
 
@@ -39,6 +40,7 @@ export async function GET(request: NextRequest) {
             },
         );
         const rendered = await renderNotification(props);
+
         return new Response(rendered.html, {
             headers: {
                 ...privateHeaders,

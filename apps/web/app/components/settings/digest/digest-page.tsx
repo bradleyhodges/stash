@@ -1,4 +1,5 @@
 import { calendarParts, priorMonth } from "@repo/notifications/digest";
+
 import { SectionHeader } from "../../wealth/shared/section";
 import { TextLink } from "../../wealth/shared/text-link";
 import { Workspace } from "../../wealth/shared/workspace";
@@ -9,6 +10,7 @@ export function DigestPage() {
     const latest = priorMonth(
         calendarParts(new Date(), "Australia/Perth").date,
     ).slice(0, 7);
+
     return (
         <Workspace
             refined

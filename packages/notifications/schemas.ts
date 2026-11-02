@@ -9,6 +9,7 @@ export const events = [
     "bill_due",
     "large_purchase",
     "rent_overdue",
+    "pro_issue",
 ] as const;
 export type EventType = (typeof events)[number];
 export const eventLabels: Record<EventType, string> = {
@@ -16,6 +17,7 @@ export const eventLabels: Record<EventType, string> = {
     bill_due: "Upcoming bills",
     large_purchase: "Large purchases",
     rent_overdue: "Missed rent",
+    pro_issue: "Stash Pro issues",
 };
 const timezone = z
     .string()
@@ -23,6 +25,7 @@ const timezone = z
     .refine((value) => {
         try {
             new Intl.DateTimeFormat("en", { timeZone: value });
+
             return true;
         } catch {
             return false;
@@ -51,6 +54,7 @@ export const pushEndpoint = z
     .max(2048)
     .refine((value) => {
         const url = new URL(value);
+
         return (
             url.protocol === "https:" &&
             !url.port &&

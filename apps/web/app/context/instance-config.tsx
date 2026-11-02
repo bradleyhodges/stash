@@ -7,10 +7,12 @@ import { createContext, type ReactNode, useContext } from "react";
 interface BrowserInstanceConfig extends TimestampDisplayFormats {
     brandfetchClientId: string;
     instanceName: string;
+    currency: string;
 }
 const InstanceContext = createContext<BrowserInstanceConfig>({
     brandfetchClientId: "",
     instanceName: "Stash",
+    currency: "AUD",
     dateFormat: "DD/MM/YYYY",
     timeFormat: "h:mm a",
 });

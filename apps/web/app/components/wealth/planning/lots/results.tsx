@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { Metrics } from "../../shared/metrics";
 import { MatchedLots } from "./matched-lots";
 import type { LotsScenarioState } from "./use-scenario";
@@ -12,6 +14,7 @@ export function LotsResults({
     heading: ReactNode;
 }) {
     const { summary, calculation } = state;
+
     return (
         <>
             {summary && (
@@ -19,19 +22,31 @@ export function LotsResults({
                     items={[
                         {
                             label: "Realised gain / loss",
-                            value: money(summary.realisedGain),
+                            value: money(
+                                summary.realisedGain,
+                                summary.currency,
+                            ),
                         },
                         {
                             label: "Gains before losses",
-                            value: money(summary.capitalGains),
+                            value: money(
+                                summary.capitalGains,
+                                summary.currency,
+                            ),
                         },
                         {
                             label: "Capital losses",
-                            value: money(summary.capitalLosses),
+                            value: money(
+                                summary.capitalLosses,
+                                summary.currency,
+                            ),
                         },
                         {
                             label: "Gains held over 12 months",
-                            value: money(summary.longHeldGains),
+                            value: money(
+                                summary.longHeldGains,
+                                summary.currency,
+                            ),
                             detail: "Holding period only; no tax discount applied",
                         },
                     ]}

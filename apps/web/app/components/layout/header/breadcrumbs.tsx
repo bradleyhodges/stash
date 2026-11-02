@@ -5,6 +5,7 @@ import { House } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Router from "next/router";
 import { Fragment, useSyncExternalStore } from "react";
+
 import { getBreadcrumbTrail } from "@/app/conf/routes";
 import {
     type BreadcrumbItem,

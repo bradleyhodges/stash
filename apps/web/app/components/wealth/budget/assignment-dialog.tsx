@@ -6,8 +6,10 @@ import type {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
+
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -38,6 +40,7 @@ export function BudgetAssignmentDialog({
             e.direction === "income" &&
             e.currency === entry.currency,
     );
+
     return (
         <EntryDialog
             title={`Organise ${entry.name}`}
@@ -90,7 +93,7 @@ export function BudgetAssignmentDialog({
                 />
             </FormGrid>
             {sourceAccount ? (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     The receiving account comes from this source’s{" "}
                     <TextLink href={entry.href}>Income settings</TextLink>.
                 </p>

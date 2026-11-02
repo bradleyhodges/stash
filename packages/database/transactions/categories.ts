@@ -1,8 +1,9 @@
-import { queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { MAX_TRANSACTION_CATEGORY_ROWS } from "./category-limits";
 import type { TransactionCategory } from "./types";
 
@@ -43,7 +44,7 @@ export async function readTransactionCategoryCatalogue(
                 > & { user_redbark: Pick<Tables<"user_redbark">, "user"> }
             >(
                 db,
-                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."user_redbark_id", t."name", t."parent_id", t."source_parent_id", t."position", t."color", t."icon", t."tabler_icon", t."archived", t."changed_at", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user") j) end as "user_redbark" from stash."redbark_category" t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id where "user_redbark"."user" = ${user} and t."deleted_at" is null order by t."changed_at" desc, t."user_redbark_id" asc, t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."user_redbark_id", t."name", t."parent_id", t."source_parent_id", t."position", t."color", t."icon", t."tabler_icon", t."archived", t."changed_at", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user") j) end as "user_redbark" from stash."redbark_category" t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id where "user_redbark"."user" = ${user} and t."deleted_at" is null order by t."changed_at" desc, t."user_redbark_id" asc, t."id" asc limit ${to - from + 1} offset ${from}) q`,
                 timeout,
             ),
         MAX_TRANSACTION_CATEGORY_ROWS,
@@ -56,6 +57,7 @@ export async function readTransactionCategoryCatalogue(
     const parents = new Set(
         rows.flatMap((row) => {
             const parent = row.parent_id;
+
             return parent ? [key(row.user_redbark_id, parent)] : [];
         }),
     );
@@ -98,7 +100,7 @@ export async function readTransactionCategoryCatalogue(
             category: {
                 id: row.id,
                 name: row.name,
-                group: group.name as string,
+                group: group.name!,
                 colour: row.color ?? group.color,
                 icon: row.icon ?? group.icon,
                 tablerIcon: row.tabler_icon,
@@ -116,5 +118,6 @@ export async function readTransactionCategoryCatalogue(
                 a.category.name.localeCompare(b.category.name),
         )
         .map(({ category }) => category);
+
     return { rows, categories: selectable };
 }

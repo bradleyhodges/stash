@@ -1,9 +1,10 @@
-import { queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { recordHref } from "../records/links";
 import { createDatabaseClient, type DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { liabilityDto } from "./read";
 
@@ -18,11 +19,12 @@ export async function readAssetBudgetOptions(
         (from, to) =>
             queryResult<Pick<Tables<"budget">, "id" | "name" | "currency">>(
                 db,
-                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency" from stash."budget" t  where t."user" = ${user} and t."direction" = ${"expense"} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency" from stash."budget" t  where t."user" = ${user} and t."direction" = ${"expense"} and t."deleted_at" is null order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                 signal,
             ),
         2000,
     );
+
     return rows.map((row) => ({ ...row, href: recordHref("budget", row.id) }));
 }
 
@@ -66,7 +68,7 @@ export async function readAssetLoanOptions(
                 >
             >(
                 db,
-                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."name", t."linked_account", t."current_balance", t."start_balance", t."credit_minimum_percentage", t."wealth_type", t."type", t."synced_fields", t."currency", t."wealth_start_balance", t."wealth_interest_rate", t."interest_rate_annum", t."start_date", t."end_date", t."repayment_type", t."rate_type", t."next_payment_date", t."wealth_minimum_payment", t."min_payment_amount", t."credit_minimum_floor", t."wealth_frequency", t."min_payment_freq", t."balance_source" from stash."liability" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."name", t."linked_account", t."current_balance", t."start_balance", t."credit_minimum_percentage", t."wealth_type", t."type", t."synced_fields", t."currency", t."wealth_start_balance", t."wealth_interest_rate", t."interest_rate_annum", t."start_date", t."end_date", t."repayment_type", t."rate_type", t."next_payment_date", t."wealth_minimum_payment", t."min_payment_amount", t."credit_minimum_floor", t."wealth_frequency", t."min_payment_freq", t."balance_source" from stash."liability" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                 signal,
             ),
         2000,
@@ -76,5 +78,6 @@ export async function readAssetLoanOptions(
         db,
         rows.flatMap((row) => (row.linked_account ? [row.linked_account] : [])),
     );
+
     return rows.map((row) => liabilityDto(row, accounts));
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { assessMonthlySpending } from "./budget-spending";
 
 describe("monthly spending pace", () => {

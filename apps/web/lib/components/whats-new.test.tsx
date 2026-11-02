@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { WhatsNewAutoOpen } from "../../app/components/settings/application/whats-new/auto-open";
 import { WHATS_NEW_KEY } from "../../app/hooks/queries/useWhatsNew";
 

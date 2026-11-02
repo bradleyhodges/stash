@@ -1,9 +1,7 @@
-/* eslint-disable no-control-regex */
-
-export type ParsedDataUrl = {
+export interface ParsedDataUrl {
     mime: string;
     base64: string;
-};
+}
 
 export function isDataUrl(input: string): boolean {
     return input.startsWith("data:");
@@ -11,11 +9,12 @@ export function isDataUrl(input: string): boolean {
 
 export function parseDataUrl(input: string): ParsedDataUrl {
     // Example: data:image/png;base64,iVBORw0KGgo...
-    const match = input.match(/^data:([^;]+);base64,(.*)$/s);
+    const match = /^data:([^;]+);base64,(.*)$/s.exec(input);
     if (!match)
         throw new Error(
             "Invalid data URL (expected data:<mime>;base64,<data>)",
         );
+
     return { mime: match[1], base64: match[2] };
 }
 
@@ -30,6 +29,7 @@ export function base64ToBytes(b64: string): Uint8Array {
     const len = binStr.length;
     const bytes = new Uint8Array(len);
     for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+
     return bytes;
 }
 
@@ -46,5 +46,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
         const chunk = bytes.subarray(i, i + chunkSize);
         bin += String.fromCharCode(...chunk);
     }
+
     return btoa(bin);
 }

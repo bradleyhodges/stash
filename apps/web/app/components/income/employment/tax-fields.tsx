@@ -1,15 +1,52 @@
 "use client";
 
 import { Separator } from "@repo/design-system/components/separator";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
+
 import type { Employment, PayFrequency } from "@/lib/income/types";
+
+import { FormCurrency } from "../../wealth/forms/currency-context";
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
 import { ListSelectField } from "../../wealth/forms/select-field";
 import { payFrequencies } from "../shared/pay-frequency";
 
-export function TaxFields({ employment }: { employment?: Employment }) {
+/** Offer Australian assumptions only for AUD without erasing legacy saved details. */
+export const TaxFields = ({ employment }: { employment?: Employment }) => {
+    const currency = useContext(FormCurrency);
+    if (currency === "AUD")
+        return <AustralianTaxFields employment={employment} />;
+
+    const saved = {
+        superPercent: employment?.superPercent ?? "",
+        claimTaxFreeThreshold: employment?.claimTaxFreeThreshold ? "on" : "",
+        salarySacrificeEnabled:
+            employment?.salarySacrificeAmount != null ? "on" : "",
+        salarySacrificeAmount: employment?.salarySacrificeAmount ?? "",
+        salarySacrificeFrequency: employment?.salarySacrificeFrequency ?? "",
+        voluntarySuperEnabled:
+            employment?.voluntarySuperAmount != null ? "on" : "",
+        voluntarySuperAmount: employment?.voluntarySuperAmount ?? "",
+    };
+
+    return (
+        <>
+            <p className="text-sm text-kumo-subtle">
+                Tax and superannuation settings currently support Australian
+                employment in AUD. For {currency}, enter your actual take-home
+                pay in the Pay tab. Any previously saved Australian details are
+                retained.
+            </p>
+            {Object.entries(saved).map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
+            ))}
+        </>
+    );
+};
+
+/** Collect the existing Australian employment assumptions without estimating net pay. */
+const AustralianTaxFields = ({ employment }: { employment?: Employment }) => {
     const id = useId();
     const [salarySacrifice, setSalarySacrifice] = useState(
         employment?.salarySacrificeAmount != null,
@@ -117,4 +154,4 @@ export function TaxFields({ employment }: { employment?: Employment }) {
             </FormGrid>
         </>
     );
-}
+};

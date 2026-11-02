@@ -1,4 +1,4 @@
-type FormSchema = {
+interface FormSchema {
     safeParse: (value: unknown) =>
         | { success: true }
         | {
@@ -10,7 +10,7 @@ type FormSchema = {
                   }[];
               };
           };
-};
+}
 
 /** Preserve schema paths so fields and tabs can report all validation failures together. */
 export function schemaErrors(
@@ -20,6 +20,7 @@ export function schemaErrors(
 ): Record<string, string> {
     const parsed = schema.safeParse(value);
     if (parsed.success) return {};
+
     return Object.fromEntries(
         parsed.error.issues.map((issue) => [
             `${prefix}${issue.path.join(".")}`,

@@ -16,10 +16,11 @@ const painter = vi.hoisted(() => {
         fillRect: vi.fn(),
         getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 255]) }),
     } as unknown as CanvasRenderingContext2D);
-    const instances: Array<{
+    const instances: {
         dispose: ReturnType<typeof vi.fn>;
         setOption: ReturnType<typeof vi.fn>;
-    }> = [];
+    }[] = [];
+
     return {
         instances,
         init: vi.fn(() => {
@@ -36,6 +37,7 @@ const painter = vi.hoisted(() => {
                 getZr: () => ({ on: vi.fn(), off: vi.fn() }),
             };
             instances.push(chart);
+
             return chart;
         }),
     };
@@ -45,7 +47,7 @@ vi.mock("@repo/design-system/node_modules/echarts/core.js", async (load) => ({
     init: painter.init,
 }));
 
-const renderers: Array<[string, (renderer: "canvas" | "svg") => ReactNode]> = [
+const renderers: [string, (renderer: "canvas" | "svg") => ReactNode][] = [
     [
         "bar",
         (renderer) => (

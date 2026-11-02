@@ -9,6 +9,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { IconCrownFilled, IconDeviceFloppy } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { SelectField } from "../../wealth/forms/select-field";
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import type { SettingsAction } from "../shared/use-settings-action";
@@ -22,7 +23,6 @@ export function UsersPanel({
     onRoleChange,
     busy,
     action,
-    heading,
 }: {
     state: AdminSettingsState;
     page: number;
@@ -40,9 +40,8 @@ export function UsersPanel({
         >
             <ConfigSubsectionHeader title="People and permissions" />
 
-            <ol
+            <div
                 data-slot="table"
-                aria-label="Application log entries"
                 className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                 style={
                     {
@@ -53,17 +52,20 @@ export function UsersPanel({
                     } as React.CSSProperties
                 }
             >
-                <li
+                <div
                     data-slot="header"
-                    className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6"
+                    className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:gap-6"
                 >
                     <span>User</span>
                     <span className="hidden lg:block">Email</span>
                     <span>Role</span>
                     <span className="text-right">Action</span>
-                </li>
+                </div>
 
-                <div className="w-full divide-y divide-kumo-line rounded-lg border-kumo-line border-t bg-accent text-sm">
+                <ol
+                    aria-label="Application users"
+                    className="m-0! w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm"
+                >
                     {state.users.map((user) => (
                         <li
                             key={user.id}
@@ -84,54 +86,34 @@ export function UsersPanel({
                                 )}
                             </span>
 
-                            <span className="hidden text-kumo-subtle text-sm lg:block">
+                            <span className="hidden text-sm text-kumo-subtle lg:block">
                                 {user.email}
                             </span>
 
                             <span>
                                 {user.isCurrentUser ? (
-                                    (roles[user.id] ?? user.role) ===
-                                    "admin" ? (
+                                    user.role === "admin" ? (
                                         "Admin"
                                     ) : (
                                         "User"
                                     )
                                 ) : (
-                                    <Tooltip>
-                                        <TooltipTrigger delay={0}>
-                                            <SelectField
-                                                showLabel={false}
-                                                label={`Role for ${user.username}`}
-                                                value={
-                                                    roles[user.id] ?? user.role
-                                                }
-                                                disabled={user.isCurrentUser}
-                                                onValueChange={(value) => {
-                                                    if (
-                                                        value === "admin" ||
-                                                        value === "user"
-                                                    )
-                                                        onRoleChange(
-                                                            user.id,
-                                                            value,
-                                                        );
-                                                }}
-                                            >
-                                                <option value="user">
-                                                    User
-                                                </option>
-                                                <option value="admin">
-                                                    Admin
-                                                </option>
-                                            </SelectField>
-                                        </TooltipTrigger>
-
-                                        {user.isCurrentUser && (
-                                            <TooltipContent className="px-2 py-1 text-xs">
-                                                You cannot update your own role
-                                            </TooltipContent>
-                                        )}
-                                    </Tooltip>
+                                    <SelectField
+                                        showLabel={false}
+                                        label={`Role for ${user.username}`}
+                                        value={roles[user.id] ?? user.role}
+                                        disabled={busy}
+                                        onValueChange={(value) => {
+                                            if (
+                                                value === "admin" ||
+                                                value === "user"
+                                            )
+                                                onRoleChange(user.id, value);
+                                        }}
+                                    >
+                                        <option value="user">User</option>
+                                        <option value="admin">Admin</option>
+                                    </SelectField>
                                 )}
                             </span>
 
@@ -139,51 +121,51 @@ export function UsersPanel({
                                 {!user.isCurrentUser && (
                                     <Tooltip>
                                         <TooltipTrigger
-                                            delay={user.isCurrentUser ? 0 : 400}
-                                        >
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                disabled={
-                                                    busy ||
-                                                    user.isCurrentUser ||
-                                                    !roles[user.id] ||
-                                                    roles[user.id] === user.role
-                                                }
-                                                onClick={() =>
-                                                    action(
-                                                        {
-                                                            action: "role",
-                                                            userId: user.id,
-                                                            role: roles[
-                                                                user.id
-                                                            ],
-                                                        },
-                                                        "Role updated.",
-                                                    )
-                                                }
-                                            >
-                                                <IconDeviceFloppy
-                                                    className="size-4"
-                                                    stroke={2}
+                                            delay={400}
+                                            render={
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    aria-label={`Update role for ${user.username}`}
+                                                    disabled={
+                                                        busy ||
+                                                        !roles[user.id] ||
+                                                        roles[user.id] ===
+                                                            user.role
+                                                    }
+                                                    onClick={() =>
+                                                        action(
+                                                            {
+                                                                action: "role",
+                                                                userId: user.id,
+                                                                role: roles[
+                                                                    user.id
+                                                                ],
+                                                            },
+                                                            "Role updated.",
+                                                        )
+                                                    }
                                                 />
-                                            </Button>
+                                            }
+                                        >
+                                            <IconDeviceFloppy
+                                                className="size-4"
+                                                stroke={2}
+                                            />
                                         </TooltipTrigger>
 
                                         <TooltipContent className="px-2 py-1 text-xs">
-                                            {user.isCurrentUser
-                                                ? "You cannot update your own role"
-                                                : "Update role"}
+                                            Update role
                                         </TooltipContent>
                                     </Tooltip>
                                 )}
                             </span>
                         </li>
                     ))}
-                </div>
-            </ol>
+                </ol>
+            </div>
 
-            <div className="mt-4 flex items-center justify-between text-kumo-subtle text-sm">
+            <div className="mt-4 flex items-center justify-between text-sm text-kumo-subtle">
                 <span>
                     {state.userCount}{" "}
                     {state.userCount === 1 ? "person" : "people"}

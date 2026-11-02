@@ -34,7 +34,7 @@ export function FormSection({
         <FieldSet className="min-w-0 gap-4 border-0 p-0">
             {title && (
                 <FieldLegend
-                    className="mb-3 font-semibold text-[16px]"
+                    className="mb-3 text-[16px] font-semibold"
                     variant="label"
                 >
                     {title}
@@ -42,7 +42,7 @@ export function FormSection({
             )}
 
             {description && (
-                <p className="text-kumo-subtle text-sm leading-5">
+                <p className="text-sm leading-5 text-kumo-subtle">
                     {description}
                 </p>
             )}

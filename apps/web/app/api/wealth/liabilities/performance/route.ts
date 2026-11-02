@@ -2,6 +2,7 @@ import { toPublicId } from "@repo/database/records/identifiers";
 import { readLiabilityPerformanceInputs } from "@repo/database/wealth/liability-performance-read";
 import { readWealthPreferences } from "@repo/database/wealth/preferences";
 import { NextResponse } from "next/server";
+
 import { buildLiabilityPerformance } from "@/lib/wealth/liability-performance";
 import { loadRateHistory } from "@/lib/wealth/rate-history-server";
 import { WealthAccessError } from "@/lib/wealth/security";
@@ -23,6 +24,7 @@ export async function GET() {
             ),
         ]);
         const result = buildLiabilityPerformance(inputs, rateHistory);
+
         return NextResponse.json(
             {
                 ...result,
@@ -40,6 +42,7 @@ export async function GET() {
                 { status: error.status, headers },
             );
         reportWealthFailure("liability_performance", error);
+
         return NextResponse.json(
             {
                 error: "Loan history and forecasts could not be loaded. Try again shortly.",

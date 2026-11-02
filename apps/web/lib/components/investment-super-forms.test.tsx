@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { DividendDialog } from "../../app/components/wealth/investments/dividend-dialog";
 import { unitPrice } from "../../app/components/wealth/investments/format";
 import { HoldingActions } from "../../app/components/wealth/investments/holding-actions";
@@ -23,6 +24,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),
@@ -69,6 +71,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string) {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 async function enter(name: string, value: string) {
@@ -111,6 +114,63 @@ const account: SuperAccount = {
 };
 
 describe("investment and super dialogs", () => {
+    it("defaults crypto prices to manual and discards an unsaved Pro choice when reopened", async () => {
+        await act(async () =>
+            root.render(
+                <PriceDialog
+                    holding={{ ...holding, type: "crypto", symbol: "BTC" }}
+                    url={false}
+                />,
+            ),
+        );
+        await clickText('button[aria-label="Update price for BTC"]', "");
+        expect(element<HTMLInputElement>('input[name="price"]').value).toBe(
+            "100",
+        );
+        await clickText('[role="combobox"]', "Enter a price");
+        await clickText('[role="option"]', "Stash Pro");
+        expect(document.querySelector('input[name="price"]')).toBeNull();
+        vi.mocked(window.confirm).mockReturnValue(true);
+        await clickText("button", "Cancel");
+        await clickText('button[aria-label="Update price for BTC"]', "");
+        expect(element<HTMLInputElement>('input[name="price"]').value).toBe(
+            "100",
+        );
+        await submit();
+        expect(save).toHaveBeenCalledWith(
+            expect.objectContaining({ action: "investment.price", price: 100 }),
+        );
+    });
+
+    it("keeps a Pro holding's recorded price when a quote is unavailable and saves only its source choice", async () => {
+        await act(async () =>
+            root.render(
+                <PriceDialog
+                    holding={{
+                        ...holding,
+                        type: "crypto",
+                        symbol: "BTC",
+                        priceSource: "stash_pro",
+                        priceObservedAt: null,
+                    }}
+                    initiallyOpen
+                    url={false}
+                />,
+            ),
+        );
+        expect(document.body.textContent).toContain(
+            "Keeping the recorded price",
+        );
+        expect(document.querySelector('input[name="price"]')).toBeNull();
+        await submit();
+        expect(save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: "investment.pricing",
+                id: holding.id,
+                source: "stash_pro",
+            }),
+        );
+    });
     it("keeps sub-cent prices visible and saves their full precision", async () => {
         expect(unitPrice(0.00000321, "USD")).toMatch(
             /(?:USD\s|US\$)0\.00000321/,

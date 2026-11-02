@@ -9,6 +9,7 @@ import {
 } from "@repo/design-system/components/ui/autocomplete";
 import { cn } from "@repo/design-system/lib/utils";
 import { useState } from "react";
+
 import { usePayeeSearch, usePayees } from "@/lib/wealth/payees";
 
 /** New names belong to the budget draft until its transaction is saved. */
@@ -32,6 +33,7 @@ export function PayeeInput({
     const search = usePayeeSearch(value);
     const query = usePayees({ search, limit: 30 }, open);
     const payees = query.data?.payees ?? [];
+
     return (
         <Autocomplete
             value={value}
@@ -70,7 +72,7 @@ export function PayeeInput({
                 {query.isFetching && (
                     <p
                         role="status"
-                        className="px-3 py-2 text-kumo-subtle text-sm"
+                        className="px-3 py-2 text-sm text-kumo-subtle"
                     >
                         Loading payees…
                     </p>
@@ -78,21 +80,21 @@ export function PayeeInput({
                 {query.error && (
                     <p
                         role="status"
-                        className="px-3 py-2 text-kumo-subtle text-sm"
+                        className="px-3 py-2 text-sm text-kumo-subtle"
                     >
                         Suggestions are unavailable. You can still enter a payee
                         name.
                     </p>
                 )}
                 {!query.isFetching && !query.error && !payees.length && (
-                    <p className="px-3 py-2 text-kumo-subtle text-sm">
+                    <p className="px-3 py-2 text-sm text-kumo-subtle">
                         {value.trim()
                             ? "This payee will be added when you save your budget."
                             : "Enter a name to add your first payee."}
                     </p>
                 )}
                 {query.data?.pagination.hasMore && (
-                    <p className="px-3 py-2 text-kumo-subtle text-xs">
+                    <p className="px-3 py-2 text-xs text-kumo-subtle">
                         Keep typing to narrow the matches.
                     </p>
                 )}

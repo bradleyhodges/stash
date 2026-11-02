@@ -47,7 +47,7 @@ const THUMBNAIL_SURFACE_CLASS_NAME =
     "relative overflow-hidden rounded-lg border border-border bg-background shadow-xs";
 const THUMBNAIL_BUTTON_CLASS_NAME = cn(
     THUMBNAIL_SURFACE_CLASS_NAME,
-    "cursor-grab text-left outline-none transition-[border-color,box-shadow,opacity] hover:border-ring/40 hover:ring-2 hover:ring-ring focus-visible:border-ring/40 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
+    "cursor-grab text-left transition-[border-color,box-shadow,opacity] outline-none hover:border-ring/40 hover:ring-2 hover:ring-ring focus-visible:border-ring/40 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
 );
 const splitterCollisionDetection: CollisionDetection = (args) => {
     const dragType = args.active.data.current?.type;
@@ -70,6 +70,7 @@ const splitterCollisionDetection: CollisionDetection = (args) => {
             ),
         });
     }
+
     return closestCenter(args);
 };
 
@@ -78,6 +79,7 @@ function getSplitSortableId(groupId: string) {
 }
 function findGroupId(groups: SplitGroup[], id: string) {
     if (groups.some((group) => group.id === id)) return id;
+
     return (
         groups.find((group) => group.pages.includes(id as PageId))?.id ?? null
     );
@@ -105,15 +107,18 @@ function movePageToGroup({
         }
         const nextPages = [...pagesWithoutDragged];
         nextPages.splice(insertIndex, 0, draggedPageId);
+
         return { ...group, pages: nextPages };
     });
 }
 function areSplitGroupsEqual(left: SplitGroup[], right: SplitGroup[]) {
     if (left === right) return true;
     if (left.length !== right.length) return false;
+
     return left.every((leftGroup, groupIndex) => {
         const rightGroup = right[groupIndex];
         if (!rightGroup) return false;
+
         return (
             leftGroup.id === rightGroup.id &&
             leftGroup.title === rightGroup.title &&
@@ -138,6 +143,7 @@ function reorderPageInGroup({
     const draggedIndex = pages.indexOf(draggedPageId);
     const overIndex = pages.indexOf(overPageId);
     if (!groupId || draggedIndex === -1 || overIndex === -1) return groups;
+
     return groups.map((group) =>
         group.id === groupId
             ? {
@@ -149,6 +155,7 @@ function reorderPageInGroup({
 }
 function createPageRangeLabel(pageIds: PageId[]) {
     if (pageIds.length === 0) return "No pages";
+
     return `Pages ${pageIds.map(getPageNumber).join(", ")}`;
 }
 function SplitGroupDropzone({
@@ -162,6 +169,7 @@ function SplitGroupDropzone({
         id: group.id,
         data: { type: "page-dropzone", isEmpty: group.pages.length === 0 },
     });
+
     return (
         <div
             ref={setNodeRef}
@@ -195,6 +203,7 @@ function PageThumbnail({
         id: pageId,
         data: { type: "page" },
     });
+
     return (
         <button
             ref={setNodeRef}
@@ -224,7 +233,7 @@ function PageThumbnail({
                 previewClassName="h-full aspect-auto"
                 className="size-full rounded-[inherit] border-0 bg-transparent"
             />
-            <span className="absolute right-1 bottom-1 rounded bg-background/95 px-1.5 py-0.5 font-semibold text-[10px] text-foreground shadow-xs ring-1 ring-border/80">
+            <span className="absolute right-1 bottom-1 rounded bg-background/95 px-1.5 py-0.5 text-[10px] font-semibold text-foreground shadow-xs ring-1 ring-border/80">
                 {pageNumber}
             </span>
         </button>
@@ -258,16 +267,16 @@ function SplitGroupCard({
                         <IconGripVertical className="size-4" />
                     </button>
                     <div className="min-w-0">
-                        <div className="truncate font-medium text-sm">
+                        <div className="truncate text-sm font-medium">
                             {group.title}
                         </div>
-                        <div className="mt-1 text-muted-foreground text-xs">
+                        <div className="mt-1 text-xs text-muted-foreground">
                             {createPageRangeLabel(group.pages)}
                         </div>
                     </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                    <div className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
+                    <div className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                         {group.pages.length}
                     </div>
                     <Button
@@ -308,7 +317,7 @@ function SplitGroupCard({
                         </DocumentScrollArea>
                     </SortableContext>
                 ) : (
-                    <div className="grid h-26 place-items-center rounded-lg bg-muted/35 text-muted-foreground text-xs">
+                    <div className="grid h-26 place-items-center rounded-lg bg-muted/35 text-xs text-muted-foreground">
                         Drop pages here
                     </div>
                 )}
@@ -340,6 +349,7 @@ function SortableSplitGroupCard({
         id: getSplitSortableId(group.id),
         data: { type: "split", groupId: group.id },
     });
+
     return (
         <div
             ref={setNodeRef}
@@ -430,6 +440,7 @@ export function DocumentSplits({
                 setActiveSplitGroupWidth(
                     event.active.rect.current.initial?.width,
                 );
+
                 return;
             }
             if (dragType !== "page") {
@@ -438,6 +449,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
                 setActiveSplitGroupWidth(undefined);
+
                 return;
             }
             const pageId = String(event.active.id) as PageId;
@@ -506,6 +518,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
                 setActiveSplitGroupWidth(undefined);
+
                 return;
             }
             if (event.active.data.current?.type !== "page" || !event.over) {
@@ -514,6 +527,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
                 setActiveSplitGroupWidth(undefined);
+
                 return;
             }
             const pageId = String(event.active.id) as PageId;
@@ -550,6 +564,7 @@ export function DocumentSplits({
     const activeSplitGroup = activeSplitGroupId
         ? splits.find((group) => group.id === activeSplitGroupId)
         : null;
+
     return (
         <aside
             className={cn(
@@ -624,7 +639,7 @@ export function DocumentSplits({
                         <div
                             className={cn(
                                 THUMBNAIL_SURFACE_CLASS_NAME,
-                                "shadow-black/10 shadow-lg",
+                                "shadow-lg shadow-black/10",
                             )}
                             style={{
                                 width: THUMBNAIL_WIDTH,

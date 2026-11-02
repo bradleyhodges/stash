@@ -5,10 +5,10 @@ import { fonts } from "@repo/design-system/fonts";
 import { captureSentryException } from "@repo/observability/error";
 import { useEffect, useState } from "react";
 
-type GlobalErrorProperties = {
+interface GlobalErrorProperties {
     readonly error: Error & { digest?: string };
     readonly reset: () => void;
-};
+}
 
 const GlobalError = ({ error, reset }: GlobalErrorProperties) => {
     const [eventId, setEventId] = useState<string | null>(null);
@@ -33,18 +33,18 @@ const GlobalError = ({ error, reset }: GlobalErrorProperties) => {
             <body className="min-h-screen bg-[#fafafa] text-gray-950">
                 <main className="flex min-h-screen items-center justify-center px-6 py-12">
                     <section className="w-full max-w-lg rounded-lg border border-red-200 bg-white p-8 shadow-sm">
-                        <p className="font-semibold text-red-600 text-sm uppercase tracking-wide">
+                        <p className="text-sm font-semibold tracking-wide text-red-600 uppercase">
                             Portal error
                         </p>
-                        <h1 className="mt-3 font-semibold text-3xl">
+                        <h1 className="mt-3 text-3xl font-semibold">
                             We could not load this page.
                         </h1>
-                        <p className="mt-4 text-gray-600 text-sm leading-6">
+                        <p className="mt-4 text-sm leading-6 text-gray-600">
                             The issue has been captured for review. Try again
                             now, or come back shortly if the page keeps failing.
                         </p>
                         {eventId ? (
-                            <p className="mt-4 rounded-md bg-gray-50 p-3 font-mono text-gray-600 text-xs">
+                            <p className="mt-4 rounded-md bg-gray-50 p-3 font-mono text-xs text-gray-600">
                                 Reference: {eventId}
                             </p>
                         ) : null}

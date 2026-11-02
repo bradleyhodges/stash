@@ -9,6 +9,7 @@ import { writePayee } from "@repo/database/payees/write";
 import { DomainError } from "@repo/database/query";
 import { toPublicId } from "@repo/database/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
@@ -27,6 +28,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("payees", error);
+
     return NextResponse.json(
         {
             error: "Your payees are temporarily unavailable. Try again shortly.",
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
                 { error: "Check the search and page number" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             publicPayeeList(await readPayees(user, parsed.data)),
             { headers },
@@ -78,6 +81,7 @@ export async function POST(request: NextRequest) {
                 { status: 400, headers },
             );
         const result = await writePayee(user, privatePayeeCommand(parsed.data));
+
         return NextResponse.json(
             { success: true, id: toPublicId("payee", result.id) },
             { headers },

@@ -3,17 +3,18 @@
 import { cn } from "cnfast";
 import {
     composeRenderProps,
-    DateFieldProps,
+    type DateFieldProps,
     DateField as DateFieldRac,
-    DateInputProps as DateInputPropsRac,
+    type DateInputProps as DateInputPropsRac,
     DateInput as DateInputRac,
-    DateSegmentProps,
+    type DateSegmentProps,
     DateSegment as DateSegmentRac,
-    DateValue as DateValueRac,
-    TimeFieldProps,
+    type DateValue as DateValueRac,
+    type TimeFieldProps,
     TimeField as TimeFieldRac,
-    TimeValue as TimeValueRac,
+    type TimeValue as TimeValueRac,
 } from "react-aria-components";
+
 import { dateInputStyle } from "./datefield-rac.styles";
 
 function DateField<T extends DateValueRac>({
@@ -55,7 +56,7 @@ function DateSegment({ className, ...props }: DateSegmentProps) {
         <DateSegmentRac
             className={composeRenderProps(className, (className) =>
                 cn(
-                    "text-foreground data-focused:bg-accent data-invalid:data-focused:bg-destructive data-focused:data-placeholder:text-foreground data-focused:text-foreground data-invalid:data-placeholder:text-destructive data-invalid:text-destructive data-placeholder:text-muted-foreground/70 data-[type=literal]:text-muted-foreground/70 inline rounded p-0.5 caret-transparent outline-hidden data-disabled:cursor-not-allowed data-disabled:opacity-50 data-invalid:data-focused:text-white data-invalid:data-focused:data-placeholder:text-white data-[type=literal]:px-0",
+                    "inline rounded p-0.5 text-foreground caret-transparent outline-hidden data-focused:bg-accent data-focused:text-foreground data-invalid:text-destructive data-invalid:data-focused:bg-destructive data-invalid:data-focused:text-white data-placeholder:text-muted-foreground/70 data-focused:data-placeholder:text-foreground data-invalid:data-placeholder:text-destructive data-invalid:data-focused:data-placeholder:text-white data-[type=literal]:px-0 data-[type=literal]:text-muted-foreground/70 data-disabled:cursor-not-allowed data-disabled:opacity-50",
                     className,
                 ),
             )}

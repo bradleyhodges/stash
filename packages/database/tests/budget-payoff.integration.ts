@@ -1,6 +1,7 @@
 /** Disposable, rollback-only coverage of payoff persistence, ownership and payee defaults. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { inTransaction, transactionClient } from "../transaction";
@@ -49,6 +50,7 @@ async function main() {
                 const [state] = await sql<
                     { revision: string }[]
                 >`select revision from stash.budget_editor_state where "user"=${owner}`;
+
                 return writeBudgetPlanInTransaction(
                     sql,
                     owner,

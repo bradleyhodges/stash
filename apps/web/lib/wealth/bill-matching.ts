@@ -16,6 +16,7 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import type { Transaction, TransactionState } from "@/lib/transactions/types";
 
@@ -26,6 +27,7 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
         throw new Error(
             body.error ?? "Unable to load bill matching. Try again.",
         );
+
     return body as T;
 }
 
@@ -67,6 +69,7 @@ export function useSelectedBillPayments(
 ) {
     const { csrfToken } = useCsrf();
     const transactionIds = identities.map(transactionIdentityInput);
+
     return useQuery({
         queryKey: ["transactions", "bill-selections", transactionIds],
         queryFn: async ({ signal }) => {
@@ -79,6 +82,7 @@ export function useSelectedBillPayments(
                 throw new Error(
                     "Selected payments could not be loaded. Try again.",
                 );
+
             return result.transactions;
         },
         enabled: enabled && transactionIds.length > 0,
@@ -127,12 +131,14 @@ async function requestBillMatching(
                     ? "Selected payments could not be loaded. Try again."
                     : "The matching rule could not be saved."),
         );
+
     return body;
 }
 
 export function useBillMatchingCommand() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (command: BillMatchingCommand) => {
         const result = await requestBillMatching(command, csrfToken);
         if (command.action === "rule.save" || command.action === "rule.delete")
@@ -141,6 +147,7 @@ export function useBillMatchingCommand() {
                 cache.invalidateQueries({ queryKey: ["budget-plan"] }),
                 cache.invalidateQueries({ queryKey: ["transactions"] }),
             ]);
+
         return result;
     };
 }

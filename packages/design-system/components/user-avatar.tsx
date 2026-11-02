@@ -20,13 +20,13 @@ const AvatarSize = {
     "5xl": "size-32 text-[42px] leading-[42px]",
 };
 
-export type AvatarProps = {
+export interface AvatarProps {
     name?: string;
     image?: string;
     className?: string;
     size?: keyof typeof AvatarSize;
     boldColours?: boolean;
-};
+}
 
 export const Avatar = cache(
     ({
@@ -52,7 +52,7 @@ export const Avatar = cache(
         return (
             <AvatarComponent
                 className={cn(
-                    "flex select-none items-center justify-center overflow-hidden rounded-full border border-slate-100 font-semibold shadow-md shadow-slate-950/10",
+                    "flex items-center justify-center overflow-hidden rounded-full border border-slate-100 font-semibold shadow-md shadow-slate-950/10 select-none",
                     font.EuclidCircularB.className,
                     AvatarSize[size],
                     className,

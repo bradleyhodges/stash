@@ -237,16 +237,16 @@ const DEFAULT_HEADING_PREVIEW_RUN_STYLES: Record<
         color: "#1f3763",
     },
 };
-type UploadedDocxFile = {
+interface UploadedDocxFile {
     file: File;
     identity: string;
-};
-type BorderControlOption = {
+}
+interface BorderControlOption {
     id: DocxBorderPreset;
     label: string;
     contexts?: DocxBorderContext[];
     separatorBefore?: boolean;
-};
+}
 type DocxFontToggleValue =
     | "bold"
     | "italic"
@@ -343,6 +343,7 @@ function getNextZoomScale(currentZoomScale: number, direction: 1 | -1) {
         Math.max(resolvedIndex + direction, 0),
         ZOOM_OPTIONS.length - 1,
     );
+
     return ZOOM_OPTIONS[nextIndex] ?? currentZoomScale;
 }
 function normalizeDocxZoomScale(value: number | undefined): number {
@@ -363,8 +364,10 @@ function useDelayedLoadingIndicator(isLoading: boolean, delayMs: number) {
         const timeoutId = window.setTimeout(() => {
             setShowSpinner(true);
         }, delayMs);
+
         return () => window.clearTimeout(timeoutId);
     }, [delayMs, isLoading]);
+
     return isLoading && showSpinner;
 }
 function isDocxPaddingWarning(args: unknown[]) {
@@ -382,6 +385,7 @@ function useSuppressDocxPaddingWarning(enabled: boolean) {
             if (isDocxPaddingWarning(args)) return;
             originalConsoleError(...args);
         };
+
         return () => {
             console.error = originalConsoleError;
         };
@@ -393,20 +397,23 @@ function normalizeHexColor(value?: string, fallback = "#111827") {
     const threeDigit = /^#([0-9a-f]{3})$/i.exec(trimmed);
     if (threeDigit?.[1]) {
         const [red, green, blue] = threeDigit[1].split("");
+
         return `#${red}${red}${green}${green}${blue}${blue}`.toLowerCase();
     }
     const sixDigit = /^#([0-9a-f]{6})$/i.exec(trimmed);
     if (sixDigit?.[1]) {
         return `#${sixDigit[1].toLowerCase()}`;
     }
+
     return fallback;
 }
 function inferParagraphStyleHeadingLevel(value?: string) {
     if (!value) return undefined;
-    const match = value.match(
-        /(?:^|[\s_-])(?:heading|h)\s*([1-6])(?:$|[\s_-])/i,
+    const match = /(?:^|[\s_-])(?:heading|h)\s*([1-6])(?:$|[\s_-])/i.exec(
+        value,
     );
     const level = match?.[1] ? Number(match[1]) : NaN;
+
     return level >= 1 && level <= 6
         ? (level as 1 | 2 | 3 | 4 | 5 | 6)
         : undefined;
@@ -418,8 +425,9 @@ function resolveParagraphStyleHeadingLevel(option?: ParagraphStyleDefinition) {
         option.headingLevel >= 1 &&
         option.headingLevel <= 6
     ) {
-        return option.headingLevel as 1 | 2 | 3 | 4 | 5 | 6;
+        return option.headingLevel;
     }
+
     return (
         inferParagraphStyleHeadingLevel(option?.id) ??
         inferParagraphStyleHeadingLevel(option?.name)
@@ -431,6 +439,7 @@ function resolveParagraphStyleRunPreview(option?: ParagraphStyleDefinition) {
     const headingRunStyle = headingLevel
         ? DEFAULT_HEADING_PREVIEW_RUN_STYLES[headingLevel]
         : undefined;
+
     return headingRunStyle
         ? {
               ...headingRunStyle,
@@ -444,6 +453,7 @@ function resolveHighlightPreview(value?: string) {
     if (!normalized) return undefined;
     const hex = normalizeHexColor(normalized, "");
     if (hex) return hex;
+
     return HIGHLIGHT_PREVIEW_COLORS[normalized];
 }
 function themedPreviewColor(
@@ -464,6 +474,7 @@ function themedPreviewColor(
     ) {
         return "#f3f4f6";
     }
+
     return color;
 }
 function paragraphStylePreviewStyle(
@@ -477,6 +488,7 @@ function paragraphStylePreviewStyle(
     ]
         .filter(Boolean)
         .join(" ");
+
     return {
         textAlign: option.align ?? "left",
         fontFamily: runStyle?.fontFamily,
@@ -508,14 +520,15 @@ function parseToolbarSectionColumns(sectionPropertiesXml?: string):
       }
     | undefined {
     if (!sectionPropertiesXml) return undefined;
-    const columnsTag = sectionPropertiesXml.match(/<w:cols\b[^>]*\/?>/i)?.[0];
+    const columnsTag = /<w:cols\b[^>]*\/?>/i.exec(sectionPropertiesXml)?.[0];
     if (!columnsTag) return undefined;
-    const countRaw = columnsTag.match(/\bw:num="(\d+)"/i)?.[1];
+    const countRaw = /\bw:num="(\d+)"/i.exec(columnsTag)?.[1];
     const count = countRaw ? Number(countRaw) : 1;
     if (!Number.isFinite(count) || count <= 1) return undefined;
-    const gapRaw = columnsTag.match(/\bw:space="(\d+)"/i)?.[1];
+    const gapRaw = /\bw:space="(\d+)"/i.exec(columnsTag)?.[1];
     const gapTwips = gapRaw ? Number(gapRaw) : 720;
     const gapPx = Math.max(0, Math.round((gapTwips * 96) / 1440));
+
     return {
         count: Math.max(2, Math.round(count)),
         gapPx,
@@ -643,9 +656,10 @@ function ParagraphStylePreviewCard({
                   color: "#111827",
               };
     const secondaryTextColor = documentTheme === "dark" ? "#9ca3af" : "#6b7280";
+
     return (
         <div className="w-65 p-3">
-            <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
+            <p className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
                 Style Preview
             </p>
             <div className="mt-2 rounded-sm border p-2.5" style={surfaceStyle}>
@@ -728,6 +742,7 @@ function DocxEditorToolbar({
                 ? candidate
                 : closest;
         }, LINE_SPACING_OPTIONS[0]);
+
         return String(nearest);
     }, [lineSpacing.multiple]);
     const textColorValue = normalizeHexColor(selectedRunStyle?.color);
@@ -756,6 +771,7 @@ function DocxEditorToolbar({
     const canZoomOut = zoomScale > ZOOM_OPTIONS[0];
     const { fontToggleValues, preserveTextSelection, applyFontToggleValues } =
         useDocxFontCommands({ selectedRunStyle, editor });
+
     return (
         <div className="bg-background">
             <TooltipProvider>
@@ -1150,6 +1166,7 @@ function DocxEditorContent({
         editor.setLink(linkDraft.trim() || undefined);
         setLinkEditorOpen(false);
     }
+
     return (
         <div
             className={cn(
@@ -1246,7 +1263,7 @@ function InlineSpinner({ className, ...props }: InlineRegistryIconProps) {
     );
 }
 
-type DocxEditorDocumentSurfaceProps = {
+interface DocxEditorDocumentSurfaceProps {
     viewerBackgroundColor: "color-mix(in oklab, var(--muted) 40%, transparent)";
     setViewportRef: (element: HTMLDivElement | null) => void;
     url: string | undefined;
@@ -1278,7 +1295,7 @@ type DocxEditorDocumentSurfaceProps = {
         zoomScale: number;
     };
     handlePageCountChange: (nextPageCount: number) => void;
-};
+}
 function DocxEditorDocumentSurface({
     viewerBackgroundColor,
     setViewportRef,
@@ -1325,7 +1342,7 @@ function DocxEditorDocumentSurface({
                 </div>
             ) : loadError ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="max-w-md rounded-lg border bg-background p-4 text-destructive text-sm shadow-xs">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm text-destructive shadow-xs">
                         <div className="font-medium">Unable to edit DOCX</div>
                         <div className="mt-1 text-muted-foreground">
                             {loadError}
@@ -1351,7 +1368,7 @@ function DocxEditorDocumentSurface({
     );
 }
 
-type DocxEditorThumbnailSidebarProps = {
+interface DocxEditorThumbnailSidebarProps {
     sidebarInline: boolean;
     thumbnailSidebarOpen: boolean;
     isLoadingDocument: boolean;
@@ -1360,7 +1377,7 @@ type DocxEditorThumbnailSidebarProps = {
     activePage: number;
     scrollToPage: (pageNumber: number) => void;
     displayFileName: string;
-};
+}
 function DocxEditorThumbnailSidebar({
     sidebarInline,
     thumbnailSidebarOpen,
@@ -1452,13 +1469,13 @@ function DocxEditorThumbnailSidebar({
     );
 }
 
-type DocxZoomCommandsProps = {
+interface DocxZoomCommandsProps {
     controlsDisabled: boolean;
     canZoomOut: boolean;
     setZoomScale: React.Dispatch<React.SetStateAction<number>>;
     zoomScale: number;
     canZoomIn: boolean;
-};
+}
 function DocxZoomCommands({
     controlsDisabled,
     canZoomOut,
@@ -1519,12 +1536,12 @@ function DocxZoomCommands({
     );
 }
 
-type DocxColumnsCommandsProps = {
+interface DocxColumnsCommandsProps {
     canEdit: boolean;
     onImageUploadClick: () => void;
     editor: DocxEditorController;
     activeColumns: { count: number; gapPx: number } | undefined;
-};
+}
 function DocxColumnsCommands({
     canEdit,
     onImageUploadClick,
@@ -1548,7 +1565,7 @@ function DocxColumnsCommands({
                 <IconTable className="size-4" />
             </ToolbarIconButton>
             <ToolbarTooltip label="Section columns">
-                <div className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-muted-foreground text-xs">
+                <div className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground">
                     <IconColumns3 className="size-4" />
                     {activeColumns ? `${activeColumns.count} cols` : "1 col"}
                 </div>
@@ -1557,14 +1574,14 @@ function DocxColumnsCommands({
     );
 }
 
-type DocxBorderCommandsProps = {
+interface DocxBorderCommandsProps {
     canEdit: boolean;
     borderTriggerIcon: React.FunctionComponentElement<InlineRegistryIconProps>;
     borderTriggerLabel: string;
     borderContext: DocxBorderContext;
     activeBorderPresets: import("@extend-ai/react-docx").DocxBorderPresetState;
     applyBorderPreset: (preset: DocxBorderPreset) => void;
-};
+}
 function DocxBorderCommands({
     canEdit,
     borderTriggerIcon,
@@ -1595,6 +1612,7 @@ function DocxBorderCommands({
                         !option.contexts ||
                         option.contexts.includes(borderContext);
                     const BorderOptionIcon = borderControlOptionIcon(option.id);
+
                     return (
                         <React.Fragment key={option.id}>
                             {option.separatorBefore ? (
@@ -1620,7 +1638,7 @@ function DocxBorderCommands({
     );
 }
 
-type DocxColorCommandsProps = {
+interface DocxColorCommandsProps {
     textColorValue: string;
     canEdit: boolean;
     preserveTextSelection: (
@@ -1636,7 +1654,7 @@ type DocxColorCommandsProps = {
         | "#bfdbfe";
     selectedRunStyle: import("@extend-ai/react-docx").TextStyle | undefined;
     onOpenLinkEditor: () => void;
-};
+}
 function DocxColorCommands({
     textColorValue,
     canEdit,
@@ -1722,7 +1740,7 @@ function DocxColorCommands({
     );
 }
 
-type DocxParagraphStylePickerProps = {
+interface DocxParagraphStylePickerProps {
     selectedParagraphStyleValue: string;
     setParagraphStylePreviewId: React.Dispatch<
         React.SetStateAction<string | null>
@@ -1732,7 +1750,7 @@ type DocxParagraphStylePickerProps = {
     paragraphStyleOptions: ParagraphStyleDefinition[];
     paragraphStylePreviewId: string | null;
     documentTheme: DocxDocumentTheme;
-};
+}
 function DocxParagraphStylePicker({
     selectedParagraphStyleValue,
     setParagraphStylePreviewId,
@@ -1807,7 +1825,7 @@ function DocxParagraphStylePicker({
                             sideOffset={10}
                             alignOffset={-4}
                             data-slot="paragraph-style-preview-card"
-                            className="origin-(--transform-origin) rounded-lg border bg-popover not-dark:bg-clip-padding text-popover-foreground shadow-lg/5 outline-none transition-opacity duration-100 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]"
+                            className="origin-(--transform-origin) rounded-lg border bg-popover text-popover-foreground shadow-lg/5 transition-opacity duration-100 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]"
                         >
                             <ParagraphStylePreviewCard
                                 documentTheme={documentTheme}
@@ -1821,7 +1839,7 @@ function DocxParagraphStylePicker({
     );
 }
 
-type DocxDocumentCommandsProps = {
+interface DocxDocumentCommandsProps {
     controlsDisabled: boolean;
     onToggleSidebar: () => void;
     pageCount: number;
@@ -1838,7 +1856,7 @@ type DocxDocumentCommandsProps = {
     onIsReadOnlyChange: (checked: boolean) => void;
     editor: DocxEditorController;
     onUploadClick: () => void;
-};
+}
 function DocxDocumentCommands({
     controlsDisabled,
     onToggleSidebar,
@@ -1866,7 +1884,7 @@ function DocxDocumentCommands({
             >
                 <IconLayoutSidebar className="size-4" />
             </ToolbarIconButton>
-            <div className="min-w-28 whitespace-nowrap text-primary text-sm">
+            <div className="min-w-28 text-sm whitespace-nowrap text-primary">
                 Page {pageCount ? activePage : 1} of {pageCount || "-"}
             </div>
             <div className="min-w-0 flex-1" />
@@ -1949,13 +1967,13 @@ function DocxDocumentCommands({
     );
 }
 
-type useDocxEditorViewportNavigationProps = {
+interface useDocxEditorViewportNavigationProps {
     viewportRef: React.RefObject<HTMLDivElement | null>;
     pageCount: number;
     setActivePage: React.Dispatch<React.SetStateAction<number>>;
     pageLayout: import("@extend-ai/react-docx").DocxPageLayoutInfo;
     zoomScale: number;
-};
+}
 function useDocxEditorViewportNavigation({
     viewportRef,
     pageCount,
@@ -2001,6 +2019,7 @@ function useDocxEditorViewportNavigation({
         };
         frameId = window.requestAnimationFrame(updateActivePageFromViewport);
         viewport.addEventListener("scroll", handleScroll, { passive: true });
+
         return () => {
             window.cancelAnimationFrame(frameId);
             viewport.removeEventListener("scroll", handleScroll);
@@ -2024,6 +2043,7 @@ function useDocxEditorViewportNavigation({
                     top: Math.max(0, targetPageIndex * pageStridePx - 24),
                     behavior: "auto",
                 });
+
                 return;
             }
             viewport.scrollTo({
@@ -2043,10 +2063,11 @@ function useDocxEditorViewportNavigation({
             setActivePage,
         ],
     );
+
     return { scrollToPage };
 }
 
-type DocxAlignmentCommandsProps = {
+interface DocxAlignmentCommandsProps {
     selectedParagraph:
         | import("@extend-ai/react-docx").ParagraphNode
         | undefined;
@@ -2055,7 +2076,7 @@ type DocxAlignmentCommandsProps = {
         event: React.MouseEvent<HTMLElement> | React.PointerEvent<HTMLElement>,
     ) => void;
     editor: DocxEditorController;
-};
+}
 function DocxAlignmentCommands({
     selectedParagraph,
     canEdit,
@@ -2111,14 +2132,14 @@ function DocxAlignmentCommands({
     );
 }
 
-type DocxFontStyleCommandsProps = {
+interface DocxFontStyleCommandsProps {
     canEdit: boolean;
     fontToggleValues: DocxFontToggleValue[];
     preserveTextSelection: (
         event: React.MouseEvent<HTMLElement> | React.PointerEvent<HTMLElement>,
     ) => void;
     applyFontToggleValues: (nextValues: DocxFontToggleValue[]) => void;
-};
+}
 function DocxFontStyleCommands({
     canEdit,
     fontToggleValues,
@@ -2188,11 +2209,11 @@ function DocxFontStyleCommands({
     );
 }
 
-type DocxLineSpacingPickerProps = {
+interface DocxLineSpacingPickerProps {
     selectedLineSpacingValue: string;
     setLineSpacing: (lineMultiple: number) => void;
     canEdit: boolean;
-};
+}
 function DocxLineSpacingPicker({
     selectedLineSpacingValue,
     setLineSpacing,
@@ -2232,11 +2253,11 @@ function DocxLineSpacingPicker({
     );
 }
 
-type DocxFontSizePickerProps = {
+interface DocxFontSizePickerProps {
     selectedRunStyle: import("@extend-ai/react-docx").TextStyle | undefined;
     editor: DocxEditorController;
     canEdit: boolean;
-};
+}
 function DocxFontSizePicker({
     selectedRunStyle,
     editor,
@@ -2276,11 +2297,11 @@ function DocxFontSizePicker({
     );
 }
 
-type DocxFontFamilyPickerProps = {
+interface DocxFontFamilyPickerProps {
     selectedRunStyle: import("@extend-ai/react-docx").TextStyle | undefined;
     editor: DocxEditorController;
     canEdit: boolean;
-};
+}
 function DocxFontFamilyPicker({
     selectedRunStyle,
     editor,
@@ -2319,7 +2340,7 @@ function DocxFontFamilyPicker({
     );
 }
 
-type useDocxEditorDocumentImportProps = {
+interface useDocxEditorDocumentImportProps {
     uploadedDocxFile: UploadedDocxFile | null;
     url: string | undefined;
     displayFileName: string;
@@ -2328,7 +2349,7 @@ type useDocxEditorDocumentImportProps = {
     importDocxFile: (file: File) => Promise<void>;
     setActivePage: React.Dispatch<React.SetStateAction<number>>;
     viewportRef: React.RefObject<HTMLDivElement | null>;
-};
+}
 function useDocxEditorDocumentImport({
     uploadedDocxFile,
     url,
@@ -2351,6 +2372,7 @@ function useDocxEditorDocumentImport({
         if (!sourceFile) {
             setIsLoadingDocument(remoteDocument.isLoading);
             setLoadError(remoteDocument.error?.message);
+
             return;
         }
         async function importCurrentDocument() {
@@ -2377,6 +2399,7 @@ function useDocxEditorDocumentImport({
         importQueueRef.current = (
             importQueueRef.current ?? Promise.resolve()
         ).then(importCurrentDocument, importCurrentDocument);
+
         return () => {
             isCurrent = false;
         };
@@ -2390,13 +2413,14 @@ function useDocxEditorDocumentImport({
         importDocxFile,
         setActivePage,
     ]);
+
     return {};
 }
 
-type useDocxFontCommandsProps = {
+interface useDocxFontCommandsProps {
     selectedRunStyle: import("@extend-ai/react-docx").TextStyle | undefined;
     editor: DocxEditorController;
-};
+}
 function useDocxFontCommands({
     selectedRunStyle,
     editor,
@@ -2413,6 +2437,7 @@ function useDocxFontCommands({
         if (selectedRunStyle?.verticalAlign === "subscript") {
             values.push("subscript");
         }
+
         return values;
     }, [selectedRunStyle]);
     const preserveTextSelection = React.useCallback(
@@ -2444,10 +2469,11 @@ function useDocxFontCommands({
         },
         [editor, fontToggleValues],
     );
+
     return { fontToggleValues, preserveTextSelection, applyFontToggleValues };
 }
 
-type DocxEditablePagesProps = {
+interface DocxEditablePagesProps {
     editor: DocxEditorController;
     zoomScale: number;
     isReadOnly: boolean;
@@ -2473,7 +2499,7 @@ type DocxEditablePagesProps = {
         zoomScale: number;
     };
     handlePageCountChange: (nextPageCount: number) => void;
-};
+}
 function DocxEditablePages({
     editor,
     zoomScale,
@@ -2516,13 +2542,13 @@ function DocxEditablePages({
     );
 }
 
-type DocxLinkEditorProps = {
+interface DocxLinkEditorProps {
     linkDraft: string;
     setLinkDraft: React.Dispatch<React.SetStateAction<string>>;
     applyLink: () => void;
     setLinkEditorOpen: React.Dispatch<React.SetStateAction<boolean>>;
     editor: DocxEditorController;
-};
+}
 function DocxLinkEditor({
     linkDraft,
     setLinkDraft,
@@ -2565,10 +2591,10 @@ function DocxLinkEditor({
     );
 }
 
-type resolveDocxToolbarColumnsProps = {
+interface resolveDocxToolbarColumnsProps {
     editor: DocxEditorController;
     pageLayout: import("@extend-ai/react-docx").DocxPageLayoutInfo;
-};
+}
 function resolveDocxToolbarColumns({
     editor,
     pageLayout,
@@ -2596,6 +2622,7 @@ function resolveDocxToolbarColumns({
             editor.model.metadata.sectionPropertiesXml,
         ) ??
         pageLayout.columns;
+
     return { activeColumns };
 }
 

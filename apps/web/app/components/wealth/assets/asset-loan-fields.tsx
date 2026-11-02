@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+
 import { useWealth } from "@/lib/wealth/client";
 import type { LiabilityInput } from "@/lib/wealth/types";
+
 import { LoanFields } from "../forms/loan-fields";
 
 export function AssetLoanFields({ type }: { type: LiabilityInput["type"] }) {
@@ -12,6 +14,7 @@ export function AssetLoanFields({ type }: { type: LiabilityInput["type"] }) {
     const [balanceSource, setBalanceSource] = useState("manual");
     const selectedAccount =
         accounts.find((account) => account.id === accountId) ?? null;
+
     return (
         <>
             <input type="hidden" name="balanceSource" value={balanceSource} />

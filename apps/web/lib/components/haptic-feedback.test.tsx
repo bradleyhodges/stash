@@ -3,6 +3,7 @@ import { act, type ReactNode, StrictMode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { HapticFeedbackBridge } from "../../app/components/haptics/haptic-feedback-bridge";
 
 const feedback = vi.hoisted(() => ({ trigger: vi.fn(), cancel: vi.fn() }));
@@ -68,6 +69,7 @@ async function render(children: ReactNode) {
 function button() {
     const element = container.querySelector("button");
     if (!element) throw new Error("Missing action");
+
     return element;
 }
 
@@ -214,6 +216,7 @@ it("does not emit feedback while the document is hidden", async () => {
 
 function TestSlider() {
     const [value, setValue] = useState(0);
+
     return (
         <div data-slot="slider" data-haptic="selection">
             <button

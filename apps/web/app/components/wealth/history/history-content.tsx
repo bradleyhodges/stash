@@ -1,8 +1,10 @@
 "use client";
 import { Tabs } from "@repo/design-system/components/tabs";
 import type { ReactNode } from "react";
+
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
+
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState, RefreshNotice } from "../shared/load-state";
@@ -46,6 +48,7 @@ export function HistoryContent({
     const [page, setPage] = useTabPage(view);
     const query = useWealth(page, "history");
     const data = query.data;
+
     return (
         <Tabs value={view} onValueChange={setView} className="gap-5">
             <ViewTabsList

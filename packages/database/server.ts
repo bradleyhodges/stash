@@ -1,4 +1,5 @@
 import "server-only";
+
 import { getDatabase } from "./drizzle/client";
 
 export type { DatabaseClient } from "./drizzle/client";

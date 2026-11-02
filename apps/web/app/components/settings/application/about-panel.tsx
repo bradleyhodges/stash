@@ -1,6 +1,8 @@
 import type { InstanceConfigState } from "@repo/database/instance-config";
 import { cn } from "@repo/design-system/lib/utils";
+
 import Link from "@/lib/link";
+
 import { FieldLayout } from "../../wealth/forms/field-layout";
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import { AboutReleases } from "./about-releases";

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+
 import { inTransaction, transactionClient } from "../transaction";
 
 /** Rehearses additive DDL and queue compatibility in one rolled-back transaction. */

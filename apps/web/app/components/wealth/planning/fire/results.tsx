@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import { money, percent } from "@/lib/wealth/format";
+
 import { Metrics } from "../../shared/metrics";
 import { Notice } from "../../shared/notice";
 import { PlanningChart } from "../chart";
@@ -13,15 +15,16 @@ export function FireResults({
     state: FireScenarioState;
     footer: ReactNode;
 }) {
-    const { settings, result } = state;
+    const { settings, result, currency } = state;
     if (!result) return null;
+
     return (
         <>
             <Metrics
                 items={[
                     {
                         label: "Accessible FIRE target",
-                        value: money(result.targetPortfolio),
+                        value: money(result.targetPortfolio, currency),
                     },
                     {
                         label: "Projected FIRE age",
@@ -37,6 +40,7 @@ export function FireResults({
                         label: "Annual saving",
                         value: money(
                             settings.annualIncome - settings.annualExpenses,
+                            currency,
                         ),
                     },
                     {
@@ -60,6 +64,7 @@ export function FireResults({
                 </Notice>
             )}
             <PlanningChart
+                currency={currency}
                 xLabel="Age"
                 label="Accessible portfolio by age"
                 secondaryLabel={

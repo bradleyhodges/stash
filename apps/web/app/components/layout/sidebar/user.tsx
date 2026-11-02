@@ -5,6 +5,7 @@ import {
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/avatar";
+
 import { useUser } from "@/app/context/user/useUser";
 
 export const SidebarUser = () => {
@@ -13,7 +14,7 @@ export const SidebarUser = () => {
     if (!user) return null;
 
     return (
-        <div className="flex h-auto flex-row items-center gap-3 border-slate-200 border-t px-4 py-4">
+        <div className="flex h-auto flex-row items-center gap-3 border-t border-slate-200 px-4 py-4">
             <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage
                     src={user?.user?.image ?? undefined}
@@ -27,7 +28,7 @@ export const SidebarUser = () => {
 
             <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user?.user?.name}</span>
-                <span className="truncate text-muted-foreground text-xs">
+                <span className="truncate text-xs text-muted-foreground">
                     {user?.user?.email}
                 </span>
             </div>

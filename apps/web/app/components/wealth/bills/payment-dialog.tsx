@@ -7,8 +7,10 @@ import type {
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type { PlanOccurrence } from "@repo/database/budget/types";
 import { useState } from "react";
+
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { BudgetCalendarOptions } from "../budget/calendar-options";
 import { EntryDialog } from "../forms/entry-dialog";
 import { today } from "../forms/values";
@@ -79,13 +81,13 @@ export function BillsPaymentDialog({
             }}
         >
             <div>
-                <p className="font-semibold text-2xl tabular-nums">
+                <p className="text-2xl font-semibold tabular-nums">
                     {money(entry.amount, entry.currency)}
                 </p>
                 <p className="mt-1 text-sm">
                     {dateLabel(occurrence.date)} · {status}
                 </p>
-                <p className="mt-2 text-kumo-subtle text-sm">
+                <p className="mt-2 text-sm text-kumo-subtle">
                     This schedule does not confirm that money has moved.
                 </p>
             </div>
@@ -114,7 +116,7 @@ export function BillsPaymentDialog({
                     </>
                 )}
             </dl>
-            <div className="space-y-3 border-kumo-line border-t pt-5">
+            <div className="space-y-3 border-t border-kumo-line pt-5">
                 <BudgetCalendarOptions
                     showInBillsCalendar={showInBillsCalendar}
                     notifyUpcomingPayments={notifyUpcomingPayments}
@@ -122,7 +124,7 @@ export function BillsPaymentDialog({
                     onNotifyUpcomingPaymentsChange={setRemindersDraft}
                     disabled={saving}
                 />
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     These preferences apply to all scheduled payments for this
                     budget item.
                 </p>

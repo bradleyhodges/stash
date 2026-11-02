@@ -97,7 +97,7 @@ export type DocumentScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
     viewportProps?: ScrollAreaPrimitive.Viewport.Props;
     viewportRef?: React.Ref<HTMLDivElement>;
 };
-function composeDocumentRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
+function composeDocumentRefs<T>(...refs: (React.Ref<T> | undefined)[]) {
     return (node: T | null) => {
         for (const ref of refs) {
             if (!ref) continue;

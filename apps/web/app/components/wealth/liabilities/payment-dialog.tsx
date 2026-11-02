@@ -2,9 +2,11 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconReceipt } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -13,6 +15,7 @@ import { fieldNumber, fieldText, today } from "../forms/values";
 
 export function PaymentDialog({ loan }: { loan: Liability }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title="Record a repayment"

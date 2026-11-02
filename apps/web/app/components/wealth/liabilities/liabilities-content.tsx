@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { LiabilityMetrics } from "./liabilities-metrics";
 import { useLiabilities } from "./liabilities-provider";

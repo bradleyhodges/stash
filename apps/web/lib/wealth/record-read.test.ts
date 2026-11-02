@@ -28,6 +28,7 @@ async function fixture(tables: Record<string, object[]>) {
         ),
     );
     mocks.client.mockResolvedValue(db);
+
     return calls;
 }
 
@@ -94,6 +95,8 @@ describe("wealth read contract", () => {
                     currency: "AUD",
                     frequency: "month",
                     next_due: date,
+                    additional_dates: [],
+                    excluded_dates: [],
                 },
             ],
             wealth_goal: [
@@ -176,9 +179,11 @@ describe("wealth read contract", () => {
             asset: recordLink("asset", testId(1)),
         });
         expect(owners.length).toBeGreaterThan(10);
-        expect(owners.every((call) => call.params.includes("owner"))).toBe(
-            true,
-        );
+        expect(
+            owners
+                .filter((call) => call.table !== "instance_config")
+                .every((call) => call.params.includes("owner")),
+        ).toBe(true);
     });
 });
 

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
+
 import {
     type LogConfiguration,
     logConfiguration,
@@ -46,6 +47,7 @@ function decode(value: string | null): Cursor | null {
             Object.keys(parsed).length !== 2
         )
             throw new InvalidLogCursor();
+
         return parsed as Cursor;
     } catch {
         throw new InvalidLogCursor();
@@ -162,6 +164,7 @@ export async function readApplicationLogs(
         // Skip oversized foreign records rather than pinning the tail to one line forever.
         if (consumed === 0 && bytesRead === readBytes) consumed = bytesRead;
         const position = offset + consumed;
+
         return {
             entries,
             cursor: encode({ file: selected.file, offset: position }),

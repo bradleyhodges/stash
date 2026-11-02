@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { RuleDialog } from "../../app/components/wealth/rules/rule-dialog";
 import { ReviewTransaction } from "../../app/components/wealth/transactions/review-dialog";
 import type { Transaction, TransactionCategory } from "../transactions/types";
@@ -122,6 +123,7 @@ function element<T extends HTMLElement>(
 ): T {
     const found = scope.querySelector<T>(selector);
     if (!found) throw new Error(`Missing ${selector}`);
+
     return found;
 }
 function button(scope: ParentNode, text: string) {
@@ -129,6 +131,7 @@ function button(scope: ParentNode, text: string) {
         (b) => b.textContent?.trim() === text,
     );
     if (!found) throw new Error(`Missing button ${text}`);
+
     return found;
 }
 async function open(row = transaction, catalogue = categories) {
@@ -143,6 +146,7 @@ async function open(row = transaction, catalogue = categories) {
             '[data-slot="dialog-trigger"]',
         ).click(),
     );
+
     return element<HTMLDivElement>(document, '[role="dialog"]');
 }
 async function choose(dialog: HTMLElement, name: string, index = 0) {

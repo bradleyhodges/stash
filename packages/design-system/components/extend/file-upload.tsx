@@ -2,7 +2,6 @@
 
 import { FileThumbnail } from "@repo/design-system/components/extend/file-thumbnail";
 import { Card } from "@repo/design-system/components/ui/card";
-
 import { cn } from "@repo/design-system/lib/utils";
 import {
     IconFileSpreadsheet,
@@ -22,18 +21,18 @@ function FileSpreadsheetGlyph(props: InlineRegistryIconProps) {
 function FileUploadGlyph(props: InlineRegistryIconProps) {
     return <IconFileUpload {...props} />;
 }
-type FileUploadItem = {
+interface FileUploadItem {
     id: string;
     name: string;
     type: string;
     size: number;
     url: string;
-};
-type AcceptedFileType = {
+}
+interface AcceptedFileType {
     label: string;
     icon: React.ComponentType<InlineRegistryIconProps>;
-};
-type FileUploadProps = {
+}
+interface FileUploadProps {
     accept?: string;
     acceptedFileTypes?: AcceptedFileType[];
     borderBeamTheme?: React.ComponentProps<typeof BorderBeam>["theme"];
@@ -47,7 +46,7 @@ type FileUploadProps = {
     title?: string;
     onFilesAccepted?: (files: File[]) => void;
     onFilesChange?: (files: FileUploadItem[]) => void;
-};
+}
 const ACCEPTED_FILE_TYPES: AcceptedFileType[] = [
     { label: "Image", icon: FileImageGlyph },
     { label: "PDF", icon: FileUploadGlyph },
@@ -91,10 +90,12 @@ function formatBytes(bytes: number) {
         Math.floor(Math.log(bytes) / Math.log(1024)),
         units.length - 1,
     );
+
     return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 function matchesAccept(file: File, accept?: string) {
     if (!accept) return true;
+
     return accept.split(",").some((rawToken) => {
         const token = rawToken.trim().toLowerCase();
         if (!token) return false;
@@ -103,6 +104,7 @@ function matchesAccept(file: File, accept?: string) {
         if (token.endsWith("/*")) {
             return file.type.toLowerCase().startsWith(token.slice(0, -1));
         }
+
         return file.type.toLowerCase() === token;
     });
 }
@@ -123,6 +125,7 @@ function UploadIconCluster({
     isDragging: boolean;
 }) {
     const singleIcon = acceptedFileTypes.length === 1;
+
     return (
         <div className="relative h-14 w-36">
             {acceptedFileTypes.map((item, index) => (
@@ -133,7 +136,7 @@ function UploadIconCluster({
                         "motion-reduce:transition-none",
                         index === 1 && "z-10",
                         isDragging &&
-                            "bg-popover not-dark:bg-clip-border text-foreground shadow-black/10 shadow-md dark:shadow-black/25",
+                            "bg-popover text-foreground shadow-md shadow-black/10 not-dark:bg-clip-border dark:shadow-black/25",
                     )}
                     style={{
                         transform: singleIcon
@@ -179,6 +182,7 @@ export function FileUpload({
                 .slice(0, multiple ? undefined : 1);
             if (acceptedFiles.length === 0) {
                 setRejectionMessage("This file type is not supported here.");
+
                 return;
             }
             setRejectionMessage(null);
@@ -245,17 +249,17 @@ export function FileUpload({
                 isDragging={isDragging}
             />
             <div className="space-y-1">
-                <div className="font-medium text-sm">{title}</div>
-                <div className="text-muted-foreground text-xs">
+                <div className="text-sm font-medium">{title}</div>
+                <div className="text-xs text-muted-foreground">
                     {description}
                 </div>
                 {rejectionMessage ? (
-                    <div className="text-destructive text-xs">
+                    <div className="text-xs text-destructive">
                         {rejectionMessage}
                     </div>
                 ) : null}
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-muted-foreground text-xs">
+            <div className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
                 <IconUpload className="size-3.5" />
                 <span>{isDragging ? draggingLabel : browseLabel}</span>
             </div>
@@ -274,6 +278,7 @@ export function FileUpload({
             />
         </div>
     );
+
     return (
         <div className={cn("space-y-3", className)}>
             {showBorderBeam ? (
@@ -313,14 +318,14 @@ export function FileUpload({
                                 className="size-10 shrink-0 rounded-lg"
                             />
                             <div className="min-w-0 flex-1">
-                                <div className="truncate font-medium text-sm">
+                                <div className="truncate text-sm font-medium">
                                     {file.name}
                                 </div>
-                                <div className="truncate text-muted-foreground text-xs">
+                                <div className="truncate text-xs text-muted-foreground">
                                     {file.type} - {formatBytes(file.size)}
                                 </div>
                             </div>
-                            <div className="rounded-full bg-muted px-2 py-1 text-muted-foreground text-xs">
+                            <div className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
                                 Ready
                             </div>
                         </div>

@@ -4,16 +4,10 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { parseQuery, parseUrl } from "url-lib";
 
-export type GetUrlParamsNextParamsProp = {
-    [k: string]:
-        | string
-        | number
-        | boolean
-        | object
-        | string[]
-        | null
-        | undefined;
-};
+export type GetUrlParamsNextParamsProp = Record<
+    string,
+    string | number | boolean | object | string[] | null | undefined
+>;
 
 export const getUrlParams = cache(
     async (
@@ -31,7 +25,7 @@ export const getUrlParams = cache(
             const headersList = await headers();
 
             // Retrieve the url from the request headers
-            useUrl = headersList.get("x-url") as string;
+            useUrl = headersList.get("x-url")!;
 
             // Check if the url is valid
             if (!useUrl) throw new Error("Invalid request");
@@ -42,7 +36,7 @@ export const getUrlParams = cache(
 
         // Parse the url
         const urlObj = parseUrl(useUrl);
-        const urlParams = parseQuery(urlObj?.query as string);
+        const urlParams = parseQuery(urlObj?.query);
 
         // Merge the nextjs params with the url params
         const mergedParams = { ...resolvedNextParams, ...urlParams };
@@ -51,19 +45,16 @@ export const getUrlParams = cache(
         const uniqueParams: GetUrlParamsNextParamsProp = {};
         for (const [key, value] of Object.entries(mergedParams)) {
             // Check if the key/value is not in uniqueParams array
-            if (!uniqueParams[key as keyof typeof uniqueParams]) {
+            if (!uniqueParams[key]) {
                 // Add it to the uniqueParams object
-                uniqueParams[key as keyof typeof uniqueParams] = value;
+                uniqueParams[key] = value;
                 continue;
             }
 
             // It's already in the uniqueParams object. Is the value different?
-            if (uniqueParams[key as keyof typeof uniqueParams] !== value) {
+            if (uniqueParams[key] !== value) {
                 // Yes, it's a different value. Make the value an array and add the new value to it
-                uniqueParams[key as keyof typeof uniqueParams] = [
-                    uniqueParams[key as keyof typeof uniqueParams],
-                    value,
-                ];
+                uniqueParams[key] = [uniqueParams[key], value];
             }
         }
 

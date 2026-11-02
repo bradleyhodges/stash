@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { type ReactNode, useState } from "react";
+
 import { useIncomeReceipts } from "@/lib/income/client";
 import {
     filterReceipts,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/income/receipt-view";
 import type { IncomeState } from "@/lib/income/types";
 import { dateLabel } from "@/lib/wealth/format";
+
 import { today } from "../../wealth/forms/values";
 import { CollectionFooter } from "../../wealth/shared/collection-footer";
 import { EmptyState } from "../../wealth/shared/empty-state";
@@ -54,6 +56,7 @@ export function Receipts({
         setSearch("");
         setReview("all");
     };
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
@@ -104,7 +107,7 @@ export function Receipts({
                         resetReview();
                     }}
                 />
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     {dateLabel(dates.from)} – {dateLabel(dates.to)} ·{" "}
                     {provider === "bank"
                         ? bankView === "debits"

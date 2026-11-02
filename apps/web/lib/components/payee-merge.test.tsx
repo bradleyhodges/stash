@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { MergePayeeDialog } from "../../app/components/wealth/payees/merge-payee-dialog";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), save: vi.fn() }));
@@ -48,6 +49,7 @@ function button(text: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((item) => item.textContent?.trim() === text);
     if (!match) throw new Error(`Missing button: ${text}`);
+
     return match;
 }
 async function open() {

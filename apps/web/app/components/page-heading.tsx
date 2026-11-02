@@ -12,7 +12,7 @@ export const PageHeading = ({
     return (
         <h1
             className={cn(
-                "flex items-center gap-3 font-extrabold text-4xl",
+                "flex items-center gap-3 text-4xl font-extrabold",
                 font.figtree.className,
             )}
         >

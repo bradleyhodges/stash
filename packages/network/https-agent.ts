@@ -1,6 +1,7 @@
 import { Agent, type RequestOptions } from "node:https";
 import { isIP, Socket } from "node:net";
 import type { Duplex } from "node:stream";
+
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
 
@@ -45,6 +46,7 @@ export class NetworkHttpsAgent extends Agent {
                 ),
             );
         }
+
         // Node destroys pending TLS handshakes as well as established sockets on abort.
         return super.createConnection(
             { ...options, signal: this.signal },

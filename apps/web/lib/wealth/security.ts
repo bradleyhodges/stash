@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
+
 import { resolveAuthOrigin } from "@repo/auth/origin";
+
 import { isPortalCsrfToken } from "../auth/csrf-token";
 
 /** Compare the submitted double-submit token against the actual cookie, never a request header fallback. */
@@ -19,6 +21,7 @@ export function validWealthOrigin(
             request.url,
             request.headers.get("host"),
         );
+
         return request.headers.get("origin") === expected;
     } catch {
         return false;
@@ -48,13 +51,14 @@ export async function validConfiguredWealthOrigin(
             503,
         );
     }
+
     return validWealthOrigin(request, configured || undefined);
 }
 
 export class WealthAccessError extends Error {
     constructor(
         message: string,
-        public readonly status: number = 400,
+        public readonly status = 400,
     ) {
         super(message);
         this.name = "WealthAccessError";

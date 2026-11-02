@@ -1,4 +1,5 @@
 import "server-only";
+
 import { readBudgetPlan } from "@repo/database/budget/read";
 import { planOccurrences } from "@repo/database/budget/schedule";
 import { paymentDay } from "@repo/database/calendar/holidays";
@@ -10,6 +11,7 @@ import { queryOne, queryRows, sql } from "@repo/database/drizzle/query";
 import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { z } from "zod/v4";
+
 import { calendarParts, priorMonth } from "./digest";
 import { type Payload, payloadSchema } from "./message";
 import {
@@ -44,6 +46,7 @@ async function hasOverdueRent(
     if (rentals.some((rental) => rental.status === "overdue")) return true;
     if (rentals.some((rental) => rental.status === "review"))
         throw new Error("rent_requires_review");
+
     return false;
 }
 
@@ -71,6 +74,7 @@ async function upcomingPayments(
     const plan = await readBudgetPlan(userId, localDate, db, signal);
     const end = new Date(`${localDate}T12:00:00Z`);
     end.setUTCDate(end.getUTCDate() + billLeadDays);
+
     return planOccurrences(
         plan.entries.filter((entry) => entry.notifyUpcomingPayments === true),
         localDate,
@@ -203,6 +207,13 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                 signal,
             );
             if (payments.length) {
+                const destination: { label: string; path: Payload["path"] } =
+                    payments.some(
+                        (payment) =>
+                            payment.entry.showInBillsCalendar === false,
+                    )
+                        ? { label: "Budget", path: "/budget" }
+                        : { label: "Bills", path: "/bills" };
                 const location = await getInstanceConfig();
                 const affected = [
                     ...new Set(payments.map((payment) => payment.date)),
@@ -216,9 +227,9 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                     {
                         title: "Payments coming up",
                         body: affected
-                            ? `A planned payment on ${affected.date} falls on a weekend or public/bank holiday. The next business day is ${affected.nextBusinessDay}. Bank processing may vary. Open Bills for details.`
-                            : "You have planned payments coming up. Check Bills for dates and amounts.",
-                        path: "/bills",
+                            ? `A planned payment on ${affected.date} falls on a weekend or public/bank holiday. The next business day is ${affected.nextBusinessDay}. Bank processing may vary. Open ${destination.label} for details.`
+                            : `You have planned payments coming up. Check ${destination.label} for dates and amounts.`,
+                        path: destination.path,
                     },
                     billChannels,
                     signal,
@@ -247,6 +258,7 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                     signal,
                 );
         }
+
         return true;
     } catch (error) {
         await queryRows(
@@ -257,7 +269,12 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         throw error;
     }
 }
-async function deliverOne(signal: AbortSignal, now: Date) {
+/** Deliver one durable claim; injected transport is reserved for isolated tests. */
+export const deliverOne = async (
+    signal: AbortSignal,
+    now: Date,
+    transport: typeof deliver = deliver,
+) => {
     signal.throwIfAborted();
     const db = getDatabase();
     const row = await claimDelivery();
@@ -268,6 +285,15 @@ async function deliverOne(signal: AbortSignal, now: Date) {
         const prefs = await preference(row.user, signal);
         const channel = z.enum(channels).parse(row.channel);
         if (
+            row.event === "pro_issue" &&
+            !(await queryOne<{ id: string }>(
+                db,
+                sql`select u.id from stash."user" u join stash.user_role r on r."user"=u.id where u.id=${row.user} and r.role='admin'`,
+                signal,
+            ))
+        ) {
+            result = { status: "cancelled", code: "administrator_required" };
+        } else if (
             !enabled(app.config, channel, row.event as EventType | "test") ||
             (row.event !== "test" &&
                 !prefs.config[channel].includes(row.event as EventType))
@@ -332,7 +358,7 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                     ? unseal(device.subscription, `push:${row.user}`)
                     : "";
             }
-            result = await deliver(
+            result = await transport(
                 {
                     id: row.id,
                     channel,
@@ -351,13 +377,19 @@ async function deliverOne(signal: AbortSignal, now: Date) {
     } catch {
         result = signal.aborted
             ? { status: "pending", code: "delivery_deferred", retrySeconds: 60 }
-            : row.event === "rent_overdue"
+            : row.event === "pro_issue"
               ? {
                     status: "pending",
-                    code: "rent_status_unavailable",
+                    code: "pro_notification_deferred",
                     retrySeconds: 300,
                 }
-              : { status: "failed", code: "delivery_configuration_invalid" };
+              : row.event === "rent_overdue"
+                ? {
+                      status: "pending",
+                      code: "rent_status_unavailable",
+                      retrySeconds: 300,
+                  }
+                : { status: "failed", code: "delivery_configuration_invalid" };
     }
     if (!row.lease_token) throw new Error("notification_lease_missing");
     await finishDelivery({
@@ -381,8 +413,9 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                 sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user}`,
             );
     }
+
     return result.status;
-}
+};
 /** Bounded work, durable claims and provider acceptance logs; ordinary page loads never send. */
 export async function runNotifications(signal: AbortSignal, now = new Date()) {
     const db = getDatabase();
@@ -421,6 +454,7 @@ export async function runNotifications(signal: AbortSignal, now = new Date()) {
             sql`update stash.notification_job set last_finished_at=${new Date().toISOString()},status=${failed ? "failed" : "complete"},processed=${processed},failures=${failed} where id=true`,
             AbortSignal.timeout(5000),
         );
+
         return { scheduled, processed, accepted, failed };
     } catch (error) {
         await queryRows(

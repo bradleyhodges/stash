@@ -16,5 +16,6 @@ export function currencyMinorUnitFactor(
         }).resolvedOptions().maximumFractionDigits ?? 2;
     const factor = 10 ** digits;
     factors.set(code, factor);
+
     return factor;
 }

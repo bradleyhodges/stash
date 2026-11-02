@@ -2,8 +2,9 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactElement } from "react";
+
 import { useIncomeCommand } from "@/lib/income/client";
-import type { IncomeCommand } from "@/lib/income/types";
+
 import {
     EntryDialog,
     type EntryDialogControl,
@@ -30,9 +31,7 @@ export function ArchiveIncome({
             description="Remove this record from your active configuration. Previously imported transactions remain available."
             trigger={trigger ?? <Button variant="ghost">Archive</Button>}
             submitLabel="Archive"
-            onSubmit={(_, requestId) =>
-                save({ action, id, requestId } as IncomeCommand)
-            }
+            onSubmit={(_, requestId) => save({ action, id, requestId })}
         >
             <p className="text-sm">{name}</p>
         </EntryDialog>

@@ -1,10 +1,10 @@
 export type DocumentSplitPageId = `page-${number}`;
 
-export type DocumentSplit = {
+export interface DocumentSplit {
     id: string;
     title: string;
     pages: DocumentSplitPageId[];
-};
+}
 
 export type PageId = DocumentSplitPageId;
 
@@ -26,13 +26,15 @@ export const INITIAL_SPLITS: DocumentSplit[] = [
     },
 ];
 
-export function createInitialSplits(pageCount: number) {
+/** Divide source pages into three ordered groups while retaining typed page identities. */
+export const createInitialSplits = (pageCount: number): DocumentSplit[] => {
     if (pageCount <= 0) return INITIAL_SPLITS;
     const pages = Array.from(
         { length: pageCount },
-        (_, index) => `page-${index + 1}` as PageId,
+        (_, index): PageId => `page-${index + 1}`,
     );
     const chunkSize = Math.max(1, Math.ceil(pageCount / 3));
+
     return Array.from(
         { length: Math.ceil(pageCount / chunkSize) },
         (_, index) => {
@@ -40,6 +42,7 @@ export function createInitialSplits(pageCount: number) {
             const groupPages = pages.slice(startIndex, startIndex + chunkSize);
             const firstPage = getPageNumber(groupPages[0]);
             const lastPage = getPageNumber(groupPages[groupPages.length - 1]);
+
             return {
                 id: `split-${index + 1}`,
                 title:
@@ -50,7 +53,7 @@ export function createInitialSplits(pageCount: number) {
             };
         },
     );
-}
+};
 
 export function getPageNumber(pageId: PageId) {
     return Number(pageId.replace("page-", ""));

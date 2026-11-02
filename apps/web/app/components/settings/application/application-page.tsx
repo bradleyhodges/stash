@@ -1,4 +1,5 @@
 import type { Channel } from "@repo/notifications/schemas";
+
 import {
     Section,
     SectionContent,
@@ -21,6 +22,7 @@ function heading(label: string, explanation: string) {
 }
 function providerHeading(channel: Channel, explanation: string) {
     const { title, icon: Icon } = channelDetails[channel];
+
     return (
         <SectionHeader>
             <SectionHeading label={title} explanation={explanation}>
@@ -82,7 +84,7 @@ export function ApplicationPage() {
         ),
         processing: heading(
             "Notification processing",
-            "Scheduled every five minutes by the API application. Each run processes a bounded batch. Self-hosted installations must configure the authenticated scheduler.",
+            "The server processes a bounded batch on each run. Manage its schedule and run history in Jobs.",
         ),
         deliveries: heading(
             "Recent deliveries",
@@ -103,5 +105,6 @@ export function ApplicationPage() {
         //     </div>
         // ),
     };
+
     return <ApplicationContent sections={sections} />;
 }

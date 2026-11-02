@@ -1,6 +1,7 @@
 "use client";
 import { IconChevronDown } from "@tabler/icons-react";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 import {
     SelectContent as BaseSelectContent,
@@ -9,7 +10,6 @@ import {
 } from "./ui/select";
 
 export type { SelectRootProps } from "@base-ui/react/select";
-
 export {
     Select,
     SelectGroup,
@@ -73,7 +73,7 @@ export function SelectTrigger({
                 className={cn(
                     "peer group/select-trigger relative z-20 h-[inherit] w-full border border-gray-300/80 text-black transition-[border-color,box-shadow,background-color] duration-200 data-placeholder:text-slate-400 [&>svg:last-child]:hidden",
                     "rounded-lg px-3.5 py-0 text-[16px] placeholder:text-sm md:text-base",
-                    "w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground",
+                    "w-full min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground",
                     className,
                 )}
                 {...props}
@@ -93,7 +93,7 @@ export function SelectTrigger({
                 aria-hidden="true"
                 data-slot="input-border"
                 className={cn(
-                    "pointer-events-none absolute -inset-px z-10 select-none bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-aria-invalid:opacity-100",
+                    "pointer-events-none absolute -inset-px z-10 bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-aria-invalid:opacity-100",
                     appearance === "auth" ? "rounded-md" : "rounded-[15px]",
                 )}
             />

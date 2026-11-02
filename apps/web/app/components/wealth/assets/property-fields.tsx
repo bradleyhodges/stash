@@ -1,4 +1,5 @@
 import type { PropertyDetails } from "@repo/database/wealth/types";
+
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { OptionalFields } from "../forms/optional-fields";
@@ -68,7 +69,7 @@ export function PropertyAdditionalFields({
                     defaultValue={value?.moveOutDate ?? ""}
                 />
             </FormGrid>
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 These dates record your own occupancy. Configure tenants and
                 rental income in Income.
             </p>

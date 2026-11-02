@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import type React from "react";
+
 import { Badge as BaseBadge, badgeVariants } from "./ui/badge";
 
 export * from "./ui/badge";
@@ -15,7 +16,7 @@ export function Badge({
                 badgeVariants({ variant }),
                 variant === "destructive" && "text-red-700!",
                 variant === "outline" &&
-                    "border border-kumo-line bg-white! dark:bg-slate-900!",
+                    "border-kumo-line border bg-white! dark:bg-slate-900!",
                 className,
             )}
             {...props}

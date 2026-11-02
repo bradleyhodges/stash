@@ -10,6 +10,8 @@ import {
 import { act, type ComponentProps, createRef, type Ref } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { HeaderUser } from "@/app/components/layout/header/user";
 import { SidebarNavigation } from "@/app/components/layout/sidebar/navigation";
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
 
@@ -27,6 +29,7 @@ vi.mock("next/link", () => ({
         ...props
     }: ComponentProps<"a"> & { prefetch?: boolean; to?: string }) {
         if (props.href) nextLinks.set(props.href, { prefetch, to: props.to });
+
         return (
             <a
                 {...props}
@@ -50,6 +53,15 @@ vi.mock("next/link", () => ({
     },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+vi.mock("@/app/context/user/useUser", () => ({
+    useUser: () => ({
+        user: {
+            name: "Test admin",
+            email: "admin@example.invalid",
+            role: "admin",
+        },
+    }),
+}));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { figtree: { className: "font-figtree" } },
 }));
@@ -61,6 +73,7 @@ function Consumer(
     props: LinkComponentProps & { ref?: Ref<HTMLAnchorElement> },
 ) {
     const Link = useLinkComponent();
+
     return <Link {...props} />;
 }
 
@@ -84,6 +97,22 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+});
+
+it("opens account settings without registering the signout action for prefetch", async () => {
+    await act(async () => root.render(<HeaderUser />));
+    const trigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Open account menu"]',
+    );
+    if (!trigger) throw new Error("Missing account-menu trigger");
+    await act(async () => trigger.click());
+    const signout =
+        document.querySelector<HTMLAnchorElement>('a[href="/signout"]');
+
+    expect(signout?.textContent).toContain("Logout");
+    expect(signout?.getAttribute("role")).toBe("menuitem");
+    expect(nextLinks.has("/settings/application")).toBe(true);
+    expect(nextLinks.has("/signout")).toBe(false);
 });
 
 it("routes sidebar navigation through Next without prefetching every finance page", async () => {

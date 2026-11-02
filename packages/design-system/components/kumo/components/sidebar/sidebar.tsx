@@ -20,6 +20,7 @@ import React, {
     useState,
     useSyncExternalStore,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import { useLinkComponent } from "../../utils/link-provider";
 import { Tooltip, TooltipProvider } from "../tooltip/tooltip";
@@ -45,7 +46,7 @@ const SIDEBAR_MENU_BUTTON_CLASSES = (
 ) =>
     cn(
         // Layout
-        "group/menu-button flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl font-medium text-[14px]/none ring-2 ring-transparent",
+        "group/menu-button flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl text-[14px]/none font-medium ring-2 ring-transparent",
         // Sizing
         size === "base" && "min-h-[34px] px-3 py-1.5",
         size === "sm" && "min-h-[28px] px-2 py-1",
@@ -58,9 +59,9 @@ const SIDEBAR_MENU_BUTTON_CLASSES = (
         active &&
             "bg-gray-200/50 text-blue-600 ring-slate-500/8 hover:bg-blue-600/10 hover:ring-slate-500/15",
         // When a child sub-button is active, don't show active styling on the parent trigger
-        "has-[[data-active]]:bg-transparent has-[[data-active]]:hover:bg-kumo-tint",
+        "has-[[data-active]]:hover:bg-kumo-tint has-[[data-active]]:bg-transparent",
         // Focus
-        "focus-visible:ring-2 focus-visible:ring-kumo-brand",
+        "focus-visible:ring-kumo-brand focus-visible:ring-2",
         // Collapsed: px-2 centers the icon (48px sidebar − 16px content padding = 32px;
         // 32px − 2×8px padding = 16px = icon size). Padding transition keeps it smooth.
         "group-data-[state=collapsed]/sidebar:px-2",
@@ -134,6 +135,7 @@ export function useSidebar() {
     if (!context) {
         throw new Error("useSidebar must be used within a Sidebar.Provider");
     }
+
     return context;
 }
 
@@ -369,13 +371,13 @@ const SidebarRoot = Object.assign(
                         maxWidth: "var(--sidebar-width)",
                     }}
                     className={cn(
-                        "relative flex h-full shrink-0 grow-0 flex-col overflow-hidden bg-kumo-base text-kumo-default",
+                        "bg-kumo-base text-kumo-default relative flex h-full shrink-0 grow-0 flex-col overflow-hidden",
                         variant === "sidebar" &&
                             (side === "left"
                                 ? "border-kumo-hairline border-r"
                                 : "border-kumo-hairline border-l"),
                         variant === "floating" &&
-                            "m-2 rounded-lg border border-kumo-hairline shadow-lg",
+                            "border-kumo-hairline m-2 rounded-lg border shadow-lg",
                         className,
                     )}
                     {...props}
@@ -396,7 +398,7 @@ const SidebarRoot = Object.assign(
                         <DialogBase.Popup
                             data-sidebar-popup=""
                             className={cn(
-                                "fixed inset-y-0 z-60 flex w-(--sidebar-width) max-w-[calc(100vw-2rem)] flex-col bg-kumo-base p-0",
+                                "bg-kumo-base fixed inset-y-0 z-60 flex w-(--sidebar-width) max-w-[calc(100vw-2rem)] flex-col p-0",
                                 "duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0",
                                 side === "left" &&
                                     "left-0 data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
@@ -417,7 +419,7 @@ const SidebarRoot = Object.assign(
                             </DialogBase.Title>
                             <DialogBase.Close
                                 aria-label="Close navigation"
-                                className="absolute top-2 right-2 z-60 flex size-11 items-center justify-center rounded-lg text-kumo-default transition-colors hover:bg-kumo-tint"
+                                className="text-kumo-default hover:bg-kumo-tint absolute top-2 right-2 z-60 flex size-11 items-center justify-center rounded-lg transition-colors"
                                 data-haptic="light"
                             >
                                 <XIcon className="size-5" aria-hidden="true" />
@@ -426,7 +428,7 @@ const SidebarRoot = Object.assign(
                                 data-sidebar="sidebar"
                                 data-mobile="true"
                                 className={cn(
-                                    "flex h-full w-full flex-col bg-kumo-base text-kumo-default",
+                                    "bg-kumo-base text-kumo-default flex h-full w-full flex-col",
                                     className,
                                 )}
                             >
@@ -470,7 +472,7 @@ const SidebarRoot = Object.assign(
                             ? "border-kumo-hairline border-r"
                             : "border-kumo-hairline border-l"),
                     variant === "floating" &&
-                        "m-2 rounded-lg border border-kumo-hairline shadow-lg",
+                        "border-kumo-hairline m-2 rounded-lg border shadow-lg",
                     className,
                 )}
                 {...props}
@@ -512,7 +514,7 @@ const SidebarHeader = Object.assign(
             ref={ref}
             data-sidebar="header"
             className={cn(
-                "flex items-center gap-2 border-kumo-hairline border-b px-2 py-3",
+                "border-kumo-hairline flex items-center gap-2 border-b px-2 py-3",
                 "overflow-hidden",
                 // Collapsed: just remove border, keep same height
                 "group-data-[state=collapsed]/sidebar:border-b-0",
@@ -550,7 +552,7 @@ const SidebarContent = Object.assign(
             ref={ref}
             data-sidebar="content"
             className={cn(
-                "flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-2 py-2",
+                "flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 py-2",
                 // Collapsed: flatten spacing so icons are evenly spaced
                 "group-data-[state=collapsed]/sidebar:gap-0 group-data-[state=collapsed]/sidebar:py-0",
                 "group-data-[state=collapsed]/sidebar:overflow-x-hidden",
@@ -589,7 +591,7 @@ const SidebarFooter = Object.assign(
             ref={ref}
             data-sidebar="footer"
             className={cn(
-                "flex min-w-0 flex-col gap-2 border-kumo-hairline border-t px-2 py-2",
+                "border-kumo-hairline flex min-w-0 flex-col gap-2 border-t px-2 py-2",
                 // Collapsed: remove border, tighten padding
                 "group-data-[state=collapsed]/sidebar:border-t-0 group-data-[state=collapsed]/sidebar:py-1",
                 className,
@@ -758,6 +760,7 @@ const SidebarGroupLabel = Object.assign(
             const Comp = IconProp as React.ComponentType<{
                 className?: string;
             }>;
+
             return (
                 <Comp
                     className={cn(
@@ -773,7 +776,7 @@ const SidebarGroupLabel = Object.assign(
                 {iconNode}
                 <span
                     className={cn(
-                        "flex min-w-0 flex-1 items-center overflow-hidden truncate text-left",
+                        "flex min-w-0 flex-1 items-center truncate overflow-hidden text-left",
                         "group-data-[state=collapsed]/sidebar:hidden",
                     )}
                 >
@@ -795,7 +798,7 @@ const SidebarGroupLabel = Object.assign(
                     data-sidebar="group-label"
                     className={cn(
                         buttonClasses,
-                        "group/group-label flex w-full cursor-pointer items-center px-3 py-1 text-kumo-subtle",
+                        "group/group-label text-kumo-subtle flex w-full cursor-pointer items-center px-3 py-1",
                         "group-data-[state=collapsed]/sidebar:hidden",
                         className,
                     )}
@@ -804,7 +807,7 @@ const SidebarGroupLabel = Object.assign(
                     {content}
                     <CaretRightIcon
                         className={cn(
-                            "ml-auto size-3 shrink-0 text-kumo-subtle transition-transform duration-200",
+                            "text-kumo-subtle ml-auto size-3 shrink-0 transition-transform duration-200",
                             "group-data-panel-open/group-label:rotate-90",
                         )}
                     />
@@ -818,7 +821,7 @@ const SidebarGroupLabel = Object.assign(
                 data-sidebar="group-label"
                 className={cn(
                     buttonClasses,
-                    "truncate px-3 py-1 text-kumo-subtle",
+                    "text-kumo-subtle truncate px-3 py-1",
                     "group-data-[state=collapsed]/sidebar:hidden",
                     className,
                 )}
@@ -1096,6 +1099,7 @@ const SidebarMenuButton = Object.assign(
             const Comp = IconProp as React.ComponentType<{
                 className?: string;
             }>;
+
             return (
                 <Comp
                     className={cn(
@@ -1207,7 +1211,7 @@ const SidebarMenuAction = Object.assign(
             className={cn(
                 "absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center justify-center rounded-xl p-1",
                 "text-kumo-subtle hover:bg-kumo-overlay",
-                "focus-visible:ring-2 focus-visible:ring-kumo-brand",
+                "focus-visible:ring-kumo-brand focus-visible:ring-2",
                 "transition-colors duration-150",
                 "group-data-[state=collapsed]/sidebar:hidden",
                 className,
@@ -1246,8 +1250,8 @@ const SidebarMenuBadge = Object.assign(
             ref={ref}
             data-sidebar="menu-badge"
             className={cn(
-                "inline-flex shrink-0 items-center rounded-full border border-kumo-hairline border-dashed",
-                "select-none px-1.5 py-0.5 text-kumo-subtle",
+                "border-kumo-hairline inline-flex shrink-0 items-center rounded-full border border-dashed",
+                "text-kumo-subtle px-1.5 py-0.5 select-none",
                 // Hidden when collapsed
                 "group-data-[state=collapsed]/sidebar:hidden",
                 className,
@@ -1288,7 +1292,7 @@ const SidebarMenuSub = Object.assign(
             ref={ref}
             data-sidebar="menu-sub"
             className={cn(
-                "m-0 ml-4.5 flex min-w-0 list-none flex-col gap-0.5 border-gray-300 border-l p-0 pl-2.5",
+                "m-0 ml-4.5 flex min-w-0 list-none flex-col gap-0.5 border-l border-gray-300 p-0 pl-2.5",
                 // Hidden when collapsed
                 "group-data-[state=collapsed]/sidebar:hidden",
                 className,
@@ -1451,7 +1455,7 @@ const SidebarSeparator = Object.assign(
             ref={ref}
             data-sidebar="separator"
             className={cn(
-                "mx-2 h-px min-h-px border-0 bg-kumo-hairline",
+                "bg-kumo-hairline mx-2 h-px min-h-px border-0",
                 className,
             )}
             {...props}
@@ -1494,22 +1498,22 @@ const SidebarInput = Object.assign(
             data-sidebar="input"
             className={cn(
                 "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm",
-                "bg-kumo-base text-kumo-subtle ring ring-kumo-hairline",
+                "bg-kumo-base text-kumo-subtle ring-kumo-hairline ring",
                 "transition-[color,background-color,padding,box-shadow] duration-250 ease-[cubic-bezier(0.77,0,0.175,1)]",
                 "hover:bg-kumo-overlay",
-                "focus-visible:ring-2 focus-visible:ring-kumo-brand",
+                "focus-visible:ring-kumo-brand focus-visible:ring-2",
                 // Collapsed: icon-only, padding centers icon, ring fades via box-shadow transition
                 "group-data-[state=collapsed]/sidebar:px-2 group-data-[state=collapsed]/sidebar:ring-0",
                 className,
             )}
             {...props}
         >
-            <MagnifyingGlassIcon className="size-4 shrink-0 text-kumo-subtle" />
+            <MagnifyingGlassIcon className="text-kumo-subtle size-4 shrink-0" />
             <span className="flex-1 truncate text-left group-data-[state=collapsed]/sidebar:hidden">
                 {children ?? placeholder}
             </span>
             {shortcut && (
-                <kbd className="ml-auto font-sans text-kumo-subtle text-xs group-data-[state=collapsed]/sidebar:hidden">
+                <kbd className="text-kumo-subtle ml-auto font-sans text-xs group-data-[state=collapsed]/sidebar:hidden">
                     {shortcut}
                 </kbd>
             )}
@@ -1553,7 +1557,7 @@ const SidebarTrigger = Object.assign(
                 className={cn(
                     "flex items-center rounded-xl p-1.5",
                     "text-kumo-subtle hover:bg-kumo-overlay hover:text-kumo-default",
-                    "focus-visible:ring-2 focus-visible:ring-kumo-brand",
+                    "focus-visible:ring-kumo-brand focus-visible:ring-2",
                     "transition-colors duration-150",
                     className,
                 )}
@@ -1679,6 +1683,7 @@ const SidebarResizeHandle = Object.assign(
                         setOpen(true);
                         setWidth(rawWidth);
                     }
+
                     return;
                 }
 
@@ -1686,6 +1691,7 @@ const SidebarResizeHandle = Object.assign(
                 if (rawWidth < minWidth) {
                     setOpen(false);
                     wasCollapsed.current = true;
+
                     return;
                 }
 
@@ -1740,7 +1746,7 @@ function SidebarMenuChevron({ className }: { className?: string }) {
     return (
         <CaretRightIcon
             className={cn(
-                "ml-auto size-4 shrink-0 text-kumo-subtle transition-transform duration-200",
+                "text-kumo-subtle ml-auto size-4 shrink-0 transition-transform duration-200",
                 // Auto-rotate when inside an open Collapsible trigger
                 "group-data-panel-open/menu-button:rotate-90",
                 // Hidden when collapsed

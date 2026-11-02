@@ -7,10 +7,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { InstanceConfigProvider } from "../../app/context/instance-config";
 
 const defaults = {
     instanceName: "Fixture",
+    currency: "AUD",
     brandfetchClientId: "",
     dateFormat: "DD/MM/YYYY",
     timeFormat: "h:mm a",

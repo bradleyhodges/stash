@@ -1,10 +1,12 @@
-import { queryRecordResult, queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryRecordResult, queryResult, sql } from "../drizzle/query";
+import { readReportingCurrency } from "../instance-config/currency";
 import { collectRows, pageRows, queryData, queryTimeout } from "../query";
 import { toPublicId } from "../records/identifiers";
 import { recordHref, recordLink } from "../records/links";
 import { createDatabaseClient, type DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { creditCardMinimum } from "./credit-card-minimum";
 import { resolveLoanTerms } from "./loan-terms";
@@ -149,7 +151,9 @@ export function otherAsset(row: OtherAssetRow): Asset {
             >["type"],
             quantityGrams: row.quantity_grams ?? null,
         },
-        valuationSource: row.metal_price_id ? "goldapi" : "manual",
+        valuationSource: row.metal_price_id
+            ? (row.metal_provider ?? "goldapi")
+            : "manual",
     };
 }
 export function liabilityDto(
@@ -232,6 +236,7 @@ export function liabilityDto(
                       row.credit_minimum_floor,
                   );
     }
+
     return result;
 }
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
@@ -272,7 +277,7 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan1_linked_liability", t."loan2_linked_liability", t."loan3_linked_liability", t."loan4_linked_liability", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."is_primary_residence", t."cover_photo_path", t."address_line_1", t."address_line_2", t."address_city", t."address_state", t."address_postcode", t."move_in_date", t."move_out_date", t."au_realestate_property_id" from stash."property" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan1_linked_liability", t."loan2_linked_liability", t."loan3_linked_liability", t."loan4_linked_liability", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."is_primary_residence", t."cover_photo_path", t."address_line_1", t."address_line_2", t."address_city", t."address_state", t."address_postcode", t."move_in_date", t."move_out_date", t."au_realestate_property_id" from stash."property" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -310,7 +315,7 @@ export async function readPortfolio(
                           >
                       >(
                           db,
-                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition", t."image" from stash."vehicle" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition", t."image" from stash."vehicle" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                           queryTimeout(),
                       ),
                   )
@@ -346,7 +351,7 @@ export async function readPortfolio(
                           >
                       >(
                           db,
-                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition" from stash."vehicle" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition" from stash."vehicle" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                           queryTimeout(),
                       ),
                   ).then((rows) =>
@@ -370,7 +375,7 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."linked_liability", t."name", t."currency", t."purchase_value", t."current_value", t."valuation_date", t."asset_type", t."quantity_grams", t."metal_price_id" from stash."other_asset" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."linked_liability", t."name", t."currency", t."purchase_value", t."current_value", t."valuation_date", t."asset_type", t."quantity_grams", t."metal_price_id", p.provider as metal_provider from stash."other_asset" t left join stash.precious_metal_price p on p.id=t.metal_price_id where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -406,7 +411,7 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."name", t."linked_account", t."current_balance", t."start_balance", t."credit_minimum_percentage", t."wealth_type", t."type", t."synced_fields", t."currency", t."wealth_start_balance", t."wealth_interest_rate", t."interest_rate_annum", t."start_date", t."end_date", t."repayment_type", t."rate_type", t."next_payment_date", t."wealth_minimum_payment", t."min_payment_amount", t."credit_minimum_floor", t."wealth_frequency", t."min_payment_freq", t."balance_source" from stash."liability" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."name", t."linked_account", t."current_balance", t."start_balance", t."credit_minimum_percentage", t."wealth_type", t."type", t."synced_fields", t."currency", t."wealth_start_balance", t."wealth_interest_rate", t."interest_rate_annum", t."start_date", t."end_date", t."repayment_type", t."rate_type", t."next_payment_date", t."wealth_minimum_payment", t."min_payment_amount", t."credit_minimum_floor", t."wealth_frequency", t."min_payment_freq", t."balance_source" from stash."liability" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -426,7 +431,7 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."symbol", t."name", t."type", t."currency", t."units", t."current_price", t."price_date" from stash."holding" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."symbol", t."name", t."type", t."currency", t."units", t."current_price", t."price_date", t.price_source,t.price_observed_at,t.price_fx_date from stash."holding" t where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -438,11 +443,12 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency", t."balance", t."balance_date" from stash."super_account" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency", t."balance", t."balance_date" from stash."super_account" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
         ]);
+
     return portfolioFromRows(
         properties,
         vehicles,
@@ -485,6 +491,9 @@ export function portfolioFromRows(
         units: h.units,
         currentPrice: h.current_price,
         priceDate: h.price_date,
+        priceSource: h.price_source ?? "manual",
+        priceObservedAt: h.price_observed_at ?? null,
+        priceFxDate: h.price_fx_date ?? null,
     }));
     const superAccounts = supers.map((s) => ({
         id: s.id,
@@ -494,6 +503,7 @@ export function portfolioFromRows(
         balance: s.balance,
         balanceDate: s.balance_date,
     }));
+
     return {
         assets,
         allAssets,
@@ -513,6 +523,7 @@ export async function readWealth(
     scope: WealthReadScope = "all",
 ): Promise<WealthState> {
     const db = await createDatabaseClient();
+    const reportingCurrency = await readReportingCurrency(db);
     const from = (page - 1) * limit,
         to = page * limit - 1;
     const emptyCollection: { data: never[]; count: number; error: null } = {
@@ -551,7 +562,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due", t."additional_dates", t."excluded_dates" from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due", t."additional_dates", t."excluded_dates" from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -568,7 +579,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_goal" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."currency", t."target_amount", t."saved_amount", t."target_date" from stash."wealth_goal" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_goal" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."currency", t."target_amount", t."saved_amount", t."target_date" from stash."wealth_goal" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -586,7 +597,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."trade" t  where t."user" = ${userId}) as count from (select t."id", t."holding_id", t."side", t."units", t."price", t."fees", t."date" from stash."trade" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."trade" t  where t."user" = ${userId}) as count from (select t."id", t."holding_id", t."side", t."units", t."price", t."fees", t."date" from stash."trade" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -603,7 +614,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."dividend" t  where t."user" = ${userId}) as count from (select t."id", t."holding_id", t."amount", t."franking", t."withheld", t."date" from stash."dividend" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."dividend" t  where t."user" = ${userId}) as count from (select t."id", t."holding_id", t."amount", t."franking", t."withheld", t."date" from stash."dividend" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -615,7 +626,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."super_contribution" t  where t."user" = ${userId}) as count from (select t."id", t."account_id", t."type", t."amount", t."tax", t."date" from stash."super_contribution" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."super_contribution" t  where t."user" = ${userId}) as count from (select t."id", t."account_id", t."type", t."amount", t."tax", t."date" from stash."super_contribution" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -632,7 +643,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."liability_payment" t  where t."user" = ${userId}) as count from (select t."id", t."liability_id", t."principal", t."interest", t."fees", t."date" from stash."liability_payment" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."liability_payment" t  where t."user" = ${userId}) as count from (select t."id", t."liability_id", t."principal", t."interest", t."fees", t."date" from stash."liability_payment" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -644,7 +655,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."asset_valuation" t  where t."user" = ${userId}) as count from (select t."id", t."asset_id", t."kind", t."value", t."date" from stash."asset_valuation" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."asset_valuation" t  where t."user" = ${userId}) as count from (select t."id", t."asset_id", t."kind", t."value", t."date" from stash."asset_valuation" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -666,7 +677,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -685,7 +696,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} limit ${2} offset ${0}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} and t."currency" = ${reportingCurrency} limit ${2} offset ${0}) q`,
                   queryTimeout(),
               )
             : { data: null, error: null },
@@ -704,6 +715,7 @@ export async function readWealth(
     const p = queryData(planning);
     const holdingContext = (id: string) => {
         const h = portfolio.holdings.find((h) => h.id === id);
+
         return {
             holdingId: id,
             links: { holding: recordLink("holding", id) },
@@ -711,6 +723,7 @@ export async function readWealth(
             currency: h?.currency ?? "UNKNOWN",
         };
     };
+
     return {
         ...(scope === "all" ? {} : { scope }),
         assets: assets.rows,
@@ -760,6 +773,7 @@ export async function readWealth(
             const a = portfolio.superAccounts.find(
                 (a) => a.id === c.account_id,
             );
+
             return {
                 id: c.id,
                 accountId: c.account_id,
@@ -776,6 +790,7 @@ export async function readWealth(
             const l = portfolio.allLiabilities.find(
                 (l) => l.id === p.liability_id,
             );
+
             return {
                 id: p.id,
                 liabilityId: p.liability_id,
@@ -792,6 +807,7 @@ export async function readWealth(
             const a = portfolio.allAssets.find(
                 (a) => a.id === v.asset_id && a.kind === v.kind,
             );
+
             return {
                 id: v.id,
                 assetId: v.asset_id,
@@ -825,6 +841,7 @@ export async function readWealth(
         })),
         planning: p
             ? {
+                  currency: reportingCurrency,
                   annualIncome: p.annual_income,
                   annualExpenses: p.annual_expenses,
                   retirementAge: p.retirement_age,
@@ -834,9 +851,13 @@ export async function readWealth(
                   withdrawalRate: p.withdrawal_rate,
                   includeSuper: p.include_super,
               }
-            : DEFAULT_PLANNING_SETTINGS,
-        reportingCurrency: "AUD",
-        summary: calculateWealthSummary(portfolio),
+            : { ...DEFAULT_PLANNING_SETTINGS, currency: reportingCurrency },
+        reportingCurrency,
+        summary: calculateWealthSummary(
+            portfolio,
+            new Date(),
+            reportingCurrency,
+        ),
         pagination: {
             assets: assets.pagination,
             liabilities: liabilities.pagination,

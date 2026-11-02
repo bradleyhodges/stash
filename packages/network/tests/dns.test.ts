@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { LookupAddress } from "node:dns";
 import { test } from "node:test";
+
 import { NetworkDns } from "../dns";
 import { networkPolicy } from "../settings";
 import { dnsFixture, settings } from "./fixtures";
@@ -122,6 +123,7 @@ test("OS DNS preserves private names and applies the documented bounded syntheti
             systemLookup: async (hostname: string) => {
                 assert.equal(hostname, "private-service");
                 calls += 1;
+
                 return [{ address: "192.168.1.42", family: 4 }];
             },
         },

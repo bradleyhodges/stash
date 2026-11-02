@@ -1,6 +1,7 @@
 /** Live verification compares cached reads; all write fixtures are rolled back. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { readIncomeState } from "../income/read";
 import { readIncomeReceipts } from "../income/receipts";
 import { incomeReceiptsSchema, incomeStateSchema } from "../income/schemas";

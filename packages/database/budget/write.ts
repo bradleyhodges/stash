@@ -1,4 +1,6 @@
 import "server-only";
+
+import { readReportingCurrencyInTransaction } from "../instance-config/currency";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
 import {
@@ -37,6 +39,7 @@ async function source(sql: Transaction, user: string, key: string) {
             await sql`select r.id from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r.id=${id} and r."user"=${user}`,
             "This rental property is no longer available",
         );
+
     return {
         currency: row.currency,
         direction:
@@ -75,8 +78,11 @@ async function dispatch(
             !combinedPaydayFrequency(command.paydaySource)
         ) {
             const income = await source(sql, user, command.paydaySource);
-            if (income.direction !== "income" || income.currency !== "AUD")
-                throw new DomainError("Choose an available AUD income source");
+            const currency = await readReportingCurrencyInTransaction(sql);
+            if (income.direction !== "income" || income.currency !== currency)
+                throw new DomainError(
+                    `Choose an available ${currency} income source`,
+                );
         }
         await sql`insert into stash.budget_editor_state("user") values(${user}) on conflict("user") do nothing`;
         await sql`update stash.budget_editor_state set
@@ -85,6 +91,7 @@ async function dispatch(
             show_cents=coalesce(${command.showCents ?? null},show_cents),
             payday_source=coalesce(${command.paydaySource ?? null},payday_source),
             updated_at=now() where "user"=${user}`;
+
         return user;
     }
     if (command.action === "items.save")
@@ -99,6 +106,7 @@ async function dispatch(
             preferences.sourceKey.split(":")[0] as PlanSource,
             preferences,
         );
+
         return preferences.sourceKey;
     }
     if (command.action === "assignment.save") {
@@ -126,6 +134,7 @@ async function dispatch(
         const payee = payees.get(a.sourceKey);
         if (!payee) throw new DomainError("Choose an available payee");
         await sql`insert into stash.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
+
         return a.sourceKey;
     }
     if (command.action === "allocation.archive")
@@ -135,24 +144,29 @@ async function dispatch(
             >`update stash.budget_allocation set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
         ).id;
     const a = command.allocation;
+    const currency = a.currency ?? "AUD";
     const existing = await sql<
-        { user: string; deleted_at: string | null }[]
-    >`select "user",deleted_at from stash.budget_allocation where id=${a.id}`;
+        { user: string; deleted_at: string | null; currency: string }[]
+    >`select "user",deleted_at,currency from stash.budget_allocation where id=${a.id}`;
     if (
         existing.length &&
         (existing[0].user !== user || existing[0].deleted_at)
     )
         throw new DomainError("Allocation is unavailable");
-    await account(sql, user, a.accountId, "AUD");
+    if (existing[0] && existing[0].currency !== currency)
+        throw new DomainError(
+            "Create a new allocation to use a different currency",
+        );
+    await account(sql, user, a.accountId, currency);
     if (a.goalId)
         requireRow(
-            await sql`select id from stash.wealth_goal where id=${a.goalId} and "user"=${user} and currency='AUD' and deleted_at is null`,
-            "Choose an active goal in AUD",
+            await sql`select id from stash.wealth_goal where id=${a.goalId} and "user"=${user} and currency=${currency} and deleted_at is null`,
+            `Choose an active goal in ${currency}`,
         );
     if (
         a.preset !== "custom" &&
         (
-            await sql`select id from stash.budget_allocation where "user"=${user} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and currency=${currency} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError(
@@ -169,13 +183,14 @@ async function dispatch(
         a.mode === "remainder" &&
         a.enabled &&
         (
-            await sql`select id from stash.budget_allocation where "user"=${user} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and currency=${currency} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError(
             "Only one allocation can receive the remaining income",
         );
     const values = {
+        currency,
         name: a.name,
         preset: a.preset,
         mode: a.mode,
@@ -185,6 +200,7 @@ async function dispatch(
         enabled: a.enabled,
     };
     await sql`insert into stash.budget_allocation ${sql({ id: a.id, user, ...values })} on conflict(id) do update set ${sql(values)},updated_at=now() where budget_allocation."user"=${user}`;
+
     return a.id;
 }
 /** Owner locking and the existing request ledger make duplicate form submits safe across domains. */
@@ -203,6 +219,7 @@ export async function writeBudgetPlanInTransaction(
             throw new DomainError(
                 "Request key was already used with different data",
             );
+
         return previous.result;
     }
     const [rate] = await sql<
@@ -216,11 +233,13 @@ export async function writeBudgetPlanInTransaction(
             ? { success: true as const, id: saved }
             : saved;
     await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+
     return result;
 }
 export async function writeBudgetPlan(user: string, input: BudgetPlanCommand) {
     const parsed = budgetPlanCommandSchema.safeParse(input);
     if (!parsed.success) throw new DomainError("Check the budget fields", 400);
+
     return inTransaction((sql) =>
         writeBudgetPlanInTransaction(sql, user, parsed.data),
     );

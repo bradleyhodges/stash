@@ -1,5 +1,6 @@
 import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { describe, expect, it } from "vitest";
+
 import {
     manualAssetValueHint,
     otherAssetValuation,
@@ -57,7 +58,11 @@ describe("separated budget status model", () => {
     );
     it("keeps the existing empty-plan setup advice", () => {
         expect(
-            budgetPlanReviewMessage({ entries: [], allocations: [] }),
+            budgetPlanReviewMessage({
+                entries: [],
+                allocations: [],
+                currency: "AUD",
+            }),
         ).toContain("Configure take-home pay and rent");
     });
 });

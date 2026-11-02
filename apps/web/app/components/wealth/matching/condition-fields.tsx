@@ -3,10 +3,10 @@ import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { TagInput } from "@repo/design-system/components/tag-input";
 import { useId } from "react";
+
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField, NumberField } from "../forms/number-field";
-
 import type { MatchingDraft } from "./matching-draft";
 
 export type { MatchingDraft } from "./matching-draft";
@@ -74,14 +74,14 @@ export function MatchingConditionFields({
 
     return (
         <fieldset className="space-y-3">
-            <legend className="mb-1 flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm">
+            <legend className="mb-1 flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]">
                 Match conditions for future payments
-                <span className="font-semibold text-base text-red-600 leading-none dark:text-red-300">
+                <span className="text-base leading-none font-semibold text-red-600 dark:text-red-300">
                     *
                 </span>
             </legend>
 
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-xs text-kumo-subtle">
                 <strong className="font-medium">
                     All selected conditions must match.
                 </strong>{" "}
@@ -124,10 +124,10 @@ export function MatchingConditionFields({
                             }
                         />
                         <span className="min-w-0">
-                            <span className="block font-medium text-sm">
+                            <span className="block text-sm font-medium">
                                 {choice.label}
                             </span>
-                            <span className="block text-kumo-subtle text-xs">
+                            <span className="block text-xs text-kumo-subtle">
                                 {choice.summary}
                             </span>
                         </span>
@@ -270,7 +270,7 @@ function MatchingConditionInputs({
                         />
                     </FormGrid>
                     {!value.rule.seedTransactions.length && (
-                        <p className="mt-2 text-kumo-subtle text-xs">
+                        <p className="mt-2 text-xs text-kumo-subtle">
                             Choose a past payment to establish the last charge.
                         </p>
                     )}

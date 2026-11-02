@@ -2,6 +2,7 @@ import { createSocket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
+
 import type { NetworkSettings } from "../settings";
 
 export const settings: NetworkSettings = {
@@ -68,6 +69,7 @@ export async function dnsFixture(ttl = 20) {
     const address = socket.address();
     const resolver = new Resolver({ timeout: 100, tries: 1 });
     resolver.setServers([`127.0.0.1:${address.port}`]);
+
     return {
         resolver,
         queries,
@@ -85,6 +87,7 @@ export async function httpFixture(handler: RequestListener) {
         server.listen(0, "127.0.0.1", resolve),
     );
     const address = server.address() as AddressInfo;
+
     return {
         server,
         port: address.port,

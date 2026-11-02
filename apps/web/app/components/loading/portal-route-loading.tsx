@@ -2,11 +2,11 @@ import { LayerCard } from "@repo/design-system/components/kumo/components/layer-
 import { SkeletonLine } from "@repo/design-system/components/kumo/components/loader";
 import { cn } from "cnfast";
 
-type PortalRouteLoadingProps = {
+interface PortalRouteLoadingProps {
     className?: string;
     density?: "compact" | "standard";
     sidebar?: boolean;
-};
+}
 
 const summaryTileIds = ["summary-one", "summary-two", "summary-three"];
 const primaryRowIds = ["primary-one", "primary-two", "primary-three"];
@@ -43,7 +43,7 @@ const PrimaryPanelSkeleton = ({
     density: "compact" | "standard";
 }) => (
     <LayerCard className="p-0">
-        <div className="border-kumo-line border-b px-5 py-4">
+        <div className="border-b border-kumo-line px-5 py-4">
             <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0 flex-1 space-y-2">
                     <SkeletonLine className="h-5 max-w-48" minWidth={50} />

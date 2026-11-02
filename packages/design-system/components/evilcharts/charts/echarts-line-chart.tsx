@@ -66,6 +66,7 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
 
@@ -305,7 +306,7 @@ const Legend: FC<LegendProps> = () => null;
 // children; a missing dot child means that marker does not render.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LineSeriesConfig = {
+interface LineSeriesConfig {
     dataKey: string;
     strokeVariant: StrokeVariant;
     strokeWidth: number;
@@ -317,44 +318,44 @@ type LineSeriesConfig = {
     enableBufferLine: boolean;
     dotVariant: DotVariant; // "none" when no <Dot> child is present
     activeDotVariant: DotVariant; // "none" when no <ActiveDot> child is present
-};
+}
 
-type XAxisSlot = {
+interface XAxisSlot {
     present: boolean;
     dataKey?: string;
     tickFormatter?: (value: string, index: number) => string;
     label?: string;
     hideDots: boolean;
-};
-type YAxisSlot = {
+}
+interface YAxisSlot {
     present: boolean;
     dataKey?: string;
     tickFormatter?: (value: number, index: number) => string;
     label?: string;
     hideDots: boolean;
-};
-type TooltipSlot = {
+}
+interface TooltipSlot {
     present: boolean;
     variant: TooltipVariant;
     roundness: TooltipRoundness;
     cursor: boolean;
     position: TooltipPosition;
-};
-type LegendSlot = {
+}
+interface LegendSlot {
     present: boolean;
     variant: LegendVariant;
     align: "left" | "center" | "right";
     verticalAlign: "top" | "middle" | "bottom";
     isClickable: boolean;
-};
-type BrushSlot = {
+}
+interface BrushSlot {
     present: boolean; // a <Brush> child was passed — replaces the old showBrush prop
     height?: number;
     formatLabel?: (value: string, index: number) => string;
     onChange?: (range: { startIndex: number; endIndex: number }) => void;
-};
+}
 
-type CollectedConfig = {
+interface CollectedConfig {
     lines: LineSeriesConfig[];
     xAxis: XAxisSlot;
     yAxis: YAxisSlot;
@@ -362,7 +363,7 @@ type CollectedConfig = {
     tooltip: TooltipSlot;
     legend: LegendSlot;
     brush: BrushSlot;
-};
+}
 
 function collectConfig(children: ReactNode): CollectedConfig {
     const lines: LineSeriesConfig[] = [];
@@ -524,6 +525,7 @@ function buildGlowSeries(params: {
                       const t =
                           values.length > 1 ? idx / (values.length - 1) : 0;
                       const color = sampleGradient(slots, t);
+
                       return {
                           value,
                           itemStyle: { color, opacity: glowOpacity },
@@ -596,6 +598,7 @@ function curveConfig(curveType: CurveType): {
     // between points, so each dot sits centered on its plateau.
     if (curveType === "step") return { smooth: false, step: "middle" };
     if (curveType === "linear") return { smooth: false, step: false };
+
     return { smooth: true, step: false };
 }
 
@@ -606,6 +609,7 @@ function curveConfig(curveType: CurveType): {
 
 function getOpacity(selected: string | null, key: string) {
     if (selected === null || selected === key) return { stroke: 1, dot: 1 };
+
     return { stroke: 0.3, dot: 0.3 };
 }
 
@@ -622,6 +626,7 @@ function getLoadingData(points: number): number[] {
         value = Math.min(58, Math.max(16, value + (Math.random() - 0.5) * 16));
         rows.push(Math.round(value));
     }
+
     return rows;
 }
 
@@ -636,6 +641,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
         const dist = Math.abs(x - center);
         if (dist <= half - feather) return peak;
         if (dist >= half) return 0;
+
         // Sine-eased falloff — a linear ramp still reads as a hard cut.
         return (
             peak *
@@ -664,6 +670,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
             stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
         }
     }
+
     return stops;
 }
 
@@ -692,7 +699,7 @@ const REVEAL_PREFIX = "__reveal-";
 // each fragment can be reasoned about (and tested) in isolation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type OptionBuildContext = {
+interface OptionBuildContext {
     data: Record<string, unknown>[];
     config: ChartConfig;
     lines: LineSeriesConfig[];
@@ -717,7 +724,7 @@ type OptionBuildContext = {
     categories: string[];
     brushRange: BrushRange; // zoom window carried through rebuilds
     getHoveredKey: () => string | null; // read per tooltip render — hover never repushes the option
-};
+}
 
 // Grid insets plus the footer band reserved for the brush. ECharts 6 contains
 // axis labels automatically (the legacy `containLabel` flag now only triggers a
@@ -1157,6 +1164,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
                       if (value === null) return null;
                       const t = vals.length > 1 ? i / (vals.length - 1) : 0;
                       const pointColor = sampleGradient(slots, t);
+
                       return {
                           value,
                           itemStyle: {
@@ -1197,7 +1205,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
         const mainValues: (number | null)[] = buffer
             ? values.map((v, i) => (i === n - 1 ? null : v))
             : revealActive
-              ? sliceToNull(values, revealIndex as number)
+              ? sliceToNull(values, revealIndex)
               : values;
 
         const z = isSelected ? 3 : hasSelection ? 1 : 2;
@@ -1299,9 +1307,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
                 // Only the region FROM the cursor onward (null before it), so the gray
                 // never sits under the colored part — the two meet exactly at the pointer
                 // and their colors can't mix.
-                data: revealActive
-                    ? sliceFrom(values, revealIndex as number)
-                    : values,
+                data: revealActive ? sliceFrom(values, revealIndex) : values,
                 smooth: curve.smooth,
                 step: curve.step,
                 connectNulls: false,
@@ -1320,6 +1326,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
                 blur: { lineStyle: { opacity: revealActive ? 0.3 : 0 } },
                 tooltip: { show: false },
             };
+
             return [revealBase, mainSeries];
         }
 
@@ -1397,7 +1404,7 @@ function sliceFrom<T>(vals: readonly T[], idx: number): (T | null)[] {
 // None of it is render output, which is exactly why it is not React state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LiveState = {
+interface LiveState {
     resolved: ResolvedColors | null; // colors read off the live DOM — feeds builds and rAF loops
     hoveredKey: string | null; // tooltip's view of hover — the legend's twin lives in React state
     hasRevealed: boolean; // the intro draw-in already played on this chart instance
@@ -1438,7 +1445,7 @@ type LiveState = {
     // Update-style re-push for paths that bypass React entirely (theme flips,
     // resizes) — set by the sync effect.
     repush: () => void;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
@@ -1555,7 +1562,7 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
     // x category key: <XAxis dataKey> → root xDataKey → first data column no <Line> claims.
     const xCategoryKey = useMemo(() => {
         if (xAxisSlot.dataKey) return xAxisSlot.dataKey;
-        if (xDataKey) return xDataKey as string;
+        if (xDataKey) return xDataKey;
         const firstRow = data[0];
         if (firstRow) {
             const claimed = new Set(seriesKeys);
@@ -1564,6 +1571,7 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
             );
             if (found) return found;
         }
+
         return "";
     }, [xAxisSlot.dataKey, xDataKey, data, seriesKeys]);
 
@@ -1934,7 +1942,7 @@ function useLineChartRenderer({
                         ? {
                               type: "highlight",
                               seriesId: key,
-                              dataIndex: idx as number,
+                              dataIndex: idx,
                           }
                         : { type: "downplay", seriesId: key },
                 );
@@ -1952,6 +1960,7 @@ function useLineChartRenderer({
             const y = event.offsetY ?? -1;
             if (!chart.containPixel({ gridIndex: 0 }, [x, y])) {
                 clearReveal();
+
                 return;
             }
             const raw = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0];
@@ -2076,7 +2085,7 @@ function useLineChartRenderer({
             });
             // chartOptions is an untyped escape hatch — the spread erases the option's
             // shape, so re-assert it. The only cast in the file.
-            chart.setOption(merged as EChartsOption, { notMerge: true });
+            chart.setOption(merged, { notMerge: true });
             // Overlays live outside the option — reposition them after every push.
             syncBrushOverlayNow();
         };
@@ -2194,6 +2203,7 @@ function useLineChartRenderer({
             const h = chart.getHeight();
             if (!w || !h) {
                 raf = requestAnimationFrame(tick);
+
                 return;
             }
             // Farthest plot corner projected onto the 45° axis — keeps the sweep
@@ -2229,6 +2239,7 @@ function useLineChartRenderer({
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
+
         return () => cancelAnimationFrame(raf);
     }, [echartsRef, renderer, live, isLoading, loadingPoints, loadingData]);
 }
@@ -2249,6 +2260,7 @@ function useLineChartBrushOverlay({
         const tokens = live.resolved?.tokens;
         if (!geom || !tokens) {
             syncBrushOverlay(chart, live, null);
+
             return;
         }
 
@@ -2391,6 +2403,7 @@ function useLineChartOption<TData extends Record<string, unknown>>({
         // the "index === key position" shortcut, so map each index to its id here.
         live.seriesKeyByIndex = series.map((s) => {
             const id = String(s.id ?? "");
+
             return id && !id.startsWith("__") ? id : undefined;
         });
         // Map each key to its silent companion series ids (glow overlays, buffer tail,

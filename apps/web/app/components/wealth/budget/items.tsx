@@ -23,6 +23,7 @@ import {
 } from "framer-motion";
 import * as m from "framer-motion/m";
 import { type ReactNode, useRef, useState } from "react";
+
 import {
     type BudgetDraft,
     budgetDraftGroups,
@@ -33,6 +34,7 @@ import {
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
+
 import { ValidatedForm } from "../forms/validated-form";
 import { BudgetSavings } from "./allocation-list";
 import { BudgetBulkActions } from "./bulk-actions";
@@ -128,7 +130,7 @@ export function BudgetItems({
                 {editor.error && (
                     <p
                         role="alert"
-                        className="rounded-md border border-red-600/20 bg-red-50 px-3 py-2 text-red-700 text-sm dark:bg-red-950/30 dark:text-red-300"
+                        className="rounded-md border border-red-600/20 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300"
                     >
                         {editor.error}
                     </p>
@@ -156,12 +158,14 @@ export function BudgetItems({
                                 JSON.stringify(next) === JSON.stringify(grouped)
                             )
                                 return current;
+
                             return reorderBudgetDraft(current, next);
                         });
                     }}
                     onDragEnd={(event) => {
                         if (event.canceled || !event.operation.target) {
                             editor.setDraft(snapshot.current);
+
                             return;
                         }
                         if (event.operation.source?.type === "budget-category")
@@ -178,6 +182,7 @@ export function BudgetItems({
                                     event,
                                 ).map((id) => id.slice(9));
                                 let index = 0;
+
                                 return {
                                     ...current,
                                     categoryOrder: [
@@ -239,16 +244,13 @@ export function BudgetItems({
                                                               ]
                                                             : undefined
                                                     }
-                                                    style={
-                                                        {
-                                                            color:
-                                                                categoryIcons[
-                                                                    group
-                                                                        .category
-                                                                ]?.color ??
-                                                                "currentColor",
-                                                        } as React.CSSProperties
-                                                    }
+                                                    style={{
+                                                        color:
+                                                            categoryIcons[
+                                                                group.category
+                                                            ]?.color ??
+                                                            "currentColor",
+                                                    }}
                                                 />
                                             }
                                             index={
@@ -274,7 +276,7 @@ export function BudgetItems({
                                         ? "Add your first budget item"
                                         : "No matching budget items"}
                                 </p>
-                                <p className="text-kumo-subtle text-sm">
+                                <p className="text-sm text-kumo-subtle">
                                     {editor.editing
                                         ? "Choose Add new item above to get started."
                                         : "Clear the filters, or enter edit mode to add your first item."}
@@ -295,7 +297,7 @@ export function BudgetItems({
                 </DragDropProvider>
 
                 {editor.editing && (
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-xs text-kumo-subtle">
                         Amounts are averages. Weekly uses 52 payments per year.
                         On a drag handle, press Space, use the arrow keys, then
                         Space to drop.
@@ -322,8 +324,8 @@ function BudgetTableHeader({
     sortBy: (column: NonNullable<BudgetSort>["column"]) => void;
 }) {
     return (
-        <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 font-semibold text-base text-kumo-subtle">
-            <tr className="border-kumo-line border-b">
+        <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 text-base font-semibold text-kumo-subtle">
+            <tr className="border-b border-kumo-line">
                 {editor.editing && (
                     <th scope="col" className="w-4 min-w-4 py-1 pl-3">
                         <BudgetSelectionCheckbox

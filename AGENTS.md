@@ -38,12 +38,40 @@
   reported errors; exit 2 means the tool failed. Queries use the saved snapshot.
 - See `scripts/biome-check/README.md` for the reporting contract and query options.
 
+## Code Style
+
+All TypeScript and TSX implementations MUST comply with
+the conventions defined in `docs/agents/CODE_STYLE.md`.
+
+Before generating or modifying TypeScript code, read
+`docs/agents/CODE_STYLE.md` and apply its requirements.
+
+In particular:
+- Prefer const-assigned arrow function expressions.
+- Document substantive functions using JSDoc.
+- Use narrative comments for meaningful implementation steps.
+- Use four-space indentation.
+- Separate logical operations with blank lines.
+- Prefer guard clauses and early returns.
+- Omit braces for single-statement conditions where permitted.
+
 ## Repository-specific rules
 
-- Use existing UI components before creating new ones. Avoid using the packages/design-system/components/ui/legacy components - we are moving away from the legacy components. All others are acceptable.
+- Use existing UI components before creating new ones. Avoid using the 
+  packages/design-system/components/ui/legacy components - we are moving away from the 
+  legacy components. All others are acceptable.
 - Do not add production dependencies without justification.
 - Do not modify database schema without adding or updating the corresponding migration.
-- Commit each major coherent change using Conventional Commits in accordance with the below instructions.
+- Commit each major coherent change using Conventional Commits in accordance with the below 
+  instructions.
+- Typescript functions should be arrow functions and require JSDoc/TSDoc comments for 
+  human DX and tight IDE integration.
+- Typescript functions should include step-by-step explanatory comments where appropriate 
+  so that human developers conducting code reviews/walkthroughs can understand exactly what 
+  is happening, why, and how it relates to the purpose of the function/code.
+- Import and export blocks should be separated by an empty newline. `"use client"`, 
+  `import "server only"`, and related top-of-file directives should also be separated 
+  from the code below it by a blank new line.
 
 ## Repository Contribution Instructions
 

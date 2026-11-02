@@ -21,7 +21,10 @@ export const ruleConditionsSchema = z
         `Use at most ${MAX_RULE_CONDITIONS} phrases`,
     );
 
-type RuleConditions = { pattern: string; conditions?: string[][] | null };
+interface RuleConditions {
+    pattern: string;
+    conditions?: string[][] | null;
+}
 
 /** Legacy rows use their pattern. Invalid explicit data must never broaden a rule. */
 export function readRuleConditions(
@@ -31,6 +34,7 @@ export function readRuleConditions(
     // Historical SQL callers used PostgreSQL character counts; preserve those literal patterns.
     if (value == null) return pattern ? [[pattern]] : [];
     const parsed = ruleConditionsSchema.safeParse(value);
+
     return parsed.success ? parsed.data : [];
 }
 
@@ -40,6 +44,7 @@ export function matchesRuleConditions(
     rule: RuleConditions,
 ): boolean {
     const haystack = text.toLocaleLowerCase("en-AU");
+
     return readRuleConditions(rule.conditions, rule.pattern).some((group) =>
         group.every((phrase) =>
             haystack.includes(phrase.toLocaleLowerCase("en-AU")),
@@ -50,9 +55,11 @@ export function matchesRuleConditions(
 /** Parentheses make mixed AND/OR groups unambiguous in compact rule summaries. */
 export function formatRuleConditions(rule: RuleConditions): string {
     const groups = readRuleConditions(rule.conditions, rule.pattern);
+
     return groups
         .map((group) => {
             const label = group.map((phrase) => `“${phrase}”`).join(" AND ");
+
             return groups.length > 1 && group.length > 1 ? `(${label})` : label;
         })
         .join(" OR ");

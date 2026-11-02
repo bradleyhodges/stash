@@ -118,16 +118,17 @@ import {
 } from "@tabler/icons-react";
 import * as React from "react";
 import { flushSync } from "react-dom";
+
 import { startPdfViewerDocumentLoad } from "./pdf-viewer-document-load";
 
-export type PDFViewerPageOverlayProps = {
+export interface PDFViewerPageOverlayProps {
     pageNumber: number;
     pageWidth: number;
     pageHeight: number;
     scale: number;
     rotation: number;
-};
-export type PDFViewerHandle = {
+}
+export interface PDFViewerHandle {
     scrollToPage: (pageNumber: number, options?: ScrollIntoViewOptions) => void;
     scrollToPageArea: (
         pageNumber: number,
@@ -140,7 +141,7 @@ export type PDFViewerHandle = {
         options?: ScrollToOptions,
     ) => void;
     getViewportElement: () => HTMLDivElement | null;
-};
+}
 export type PDFViewerScrollAreaViewportResolver = (
     container: HTMLDivElement,
 ) => HTMLDivElement | null;
@@ -149,7 +150,7 @@ export type PDFViewerZoomLevel =
     | "fit-page"
     | "fit-width"
     | "automatic";
-export type PDFViewerProps = {
+export interface PDFViewerProps {
     className?: string;
     defaultZoom?: PDFViewerZoomLevel;
     fileName?: string;
@@ -181,7 +182,7 @@ export type PDFViewerProps = {
         event: React.PointerEvent<HTMLDivElement>,
         pageNumber: number,
     ) => void;
-};
+}
 const DEFAULT_ZOOM = 1;
 const ZOOM_OPTIONS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 const PAGE_GAP = 24;
@@ -210,6 +211,7 @@ function toZoomLevel(level: PDFViewerZoomLevel): ZoomMode | number {
     if (level === "fit-page") return ZoomMode.FitPage;
     if (level === "fit-width") return ZoomMode.FitWidth;
     if (level === "automatic") return ZoomMode.Automatic;
+
     return level;
 }
 function isZoomMode(value: unknown): value is ZoomMode {
@@ -237,6 +239,7 @@ function getPageIndexRange(from: number, to: number): Set<number> {
     for (let pageIndex = start; pageIndex <= end; pageIndex += 1) {
         range.add(pageIndex);
     }
+
     return range;
 }
 function arePageIndexSetsEqual(left: Set<number>, right: Set<number>) {
@@ -244,10 +247,11 @@ function arePageIndexSetsEqual(left: Set<number>, right: Set<number>) {
     for (const value of left) {
         if (!right.has(value)) return false;
     }
+
     return true;
 }
 function normalizeRotation(rotation: number): Rotation {
-    return (((rotation % 4) + 4) % 4) as Rotation;
+    return ((rotation % 4) + 4) % 4;
 }
 function useSharedPdfEngine() {
     const [engine, setEngine] = React.useState<PdfEngine | null>(null);
@@ -262,14 +266,16 @@ function useSharedPdfEngine() {
                 if (!cancelled) setError(loadError);
             },
         );
+
         return () => {
             cancelled = true;
         };
     }, []);
+
     return { engine, error };
 }
 function rotationToDegrees(rotation: Rotation) {
-    return (rotation as number) * 90;
+    return rotation * 90;
 }
 function normalizeDegrees(rotation: number) {
     return ((rotation % 360) + 360) % 360;
@@ -318,6 +324,7 @@ async function downloadPdfWithPageRotations({
     }
     if (pageRotationDeltas.size === 0) {
         downloadBlob(await response.blob(), fileName);
+
         return;
     }
     const [{ PDFDocument, degrees }, pdfBytes] = await Promise.all([
@@ -367,6 +374,7 @@ function getThumbnailMetaForPage({
     const imageHeight = Math.round(innerWidth * (pageHeight / pageWidth));
     const wrapperHeight =
         imagePadding + imageHeight + imagePadding + labelHeight;
+
     return {
         pageIndex,
         width: innerWidth,
@@ -414,8 +422,10 @@ function buildThumbnailLayout({
             top,
         });
         top += meta.wrapperHeight + gap;
+
         return meta;
     });
+
     return {
         items,
         totalHeight: items.length ? top - gap + paddingY : paddingY * 2,
@@ -444,6 +454,7 @@ function getVisibleThumbnailItems({
     while (end < items.length && items[end].top <= viewportBottom) {
         end += 1;
     }
+
     return items.slice(
         Math.max(0, start - buffer),
         Math.min(items.length, end + buffer),
@@ -549,12 +560,12 @@ function PDFViewerFallbackShell({
                     />
                 ) : null}
                 {state === "error" ? (
-                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-muted-foreground text-sm">
+                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-sm text-muted-foreground">
                         {errorMessage}
                     </div>
                 ) : null}
                 {state === "empty" ? (
-                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center text-muted-foreground text-sm">
+                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center text-sm text-muted-foreground">
                         <div className="max-w-sm space-y-3">
                             <div className="font-medium text-foreground">
                                 Upload a PDF to preview
@@ -603,6 +614,7 @@ function PDFViewerFileActionsMenu({
 }) {
     const inputRef = React.useRef<HTMLInputElement>(null);
     if (!showDownload && !showUpload) return null;
+
     return (
         <>
             {showUpload && onUploadFile ? (
@@ -694,8 +706,9 @@ function PDFViewerPageNumberControl({
         },
         [numPages, onPageChange],
     );
+
     return (
-        <div className="flex items-center whitespace-nowrap text-primary text-sm">
+        <div className="flex items-center text-sm whitespace-nowrap text-primary">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -799,11 +812,13 @@ function PDFViewerSearchControl({
         const scrollProvider = scrollRef.current;
         if (!searchProvider) {
             setIsSearching(false);
+
             return;
         }
         if (!query) {
             searchProvider.stopSearch();
             setIsSearching(false);
+
             return;
         }
         setIsSearching(true);
@@ -842,6 +857,7 @@ function PDFViewerSearchControl({
         const timeoutId = window.setTimeout(() => {
             runSearch(searchDraft);
         }, PDF_SEARCH_DEBOUNCE_MS);
+
         return () => window.clearTimeout(timeoutId);
     }, [runSearch, searchDraft]);
     const handleSearchDraftChange = React.useCallback(
@@ -850,6 +866,7 @@ function PDFViewerSearchControl({
             setSearchDraft(nextDraft);
             if (nextDraft.trim()) {
                 setIsSearching(true);
+
                 return;
             }
             searchRequestIdRef.current += 1;
@@ -877,6 +894,7 @@ function PDFViewerSearchControl({
         },
         [provides, scrollToResult, state.total],
     );
+
     return (
         <Popover>
             <ToolbarTooltip label="Search text">
@@ -913,7 +931,7 @@ function PDFViewerSearchControl({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 text-muted-foreground text-xs">
+                        <div className="min-w-0 text-xs text-muted-foreground">
                             <div className="truncate">
                                 {state.total ? (
                                     <>
@@ -1016,6 +1034,7 @@ function PDFViewerToolbar({
         : [...ZOOM_OPTIONS, Number(currentZoomLevel.toFixed(2))].sort(
               (left, right) => left - right,
           );
+
     return (
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -1247,11 +1266,14 @@ function PDFViewerScrollArea({
             console.error(
                 `PDFViewer could not resolve the scroll viewport. Add ${DEFAULT_SCROLL_AREA_VIEWPORT_SELECTOR} to your ScrollArea viewport or pass resolveScrollAreaViewport.`,
             );
+
             return;
         }
         setViewportRef(viewport);
+
         return () => setViewportRef(null);
     }, [resolveScrollAreaViewport, setViewportRef]);
+
     return (
         <div
             ref={containerRef}
@@ -1312,6 +1334,7 @@ function PDFViewerThumbnails({
             } else if (event.key === " ") {
                 event.preventDefault();
                 onSelectPage(currentPage, "toggle");
+
                 return;
             }
             if (nextPage === null) return;
@@ -1320,6 +1343,7 @@ function PDFViewerThumbnails({
         },
         [activePage, onSelectPage, pageCount],
     );
+
     return (
         <PDFViewerThumbnailScrollArea
             activeDescendantId={activeDescendantId}
@@ -1351,6 +1375,7 @@ function PDFViewerThumbnails({
                                       : `rotate(${rotationToDegrees(pageRotationDelta)}deg)`,
                               width: meta.width,
                           };
+
                 return (
                     <div
                         key={meta.pageIndex}
@@ -1373,7 +1398,7 @@ function PDFViewerThumbnails({
                             aria-setsize={pageCount}
                             data-selected={isSelected ? "" : undefined}
                             className={cn(
-                                "flex h-full w-full cursor-default select-none flex-col items-center justify-between rounded-md px-2 py-0 text-xs outline-none transition-shadow hover:bg-sidebar-accent",
+                                "flex h-full w-full cursor-default flex-col items-center justify-between rounded-md px-2 py-0 text-xs transition-shadow outline-none select-none hover:bg-sidebar-accent",
                                 isActive || isSelected
                                     ? "bg-sidebar-accent text-foreground"
                                     : "text-muted-foreground",
@@ -1458,6 +1483,7 @@ function PDFViewerThumbnailScrollArea({
         React.useCallback(
             (onStoreChange) => {
                 if (!thumbnailScope) return () => undefined;
+
                 return thumbnailScope.onWindow(() => onStoreChange());
             },
             [thumbnailScope],
@@ -1499,6 +1525,7 @@ function PDFViewerThumbnailScrollArea({
             items: thumbnailLayout.items,
             scrollTop: viewportMetrics.scrollTop,
         });
+
         return {
             start: items[0]?.pageIndex ?? -1,
             end: items.at(-1)?.pageIndex ?? -1,
@@ -1521,6 +1548,7 @@ function PDFViewerThumbnailScrollArea({
         };
         viewport.addEventListener("scroll", updateWindow);
         const frame = window.requestAnimationFrame(updateWindow);
+
         return () => {
             window.cancelAnimationFrame(frame);
             viewport.removeEventListener("scroll", updateWindow);
@@ -1540,6 +1568,7 @@ function PDFViewerThumbnailScrollArea({
             );
         });
         resizeObserver.observe(viewport);
+
         return () => resizeObserver.disconnect();
     }, [thumbnailScope]);
     React.useEffect(() => {
@@ -1550,10 +1579,12 @@ function PDFViewerThumbnailScrollArea({
     React.useEffect(() => {
         const viewport = viewportRef.current;
         if (!viewport || !thumbnailScope || !hasWindowState) return;
+
         return thumbnailScope.onScrollTo(({ top, behavior }) => {
             viewport.scrollTo({ top, behavior });
         });
     }, [hasWindowState, thumbnailScope]);
+
     return (
         <PDFViewerScrollArea
             className="h-full w-full"
@@ -1597,6 +1628,7 @@ function PDFViewerScrollAreaViewport({
     const { provides: viewport } = useViewportCapability();
     const isGated = useIsViewportGated(documentId);
     const viewportGap = viewport?.getViewportGap() ?? 0;
+
     return (
         <ViewportElementContext.Provider value={viewportRef}>
             <PDFViewerScrollArea
@@ -1625,6 +1657,7 @@ function PDFViewerViewportBridge({
     React.useEffect(() => {
         viewportElementRef.current = elementRef?.current ?? null;
     });
+
     return null;
 }
 function PDFViewerTextSelectionLayer({
@@ -1640,6 +1673,7 @@ function PDFViewerTextSelectionLayer({
     const [rects, setRects] = React.useState<Rect[]>([]);
     React.useEffect(() => {
         if (!selectionPlugin) return;
+
         return selectionPlugin.registerSelectionOnPage({
             documentId,
             pageIndex,
@@ -1649,6 +1683,7 @@ function PDFViewerTextSelectionLayer({
         });
     }, [documentId, pageIndex, selectionPlugin]);
     if (!rects.length) return null;
+
     return (
         <>
             {rects.map((rect) => (
@@ -1677,6 +1712,7 @@ function PDFViewerSelectionReleaseGuard({
     const lastSelectionModeIdRef = React.useRef<string | null>(null);
     React.useEffect(() => {
         if (!selection) return;
+
         return selection
             .forDocument(documentId)
             .onBeginSelection(({ modeId }) => {
@@ -1703,6 +1739,7 @@ function PDFViewerSelectionReleaseGuard({
                         documentId,
                         lastSelectionModeIdRef.current ?? "pointerMode",
                     );
+
                     return;
                 }
                 if (!selectionState.selection) {
@@ -1713,6 +1750,7 @@ function PDFViewerSelectionReleaseGuard({
         window.addEventListener("pointerup", finalizeIfStillSelecting);
         window.addEventListener("pointercancel", finalizeIfStillSelecting);
         window.addEventListener("blur", finalizeIfStillSelecting);
+
         return () => {
             window.cancelAnimationFrame(cleanupFrame);
             window.removeEventListener("pointerup", finalizeIfStillSelecting);
@@ -1723,11 +1761,13 @@ function PDFViewerSelectionReleaseGuard({
             window.removeEventListener("blur", finalizeIfStillSelecting);
         };
     }, [documentId, selection, selectionPlugin]);
+
     return null;
 }
 function isEditableCopyTarget(target: EventTarget | null) {
     if (!(target instanceof HTMLElement)) return false;
     if (target.isContentEditable) return true;
+
     return Boolean(target.closest("input, textarea, [contenteditable='true']"));
 }
 function PDFViewerSelectionCopyShortcut({
@@ -1751,11 +1791,13 @@ function PDFViewerSelectionCopyShortcut({
         };
         document.addEventListener("copy", copySelectedPdfText);
         document.addEventListener("keydown", handleKeyDown);
+
         return () => {
             document.removeEventListener("copy", copySelectedPdfText);
             document.removeEventListener("keydown", handleKeyDown);
         };
     }, [documentId, selection]);
+
     return null;
 }
 function isQuarterTurn(rotation: Rotation) {
@@ -1852,6 +1894,7 @@ function applyPageRotationDeltasToScrollerLayout({
                 layout.strategy === ScrollStrategy.Horizontal
                     ? itemHeight + rotatedSize.height
                     : Math.max(itemHeight, rotatedSize.height);
+
             return nextPageLayout;
         });
         if (pageLayouts.length > 1) {
@@ -1877,11 +1920,13 @@ function applyPageRotationDeltasToScrollerLayout({
             offset += itemHeight + pageGap;
             maxWidth = Math.max(maxWidth, itemWidth);
         }
+
         return nextItem;
     });
     if (items.length > 0) {
         offset -= pageGap;
     }
+
     return {
         ...layout,
         endSpacing: layout.endSpacing,
@@ -1939,6 +1984,7 @@ function PDFViewerScroller({
             },
         );
         frame = window.requestAnimationFrame(setCurrentLayout);
+
         return () => {
             window.cancelAnimationFrame(frame);
             unsubscribe();
@@ -1948,6 +1994,7 @@ function PDFViewerScroller({
     }, [documentId, scrollPlugin]);
     const scrollerLayout = React.useMemo(() => {
         if (layoutData.docId !== documentId || !layoutData.layout) return null;
+
         return applyPageRotationDeltasToScrollerLayout({
             basePageRotations,
             layout: layoutData.layout,
@@ -1959,6 +2006,7 @@ function PDFViewerScroller({
         scrollPlugin.setLayoutReady(documentId);
     }, [documentId, scrollPlugin, scrollerLayout]);
     if (!scrollerLayout) return null;
+
     return (
         <div
             style={{
@@ -2047,7 +2095,7 @@ function PDFViewerScroller({
         </div>
     );
 }
-type PDFViewerInnerProps = {
+interface PDFViewerInnerProps {
     viewerRef: React.ForwardedRef<PDFViewerHandle>;
     pdfFile: string;
     documentId: string;
@@ -2069,7 +2117,7 @@ type PDFViewerInnerProps = {
     onPagePointerUp?: PDFViewerProps["onPagePointerUp"];
     onPagePointerCancel?: PDFViewerProps["onPagePointerCancel"];
     onUploadFile: (file: File) => void;
-};
+}
 function PDFViewerInner({
     viewerRef,
     pdfFile,
@@ -2177,6 +2225,7 @@ function PDFViewerInner({
     React.useEffect(() => {
         if (!thumbnailSidebarVisible) {
             alignedThumbnailSidebarDocumentRef.current = null;
+
             return;
         }
         if (
@@ -2190,6 +2239,7 @@ function PDFViewerInner({
         const frame = window.requestAnimationFrame(() => {
             thumbnails.forDocument(documentId).scrollToThumb(activePage - 1);
         });
+
         return () => window.cancelAnimationFrame(frame);
     }, [activePage, documentId, thumbnailSidebarVisible, thumbnails]);
     // The zoom plugin only releases its viewport gate for mode-based zoom
@@ -2313,6 +2363,7 @@ function PDFViewerInner({
         currentZoomLevel,
         renderPageOverlay,
     });
+
     return (
         <div
             data-slot="pdf-viewer"
@@ -2390,6 +2441,7 @@ function PDFViewerDocumentLoader({
     });
     React.useEffect(() => {
         if (!documentManager || !pdfFile) return;
+
         return startPdfViewerDocumentLoad({
             documentManager,
             pdfFile,
@@ -2432,6 +2484,7 @@ function PDFViewerDocumentLoader({
             />
         );
     }
+
     return (
         <PDFViewerInner
             key={activeDocumentId}
@@ -2567,6 +2620,7 @@ export const PDFViewer = React.forwardRef<PDFViewerHandle, PDFViewerProps>(
                 />
             );
         }
+
         return (
             <PDFViewerScrollAreaResolverContext.Provider
                 value={
@@ -2802,6 +2856,7 @@ function usePdfViewerPageRenderer({
                 basePageRotation +
                     (pageRotationDeltas.get(page.pageIndex) ?? 0),
             );
+
             return (
                 <Rotate
                     documentId={documentId}
@@ -2815,7 +2870,7 @@ function usePdfViewerPageRenderer({
                         key={`${page.pageIndex}-${pageRotation}`}
                         data-pdf-viewer-page={pageNumber}
                         className={cn(
-                            "relative select-none border border-transparent bg-transparent shadow-xs selection:bg-transparent selection:text-inherit",
+                            "relative border border-transparent bg-transparent shadow-xs select-none selection:bg-transparent selection:text-inherit",
                             pageClassName?.(pageNumber),
                         )}
                         style={{ backgroundColor: "transparent" }}

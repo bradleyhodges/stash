@@ -1,6 +1,7 @@
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
 import { CaretRightIcon as CaretRight, type Icon } from "@phosphor-icons/react";
 import type * as React from "react";
+
 import { cn } from "../../utils/cn";
 
 const DropdownMenuSubTrigger = ({
@@ -17,9 +18,9 @@ const DropdownMenuSubTrigger = ({
     <DropdownMenuPrimitive.SubmenuTrigger
         ref={ref}
         className={cn(
-            "flex cursor-default select-none items-center rounded-sm text-base outline-hidden",
+            "flex cursor-default items-center rounded-sm text-base outline-hidden select-none",
             "px-2 py-1.5",
-            "focus:bg-kumo-tint focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
+            "focus:bg-kumo-tint focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand focus-visible:ring-2",
             "data-[state=open]:bg-kumo-tint",
             inset && "pl-8",
             className,

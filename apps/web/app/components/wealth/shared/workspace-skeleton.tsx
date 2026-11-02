@@ -25,7 +25,7 @@ export function WorkspaceSkeleton() {
                 aria-hidden="true"
                 className="overflow-hidden rounded-lg border border-kumo-line"
             >
-                <div className="border-kumo-line border-b bg-kumo-tint/40 px-4 py-4 sm:px-5">
+                <div className="border-b border-kumo-line bg-kumo-tint/40 px-4 py-4 sm:px-5">
                     <div className="h-4 w-40 rounded bg-kumo-tint motion-safe:animate-pulse" />
                 </div>
                 <div className="divide-y divide-kumo-line px-4 sm:px-5">

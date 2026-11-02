@@ -12,7 +12,9 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive, IconDots, IconPencil } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import type { Employment, IncomeState } from "@/lib/income/types";
+
 import { ArchiveIncome } from "../shared/archive";
 import { EmploymentForm } from "./employment-form";
 

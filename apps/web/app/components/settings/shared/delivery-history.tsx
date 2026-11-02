@@ -42,7 +42,7 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
     return rows.length ? (
         <div className="overflow-x-auto">
             <table className="w-full min-w-135 text-left text-sm">
-                <thead className="text-kumo-subtle text-sm">
+                <thead className="text-sm text-kumo-subtle">
                     <tr>
                         <th className="pb-3 font-medium">Notification</th>
                         <th className="pb-3 font-medium">Channel</th>
@@ -52,7 +52,7 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
                 </thead>
                 <tbody>
                     {rows.map((row) => (
-                        <tr key={row.id} className="border-kumo-line border-t">
+                        <tr key={row.id} className="border-t border-kumo-line">
                             <td className="py-3 capitalize">
                                 {row.event.replaceAll("_", " ")}
                             </td>
@@ -69,13 +69,13 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
                                     {labels[row.status] ?? row.status}
                                 </span>
                                 {row.error_code && (
-                                    <p className="mt-1 text-kumo-subtle text-sm leading-5">
+                                    <p className="mt-1 text-sm leading-5 text-kumo-subtle">
                                         {reasons[row.error_code] ??
                                             "Delivery needs attention."}
                                     </p>
                                 )}
                             </td>
-                            <td className="py-3 text-kumo-subtle text-sm">
+                            <td className="py-3 text-sm text-kumo-subtle">
                                 <Timestamp
                                     value={row.created_at}
                                     preset="dateTimeSeconds"
@@ -87,7 +87,7 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
             </table>
         </div>
     ) : (
-        <p className="py-6 text-kumo-subtle text-sm">
+        <p className="py-6 text-sm text-kumo-subtle">
             No notifications yet. Your delivery history will appear here.
         </p>
     );

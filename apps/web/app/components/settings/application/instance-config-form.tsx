@@ -11,11 +11,13 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/components/kumo/utils/cn";
 import { TabsContent } from "@repo/design-system/components/tabs";
 import { useState } from "react";
+
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+
 import {
     AppFormProvider,
     focusFormError,
@@ -64,6 +66,7 @@ export function InstanceConfigForm({
             version: snapshot.version,
             values: submissionDraft,
         });
+
         return parsed.success
             ? {}
             : Object.fromEntries(
@@ -88,6 +91,7 @@ export function InstanceConfigForm({
             )
                 delete next[key];
             else Object.assign(next, { [key]: value });
+
             return next;
         });
     }
@@ -249,12 +253,12 @@ export function InstanceConfigForm({
                             </div>
                         )}
                         {error && (
-                            <p role="alert" className="text-red-600 text-sm">
+                            <p role="alert" className="text-sm text-red-600">
                                 {error}
                             </p>
                         )}
                         {message && (
-                            <p role="status" className="text-primary text-sm">
+                            <p role="status" className="text-sm text-primary">
                                 {message}
                             </p>
                         )}

@@ -2,6 +2,7 @@
 import { Button } from "@repo/design-system/components/button";
 import { useBrowserCapability } from "@repo/design-system/hooks/use-browser-capability";
 import { useState } from "react";
+
 import {
     estimatePayroll,
     INITIAL_PAYROLL_INPUT,
@@ -17,6 +18,7 @@ import type {
 } from "@/lib/finance/tax-planning";
 import { roundMoney } from "@/lib/finance/validation";
 import { money } from "@/lib/wealth/format";
+
 import { Field } from "../../forms/field";
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
@@ -49,6 +51,7 @@ export function TaxPayrollTools(props: TaxPayrollToolsProps) {
     // Local civil dates must be initialized in the browser, after hydration.
     const mounted = useBrowserCapability(browserReady);
     if (!mounted) return null;
+
     return (
         <PayrollToolsForYear
             key={`${props.input.year}:${revision}`}
@@ -85,6 +88,7 @@ function PayrollToolsForYear({
     const [draft, setDraft] = useState<PayrollInput>(() => {
         const now = new Date();
         const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
         return {
             ...INITIAL_PAYROLL_INPUT,
             year: input.year,
@@ -100,6 +104,7 @@ function PayrollToolsForYear({
         value: PayrollInput[K],
     ) => setDraft((current) => ({ ...current, [key]: value }));
     const outcome = scenarioResult(() => estimatePayroll(payroll));
+
     return (
         <Section>
             <SectionHeader>
@@ -109,13 +114,13 @@ function PayrollToolsForYear({
                 </Button>
             </SectionHeader>
             <SectionContent>
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Optional tools for {input.year}. Payroll drafts and actual
                     totals stay in this session and reset when the financial
                     year changes.
                 </p>
                 <TaxDetails title="Payslip withholding">
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         ATO regular-pay withholding for one employer, using the
                         tax category above. Enter taxable cash pay after pre-tax
                         payroll deductions and before withholding. Employer
@@ -173,13 +178,13 @@ function PayrollToolsForYear({
                         Use regular pay from annual scenario
                     </Button>
                     {!estimate && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Complete the annual scenario to use its regular-pay
                             suggestion. Your entered payroll figures are kept
                             below.
                         </p>
                     )}
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         This suggestion spreads salary, overtime, taxable
                         allowances and recurring cash bonuses over the normal
                         pay frequency, after entered salary packaging. It
@@ -220,7 +225,7 @@ function PayrollToolsForYear({
                                     },
                                 ]}
                             />
-                            <p className="text-kumo-subtle text-sm">
+                            <p className="text-sm text-kumo-subtle">
                                 {outcome.result.schedule}. Declared tax offset:{" "}
                                 {money(outcome.result.taxOffset)}; family
                                 Medicare adjustment:{" "}
@@ -229,7 +234,7 @@ function PayrollToolsForYear({
                             </p>
                         </>
                     )}
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Withholding is a tax payment, not your final assessment.
                         Study-loan withholding is calculated separately and is
                         not capped at the remaining debt. Your annual assessment

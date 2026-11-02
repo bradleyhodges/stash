@@ -39,10 +39,11 @@ const remember = <T>(cache: Map<string, T>, key: string, value: T) => {
     }
 
     cache.set(key, value);
+
     return value;
 };
 
-export type CivilDateTime = {
+export interface CivilDateTime {
     year: number;
     month: number;
     day: number;
@@ -50,7 +51,7 @@ export type CivilDateTime = {
     minute: number;
     second: number;
     millisecond: number;
-};
+}
 
 /**
  * `Date.UTC` maps years 0-99 onto 1900-1999, which would silently corrupt any
@@ -70,6 +71,7 @@ const utcFromCivil = (civil: CivilDateTime) => {
     if (civil.year >= 0 && civil.year < 100) {
         const corrected = new Date(timestamp);
         corrected.setUTCFullYear(civil.year);
+
         return corrected.getTime();
     }
 
@@ -97,6 +99,7 @@ const partsFormatterFor = (zone: string) => {
     });
 
     partsFormatters.set(zone, formatter);
+
     return formatter;
 };
 
@@ -106,6 +109,7 @@ export const civilPartsIn = (zone: string, epochMs: number): CivilDateTime => {
 
     const read = (type: Intl.DateTimeFormatPartTypes) => {
         const part = parts.find((candidate) => candidate.type === type);
+
         return part ? Number.parseInt(part.value, 10) : 0;
     };
 
@@ -268,6 +272,7 @@ export const isValidTimeZone = (
 
     try {
         new Intl.DateTimeFormat("en-US", { timeZone: zone });
+
         return true;
     } catch {
         return false;
@@ -278,6 +283,7 @@ export const isValidTimeZone = (
 export const resolveViewerZone = (): string => {
     try {
         const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
         return isValidTimeZone(zone) ? zone : CANONICAL_ZONE;
     } catch {
         return CANONICAL_ZONE;

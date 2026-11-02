@@ -1,6 +1,7 @@
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon } from "@phosphor-icons/react";
 import type * as React from "react";
+
 import { cn } from "../../utils/cn";
 
 const DropdownMenuCheckboxItem = ({
@@ -13,7 +14,7 @@ const DropdownMenuCheckboxItem = ({
     <DropdownMenuPrimitive.CheckboxItem
         ref={ref}
         className={cn(
-            "relative flex cursor-default select-none items-center rounded-sm py-1.5 pr-2 pl-8 text-base outline-hidden transition-colors focus:bg-kumo-tint focus:text-kumo-default focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand data-disabled:pointer-events-none data-disabled:opacity-50",
+            "focus:bg-kumo-tint focus:text-kumo-default focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand relative flex cursor-default items-center rounded-sm py-1.5 pr-2 pl-8 text-base outline-hidden transition-colors select-none focus-visible:ring-2 data-disabled:pointer-events-none data-disabled:opacity-50",
             className,
         )}
         checked={checked}

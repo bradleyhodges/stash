@@ -1,5 +1,6 @@
 "use client";
 import type { Rect, Size } from "@embedpdf/models";
+
 import type { PdfEditorNormalizedRect } from "./pdf-editor-model";
 
 export function clamp(value: number, min: number, max: number) {
@@ -25,6 +26,7 @@ export function getPdfFileName(fileName: string | undefined, src?: string) {
             }
         }
     }
+
     return "document.pdf";
 }
 
@@ -59,6 +61,7 @@ export function downloadArrayBuffer(
 export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
     const copy = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(copy).set(bytes);
+
     return copy;
 }
 
@@ -70,6 +73,7 @@ export function formatBytes(bytes: number | undefined) {
     if (bytes === undefined || Number.isNaN(bytes)) return "—";
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
@@ -77,6 +81,7 @@ export function formatDateTime(date: Date | undefined | null) {
     if (!date) return "—";
     const value = date instanceof Date ? date : new Date(date);
     if (Number.isNaN(value.getTime())) return "—";
+
     return value.toLocaleString(undefined, {
         dateStyle: "medium",
         timeStyle: "short",
@@ -93,6 +98,7 @@ export function formatRelativeDate(date: Date | undefined | null) {
     if (minutes < 60) return `${minutes}m ago`;
     const hours = Math.round(minutes / 60);
     if (hours < 24) return `${hours}h ago`;
+
     return value.toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
@@ -105,6 +111,7 @@ export function toNormalizedRect(
 ): PdfEditorNormalizedRect {
     const width = pageSize.width || 1;
     const height = pageSize.height || 1;
+
     return {
         top: (rect.origin.y / height) * 100,
         left: (rect.origin.x / width) * 100,
@@ -116,6 +123,7 @@ export function toNormalizedRect(
 export function isTypingTarget(target: EventTarget | null) {
     if (!(target instanceof HTMLElement)) return false;
     if (target.isContentEditable) return true;
+
     return Boolean(
         target.closest(
             "input, textarea, select, [contenteditable='true'], [contenteditable='']",
@@ -125,11 +133,13 @@ export function isTypingTarget(target: EventTarget | null) {
 
 export function isMacPlatform() {
     if (typeof navigator === "undefined") return false;
+
     return /mac|iphone|ipad|ipod/i.test(navigator.platform);
 }
 
 export function formatShortcut(shortcut: string) {
     const mac = isMacPlatform();
+
     return shortcut
         .replace(/mod/gi, mac ? "⌘" : "Ctrl")
         .replace(/shift/gi, mac ? "⇧" : "Shift")
@@ -141,6 +151,7 @@ export function uniqueName(base: string, existing: Iterable<string>) {
     if (!taken.has(base)) return base;
     let index = 2;
     while (taken.has(`${base} ${index}`)) index += 1;
+
     return `${base} ${index}`;
 }
 

@@ -11,7 +11,9 @@ import {
 } from "@repo/design-system/components/input-group";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGripVertical, IconPlus, IconX } from "@tabler/icons-react";
+
 import type { RuleConditionRow } from "@/lib/transactions/rule-conditions";
+
 import { FieldError, useFieldBinding } from "../forms/form-state";
 import { SelectField } from "../forms/select-field";
 
@@ -53,13 +55,14 @@ export function ConditionRow({
         disabled: count === 1,
         data: { phrase: row.phrase },
     });
+
     return (
         <li
             ref={ref}
             data-condition-row={row.id}
             data-group-start={startsGroup || undefined}
             className={cn(
-                "relative flex items-center gap-1 border-kumo-line border-x bg-kumo-tint/30 px-1 py-1.5 sm:gap-2 sm:px-2",
+                "relative flex items-center gap-1 border-x border-kumo-line bg-kumo-tint/30 px-1 py-1.5 sm:gap-2 sm:px-2",
                 startsGroup && "rounded-t-lg border-t pt-2",
                 endsGroup && "rounded-b-lg border-b pb-2",
                 startsGroup && index > 0 && "mt-3",
@@ -79,7 +82,7 @@ export function ConditionRow({
             </Button>
             <div className="w-18 shrink-0">
                 {index === 0 ? (
-                    <span className="block px-2 font-semibold text-kumo-subtle text-xs">
+                    <span className="block px-2 text-xs font-semibold text-kumo-subtle">
                         WHEN
                     </span>
                 ) : (
@@ -90,7 +93,7 @@ export function ConditionRow({
                         onValueChange={(join) =>
                             onChange({ join: join === "OR" ? "OR" : "AND" })
                         }
-                        className="h-10! min-h-10! px-2! font-semibold text-xs!"
+                        className="h-10! min-h-10! px-2! text-xs! font-semibold"
                     >
                         <option value="AND">AND</option>
                         <option value="OR">OR</option>

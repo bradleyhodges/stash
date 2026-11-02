@@ -1,8 +1,15 @@
 import type { PdfWidgetAnnoOption } from "@embedpdf/models";
 import { useId, useState } from "react";
 
-type ChoiceRow = { id: string; option: PdfWidgetAnnoOption };
-type ChoiceRows = { sourceKey: string; rows: ChoiceRow[]; nextId: number };
+interface ChoiceRow {
+    id: string;
+    option: PdfWidgetAnnoOption;
+}
+interface ChoiceRows {
+    sourceKey: string;
+    rows: ChoiceRow[];
+    nextId: number;
+}
 
 /** Reuses row identities across immutable SDK updates, including deletion and reorder. */
 export function reconcileChoiceRows(
@@ -32,6 +39,7 @@ export function reconcileChoiceRows(
         id: matched[index]?.id ?? unused.shift()?.id ?? `${prefix}-${nextId++}`,
         option,
     }));
+
     return { sourceKey, rows, nextId };
 }
 
@@ -52,7 +60,9 @@ export function useChoiceOptionRows(
     if (state.sourceKey !== sourceKey) {
         const next = reconcileChoiceRows(state, options, sourceKey, prefix);
         setState(next);
+
         return next.rows;
     }
+
     return state.rows;
 }

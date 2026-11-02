@@ -1,0 +1,279 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { JobAccessError } from "@repo/database/jobs/types";
+import Fastify from "fastify";
+import { encode } from "next-auth/jwt";
+
+import { createAdministratorBoundary } from "../../src/lib/admin.js";
+import {
+    assertBackupCommandReady,
+    createBackupJob,
+} from "../../src/services/backups/jobs.js";
+import { createBackupService } from "../../src/services/backups/service.js";
+import { ProError } from "../../src/services/pro/errors.js";
+import type { ProStatus } from "../../src/services/pro/service.js";
+import { serviceRoutes } from "../../src/services/routes.js";
+
+test("backup and Pro administration enforce current roles and CSRF, safely download secrets, and redact unexpected failures", async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "stash-service-routes-"));
+    const application = join(root, "application"),
+        storage = join(root, "storage");
+    await mkdir(application);
+    await mkdir(storage);
+    const backups = createBackupService({
+        directory: join(root, "backups"),
+        storageDirectory: storage,
+        applicationDirectory: application,
+        encryptionKey: () => "ab".repeat(32),
+        manifest: async () => ({
+            appVersion: "1.0.0",
+            sourceCommit: null,
+            postgresVersion: "18",
+        }),
+        snapshot: (operation, signal) => operation(signal),
+        dump: async (output) => {
+            await writeFile(output, "fixture");
+        },
+        validateDump: async () => {},
+    });
+    const status: ProStatus = {
+        state: "unconfigured",
+        instanceId: null,
+        features: [],
+        subscriptionStatus: null,
+        lastConfirmedAt: null,
+        lastCheckedAt: null,
+        retryAt: null,
+        issue: null,
+    };
+    const secret = "instance-administration-test-secret-at-least-32";
+    const csrf = "a".repeat(128),
+        origin = "https://stash.example.test";
+    let admin = true;
+    let activationError: Error | undefined;
+    const audit: string[] = [];
+    const boundary = createAdministratorBoundary({
+        secret: () => secret,
+        readRestoreEpoch: async () => null,
+        configuredOrigin: async () => origin,
+        checkAdministrator: async (actor) => {
+            if (!admin || actor !== "admin")
+                throw new JobAccessError("Administrator access required", 403);
+        },
+    });
+    const app = Fastify();
+    app.addHook("onRequest", boundary.authorize);
+    await app.register(
+        serviceRoutes({
+            backups,
+            pro: {
+                getStatus: async () => status,
+                activate: async (_key, signal) => {
+                    signal?.throwIfAborted();
+                    if (activationError) throw activationError;
+
+                    return status;
+                },
+            },
+            actor: boundary.actor,
+            authorizeAction: async (actor, action) => {
+                assert.equal(actor, "admin");
+                if (!admin)
+                    throw new JobAccessError(
+                        "Administrator access required",
+                        403,
+                    );
+                audit.push(action);
+            },
+        }),
+        { prefix: "/_core/admin" },
+    );
+    t.after(async () => {
+        await app.close();
+        await backups.close();
+        await rm(root, { recursive: true, force: true });
+    });
+    const token = await encode({ secret, token: { sub: "admin" } });
+    const headers = {
+        cookie: `__Secure-next-auth.session-token=${token}; csrfToken=${csrf}`,
+        origin,
+        "x-portal-csrf-token": csrf,
+    };
+    assert.equal(
+        (await app.inject({ url: "/_core/admin/backups" })).statusCode,
+        401,
+    );
+    const denied = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers: { ...headers, origin: "https://attacker.invalid" },
+        payload: {},
+    });
+    assert.equal(denied.statusCode, 403);
+    assert.equal(denied.json().code, "csrf_invalid");
+    assert.deepEqual(audit, []);
+    const initial = await app.inject({ url: "/_core/admin/backups", headers });
+    assert.equal(initial.json().settings.recoveryKeyId, null);
+    assert.equal(initial.headers["cache-control"], "private, no-store");
+    const keyResponse = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers,
+        payload: {},
+    });
+    assert.equal(keyResponse.statusCode, 200);
+    assert.match(
+        String(keyResponse.headers["content-disposition"]),
+        /^attachment;/,
+    );
+    const key = keyResponse.json();
+    const backup = await backups.create();
+    const listing = await app.inject({ url: "/_core/admin/backups", headers });
+    assert.equal(listing.body.includes(key.key), false);
+    assert.equal(listing.body.includes("ab".repeat(32)), false);
+    assert.equal(listing.json().settings.recoveryKeyId, key.id);
+    const download = await app.inject({
+        url: `/_core/admin/backups/${backup.backup.id}/download`,
+        headers,
+    });
+    assert.equal(download.statusCode, 200);
+    assert.equal(download.rawPayload.length, backup.backup.size);
+    assert.match(
+        String(download.headers["content-disposition"]),
+        /^attachment;/,
+    );
+    assert.equal(download.rawPayload.subarray(0, 8).toString(), "STASHBK1");
+    const conflict = await app.inject({
+        method: "PATCH",
+        url: "/_core/admin/backups/settings",
+        headers,
+        payload: { revision: 999, changes: { encryption: false } },
+    });
+    assert.equal(conflict.statusCode, 409);
+    assert.equal(conflict.json().code, "settings_conflict");
+    const remote = await app.inject({
+        method: "PATCH",
+        url: "/_core/admin/backups/settings",
+        headers,
+        payload: { revision: 1, changes: { remote: true } },
+    });
+    assert.equal(remote.statusCode, 409);
+    assert.equal((await backups.settings()).remote, false);
+    const invalid = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers,
+        payload: { productKey: "a".repeat(25), credential: "injected" },
+    });
+    assert.equal(invalid.statusCode, 400);
+    activationError = new Error(
+        "secret-token filesystem-path database-password",
+    );
+    const failed = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers,
+        payload: { productKey: "a".repeat(25) },
+    });
+    assert.equal(failed.statusCode, 503);
+    assert.equal(failed.body.includes("secret-token"), false);
+    activationError = new ProError("activation_conflict");
+    const taken = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers,
+        payload: { productKey: "a".repeat(25) },
+    });
+    assert.equal(taken.statusCode, 409);
+    admin = false;
+    const auditCount = audit.length;
+    assert.equal(
+        (await app.inject({ url: "/_core/admin/backups", headers })).statusCode,
+        403,
+    );
+    assert.equal(
+        (
+            await app.inject({
+                method: "POST",
+                url: "/_core/admin/backups/recovery-key",
+                headers,
+                payload: {},
+            })
+        ).statusCode,
+        403,
+    );
+    assert.equal(audit.length, auditCount);
+});
+
+test("backup job propagates its identity to the maintenance barrier and preserves local success when remote upload fails", async () => {
+    const signal = new AbortController().signal;
+    const job = createBackupJob({
+        create: async (actual, context) => {
+            assert.equal(actual, signal);
+            assert.equal(context?.runId, "backup-run");
+
+            return {
+                backup: {
+                    version: 1,
+                    id: "unused",
+                    createdAt: "unused",
+                    sequence: 1,
+                    size: 1,
+                    sha256: "unused",
+                    encryption: "none",
+                    recoveryKeyId: null,
+                    appVersion: "1",
+                    sourceCommit: null,
+                    postgresVersion: "18",
+                },
+                remote: "failed",
+                warnings: ["remote_failed"],
+            };
+        },
+    });
+    assert.equal(job.enabled, false);
+    assert.deepEqual(await job.run({ signal, runId: "backup-run" }), {
+        status: "partial",
+        counts: { processed: 1, succeeded: 1, failed: 1 },
+        errorCode: "provider_unavailable",
+    });
+});
+
+test("generic job controls cannot enable or manually run encrypted backups without a recovery key", async () => {
+    const settings = async () => ({ encryption: true, recoveryKeyId: null });
+    const command = {
+        action: "configure" as const,
+        jobId: "backups",
+        enabled: true,
+        version: 1,
+        schedule: "0 3 * * *",
+        timezone: "UTC",
+    };
+    await assert.rejects(assertBackupCommandReady(command, settings), {
+        status: 409,
+    });
+    await assert.rejects(
+        assertBackupCommandReady(
+            {
+                action: "run",
+                jobId: "backups",
+                requestId: "00000000-0000-4000-8000-000000000000",
+            },
+            settings,
+        ),
+        { status: 409 },
+    );
+    await assertBackupCommandReady({ ...command, enabled: false }, settings);
+    await assertBackupCommandReady(command, async () => ({
+        encryption: true,
+        recoveryKeyId: "key-id",
+    }));
+    await assertBackupCommandReady(command, async () => ({
+        encryption: false,
+        recoveryKeyId: null,
+    }));
+});

@@ -1,13 +1,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { LoginForm } from "../../app/(routes)/(unauthenticated)/auth/(components)/sign-in";
 
 const auth = vi.hoisted(() => ({ signIn: vi.fn() }));
 vi.mock("@repo/auth/client", () => auth);
-vi.mock("@repo/design-system/fonts", () => ({
-    font: { figtree: { className: "font-figtree" } },
-}));
 
 let root: Root;
 let container: HTMLDivElement;

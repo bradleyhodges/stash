@@ -15,7 +15,9 @@ import { getBaseVersion, normalizeVersion } from "@repo/shared/release-version";
 import { IconExternalLink, IconPackageOff } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
+
 import type { WhatsNewSections } from "@/lib/releaseNotes";
+
 import { ReleaseSection } from "./releases";
 
 const RELEASES_URL = "https://github.com/bradleyhodges/stash/releases";
@@ -33,7 +35,7 @@ interface WhatsNewDialogProps {
 
 function GroupLabel({ children }: { children: string | ReactNode }) {
     return (
-        <p className="px-6 pt-4 pb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+        <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {children}
         </p>
     );
@@ -85,7 +87,7 @@ export function WhatsNewDialog({
                 className="flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-2xl"
             >
                 <DialogHeader className="gap-1 border-none px-6 pt-5 pr-12 pb-3 text-left">
-                    <DialogTitle className="font-semibold text-[18px]">
+                    <DialogTitle className="text-[18px] font-semibold">
                         What's new
                     </DialogTitle>
                     <DialogDescription className="text-base">
@@ -95,7 +97,7 @@ export function WhatsNewDialog({
 
                 <ScrollArea className="flex min-h-0 flex-1 flex-col p-1 *:data-[slot=scroll-area-viewport]:min-h-0 *:data-[slot=scroll-area-viewport]:flex-1">
                     {isEmpty && (
-                        <p className="flex flex-col items-center justify-center rounded-xl border border-gray-300/50 bg-accent/80 px-8 py-12 text-center text-muted-foreground text-sm">
+                        <p className="flex flex-col items-center justify-center rounded-xl border border-gray-300/50 bg-accent/80 px-8 py-12 text-center text-sm text-muted-foreground">
                             <span className="flex flex-col items-center gap-2">
                                 <IconPackageOff className="size-6" stroke={2} />
                                 <span className="font-medium">

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
+
 import { createMerchantLogoReader } from "../merchants/logo-cache";
 
 const logo = (expiresAt = Date.now() + 120_000) => ({
@@ -23,12 +25,15 @@ function fixture() {
             calls++;
             const result = Promise.resolve().then(() => {
                 if (failed) throw new Error("private detail");
+
                 return value ? [{ data: value }] : [];
             });
+
             return Object.assign(result, { cancel() {} });
         },
     } as unknown as postgres.Sql;
     const db = drizzle({ client });
+
     return {
         read: createMerchantLogoReader(db),
         calls: () => calls,

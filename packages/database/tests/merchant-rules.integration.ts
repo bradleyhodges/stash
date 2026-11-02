@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+
 import { catalogueVersion, createMatcher, rules } from "@repo/txn-merchant";
 import { icons } from "@repo/txn-merchant/icons";
 import postgres from "postgres";
+
 import { claimMerchant } from "../merchants/claim";
 import {
     applyMerchantRules,

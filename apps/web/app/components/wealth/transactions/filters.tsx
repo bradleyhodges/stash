@@ -3,8 +3,10 @@ import type { TransactionSelection } from "@repo/database/transactions/filters";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconSearch, IconX } from "@tabler/icons-react";
 import { useState } from "react";
+
 import type { DateSelection } from "@/lib/transactions/date-range";
 import type { TransactionState } from "@/lib/transactions/types";
+
 import { Field } from "../forms/field";
 import { ValidatedForm } from "../forms/validated-form";
 import { AccountLabel } from "../shared/account-label";
@@ -95,7 +97,7 @@ export function TransactionFilters({
                 />
             </div>
 
-            <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 border-l border-l-kumo-line pl-4 text-muted-foreground text-sm">
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 border-l border-l-kumo-line pl-4 text-sm text-muted-foreground">
                 {/* <span role="status">
                     {busy
                         ? "Updating transactions…"
@@ -124,7 +126,7 @@ export function TransactionFilters({
                                 preset: undefined,
                             });
                         }}
-                        className="min-w-0 bg-white font-semibold! text-base data-placeholder:text-muted-foreground"
+                        className="min-w-0 bg-white text-base font-semibold! data-placeholder:text-muted-foreground"
                     >
                         Clear filters
                     </Button>
@@ -144,6 +146,7 @@ function TransactionSearch({
     onApply: (search: string) => void;
 }) {
     const [search, setSearch] = useState(initialValue);
+
     return (
         <ValidatedForm
             className="flex min-w-60 flex-1 items-end gap-2"
@@ -173,7 +176,7 @@ function TransactionSearch({
                                     <IconSearch className="size-4" stroke={2} />
                                 }
                                 shape="square"
-                                className="group flex h-8 w-11 items-center justify-center rounded-r-[9px] rounded-l-none border-0 bg-transparent! p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50! not-disabled:hover:text-primary!"
+                                className="group flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent! p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50! not-disabled:hover:text-primary!"
                             />
                         </div>
                     }

@@ -16,9 +16,11 @@ import {
     IconTrendingUp,
 } from "@tabler/icons-react";
 import { Fragment } from "react";
+
 import { useCashFlow } from "@/lib/transactions/client";
 import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
+
 import { ProgressTrack } from "../shared/visuals";
 import { budgetPlanReviewMessage } from "./balance-status";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
@@ -49,6 +51,7 @@ export function BudgetTabsAside() {
     const spendingAssessment =
         !plan.incomplete &&
         currentSpending.data &&
+        currentSpending.data.currency === plan.currency &&
         currentSpending.data.coverage.unavailable === 0
             ? assessMonthlySpending(
                   plan.monthlyExpenses,
@@ -69,11 +72,14 @@ export function BudgetTabsAside() {
                             children: (
                                 <span
                                     className={cn(
-                                        "font-bold text-lg tabular-nums",
+                                        "text-lg font-bold tabular-nums",
                                         font.figtree.className,
                                     )}
                                 >
-                                    {money(allocationPlan.monthlySavings)}
+                                    {money(
+                                        allocationPlan.monthlySavings,
+                                        allocationPlan.currency,
+                                    )}
                                 </span>
                             ),
                             showLabel: true,
@@ -92,7 +98,7 @@ export function BudgetTabsAside() {
                         <Fragment key={label}>
                             <div key={label} className="space-y-0.5">
                                 {showLabel && (
-                                    <p className="font-medium text-[#717c9d] text-sm">
+                                    <p className="text-sm font-medium text-[#717c9d]">
                                         {label}
                                     </p>
                                 )}
@@ -116,7 +122,7 @@ export function BudgetTabsAside() {
                                     <button
                                         type="button"
                                         className={cn(
-                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 font-semibold text-[14px]",
+                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 text-[14px] font-semibold",
                                             budgetOnTrackVsCurrentMonthSpending
                                                 ? "border-green-600/10 bg-green-500/5 text-emerald-600"
                                                 : "border-red-600/10 bg-red-500/5 text-red-700",
@@ -146,12 +152,23 @@ export function BudgetTabsAside() {
                             <TooltipContent className="max-w-72 text-center">
                                 <p>
                                     You&apos;ve spent{" "}
-                                    {money(currentSpending.data.outflow)} of{" "}
-                                    {money(spendingAssessment.expectedToDate)}{" "}
+                                    {money(
+                                        currentSpending.data.outflow,
+                                        plan.currency,
+                                    )}{" "}
+                                    of{" "}
+                                    {money(
+                                        spendingAssessment.expectedToDate,
+                                        plan.currency,
+                                    )}{" "}
                                     expected by today. At your current daily
                                     pace, you&apos;re projected to spend{" "}
-                                    {money(spendingAssessment.projectedTotal)}{" "}
-                                    of your {money(plan.monthlyExpenses)}{" "}
+                                    {money(
+                                        spendingAssessment.projectedTotal,
+                                        plan.currency,
+                                    )}{" "}
+                                    of your{" "}
+                                    {money(plan.monthlyExpenses, plan.currency)}{" "}
                                     monthly budget.
                                 </p>
                             </TooltipContent>
@@ -181,7 +198,7 @@ function BudgetAllocationIndicator({
                 <>
                     <p
                         className={cn(
-                            "flex items-center gap-1.5 font-bold text-lg tabular-nums",
+                            "flex items-center gap-1.5 text-lg font-bold tabular-nums",
                             font.figtree.className,
                             overallocated && "text-red-700 dark:text-red-400",
                         )}
@@ -212,7 +229,7 @@ function BudgetAllocationIndicator({
                     />
                 </>
             ) : (
-                <span className="text-kumo-subtle text-sm leading-5">
+                <span className="text-sm leading-5 text-kumo-subtle">
                     {budgetPlanReviewMessage(plan)}
                 </span>
             )}

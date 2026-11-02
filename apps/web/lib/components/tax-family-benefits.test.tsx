@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
+
 import { TaxAssumptions } from "../../app/components/wealth/planning/tax/assumptions";
 import { TaxFamilyBenefits } from "../../app/components/wealth/planning/tax/family-benefits";
 import { TaxResults } from "../../app/components/wealth/planning/tax/results";
@@ -10,6 +11,7 @@ let root: Root;
 let container: HTMLDivElement;
 function Harness() {
     const state = useTaxScenario();
+
     return (
         <>
             <button

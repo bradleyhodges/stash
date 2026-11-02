@@ -6,6 +6,7 @@ let rechartsPromise: Promise<typeof import("recharts")> | null = null;
 
 function loadRecharts() {
     rechartsPromise ??= import("recharts");
+
     return rechartsPromise;
 }
 

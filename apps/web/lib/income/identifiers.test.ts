@@ -14,6 +14,7 @@ import {
     publicIncomeState,
 } from "@repo/database/records/wire/income";
 import { describe, expect, it } from "vitest";
+
 import {
     incomeCommandSchema,
     incomeReceiptsSchema,

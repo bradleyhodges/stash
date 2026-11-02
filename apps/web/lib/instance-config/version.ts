@@ -1,5 +1,7 @@
 import "server-only";
+
 import { configuredFetch } from "@repo/network";
+
 import { version as installedVersion } from "../../../../package.json";
 
 export type VersionStatus = { installedVersion: string } & (
@@ -26,6 +28,7 @@ export function newerRelease(current: string, latest: string) {
     for (let index = 0; index < 3; index++) {
         if (right[index] !== left[index]) return right[index] > left[index];
     }
+
     return false;
 }
 
@@ -79,6 +82,7 @@ export async function checkInstanceVersion(
                     !/^v?\d+\.\d+\.\d+$/.test(release.tag_name)
                 )
                     throw new Error("Invalid release");
+
                 return {
                     installedVersion,
                     status: newerRelease(installedVersion, release.tag_name)
@@ -98,10 +102,12 @@ export async function checkInstanceVersion(
                         Date.now() +
                         (data.status === "unavailable" ? 300_000 : 3_600_000),
                 };
+
                 return data;
             })
             .finally(() => {
                 pending = undefined;
             });
+
     return pending;
 }

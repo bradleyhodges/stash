@@ -75,7 +75,7 @@ export function HelpCalloutTitle({
     return (
         <PopoverTitle
             className={cn(
-                "flex items-center gap-1.5 font-semibold text-base!",
+                "flex items-center gap-1.5 text-base! font-semibold",
                 className,
             )}
             {...props}
@@ -90,7 +90,7 @@ export function HelpCalloutDescription({
     return (
         <PopoverDescription
             className={cn(
-                "text-kumo-subtle text-sm leading-4.5 tracking-normal",
+                "text-sm leading-4.5 tracking-normal text-kumo-subtle",
                 className,
             )}
             {...props}

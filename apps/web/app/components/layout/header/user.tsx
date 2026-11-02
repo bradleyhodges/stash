@@ -24,6 +24,7 @@ import {
     IconShield,
 } from "@tabler/icons-react";
 import Link from "next/link";
+
 import { useUser } from "@/app/context/user/useUser";
 
 export const HeaderUser = () => {
@@ -53,7 +54,7 @@ export const HeaderUser = () => {
 
                                 <AvatarFallback
                                     className={cn(
-                                        "rounded-full bg-primary/10 font-bold text-base text-primary",
+                                        "rounded-full bg-primary/10 text-base font-bold text-primary",
                                         font.figtree.className,
                                     )}
                                 >
@@ -70,11 +71,11 @@ export const HeaderUser = () => {
                 >
                     <DropdownMenuGroup>
                         <DropdownMenuLabel className="flex min-w-0 flex-col gap-1 px-3 py-2">
-                            <span className="truncate font-medium text-kumo-default text-sm">
+                            <span className="truncate text-sm font-medium text-kumo-default">
                                 {user?.user?.name}{" "}
                             </span>
 
-                            <span className="truncate font-normal text-kumo-subtle text-xs">
+                            <span className="truncate text-xs font-normal text-kumo-subtle">
                                 {user?.user?.email}
                             </span>
                         </DropdownMenuLabel>
@@ -106,8 +107,9 @@ export const HeaderUser = () => {
                     <DropdownMenuSeparator />
 
                     <DropdownMenuGroup>
+                        {/* Signout changes cookies, so it must never be prefetched. */}
                         <DropdownMenuItem
-                            render={<Link href="/signout" />}
+                            render={<a href="/signout" />}
                             className="font-medium hover:bg-red-600/5 hover:text-red-700"
                             variant="destructive"
                         >

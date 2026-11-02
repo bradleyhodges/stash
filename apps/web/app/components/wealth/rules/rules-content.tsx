@@ -12,6 +12,7 @@ export function RulesContent() {
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
+
     return (
         <>
             <RefreshNotice

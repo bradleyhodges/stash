@@ -45,5 +45,6 @@ export const resolvePortalCsrfToken = (cookieValue: string | undefined) => {
 export function portalCsrfRequestHeaders(incoming: Headers, token: string) {
     const headers = new Headers(incoming);
     headers.set(PORTAL_CSRF_RENDER_HEADER, token);
+
     return headers;
 }

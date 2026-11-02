@@ -1,5 +1,6 @@
 import { JsonLdScript } from "next-seo";
 import type { ReactElement } from "react";
+
 import { organization, website } from "./shared";
 
 export const SiteStructuredData = (): ReactElement => (

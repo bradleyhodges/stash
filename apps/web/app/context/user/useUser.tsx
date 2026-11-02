@@ -1,8 +1,6 @@
 "use client";
-
-import type { Session } from "@repo/auth";
 import { use } from "react";
-import type { User } from "@/app/utils/getUserFromSession";
+
 import { UserContext } from "./context";
 
 export const useUser = () => {
@@ -11,7 +9,7 @@ export const useUser = () => {
     if (!context.session) throw new Error("Session not found");
 
     return {
-        session: context.session as NonNullable<Session>,
-        user: context.user as NonNullable<User> | null,
+        session: context.session,
+        user: context.user,
     };
 };

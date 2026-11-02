@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { HistoryPage } from "../../app/components/wealth/history/history-page";
 import { InvestmentsPage } from "../../app/components/wealth/investments/investments-page";
 import { LiabilitiesPage } from "../../app/components/wealth/liabilities/liabilities-page";
@@ -76,7 +77,9 @@ function data(page = 1) {
             },
         ]),
     ) as WealthState["pagination"];
+
     return {
+        reportingCurrency: "AUD",
         pagination,
         summary: {
             assets: 1000,
@@ -207,6 +210,7 @@ function data(page = 1) {
         ],
     } satisfies Pick<
         WealthState,
+        | "reportingCurrency"
         | "pagination"
         | "summary"
         | "accounts"
@@ -252,6 +256,7 @@ function button(text: string) {
         container.querySelectorAll<HTMLButtonElement>("button"),
     ).find((element) => element.textContent?.trim() === text);
     if (!found) throw new Error(`Missing button: ${text}`);
+
     return found;
 }
 describe("wealth collection page boundaries", () => {

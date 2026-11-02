@@ -1,4 +1,5 @@
 import "server-only";
+
 import { decrypt, encrypt } from "@repo/crypto";
 
 export const isRestrictedKey = (value: string): boolean =>
@@ -7,6 +8,7 @@ export const isRestrictedKey = (value: string): boolean =>
 /** Account-owner binding prevents moving an encrypted credential between users. */
 export function encryptStripeKey(secret: string, owner: string): string {
     if (!isRestrictedKey(secret)) throw new Error("restricted_key_required");
+
     return encrypt(
         JSON.stringify({ purpose: `stash:stripe:${owner}`, value: secret }),
     );
@@ -27,6 +29,7 @@ export function decryptStripeKey(envelope: string, owner: string): string {
             !isRestrictedKey(payload.value)
         )
             throw new Error("Invalid credential");
+
         return payload.value;
     } catch {
         throw new Error("invalid_credential_envelope");

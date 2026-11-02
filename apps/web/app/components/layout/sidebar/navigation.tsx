@@ -33,7 +33,9 @@ import {
 } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useRef } from "react";
+
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
+
 import { getActiveNavigationHref } from "./navigation-state";
 
 const standaloneLinks = [
@@ -128,7 +130,7 @@ const SidebarNavigationContent = () => {
                         iconClassName="text-[#898989]/80!"
                     >
                         <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
-                            <span className="truncate font-medium text-[13px]">
+                            <span className="truncate text-[13px] font-medium">
                                 {item.title}
                             </span>
                         </span>
@@ -143,7 +145,7 @@ const SidebarNavigationContent = () => {
                     <SidebarGroup className="gap-0">
                         <SidebarGroupLabel
                             className={cn(
-                                "pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 font-semibold text-[13px] text-kumo-subtle normal-case leading-none",
+                                "pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 text-[13px] leading-none font-semibold text-kumo-subtle normal-case",
                                 font.figtree.className,
                             )}
                         >
@@ -161,7 +163,7 @@ const SidebarNavigationContent = () => {
                                     iconClassName="text-[#898989]/80!"
                                 >
                                     <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
-                                        <span className="truncate font-medium text-[13px]">
+                                        <span className="truncate text-[13px] font-medium">
                                             {item.title}
                                         </span>
                                     </span>

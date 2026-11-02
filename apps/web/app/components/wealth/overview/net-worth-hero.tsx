@@ -1,0 +1,230 @@
+"use client";
+
+import { cn } from "@repo/design-system/lib/utils";
+import {
+    IconChartLine,
+    IconTrendingDown,
+    IconTrendingUp,
+} from "@tabler/icons-react";
+import { useId, useState } from "react";
+
+import { dateLabel, money, percent } from "@/lib/wealth/format";
+import {
+    type BalanceSheet,
+    NET_WORTH_RANGES,
+    type NetWorthRange,
+    netWorthTrend,
+} from "@/lib/wealth/overview";
+import type { Snapshot } from "@/lib/wealth/types";
+
+import { InfoPopover } from "../shared/info-popover";
+import {
+    Section,
+    SectionContent,
+    SectionDescription,
+    SectionHeader,
+    SectionTitle,
+} from "../shared/section";
+import { TextLink } from "../shared/text-link";
+import { ToneBadge } from "../shared/visuals";
+import { BalanceSheetBars } from "./balance-sheet";
+import { NetWorthPlot } from "./charts";
+
+/**
+ * A compact segmented control for the chart period.
+ *
+ * Buttons expose their state through `aria-pressed` and name the region they
+ * control, matching the history page's period selector.
+ *
+ * @param props.value - The selected period.
+ * @param props.onChange - Selects a period.
+ * @param props.controls - The id of the chart region being controlled.
+ */
+const RangeToggle = ({
+    value,
+    onChange,
+    controls,
+}: {
+    value: NetWorthRange;
+    onChange: (range: NetWorthRange) => void;
+    controls: string;
+}) => (
+    <div
+        role="group"
+        aria-label="Net worth period"
+        className="flex rounded-lg border border-kumo-line bg-background p-0.5"
+    >
+        {NET_WORTH_RANGES.map((range) => (
+            <button
+                key={range.value}
+                type="button"
+                aria-pressed={value === range.value}
+                aria-controls={controls}
+                onClick={() => onChange(range.value)}
+                className={cn(
+                    "min-h-9 min-w-11 rounded-md px-2.5 text-sm font-medium transition-[color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-primary",
+                    value === range.value
+                        ? "bg-kumo-tint text-foreground"
+                        : "text-kumo-subtle hover:text-foreground",
+                )}
+            >
+                {range.label}
+                <span className="sr-only">, {range.description}</span>
+            </button>
+        ))}
+    </div>
+);
+
+/**
+ * The overview's lead section: net worth, its trend and what makes it up.
+ *
+ * The headline uses the live summary total; the trend and change use complete
+ * saved snapshots, so a partial reading never shows as a fall.
+ *
+ * @param props.netWorth - The current net-worth total.
+ * @param props.incomplete - Whether some balances are missing or stale.
+ * @param props.snapshots - Saved snapshots for the trend.
+ * @param props.partial - Whether older snapshots exist beyond those loaded.
+ * @param props.sheet - What is owned and owed, by category.
+ * @param props.currency - The reporting currency.
+ */
+export const NetWorthHero = ({
+    netWorth,
+    incomplete,
+    snapshots,
+    partial,
+    sheet,
+    currency,
+}: {
+    netWorth: number;
+    incomplete: boolean;
+    snapshots: Snapshot[];
+    partial: boolean;
+    sheet: BalanceSheet;
+    currency: string;
+}) => {
+    const [range, setRange] = useState<NetWorthRange>("3m");
+    const chart = useId();
+    const trend = netWorthTrend(snapshots, range, currency);
+    const hasHistory =
+        range === "all" ||
+        netWorthTrend(snapshots, "all", currency).points.length > 0;
+    const change = trend.change;
+    const falling = (change?.amount ?? 0) < 0;
+    const title = incomplete ? "Known net worth" : "Net worth";
+
+    return (
+        <Section className="h-full [&>[data-slot=frame]]:h-full">
+            <SectionHeader>
+                <div>
+                    <div className="flex items-center gap-0.5">
+                        <SectionTitle>{title}</SectionTitle>
+                        <InfoPopover title={title}>
+                            Everything you own, including super, less everything
+                            you owe. Debts linked to an asset are counted once.
+                            The chart connects complete saved snapshots in{" "}
+                            {currency} on their actual dates, so changes include
+                            deposits and withdrawals; they are not investment
+                            returns. Other currencies are excluded until
+                            conversion is available.
+                        </InfoPopover>
+                    </div>
+                    <SectionDescription>
+                        Latest saved values in {currency}
+                    </SectionDescription>
+                </div>
+                <RangeToggle
+                    value={range}
+                    onChange={setRange}
+                    controls={chart}
+                />
+            </SectionHeader>
+
+            <SectionContent className="flex-1 space-y-5">
+                <div>
+                    <p className="text-4xl leading-none font-semibold tracking-tight sm:text-5xl">
+                        {money(netWorth, currency, true)}
+                    </p>
+                    <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2 text-sm">
+                        {change ? (
+                            <>
+                                <ToneBadge tone={falling ? "amber" : "green"}>
+                                    {falling ? (
+                                        <IconTrendingDown
+                                            className="size-3.5"
+                                            aria-hidden="true"
+                                        />
+                                    ) : (
+                                        <IconTrendingUp
+                                            className="size-3.5"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    {change.amount === 0
+                                        ? "No change"
+                                        : `${falling ? "−" : "+"}${money(Math.abs(change.amount), currency, true)}${change.percent === null ? "" : ` (${percent(Math.abs(change.percent))})`}`}
+                                </ToneBadge>
+                                <span className="text-kumo-subtle">
+                                    since {dateLabel(change.from)}
+                                </span>
+                            </>
+                        ) : (
+                            <span className="text-kumo-subtle">
+                                A trend appears after two complete snapshots
+                            </span>
+                        )}
+                    </div>
+                </div>
+
+                <div id={chart}>
+                    {trend.points.length > 1 ? (
+                        <>
+                            <NetWorthPlot
+                                points={trend.points}
+                                currency={currency}
+                                range={range}
+                            />
+                            <p className="sr-only">
+                                {change &&
+                                    `Net worth moved from ${money(trend.points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(trend.points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`}
+                            </p>
+                        </>
+                    ) : (
+                        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-kumo-line bg-kumo-tint/20 px-6 text-center sm:min-h-64">
+                            <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
+                                <IconChartLine
+                                    className="size-6"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <p className="text-sm font-medium">
+                                {trend.points.length
+                                    ? "Your first saved total"
+                                    : hasHistory && range !== "all"
+                                      ? "No snapshots in this period"
+                                      : "Your history is starting"}
+                            </p>
+                            <p className="max-w-sm text-sm leading-5 text-kumo-subtle">
+                                {hasHistory &&
+                                range !== "all" &&
+                                !trend.points.length
+                                    ? "Choose a longer period to see more of your recorded history."
+                                    : "Stash saves your net worth each day. A trend appears once there are two complete dates."}
+                            </p>
+                        </div>
+                    )}
+                    {partial && (
+                        <p className="mt-3 text-sm text-kumo-subtle">
+                            Showing recent snapshots.{" "}
+                            <TextLink href="/history">
+                                Open history for older records
+                            </TextLink>
+                        </p>
+                    )}
+                </div>
+
+                <BalanceSheetBars sheet={sheet} currency={currency} />
+            </SectionContent>
+        </Section>
+    );
+};

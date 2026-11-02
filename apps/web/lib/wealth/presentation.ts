@@ -55,6 +55,7 @@ export function budgetGroups(items: Budget[]) {
         group.monthly += monthlyAmount(item);
         groups.set(key, group);
     }
+
     return [...groups.values()].sort(
         (a, b) =>
             ANNUAL_PERIODS[b.frequency] - ANNUAL_PERIODS[a.frequency] ||
@@ -62,32 +63,34 @@ export function budgetGroups(items: Budget[]) {
     );
 }
 
-/** AUD-only plan totals use all loaded items, independent of view filters. */
-export function budgetOverview(items: Budget[]) {
-    const aud = items.filter((item) => item.currency === "AUD");
-    const income = aud
+/** Same-currency plan totals use all loaded items, independent of view filters. */
+export const budgetOverview = (items: Budget[], currency = "AUD") => {
+    const included = items.filter((item) => item.currency === currency);
+    const income = included
         .filter((item) => item.direction === "income")
         .reduce((sum, item) => sum + monthlyAmount(item), 0);
-    const expenses = aud
+    const expenses = included
         .filter((item) => item.direction === "expense")
         .sort((a, b) => monthlyAmount(b) - monthlyAmount(a));
     const spending = expenses.reduce(
         (sum, item) => sum + monthlyAmount(item),
         0,
     );
+
     return {
         income,
         spending,
         surplus: income - spending,
         expenses,
-        excluded: items.length - aud.length,
+        excluded: items.length - included.length,
     };
-}
+};
 
 /** Dates are local calendar dates; reaching the target takes precedence over its deadline. */
 export function goalProgress(goal: Goal, asOf: string) {
     const complete =
         goal.targetAmount > 0 && goal.savedAmount >= goal.targetAmount;
+
     return {
         percent:
             goal.targetAmount > 0
@@ -109,13 +112,14 @@ export function goalProgress(goal: Goal, asOf: string) {
 }
 
 export type HistoryRange = "90d" | "1y" | "all";
-/** Preserve actual observation dates. Incomplete and foreign-currency snapshots cannot form an AUD trend. */
-export function snapshotSeries(
+/** Preserve actual observation dates and compare only complete snapshots in the requested currency. */
+export const snapshotSeries = (
     snapshots: Snapshot[],
     range: HistoryRange = "all",
-) {
+    currency = "AUD",
+) => {
     const points = snapshots
-        .filter((item) => item.currency === "AUD" && !item.incomplete)
+        .filter((item) => item.currency === currency && !item.incomplete)
         .map((item) => ({
             date: item.date,
             timestamp: Date.parse(`${item.date}T00:00:00Z`),
@@ -129,5 +133,6 @@ export function snapshotSeries(
     const end = points.at(-1)?.timestamp;
     if (end === undefined || range === "all") return points;
     const days = range === "90d" ? 90 : 365;
+
     return points.filter((item) => item.timestamp >= end - days * 86_400_000);
-}
+};

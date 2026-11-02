@@ -5,6 +5,7 @@ import _arcjet, {
     request,
     shield,
 } from "@arcjet/next";
+
 import { keys } from "./keys";
 
 const arcjetKey = keys().SECRET_ARCJET_APIKEY;

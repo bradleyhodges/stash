@@ -19,6 +19,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Image, { type StaticImageData } from "next/image";
 import { useMemo, useState } from "react";
 import ReactDOM from "react-dom";
+
 import WalkthroughImage1 from "@/app/assets/img/setup/redbark-walkthrough/step1.png";
 import WalkthroughImage2 from "@/app/assets/img/setup/redbark-walkthrough/step2.gif";
 import WalkthroughImage3 from "@/app/assets/img/setup/redbark-walkthrough/step3.gif";
@@ -81,7 +82,7 @@ const STEP_CONTENT = [
                     can generate an API key from the{" "}
                     <Link
                         href="https://app.redbark.com/settings/api-mcp"
-                        className="text-nowrap font-medium"
+                        className="font-medium text-nowrap"
                     >
                         API & MCP settings
                     </Link>{" "}
@@ -260,12 +261,12 @@ const StepContent = ({
             }}
         >
             <DialogHeader className="p-1">
-                <div className="h-64 w-full overflow-hidden rounded-lg border border-kumo-line/90 shadow-slate-400/20 shadow-sm">
+                <div className="h-64 w-full overflow-hidden rounded-lg border border-kumo-line/90 shadow-sm shadow-slate-400/20">
                     <Image
                         alt={title}
                         src={image}
                         className={cn(
-                            "translate-z-0 backface-hidden h-64 w-full object-cover",
+                            "h-64 w-full translate-z-0 object-cover backface-hidden",
                             imageClass,
                         )}
                         unoptimized
@@ -276,18 +277,18 @@ const StepContent = ({
                 <div className="px-6 py-6">
                     <DialogTitle
                         className={cn(
-                            "flex flex-col items-center gap-2 font-semibold text-xl",
+                            "flex flex-col items-center gap-2 text-xl font-semibold",
                             font.figtree.className,
                         )}
                     >
-                        <span className="mt-px flex h-5.5 items-center justify-center rounded-full border border-primary/40 bg-primary/10 px-2 text-center font-bold text-primary text-sm leading-none">
+                        <span className="mt-px flex h-5.5 items-center justify-center rounded-full border border-primary/40 bg-primary/10 px-2 text-center text-sm leading-none font-bold text-primary">
                             <span className="relative -mt-px">Step {step}</span>
                         </span>
 
                         <span>{title}</span>
                     </DialogTitle>
 
-                    <DialogDescription className="mt-4 w-full space-y-2 text-pretty text-center text-[14px] leading-[1.186rem] will-change-transform">
+                    <DialogDescription className="mt-4 w-full space-y-2 text-center text-[14px] leading-[1.186rem] text-pretty will-change-transform">
                         {description}
                     </DialogDescription>
                 </div>

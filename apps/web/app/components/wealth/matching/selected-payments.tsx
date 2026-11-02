@@ -10,7 +10,9 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconTags } from "@tabler/icons-react";
 import { useId } from "react";
+
 import type { Transaction } from "@/lib/transactions/types";
+
 import { PaymentChoice } from "./payment-choice";
 
 export function SelectedPayments({
@@ -42,7 +44,7 @@ export function SelectedPayments({
         <section aria-labelledby={`${id}-title`} className="space-y-2">
             <h3
                 id={`${id}-title`}
-                className="flex flex-row items-center gap-1 font-semibold text-[#32373d] text-sm!"
+                className="flex flex-row items-center gap-1 text-sm! font-semibold text-[#32373d]"
             >
                 <IconTags stroke={2} className="size-5" />
                 <span>Previously selected payments</span>
@@ -76,7 +78,7 @@ export function SelectedPayments({
                             key={key}
                             htmlFor={`${id}-${index}`}
                             className={cn(
-                                "flex cursor-pointer items-center gap-3 border-kumo-line/60 border-b px-6 py-3 last:border-b-0 hover:bg-kumo-tint/40",
+                                "flex cursor-pointer items-center gap-3 border-b border-kumo-line/60 px-6 py-3 last:border-b-0 hover:bg-kumo-tint/40",
                             )}
                         >
                             <Checkbox
@@ -94,7 +96,7 @@ export function SelectedPayments({
                             <span className="min-w-0 text-sm">
                                 {pending ? (
                                     <p
-                                        className="flex size-full flex-row justify-center gap-1 font-semibold text-kumo-subtle text-sm"
+                                        className="flex size-full flex-row justify-center gap-1 text-sm font-semibold text-kumo-subtle"
                                         role="status"
                                     >
                                         <Spinner className="size-4 text-kumo-subtle" />
@@ -106,7 +108,7 @@ export function SelectedPayments({
                                     "Payment details could not be loaded"
                                 )}
                                 {unavailable && (
-                                    <span className="mt-1 block text-kumo-subtle text-xs">
+                                    <span className="mt-1 block text-xs text-kumo-subtle">
                                         This payment is no longer available.
                                         Deselect it to remove it from this rule.
                                     </span>
@@ -119,7 +121,7 @@ export function SelectedPayments({
 
             {error && (
                 <div className="space-y-2">
-                    <p role="alert" className="text-destructive text-sm">
+                    <p role="alert" className="text-sm text-destructive">
                         {error.message}
                     </p>
                     <Button variant="secondary" onClick={onRetry}>

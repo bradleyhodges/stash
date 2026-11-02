@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPhoto } from "@tabler/icons-react";
 import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
+
 import {
     PROPERTY_PHOTO_MAX_BYTES,
     PROPERTY_PHOTO_TYPES,
@@ -20,13 +21,14 @@ export function PropertyCoverUploadButton({
     const input = useRef<HTMLInputElement>(null);
     const dragDepth = useRef(0);
     const [isDragging, setIsDragging] = useState(false);
+
     return (
         <div className="flex flex-col gap-2">
             <div className="relative">
                 <div
                     role="group"
                     aria-label="Cover photo upload"
-                    className="relative flex min-h-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-input border-dashed p-4 transition-colors has-disabled:pointer-events-none has-[input:focus]:border-ring has-disabled:opacity-50 has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50"
+                    className="relative flex min-h-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-input p-4 transition-colors has-disabled:pointer-events-none has-disabled:opacity-50 has-[input:focus]:border-ring has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50"
                     data-dragging={isDragging || undefined}
                     onDragEnter={(event) => {
                         event.preventDefault();
@@ -66,10 +68,10 @@ export function PropertyCoverUploadButton({
                         >
                             <ImageIcon className="size-4 opacity-60" />
                         </div>
-                        <p className="mb-1.5 font-medium text-sm">
+                        <p className="mb-1.5 text-sm font-medium">
                             Drop your image here
                         </p>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                             JPEG, PNG or WebP · up to{" "}
                             {PROPERTY_PHOTO_MAX_BYTES / (1024 * 1024)} MB.
                             Landscape photos work best.
@@ -97,7 +99,7 @@ export function PropertyCoverUploadButton({
                                     className="size-4 shrink-0 opacity-60"
                                 />
                                 <div className="min-w-0">
-                                    <p className="truncate font-medium text-[13px]">
+                                    <p className="truncate text-[13px] font-medium">
                                         {file.name}
                                     </p>
                                 </div>

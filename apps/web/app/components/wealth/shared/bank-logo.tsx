@@ -4,7 +4,8 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingBank } from "@tabler/icons-react";
 import Image from "next/image";
 import { fromUrl, ParseResultType, parseDomain } from "parse-domain";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
+
 import { useInstanceIdentity } from "@/app/context/instance-config";
 
 type BankLogoProps = {
@@ -16,8 +17,8 @@ type BankLogoProps = {
     style?: React.CSSProperties;
 } & React.HTMLAttributes<HTMLSpanElement>;
 
-/** Bank logos share the Brandfetch-first flow, with provider images and a glyph as fallbacks. */
-export function BankLogo({
+/** Check shared artwork before external bank images, retaining the existing provider and glyph fallbacks. */
+export const BankLogo = ({
     src,
     className,
     containerClassName,
@@ -25,7 +26,7 @@ export function BankLogo({
     useDomainIcon = true,
     style,
     ...props
-}: BankLogoProps) {
+}: BankLogoProps): ReactElement => {
     const { brandfetchClientId } = useInstanceIdentity();
     const candidates = getLogoCandidates(
         src,
@@ -57,15 +58,16 @@ export function BankLogo({
             )}
         </span>
     );
-}
+};
 
-function LogoImage({
+/** Show the glyph until an image loads and advance through failed candidates without layout changes. */
+const LogoImage = ({
     candidates,
     className,
 }: {
     candidates: string[];
     className?: string;
-}) {
+}): ReactElement | null => {
     const [candidateIndex, setCandidateIndex] = useState(0);
     const [loadedSource, setLoadedSource] = useState<string | null>(null);
     const source = candidates[candidateIndex];
@@ -103,13 +105,14 @@ function LogoImage({
             }
         />
     );
-}
+};
 
-function getLogoCandidates(
+/** Insert the private core lookup before remote candidates without changing their fallback preference. */
+const getLogoCandidates = (
     src: string | null | undefined,
     useDomainIcon: boolean,
     brandfetchClientId: string,
-) {
+): string[] => {
     const safeSource = getSafeImageSource(src);
     const domain = getRootDomain(safeSource);
     const brandFetchSource =
@@ -119,9 +122,14 @@ function getLogoCandidates(
     const iconHorseSource = domain
         ? `https://icon.horse/icon/${encodeURIComponent(domain)}`
         : null;
+    const sharedSource = domain
+        ? `/_core/logos?domain=${encodeURIComponent(domain)}`
+        : null;
     const orderedCandidates = useDomainIcon
-        ? [brandFetchSource, iconHorseSource, safeSource]
-        : [safeSource, iconHorseSource, brandFetchSource];
+        ? [sharedSource, brandFetchSource, iconHorseSource, safeSource]
+        : safeSource?.startsWith("/")
+          ? [safeSource, sharedSource, iconHorseSource, brandFetchSource]
+          : [sharedSource, safeSource, iconHorseSource, brandFetchSource];
 
     return [
         ...new Set(
@@ -130,9 +138,10 @@ function getLogoCandidates(
             ),
         ),
     ];
-}
+};
 
-function getSafeImageSource(src: string | null | undefined) {
+/** Accept existing local paths or credential-free HTTPS images. */
+const getSafeImageSource = (src: string | null | undefined): string | null => {
     const source = src?.trim();
 
     if (!source) {
@@ -149,15 +158,17 @@ function getSafeImageSource(src: string | null | undefined) {
 
     try {
         const url = new URL(source);
+
         return url.protocol === "https:" && !url.username && !url.password
             ? source
             : null;
     } catch {
         return null;
     }
-}
+};
 
-function getRootDomain(source: string | null) {
+/** Reduce provider asset hosts to a registered domain using the public suffix parser. */
+const getRootDomain = (source: string | null): string | null => {
     if (!source || source.startsWith("/")) {
         return null;
     }
@@ -169,8 +180,9 @@ function getRootDomain(source: string | null) {
         parseResult.domain !== undefined
     ) {
         const { domain, topLevelDomains } = parseResult;
+
         return `${domain}.${topLevelDomains.join(".")}`;
     }
 
     return null;
-}
+};

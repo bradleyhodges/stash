@@ -1,19 +1,21 @@
 import { money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { Metrics } from "../shared/metrics";
 
-export function SuperMetrics({
+/** Label the already-filtered super total with the report's actual currency. */
+export const SuperMetrics = ({
     data,
 }: {
-    data: Pick<WealthState, "summary" | "pagination">;
-}) {
+    data: Pick<WealthState, "summary" | "pagination" | "reportingCurrency">;
+}) => {
     return (
         <Metrics
             items={[
                 {
                     label: "Total super balance",
-                    value: money(data.summary.super),
-                    detail: "AUD · included in net worth",
+                    value: money(data.summary.super, data.reportingCurrency),
+                    detail: `${data.reportingCurrency} · included in net worth`,
                 },
                 {
                     label: "Super accounts",
@@ -26,4 +28,4 @@ export function SuperMetrics({
             ]}
         />
     );
-}
+};

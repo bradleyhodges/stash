@@ -91,6 +91,7 @@ export const MeshGradient = (props: MeshGradientProps) => {
         children,
         ...rest
     } = props;
+
     return (
         <div
             className={cn(

@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "../wealth/security";
 
 const mocks = vi.hoisted(() => ({

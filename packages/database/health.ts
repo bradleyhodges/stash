@@ -1,6 +1,7 @@
 import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
+
 import { getDatabase } from "./drizzle/client";
 import { queryOne, sql } from "./drizzle/query";
 
@@ -21,6 +22,7 @@ export function healthAuthorized(request: Request, secret: string | undefined) {
     if (!supplied) return false;
     const actual = Buffer.from(supplied);
     const expected = Buffer.from(secret);
+
     return (
         actual.length === expected.length && timingSafeEqual(actual, expected)
     );

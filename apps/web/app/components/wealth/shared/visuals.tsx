@@ -17,7 +17,7 @@ export function ToneBadge({
 }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-xs ${toneStyles[tone].badge}`}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${toneStyles[tone].badge}`}
         >
             {children}
         </span>

@@ -2,6 +2,7 @@ import { decimalUnits } from "@repo/database/decimal";
 import { fromMinorUnits } from "@repo/database/money";
 import { calculateWealthSummary } from "@repo/database/wealth/summary";
 import { describe, expect, it } from "vitest";
+
 import type { BankAccount, Liability } from "./types";
 
 const now = new Date("2026-10-09T12:00:00Z");

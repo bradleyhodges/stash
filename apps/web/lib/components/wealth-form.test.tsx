@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { AssetCard } from "../../app/components/wealth/assets/asset-card";
 import { AssetLoanSelector } from "../../app/components/wealth/assets/asset-loan-links";
 import { formSnapshot } from "../../app/components/wealth/forms/discard-feedback";
@@ -33,6 +34,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test-client-id",
         instanceName: "Stash",
     }),
@@ -76,6 +78,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 
@@ -268,6 +271,7 @@ describe("guided wealth forms", () => {
     it("keeps the focused field mounted when dialog state updates", async () => {
         function ControlledDialog() {
             const [dirty, setDirty] = useState(false);
+
             return (
                 <EntryDialog
                     title="Edit budget item"
@@ -599,6 +603,7 @@ describe("guided wealth forms", () => {
         const change = vi.fn();
         function Scenario() {
             const [value, setValue] = useState(100000);
+
             return (
                 <PlanningNumber
                     label="Balance (AUD)"
@@ -683,9 +688,11 @@ describe("guided wealth forms", () => {
             ),
         ).toEqual(["unavailable"]);
         const logo = container.querySelector("label img");
-        const brandfetchLogo =
-            "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id";
-        expect(logo?.getAttribute("src")).toBe(brandfetchLogo);
+        const sharedLogo = new URL(
+            "/_core/logos?domain=example.com.au",
+            window.location.origin,
+        ).href;
+        expect(logo?.getAttribute("src")).toBe(sharedLogo);
         expect(logo?.closest("label")?.textContent).toContain("Portion 1");
         expect(logo?.getAttribute("alt")).toBe("");
         const choices = Array.from(
@@ -724,7 +731,7 @@ describe("guided wealth forms", () => {
             ),
         );
         const cardLogo = container.querySelector("li img");
-        expect(cardLogo?.getAttribute("src")).toBe(brandfetchLogo);
+        expect(cardLogo?.getAttribute("src")).toBe(sharedLogo);
         expect(cardLogo?.closest("li")?.textContent).toContain("Portion 1");
         expect(container.querySelectorAll("li img")).toHaveLength(1);
     });

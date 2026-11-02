@@ -5,9 +5,11 @@ import {
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { useIncomeCommand } from "@/lib/income/client";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { IncomeRuleForm } from "../rules/rule-form";
 import { ReceiptAssignment } from "./assignment-dialog";
@@ -19,10 +21,11 @@ export function ReceiptDetails({
     state: IncomeState;
 }) {
     const save = useIncomeCommand();
+
     return (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)]">
             <div className="min-w-0 space-y-3">
-                <p className="wrap-break-word font-medium">
+                <p className="font-medium wrap-break-word">
                     {row.description || "Receipt details"}
                 </p>
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -43,7 +46,7 @@ export function ReceiptDetails({
                             <dt className="text-kumo-subtle">
                                 Stripe customer
                             </dt>
-                            <dd className="mt-1 break-all font-mono">
+                            <dd className="mt-1 font-mono break-all">
                                 {row.customerId}
                             </dd>
                         </div>
@@ -52,14 +55,14 @@ export function ReceiptDetails({
                         <dt className="text-kumo-subtle">
                             Transaction reference
                         </dt>
-                        <dd className="mt-1 break-all font-mono">
+                        <dd className="mt-1 font-mono break-all">
                             {row.source.transactionId}
                         </dd>
                     </div>
                 </dl>
                 {Object.keys(row.metadata).length > 0 && (
                     <Collapsible>
-                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-kumo-link text-sm">
+                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-sm text-kumo-link">
                             Payment metadata
                         </CollapsibleTrigger>
                         <CollapsibleContent keepMounted>
@@ -86,7 +89,7 @@ export function ReceiptDetails({
             </div>
             <div className="space-y-3 border-kumo-line lg:border-l lg:pl-5">
                 <h3 className="font-medium">Connect this payment</h3>
-                <p className="text-kumo-subtle text-sm leading-5">
+                <p className="text-sm leading-5 text-kumo-subtle">
                     {row.classification === "ambiguous"
                         ? "Several matching rules apply. Assign the correct source to resolve this receipt, or refine your rules for future payments."
                         : "Assign an income source for this receipt, or create a rule to recognise similar payments automatically."}

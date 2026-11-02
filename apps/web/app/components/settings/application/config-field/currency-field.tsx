@@ -1,4 +1,5 @@
 import currencyData from "currency-codes-ts";
+
 import { SelectField } from "../../../wealth/forms/select-field";
 import type { ConfigFieldDefinition } from "../config-sections";
 import type { ConfigFieldCommonProps, ConfigFieldProps } from "./index";
@@ -31,7 +32,7 @@ export const CurrencyField = ({
     return (
         <SelectField
             {...common}
-            className="**:data-[slot='separator']:inline-block **:data-[slot='selected-item']:gap-2 dark:text-foreground"
+            className="**:data-[slot='selected-item']:gap-2 **:data-[slot='separator']:inline-block dark:text-foreground"
             value={String(value)}
             onValueChange={(next) => onChange(key, next)}
             required={required}

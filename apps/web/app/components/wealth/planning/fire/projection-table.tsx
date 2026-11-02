@@ -6,7 +6,9 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+
 import { money, percent } from "@/lib/wealth/format";
+
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -25,8 +27,9 @@ import {
 import type { FireScenarioState } from "./use-scenario";
 
 export function FireProjectionTable({ state }: { state: FireScenarioState }) {
-    const { settings, result } = state;
+    const { settings, result, currency } = state;
     if (!result) return null;
+
     return (
         <Section>
             <SectionHeader>
@@ -41,7 +44,7 @@ export function FireProjectionTable({ state }: { state: FireScenarioState }) {
                                 <HelpCalloutTitle>{`At age ${settings.retirementAge}`}</HelpCalloutTitle>
                                 <HelpCalloutClose />
                             </HelpCalloutHeader>
-                            <HelpCalloutDescription>{`Accessible portfolio ${money(result.atTargetAge.accessible)}${settings.includeSuper ? `; super shown separately ${money(result.atTargetAge.super)}` : ""}. All values are in today's dollars.`}</HelpCalloutDescription>
+                            <HelpCalloutDescription>{`Accessible portfolio ${money(result.atTargetAge.accessible, currency)}${settings.includeSuper ? `; super shown separately ${money(result.atTargetAge.super, currency)}` : ""}. All values are in today's dollars (${currency}).`}</HelpCalloutDescription>
                         </HelpCalloutContent>
                     </HelpCallout>
                 </div>
@@ -82,11 +85,11 @@ export function FireProjectionTable({ state }: { state: FireScenarioState }) {
                                             : ""}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(year.accessible)}
+                                        {money(year.accessible, currency)}
                                     </TableCell>
                                     {settings.includeSuper && (
                                         <TableCell className="text-right tabular-nums">
-                                            {money(year.super)}
+                                            {money(year.super, currency)}
                                         </TableCell>
                                     )}
                                     <TableCell className="text-right tabular-nums">

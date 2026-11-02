@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+
 import type { InstanceEnvironment } from "@/lib/instance-config/environment";
 import { settingsResponse } from "@/lib/notifications/settings-response";
+
 import { FieldLayout } from "../../wealth/forms/field-layout";
 
 export const AboutVars = () => {
@@ -32,7 +34,7 @@ export const AboutVars = () => {
                 id="storage-directory"
                 label="Storage directory"
             >
-                <span className="w-full min-w-0 break-all rounded-md bg-accent px-3 py-2 font-medium font-mono leading-none!">
+                <span className="w-full min-w-0 rounded-md bg-accent px-3 py-2 font-mono leading-none! font-medium break-all">
                     {value("storageDirectory")}
                 </span>
             </FieldLayout>
@@ -42,7 +44,7 @@ export const AboutVars = () => {
                 id="logs-directory"
                 label="Logs directory"
             >
-                <span className="min-w-0 break-all rounded-md bg-accent px-3 py-2 font-medium font-mono leading-none!">
+                <span className="min-w-0 rounded-md bg-accent px-3 py-2 font-mono leading-none! font-medium break-all">
                     {value("logsDirectory")}
                 </span>
             </FieldLayout>

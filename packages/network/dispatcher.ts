@@ -1,11 +1,12 @@
 import { Dispatcher, Pool } from "undici";
+
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
 
 const MAX_ORIGINS = 64;
 const MAX_REQUESTS_PER_ORIGIN = 64;
 
-/** An LRU of bounded pools; Undici 6's Agent otherwise retains every visited origin. */
+/** Bound live origins and queued requests independently of Undici's connection pools. */
 export class NetworkDispatcher extends Dispatcher {
     private readonly pools = new Map<string, Pool>();
     private readonly closingPools = new Set<Promise<void>>();
@@ -23,7 +24,7 @@ export class NetworkDispatcher extends Dispatcher {
 
     override dispatch(
         options: Dispatcher.DispatchOptions,
-        handler: Dispatcher.DispatchHandlers,
+        handler: Dispatcher.DispatchHandler,
     ): boolean {
         if (this.isClosed) {
             throw new Error("The instance network client is closed.");
@@ -82,18 +83,38 @@ export class NetworkDispatcher extends Dispatcher {
                 this.onActivity();
             }
         };
-        const tracked: Dispatcher.DispatchHandlers = {
-            ...handler,
-            onComplete: (trailers) => {
+        // Handlers may define prototype methods and hold private state;
+        // forwarding must preserve their original receiver.
+        const tracked: Dispatcher.DispatchHandler = {
+            onRequestStart: handler.onRequestStart?.bind(handler),
+            onResponseStart: handler.onResponseStart?.bind(handler),
+            onResponseData: handler.onResponseData?.bind(handler),
+            onResponseStarted: handler.onResponseStarted?.bind(handler),
+            onBodySent: handler.onBodySent?.bind(handler),
+            onRequestSent: handler.onRequestSent?.bind(handler),
+            onRequestUpgrade: (controller, statusCode, headers, socket) => {
                 try {
-                    handler.onComplete?.call(tracked, trailers);
+                    handler.onRequestUpgrade?.(
+                        controller,
+                        statusCode,
+                        headers,
+                        socket,
+                    );
                 } finally {
                     finish();
                 }
             },
-            onError: (error) => {
+            onResponseEnd: (controller, trailers) => {
                 try {
-                    handler.onError?.call(tracked, error);
+                    handler.onResponseEnd?.(controller, trailers);
+                } finally {
+                    finish();
+                }
+            },
+            onResponseError: (controller, error) => {
+                try {
+                    if (!handler.onResponseError) throw error;
+                    handler.onResponseError(controller, error);
                 } finally {
                     finish();
                 }

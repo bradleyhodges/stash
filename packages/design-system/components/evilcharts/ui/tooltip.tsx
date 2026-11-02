@@ -15,6 +15,7 @@ import type {
     NameType,
     ValueType,
 } from "recharts/types/component/DefaultTooltipContent";
+
 import { useRecharts } from "./recharts-loader";
 
 type TooltipRoundness = "sm" | "md" | "lg" | "xl";
@@ -232,7 +233,7 @@ function ChartTooltipContent({
                                             </span>
                                         </div>
                                         {item.value != null && (
-                                            <span className="font-medium font-mono text-foreground tabular-nums">
+                                            <span className="font-mono font-medium text-foreground tabular-nums">
                                                 {typeof item.value === "number"
                                                     ? item.value.toLocaleString()
                                                     : String(item.value)}
@@ -260,6 +261,7 @@ function getIndicatorColorStyle(
     // Multiple colors: create linear gradient with evenly distributed stops
     const stops = Array.from({ length: colorsCount }, (_, index) => {
         const offset = (index / (colorsCount - 1)) * 100;
+
         return `var(--color-${dataKey}-${index}) ${offset}%`;
     }).join(", ");
 

@@ -16,7 +16,9 @@ import {
     IconPencil,
 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import type { Holding } from "@/lib/wealth/types";
+
 import { DividendDialog } from "./dividend-dialog";
 import { PriceDialog } from "./price-dialog";
 import { TradeDialog } from "./trade-dialog";
@@ -26,6 +28,7 @@ export function HoldingActions({ holding }: { holding: Holding }) {
     const [trade] = useState(() => createDialogHandle());
     const [price] = useState(() => createDialogHandle());
     const [dividend] = useState(() => createDialogHandle());
+
     return (
         <>
             <DropdownMenu>

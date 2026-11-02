@@ -17,7 +17,9 @@ import {
     IconPencil,
 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import type { Liability, OtherAsset } from "@/lib/wealth/types";
+
 import { ArchiveAsset } from "./archive-asset";
 import { AssetDialog } from "./asset-dialog";
 import { ValueDialog } from "./value-dialog";

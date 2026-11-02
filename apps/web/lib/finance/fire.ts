@@ -89,6 +89,7 @@ export function projectFire(scenario: FireScenario): FireProjection {
         if (accessible >= targetPortfolio && yearsToFire === null)
             yearsToFire = year;
     }
+
     return {
         realReturn,
         targetPortfolio,

@@ -1,12 +1,15 @@
 import "server-only";
+
 import { inTransaction } from "../../transaction";
 import { instanceCurrency } from "./repository";
 import type { MetalPrices, MetalSymbol } from "./types";
 
-/** Read shared cached prices only; opening an editor never spends provider quota. */
-export async function readMetalPrices(): Promise<MetalPrices> {
+/** Read a record's cached currency, or the current default, without spending provider quota. */
+export const readMetalPrices = async (
+    requestedCurrency?: string,
+): Promise<MetalPrices> => {
     return inTransaction(async (sql) => {
-        const currency = await instanceCurrency(sql);
+        const currency = requestedCurrency ?? (await instanceCurrency(sql));
         const prices = await sql<
             {
                 metal: MetalSymbol;
@@ -17,6 +20,7 @@ export async function readMetalPrices(): Promise<MetalPrices> {
         >`
             select distinct on(metal) metal,price_per_gram,price_date,observed_at from stash.precious_metal_price
             where currency=${currency} order by metal,observed_at desc,price_date desc`;
+
         return {
             currency,
             prices: prices.map((row) => ({
@@ -29,4 +33,4 @@ export async function readMetalPrices(): Promise<MetalPrices> {
             })),
         };
     });
-}
+};

@@ -1,4 +1,5 @@
 import { money } from "@/lib/wealth/format";
+
 import { SelectField } from "../../forms/select-field";
 import { TextLink } from "../../shared/text-link";
 import { PlanningNumber } from "../fields/number";
@@ -12,14 +13,18 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
         setSettings,
         plan,
         update,
+        currency,
+        hasMatchingPlan,
     } = state;
+
     return (
         <>
             <SelectField
                 label="Income and spending source"
                 value={cashFlowSource}
                 onValueChange={(value) => {
-                    if (value === "manual" && plan.data) setSettings(settings);
+                    if (value === "manual" && hasMatchingPlan)
+                        setSettings(settings);
                     setCashFlowSource(value);
                 }}
                 hint="Your connected plan stays up to date with employment, rent, loan repayments and budget items."
@@ -32,21 +37,25 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
                     <div className="flex justify-between gap-4">
                         <span>Annual take-home income & rent</span>
                         <span className="font-medium tabular-nums">
-                            {plan.data
-                                ? money(settings.annualIncome)
-                                : "Loading…"}
+                            {hasMatchingPlan
+                                ? money(settings.annualIncome, currency)
+                                : plan.data
+                                  ? "Unavailable"
+                                  : "Loading…"}
                         </span>
                     </div>
                     <div className="flex justify-between gap-4">
                         <span>Annual planned spending</span>
                         <span className="font-medium tabular-nums">
-                            {plan.data
-                                ? money(settings.annualExpenses)
-                                : "Loading…"}
+                            {hasMatchingPlan
+                                ? money(settings.annualExpenses, currency)
+                                : plan.data
+                                  ? "Unavailable"
+                                  : "Loading…"}
                         </span>
                     </div>
                     <TextLink href="/budget">Review my budget</TextLink>
-                    <p className="text-kumo-subtle leading-5">
+                    <p className="leading-5 text-kumo-subtle">
                         Annualised from your current monthly plan. Add everyday
                         spending, property costs and tax allowances in Budget.
                         Future pay changes and loan payoffs are not forecast
@@ -56,13 +65,15 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
             ) : (
                 <>
                     <PlanningNumber
-                        label="Annual take-home income (AUD)"
+                        label="Annual take-home income"
+                        currency={currency}
                         value={settings.annualIncome}
                         onValueChange={(value) => update("annualIncome", value)}
-                        hint="After tax, HELP and any super contributions."
+                        hint="After tax and any payroll deductions."
                     />
                     <PlanningNumber
-                        label="Annual spending (AUD)"
+                        label="Annual spending"
+                        currency={currency}
                         value={settings.annualExpenses}
                         onValueChange={(value) =>
                             update("annualExpenses", value)

@@ -22,6 +22,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { ApplicationPage } from "../../app/components/settings/application/application-page";
 import { DigestPreview } from "../../app/components/settings/digest/digest-preview";
 import { NotificationsPage } from "../../app/components/settings/notifications/notifications-page";
@@ -40,7 +41,10 @@ const api = vi.hoisted(() => ({
     configRefetch: vi.fn(),
 }));
 vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
+    font: {
+        inter: { className: "font-inter" },
+        figtree: { className: "font-figtree" },
+    },
 }));
 vi.mock("@/lib/notifications/client", () => ({
     useNotificationSettings: api.user,
@@ -121,6 +125,7 @@ beforeEach(() => {
             {},
         );
         config = { ...saved, overrides: config.overrides };
+
         return config;
     });
     user = {
@@ -199,14 +204,21 @@ function button(name: string) {
             item.getAttribute("aria-label") === name,
     );
     if (!element) throw new Error(`Missing button: ${name}`);
+
     return element;
 }
 function field(label: string) {
     const element = [...document.querySelectorAll("label")].find(
-        (item) => item.textContent?.replace(/Optional$/, "").trim() === label,
+        (item) =>
+            [...item.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE)
+                .map((node) => node.textContent)
+                .join("")
+                .trim() === label,
     );
     const input = element && document.getElementById(element.htmlFor);
     if (!input) throw new Error(`Missing field: ${label}`);
+
     return input as HTMLInputElement;
 }
 async function input(label: string, value: string) {
@@ -239,6 +251,7 @@ function checkbox(label: string) {
     );
     const checkbox = element?.querySelector<HTMLElement>('[role="checkbox"]');
     if (!checkbox) throw new Error(`Missing checkbox: ${label}`);
+
     return checkbox;
 }
 async function check(label: string) {
@@ -249,6 +262,7 @@ function integrationSwitch(label: string) {
         ...document.querySelectorAll<HTMLElement>('[role="switch"]'),
     ].find((item) => item.getAttribute("aria-label") === label);
     if (!element) throw new Error(`Missing switch: ${label}`);
+
     return element;
 }
 async function choose(label: string, option: string) {
@@ -430,16 +444,23 @@ describe("notification preferences", () => {
 });
 
 describe("application settings", () => {
+    it("registers separate service tabs without rendering a legacy product-key field", async () => {
+        await render(<ApplicationPage />);
+        expect(button("Backups")).toBeTruthy();
+        expect(button("Stash Pro")).toBeTruthy();
+        expect(
+            container.querySelector('input[name="stash_pro_product_key"]'),
+        ).toBeNull();
+        expect(container.querySelector('input[name="productKey"]')).toBeNull();
+    });
     it("shows the default date and time formats and submits only changed formats", async () => {
         await render(<ApplicationPage />);
         expect(config.values.date_format).toBe("DD/MM/YYYY");
         expect(config.values.time_format).toBe("h:mm a");
-        expect(field("Date format").textContent).toContain(
-            "DD/MM/YYYY (23/10/2026)",
-        );
-        expect(field("Time format").textContent).toContain("12-hour (6:30 pm)");
-        await choose("Date format", "MM/DD/YYYY (10/23/2026)");
-        await choose("Time format", "24-hour (18:30)");
+        expect(field("Date format").textContent).toContain("DD/MM/YYYY");
+        expect(field("Time format").textContent).toContain("12-hour");
+        await choose("Date format", "MM/DD/YYYY");
+        await choose("Time format", "24-hour");
         await submit();
         expect(api.configMutate).toHaveBeenLastCalledWith({
             version: 1,
@@ -470,7 +491,6 @@ describe("application settings", () => {
         expect(button("Save changes").disabled).toBe(true);
     });
     const integrations = [
-        ["Enable Stash API", "is_stash_api_enabled"],
         ["Enable CoinMarketCap", "is_coinmarketcap_api_enabled"],
         ["Enable Brandfetch", "is_brandfetch_api_enabled"],
         ["Enable GoldAPI", "is_goldapi_api_enabled"],
@@ -495,10 +515,9 @@ describe("application settings", () => {
             container.querySelector('input[name="stash_api_key"]'),
         ).toBeNull();
         expect(
-            field("Stash Pro product key")
-                .closest("[data-form-tab]")
-                ?.getAttribute("data-form-tab"),
-        ).toBe("general");
+            container.querySelector('input[name="stash_pro_product_key"]'),
+        ).toBeNull();
+        expect(button("Stash Pro")).toBeTruthy();
     });
     it("submits explicit false flags when disabling services without replacing credentials", async () => {
         storedConfig = {
@@ -554,9 +573,9 @@ describe("application settings", () => {
         await click("Integrations");
         await click("Configure Redbark");
         expect(field("Redbark API key").value).toBe("");
-        expect(
-            document.querySelector('[role="dialog"]')?.textContent,
-        ).toContain("Leave blank to keep");
+        expect(field("Redbark API key").placeholder).toContain(
+            "Leave blank to keep",
+        );
         await submit();
         expect(api.configMutate).not.toHaveBeenCalled();
         await input("Redbark API key", "replacement-key");
@@ -664,9 +683,11 @@ describe("application settings", () => {
         await click("Integrations");
         await act(async () => integrationSwitch("Enable OpenAI").click());
         expect(
-            integrationSwitch("Enable Stash API").getAttribute("aria-disabled"),
+            integrationSwitch("Enable Brandfetch").getAttribute(
+                "aria-disabled",
+            ),
         ).toBe("true");
-        await act(async () => integrationSwitch("Enable Stash API").click());
+        await act(async () => integrationSwitch("Enable Brandfetch").click());
         expect(api.configMutate).toHaveBeenCalledTimes(1);
         await act(async () =>
             finish?.({
@@ -772,7 +793,7 @@ describe("application settings", () => {
             "Application name",
             "Default currency",
             "Default time zone",
-            "Request timeout (seconds)",
+            "API request timeout",
             "Discord role ID",
         ])
             expect(field(label).id).not.toBe("");
@@ -839,9 +860,7 @@ describe("application settings", () => {
         };
         await render(<ApplicationPage />);
         expect(field("Application name").disabled).toBe(true);
-        expect(field("Default time zone").closest("fieldset")?.disabled).toBe(
-            true,
-        );
+        expect(field("Default time zone").disabled).toBe(true);
         expect(container.textContent).toContain("STASH_INSTANCE_NAME");
         expect(container.textContent).toContain("STASH_TIMEZONE");
         await input("Application URL", "https://stash.example.com");
@@ -964,7 +983,7 @@ describe("application settings", () => {
         await click("Activity");
         await click("Users");
         expect(field("Role for person").textContent).toContain("Admin");
-        await click("Update role");
+        await click("Update role for person");
         expect(api.mutate).toHaveBeenLastCalledWith({
             action: "role",
             userId: "person",
@@ -973,7 +992,7 @@ describe("application settings", () => {
         await click("Next");
         expect(api.admin).toHaveBeenLastCalledWith(2);
         expect(button("Users").getAttribute("aria-selected")).toBe("true");
-        expect(button("Update role").disabled).toBe(true);
+        expect(button("Update role for person").disabled).toBe(true);
         expect(button("Next").disabled).toBe(true);
     });
     it("disables saving secrets and key generation until encryption is ready", async () => {

@@ -13,10 +13,11 @@ export function PropertyCoverImage({
     name: string;
 }) {
     const [failed, setFailed] = useState<string | null>(null);
+
     return (
         <div className="relative h-48 w-full overflow-hidden bg-muted sm:h-56">
             {failed === src ? (
-                <div className="flex h-full items-center justify-center gap-2 text-muted-foreground text-sm">
+                <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
                     <IconPhoto className="size-5" aria-hidden="true" /> Photo
                     unavailable
                 </div>
@@ -49,13 +50,16 @@ export function PropertyCoverPreview({
     useEffect(() => {
         if (!file) {
             setUrl(null);
+
             return;
         }
         const next = URL.createObjectURL(file);
         setUrl(next);
+
         return () => URL.revokeObjectURL(next);
     }, [file]);
     const src = file ? url : saved;
+
     return src ? (
         <div className="overflow-hidden rounded-lg border">
             <PropertyCoverImage src={src} name={name} />

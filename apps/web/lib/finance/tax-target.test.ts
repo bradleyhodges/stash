@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
     estimateTaxPlanning,
     INITIAL_TAX_PLANNING_INPUT,
@@ -19,6 +20,7 @@ function solved(input: TaxPlanningInput, target: number) {
     expect(
         estimateTaxPlanning(targetSalaryInput(input, result.salary)),
     ).toEqual(result.estimate);
+
     return result;
 }
 

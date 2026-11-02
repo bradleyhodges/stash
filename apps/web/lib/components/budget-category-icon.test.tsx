@@ -1,6 +1,7 @@
 import type { RoutedEntry } from "@repo/database/budget/allocation-types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
+
 import { BudgetCategoryIcon } from "../../app/components/wealth/budget/category-icon";
 
 it.each([

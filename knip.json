@@ -65,21 +65,35 @@
                 "doctor.config.ts",
                 "scripts/audit-rate-history.mjs",
                 "scripts/update-rate-history.mjs",
-                "scripts/**/*.test.mjs"
+                "scripts/**/*.test.mjs",
+                "docker/core-supervisor.mjs!",
+                "docker/healthcheck.mjs!",
+                "docker/database-credentials.mjs!",
+                "docker/*.test.mjs",
+                "docker/smoke.mjs"
             ],
             "project": [
                 "*.{js,cjs,mjs,ts,cts,mts}",
                 "scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "docker/**/*.mjs!",
                 "turbo/**/*.ts"
             ],
             "prettier": {
                 "config": ["scripts/format-tailwind/prettier.config.cjs"]
             }
         },
-        "apps/api": {
+        "apps/server": {
             "entry": [
-                "scripts/cron-worker.mjs!",
-                "scripts/enrich-merchants.mjs"
+                "src/index.ts!",
+                "scripts/build.mjs",
+                "scripts/test.mjs",
+                "scripts/enrich-merchants.mjs",
+                "tests/**/*.{test,integration}.{ts,mjs}"
+            ],
+            "project": [
+                "src/**/*.ts!",
+                "scripts/**/*.mjs",
+                "tests/**/*.{ts,mjs}"
             ]
         },
         "apps/web": {

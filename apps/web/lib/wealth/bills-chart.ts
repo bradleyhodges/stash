@@ -33,6 +33,7 @@ export function billsCashflowMonths(
     const selected = entries.filter(
         (entry) => entry.currency.toUpperCase() === currency.toUpperCase(),
     );
+
     return Array.from({ length: 16 }, (_, index) => {
         const offset = index - 3;
         const start = new Date(
@@ -58,6 +59,7 @@ export function billsCashflowMonths(
             if (entry.direction === "income") incomeCents += cents;
             else outgoingCents += cents;
         }
+
         return {
             month: start.toISOString().slice(0, 7),
             label: monthLabel.format(start),

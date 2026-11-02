@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+
 import { categoryValue, transactionRuleDraft } from "./rule-draft";
 
 it("prefills the raw descriptor when no merchant exists and distinguishes incoming, zero and unknown amounts", () => {

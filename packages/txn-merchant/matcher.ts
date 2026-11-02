@@ -18,6 +18,7 @@ export type MatchResult =
 
 function normalize(text: string, caseSensitive = false) {
     const result = text.normalize("NFKC").replace(/\s+/gu, " ").trim();
+
     return caseSensitive ? result : result.toLowerCase();
 }
 function list(value: string | string[] | undefined) {
@@ -41,9 +42,11 @@ function compile(rule: Rule) {
             if (value === undefined) return [];
             const parsed = decimal(value);
             if (parsed === null) throw new Error("Invalid compiled decimal");
+
             return [{ op, value: parsed }];
         },
     );
+
     return (input: TransactionInput) => {
         if (rule.match.debit !== undefined && input.debit !== rule.match.debit)
             return false;
@@ -89,6 +92,7 @@ function compile(rule: Rule) {
                     return false;
             }
         }
+
         return true;
     };
 }
@@ -104,6 +108,7 @@ export function createMatcher(
     const compiled = rules
         .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
         .map((rule) => ({ rule, matches: compile(rule) }));
+
     return (input) => {
         if (!input || typeof input !== "object" || Array.isArray(input))
             return { status: "unmatched" };
@@ -116,6 +121,7 @@ export function createMatcher(
             ids.push(entry.rule.id);
         }
         if (ids.length > 1) return { status: "ambiguous", ruleIds: ids.sort() };
+
         return winner
             ? { status: "matched", rule: winner }
             : { status: "unmatched" };

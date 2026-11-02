@@ -1,5 +1,7 @@
 import "server-only";
+
 import { z } from "zod/v4";
+
 import { DomainError } from "../query";
 import { ulidSchema } from "../records/identifiers";
 import {
@@ -44,6 +46,7 @@ export async function connectStripeInTransaction(
     await lockConnectionOwner(sql, user);
     await sql`insert into stash.user_preferences("user",is_stripe_integration_enabled,stripe_api_key) values(${user},true,${c.encryptedKey}) on conflict("user") do update set is_stripe_integration_enabled=true,stripe_api_key=excluded.stripe_api_key,modified_at=now()`;
     await sql`update stash.stripe_connection set disabled_at=now(),lease_token=null,lease_until=null where "user"=${user} and (remote_id<>${c.accountId} or livemode<>${c.livemode})`;
+
     return requireRow(
         await sql<
             { id: string }[]
@@ -58,6 +61,7 @@ export function connectStripe(
 }
 export function requestStripeSync(user: string, connection: string) {
     ulidSchema.parse(connection);
+
     return inTransaction(async (sql) => {
         await lockConnectionOwner(sql, user);
         requireRow(
@@ -79,6 +83,7 @@ export function requestStripeSync(user: string, connection: string) {
 }
 export function disconnectStripe(user: string, connection: string) {
     ulidSchema.parse(connection);
+
     return inTransaction(async (sql) => {
         await lockConnectionOwner(sql, user);
         requireRow(

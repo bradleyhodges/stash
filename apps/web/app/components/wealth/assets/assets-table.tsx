@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { OtherAsset, WealthState } from "@/lib/wealth/types";
+
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
@@ -39,7 +41,7 @@ export function AssetsTable({
                             } as React.CSSProperties
                         }
                     >
-                        <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6">
+                        <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:gap-6">
                             <span>Name</span>
                             <span>Type</span>
                             <span className="hidden xl:block">

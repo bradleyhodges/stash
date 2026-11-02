@@ -23,9 +23,11 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
+
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
+
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetGridRowActions } from "./grid-row-actions";
 import { useBudgetEditor } from "./plan-provider";
@@ -74,7 +76,7 @@ export function BudgetGridRow({
             id={`budget-${entry.sourceId}`}
             data-budget-item={entry.id}
             className={cn(
-                "peer/row border-kumo-line/60 border-b bg-background text-sm hover:bg-kumo-tint/20",
+                "peer/row border-b border-kumo-line/60 bg-background text-sm hover:bg-kumo-tint/20",
                 isDragging && "relative z-10 shadow-md",
                 editor.selectedKeys.has(entry.id) &&
                     "bg-blue-50/60 dark:bg-blue-950/30",
@@ -90,6 +92,7 @@ export function BudgetGridRow({
             )}
 
             <BudgetEntryName
+                currency={plan.currency}
                 entry={entry}
                 editor={editor}
                 handleRef={handleRef}
@@ -118,17 +121,18 @@ export function BudgetGridRow({
 
 function capitalizeFirstLetter(str: string) {
     if (!str) return ""; // Handle empty strings
+
     return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
-type BudgetGridCellProps = {
+interface BudgetGridCellProps {
     account: AllocationPlan["accounts"][number] | undefined;
     status: string;
     expenseShare: number | null;
     column: BudgetColumn;
     entry: RoutedEntry;
     plan: AllocationPlan;
-};
+}
 
 function BudgetGridCell({
     column,
@@ -167,6 +171,7 @@ function BudgetGridCell({
             content = <BudgetStatusCell entry={entry} status={status} />;
             break;
     }
+
     return (
         <td className={cn("px-3 py-1", columnClasses[column])}>{content}</td>
     );
@@ -180,7 +185,7 @@ function BudgetMerchantCell({ entry }: { entry: RoutedEntry }) {
             {entry.merchant}
         </span>
     ) : (
-        <span className="block max-w-40 truncate text-kumo-subtle/50 text-xs">
+        <span className="block max-w-40 truncate text-xs text-kumo-subtle/50">
             Not set
         </span>
     );
@@ -281,7 +286,7 @@ function BudgetAccountCell({
     account: AllocationPlan["accounts"][number] | undefined;
 }) {
     return account ? (
-        <span className="flex min-w-36 max-w-56 items-center gap-1">
+        <span className="flex max-w-56 min-w-36 items-center gap-1">
             <BankLogo
                 src={account.institutionLogo}
                 containerClassName="size-5 rounded-full"
@@ -303,7 +308,7 @@ function BudgetPriorityCell({ entry }: { entry: RoutedEntry }) {
     ) : (
         <Badge
             className={cn(
-                "flex items-center gap-1 whitespace-nowrap rounded-full border-2 font-medium text-xs",
+                "flex items-center gap-1 rounded-full border-2 text-xs font-medium whitespace-nowrap",
                 entry.priority === "essential" &&
                     "border-pink-100 bg-white text-pink-800 dark:bg-pink-950/80 dark:text-pink-300",
                 entry.priority === "important" &&
@@ -332,7 +337,7 @@ function BudgetStatusCell({
     ) : (
         <span
             className={cn(
-                "inline-flex items-center gap-1 whitespace-nowrap text-xs",
+                "inline-flex items-center gap-1 text-xs whitespace-nowrap",
                 status === "paid"
                     ? "text-emerald-700 dark:text-emerald-400"
                     : "text-kumo-subtle",
@@ -356,10 +361,12 @@ function BudgetStatusCell({
 }
 
 function BudgetEntryName({
+    currency,
     entry,
     editor,
     handleRef,
 }: {
+    currency: string;
     entry: RoutedEntry;
     editor: ReturnType<typeof useBudgetEditor>;
     handleRef: ReturnType<typeof useSortable>["handleRef"];
@@ -394,13 +401,13 @@ function BudgetEntryName({
 
                     {(entry.issue ||
                         !entry.active ||
-                        entry.currency !== "AUD" ||
+                        entry.currency !== currency ||
                         entry.direction === "income") && (
-                        <span className="block text-kumo-subtle text-xs">
+                        <span className="block text-xs text-kumo-subtle">
                             {entry.issue ??
                                 (!entry.active
                                     ? "Upcoming"
-                                    : entry.currency !== "AUD"
+                                    : entry.currency !== currency
                                       ? entry.currency
                                       : `${capitalizeFirstLetter(entry.source)} income`)}
                         </span>

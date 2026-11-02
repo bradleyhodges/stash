@@ -36,7 +36,7 @@ export function Status({
                     )}
                 />
             </span>
-            <span className="font-medium text-xs leading-none">{children}</span>
+            <span className="text-xs leading-none font-medium">{children}</span>
         </span>
     );
 }

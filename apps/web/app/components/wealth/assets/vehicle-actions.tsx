@@ -1,6 +1,7 @@
 "use client";
 
 import type { Liability, VehicleAsset } from "@/lib/wealth/types";
+
 import { OwnedAssetActions } from "./owned-asset-actions";
 
 export function VehicleActions({

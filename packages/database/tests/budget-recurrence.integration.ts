@@ -1,6 +1,7 @@
 /** Rollback-only coverage of nonempty recurrence arrays through both budget write paths. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { recurrenceBetween } from "../budget/recurrence";
 import { recurringSchedule } from "../budget/schedule";
 import { budgetPlanCommandSchema } from "../budget/schemas";
@@ -28,6 +29,7 @@ async function main() {
                 excludedDates: ["2028-02-29"],
             };
             const id = await writeBudget(sql, user, {
+                requestId: randomUUID(),
                 action: "budget.create",
                 budget: input,
             });
@@ -104,6 +106,7 @@ async function main() {
                 ...legacyInput
             } = input;
             await writeBudget(sql, user, {
+                requestId: randomUUID(),
                 action: "budget.update",
                 id,
                 budget: legacyInput,

@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -11,6 +12,9 @@ export default defineConfig({
             ),
             "@repo/seo": fileURLToPath(
                 new URL("../../packages/seo", import.meta.url),
+            ),
+            "@repo/dayjs": fileURLToPath(
+                new URL("../../packages/dayjs/index.ts", import.meta.url),
             ),
         },
     },

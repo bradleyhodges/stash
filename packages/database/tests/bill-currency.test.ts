@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { currencyMinorUnitFactor } from "../budget-matching/currency";
 
 test("bill matching retains Intl currency precision and rejects unknown codes", () => {

@@ -2,11 +2,11 @@
 
 import * as React from "react";
 
-export type ThumbnailFile = {
+export interface ThumbnailFile {
     name: string;
     type: string;
-};
-export type FileThumbnailProps = {
+}
+export interface FileThumbnailProps {
     file: ThumbnailFile | File;
     className?: string;
     previewAspectRatio?: number;
@@ -15,8 +15,8 @@ export type FileThumbnailProps = {
     previewImageUrl?: string | null;
     isLoading?: boolean;
     hasError?: boolean;
-};
-function cx(...classes: Array<string | false | null | undefined>) {
+}
+function cx(...classes: (string | false | null | undefined)[]) {
     return classes.filter(Boolean).join(" ");
 }
 // Preview URLs that have completed a reveal this session. View/tab switches
@@ -55,6 +55,7 @@ export function FileThumbnail({
         isLoading,
         hasError,
     });
+
     return (
         <div
             className={cx(
@@ -64,7 +65,7 @@ export function FileThumbnail({
         >
             <div
                 className={cx(
-                    "contain-[layout_paint] relative aspect-square overflow-hidden bg-muted",
+                    "relative aspect-square overflow-hidden bg-muted contain-[layout_paint]",
                     previewClassName,
                 )}
                 style={
@@ -74,7 +75,6 @@ export function FileThumbnail({
                 }
             >
                 {previewImageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- Preview URLs can be transient object or presigned URLs outside Next image optimization.
                     // biome-ignore lint/performance/noImgElement: Preview URLs can be transient object or presigned URLs outside Next image optimization.
                     <img
                         ref={imageRef}
@@ -87,7 +87,7 @@ export function FileThumbnail({
                             "absolute inset-0 block size-full object-cover transition-[opacity,filter] duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                             showLoading
                                 ? "opacity-0 blur-sm"
-                                : "opacity-100 blur-0",
+                                : "blur-0 opacity-100",
                         )}
                         onLoad={(event) => {
                             markImageLoaded(
@@ -104,7 +104,7 @@ export function FileThumbnail({
                             "absolute inset-0 size-full transition-[opacity,filter] duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                             showLoading
                                 ? "opacity-0 blur-sm"
-                                : "opacity-100 blur-0",
+                                : "blur-0 opacity-100",
                         )}
                     >
                         {previewContent}
@@ -204,6 +204,7 @@ function useThumbnailImage({
             );
         }
     }, [previewImageUrl, cancelImageReveal]);
+
     return {
         imageRef,
         showLoading,

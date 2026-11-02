@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
+
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { PROPERTY_PHOTO_MAX_BYTES, propertyPhotoError } from "./property-cover";
 
 vi.mock("server-only", () => ({}));
@@ -56,6 +58,7 @@ function fixture(path: string | null = oldPath) {
         read: vi.fn().mockResolvedValue(Buffer.from("photo")),
     };
     mocks.storage.mockReturnValue(storage);
+
     return { query, storage };
 }
 beforeEach(() => vi.clearAllMocks());

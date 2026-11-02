@@ -10,7 +10,7 @@ export function InvestmentsPage() {
                 headers={{
                     holdings: (
                         <header className="flex items-center gap-1">
-                            <h2 className="font-bold text-lg tracking-tight">
+                            <h2 className="text-lg font-bold tracking-tight">
                                 Your portfolio
                             </h2>
                             <InfoPopover title="Your portfolio">
@@ -22,17 +22,17 @@ export function InvestmentsPage() {
                     ),
                     trades: (
                         <header>
-                            <h2 className="font-bold text-lg tracking-tight">
+                            <h2 className="text-lg font-bold tracking-tight">
                                 Trade history
                             </h2>
-                            <p className="mt-1 text-kumo-subtle text-sm">
+                            <p className="mt-1 text-sm text-kumo-subtle">
                                 Your recorded purchases, sales and brokerage.
                             </p>
                         </header>
                     ),
                     dividends: (
                         <header className="flex items-center gap-1">
-                            <h2 className="font-bold text-lg tracking-tight">
+                            <h2 className="text-lg font-bold tracking-tight">
                                 Dividends & distributions
                             </h2>
                             <InfoPopover title="Dividends and distributions">
@@ -45,7 +45,7 @@ export function InvestmentsPage() {
                     ),
                 }}
                 notice={
-                    <p className="text-kumo-subtle text-xs leading-5">
+                    <p className="text-xs leading-5 text-kumo-subtle">
                         Prices are manually recorded. Stash does not place
                         trades or provide a live market feed.
                     </p>

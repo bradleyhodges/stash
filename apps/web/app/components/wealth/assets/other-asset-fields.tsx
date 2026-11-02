@@ -4,8 +4,11 @@ import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import { money } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -22,6 +25,10 @@ type OtherAssetType = NonNullable<Asset["other"]>["type"];
 
 /** Every open editor shares the saved prices; this endpoint never fetches market prices. */
 export function OtherAssetFields({ asset }: { asset?: Asset }) {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [currency, setCurrency] = useState(
+        asset?.currency ?? defaultCurrency,
+    );
     const [type, setType] = useState<OtherAssetType>(
         asset?.other?.type ?? "other",
     );
@@ -30,15 +37,19 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
     );
     const isMetal = type !== "other";
     const query = useQuery<MetalPrices>({
-        queryKey: ["wealth", "metal-prices"],
+        queryKey: ["wealth", "metal-prices", currency],
         enabled: isMetal,
         queryFn: async ({ signal }) => {
-            const response = await fetch("/api/wealth/metals", {
-                signal,
-                cache: "no-store",
-            });
+            const response = await fetch(
+                `/api/wealth/metals?currency=${encodeURIComponent(currency)}`,
+                {
+                    signal,
+                    cache: "no-store",
+                },
+            );
             if (!response.ok)
                 throw new Error("Metal prices could not be loaded.");
+
             return response.json();
         },
         staleTime: 300_000,
@@ -87,6 +98,8 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
                 asset={asset}
                 type={type}
                 quantity={quantity}
+                defaultCurrency={currency}
+                onCurrencyChange={setCurrency}
                 query={query}
             />
         </>
@@ -98,11 +111,15 @@ function OtherAssetValueFields({
     type,
     quantity,
     query,
+    defaultCurrency,
+    onCurrencyChange,
 }: {
     asset?: Asset;
     type: OtherAssetType;
     quantity: string;
     query: ReturnType<typeof useQuery<MetalPrices>>;
+    defaultCurrency: string;
+    onCurrencyChange: (currency: string) => void;
 }) {
     const {
         isMetal,
@@ -111,7 +128,7 @@ function OtherAssetValueFields({
         currency,
         estimate,
         unchangedManualAsset,
-    } = otherAssetValuation(asset, type, quantity, query.data);
+    } = otherAssetValuation(asset, type, quantity, query.data, defaultCurrency);
 
     return (
         <FormSection title="Value">
@@ -119,7 +136,7 @@ function OtherAssetValueFields({
                 <MoneyField
                     name="purchaseValue"
                     label="Purchase value"
-                    currency={currency}
+                    currency={isMetal ? currency : undefined}
                     defaultValue={asset?.purchaseValue}
                 />
                 {price ? (
@@ -137,7 +154,7 @@ function OtherAssetValueFields({
                         key={`manual-${type}`}
                         name="currentValue"
                         label="Current value"
-                        currency={currency}
+                        currency={isMetal ? currency : undefined}
                         defaultValue={asset?.currentValue}
                         readOnly={unchangedManualAsset}
                         hint={manualAssetValueHint(
@@ -150,7 +167,7 @@ function OtherAssetValueFields({
             </FormGrid>
             {isMetal &&
                 (price ? (
-                    <div className="space-y-1 text-kumo-subtle text-sm">
+                    <div className="space-y-1 text-sm text-kumo-subtle">
                         <p>{metalPriceDateLabel(priceDate ?? null)}</p>
                         <p>
                             Updated daily from the metal price. This estimate
@@ -158,11 +175,11 @@ function OtherAssetValueFields({
                         </p>
                     </div>
                 ) : query.isLoading ? (
-                    <p role="status" className="text-kumo-subtle text-sm">
+                    <p role="status" className="text-sm text-kumo-subtle">
                         Loading the latest daily metal price…
                     </p>
                 ) : (
-                    <div className="space-y-2 text-kumo-subtle text-sm">
+                    <div className="space-y-2 text-sm text-kumo-subtle">
                         <p>
                             {query.isError
                                 ? "Metal prices could not be loaded. Use a dated estimate for now; the latest available price will be checked when you save."
@@ -200,16 +217,20 @@ function OtherAssetValueFields({
                         required
                     />
                 )}
-                {isMetal && query.data ? (
+                {isMetal ? (
                     <Field
                         name="currency"
                         label="Currency"
                         value={currency}
                         readOnly
-                        hint={`Daily metal prices are quoted in ${currency}.`}
+                        hint={`Uses cached ${currency} metal prices when available. New daily quotes follow the reporting currency.`}
                     />
                 ) : (
-                    <CurrencyField key={`currency-${type}`} value={currency} />
+                    <CurrencyField
+                        key={`currency-${type}`}
+                        value={currency}
+                        onCurrencyChange={onCurrencyChange}
+                    />
                 )}
             </FormGrid>
         </FormSection>

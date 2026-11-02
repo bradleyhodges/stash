@@ -4,8 +4,10 @@ import type { InstanceConfigState } from "@repo/database/instance-config/resolve
 import type { InstanceConfigPatch } from "@repo/database/instance-config/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import { useVersion } from "@/app/hooks/queries/useVersion";
+
 import {
     settingsAccessDenied,
     settingsResponse,
@@ -36,6 +38,7 @@ export function useInstanceConfigMutation() {
     const router = useRouter();
     const { csrfToken } = useCsrf();
     const client = useQueryClient();
+
     return useMutation({
         mutationFn: async (input: InstanceConfigPatch) =>
             settingsResponse<InstanceConfigState>(
@@ -49,9 +52,31 @@ export function useInstanceConfigMutation() {
                 }),
                 "Application settings could not be saved",
             ),
-        onSuccess: async (state) => {
+        onSuccess: async (state, input) => {
             await client.cancelQueries({ queryKey });
             client.setQueryData(queryKey, state);
+            if (input.values?.currency !== undefined) {
+                // Abort pre-change reads before refreshing the public currency context.
+                const reports = [
+                    ["wealth"],
+                    ["budget-plan"],
+                    ["transactions", "insights"],
+                ] as const;
+                await Promise.all(
+                    reports.map((queryKey) =>
+                        client.cancelQueries({ queryKey }),
+                    ),
+                );
+                // Refetch only after the new currency key is mounted by the refreshed layout.
+                await Promise.all(
+                    reports.map((queryKey) =>
+                        client.invalidateQueries({
+                            queryKey,
+                            refetchType: "none",
+                        }),
+                    ),
+                );
+            }
             router.refresh();
             await Promise.all([
                 client.invalidateQueries({

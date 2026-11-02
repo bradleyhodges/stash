@@ -1,9 +1,10 @@
-import { queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryResult, sql } from "../drizzle/query";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import { inTransaction, type Transaction } from "../transaction";
+import type { Tables } from "../types/supabase";
 import { type PayeeListInput, payeeListSchema } from "./schemas";
 import type { PayeeList } from "./types";
 
@@ -45,6 +46,7 @@ export async function readPayeesInTransaction(
         { total: number }[]
     >`select count(*)::int as total from stash.payee p where ${condition}`;
     const total = count?.total ?? 0;
+
     return {
         payees: rows.map((row) => ({
             id: row.id,
@@ -88,5 +90,6 @@ export async function readPayeeNames(
         for (const rows of results)
             for (const row of rows ?? []) names.set(row.id, row.name);
     }
+
     return names;
 }

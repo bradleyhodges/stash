@@ -4,6 +4,7 @@ import { SidebarFooter as BaseSidebarFooter } from "@repo/design-system/componen
 import { capitalFirstChar } from "@repo/design-system/lib/utils";
 import Link from "next/link";
 import { useState } from "react";
+
 import { version as installedVersion } from "../../../../../../package.json";
 import { WhatsNewReopen } from "../../settings/application/whats-new/reopen";
 
@@ -20,7 +21,7 @@ export const SidebarFooter = () => {
                 <Link
                     role="button"
                     tabIndex={0}
-                    className="mx-2 flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-gray-900 text-xs ring-1 ring-gray-300 transition duration-300 hover:bg-gray-200/70 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700 hover:dark:bg-gray-800"
+                    className="mx-2 flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-900 ring-1 ring-gray-300 transition duration-300 hover:bg-gray-200/70 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700 hover:dark:bg-gray-800"
                     href="/settings/application#about"
                     prefetch={false}
                     onClick={(event) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { money } from "./format";
 
 describe("financial amount display", () => {

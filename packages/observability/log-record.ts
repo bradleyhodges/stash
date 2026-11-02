@@ -125,7 +125,7 @@ export function sanitizeValue(
         case "symbol":
             return `[${typeof value}]`;
     }
-    const object = value as object;
+    const object = value;
     if (object instanceof Date)
         return Number.isFinite(object.getTime())
             ? object.toISOString()
@@ -145,6 +145,7 @@ export function sanitizeValue(
             .map((item) => sanitizeValue(item, depth + 1, seen));
         if (object.length > limits.items)
             items.push(`[${object.length - limits.items} more items]`);
+
         return items;
     }
     const output: Record<string, unknown> = {};
@@ -155,6 +156,7 @@ export function sanitizeValue(
             : sanitizeValue(item, depth + 1, seen);
     if (entries.length > limits.keys)
         output["…"] = `${entries.length - limits.keys} more keys`;
+
     return output;
 }
 
@@ -165,6 +167,7 @@ function field(source: Record<string, unknown>, ...keys: string[]) {
         if (typeof value === "number" && Number.isFinite(value))
             return String(value);
     }
+
     return undefined;
 }
 
@@ -233,6 +236,7 @@ export function serializeError(error: unknown, depth = 0): SerializedError {
                 .slice(0, 10)
                 .map((item) => serializeError(item, depth + 1));
     }
+
     return result;
 }
 
@@ -265,6 +269,7 @@ function bound(details: LogDetails): LogDetails {
             query: details.error.query,
             stack: details.error.stack,
         };
+
     return details;
 }
 
@@ -302,6 +307,7 @@ export function safeLogDetails(input: unknown): LogDetails {
         if (context && typeof context === "object" && !Array.isArray(context))
             details.context = context as Record<string, unknown>;
     }
+
     return bound(details);
 }
 
@@ -309,6 +315,7 @@ export function safeLogDetails(input: unknown): LogDetails {
 export function safeErrorDetails(error: unknown): LogDetails {
     if (error === undefined || error === null) return {};
     const serialized = serializeError(error);
+
     return {
         errorType: serialized.name,
         code: serialized.code,
@@ -332,6 +339,7 @@ export function parseLogEntry(
     )
         return null;
     const event = record.event as LogEvent;
+
     return {
         id,
         timestamp: record.timestamp,

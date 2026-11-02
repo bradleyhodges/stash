@@ -1,10 +1,11 @@
 "use client";
 import { recordHref } from "@repo/database/records/links";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPigMoney, IconPlus } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -17,6 +18,7 @@ export function SuperDialog({
     ...control
 }: { account?: SuperAccount } & EntryDialogControl) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             url={recordHref("super", account?.id ?? "new")}
@@ -58,6 +60,7 @@ export function SuperDialog({
                     balanceDate: fieldText(form, "balanceDate"),
                     currency: fieldText(form, "currency"),
                 };
+
                 return save(
                     account
                         ? {

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+
 import { FormGrid } from "../../forms/form-layout";
 import { OptionalFields } from "../../forms/optional-fields";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
 import { PlanningNumber } from "../fields/number";
+import { ScenarioCurrency } from "../scenario-currency";
 import type { LoanScenarioState } from "./use-scenario";
 
 export function LoanInputs({
@@ -14,14 +16,17 @@ export function LoanInputs({
     heading: ReactNode;
     assumptions: ReactNode;
 }) {
-    const { input, extra, setExtra, setPage, update } = state;
+    const { input, extra, setExtra, setPage, update, currency } = state;
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
             <SectionContent>
+                <ScenarioCurrency currency={currency} />
                 <FormGrid>
                     <PlanningNumber
-                        label="Current balance (AUD)"
+                        label="Current balance"
+                        currency={currency}
                         value={input.principal}
                         onValueChange={(value) => update("principal", value)}
                     />
@@ -32,7 +37,8 @@ export function LoanInputs({
                         onValueChange={(value) => update("annualRate", value)}
                     />
                     <PlanningNumber
-                        label="Monthly payment (AUD)"
+                        label="Monthly payment"
+                        currency={currency}
                         value={input.monthlyPayment}
                         onValueChange={(value) =>
                             update("monthlyPayment", value)
@@ -40,7 +46,8 @@ export function LoanInputs({
                         help="The total payment covers interest, fees and principal."
                     />
                     <PlanningNumber
-                        label="Extra monthly payment (AUD)"
+                        label="Extra monthly payment"
+                        currency={currency}
                         help="An additional amount above the regular monthly payment. Compare the payoff date and interest with the baseline to see its effect. This does not schedule a real repayment."
                         value={extra}
                         onValueChange={(value) => {
@@ -52,7 +59,8 @@ export function LoanInputs({
                 <OptionalFields title="Fees & calculation assumptions">
                     <FormGrid>
                         <PlanningNumber
-                            label="Monthly fee (AUD)"
+                            label="Monthly fee"
+                            currency={currency}
                             value={input.monthlyFee ?? 0}
                             onValueChange={(value) =>
                                 update("monthlyFee", value)

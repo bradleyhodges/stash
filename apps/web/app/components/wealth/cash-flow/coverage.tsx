@@ -1,5 +1,7 @@
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
+
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { TextLink } from "../shared/text-link";
 
 export function FlowCoverage({ flow }: { flow: CashFlow }) {
@@ -7,11 +9,13 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
     const other = flow.sources.find(
         (source) => source.name === "Other credits",
     );
+
     return (
-        <div className="space-y-2 border-kumo-line border-t pt-4 text-kumo-subtle text-sm leading-5">
+        <div className="space-y-2 border-t border-kumo-line pt-4 text-sm leading-5 text-kumo-subtle">
             <p>
                 {flow.count.toLocaleString()} included transactions ·{" "}
-                {dateLabel(flow.from)}–{dateLabel(flow.to)} · AUD · Perth dates.{" "}
+                {dateLabel(flow.from)}–{dateLabel(flow.to)} · {flow.currency} ·
+                Perth dates.{" "}
                 {coverage.latestObservation
                     ? `Latest included-period bank observation ${dateLabel(coverage.latestObservation)}.`
                     : "No bank observations in this period."}{" "}
@@ -45,8 +49,9 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
             )}
             {other && (
                 <p>
-                    {other.count} other credits ({money(other.amount)}) are not
-                    attributed to employment or rent.{" "}
+                    {other.count} other credits (
+                    {money(other.amount, flow.currency)}) are not attributed to
+                    employment or rent.{" "}
                     <TextLink href="/income">Review income matching</TextLink>
                 </p>
             )}

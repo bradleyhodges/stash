@@ -225,6 +225,7 @@ export function annualiseIncome(
     };
     if (!Object.hasOwn(factors, period))
         throw new RangeError("Choose a supported pay period.");
+
     return amount * factors[period];
 }
 
@@ -241,6 +242,7 @@ export function categoryIncomeTax(
     if (category !== "foreign-resident" && category !== "working-holiday")
         throw new RangeError("Choose a supported tax category.");
     const taxable = Math.floor(income);
+
     return (
         Math.min(taxable, 45_000) *
             (category === "working-holiday" ? 0.15 : 0.3) +
@@ -279,6 +281,7 @@ export function seniorTaxOffset(
     if (status !== "single" && income + spouseIncome >= cutoff * 2) return 0;
     const adjustedMaximum = maximum + transferredBase;
     const adjustedThreshold = seniorRebateThreshold(adjustedMaximum, year);
+
     return Math.ceil(
         Math.max(
             0,
@@ -290,6 +293,7 @@ export function seniorTaxOffset(
 function seniorRebateThreshold(maximum: number, year: TaxYear): number {
     const rate = TAX_PLANNING_RULES[year].firstRate;
     const first = 18_200 + (445 + maximum) / rate;
+
     return Math.ceil(
         first <= 37_000
             ? first
@@ -334,6 +338,7 @@ export function seniorTransferBase(
     if (own >= maximum || spouse === 0) return 0;
     const donorIncome =
         input.spouseTaxableIncome + input.spouseExemptPensionIncome;
+
     return roundMoney(
         Math.max(0, maximum - Math.max(0, donorIncome - 6000) * 0.15),
     );
@@ -405,6 +410,7 @@ export function planningMedicareLevy(
             levy = Math.max(0, levy - ownReduction - transferredReduction);
         }
     }
+
     return roundMoney(
         (levy *
             (365 -
@@ -451,6 +457,7 @@ export function planningMedicareSurcharge(
         365 - input.medicareExemptionDays - input.hospitalCoverDays,
     );
     const exempt = input.hasSpouse && surchargeIncome <= 28_011;
+
     return {
         rate: exempt ? 0 : rate,
         amount: roundMoney(
@@ -796,6 +803,7 @@ export function estimateTaxPlanning(
     const applyOffset = (amount: number) => {
         const applied = Math.min(remainingTax, amount);
         remainingTax -= applied;
+
         return applied;
     };
     const seniorTransferredBase =
@@ -989,6 +997,7 @@ export function estimateTaxPlanning(
         warnings.push(
             "Lease inputs use your provider's quoted before/after-tax deductions. Include the reportable benefit from the relevant April–March FBT year, including exempt electric cars.",
         );
+
     return {
         status: "estimated",
         version: TAX_PLANNING_VERSION,

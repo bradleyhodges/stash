@@ -1,4 +1,5 @@
 import process from "node:process";
+
 import { keys as auth } from "@repo/auth/keys";
 import { keys as database } from "@repo/database/keys";
 import { keys as nextConfig } from "@repo/next-config/keys";
@@ -16,7 +17,6 @@ export const env = createEnv({
         // SECRET_CLOUDFLARE_PKI_GENERICCLIENT_CERT: z.string(),
         // SECRET_CLOUDFLARE_PKI_GENERICCLIENT_KEY: z.string(),
         // SECRET_GOOGLEAPIS_APIKEY: z.string(),
-        SECRET_HEALTHCHECK_AUTH_KEY: z.string().min(16).optional(),
         // SECRET_ABR_LOOKUP_GUID: z.string().optional(),
         // AUTH_ALLOWED_CALLBACK_HOST_PATTERNS: z.string().optional(),
         // TWILIO_ACCOUNT_SID: z
@@ -37,7 +37,6 @@ export const env = createEnv({
             .default("https://docs.usestash.net"),
     },
     runtimeEnv: {
-        SECRET_HEALTHCHECK_AUTH_KEY: process.env.SECRET_HEALTHCHECK_AUTH_KEY,
         NEXT_PUBLIC_DOCS_URL: process.env.NEXT_PUBLIC_DOCS_URL,
     },
 });

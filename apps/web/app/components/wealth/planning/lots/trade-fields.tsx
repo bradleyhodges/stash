@@ -1,5 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconTrash } from "@tabler/icons-react";
+
 import { Field } from "../../forms/field";
 import { SelectField } from "../../forms/select-field";
 import { PlanningNumber } from "../fields/number";
@@ -15,12 +16,13 @@ export function TradeFields({
     index: number;
 }) {
     const { update, setTrades } = state;
+
     return (
         <fieldset
             key={trade.id}
             className="space-y-3 border border-kumo-line p-4"
         >
-            <legend className="px-1 text-kumo-subtle text-sm">
+            <legend className="px-1 text-sm text-kumo-subtle">
                 Trade {index + 1}
             </legend>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -48,12 +50,14 @@ export function TradeFields({
                     onValueChange={(value) => update(trade.id, "units", value)}
                 />
                 <PlanningNumber
-                    label="Unit price (AUD)"
+                    label="Unit price"
+                    currency={trade.currency}
                     value={trade.price}
                     onValueChange={(value) => update(trade.id, "price", value)}
                 />
                 <PlanningNumber
-                    label="Brokerage (AUD)"
+                    label="Brokerage"
+                    currency={trade.currency}
                     value={trade.fees}
                     onValueChange={(value) => update(trade.id, "fees", value)}
                 />

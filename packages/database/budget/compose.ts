@@ -36,6 +36,7 @@ function paySchedule(
 ): PlanSchedule | null {
     if (frequency === "twice-monthly") {
         if (!job.payDayOfMonth || !job.secondPayDayOfMonth) return null;
+
         return {
             kind: "monthly",
             anchor: job.startDate,
@@ -57,16 +58,19 @@ function paySchedule(
         start.setUTCDate(
             start.getUTCDate() + ((job.payDayOfWeek - mondayZero + 7) % 7),
         );
+
         return recurringSchedule(start.toISOString().slice(0, 10), frequency);
     }
+
     return null;
 }
 
-/** One entry per source identity. Asset links and observed bank transfers never create additional commitments. */
-export function composeBudgetPlan(
+/** Retain each source once; calculate totals in one currency without converting other entries. */
+export const composeBudgetPlan = (
     inputs: PlanInputs,
     asOf: string,
-): BudgetPlan {
+    currency = "AUD",
+): BudgetPlan => {
     const entries: PlanEntry[] = [];
     const add = (entry: Omit<PlanEntry, "monthlyAmount" | "active">) =>
         entries.push({
@@ -198,7 +202,7 @@ export function composeBudgetPlan(
         ...new Map(entries.map((entry) => [entry.id, entry])).values(),
     ];
     const active = unique.filter(
-        (entry) => entry.active && entry.currency === "AUD",
+        (entry) => entry.active && entry.currency === currency,
     );
     const monthly = (direction: PlanEntry["direction"]) =>
         round(
@@ -222,9 +226,10 @@ export function composeBudgetPlan(
     const incomplete = active.some(
         (entry) => entry.amount === null || entry.issue !== null,
     );
+
     return {
         asOf,
-        currency: "AUD",
+        currency,
         entries: unique,
         monthlyIncome,
         monthlyExpenses,
@@ -237,9 +242,9 @@ export function composeBudgetPlan(
         excludedCurrencies: [
             ...new Set(
                 unique
-                    .filter((e) => e.active && e.currency !== "AUD")
+                    .filter((e) => e.active && e.currency !== currency)
                     .map((e) => e.currency),
             ),
         ].sort(),
     };
-}
+};

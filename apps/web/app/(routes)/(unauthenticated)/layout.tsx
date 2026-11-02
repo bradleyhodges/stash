@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-type UnauthenticatedSubroutesLayoutProperties = {
+interface UnauthenticatedSubroutesLayoutProperties {
     readonly children: ReactNode;
-};
+}
 
 const UnauthenticatedSubroutesLayout = async ({
     children,

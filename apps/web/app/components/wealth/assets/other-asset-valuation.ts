@@ -1,25 +1,28 @@
 import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { wealthToday } from "@repo/database/wealth/reporting-date";
+
 import { parseMoney } from "@/lib/maskito";
 import type { Asset } from "@/lib/wealth/types";
+
 import { usesMetalPrice } from "./metal-value";
 
-export function otherAssetValuation(
+/** Value only with a matching quote, preserving the asset or open form's currency. */
+export const otherAssetValuation = (
     asset: Asset | undefined,
     type: NonNullable<Asset["other"]>["type"],
     quantity: string,
     prices: MetalPrices | undefined,
-) {
+    defaultCurrency = "AUD",
+) => {
     const isMetal = type !== "other";
-    const price = isMetal
-        ? prices?.prices.find((entry) => entry.type === type)
-        : undefined;
+    const currency = asset?.currency ?? defaultCurrency;
+    const price =
+        isMetal && prices?.currency === currency
+            ? prices?.prices.find((entry) => entry.type === type)
+            : undefined;
     const priceDate = price
         ? wealthToday(new Date(price.observedAt))
         : undefined;
-    const currency = isMetal
-        ? (prices?.currency ?? asset?.currency ?? "AUD")
-        : (asset?.currency ?? "AUD");
     const grams = parseMoney(quantity);
     const estimate =
         price && quantity && Number.isFinite(grams) && grams > 0
@@ -37,18 +40,20 @@ export function otherAssetValuation(
         estimate,
         unchangedManualAsset,
     };
-}
+};
 
-export function manualAssetValueHint(
+/** Distinguish the existing dated valuation from an editable initial estimate. */
+export const manualAssetValueHint = (
     asset: Asset | undefined,
     unchanged: boolean,
     isMetal: boolean,
-) {
+) => {
     if (unchanged)
         return asset && usesMetalPrice(asset)
             ? "Latest saved value. Daily prices will be checked when you save."
             : "Use Record value to add a dated valuation.";
+
     return isMetal
         ? "Enter your estimate until a daily metal price is available."
         : "Enter a realistic estimate of what the asset is worth.";
-}
+};

@@ -2,175 +2,157 @@
 
 import { Field, FieldError } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
-import { type ErrorCode, ErrorMessages } from "@repo/shared/errors";
 import { IconCheck, IconX } from "@tabler/icons-react";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId } from "react";
 import { useController } from "react-hook-form";
-import { toast } from "sonner";
-import { validateRedbarkApiKey } from "@/app/actions/setup/validateRedbarkApiKey";
+
+import { useSetupStore } from "@/app/state/setup";
+import type { OpenSetupStatus } from "@/lib/setup/client";
+import { useRedbarkValidation } from "@/lib/setup/use-redbark-validation";
+
+import { useSetup } from "../context";
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
-export const RedbarkApiKeyField = ({
+export function RedbarkApiKeyField({
     label,
     control,
-    optional = false,
-    advanced = false,
-    help,
-    helpLabel,
-    onSuccess,
-    isValid,
-    onClear,
-    onInvalid,
     clearErrors,
-    ...props
-}: CommonFieldProps &
-    Omit<React.ComponentProps<typeof Input>, "name" | "value"> & {
-        onSuccess?: (value: string) => void;
-        isValid?: boolean;
-        onClear?: () => void;
-        onInvalid?: (error: string) => void;
-    }) => {
+}: CommonFieldProps) {
     const id = useId();
-    const [isPending, startTransition] = useTransition();
-    const [valid, setValid] = useState<true | false | null>(
-        isValid ? true : null,
-    );
+    const { status, refreshStatus } = useSetup();
     const { field, fieldState } = useController({
         name: "redbarkApiKey",
         control,
     });
-    const { errorAnimationRef, restartErrorAnimation } =
-        useFieldErrorAnimation<HTMLDivElement>(control, fieldState.invalid);
+    const value = field.value ?? "";
+    const validation = useRedbarkValidation(value, status, refreshStatus);
+    const { valid, pending, error, invalidate } = validation;
+    const invalid = fieldState.invalid || !!error;
+    const { errorAnimationRef } = useFieldErrorAnimation<HTMLDivElement>(
+        control,
+        invalid,
+    );
+    useEffect(() => {
+        useSetupStore.getState().setNextButtonDisabled(!valid || pending);
 
-    const handleAction = (value: string) => {
-        setValid(null);
-
-        // startTransition keeps the UI responsive while the server runs
-        startTransition(async () => {
-            toast.promise(
-                () =>
-                    validateRedbarkApiKey(`rbk_live_${value}`).then(
-                        (result) => {
-                            setValid(result.success);
-                            if (result.success) {
-                                onSuccess?.(value);
-                            } else {
-                                restartErrorAnimation();
-                                onInvalid?.(
-                                    ErrorMessages[result.error as ErrorCode] ??
-                                        "Unknown error",
-                                );
-                            }
-                            return result.success;
-                        },
-                    ),
-                {
-                    loading: "Validating Redbark API key...",
-                    success: "Redbark API key is valid",
-                    error: "Invalid Redbark API key",
-                },
-            );
-        });
-    };
+        return () => useSetupStore.getState().setNextButtonDisabled(false);
+    }, [valid, pending]);
 
     return (
-        <Field
-            data-invalid={fieldState.invalid}
-            className="flex w-full flex-col gap-1"
-        >
-            <FieldLabel
-                id={id}
-                label={label}
-                optional={optional}
-                advanced={advanced}
-                help={help}
-                helpLabel={helpLabel}
-            />
-
+        <Field data-invalid={invalid} className="flex w-full flex-col gap-1">
+            <FieldLabel id={id} label={label} />
             <div
                 ref={errorAnimationRef}
                 className="animate__animated relative h-9"
             >
                 <Input
-                    {...props}
                     {...field}
                     id={id}
-                    className={cn(
-                        "peer z-20 bg-white ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!",
-                        props?.className,
-                    )}
-                    onChange={(e) => {
+                    value={value}
+                    type="password"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    disabled={status.redbarkManaged}
+                    className="peer z-20 bg-white ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
+                    onChange={(event) => {
+                        invalidate();
                         clearErrors("redbarkApiKey");
-                        const value = e.target.value;
-
-                        // Drop the prefix from the value
-                        const valueWithoutPrefix = value
-                            .replace("rbk_live_", "")
-                            // Remove any non-alphanumeric or underscore characters
-                            ?.replace(/[^a-zA-Z0-9_]/g, "")
-                            // Remove any leading or trailing underscores
-                            ?.replace(/^_+|_+$/g, "");
-
-                        field.onChange(valueWithoutPrefix);
-
-                        // If the value is empty, clear the field
-                        if (valueWithoutPrefix === "") {
-                            onClear?.();
-                            setValid(null);
-                        } else {
-                            handleAction(valueWithoutPrefix);
-                        }
+                        field.onChange(
+                            event.target.value.replace(/^rbk_live_/, ""),
+                        );
                     }}
-                    aria-invalid={fieldState.invalid || valid === false}
-                    aria-describedby={`${id}-error`}
-                    onKeyDown={() => {
-                        clearErrors("redbarkApiKey");
-                    }}
+                    aria-invalid={invalid}
+                    aria-describedby={`${id}-help ${id}-error`}
                 />
                 <span
                     className={cn(
-                        "pointer-events-none absolute inset-y-0 start-0 z-30 flex items-center justify-center ps-3 text-sm peer-disabled:opacity-50",
+                        "pointer-events-none absolute inset-y-0 inset-s-0 z-30 flex items-center justify-center ps-3 text-sm peer-disabled:opacity-50",
                         font.GeistMono.className,
                     )}
                 >
                     rbk_live_
                 </span>
-
-                <span
-                    className={cn(
-                        "pointer-events-none absolute inset-y-0 end-2.5 z-30 flex items-center justify-center ps-3 text-sm peer-disabled:opacity-50",
-                        font.GeistMono.className,
-                    )}
-                >
-                    {isPending ? (
-                        <Spinner className="size-4 text-primary" />
-                    ) : valid === true ? (
-                        <IconCheck
-                            className="size-4 text-green-500"
-                            stroke={2}
-                        />
-                    ) : (
-                        <IconX className="size-4 text-red-500" stroke={2} />
-                    )}
+                <span className="pointer-events-none absolute inset-y-0 inset-e-2.5 z-30 flex items-center justify-center ps-3 text-sm">
+                    <ValidationIcon validation={validation} />
                 </span>
-
                 <div
                     className={cn(
-                        "pointer-events-none absolute -inset-px z-10 select-none rounded-[12px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-[aria-invalid=true]:opacity-100",
-                        fieldState.invalid && "opacity-100",
+                        "pointer-events-none absolute -inset-px z-10 rounded-xl bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-[aria-invalid=true]:opacity-100",
+                        invalid && "opacity-100",
                     )}
                     aria-hidden={true}
                     data-slot="input-border"
                 />
             </div>
-
-            {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} id={`${id}-error`} />
-            )}
+            <ValidationFeedback
+                id={id}
+                status={status}
+                value={value}
+                validation={validation}
+                fieldError={fieldState.error?.message}
+            />
         </Field>
     );
-};
+}
+
+type Validation = ReturnType<typeof useRedbarkValidation>;
+function ValidationIcon({
+    validation: { pending, valid, error },
+}: {
+    validation: Validation;
+}) {
+    if (pending) return <Spinner className="size-4 text-primary" />;
+    if (valid)
+        return <IconCheck className="size-4 text-green-500" stroke={2} />;
+
+    return error ? <IconX className="size-4 text-red-500" stroke={2} /> : null;
+}
+function ValidationFeedback({
+    id,
+    status,
+    value,
+    validation: { pending, valid, error, validate },
+    fieldError,
+}: {
+    id: string;
+    status: OpenSetupStatus;
+    value: string;
+    validation: Validation;
+    fieldError?: string;
+}) {
+    const message = error || fieldError;
+
+    return (
+        <>
+            <p id={`${id}-help`} className="mt-2 text-sm text-gray-500">
+                {status.redbarkManaged
+                    ? "This key is managed by the server environment. Validate the configured key to continue."
+                    : status.redbarkConfigured
+                      ? "Leave blank to validate the saved key, or enter a replacement."
+                      : "Enter your key, then validate it to continue."}
+            </p>
+            <Button
+                variant="secondary"
+                type="button"
+                disabled={pending || (!value && !status.redbarkConfigured)}
+                onClick={validate}
+            >
+                {pending ? "Validating API key…" : "Validate API key"}
+            </Button>
+            {valid && (
+                <p role="status" className="text-sm text-green-700">
+                    API key verified.
+                </p>
+            )}
+            {message && (
+                <FieldError id={`${id}-error`} errors={[{ message }]} />
+            )}
+        </>
+    );
+}

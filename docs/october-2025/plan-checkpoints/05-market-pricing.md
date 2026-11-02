@@ -1,0 +1,21 @@
+# Pro market pricing
+
+The instance market adapter, typed Pro client, migration 0012, cache readers, holding source commands and existing investment editor are connected. Production composition is owned by the parent runtime slice. The market adapter factory remains `createMarketRunners(pro, options?)`, returning `{ market, metals }` for `createDomainJobs(createMarketRunners(pro))`. Construct it once so scheduled and manual executions share provider backoff. The client requires `getStatus()`, `fx(from, to, signal?)`, `crypto("BTC" | "ETH", signal?)`, and `metal("XAU" | "XAG" | "XPT" | "XPD", signal?)` using the validated Pro DTOs.
+
+The market job defaults to `7 * * * *` UTC with a two-minute deadline. Each execution makes at most seven sequential calls: one bounded 31-date inclusive USD FX range, BTC/ETH and four precious metals. Confirmed `market_data` features remain usable during license/connectivity issues. Explicit GoldAPI/CoinMarketCap environment flags or keys, including false/empty values, retain provider precedence. A Pro outage or unreadable Pro status never invokes a paid provider fallback. Retryable Pro errors defer the remaining calls and administrator retries until Retry-After expires; this adapter cooldown is process-local, while the scheduler persists normal schedules and outcomes. Failed, partial and deferred counts use the existing safe job-result normalizer.
+
+Provider decimals remain strings into PostgreSQL numeric arithmetic. FX selects the latest available rate on or before each quote's UTC date, bounded to seven days; null/missing rates do not erase previous values or invent conversions. USD requires no FX conversion. Metal ounces convert using 31.1034768 grams. Pro daily records use the actual observation's Perth reporting date, not the fetch date. Shared metal valuation guards preserve later recorded values and quantity history. GoldAPI retains its existing requested-day snapshots and separate daily/monthly quota.
+
+Holdings default to manual prices. Owners can opt supported BTC/ETH holdings into Pro, and entering a price switches them back to manual. Missing or unsuitable quotes preserve the recorded price. The editor resets discarded source choices on reopening. Authenticated cache reads expose only bounded decimal/timestamp DTOs with private no-store headers; they do not call providers.
+
+Validation completed during this slice:
+
+- Server market/registry tests: 16 passed. New regressions first failed for ignored provider backoff and status-lookup cancellation.
+- Disposable PostgreSQL integration: passed migration bootstrap, exact decimal/cache conversion, manual defaults and overrides, ownership, missing FX, stale/concurrent quotes, abort/invalid observation handling, and GoldAPI quota separation. The full legacy precious-metals persistence suite also ran against that disposable database and passed. The stale-metal regression first demonstrated a later 5000.00 valuation being overwritten by an older 300.00 quote.
+- Investment/super component tests: 10 passed; discarded Pro choice regression first failed before repair. Market/metal route tests: 8 passed.
+- Server typecheck passed. Database typecheck reports only the two existing missing requestId fixtures in budget-recurrence.integration.ts. Web typecheck remains blocked by existing transaction FeedRow, budget JSON and shared design-system type errors; no market files were reported.
+- Server build passed. Exact-file Biome check is clean. The new repository formatter does not accept individual file targets, so no broader formatter scope was run. React Doctor changed scan scored 71 and reported five findings outside this slice; none referenced market pricing files.
+
+Independent review approved the scoped implementation with no actionable findings. The reviewer independently reran market adapter 8/8, native market integration including the legacy GoldAPI suite 1/1, investment components 10/10 and market routes 4/4. Parent runtime composition also verified the compiled nine-job registry (eight domain jobs including market), with non-Pro market runs safely skipped.
+
+No live Pro account or deployed browser smoke is claimed. No non-disposable database was migrated and no service was deployed.

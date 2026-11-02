@@ -25,19 +25,19 @@ export interface Schemas {
         };
         /** Whether each paid plan can hold the current usage. Evaluated on connections, accounts and brokerage connections; API activity is not considered. */
         plan_fit: {
-            plans: Array<{
+            plans: {
                 plan: "saver" | "developer" | "professional";
                 fits: boolean;
                 /** Empty when the plan fits. */
-                reasons: Array<{
+                reasons: {
                     /** What the plan cannot hold. connections and accounts exceed the plan limit; brokerage means the plan includes no brokerage connections. More codes may be added. */
                     code: "connections" | "accounts" | "brokerage";
                     /** Current usage of the resource. */
                     count: number;
                     /** What the plan allows. 0 for brokerage on a plan without it. */
                     limit: number;
-                }>;
-            }>;
+                }[];
+            }[];
             /** The cheapest paid plan the current usage fits. */
             recommended: "saver" | "developer" | "professional";
         };
@@ -64,7 +64,7 @@ export interface Schemas {
         key: {
             id: string;
             name: string;
-            scopes: Array<Schemas["Scope"]>;
+            scopes: Schemas["Scope"][];
             legacy: boolean;
         } | null;
         livemode: boolean;
@@ -104,7 +104,7 @@ export interface Schemas {
     };
     ApiKeyList: {
         object: "list";
-        data: Array<Schemas["ApiKey"]>;
+        data: Schemas["ApiKey"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -114,13 +114,13 @@ export interface Schemas {
         name: string;
         /** First 16 characters of the secret, for display */
         prefix: string;
-        scopes: Array<Schemas["Scope"]>;
+        scopes: Schemas["Scope"][];
         /** Created before scopes existed; holds every :read scope */
         legacy: boolean;
         /** Only present on create and rotate responses */
         secret: string | null;
         /** IPv4 addresses or CIDRs and exact IPv6 addresses. IPv6 CIDR is not enforced and is rejected at create time. IPv6 entries are normalized to canonical RFC 5952 form (lowercase, compressed, no leading zeros) on write. Immutable after create. */
-        allowed_ips: Array<string> | null;
+        allowed_ips: string[] | null;
         expires_at: string | null;
         /** Set after rotate: when this key stops working */
         expiring_at: string | null;
@@ -128,34 +128,28 @@ export interface Schemas {
         rotated_from: string | null;
         status: "active" | "expiring" | "revoked" | "expired";
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
     };
     CreateApiKey: {
         name: string;
-        scopes: Array<Schemas["Scope"]>;
+        scopes: Schemas["Scope"][];
         /** IPv4 addresses or CIDRs and exact IPv6 addresses (no IPv6 CIDR). IPv6 entries are normalized to canonical RFC 5952 form on write. Up to 20 entries. */
-        allowed_ips?: Array<string> | null;
+        allowed_ips?: string[] | null;
         expires_at?: string | null;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     UpdateApiKey: {
         name?: string;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     ConnectionList: {
         object: "list";
-        data: Array<Schemas["Connection"]>;
+        data: Schemas["Connection"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -182,14 +176,12 @@ export interface Schemas {
             expires_at: string | null;
         } | null;
         /** include[]=accounts */
-        accounts: Array<Schemas["AccountItem"]> | null;
+        accounts: Schemas["AccountItem"][] | null;
         account_count: number;
         last_refreshed_at: string | null;
         ready_at: string | null;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -218,7 +210,7 @@ export interface Schemas {
     };
     ConsentList: {
         object: "list";
-        data: Array<Schemas["Consent"]>;
+        data: Schemas["Consent"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -228,7 +220,7 @@ export interface Schemas {
         connection: string | null;
         status: "active" | "expiring" | "expired" | "withdrawn";
         purpose: string;
-        data_types: Array<string>;
+        data_types: string[];
         expires_at: string | null;
         withdrawn_at: string | null;
         termination_reason: string | null;
@@ -238,7 +230,7 @@ export interface Schemas {
     };
     AccountItemList: {
         object: "list";
-        data: Array<Schemas["AccountItem"]>;
+        data: Schemas["AccountItem"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -261,33 +253,23 @@ export interface Schemas {
         account: string;
         product_name: string | null;
         deposit_rate: string | null;
-        deposit_rates: Array<{
-            [key: string]: unknown;
-        }>;
+        deposit_rates: Record<string, unknown>[];
         lending_rate: string | null;
-        lending_rates: Array<{
-            [key: string]: unknown;
-        }>;
-        fees: Array<{
-            [key: string]: unknown;
-        }>;
-        features: Array<{
-            [key: string]: unknown;
-        }>;
-        loan_details: {
-            [key: string]: unknown;
-        } | null;
+        lending_rates: Record<string, unknown>[];
+        fees: Record<string, unknown>[];
+        features: Record<string, unknown>[];
+        loan_details: Record<string, unknown> | null;
         livemode: boolean;
     };
     BalanceList: {
         object: "list";
-        data: Array<Schemas["Balance"]>;
+        data: Schemas["Balance"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
     TransactionList: {
         object: "list";
-        data: Array<Schemas["Transaction"]>;
+        data: Schemas["Transaction"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -319,7 +301,7 @@ export interface Schemas {
     };
     HoldingList: {
         object: "list";
-        data: Array<Schemas["Holding"]>;
+        data: Schemas["Holding"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -339,7 +321,7 @@ export interface Schemas {
         market_value: Schemas["Money"];
         unrealized_pnl: Schemas["Money"];
         /** The individual rows the broker reported for this instrument, ordered by quantity descending. One entry when the broker reported a single row; more than one when it reported several for the same instrument (e.g. staked and unstaked balances), which the fields above aggregate. */
-        positions: Array<Schemas["HoldingPosition"]>;
+        positions: Schemas["HoldingPosition"][];
         livemode: boolean;
     };
     HoldingPosition: {
@@ -351,7 +333,7 @@ export interface Schemas {
     };
     TradeList: {
         object: "list";
-        data: Array<Schemas["Trade"]>;
+        data: Schemas["Trade"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -374,7 +356,7 @@ export interface Schemas {
     };
     ProviderCategoryList: {
         object: "list";
-        data: Array<Schemas["ProviderCategory"]>;
+        data: Schemas["ProviderCategory"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -387,7 +369,7 @@ export interface Schemas {
     };
     SyncList: {
         object: "list";
-        data: Array<Schemas["Sync"]>;
+        data: Schemas["Sync"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -408,13 +390,13 @@ export interface Schemas {
             name: string;
             mapping_mode: "bulk" | "per_account";
         } | null;
-        accounts: Array<string>;
-        account_mappings: Array<{
+        accounts: string[];
+        account_mappings: {
             account: string;
             /** Destination resource id (sheet tab id, YNAB account id, ...) */
             resource: string;
             resource_name: string | null;
-        }>;
+        }[];
         options: {
             data_from: string | null;
             include_pending: boolean;
@@ -422,13 +404,11 @@ export interface Schemas {
             custom_categories: boolean;
             include_balances_tab: boolean;
         };
-        rulesets: Array<string>;
+        rulesets: string[];
         latest_run: Schemas["SyncRun"];
         last_synced_at: string | null;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -464,21 +444,21 @@ export interface Schemas {
         type?: "transactions" | "accounts" | "holdings" | "trades";
         name?: string | null;
         destination: string;
-        accounts: Array<string>;
+        accounts: string[];
         /** Sheets only: per_account writes each account to its own tab (created for you when account_mappings is omitted) */
         mapping_mode?: "bulk" | "per_account";
         /** Required for YNAB (budget account per bank account); optional for Sheets per_account */
-        account_mappings?: Array<{
+        account_mappings?: {
             account: string;
             resource: string;
             resource_name?: string | null;
-        }>;
-        category_mappings?: Array<{
+        }[];
+        category_mappings?: {
             source: string;
             destination_category: string;
             destination_category_name?: string | null;
-        }>;
-        rulesets?: Array<string>;
+        }[];
+        rulesets?: string[];
         options?: {
             /** YYYY-MM-DD; default 6 months (3 on trial), floor 84 months */
             data_from?: string;
@@ -490,19 +470,17 @@ export interface Schemas {
         /** Queue the first run immediately (default true) */
         run_now?: boolean;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     UpdateSync: {
         name?: string | null;
         enabled?: boolean;
-        accounts?: Array<string>;
-        account_mappings?: Array<{
+        accounts?: string[];
+        account_mappings?: {
             account: string;
             resource: string;
             resource_name?: string | null;
-        }>;
+        }[];
         options?: {
             data_from?: string;
             include_pending?: boolean;
@@ -511,40 +489,38 @@ export interface Schemas {
             include_balances_tab?: boolean;
         };
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     Confirm: {
         confirm: true;
     };
     SyncRunList: {
         object: "list";
-        data: Array<Schemas["SyncRun"]>;
+        data: Schemas["SyncRun"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
     CategoryMappingList: {
         object: "list";
-        data: Array<{
+        data: {
             /** Provider category code */
             source: string;
             destination_category: string;
             destination_category_name: string | null;
-        }>;
+        }[];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
     SetCategoryMappings: {
-        mappings: Array<{
+        mappings: {
             source: string;
             destination_category: string;
             destination_category_name?: string | null;
-        }>;
+        }[];
     };
     CategoryList: {
         object: "list";
-        data: Array<Schemas["Category"]>;
+        data: Schemas["Category"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -559,13 +535,11 @@ export interface Schemas {
         position: number;
         archived: boolean;
         /** Provider category codes this category claims */
-        sources: Array<string>;
+        sources: string[];
         /** Children, for a group */
         category_count: number;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -577,9 +551,7 @@ export interface Schemas {
         icon?: string | null;
         color?: string | null;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     UpdateCategory: {
         name?: string;
@@ -589,23 +561,21 @@ export interface Schemas {
         position?: number;
         archived?: boolean;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     ClaimResult: {
         category: Schemas["Category"];
-        released_from: Array<{
+        released_from: {
             category: string;
-            sources: Array<string>;
-        }>;
+            sources: string[];
+        }[];
     };
     SetCategorySources: {
-        sources: Array<string>;
+        sources: string[];
     };
     EventDestinationList: {
         object: "list";
-        data: Array<Schemas["EventDestination"]>;
+        data: Schemas["EventDestination"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -619,16 +589,12 @@ export interface Schemas {
             /** Set on create and rotate responses, null elsewhere */
             signing_secret: string | null;
         };
-        enabled_events: Array<string>;
+        enabled_events: string[];
         event_payload: "thin" | "snapshot";
         status: "enabled" | "disabled";
-        status_details: {
-            [key: string]: unknown;
-        } | null;
+        status_details: Record<string, unknown> | null;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -640,23 +606,19 @@ export interface Schemas {
             url: string;
         };
         /** Event types, families like "sync_run.*", or "*" */
-        enabled_events: Array<string>;
+        enabled_events: string[];
         event_payload?: "thin" | "snapshot";
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     UpdateEventDestination: {
         name?: string;
         webhook_endpoint?: {
             url: string;
         };
-        enabled_events?: Array<string>;
+        enabled_events?: string[];
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     Event: {
         id: string;
@@ -676,27 +638,25 @@ export interface Schemas {
             type: string;
             url: string;
         };
-        data: {
-            [key: string]: unknown;
-        } | null;
-        changes: {
-            [key: string]: unknown;
-        } | null;
+        data: Record<string, unknown> | null;
+        changes: Record<string, unknown> | null;
         /** Only on GET /v2/events/{id} */
-        deliveries: Array<{
-            id: string;
-            event_destination: string;
-            status: "pending" | "succeeded" | "failed" | "abandoned";
-            attempts: number;
-            next_attempt_at: string | null;
-            last_attempt_at: string | null;
-            last_status_code: number | null;
-            last_error: string | null;
-        }> | null;
+        deliveries:
+            | {
+                  id: string;
+                  event_destination: string;
+                  status: "pending" | "succeeded" | "failed" | "abandoned";
+                  attempts: number;
+                  next_attempt_at: string | null;
+                  last_attempt_at: string | null;
+                  last_status_code: number | null;
+                  last_error: string | null;
+              }[]
+            | null;
     };
     EventList: {
         object: "list";
-        data: Array<Schemas["Event"]>;
+        data: Schemas["Event"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -716,9 +676,7 @@ export interface Schemas {
         expires_at: string;
         completed_at: string | null;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -729,16 +687,14 @@ export interface Schemas {
         institution?: string | null;
         return_url?: string | null;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     Reauthorize: {
         return_url?: string | null;
     };
     InstitutionList: {
         object: "list";
-        data: Array<Schemas["Institution"]>;
+        data: Schemas["Institution"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -771,9 +727,7 @@ export interface Schemas {
         expires_at: string;
         completed_at: string | null;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -782,13 +736,11 @@ export interface Schemas {
         type: "sheets" | "notion" | "airtable" | "ynab";
         return_url?: string | null;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     DestinationList: {
         object: "list";
-        data: Array<Schemas["Destination"]>;
+        data: Schemas["Destination"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -799,18 +751,14 @@ export interface Schemas {
         name: string;
         status: "active" | "incomplete" | "reauth_required" | "disabled";
         /** Type-specific target: spreadsheet_id/sheet_id, database_id, base_id/table_id, budget_id, url */
-        target: {
-            [key: string]: unknown;
-        } | null;
+        target: Record<string, unknown> | null;
         /** Webhook only; signing_secret is set on create and rotate responses, null elsewhere */
         config: {
             signing_secret: string | null;
         } | null;
         sync_count: number;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -823,23 +771,17 @@ export interface Schemas {
             url: string;
         };
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     UpdateDestination: {
         name?: string;
-        target?: {
-            [key: string]: unknown;
-        };
+        target?: Record<string, unknown>;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     DestinationResourceList: {
         object: "list";
-        data: Array<Schemas["DestinationResource"]>;
+        data: Schemas["DestinationResource"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -850,13 +792,11 @@ export interface Schemas {
         id: string;
         name: string;
         parent: string | null;
-        extra: {
-            [key: string]: unknown;
-        } | null;
+        extra: Record<string, unknown> | null;
     };
     RulesetList: {
         object: "list";
-        data: Array<Schemas["Ruleset"]>;
+        data: Schemas["Ruleset"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -866,11 +806,9 @@ export interface Schemas {
         name: string;
         enabled: boolean;
         rule_count: number;
-        syncs: Array<string>;
+        syncs: string[];
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -879,21 +817,17 @@ export interface Schemas {
         name: string;
         enabled?: boolean;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     UpdateRuleset: {
         name?: string;
         enabled?: boolean;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     RuleList: {
         object: "list";
-        data: Array<Schemas["Rule"]>;
+        data: Schemas["Rule"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -905,17 +839,11 @@ export interface Schemas {
         position: number;
         enabled: boolean;
         /** Groups of conditions (OR across groups, AND within). See the rules guide. */
-        conditions: {
-            [key: string]: unknown;
-        };
+        conditions: Record<string, unknown>;
         /** { type: "skip" | "email" | "set_category" | "set_category_group" | "clear_category" | "set_merchant" | "set_description" | "set_note" | "add_tag", value? } */
-        action: {
-            [key: string]: unknown;
-        };
+        action: Record<string, unknown>;
         /** Up to 50 string pairs. Set a key to null in an update to unset it. */
-        metadata: {
-            [key: string]: string;
-        } | null;
+        metadata: Record<string, string> | null;
         livemode: boolean;
         created: string;
         updated: string;
@@ -923,8 +851,8 @@ export interface Schemas {
     CreateRule: {
         name: string;
         conditions: {
-            groups: Array<{
-                conditions: Array<{
+            groups: {
+                conditions: {
                     field:
                         | "merchantName"
                         | "description"
@@ -960,9 +888,9 @@ export interface Schemas {
                         | "is_not"
                         | "is_in"
                         | "is_not_in";
-                    value?: string | Array<string>;
-                }>;
-            }>;
+                    value?: string | string[];
+                }[];
+            }[];
         };
         action:
             | {
@@ -1000,16 +928,14 @@ export interface Schemas {
               };
         enabled?: boolean;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     ReorderRules: {
-        rules: Array<string>;
+        rules: string[];
     };
     RulePreviewList: {
         object: "list";
-        data: Array<Schemas["RulePreviewRow"]>;
+        data: Schemas["RulePreviewRow"][];
         next_page_url: string | null;
         previous_page_url: string | null;
     };
@@ -1025,13 +951,11 @@ export interface Schemas {
             merchant_name: string | null;
             provider_category: string | null;
         };
-        actions: Array<{
+        actions: {
             rule: string;
             rule_name: string;
-            action: {
-                [key: string]: unknown;
-            };
-        }>;
+            action: Record<string, unknown>;
+        }[];
         skipped: boolean;
     };
     RulePreview: {
@@ -1043,8 +967,8 @@ export interface Schemas {
     UpdateRule: {
         name?: string;
         conditions?: {
-            groups: Array<{
-                conditions: Array<{
+            groups: {
+                conditions: {
                     field:
                         | "merchantName"
                         | "description"
@@ -1080,9 +1004,9 @@ export interface Schemas {
                         | "is_not"
                         | "is_in"
                         | "is_not_in";
-                    value?: string | Array<string>;
-                }>;
-            }>;
+                    value?: string | string[];
+                }[];
+            }[];
         };
         action?:
             | {
@@ -1120,12 +1044,10 @@ export interface Schemas {
               };
         enabled?: boolean;
         /** Up to 50 string pairs. Set a key to null to unset it. */
-        metadata?: {
-            [key: string]: string | null;
-        };
+        metadata?: Record<string, string | null>;
     };
     SetSyncRulesets: {
-        rulesets: Array<string>;
+        rulesets: string[];
     };
 }
 export type Account = Schemas["Account"];
@@ -1271,9 +1193,9 @@ export interface Operations {
                 /** Opaque token from next_page_url / previous_page_url. Filters are locked to the first call of a walk; changing them while paging is rejected. */
                 page?: string;
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
                 /** Filter by computed status; repeat with status[]= for several */
-                status?: string | Array<string>;
+                status?: string | string[];
                 /** Filter by provider: fiskil, akahu, plaid, snaptrade or documents */
                 provider?: string;
             };
@@ -1288,7 +1210,7 @@ export interface Operations {
             };
             query?: {
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
             };
         };
         output: Schemas["Connection"];
@@ -1377,7 +1299,7 @@ export interface Operations {
         input: {
             query?: {
                 /** Required. A banking acct_ id returned by list_accounts. Repeat the parameter for up to 100 accounts in one call; duplicates are collapsed. */
-                account?: string | Array<string>;
+                account?: string | string[];
             };
         };
         output: Schemas["BalanceList"];
@@ -1469,9 +1391,9 @@ export interface Operations {
                 /** Opaque token from next_page_url / previous_page_url. Filters are locked to the first call of a walk; changing them while paging is rejected. */
                 page?: string;
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
                 /** Filter by computed status; repeat with status[]= for several */
-                status?: string | Array<string>;
+                status?: string | string[];
                 /** Filter to enabled or disabled syncs */
                 enabled?: "true" | "false";
                 /** Filter to syncs writing to this destination */
@@ -1493,7 +1415,7 @@ export interface Operations {
             };
             query?: {
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
             };
         };
         output: Schemas["Sync"];
@@ -1562,7 +1484,7 @@ export interface Operations {
                 /** Opaque token from next_page_url / previous_page_url. Filters are locked to the first call of a walk; changing them while paging is rejected. */
                 page?: string;
                 /** Filter by run status; repeat with status[]= for several */
-                status?: string | Array<string>;
+                status?: string | string[];
             };
         };
         output: Schemas["SyncRunList"];
@@ -1705,7 +1627,7 @@ export interface Operations {
         input: {
             query?: {
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
             };
             body: Schemas["CreateEventDestination"];
         };
@@ -1788,7 +1710,7 @@ export interface Operations {
             };
             query?: {
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
             };
         };
         output: Schemas["EventDestination"];
@@ -1802,7 +1724,7 @@ export interface Operations {
                 /** Opaque token from next_page_url / previous_page_url. Filters are locked to the first call of a walk; changing them while paging is rejected. */
                 page?: string;
                 /** Filter by event type, a family like sync_run.*, or * for all readable types; repeat with type[]= for several */
-                type?: string | Array<string>;
+                type?: string | string[];
                 /** Filter to events about this object id (connection, sync, sync_run, destination, category, event_destination or account_item) */
                 related_object?: string;
             };
@@ -1915,7 +1837,7 @@ export interface Operations {
         input: {
             query?: {
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
             };
             body: Schemas["CreateDestination"];
         };
@@ -1971,7 +1893,7 @@ export interface Operations {
             };
             query?: {
                 /** Related objects to expand inline. Repeat the parameter for more than one; see each resource for its includes. */
-                "include[]"?: string | Array<string>;
+                "include[]"?: string | string[];
             };
         };
         output: Schemas["Destination"];

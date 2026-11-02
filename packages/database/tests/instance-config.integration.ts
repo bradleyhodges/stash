@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+
 import pg from "pg";
+
 import {
     configEnvironmentName,
     instanceConfigKeys,
@@ -98,13 +100,27 @@ test("instance configuration protects credentials and serializes administrator c
                     values: {
                         instance_name: "Saved instance",
                         redbark_api_key: secret,
+                        stash_pro_product_key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
                     },
                 });
                 const stored = await getStoredInstanceConfig();
                 assert.equal(stored.version, 1);
                 assert.equal(stored.values.redbark_api_key, secret);
+                assert.equal(
+                    stored.values.stash_pro_product_key,
+                    "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+                );
                 const [raw] =
-                    await sql`select redbark_api_key from stash.instance_config`;
+                    await sql`select redbark_api_key,stash_pro_product_key from stash.instance_config`;
+                assert.match(raw.stash_pro_product_key, /^v1\./);
+                const { decrypt } = await import("@repo/crypto");
+                assert.deepEqual(
+                    JSON.parse(decrypt(raw.stash_pro_product_key)),
+                    {
+                        purpose: "instance-config:stash_pro_product_key",
+                        value: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+                    },
+                );
                 assert.match(raw.redbark_api_key, /^v1\./);
                 assert.notEqual(raw.redbark_api_key, secret);
                 const publicState = await readInstanceConfig("config-admin");
@@ -113,6 +129,16 @@ test("instance configuration protects credentials and serializes administrator c
                 assert.equal(
                     JSON.stringify(publicState).includes(secret),
                     false,
+                );
+                assert.ok(
+                    !JSON.stringify(publicState).includes(
+                        raw.stash_pro_product_key,
+                    ),
+                );
+                assert.ok(
+                    !JSON.stringify(publicState).includes(
+                        "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+                    ),
                 );
                 assert.deepEqual(publicState.secrets.redbark_api_key, {
                     configured: true,
@@ -189,6 +215,7 @@ test("instance configuration protects credentials and serializes administrator c
                 const overrides = {
                     STASH_INSTANCE_NAME: "Deployment instance",
                     STASH_REDBARK_API_KEY: "deployment-fixture-secret",
+                    STASH_STASH_PRO_PRODUCT_KEY: "",
                     STASH_IS_VERSION_CHECK_ENABLED: "false",
                     STASH_DIGEST_HOUR: "0",
                 };
@@ -201,6 +228,12 @@ test("instance configuration protects credentials and serializes administrator c
                         overrides.STASH_REDBARK_API_KEY,
                     );
                     assert.equal(config.is_version_check_enabled, false);
+                    assert.equal(config.stash_pro_product_key, "");
+                    assert.equal(
+                        (await getStoredInstanceConfig()).values
+                            .stash_pro_product_key,
+                        "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+                    );
                     assert.equal(config.digest_hour, 0);
                     assert.equal(
                         (await getStoredInstanceConfig()).values
@@ -211,6 +244,17 @@ test("instance configuration protects credentials and serializes administrator c
                         await readInstanceConfig("config-admin");
                     assert.equal(publicState.overrides.instance_name, true);
                     assert.equal(publicState.overrides.redbark_api_key, true);
+                    assert.deepEqual(
+                        publicState.secrets.stash_pro_product_key,
+                        { configured: false, saved: true },
+                    );
+                    await assert.rejects(
+                        saveInstanceConfig("config-admin", {
+                            version: 2,
+                            values: { stash_pro_product_key: "replacement" },
+                        }),
+                        hasStatus(409),
+                    );
                     assert.equal(
                         JSON.stringify(publicState).includes(
                             overrides.STASH_REDBARK_API_KEY,
@@ -239,6 +283,8 @@ test("instance configuration protects credentials and serializes administrator c
         await context.test(
             "moving encrypted secrets to another field or storing plaintext is rejected",
             async () => {
+                const [{ stash_pro_product_key: productKey }] =
+                    await sql`select stash_pro_product_key from stash.instance_config`;
                 try {
                     await sql`update stash.instance_config set openai_api_key=redbark_api_key`;
                     invalidateInstanceConfig();
@@ -252,8 +298,29 @@ test("instance configuration protects credentials and serializes administrator c
                         getStoredInstanceConfig(),
                         hasStatus(503),
                     );
+                    await sql`update stash.instance_config set openai_api_key=null,stash_pro_product_key=redbark_api_key`;
+                    await assert.rejects(
+                        getStoredInstanceConfig(),
+                        hasStatus(503),
+                    );
+                    await sql`update stash.instance_config set stash_pro_product_key='unmigrated-private-key'`;
+                    process.env.STASH_STASH_PRO_PRODUCT_KEY = "";
+                    await assert.rejects(
+                        readInstanceConfig("config-admin"),
+                        (error: unknown) => {
+                            assert.ok(error instanceof InstanceConfigError);
+                            assert.equal(error.status, 503);
+                            assert.equal(
+                                error.message,
+                                "Saved stash_pro_product_key could not be decrypted. Check STASH_ENCRYPTION_KEY",
+                            );
+
+                            return true;
+                        },
+                    );
                 } finally {
-                    await sql`update stash.instance_config set openai_api_key=null`;
+                    delete process.env.STASH_STASH_PRO_PRODUCT_KEY;
+                    await sql`update stash.instance_config set openai_api_key=null,stash_pro_product_key=${productKey}`;
                     invalidateInstanceConfig();
                 }
             },
@@ -264,7 +331,7 @@ test("instance configuration protects credentials and serializes administrator c
             async () => {
                 await saveInstanceConfig("config-admin", {
                     version: 2,
-                    values: { redbark_api_key: "" },
+                    values: { redbark_api_key: "", stash_pro_product_key: "" },
                 });
                 assert.equal(
                     (
@@ -278,6 +345,16 @@ test("instance configuration protects credentials and serializes administrator c
                     saved: false,
                 });
                 assert.equal(publicState.version, 3);
+                assert.deepEqual(publicState.secrets.stash_pro_product_key, {
+                    configured: false,
+                    saved: false,
+                });
+                assert.equal(
+                    (
+                        await sql`select stash_pro_product_key from stash.instance_config`
+                    )[0].stash_pro_product_key,
+                    null,
+                );
                 const audits =
                     await sql`select actor,action,target from stash.application_audit`;
                 assert.equal(audits.length, 3);

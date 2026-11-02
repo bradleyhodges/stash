@@ -1,4 +1,5 @@
 import type { SeniorStatus } from "@/lib/finance/tax-planning";
+
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { TaxCheck, TaxDetails, TaxNumber } from "./fields";
@@ -6,6 +7,7 @@ import type { TaxScenarioState } from "./use-scenario";
 
 export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
     const { input, update } = state;
+
     return (
         <TaxDetails title="Medicare, household & senior offset">
             <TaxCheck

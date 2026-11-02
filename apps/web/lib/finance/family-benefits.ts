@@ -204,6 +204,7 @@ export function familyBenefitShare(carePercent: number): number {
     if (carePercent <= 47) return 25 + (carePercent - 35) * 2;
     if (carePercent <= 52) return 50;
     if (carePercent <= 65) return 51 + (carePercent - 53) * 2;
+
     return 100;
 }
 
@@ -294,6 +295,7 @@ function validateInput(input: FamilyBenefitsInput): FamilyBenefitRates {
         )
     )
         throw new RangeError("A child's child-support case is missing.");
+
     return RATES[input.year];
 }
 
@@ -336,6 +338,7 @@ function childEstimate(
             "Maintenance action requirements are not met; Part A is limited to the base rate.",
         );
     const share = eligibleA ? sharePercent / 100 : 0;
+
     return {
         id: child.id,
         sharePercent,
@@ -381,8 +384,10 @@ function maintenanceTest(
                 const amount =
                     item.childAmounts?.[child.id] ??
                     item.annualAmount / linked.length;
+
                 return amount > 0 ? [{ estimate, amount }] : [];
             });
+
             return { ...item, assessed };
         })
         .filter((item) => item.assessed.length > 0);
@@ -411,6 +416,7 @@ function maintenanceTest(
             0,
         );
         const ceiling = maximumReduction * 2 + caseFreeArea;
+
         return (
             sum +
             Math.min(
@@ -419,6 +425,7 @@ function maintenanceTest(
             )
         );
     }, 0);
+
     return {
         freeArea,
         reduction: Math.max(0, assessedIncome - freeArea) * 0.5,
@@ -459,6 +466,7 @@ function partA(
         maximum - lowerReduction - higherReduction,
         method2,
     );
+
     return {
         annual,
         maintenance: {
@@ -519,6 +527,7 @@ function partB(
     const annual = Math.max(0, maximum - reduction) * payableFraction;
     const reconciled =
         Math.max(0, maximum + supplement - reduction) * payableFraction;
+
     return { annual, supplement: reconciled - annual };
 }
 
@@ -545,6 +554,7 @@ export function estimateFamilyBenefits(
     );
     const supplementB = roundMoney(b.supplement);
     const supplements = roundMoney(supplementA + supplementB);
+
     return {
         annualA,
         annualB,

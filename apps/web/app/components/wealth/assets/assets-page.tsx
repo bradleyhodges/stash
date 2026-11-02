@@ -1,4 +1,5 @@
 import type { AssetKind } from "@/lib/wealth/types";
+
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -18,13 +19,14 @@ import { ASSET_LABELS } from "./labels";
 /** Render static page and section headings on the server around the shared query owner. */
 export function AssetsPage({ kind }: { kind: AssetKind }) {
     const label = ASSET_LABELS[kind];
+
     return (
         <AssetsProvider kind={kind}>
             <Workspace refined title={label.title} actions={<AddAsset />}>
                 <AssetsContent
                     sectionHeader={
                         ["property", "vehicle"].includes(kind) ? (
-                            <h2 className="flex items-center gap-2.5 font-bold text-[18px]! leading-tight tracking-tight">
+                            <h2 className="flex items-center gap-2.5 text-[18px]! leading-tight font-bold tracking-tight">
                                 <span>{label.collection}</span>
                             </h2>
                         ) : (

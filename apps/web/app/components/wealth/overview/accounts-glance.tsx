@@ -7,9 +7,11 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import type { ReactNode } from "react";
+
 import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { BankLogo } from "../shared/bank-logo";
 import { EmptyState } from "../shared/empty-state";
 import {
@@ -49,8 +51,12 @@ export function AccountsGlance({
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Account</TableHead>
-                                <TableHead>Balance status</TableHead>
-                                <TableHead>Last observed</TableHead>
+                                <TableHead className="hidden md:table-cell">
+                                    Balance status
+                                </TableHead>
+                                <TableHead className="hidden md:table-cell">
+                                    Last observed
+                                </TableHead>
                                 <TableHead className="text-right">
                                     Balance
                                 </TableHead>
@@ -59,6 +65,7 @@ export function AccountsGlance({
                         <TableBody>
                             {accounts.slice(0, 6).map((account) => {
                                 const health = accountHealth(account);
+
                                 return (
                                     <TableRow key={account.id}>
                                         <TableCell>
@@ -72,7 +79,7 @@ export function AccountsGlance({
                                                     <p className="font-medium">
                                                         {account.name}
                                                     </p>
-                                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                                    <p className="mt-1 text-sm text-kumo-subtle">
                                                         {account.institution ??
                                                             "Institution not supplied"}{" "}
                                                         ·{" "}
@@ -83,7 +90,7 @@ export function AccountsGlance({
                                                 </div>
                                             </div>
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="hidden md:table-cell">
                                             <ToneBadge
                                                 tone={
                                                     health === "recent"
@@ -98,7 +105,7 @@ export function AccountsGlance({
                                                       : "Unavailable"}
                                             </ToneBadge>
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="hidden md:table-cell">
                                             {dateLabel(account.observedAt)}
                                         </TableCell>
                                         <TableCell className="text-right font-medium tabular-nums">

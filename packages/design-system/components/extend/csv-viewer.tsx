@@ -1,10 +1,11 @@
 "use client";
 
+import "@glideapps/glide-data-grid/dist/index.css";
+
 import type * as GlideDataGrid from "@glideapps/glide-data-grid";
 import type {
     DataEditorRef,
     GridCell,
-    GridCellKind,
     GridColumn,
     GridSelection,
     Item,
@@ -42,8 +43,6 @@ import {
     TooltipTrigger,
 } from "@repo/design-system/components/ui/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
-import "@glideapps/glide-data-grid/dist/index.css";
-
 import {
     IconArrowRight,
     IconChevronLeft,
@@ -62,22 +61,23 @@ const ZOOM_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const;
 const CSV_SEARCH_BATCH_ROW_COUNT = 500;
 const CSV_SEARCH_DEBOUNCE_MS = 300;
 type GlideDataGridModule = typeof GlideDataGrid;
-type CsvViewerProps = {
+interface CsvViewerProps {
     className?: string;
     data?: string;
     search?: boolean;
-};
-type CsvSearchResult = {
+}
+interface CsvSearchResult {
     col: number;
     row: number;
     displayValue: string;
     columnTitle: string;
-};
+}
 function toDisplayString(value: unknown): string {
     return value === null || value === undefined ? "" : String(value);
 }
 function normalizeHeaderTitle(header: string, index: number): string {
     const trimmed = header.trim();
+
     return trimmed.length > 0 ? trimmed : `Column ${index + 1}`;
 }
 function columnIndexToA1(col: number) {
@@ -88,6 +88,7 @@ function columnIndexToA1(col: number) {
         columnName = String.fromCharCode(65 + remainder) + columnName;
         columnNumber = Math.floor((columnNumber - 1) / 26);
     }
+
     return columnName;
 }
 function cellAddressToA1(col: number, row: number) {
@@ -98,6 +99,7 @@ function cellMatchesQuery(displayValue: string, query: string) {
 }
 function createSingleCellSelection(cell: Item): GridSelection {
     const [col, row] = cell;
+
     return {
         columns: CompactSelection.empty(),
         rows: CompactSelection.empty(),
@@ -148,6 +150,7 @@ async function findCsvSearchResults(
             });
         }
     }
+
     return results;
 }
 function parseDelimitedText(text: string): {
@@ -176,6 +179,7 @@ function parseDelimitedText(text: string): {
               );
     const extraColumnCount = objectRows.reduce((maxCount, row) => {
         const extras = row.__parsed_extra;
+
         return Array.isArray(extras)
             ? Math.max(maxCount, extras.length)
             : maxCount;
@@ -204,12 +208,14 @@ function parseDelimitedText(text: string): {
                           () => "",
                       ),
                   ];
+
         return [...baseValues, ...paddedExtras];
     });
     const firstError =
         Array.isArray(results.errors) && results.errors.length > 0
             ? results.errors[0]
             : null;
+
     return {
         headers,
         rows,
@@ -221,6 +227,7 @@ function parseDelimitedText(text: string): {
 }
 function ensureCsvExtension(fileName: string) {
     const lowerFileName = fileName.toLowerCase();
+
     return lowerFileName.endsWith(".csv") || lowerFileName.endsWith(".tsv")
         ? fileName
         : `${fileName}.csv`;
@@ -343,6 +350,7 @@ function CsvSearchPopover({
             if (!nextQuery) {
                 setSearchResults([]);
                 setIsSearching(false);
+
                 return;
             }
             setIsSearching(true);
@@ -367,6 +375,7 @@ function CsvSearchPopover({
         const timeoutId = window.setTimeout(() => {
             runSearch(searchDraft);
         }, CSV_SEARCH_DEBOUNCE_MS);
+
         return () => window.clearTimeout(timeoutId);
     }, [runSearch, searchDraft]);
     const handleSearchDraftChange = (nextDraft: string) => {
@@ -374,6 +383,7 @@ function CsvSearchPopover({
         setSearchDraft(nextDraft);
         if (!nextDraft.trim()) {
             runSearch("");
+
             return;
         }
         setIsSearching(true);
@@ -424,8 +434,10 @@ function CsvSearchPopover({
                 },
             );
         });
+
         return () => window.cancelAnimationFrame(frame);
     }, [activeResult, activeResultKey, gridRef, onGridSelectionChange]);
+
     return (
         <Popover>
             <ToolbarTooltip label="Search CSV">
@@ -464,7 +476,7 @@ function CsvSearchPopover({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 text-muted-foreground text-xs">
+                        <div className="min-w-0 text-xs text-muted-foreground">
                             <div className="truncate">
                                 {searchResults.length ? (
                                     <>
@@ -541,6 +553,7 @@ function subscribeToDarkTheme(listener: () => void) {
         attributes: true,
         attributeFilter: ["class"],
     });
+
     return () => observer.disconnect();
 }
 function useIsDarkTheme() {
@@ -616,6 +629,7 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
                         "The CSV preview could not be loaded. Reload to try again.",
                     );
             });
+
         return () => {
             mounted = false;
         };
@@ -669,7 +683,8 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
     const getCellContent = React.useCallback(
         ([col, row]: Item): GridCell => {
             const value = parsed.rows[row]?.[col] ?? "";
-            const textKind = glide?.GridCellKind.Text as GridCellKind.Text;
+            const textKind = glide?.GridCellKind.Text!;
+
             return {
                 kind: textKind,
                 data: value,
@@ -723,6 +738,7 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
             "text/csv;charset=utf-8",
         );
     }
+
     return (
         <div
             className={cn(
@@ -968,7 +984,7 @@ function CsvPreviewGrid({
 }) {
     if (parsed.error)
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-destructive text-sm">
+            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-destructive">
                 {parsed.error}
             </div>
         );
@@ -999,7 +1015,7 @@ function CsvPreviewGrid({
         return (
             <div
                 role="alert"
-                className="grid h-full place-items-center bg-background p-4 text-destructive text-sm"
+                className="grid h-full place-items-center bg-background p-4 text-sm text-destructive"
             >
                 {gridLoadError}
             </div>
@@ -1010,6 +1026,7 @@ function CsvPreviewGrid({
                 <InlineSpinner className="size-4" />
             </div>
         );
+
     return (
         <glide.DataEditor
             ref={search ? gridRef : undefined}

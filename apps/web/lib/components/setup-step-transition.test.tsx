@@ -1,15 +1,16 @@
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { StepTransition } from "../../app/components/setup/step-transition";
 
 const { animate, pending } = vi.hoisted(() => {
-    const pending: Array<{
+    const pending: {
         target: HTMLElement;
         values: Record<string, number | string>;
         finish: () => void;
         stop: ReturnType<typeof vi.fn>;
-    }> = [];
+    }[] = [];
     const animate = vi.fn(
         (target: HTMLElement, values: Record<string, number | string>) => {
             let finish = () => {};
@@ -18,15 +19,18 @@ const { animate, pending } = vi.hoisted(() => {
             });
             const stop = vi.fn();
             pending.push({ target, values, finish, stop });
+
             return Object.assign(promise, { stop });
         },
     );
+
     return { animate, pending };
 });
 
 vi.mock("framer-motion", async (importOriginal) => {
     const motion = await importOriginal<typeof import("framer-motion")>();
     const { useRef } = await import("react");
+
     return {
         ...motion,
         useReducedMotion: () => false,
@@ -48,6 +52,7 @@ it("holds the old height through exit and completes resizing before entering in 
                     "data-height",
                 ),
             );
+
             return new DOMRect(0, 0, 400, height);
         },
     );
@@ -73,6 +78,7 @@ it("holds the old height through exit and completes resizing before entering in 
         const animation = pending.shift();
         expect(animation).toBeDefined();
         await act(async () => animation?.finish());
+
         return animation;
     };
 

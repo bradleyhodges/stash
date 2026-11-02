@@ -10,21 +10,21 @@ import {
     useState,
 } from "react";
 
-export type FileMetadata = {
+export interface FileMetadata {
     name: string;
     size: number;
     type: string;
     url: string;
     id: string;
-};
+}
 
-export type FileWithPreview = {
+export interface FileWithPreview {
     file: File | FileMetadata;
     id: string;
     preview?: string;
-};
+}
 
-export type FileUploadOptions = {
+export interface FileUploadOptions {
     maxFiles?: number; // Only used when multiple is true, defaults to Infinity
     maxSize?: number; // in bytes
     accept?: string;
@@ -32,15 +32,15 @@ export type FileUploadOptions = {
     initialFiles?: FileMetadata[];
     onFilesChange?: (files: FileWithPreview[]) => void; // Callback when files change
     onFilesAdded?: (addedFiles: FileWithPreview[]) => void; // Callback when new files are added
-};
+}
 
-export type FileUploadState = {
+export interface FileUploadState {
     files: FileWithPreview[];
     isDragging: boolean;
     errors: string[];
-};
+}
 
-export type FileUploadActions = {
+export interface FileUploadActions {
     addFiles: (files: FileList | File[]) => void;
     removeFile: (id: string) => void;
     clearFiles: () => void;
@@ -58,7 +58,7 @@ export type FileUploadActions = {
         // biome-ignore lint/suspicious/noExplicitAny: intentional
         ref: any;
     };
-};
+}
 
 export const useFileUpload = (
     options: FileUploadOptions = {},
@@ -89,6 +89,7 @@ export const useFileUpload = (
 
     useEffect(() => {
         const urls = previewUrlsRef.current;
+
         return () => {
             for (const url of urls) URL.revokeObjectURL(url);
             urls.clear();
@@ -129,8 +130,10 @@ export const useFileUpload = (
                     }
                     if (type.endsWith("/*")) {
                         const baseType = type.split("/")[0];
+
                         return fileType.startsWith(`${baseType}/`);
                     }
+
                     return fileType === type;
                 });
 
@@ -149,8 +152,10 @@ export const useFileUpload = (
             if (file instanceof File) {
                 const preview = URL.createObjectURL(file);
                 previewUrlsRef.current.add(preview);
+
                 return preview;
             }
+
             return file.url;
         },
         [],
@@ -161,6 +166,7 @@ export const useFileUpload = (
             if (file instanceof File) {
                 return `${file.name}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
             }
+
             return file.id;
         },
         [],
@@ -199,6 +205,7 @@ export const useFileUpload = (
                     `You can only upload a maximum of ${maxFiles} files.`,
                 );
                 setState((prev) => ({ ...prev, errors }));
+
                 return;
             }
 

@@ -4,6 +4,7 @@ import { transactionIdentity } from "@repo/database/budget-matching/matcher";
 import { recordLink } from "@repo/database/records/links";
 import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
 import { median } from "simple-statistics";
+
 import type { Budget, Frequency } from "../wealth/types";
 import type { Transaction } from "./types";
 
@@ -58,6 +59,7 @@ export function occurrenceDate(
             ? last
             : Math.min(original.getUTCDate(), last),
     );
+
     return iso(target);
 }
 
@@ -76,6 +78,7 @@ export function budgetOccurrences(budgets: Budget[], from: string, to: string) {
         for (const date of recurrenceBetween(schedule, from, to, budget))
             result.push({ id: `${budget.id}:${date}`, date, budget });
     }
+
     return result.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -185,5 +188,6 @@ export function detectRecurring(
             seedTransactions: ordered.slice(-50).map(transactionIdentity),
         });
     }
+
     return result.sort((a, b) => a.nextDue.localeCompare(b.nextDue));
 }

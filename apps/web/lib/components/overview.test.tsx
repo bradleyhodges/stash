@@ -1,26 +1,48 @@
+import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import {
+    aggregateCashFlow,
+    type CashFlow,
+    type CashFlowFilters,
+    type FlowEntry,
+} from "@repo/database/transactions/cash-flow";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+
 import { AccountsGlance } from "../../app/components/wealth/overview/accounts-glance";
 import { OverviewActions } from "../../app/components/wealth/overview/actions";
+import { OverviewNotice } from "../../app/components/wealth/overview/data-notice";
+import { OverviewContent } from "../../app/components/wealth/overview/overview-content";
 import { OverviewProvider } from "../../app/components/wealth/overview/overview-provider";
-import { OverviewSummary } from "../../app/components/wealth/overview/summary";
-import type { WealthSummary } from "../wealth/types";
+import { money } from "../wealth/format";
+import type { WealthState, WealthSummary } from "../wealth/types";
 
 const mocks = vi.hoisted(() => ({
     wealth: vi.fn(),
     save: vi.fn(),
     refetch: vi.fn(),
+    flow: vi.fn(),
+    plan: vi.fn(),
 }));
 vi.mock("@/lib/wealth/client", () => ({
     useWealth: mocks.wealth,
     useWealthCommand: () => mocks.save,
 }));
-vi.mock("@/env", () => ({ env: {} }));
-vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
+vi.mock("@/lib/transactions/client", () => ({ useCashFlow: mocks.flow }));
+vi.mock("@/lib/wealth/budget-plan", () => ({ useBudgetPlan: mocks.plan }));
+vi.mock("next/dynamic", () => ({
+    default: () => () => <div data-chart="true" />,
 }));
+vi.mock("@/env", () => ({ env: {} }));
 
 const summary: WealthSummary = {
     assets: 100,
@@ -32,9 +54,247 @@ const summary: WealthSummary = {
     incomplete: true,
     missingBalances: 1,
 };
+
+const coverage: CashFlow["coverage"] = {
+    transfers: 0,
+    ignored: 0,
+    unavailable: 0,
+    excludedCurrencies: [],
+    excludedCurrencyCount: 0,
+    latestObservation: null,
+};
+
+/** Build fixtures through the production aggregator so they match real reads. */
+const flow = (from: string, to: string, entries: FlowEntry[]): CashFlow =>
+    aggregateCashFlow(entries, { from, to, account: "", search: "" }, coverage);
+
+const spend = (date: string, dollars: number, category: string) => ({
+    date,
+    cents: -dollars * 100,
+    category,
+    source: "other" as const,
+});
+
+const flows: Record<string, CashFlow> = {
+    "2026-11-01": flow("2026-11-01", "2026-11-12", [
+        spend("2026-11-03", 900, "Dining out"),
+        spend("2026-11-04", 300, "Groceries"),
+    ]),
+    "2026-10-01": flow("2026-10-01", "2026-10-31", [
+        spend("2026-10-05", 400, "Groceries"),
+        spend("2026-10-20", 400, "Groceries"),
+    ]),
+    "2026-08-01": flow("2026-08-01", "2026-10-31", [
+        {
+            date: "2026-08-01",
+            cents: 1_500_000,
+            category: "",
+            source: "employment",
+        },
+        spend("2026-08-10", 2400, "Groceries"),
+        spend("2026-09-10", 600, "Dining out"),
+    ]),
+};
+
+const wealth = (overrides: Partial<WealthState> = {}): WealthState => {
+    const page = { page: 1, limit: 100, total: 0, hasMore: false };
+
+    return {
+        assets: [],
+        liabilities: [
+            {
+                id: "home",
+                name: "Home loan",
+                type: "mortgage",
+                currency: "AUD",
+                startBalance: 500_000,
+                currentBalance: 400_000,
+                interestRate: 6.1,
+                minimumPayment: 2500,
+                frequency: "month",
+                linkedAccountId: null,
+                balanceSource: "manual",
+                effectiveBalance: 400_000,
+                bankObservedAt: null,
+                bankFreshness: null,
+            },
+            {
+                id: "visa",
+                name: "Visa",
+                type: "credit",
+                currency: "AUD",
+                startBalance: 0,
+                currentBalance: 2000,
+                interestRate: 20.99,
+                minimumPayment: 60,
+                frequency: "month",
+                linkedAccountId: null,
+                balanceSource: "manual",
+                effectiveBalance: 2000,
+                bankObservedAt: null,
+                bankFreshness: null,
+            },
+        ],
+        accounts: [
+            {
+                id: "everyday",
+                name: "Everyday",
+                currency: "AUD",
+                type: "transaction",
+                number: null,
+                balance: 1500,
+                institution: "Bank",
+                freshness: "fresh",
+                observedAt: "2026-11-12T01:00:00Z",
+            },
+        ],
+        budgets: [],
+        holdings: [],
+        trades: [],
+        dividends: [],
+        superAccounts: [],
+        superContributions: [],
+        goals: [],
+        snapshots: [
+            {
+                id: "a",
+                date: "2026-09-01",
+                currency: "AUD",
+                assets: 1000,
+                liabilities: 400,
+                super: 0,
+                excludedCurrencies: [],
+                incomplete: false,
+            },
+            {
+                id: "b",
+                date: "2026-11-11",
+                currency: "AUD",
+                assets: 1500,
+                liabilities: 400,
+                super: 0,
+                excludedCurrencies: [],
+                incomplete: false,
+            },
+        ],
+        liabilityPayments: [],
+        valuations: [],
+        planning: {
+            annualIncome: 0,
+            annualExpenses: 0,
+            retirementAge: 60,
+            currentAge: 30,
+            expectedReturn: 7,
+            inflation: 2.5,
+            withdrawalRate: 4,
+            includeSuper: false,
+        },
+        reportingCurrency: "AUD",
+        summary: {
+            ...summary,
+            assets: 1500,
+            super: 0,
+            liabilities: 402_000,
+            netWorth: -400_500,
+            excludedCurrencies: [],
+            incomplete: false,
+            missingBalances: 0,
+        },
+        pagination: Object.fromEntries(
+            [
+                "assets",
+                "liabilities",
+                "accounts",
+                "budgets",
+                "holdings",
+                "trades",
+                "dividends",
+                "superAccounts",
+                "superContributions",
+                "goals",
+                "snapshots",
+                "liabilityPayments",
+                "valuations",
+            ].map((key) => [key, page]),
+        ) as WealthState["pagination"],
+        ...overrides,
+    };
+};
+
+const plan: AllocationPlan = {
+    asOf: "2026-11-12",
+    currency: "AUD",
+    monthlyIncome: 5000,
+    monthlyExpenses: 4000,
+    annualIncome: 60_000,
+    annualExpenses: 48_000,
+    monthlyAvailable: 1000,
+    incomplete: false,
+    excludedCurrencies: [],
+    entries: [
+        {
+            id: "rent",
+            sourceId: "rent",
+            source: "budget",
+            name: "Rent",
+            detail: "",
+            href: "/budget/rent",
+            direction: "expense",
+            currency: "AUD",
+            amount: 2600,
+            frequency: "month",
+            monthlyAmount: 2600,
+            startDate: null,
+            endDate: null,
+            active: true,
+            schedule: {
+                kind: "monthly",
+                anchor: "2026-10-14",
+                months: 1,
+                days: [14],
+            },
+            issue: null,
+            category: "Housing",
+            merchant: "",
+            accountId: null,
+            fundingSourceKey: null,
+        },
+    ],
+    accounts: [],
+    goals: [
+        {
+            id: "holiday",
+            href: "/goals/holiday",
+            name: "Holiday",
+            currency: "AUD",
+            targetAmount: 6000,
+            savedAmount: 3000,
+            targetDate: "2027-01-31",
+        },
+    ],
+    allocations: [
+        {
+            id: "holiday-allocation",
+            name: "Holiday savings",
+            preset: "holiday",
+            mode: "fixed",
+            amount: 500,
+            accountId: null,
+            goalId: "holiday",
+            enabled: true,
+            currency: "AUD",
+            monthlyAmount: 500,
+            issue: null,
+            goalName: "Holiday",
+            goalRemaining: 3000,
+        },
+    ],
+    monthlySavings: 500,
+    monthlyUnallocated: 500,
+};
+
 let root: Root, container: HTMLDivElement, cache: QueryClient;
 beforeAll(() => {
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     vi.stubGlobal(
         "ResizeObserver",
         class {
@@ -54,10 +314,26 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    // Fix the date only, so React's scheduler keeps its real timers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-12T04:00:00Z"));
     mocks.save.mockReset().mockResolvedValue(undefined);
     mocks.refetch.mockReset().mockResolvedValue(undefined);
     mocks.wealth.mockReset().mockReturnValue({
         data: { summary },
+        error: null,
+        refetch: mocks.refetch,
+        isFetching: false,
+    });
+    mocks.flow.mockReset().mockImplementation((filters: CashFlowFilters) => ({
+        data: flows[filters.from],
+        error: null,
+        refetch: mocks.refetch,
+        isFetching: false,
+    }));
+    mocks.plan.mockReset().mockReturnValue({
+        data: plan,
+        error: null,
         refetch: mocks.refetch,
         isFetching: false,
     });
@@ -70,70 +346,307 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
     cache.clear();
+    vi.useRealTimers();
 });
-function button(label: string) {
+
+/**
+ * Finds a button by its visible label.
+ *
+ * @param label - The button's trimmed text.
+ * @returns The button element.
+ * @throws {Error} When no matching button is rendered.
+ */
+const button = (label: string): HTMLButtonElement => {
     const result = [...document.querySelectorAll("button")].find(
         (node) => node.textContent?.trim() === label,
     );
-    if (!result) throw new Error(`Missing ${label}`);
-    return result;
-}
 
-it("keeps unavailable balances distinct from zero and labels incomplete AUD totals", async () => {
-    await act(async () =>
+    if (!result) throw new Error(`Missing ${label}`);
+
+    return result;
+};
+
+/**
+ * Finds the section whose heading matches a title.
+ *
+ * @param title - The section heading text.
+ * @returns The section's text content.
+ */
+const section = (title: string): string =>
+    [...container.querySelectorAll("section")].find(
+        (node) => node.querySelector("h2")?.textContent === title,
+    )?.textContent ?? "";
+
+/** Renders the dashboard with the configured hook mocks. */
+const renderOverview = async () =>
+    act(async () =>
         root.render(
-            <>
-                <OverviewSummary summary={summary} />
-                <AccountsGlance
-                    title={<h2>Accounts at a glance</h2>}
-                    actions={null}
-                    total={1}
-                    accounts={[
-                        {
-                            id: "unknown",
-                            name: "Unknown balance",
-                            currency: "AUD",
-                            type: "savings",
-                            number: null,
-                            balance: null,
-                            institution: null,
-                            freshness: null,
-                            observedAt: null,
-                        },
-                    ]}
-                />
-            </>,
+            <OverviewProvider>
+                <OverviewContent />
+            </OverviewProvider>,
         ),
     );
-    expect(container.textContent).toContain("Known net worth");
-    expect(container.textContent).toContain(
-        "Balances in USD are excluded from AUD totals",
-    );
-    expect(container.querySelector("tbody")?.textContent).toContain(
-        "Not available",
-    );
-    expect(container.querySelector("tbody")?.textContent).not.toContain(
-        "$0.00",
-    );
+
+describe("overview totals", () => {
+    it("keeps unavailable balances distinct from zero and labels incomplete totals", async () => {
+        await act(async () =>
+            root.render(
+                <>
+                    <OverviewNotice summary={summary} currency="AUD" />
+                    <AccountsGlance
+                        title={<h2>Accounts at a glance</h2>}
+                        actions={null}
+                        total={1}
+                        accounts={[
+                            {
+                                id: "unknown",
+                                name: "Unknown balance",
+                                currency: "AUD",
+                                type: "savings",
+                                number: null,
+                                balance: null,
+                                institution: null,
+                                freshness: null,
+                                observedAt: null,
+                            },
+                        ]}
+                    />
+                </>,
+            ),
+        );
+        expect(container.textContent).toContain(
+            "1 account balance is unavailable",
+        );
+        expect(container.textContent).toContain(
+            "Balances in USD are excluded from AUD totals",
+        );
+        expect(container.querySelector("tbody")?.textContent).toContain(
+            "Not available",
+        );
+        expect(container.querySelector("tbody")?.textContent).not.toContain(
+            "$0.00",
+        );
+    });
+
+    it("refreshes wealth, bank activity and the plan without offering manual snapshots", async () => {
+        const invalidate = vi.spyOn(cache, "invalidateQueries");
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={cache}>
+                    <OverviewProvider>
+                        <OverviewActions />
+                    </OverviewProvider>
+                </QueryClientProvider>,
+            ),
+        );
+        expect(mocks.wealth).toHaveBeenCalledOnce();
+        await act(async () => button("Refresh").click());
+        expect(mocks.refetch).toHaveBeenCalledOnce();
+        expect(invalidate).toHaveBeenCalledWith({
+            queryKey: ["transactions", "insights"],
+        });
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: ["budget-plan"] });
+        expect(container.textContent).not.toContain("Record snapshot");
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
 });
 
-it("refreshes wealth and insights without offering manual snapshot capture", async () => {
-    const invalidate = vi.spyOn(cache, "invalidateQueries");
-    await act(async () =>
-        root.render(
-            <QueryClientProvider client={cache}>
-                <OverviewProvider>
-                    <OverviewActions />
-                </OverviewProvider>
-            </QueryClientProvider>,
-        ),
-    );
-    expect(mocks.wealth).toHaveBeenCalledOnce();
-    await act(async () => button("Refresh").click());
-    expect(mocks.refetch).toHaveBeenCalledOnce();
-    expect(invalidate).toHaveBeenCalledWith({
-        queryKey: ["transactions", "insights"],
+describe("overview dashboard", () => {
+    beforeEach(() => {
+        mocks.wealth.mockReturnValue({
+            data: wealth(),
+            error: null,
+            refetch: mocks.refetch,
+            isFetching: false,
+        });
     });
-    expect(container.textContent).not.toContain("Record snapshot");
-    expect(mocks.save).not.toHaveBeenCalled();
+
+    it("requests this month, last month and three complete baseline months", async () => {
+        await renderOverview();
+        expect(
+            mocks.flow.mock.calls
+                .slice(0, 3)
+                .map(([filters]) => [filters.from, filters.to]),
+        ).toEqual([
+            ["2026-11-01", "2026-11-12"],
+            ["2026-10-01", "2026-10-31"],
+            ["2026-08-01", "2026-10-31"],
+        ]);
+    });
+
+    it("leads with net worth, its change and the balance sheet", async () => {
+        await renderOverview();
+        const hero = section("Net worth");
+
+        expect(hero).toContain("-$400,500");
+        expect(hero).toContain("+$500 (83.3%)");
+        expect(hero).toContain("What you own$1,500");
+        expect(hero).toContain("What you owe$402,000");
+        expect(
+            container.querySelector('[role="img"]')?.getAttribute("aria-label"),
+        ).toBe("What you own: Cash $1,500 (100%)");
+    });
+
+    it("compares spending with last month and a typical month", async () => {
+        await renderOverview();
+        const spending = section("Spending this month");
+
+        // $1,200 by day 12 against $400 by 12 October.
+        expect(container.textContent).toContain(
+            "$800 more than by this day in October",
+        );
+        expect(spending).toContain("$1,200spent by day 12");
+        expect(spending).toContain("$700 above a typical $200");
+        expect(
+            container.querySelector('a[href*="categories=Dining+out"]'),
+        ).not.toBeNull();
+    });
+
+    it("explains savings, cash cover and the next fortnight", async () => {
+        await renderOverview();
+
+        expect(container.textContent).toContain("Savings rate80%");
+        expect(container.textContent).toContain(
+            "$12,000 left after spending in Aug–Oct",
+        );
+        expect(container.textContent).toContain("1.5 months");
+        expect(section("Coming up")).toContain("Rent");
+        expect(container.textContent).toContain(
+            "1 payment; next is Rent on Sat, 14 Nov",
+        );
+    });
+
+    it("prioritises attention-worthy insights with links to act on them", async () => {
+        await renderOverview();
+        const insights = section("Worth a look");
+
+        expect(insights).toContain("Upcoming payments exceed your cash");
+        expect(insights).toContain("Spending is ahead of last month");
+        expect(insights).toContain("Dining out is above a typical month");
+        expect(insights).toContain("Holiday is behind schedule");
+        expect(insights).not.toContain("highest interest rate");
+        expect(container.querySelector('a[href="/bills"]')).not.toBeNull();
+    });
+
+    it("orders debts by interest rate and projects goals", async () => {
+        await renderOverview();
+        const debts = section("Debts");
+
+        expect(debts.indexOf("Visa")).toBeLessThan(debts.indexOf("Home loan"));
+        expect(debts).toContain("20.99%");
+        expect(section("Goals")).toContain("Behind");
+    });
+
+    it.each(["AUD", "NZD", "USD"])(
+        "labels %s totals, reports and exclusions with the reporting currency",
+        async (currency) => {
+            const base = wealth();
+            mocks.wealth.mockReturnValue({
+                data: wealth({
+                    reportingCurrency: currency,
+                    accounts: base.accounts.map((row) => ({
+                        ...row,
+                        currency,
+                    })),
+                    liabilities: base.liabilities.map((row) => ({
+                        ...row,
+                        currency,
+                    })),
+                    snapshots: base.snapshots.map((row) => ({
+                        ...row,
+                        currency,
+                    })),
+                    summary: {
+                        ...base.summary,
+                        incomplete: true,
+                        excludedCurrencies: ["EUR"],
+                    },
+                }),
+                error: null,
+                refetch: mocks.refetch,
+                isFetching: false,
+            });
+            mocks.flow.mockImplementation((filters: CashFlowFilters) => ({
+                data: { ...flows[filters.from], currency },
+                error: null,
+                refetch: mocks.refetch,
+                isFetching: false,
+            }));
+            mocks.plan.mockReturnValue({
+                data: {
+                    ...plan,
+                    currency,
+                    entries: plan.entries.map((row) => ({ ...row, currency })),
+                },
+                error: null,
+                refetch: mocks.refetch,
+                isFetching: false,
+            });
+            await renderOverview();
+            const hero = section("Known net worth");
+
+            expect(hero).toContain(money(-400_500, currency, true));
+            expect(hero).toContain(`Latest saved values in ${currency}`);
+            expect(hero).toContain(money(402_000, currency, true));
+            expect(container.textContent).toContain(
+                `Balances in EUR are excluded from ${currency} totals`,
+            );
+            expect(section("Spending this month")).toContain(
+                money(1200, currency, true),
+            );
+            expect(section("Coming up")).toContain(money(2600, currency, true));
+            expect(section("Debts")).toContain(money(2000, currency, true));
+        },
+    );
+
+    it("ignores reports in another currency instead of comparing them", async () => {
+        mocks.flow.mockImplementation((filters: CashFlowFilters) => ({
+            data: { ...flows[filters.from], currency: "NZD" },
+            error: null,
+            refetch: mocks.refetch,
+            isFetching: false,
+        }));
+        await renderOverview();
+
+        expect(section("Spending this month")).not.toContain("$1,200");
+        expect(section("Worth a look")).not.toContain("Spending is ahead");
+    });
+
+    it("keeps the rest of the page usable when the plan cannot load", async () => {
+        mocks.plan.mockReturnValue({
+            data: undefined,
+            error: new Error("Plan unavailable"),
+            refetch: mocks.refetch,
+            isFetching: false,
+        });
+        await renderOverview();
+
+        expect(section("Coming up")).toContain("Your plan could not be loaded");
+        expect(section("Goals")).toContain("Your goals could not be loaded");
+        expect(section("Spending this month")).toContain("$1,200");
+        expect(section("Worth a look")).not.toContain(
+            "Upcoming payments exceed your cash",
+        );
+        await act(async () =>
+            [...document.querySelectorAll("button")]
+                .find((node) => node.textContent?.includes("Try again"))
+                ?.click(),
+        );
+        expect(mocks.refetch).toHaveBeenCalled();
+    });
+
+    it("waits for every source before listing insights", async () => {
+        mocks.flow.mockImplementation(() => ({
+            data: undefined,
+            error: null,
+            refetch: mocks.refetch,
+            isFetching: true,
+        }));
+        await renderOverview();
+
+        expect(
+            container.querySelector('[role="status"]')?.textContent,
+        ).toContain("Looking for insights");
+        expect(section("Net worth")).toContain("-$400,500");
+    });
 });

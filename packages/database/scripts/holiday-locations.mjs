@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+
 import Holidays from "date-holidays";
 
 // Only location labels enter client bundles; holiday rules remain server-side.

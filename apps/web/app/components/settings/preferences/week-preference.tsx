@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
+
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
+
 import { SelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
 
@@ -13,6 +15,7 @@ export function WeekPreference() {
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
+
     return (
         <div className="max-w-sm space-y-2">
             <SelectField
@@ -55,7 +58,7 @@ export function WeekPreference() {
                 ))}
             </SelectField>
             {error && (
-                <p role="alert" className="text-destructive text-sm">
+                <p role="alert" className="text-sm text-destructive">
                     {error}
                 </p>
             )}

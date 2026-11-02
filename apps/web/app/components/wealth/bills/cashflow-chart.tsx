@@ -4,8 +4,10 @@ import type { PlanEntry } from "@repo/database/budget/types";
 import { EChartsBarChart } from "@repo/design-system/components/evilcharts/charts/echarts-bar-chart";
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
+
 import { billsCashflowMonths } from "@/lib/wealth/bills-chart";
 import { money } from "@/lib/wealth/format";
+
 import { Metrics, MetricsItem, MetricsItemTitle } from "../shared/metrics";
 
 const compactAmount = new Intl.NumberFormat("en-AU", {
@@ -34,6 +36,7 @@ export function BillsCashflowChart({
     const outgoingColour = dark ? "#38bdf8" : "#0369a1";
     const options = useMemo(() => {
         const axisColour = dark ? "#a3a3a3" : "#737373";
+
         return {
             grid: { left: 48, right: 12, top: 28, bottom: 40 },
             xAxis: {
@@ -90,6 +93,7 @@ export function BillsCashflowChart({
                             : month.period === "current"
                               ? "This month"
                               : "Upcoming schedule";
+
                     return `${month.label} · ${period}\nIncome: ${money(month.income, currency)}\nOutgoings: ${money(month.outgoings, currency)}\nDifference: ${money(month.income - month.outgoings, currency)}`;
                 },
             },
@@ -120,7 +124,7 @@ export function BillsCashflowChart({
             <MetricsItem className="flex flex-col gap-3 lg:px-6 lg:py-4">
                 <MetricsItemTitle label="Income and outgoings by month" />
                 <dd className="min-w-0 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-kumo-subtle text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-kumo-subtle">
                         <p>
                             Last 3 months · This month · Next 12 months ·{" "}
                             {currency}
@@ -159,15 +163,15 @@ export function BillsCashflowChart({
                                 />
                                 <div className="pointer-events-none absolute top-0 right-3 bottom-10 left-12">
                                     <div className="absolute top-7 bottom-0 left-0 w-[18.75%] bg-foreground/3" />
-                                    <div className="absolute inset-y-0 left-[21.875%] border-kumo-subtle border-l border-dashed">
-                                        <span className="relative -left-1 inline-block whitespace-nowrap bg-background px-1 text-[10px] text-kumo-subtle">
+                                    <div className="border-kumo-subtle absolute inset-y-0 left-[21.875%] border-l border-dashed">
+                                        <span className="relative -left-1 inline-block bg-background px-1 text-[10px] whitespace-nowrap text-kumo-subtle">
                                             This month
                                         </span>
                                     </div>
                                 </div>
                             </div>
                             <details className="text-sm">
-                                <summary className="min-h-11 w-fit cursor-pointer rounded-sm py-3 text-kumo-subtle underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                                <summary className="min-h-11 w-fit cursor-pointer rounded-sm py-3 text-kumo-subtle underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                                     View monthly amounts
                                 </summary>
                                 <div className="mt-2 overflow-x-auto">
@@ -178,7 +182,7 @@ export function BillsCashflowChart({
                                             payment confirmations.
                                         </caption>
                                         <thead>
-                                            <tr className="border-kumo-line border-b text-kumo-subtle">
+                                            <tr className="border-b border-kumo-line text-kumo-subtle">
                                                 <th
                                                     scope="col"
                                                     className="py-2 pr-3 font-medium"
@@ -203,7 +207,7 @@ export function BillsCashflowChart({
                                             {months.map((month) => (
                                                 <tr
                                                     key={month.month}
-                                                    className="border-kumo-line border-b last:border-0"
+                                                    className="border-b border-kumo-line last:border-0"
                                                 >
                                                     <th
                                                         scope="row"
@@ -247,13 +251,13 @@ export function BillsCashflowChart({
                             </details>
                         </>
                     ) : (
-                        <p className="py-8 text-kumo-subtle text-sm">
+                        <p className="py-8 text-sm text-kumo-subtle">
                             No dated payments in {currency} are included in this
                             period. Check payment dates and calendar visibility
                             in Budget or the linked income and loan records.
                         </p>
                     )}
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-xs text-kumo-subtle">
                         Scheduled amounts, not confirmed payments. Earlier
                         months include only dates covered by recorded schedules.
                     </p>

@@ -1,4 +1,5 @@
 import path from "node:path";
+
 import { config } from "@repo/next-config";
 import { withLogging } from "@repo/observability/next-config";
 import type { NextConfig } from "next";

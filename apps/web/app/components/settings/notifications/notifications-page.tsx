@@ -67,7 +67,7 @@ export function NotificationsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 text-sm">
                 <div>
                     <strong>Your monthly perspective</strong>
-                    <p className="mt-1 text-kumo-subtle text-sm">
+                    <p className="mt-1 text-sm text-kumo-subtle">
                         See the email with your cached data before opting in.
                         Previewing sends nothing.
                     </p>
@@ -78,6 +78,7 @@ export function NotificationsPage() {
             </div>
         ),
     };
+
     return (
         <Workspace
             refined

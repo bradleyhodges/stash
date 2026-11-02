@@ -3,6 +3,7 @@ import {
     DEFAULT_CREDIT_MINIMUM_PERCENTAGE,
 } from "@repo/database/wealth/credit-card-minimum";
 import { availableLoanFields } from "@repo/database/wealth/loan-terms";
+
 import {
     type BankLoanTerms,
     type Liability,
@@ -94,6 +95,7 @@ export function loanFormValues(state: LoanFormState): LoanFormValues {
             values.frequency = state.terms?.frequency ?? values.frequency;
     }
     if (values.loanType === "credit") values.frequency = "month";
+
     return values;
 }
 
@@ -129,6 +131,7 @@ export function linkLoanForm(
         defaults.loanType !== undefined
     )
         values.loanType = defaults.loanType;
+
     return {
         ...state,
         accountId,
@@ -156,6 +159,7 @@ export function toggleLoanSync(
     const locked = state.syncedFields.includes(field);
     if (!locked && !availableLoanFields(state.terms).includes(field))
         return state;
+
     return {
         ...state,
         values: loanFormValues(state),
@@ -178,6 +182,7 @@ export function updateLoanField(
     const values = loanFormValues(state);
     if (state.values.loanType === "credit" && field !== "frequency")
         values.frequency = state.values.frequency;
+
     return {
         ...state,
         values: { ...values, [field]: value },

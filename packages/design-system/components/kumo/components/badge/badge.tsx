@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { cn } from "../../utils/cn";
 import type { KumoBadgeVariant } from "./badge.variants";
 import { badgeVariants, KUMO_BADGE_DEFAULT_VARIANTS } from "./badge.variants";

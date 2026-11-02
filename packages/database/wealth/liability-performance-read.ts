@@ -1,8 +1,9 @@
-import { queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { liabilityDto } from "./read";
 import { wealthToday } from "./snapshots";
@@ -17,19 +18,19 @@ export interface LiabilityPerformanceLoan extends Liability {
 export interface LiabilityPerformanceInputs {
     asOf: string;
     loans: LiabilityPerformanceLoan[];
-    observations: Array<{
+    observations: {
         liabilityId: string;
         date: string;
         balance: number | null;
         interestRate: number | null;
-    }>;
-    payments: Array<{
+    }[];
+    payments: {
         liabilityId: string;
         date: string;
         principal: number;
         interest: number;
         fees: number;
-    }>;
+    }[];
     monthlyExtras: Record<string, number>;
 }
 
@@ -45,7 +46,7 @@ export async function readLiabilityPerformanceInputs(
             collectRows((from, to) =>
                 queryResult<Tables<"liability">>(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t.* from stash."liability" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t.* from stash."liability" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -65,7 +66,7 @@ export async function readLiabilityPerformanceInputs(
                         >
                     >(
                         db,
-                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."liability_id", t."currency", t."date", t."observed_at", t."balance", t."interest_rate" from stash."liability_observation" t  where t."user" = ${userId} and t."date" <= ${asOf} order by t."date" asc, t."observed_at" asc, t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."liability_id", t."currency", t."date", t."observed_at", t."balance", t."interest_rate" from stash."liability_observation" t  where t."user" = ${userId} and t."date" <= ${asOf} order by t."date" asc, t."observed_at" asc, t."id" asc limit ${to - from + 1} offset ${from}) q`,
                         queryTimeout(),
                     ),
                 50000,
@@ -84,7 +85,7 @@ export async function readLiabilityPerformanceInputs(
                         >
                     >(
                         db,
-                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."liability_id", t."date", t."principal", t."interest", t."fees" from stash."liability_payment" t  where t."user" = ${userId} and t."date" <= ${asOf} order by t."date" asc, t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."liability_id", t."date", t."principal", t."interest", t."fees" from stash."liability_payment" t  where t."user" = ${userId} and t."date" <= ${asOf} order by t."date" asc, t."id" asc limit ${to - from + 1} offset ${from}) q`,
                         queryTimeout(),
                     ),
                 50000,
@@ -97,7 +98,7 @@ export async function readLiabilityPerformanceInputs(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."source_key", t."extra_monthly_payment" from stash."budget_assignment" t  where t."user" = ${userId} and t."source_key" like ${"liability:%"} order by t."source_key" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."source_key", t."extra_monthly_payment" from stash."budget_assignment" t  where t."user" = ${userId} and t."source_key" like ${"liability:%"} order by t."source_key" asc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -125,6 +126,7 @@ export async function readLiabilityPerformanceInputs(
         if (row.interest_rate !== null) day.interestRate = row.interest_rate;
         days.set(key, day);
     }
+
     return {
         asOf,
         loans: loans.map((loan) => {
@@ -140,6 +142,7 @@ export async function readLiabilityPerformanceInputs(
             const bankFrequency = dto.syncedFields?.includes("minimumPayment")
                 ? bank?.frequency
                 : undefined;
+
             return {
                 ...dto,
                 configuredInterestRate:
@@ -174,6 +177,7 @@ export async function readLiabilityPerformanceInputs(
         monthlyExtras: Object.fromEntries(
             assignments.flatMap((assignment) => {
                 const id = assignment.source_key.slice("liability:".length);
+
                 return active.has(id)
                     ? [[id, assignment.extra_monthly_payment]]
                     : [];

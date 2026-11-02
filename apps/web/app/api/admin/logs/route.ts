@@ -5,6 +5,7 @@ import {
 } from "@repo/observability/log-reader";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { WealthAccessError } from "@/lib/wealth/security";
 import { requireWealthUser } from "@/lib/wealth/server";
 
@@ -38,6 +39,7 @@ export async function GET(request: NextRequest) {
             request.signal,
         );
         if (!applicationLogger().fileAvailable()) page.state = "unavailable";
+
         return NextResponse.json(page, { headers });
     } catch (error) {
         if (
@@ -55,6 +57,7 @@ export async function GET(request: NextRequest) {
             );
         if (request.signal.aborted)
             return new NextResponse(null, { status: 499, headers });
+
         return NextResponse.json(
             { error: "Application logs are temporarily unavailable" },
             { status: 503, headers },

@@ -7,18 +7,18 @@ import * as React from "react";
 import { createContext, use } from "react";
 
 // Types
-type StepperContextValue = {
+interface StepperContextValue {
     activeStep: number;
     setActiveStep: (step: number) => void;
     orientation: "horizontal" | "vertical";
-};
+}
 
-type StepItemContextValue = {
+interface StepItemContextValue {
     step: number;
     state: StepState;
     isDisabled: boolean;
     isLoading: boolean;
-};
+}
 
 type StepState = "active" | "completed" | "inactive" | "loading";
 
@@ -35,6 +35,7 @@ const useStepper = () => {
     if (!context) {
         throw new Error("useStepper must be used within a Stepper");
     }
+
     return context;
 };
 
@@ -43,6 +44,7 @@ const useStepItem = () => {
     if (!context) {
         throw new Error("useStepItem must be used within a StepperItem");
     }
+
     return context;
 };
 
@@ -166,6 +168,7 @@ function StepperTrigger({
 
     if (asChild) {
         const Comp = asChild ? Slot : "span";
+
         return (
             <Comp data-slot="stepper-trigger" className={className}>
                 {children}
@@ -178,7 +181,7 @@ function StepperTrigger({
             data-slot="stepper-trigger"
             data-haptic="selection"
             className={cn(
-                "focus-visible:border-ring focus-visible:ring-ring/50 inline-flex items-center gap-3 rounded-full outline-none focus-visible:z-10 focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50",
+                "inline-flex items-center gap-3 rounded-full outline-none focus-visible:z-10 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                 className,
             )}
             onClick={() => setActiveStep(step)}
@@ -208,7 +211,7 @@ function StepperIndicator({
         <span
             data-slot="stepper-indicator"
             className={cn(
-                "text-muted-foreground data-[state=active]:bg-primary data-[state=completed]:bg-primary data-[state=active]:text-primary-foreground data-[state=completed]:text-primary-foreground relative flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-medium",
+                "relative flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground",
                 className,
             )}
             data-state={state}
@@ -266,7 +269,7 @@ function StepperDescription({
     return (
         <p
             data-slot="stepper-description"
-            className={cn("text-muted-foreground text-sm", className)}
+            className={cn("text-sm text-muted-foreground", className)}
             {...props}
         />
     );
@@ -281,7 +284,7 @@ function StepperSeparator({
         <div
             data-slot="stepper-separator"
             className={cn(
-                "bg-kumo-muted group-data-[state=completed]/step:bg-primary m-0.5 group-data-[orientation=horizontal]/stepper:h-0.5 group-data-[orientation=horizontal]/stepper:w-full group-data-[orientation=horizontal]/stepper:flex-1 group-data-[orientation=vertical]/stepper:h-12 group-data-[orientation=vertical]/stepper:w-0.5",
+                "m-0.5 bg-kumo-muted group-data-[orientation=horizontal]/stepper:h-0.5 group-data-[orientation=horizontal]/stepper:w-full group-data-[orientation=horizontal]/stepper:flex-1 group-data-[orientation=vertical]/stepper:h-12 group-data-[orientation=vertical]/stepper:w-0.5 group-data-[state=completed]/step:bg-primary",
                 className,
             )}
             {...props}

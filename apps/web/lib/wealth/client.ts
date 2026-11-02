@@ -2,7 +2,10 @@
 
 import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
+import { useInstanceIdentity } from "@/app/context/instance-config";
+
 import type {
     WealthCommand,
     WealthError,
@@ -12,10 +15,12 @@ import type {
 
 const QUERY_KEY = ["wealth"] as const;
 
-/** Scope is part of the key so omitted histories never replace a complete cached read. */
+/** Currency, scope and page isolate totals and omitted histories in the cache. */
 export function useWealth(page = 1, scope: WealthReadScope = "all") {
+    const { currency } = useInstanceIdentity();
+
     return useQuery<WealthState, Error>({
-        queryKey: [...QUERY_KEY, page, scope],
+        queryKey: [...QUERY_KEY, page, scope, currency],
         queryFn: async ({ signal }) => {
             const response = await fetch(
                 `/api/wealth?page=${page}&limit=100&scope=${scope}`,
@@ -30,6 +35,7 @@ export function useWealth(page = 1, scope: WealthReadScope = "all") {
                         ? "Please sign in again to view your finances."
                         : "The service is unavailable. Your information has not been changed.",
                 );
+
             return response.json() as Promise<WealthState>;
         },
         staleTime: 30_000,
@@ -41,6 +47,7 @@ export function useWealth(page = 1, scope: WealthReadScope = "all") {
 export function useWealthCommand() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (command: WealthCommand): Promise<WealthResult> => {
         if (!csrfToken)
             throw new Error(
@@ -75,6 +82,7 @@ export function useWealthCommand() {
                   )
                 : []),
         ]);
+
         return result;
     };
 }

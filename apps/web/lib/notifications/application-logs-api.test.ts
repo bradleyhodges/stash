@@ -28,6 +28,7 @@ vi.mock("@repo/observability/server", () => ({
 }));
 
 import { NotificationError } from "@repo/notifications/store";
+
 import { GET } from "@/app/api/admin/logs/route";
 import { WealthAccessError } from "@/lib/wealth/security";
 

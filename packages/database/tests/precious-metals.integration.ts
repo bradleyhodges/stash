@@ -1,6 +1,7 @@
 /** Real persistence checks run in one rollback-only transaction, without provider calls. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import {
     claimMetalRequest,
@@ -166,6 +167,7 @@ async function main() {
                         `Fixture day ${date}/${metal} must be available`,
                     );
                     requestIds.push(request.id);
+
                     return request.id;
                 };
                 const canLockMetalValuations = () =>
@@ -174,6 +176,7 @@ async function main() {
                             { acquired: boolean }[]
                         >`
                         select pg_try_advisory_xact_lock(hashtextextended('goldapi:asset-valuations',0)) as acquired`;
+
                         return acquired;
                     });
 
@@ -289,13 +292,10 @@ async function main() {
                     id: archived,
                     kind: "other",
                 });
-                await assert.rejects(
-                    () => create({ ...goldInput, currency: "USD" }),
-                    /instance currency/,
-                );
-                const [{ id: foreign }] = await sql<{ id: string }[]>`
-                    insert into stash.other_asset("user",name,currency,purchase_value,current_value,asset_type,quantity_grams)
-                    values(${user},'Foreign fixture','USD',75,90,'gold',4) returning id`;
+                const foreign = await create({
+                    ...asset("gold", 4),
+                    currency: "USD",
+                });
 
                 const goldRequest = await reserve("XAU", "2001-01-02");
                 const goldQuote = quote(
@@ -604,6 +604,45 @@ async function main() {
                             row.metal_price_id === null &&
                             row.quantity_grams === null,
                     ),
+                );
+                // A changed default must neither lock an old holding out of edits
+                // nor turn a numeric purchase price into a different currency.
+                await sql`update stash.instance_config set currency='USD' where singleton`;
+                await run({
+                    action: "asset.update",
+                    id: cachedHolding,
+                    asset: {
+                        ...asset("gold", 5),
+                        name: "Retained NZD holding",
+                    },
+                    liabilityIds: [],
+                });
+                const [retained] = await sql<
+                    {
+                        currency: string;
+                        purchase_value: string;
+                        current_value: string;
+                        quote_currency: string;
+                    }[]
+                >`
+                    select a.currency,a.purchase_value,a.current_value,p.currency as quote_currency
+                    from stash.other_asset a join stash.precious_metal_price p on p.id=a.metal_price_id
+                    where a.id=${cachedHolding}`;
+                assert.deepEqual(retained, {
+                    currency: "NZD",
+                    purchase_value: "75.00",
+                    current_value: "750.00",
+                    quote_currency: "NZD",
+                });
+                await assert.rejects(
+                    () =>
+                        run({
+                            action: "asset.update",
+                            id: cachedHolding,
+                            asset: { ...asset("gold", 5), currency: "USD" },
+                            liabilityIds: [],
+                        }),
+                    /Recorded values and currency cannot change/,
                 );
                 verified = true;
                 throw rollback;

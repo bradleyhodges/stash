@@ -11,5 +11,6 @@ export function withRangeParams(href: string, search: string): string {
     }
 
     const query = params.toString();
+
     return query ? `${path}?${query}` : path;
 }

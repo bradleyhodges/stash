@@ -9,7 +9,9 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import type { Transaction } from "@/lib/transactions/types";
+
 import { MerchantLogo } from "./merchant-logo";
 
 export function MerchantDialog({
@@ -21,6 +23,7 @@ export function MerchantDialog({
 }) {
     const details = transaction.merchantDetails;
     if (!details) return null;
+
     return (
         <Dialog
             open
@@ -38,7 +41,7 @@ export function MerchantDialog({
                             }}
                             containerClassName="size-12"
                         />
-                        <DialogTitle className="wrap-break-word min-w-0">
+                        <DialogTitle className="min-w-0 wrap-break-word">
                             {details.brand}
                         </DialogTitle>
                     </div>
@@ -85,7 +88,7 @@ export function MerchantDialog({
                     !details.domain &&
                     !details.help &&
                     !details.phone && (
-                        <p className="text-muted-foreground text-sm">
+                        <p className="text-sm text-muted-foreground">
                             No further business details are available yet.
                         </p>
                     )}
@@ -107,7 +110,7 @@ function Detail({
     return (
         <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="wrap-break-word min-w-0">{children}</dd>
+            <dd className="min-w-0 wrap-break-word">{children}</dd>
         </div>
     );
 }

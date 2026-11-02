@@ -131,6 +131,7 @@ export function taxReportRows(
             ),
         );
     }
+
     return rows;
 }
 
@@ -152,8 +153,10 @@ export function taxReportCsv(rows: TaxReportRow[]): string {
                 : /^[\s]*[=+@-]/.test(value)
                   ? `'${value}`
                   : value;
+
         return `"${text.replaceAll('"', '""')}"`;
     };
+
     return [
         "Description,Value",
         ...rows.map((row) => row.map(cell).join(",")),

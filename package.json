@@ -12,14 +12,15 @@
     },
     "scripts": {
         "build": "pnpm run images:optimize && turbo build",
-        "dev": "portless run turbo dev",
+        "dev": "pnpm --filter server dev",
         "images:optimize": "node scripts/optimize-images/index.mjs",
         "images:check": "node scripts/optimize-images/index.mjs --check",
         "lint": "biome check . --config-path ./biome.json",
         "lint:knip": "knip",
         "lint:sherif": "pnpm sherif --fix --select highest",
         "lint:biome": "node scripts/biome-check/index.cjs",
-        "format": "node scripts/format-tailwind/index.cjs",
+        "format": "node scripts/format-tailwind/index.mjs",
+        "format:check": "node scripts/format-tailwind/index.mjs --check",
         "format:biome": "biome check . --write --skip-parse-errors --config-path ./biome.json",
         "analyze": "turbo analyze",
         "translate": "turbo translate",
@@ -41,11 +42,15 @@
         "@total-typescript/ts-reset": "^0.6.1",
         "@turbo/gen": "^2.11.9",
         "@types/node": "^26.6.5",
+        "chalk": "^6.0.1",
+        "cli-progress": "^3.12.0",
         "deepsec": "^2.3.10",
         "gzip-size": "^7.0.0",
+        "ignore": "^7.0.13",
         "knip": "^6.41.0",
         "mkdirp": "^3.0.1",
         "next": "16.4.2",
+        "ora": "^9.4.1",
         "patch-package": "^8.0.1",
         "portless": "^0.15.8",
         "prettier": "^3.9.10",
@@ -62,7 +67,7 @@
         "typescript": "^7.0.2"
     },
     "engines": {
-        "node": ">=20.9.0"
+        "node": ">=22.19.0"
     },
     "packageManager": "pnpm@12.14.0",
     "overrides": {

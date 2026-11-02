@@ -6,6 +6,7 @@ function payoffLabel(status: LoanPerformance["status"], date: string | null) {
     if (date) return dateLabel(date);
     if (status === "not-repaying") return "Not repaying";
     if (status === "beyond-horizon") return "Beyond 50 years";
+
     return "Not available";
 }
 
@@ -20,6 +21,7 @@ function _scenarioPayoff(
                 ? loan.scenarios[scenario].payoffDate
                 : loan.payoffDate,
         );
+
     return dates.every((date) => date !== null)
         ? (dates
               .filter((date) => date !== null)
@@ -32,6 +34,7 @@ function timeSaved(days: number) {
     if (days < 30) return `${days} ${days === 1 ? "day" : "days"}`;
     const years = days >= 365;
     const amount = Math.round((days / (years ? 365.25 : 30.4375)) * 10) / 10;
+
     return `about ${amount} ${years ? "year" : "month"}${amount === 1 ? "" : "s"}`;
 }
 
@@ -44,6 +47,7 @@ function AccelerationSavings({ loan }: { loan: LoanPerformance }) {
             : null,
         savings.daysSaved !== null ? timeSaved(savings.daysSaved) : null,
     ].filter((part) => part !== null);
+
     return (
         <p className="text-xs leading-5">
             Your {money(loan.extraMonthlyPayment, loan.currency)} monthly Budget
@@ -80,6 +84,7 @@ function RateScenarios({ loan }: { loan: LoanPerformance }) {
         },
         { label: "Higher rate", ...scenarios.higher },
     ];
+
     return (
         <div className="space-y-2 pt-1">
             <table className="w-full table-fixed text-left text-xs">
@@ -115,7 +120,7 @@ function RateScenarios({ loan }: { loan: LoanPerformance }) {
                     {cases.map((scenario) => (
                         <tr
                             key={scenario.label}
-                            className="border-kumo-line border-t align-top"
+                            className="border-t border-kumo-line align-top"
                         >
                             <th scope="row" className="py-2 pe-2 font-medium">
                                 {scenario.label}
@@ -131,21 +136,21 @@ function RateScenarios({ loan }: { loan: LoanPerformance }) {
                                     scenario.payoffDate,
                                 )}
                             </td>
-                            <td className="wrap-break-word py-2 tabular-nums">
+                            <td className="py-2 wrap-break-word tabular-nums">
                                 {money(scenario.futureInterest, loan.currency)}
                             </td>
                         </tr>
                     ))}
                 </tbody>
             </table>
-            <p className="text-kumo-subtle text-xs leading-5">
+            <p className="text-xs leading-5 text-kumo-subtle">
                 Lower and higher cases use the historical 10th and 90th
                 percentiles of rolling 12-month rate changes, bracketing the
                 current rate. Each change ramps over the first 365 days, then
                 the rate is held constant. These are sensitivity cases, not a
                 probability forecast or confidence interval.
             </p>
-            <p className="text-kumo-subtle text-xs leading-5">
+            <p className="text-xs leading-5 text-kumo-subtle">
                 Source:{" "}
                 <a
                     href={evidence.sourceUrl}
@@ -230,12 +235,12 @@ export function LiabilityPerformanceDetails({
             </p> */}
 
             <details className="group w-full">
-                <summary className="ml-auto w-fit cursor-pointer rounded-sm text-kumo-subtle/60 text-xs underline decoration-[#f5f5f5] underline-offset-4 transition-colors hover:text-kumo-subtle focus-visible:outline-2 focus-visible:outline-offset-4">
+                <summary className="ml-auto w-fit cursor-pointer rounded-sm text-xs text-kumo-subtle/60 underline decoration-[#f5f5f5] underline-offset-4 transition-colors hover:text-kumo-subtle focus-visible:outline-2 focus-visible:outline-offset-4">
                     Loan estimates and assumptions
                 </summary>
 
                 <div className="mt-3 space-y-4 rounded-lg border border-kumo-line p-4">
-                    <p className="text-kumo-subtle text-xs leading-5">
+                    <p className="text-xs leading-5 text-kumo-subtle">
                         Calculated {dateLabel(asOf)}. The baseline holds each
                         current rate constant and uses dated repayments at the
                         saved frequency, with Budget extras paid separately each
@@ -253,7 +258,7 @@ export function LiabilityPerformanceDetails({
                         <section
                             key={loan.id}
                             aria-label={`${loan.name} estimate`}
-                            className="space-y-2 border-kumo-line border-t pt-3"
+                            className="space-y-2 border-t border-kumo-line pt-3"
                         >
                             <h3 className="font-medium">{loan.name}</h3>
                             <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-xs sm:grid-cols-3">
@@ -342,7 +347,7 @@ export function LiabilityPerformanceDetails({
                             <AccelerationSavings loan={loan} />
                             <RateScenarios loan={loan} />
                             {loan.historyEstimated && (
-                                <p className="text-kumo-subtle text-xs">
+                                <p className="text-xs text-kumo-subtle">
                                     Missing history is reconstructed between
                                     recorded balances. Past interest uses the
                                     greater of monthly estimated accrual and
@@ -354,7 +359,7 @@ export function LiabilityPerformanceDetails({
                                 </p>
                             )}
                             {loan.issues.length > 0 && (
-                                <ul className="list-disc space-y-1 ps-4 text-kumo-subtle text-xs">
+                                <ul className="list-disc space-y-1 ps-4 text-xs text-kumo-subtle">
                                     {loan.issues.map((issue) => (
                                         <li key={issue}>{issue}</li>
                                     ))}

@@ -127,6 +127,7 @@ function element<T extends HTMLElement = HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     expect(node, selector).not.toBeNull();
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 

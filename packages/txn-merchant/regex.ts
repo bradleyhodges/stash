@@ -10,5 +10,6 @@ export function compileRegex(
         (flags.includes("i") ? RE2JS.CASE_INSENSITIVE : 0) |
         (flags.includes("m") ? RE2JS.MULTILINE : 0) |
         (flags.includes("s") ? RE2JS.DOTALL : 0);
+
     return RE2JS.compile(pattern, bits);
 }

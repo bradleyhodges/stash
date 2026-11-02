@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { payeeCommandSchema, payeeNameSchema } from "../payees/schemas";
 import { privatePayeeCommand, publicPayeeCommandSchema } from "../payees/wire";
 import { toPublicId } from "../records/identifiers";

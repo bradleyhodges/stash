@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
     applyEnvironmentOverrides,
     publicInstanceConfig,
@@ -8,6 +9,24 @@ import {
     instanceConfigPatchSchema,
     instanceConfigSchema,
 } from "../instance-config/schema";
+
+test("shared logos default on and explicit environment false overrides storage", () => {
+    const defaults = instanceConfigSchema.parse({});
+    assert.equal(defaults.is_logo_contribution_enabled, true);
+    assert.equal(
+        applyEnvironmentOverrides(defaults, {
+            STASH_IS_LOGO_CONTRIBUTION_ENABLED: "false",
+        }).is_logo_contribution_enabled,
+        false,
+    );
+    assert.deepEqual(
+        instanceConfigPatchSchema.parse({
+            version: 1,
+            values: { is_logo_contribution_enabled: false },
+        }).values,
+        { is_logo_contribution_enabled: false },
+    );
+});
 
 test("display formats default correctly and accept only the supported exact overrides", () => {
     const defaults = instanceConfigSchema.parse({});
@@ -125,6 +144,7 @@ test("invalid environment input fails with only the field name, never its value"
                 assert.ok(error instanceof Error);
                 assert.ok(error.message.includes(key));
                 assert.ok(!error.message.includes(value));
+
                 return true;
             },
         );
@@ -151,6 +171,38 @@ test("admin response masks saved and overridden secrets", () => {
     assert.equal(publicState.secrets.redbark_api_key.saved, true);
     assert.equal(publicState.overrides.redbark_api_key, true);
     assert.equal("redbark_api_key" in publicState.values, false);
+    assert.equal("stash_pro_product_key" in publicState.values, false);
+    assert.deepEqual(publicState.secrets.stash_pro_product_key, {
+        configured: true,
+        saved: true,
+    });
+});
+
+test("product key environment overrides remain secret, including an explicit empty override", () => {
+    const stored = {
+        version: 1,
+        updated_at: "2026-10-28T00:00:00Z",
+        values: instanceConfigSchema.parse({
+            stash_pro_product_key: "saved-product-key",
+        }),
+    };
+    for (const value of ["environment-product-key", ""]) {
+        const environment = { STASH_STASH_PRO_PRODUCT_KEY: value };
+        assert.equal(
+            applyEnvironmentOverrides(stored.values, environment)
+                .stash_pro_product_key,
+            value,
+        );
+        const state = publicInstanceConfig(stored, environment);
+        assert.equal("stash_pro_product_key" in state.values, false);
+        assert.deepEqual(state.secrets.stash_pro_product_key, {
+            configured: !!value,
+            saved: true,
+        });
+        assert.equal(state.overrides.stash_pro_product_key, true);
+        assert.ok(!JSON.stringify(state).includes("saved-product-key"));
+        assert.ok(!JSON.stringify(state).includes("environment-product-key"));
+    }
 });
 
 test("schema rejects invalid DNS families and TTL bounds", () => {

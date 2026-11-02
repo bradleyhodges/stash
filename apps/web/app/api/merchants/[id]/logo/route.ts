@@ -7,6 +7,7 @@ import {
     IdentifierError,
 } from "@repo/database/records/identifiers";
 import { captureSentryException } from "@repo/observability/error";
+
 import { merchantLogoResponse } from "@/lib/merchantLogoResponse";
 
 export const runtime = "nodejs";
@@ -19,6 +20,7 @@ export async function GET(
 ) {
     try {
         const { id } = await context.params;
+
         return await merchantLogoResponse(
             request,
             fromPublicId("merchant", id),
@@ -37,6 +39,7 @@ export async function GET(
                           and t.deleted_at is null and a.deleted_at is null limit 1`,
                         AbortSignal.timeout(10_000),
                     );
+
                     return row !== null;
                 },
                 load: readMerchantLogo,
@@ -51,6 +54,7 @@ export async function GET(
         captureSentryException(new Error("Merchant logo unavailable"), {
             tags: { feature: "merchant.logo" },
         });
+
         return new Response(null, {
             status: 503,
             headers: { "cache-control": "private, no-store" },

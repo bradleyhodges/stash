@@ -1,5 +1,6 @@
 import { ArrowsClockwise, type Icon } from "@phosphor-icons/react";
 import React from "react";
+
 import { cn } from "../../utils/cn";
 import { useLinkComponent } from "../../utils/link-provider";
 import { Loader } from "../loader/loader";
@@ -15,6 +16,7 @@ function IconSlot({ icon }: { icon?: Icon | React.ReactNode }) {
     if (!icon) return null;
     if (React.isValidElement(icon)) return icon;
     const IconComponent = icon as React.ComponentType<Record<string, unknown>>;
+
     return <IconComponent />;
 }
 
@@ -205,7 +207,7 @@ export function LinkButton({
             ref={ref}
             className={cn(
                 buttonVariants({ variant, size, shape }),
-                "no-underline! flex items-center",
+                "flex items-center no-underline!",
                 className,
             )}
             href={href}

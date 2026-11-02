@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { decimal } from "./money.ts";
 import { compileRegex } from "./regex.ts";
 
@@ -30,6 +31,7 @@ const regex = z
     .refine((value) => {
         try {
             compileRegex(value);
+
             return true;
         } catch {
             return false;
@@ -83,6 +85,7 @@ const amount = z
             lower.some((l) => decimal(value.lt) === l)
         )
             return false;
+
         return (
             !value.currency?.eq ||
             !value.currency.in ||
@@ -106,6 +109,7 @@ export const identitySchema = z.strictObject({
         .max(2048)
         .refine((value) => {
             const url = new URL(value);
+
             return url.protocol === "https:" && !url.username && !url.password;
         }, "Help must be a credential-free HTTPS URL")
         .nullable()
@@ -115,6 +119,7 @@ export const identitySchema = z.strictObject({
         .regex(/^[0-9]{11}$/)
         .refine((value) => {
             const weights = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+
             return (
                 [...value].reduce(
                     (sum, digit, i) =>

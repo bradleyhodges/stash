@@ -1,5 +1,6 @@
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
+
 import { IncomePage } from "@/app/components/income/income-page";
 
 export const metadata: Metadata = createMetadata({
@@ -19,5 +20,6 @@ export default async function Page({
         section === "stripe"
             ? section
             : "employment";
+
     return <IncomePage key={initialSection} initialSection={initialSection} />;
 }

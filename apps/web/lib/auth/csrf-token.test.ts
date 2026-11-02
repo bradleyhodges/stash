@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
     CSRF_TOKEN_LENGTH,
     createPortalCsrfToken,

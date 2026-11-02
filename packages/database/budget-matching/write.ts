@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import {
     inTransaction,
@@ -43,6 +44,7 @@ export async function writeBillMatchingInTransaction(
                 "Choose available booked expenses in one currency",
                 400,
             );
+
         return {
             ...suggestBillConditions(rows),
             prefill: suggestBillPaymentPrefill(rows),
@@ -58,6 +60,7 @@ export async function writeBillMatchingInTransaction(
             throw new DomainError(
                 "Request key was already used with different data",
             );
+
         return previous.result;
     }
     const [{ count }] = await sql<
@@ -78,12 +81,14 @@ export async function writeBillMatchingInTransaction(
     }
     const result = { success: true as const, id };
     await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+
     return result;
 }
 export async function writeBillMatching(user: string, input: unknown) {
     const parsed = billMatchingCommandSchema.safeParse(input);
     if (!parsed.success)
         throw new DomainError("Check the bill matching conditions", 400);
+
     return inTransaction((sql) =>
         writeBillMatchingInTransaction(sql, user, parsed.data),
     );
@@ -178,6 +183,7 @@ export async function saveBillRuleInTransaction(
         intervalToleranceDays,
         descriptionKeywords,
     });
+
     return requireRow(
         await sql<
             { id: string }[]

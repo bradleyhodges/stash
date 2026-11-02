@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { transactionDescription } from "../../app/components/wealth/transactions/description";
 import {
     initialTransactionFilters,

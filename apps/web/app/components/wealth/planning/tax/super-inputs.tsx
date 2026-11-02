@@ -53,7 +53,7 @@ export function TaxSuperInputs({ state }: { state: TaxScenarioState }) {
                 field="coContributionEligible"
                 label="I meet co-contribution eligibility, including age, visa, balance, contribution-cap and 10% employment/business income tests"
             />
-            <p className="text-kumo-subtle text-sm leading-5">
+            <p className="text-sm leading-5 text-kumo-subtle">
                 Government contributions go to your super fund. Eligibility is
                 not determined from salary alone; check the official sources
                 before enabling either option.

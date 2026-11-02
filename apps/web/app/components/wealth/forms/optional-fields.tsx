@@ -9,6 +9,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
+
 import motionStyles from "./form-motion.module.css";
 
 /** Keep optional inputs mounted and reveal them before validation moves focus. */
@@ -47,9 +48,9 @@ export function OptionalFields({
                 )}
             >
                 <span>
-                    <span className="block font-medium text-base">{title}</span>
+                    <span className="block text-base font-medium">{title}</span>
                     {description && (
-                        <span className="mt-1 block text-kumo-subtle text-sm leading-5">
+                        <span className="mt-1 block text-sm leading-5 text-kumo-subtle">
                             {description}
                         </span>
                     )}
@@ -64,7 +65,7 @@ export function OptionalFields({
             <CollapsibleContent
                 keepMounted
                 className={cn(
-                    "space-y-4 border-kumo-line border-t p-4",
+                    "space-y-4 border-t border-kumo-line p-4",
                     contentClassName,
                 )}
             >

@@ -1,5 +1,6 @@
 import { arrayMove } from "@dnd-kit/helpers";
 import { readRuleConditions } from "@repo/database/transactions/rule-conditions";
+
 import type { TransactionRule } from "./types";
 
 export interface RuleConditionRow {
@@ -15,6 +16,7 @@ export function ruleConditionRows(
     const groups = rule
         ? readRuleConditions(rule.conditions, rule.pattern)
         : [[""]];
+
     return (groups.length ? groups : [[""]]).flatMap((group, groupIndex) =>
         group.map((phrase, index) => ({
             id: crypto.randomUUID(),
@@ -34,6 +36,7 @@ export function conditionGroups(rows: RuleConditionRow[]): string[][] {
         if (!groups.length || row.join === "OR") groups.push([]);
         groups[groups.length - 1].push(row.phrase.trim());
     }
+
     return groups;
 }
 
@@ -48,6 +51,7 @@ export function removeRuleCondition(
         next[index] = { ...next[index], join: "OR" };
     }
     next[0] = { ...next[0], join: "AND" };
+
     return next;
 }
 
@@ -65,6 +69,7 @@ export function moveRuleCondition(
         to >= rows.length
     )
         return rows;
+
     return arrayMove(rows, from, to).map((row, index) => ({
         ...row,
         join: rows[index].join,

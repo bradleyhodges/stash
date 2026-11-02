@@ -2,12 +2,15 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconTrash } from "@tabler/icons-react";
+
 import { useTransactionCommand } from "@/lib/transactions/client";
 import type { TransactionRule } from "@/lib/transactions/types";
+
 import { EntryDialog } from "../forms/entry-dialog";
 
 export function DeleteRule({ rule }: { rule: TransactionRule }) {
     const save = useTransactionCommand();
+
     return (
         <EntryDialog
             title={`Delete ${rule.name}`}

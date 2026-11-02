@@ -1,6 +1,8 @@
 import { cn } from "@repo/design-system/lib/utils";
+
 import type { IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import styles from "../../wealth/accounts/account-row.module.css";
 import { payFrequencyLabel } from "../shared/pay-frequency";
 import { EmployerLogo } from "./employer-logo";
@@ -24,7 +26,7 @@ export function EmploymentRow({
         >
             <div
                 className={cn(
-                    "group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base text-body transition-colors xl:gap-6",
+                    "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
                     styles.row,
                 )}
             >
@@ -33,18 +35,18 @@ export function EmploymentRow({
                         id={employment.employerId}
                         domain={employment.employer?.domain ?? employer?.domain}
                     />
-                    <div className="wrap-break-word flex flex-col gap-1 font-medium">
-                        <span className="truncate text-ellipsis leading-none">
+                    <div className="flex flex-col gap-1 font-medium wrap-break-word">
+                        <span className="truncate leading-none text-ellipsis">
                             {employment.employerName ?? "Employer not set"}
                         </span>
 
-                        <span className="truncate text-ellipsis font-normal text-kumo-subtle text-sm leading-none">
+                        <span className="truncate text-sm leading-none font-normal text-ellipsis text-kumo-subtle">
                             Since {dateLabel(employment.startDate)}
                         </span>
                     </div>
                 </span>
 
-                <span className="flex items-center gap-1 font-medium leading-none">
+                <span className="flex items-center gap-1 leading-none font-medium">
                     <EmploymentStatusBadge status={employment.status} />
                 </span>
 

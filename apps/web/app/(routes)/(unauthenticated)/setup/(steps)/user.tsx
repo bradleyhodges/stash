@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormContext } from "react-hook-form";
+
 import { InputField } from "@/app/components/setup/form-fields/input";
 import { PasswordField } from "@/app/components/setup/form-fields/password-field";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
@@ -54,6 +55,17 @@ export const UserStep = () => {
                     />
                 </div>
 
+                <InputField
+                    label="Email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="off"
+                    control={control}
+                    clearErrors={clearErrors}
+                    required
+                />
+
                 <PasswordField
                     name="password"
                     control={control}
@@ -63,9 +75,10 @@ export const UserStep = () => {
                     autoCapitalize="off"
                     autoCorrect="off"
                     placeholder="Enter a strong password"
+                    minLength={12}
                     required
                     clearErrors={clearErrors}
-                    onChange={(event) => {
+                    onChange={() => {
                         if (errors.confirmPassword) {
                             trigger("confirmPassword");
                         }

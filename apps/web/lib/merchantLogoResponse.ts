@@ -41,6 +41,7 @@ export async function merchantLogoResponse(
     headers.set("content-type", logo.content_type);
     if (request.headers.get("if-none-match") === headers.get("etag"))
         return new Response(null, { status: 304, headers });
+
     return new Response(Buffer.from(logo.content.slice(2), "hex"), { headers });
 }
 

@@ -1,5 +1,7 @@
 import { Button } from "@repo/design-system/components/button";
+
 import type { FamilyBenefitChild } from "@/lib/finance/family-benefits";
+
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { PlanningCheck } from "../fields/check";
@@ -8,18 +10,19 @@ import type { FamilyBenefitsState } from "./use-family-benefits";
 
 export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
     const { household, update, updateChild } = state;
+
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Add each child separately. Use assessed care for you and your
                 current partner combined. No names or dates of birth are needed.
             </p>
             {household.children.map((child, index) => (
                 <fieldset
                     key={child.id}
-                    className="space-y-3 border-kumo-line border-t pt-3"
+                    className="space-y-3 border-t border-kumo-line pt-3"
                 >
-                    <legend className="font-medium text-sm">
+                    <legend className="text-sm font-medium">
                         Child {index + 1}
                     </legend>
                     <FormGrid>
@@ -160,9 +163,10 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
 
 export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
     const { household, update, updateCase } = state;
+
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Use the assessed annual child-support amount, including deemed
                 private-collection entitlement. Assign the children in each case
                 above. The amount is split equally between those children; an
@@ -172,9 +176,9 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
             {household.maintenanceCases?.map((item, index) => (
                 <fieldset
                     key={item.id}
-                    className="space-y-3 border-kumo-line border-t pt-3"
+                    className="space-y-3 border-t border-kumo-line pt-3"
                 >
-                    <legend className="font-medium text-sm">
+                    <legend className="text-sm font-medium">
                         Child-support case {index + 1}
                     </legend>
                     <FormGrid>

@@ -1,6 +1,7 @@
-import { runTransactionLookups } from "./lookup-batches";
 import "server-only";
+
 import { createHash } from "node:crypto";
+
 import type { Database as DatabaseSchema } from "@repo/database";
 import {
     type DatabaseClient,
@@ -46,8 +47,10 @@ import { transactionSearch } from "@repo/database/transactions/search";
 import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
 import { writeTransaction } from "@repo/database/transactions/write";
 import { accountDisplayName } from "@repo/database/wealth/account-name";
+
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";
+import { runTransactionLookups } from "./lookup-batches";
 import { fromMinorUnits } from "./money";
 import { safeLogo, type TransferAccount, transactionKey } from "./presentation";
 import { presentTransactions } from "./presentation-server";
@@ -131,6 +134,7 @@ async function context(db: Database, userId: string) {
             "Reduce the number of transaction rules before continuing",
             409,
         );
+
     return {
         connections: connections.map((row) => row.id),
         accounts: accounts
@@ -176,14 +180,15 @@ type FeedRow = {
     category_id: string | null;
 };
 
-type CategoryAppearance = {
+interface CategoryAppearance {
     name: string | null;
     colour: string | null;
     icon: string | null;
-};
+}
 
 function present(value: string | null) {
     const trimmed = value?.trim();
+
     return trimmed ? trimmed : null;
 }
 
@@ -225,6 +230,7 @@ function lookupBatches(values: string[]): string[][] {
         bytes += size;
     }
     if (batch.length) batches.push(batch);
+
     return batches;
 }
 
@@ -357,6 +363,7 @@ async function shape(
             row,
         ]),
     );
+
     return rows.map((row) => {
         const annotation = annotations.get(
             JSON.stringify([row.user_redbark_id, row.account_id, row.id]),
@@ -426,6 +433,7 @@ async function shape(
         );
         if (shaped.categorisedBy !== "rule") return shaped;
         const ruleAppearance = named(shaped.category);
+
         return {
             ...shaped,
             categoryColour: ruleAppearance?.colour ?? null,
@@ -475,6 +483,7 @@ function feedQuery(
         conditions.push(sql`(t.description ilike ${pattern} or t.merchant_name ilike ${pattern} or t.reference ilike ${pattern}
             or exists (select 1 from ${merchantInStash} m where m.id = t.merchant_id and m.identity->>'brand' ilike ${pattern}))`);
     }
+
     return sql`from ${redbark_transactionInStash} t where ${sql.join(conditions, sql` and `)}`;
 }
 
@@ -508,6 +517,7 @@ async function scanRows<T extends Record<string, unknown>>(
             );
         if (page.length < 500) return rows;
     }
+
     return rows;
 }
 
@@ -533,6 +543,7 @@ async function matchingTransactions(
         rows.filter((row) => matchesTransactionDate(row.date, filters)),
         ctx,
     );
+
     return transactions.filter((row) =>
         matchesTransactionCategory(row.category, filters),
     );
@@ -555,6 +566,7 @@ async function matchingDateIdentities(
         signal,
     );
     signal?.throwIfAborted();
+
     return rows
         .filter((row) => matchesTransactionDate(row.date, filters))
         .map((row) => ({
@@ -573,6 +585,7 @@ export async function exportTransactions(
     const db = getDatabase();
     const ctx = await context(db, user);
     if (!ctx.connections.length || !ctx.accounts.length) return [];
+
     return matchingTransactions(db, user, ctx, filters, signal);
 }
 
@@ -600,6 +613,7 @@ async function presentFeed(
         );
         if (account) counterparts.set(transactionKey(transaction), account);
         if (!row.transfer_counterpart_id) return transaction;
+
         return {
             ...transaction,
             transfer: {
@@ -609,6 +623,7 @@ async function presentFeed(
             },
         };
     });
+
     return presentTransactions(
         db,
         userId,
@@ -650,6 +665,7 @@ export async function readTransactions(
         matching,
         signal,
     );
+
     return {
         ...empty,
         page: result.page,
@@ -694,6 +710,7 @@ export async function readTransaction(
     );
     if (!result.rows.length) return unavailable();
     const [transaction] = await presentFeed(db, userId, result.rows, ctx);
+
     return { transaction, categories: ctx.categories };
 }
 /** Limit scans to the latest 5,000 rows and disclose the sample boundary. */
@@ -701,6 +718,7 @@ export async function readSuggestions(
     userId: string,
 ): Promise<SuggestionState> {
     const state = await readRecurringCandidates(userId);
+
     return {
         ...state,
         suggestions: state.suggestions.map(
@@ -772,6 +790,7 @@ async function readRecurringCandidates(userId: string): Promise<
     }
     await runTransactionLookups(decisionLookups);
     const suggestions = candidates.filter((row) => !decided.has(row.key));
+
     return { suggestions, sampleSize: transactions.length, limited };
 }
 export async function updateTransactions(
@@ -800,6 +819,7 @@ export async function updateTransactions(
                 await readRecurringCandidates(userId)
             ).suggestions.find((row) => row.key === command.key);
         }
+
         return await writeTransaction(userId, command, suggestion);
     } catch (error) {
         if (error instanceof WealthAccessError) throw error;

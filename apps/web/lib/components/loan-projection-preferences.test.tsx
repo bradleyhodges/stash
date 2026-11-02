@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { LoanProjectionPreferences } from "../../app/components/settings/preferences/loan-projection-preferences";
 
 const api = vi.hoisted(() => ({ query: vi.fn(), save: vi.fn() }));
@@ -18,6 +19,7 @@ const render = () =>
 function checkbox() {
     const element = container.querySelector<HTMLElement>('[role="checkbox"]');
     if (!element) throw new Error("Expected the historical rate preference");
+
     return element;
 }
 beforeEach(async () => {

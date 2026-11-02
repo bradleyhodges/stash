@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { fromPublicId } from "./identifiers";
 import { RECORD_PATHS, recordHref, recordResourceKind } from "./links";
 
@@ -20,6 +21,7 @@ export const recordLinkSchema = z
     .refine((link) => {
         try {
             fromPublicId(recordResourceKind(link.type), link.id);
+
             return link.href === recordHref(link.type, link.id);
         } catch {
             return false;

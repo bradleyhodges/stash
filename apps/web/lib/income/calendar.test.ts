@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { calendarWeek } from "./calendar";
 
 describe("calendar preference convention", () => {

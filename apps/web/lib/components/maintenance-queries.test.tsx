@@ -6,6 +6,7 @@ import {
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { AboutVars } from "@/app/components/settings/application/about-vars";
 import { VersionStatus } from "@/app/components/settings/application/version-status";
 import {
@@ -26,10 +27,12 @@ it.each(["plain", "failure", "json"])(
             if (String(input).endsWith("/health")) {
                 if (health === "json")
                     return Response.json({ mode: "ready", db: true });
+
                 return new Response(health === "plain" ? "OK" : "Bad Gateway", {
                     status: health === "plain" ? 200 : 502,
                 });
             }
+
             return Response.json(
                 String(input).endsWith("/version")
                     ? { installedVersion: "1.0.0", status: "disabled" }

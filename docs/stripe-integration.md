@@ -4,12 +4,11 @@ Stash imports Stripe balance history for income attribution. It never creates ch
 
 ## Configure
 
-1. Set `STASH_ENCRYPTION_KEY` in both the web and API server environments to the same cryptographically random 32-byte value encoded as 64 hexadecimal characters. Keep it stable and back it up securely alongside database recovery material. It is a server secret, never a `NEXT_PUBLIC_` setting. Existing ciphertext is upgraded using the old `STASH_INTEGRATION_ENCRYPTION_KEY` during the instance configuration migration.
-2. Set a strong `CRON_SECRET` of at least 16 characters on the API server.
-   For a reverse proxy, set the application URL in Settings or use `STASH_INSTANCE_URL` with the exact public origin (for example, `https://stash.example.com`). Mutations reject missing or foreign origins and require the browser's submitted CSRF token to match its cookie.
+1. Set `STASH_ENCRYPTION_KEY` for core and web to the same cryptographically random 32-byte value encoded as 64 hexadecimal characters. The combined container shares this setting between both processes. Keep it stable and back it up securely alongside database recovery material. It is a server secret, never a `NEXT_PUBLIC_` setting. Existing ciphertext is upgraded using the old `STASH_INTEGRATION_ENCRYPTION_KEY` supplied only to core during migration.
+2. For a reverse proxy, set the application URL in Settings or use `STASH_INSTANCE_URL` with the exact public origin (for example, `https://stash.example.com`). Mutations reject missing or foreign origins and require the browser's submitted CSRF token to match its cookie.
 3. In Stripe, create a **restricted** key with **Accounts — Read** and **Balance Transaction Sources — Read**. Leave write permissions disabled. These permissions were verified against Stripe's actual permission errors for the account and expanded balance-history endpoints.
 4. In **Income → Stripe**, choose **Connect Stripe** and enter the restricted key. If a key has already been entered in `user_preferences.stripe_api_key`, leave the input blank to verify that saved key.
-5. Run `GET /cron/stripe` on the API app every five minutes, authenticating with `Authorization: Bearer <CRON_SECRET>`. The checked-in Vercel schedule configures the same path; other hosts must run an equivalent scheduler. Query-string secrets are not accepted.
+5. Core schedules the Stripe imports job every five minutes by default. Administrators can change its schedule, enable or disable it, request a run and inspect history in Application settings → Jobs. No cron HTTP endpoint, external scheduler or cron secret is required. Instance-level Stripe enablement remains authoritative even for manual runs.
 
 The existing `user_preferences.is_stripe_integration_enabled` flag controls imports. The existing `stripe_api_key` column stores a versioned AES-256-GCM envelope after successful connection, bound to the owner ID. An initial plaintext restricted key entered directly into this column is accepted only during explicit verification, then replaced with its encrypted envelope. The API never returns either form of the key. Browser database roles cannot read the preferences or integration tables.
 
@@ -23,7 +22,7 @@ Changing the encryption key without re-encrypting the saved credentials makes th
 - History imports from the beginning in bounded pages of 100. Each run imports at most two pages for one claimed connection, with a 45-second overall budget. Larger histories continue on the next scheduled run.
 - Each cycle has a fixed upper timestamp, saved cursor and fenced database lease. Cache rows and cursor updates commit atomically. Replaying a page updates its existing transaction IDs.
 - After a completed cycle, the next hourly cycle overlaps seven days. Each run also refreshes at most one oldest pending transaction, independently of the overlap. New-page progress is saved first so a broken old transaction cannot block new receipts.
-- Failures record safe error codes and back off, up to an hour. The Income page shows connection health and the last completed import. Cron returns failure status when a task fails; a failed health write also fails the job rather than being swallowed.
+- Failures record safe error codes and back off, up to an hour. The Income page shows connection health and the last completed import. Core job history reports failed or partial work honestly; a failed health write also fails the job rather than being swallowed.
 - Gross amount, fee and net amount remain distinct integer minor units in the cache, with the original currency. Income reporting uses Stripe's currency rules, including its special handling of ISK and UGX, rather than assuming that every currency uses cents. Missing or unsupported amounts are shown as unavailable.
 - Only attribution fields are retained from expanded payment objects: source/customer IDs, description and bounded metadata. Payment methods and full billing/customer details are not stored. Metadata is limited to 50 entries with keys up to 40 characters and values up to 500 characters. Rules see metadata on the expanded payment source; customer or subscription metadata is not automatically inherited.
 
@@ -39,6 +38,6 @@ This is cash-receipt tracking, not a tax return or rental arrears ledger. Expect
 
 ## Checks and sources
 
-Run `pnpm --filter api test:stripe`, `pnpm --filter web test`, and both app type checks after changing the contract. Database rollback suites cover owner boundaries, rule conflicts, idempotency and sync leases. Use a test-mode restricted key when exercising provider-side scenarios; Stash itself only performs GET requests against Stripe.
+Run `pnpm --filter server test`, `pnpm --filter web test`, `pnpm --filter server typecheck` and `pnpm --filter web typecheck` after changing the contract. Preserved Stripe domain tests live under `apps/server/tests/jobs/domain/stripe`. Database rollback suites cover owner boundaries, rule conflicts, idempotency and sync leases. Use a test-mode restricted key when exercising provider-side scenarios; Stash itself only performs GET requests against Stripe.
 
 Primary references: [balance transaction list](https://docs.stripe.com/api/balance_transactions/list), [balance transaction fields](https://docs.stripe.com/api/balance_transactions/object), [restricted keys](https://docs.stripe.com/keys/restricted-api-keys), [currencies](https://docs.stripe.com/currencies), [metadata](https://docs.stripe.com/metadata), and [Endive API version](https://docs.stripe.com/changelog/endive).

@@ -1,4 +1,5 @@
 import { IconTarget } from "@tabler/icons-react";
+
 import { GoalsController } from "@/app/components/wealth/goals/controller";
 import { GoalDialog } from "@/app/components/wealth/goals/dialog";
 import {

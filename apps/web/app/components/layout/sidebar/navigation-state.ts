@@ -1,6 +1,6 @@
-type NavigationItemLike = {
+interface NavigationItemLike {
     href?: string | null;
-};
+}
 
 const normalizePath = (value: string) => {
     const path = value.trim();

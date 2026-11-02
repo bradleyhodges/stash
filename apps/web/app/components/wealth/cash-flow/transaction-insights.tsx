@@ -6,7 +6,9 @@ import {
 } from "@repo/database/transactions/cash-flow";
 import { IconBomb } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { useCashFlow } from "@/lib/transactions/client";
+
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
 import styles from "./cash-flow.module.css";
@@ -28,19 +30,19 @@ export function TransactionInsights({
 
     if (!cashFlowFilters.safeParse(filters).success)
         return (
-            <p className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-kumo-subtle text-sm">
+            <div className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-sm text-kumo-subtle">
                 <div className="flex flex-col items-center justify-center gap-1.5">
                     <IconBomb stroke={2} className="size-7 opacity-50" />
-                    <p className="font-semibold text-[14px]">
+                    <p className="text-[14px] font-semibold">
                         Whoa there, cowboy! That's a lot of data
                     </p>
-                    <p className="max-w-sm text-pretty text-center text-sm opacity-80">
+                    <p className="max-w-sm text-center text-sm text-pretty opacity-80">
                         Charts are available for selections of up to 365 days.
                         If you want the stats, you'll need to narrow your
                         search.
                     </p>
                 </div>
-            </p>
+            </div>
         );
 
     return (
@@ -64,7 +66,7 @@ export function TransactionInsights({
                     <>
                         <EmptyState
                             title="No matching cash flow"
-                            description="Try a different account, description or period. Only posted AUD activity, excluding transfers and ignored receipts, is included."
+                            description={`Try a different account, description or period. Only posted ${flow.currency} activity, excluding transfers and ignored receipts, is included.`}
                         />
                         <FlowCoverage flow={flow} />
                     </>
@@ -79,6 +81,7 @@ export function TransactionInsights({
                             <FlowTrend flow={flow} />
                             <FlowSpending flow={flow} />
                         </div>
+                        <FlowCoverage flow={flow} />
                     </div>
                 )}
             </SectionContent>

@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
+
 import { FieldError } from "@/app/components/wealth/forms/form-state";
 import { InfoPopover } from "@/app/components/wealth/shared/info-popover";
 import Link from "@/lib/link";
@@ -38,6 +39,7 @@ export const LoginForm = ({
         },
         resolver: (values) => {
             const result = signInSchema.safeParse(values);
+
             return result.success
                 ? { values: result.data, errors: {} }
                 : {
@@ -76,7 +78,7 @@ export const LoginForm = ({
                     "Unable to sign in. Check the instance logs for more details.",
                 );
 
-                throw new Error(error as string);
+                throw new Error(error!);
             }
 
             if (credentials.staySignedIn) saveUsername(credentials.username);
@@ -123,7 +125,7 @@ export const LoginForm = ({
                 <Field className="gap-2">
                     <FieldLabel
                         htmlFor="username"
-                        className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                        className="flex items-center gap-0.5 text-sm font-semibold text-[#32373d] dark:text-foreground"
                         data-slot="field-label"
                     >
                         Username
@@ -157,7 +159,7 @@ export const LoginForm = ({
                 <Field className="gap-2">
                     <FieldLabel
                         htmlFor="password"
-                        className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                        className="flex items-center gap-0.5 text-sm font-semibold text-[#32373d] dark:text-foreground"
                         data-slot="field-label"
                     >
                         Password
@@ -210,7 +212,7 @@ export const LoginForm = ({
                         href="https://docs.usestash.net/forgot-password"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-auto inline-block shrink-0 font-semibold text-sm underline-offset-4 hover:underline"
+                        className="ml-auto inline-block shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
                     >
                         Forgot your password?
                     </Link>

@@ -7,6 +7,7 @@ import {
     type BudgetColumn,
 } from "@repo/database/budget/editor-types";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
+
 import {
     BUDGET_INCOME_GROUP,
     budgetCategoryNames,
@@ -45,6 +46,7 @@ export function budgetExpenseShare(
         plan.monthlyExpenses <= 0
     )
         return null;
+
     return (entry.monthlyAmount / plan.monthlyExpenses) * 100;
 }
 
@@ -120,6 +122,7 @@ export function budgetGroups(
                     : String(av).localeCompare(String(bv));
             if (compared) return compared * (sort.direction === "asc" ? 1 : -1);
         }
+
         return (
             (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
                 (order.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
@@ -132,6 +135,7 @@ export function budgetGroups(
               .filter((id) => id.startsWith("category:"))
               .map((id) => ({ category: id.slice(9) }))
         : [];
+
     return [
         {
             id: BUDGET_INCOME_GROUP,

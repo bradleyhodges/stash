@@ -1,4 +1,5 @@
 import type { Asset } from "@/lib/wealth/types";
+
 import { OTHER_ASSET_LABELS } from "./metal-value";
 
 const quantityFormatter = new Intl.NumberFormat("en-AU", {
@@ -9,6 +10,7 @@ const quantityFormatter = new Intl.NumberFormat("en-AU", {
 export function assetIdentity(asset: Asset): string | null {
     if (asset.kind === "other" && asset.other && asset.other.type !== "other") {
         const quantity = asset.other.quantityGrams;
+
         return [
             OTHER_ASSET_LABELS[asset.other.type],
             quantity === null
@@ -20,6 +22,7 @@ export function assetIdentity(asset: Asset): string | null {
     }
     if (asset.kind === "vehicle" && asset.vehicle) {
         const vehicle = asset.vehicle;
+
         return (
             [
                 [
@@ -39,6 +42,7 @@ export function assetIdentity(asset: Asset): string | null {
     }
     if (asset.kind === "property" && asset.property) {
         const property = asset.property;
+
         return (
             [
                 property.addressLine1,
@@ -52,5 +56,6 @@ export function assetIdentity(asset: Asset): string | null {
                 .join(", ") || null
         );
     }
+
     return null;
 }

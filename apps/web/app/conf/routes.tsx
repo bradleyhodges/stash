@@ -54,7 +54,7 @@ const routes: Record<string, Route> = {
     accounts: { path: "/accounts", name: "Accounts", breadcrumb: "Accounts" },
     history: { path: "/history", name: "History", breadcrumb: "History" },
 };
-export type Route = {
+export interface Route {
     path: string;
     name: string;
     breadcrumb: string;
@@ -63,13 +63,13 @@ export type Route = {
      * Nested routes keyed by a human-friendly slug (e.g. "register", "edit")
      */
     children?: Record<string, Route>;
-};
+}
 
-type RouteMatch = {
+interface RouteMatch {
     route: Route;
     score: number;
     trail: Route[];
-};
+}
 
 const normalizePath = (value: string) => {
     const path = value.trim();

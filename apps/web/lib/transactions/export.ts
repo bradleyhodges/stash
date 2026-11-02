@@ -42,6 +42,7 @@ const columns = [
 function spreadsheetCell(value: unknown) {
     if (value === null || value === undefined) return "";
     const text = String(value);
+
     // Quoting alone does not prevent spreadsheets from evaluating formulas.
     return typeof value === "string" && /^\s*[=+@-]/.test(text)
         ? `'${text}`
@@ -64,7 +65,9 @@ export function serializeTransactions(
                 .replace(/\t/g, "\\t")
                 .replace(/\r/g, "\\r")
                 .replace(/\n/g, "\\n");
+
         return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
+
     return `${format === "csv" ? "\uFEFF" : ""}${[columns.join(delimiter), ...records.map((record) => columns.map((key) => cell(record[key])).join(delimiter))].join("\r\n")}\r\n`;
 }

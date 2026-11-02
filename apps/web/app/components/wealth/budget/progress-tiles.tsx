@@ -13,9 +13,11 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+
 import { rotateHexForDarkMode } from "@/lib/convertHexDark";
 import { budgetSummary } from "@/lib/wealth/budget-summary";
 import { money, percent } from "@/lib/wealth/format";
+
 import { ProgressTrack } from "../shared/visuals";
 
 const unallocatedColor = "oklch(87.2% 0.01 258.338)";
@@ -24,6 +26,7 @@ function sliceColors(row: { id: string; color: string }) {
     if (row.id === "unallocated") {
         return { light: unallocatedColor, dark: unallocatedColor };
     }
+
     return { light: row.color, dark: rotateHexForDarkMode(row.color) };
 }
 
@@ -76,6 +79,7 @@ export function BudgetProgressTiles({
     const config = Object.fromEntries(
         data.map((row) => {
             const colors = sliceColors(row);
+
             return [
                 row.key,
                 {
@@ -101,15 +105,15 @@ export function BudgetProgressTiles({
                         className="mt-1 size-6 shrink-0 text-emerald-700 dark:text-emerald-400"
                     />
                     <div className="min-w-0 space-y-1">
-                        <p className="font-medium text-kumo-subtle text-xs">
+                        <p className="text-xs font-medium text-kumo-subtle">
                             Monthly income
                         </p>
-                        <p className="font-bold text-xl tabular-nums">
+                        <p className="text-xl font-bold tabular-nums">
                             {amount(plan.monthlyIncome)}
                         </p>
                         <Link
                             href="/income"
-                            className="inline-flex items-center gap-0 text-primary text-xs hover:[&>svg]:translate-x-1 hover:[&>svg]:scale-100 hover:[&>svg]:opacity-100"
+                            className="inline-flex items-center gap-0 text-xs text-primary hover:[&>svg]:translate-x-1 hover:[&>svg]:scale-100 hover:[&>svg]:opacity-100"
                         >
                             Configure income{" "}
                             <IconArrowRight
@@ -126,13 +130,13 @@ export function BudgetProgressTiles({
                         className="mt-1 size-6 shrink-0 text-blue-700 dark:text-blue-400"
                     />
                     <div className="min-w-0 flex-1 space-y-1">
-                        <p className="font-medium text-kumo-subtle text-xs">
+                        <p className="text-xs font-medium text-kumo-subtle">
                             Total budgeted
                         </p>
-                        <p className="font-bold text-xl tabular-nums">
+                        <p className="text-xl font-bold tabular-nums">
                             {amount(summary.allocated)}
                         </p>
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-xs text-kumo-subtle">
                             {summary.incomeShare === null
                                 ? "No planned income"
                                 : `${percent(summary.incomeShare, 0)} of income`}
@@ -157,17 +161,17 @@ export function BudgetProgressTiles({
                     className="mt-1 size-6 shrink-0 text-indigo-700 dark:text-indigo-400"
                 />
                 <div className="min-w-0 space-y-1">
-                    <p className="font-medium text-kumo-subtle text-xs">
+                    <p className="text-xs font-medium text-kumo-subtle">
                         {overallocated ? "Over allocated" : "Left to allocate"}
                     </p>
                     <p
-                        className={`font-bold text-xl tabular-nums ${overallocated || incomplete ? "text-amber-700 dark:text-amber-300" : ""}`}
+                        className={`text-xl font-bold tabular-nums ${overallocated || incomplete ? "text-amber-700 dark:text-amber-300" : ""}`}
                     >
                         {incomplete
                             ? "Needs review"
                             : amount(Math.abs(summary.unallocated ?? 0))}
                     </p>
-                    <p className="max-w-48 text-kumo-subtle text-xs leading-5">
+                    <p className="max-w-48 text-xs leading-5 text-kumo-subtle">
                         {incomplete
                             ? "Complete missing amounts and review savings allocations."
                             : "After planned spending and savings allocations."}
@@ -176,13 +180,13 @@ export function BudgetProgressTiles({
             </div>
 
             <div className="min-w-0 bg-background p-5 md:col-span-2 xl:col-span-1">
-                <h2 className="font-semibold text-kumo-subtle text-sm">
+                <h2 className="text-sm font-semibold text-kumo-subtle">
                     Budget allocation
                 </h2>
                 {data.length ? (
                     <div className="mt-3 flex min-w-0 flex-col items-center gap-3 sm:flex-row">
                         <EChartsPieChart
-                            className="echarts size-40 shrink-0 [&_[data-slot='tooltip']>div]:min-w-48 [&_[data-slot='tooltip']_.tabular-nums]:before:content-['$']"
+                            className="echarts size-40 shrink-0 [&_[data-slot='tooltip']_.tabular-nums]:before:content-['$'] [&_[data-slot='tooltip']>div]:min-w-48"
                             data={data}
                             dataKey="value"
                             nameKey="key"
@@ -212,6 +216,7 @@ export function BudgetProgressTiles({
                                 .slice(0, 6)
                                 .map((row) => {
                                     const colors = sliceColors(row);
+
                                     return (
                                         <li
                                             key={row.id}
@@ -249,7 +254,7 @@ export function BudgetProgressTiles({
                         </ul>
                     </div>
                 ) : (
-                    <p className="mt-3 text-kumo-subtle text-sm">
+                    <p className="mt-3 text-sm text-kumo-subtle">
                         Add income and budget items to see your allocation.
                     </p>
                 )}

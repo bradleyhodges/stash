@@ -19,6 +19,7 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
+
 import {
     applyBudgetBulkAction,
     type BudgetBulkAction,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/wealth/budget-editor";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { useUnsavedBudget } from "@/lib/wealth/use-unsaved-budget";
+
 import { LoadState } from "../shared/load-state";
 import { Notice } from "../shared/notice";
 
@@ -93,6 +95,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         const current = draft.items.find(
             (item) => item.sourceKey === modalItem.sourceKey,
         );
+
         // A row owns its dialog: regroup only after Apply so category/type edits cannot unmount it.
         return setDraftItem(draft, {
             ...modalItem,
@@ -135,6 +138,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         invalidAmounts.length > 0 ||
         Boolean(previewDraft && draftChanged(previewDraft));
     useUnsavedBudget(dirty, resetEditSession, saving || savingColumns);
+
     return {
         draft,
         setDraft,
@@ -227,6 +231,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 const archived = applyBudgetBulkAction(next, [sourceKey], {
                     type: "delete",
                 });
+
                 return archived === next ? current : archived;
             });
             setSelection((current) =>
@@ -268,6 +273,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             if (!draft || saving || invalidAmounts.length) return;
             if (!draftChanged(draft)) {
                 resetEditSession();
+
                 return;
             }
             const payload = {
@@ -322,6 +328,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                     setError(
                         `Saved ${result.savedSourceKeys.length} items. Some changes still need attention: ${result.failures.map((failure) => `${names.get(failure.sourceKey) ?? "Budget item"}${failure.kind === "rule" ? " matching rule" : failure.kind === "delete" ? " deletion" : ""}: ${failure.error}`).join("; ")}. Your remaining changes are kept here.`,
                     );
+
                     return;
                 }
                 resetEditSession();
@@ -341,6 +348,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 setDraft((current) =>
                     current ? { ...current, visibleColumns: next } : current,
                 );
+
                 return;
             }
             setSavingColumns(true);
@@ -389,6 +397,7 @@ export function useBudgetEditor() {
     const editor = useContext(BudgetEditContext);
     if (!editor)
         throw new Error("Budget editor must be inside BudgetPlanProvider");
+
     return editor;
 }
 
@@ -396,6 +405,7 @@ export function useBudgetPagePlan() {
     const query = useContext(BudgetPlanContext);
     if (!query)
         throw new Error("Budget content must be inside BudgetPlanProvider");
+
     return query;
 }
 
@@ -405,6 +415,7 @@ export function BudgetPlanContent({ children }: { children: ReactNode }) {
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
+
     return (
         <>
             {query.error && (

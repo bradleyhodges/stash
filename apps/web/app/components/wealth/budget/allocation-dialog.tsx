@@ -10,7 +10,9 @@ import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -39,20 +41,24 @@ export function AllocationDialog({
     const startingMode =
         allocation?.mode ?? (preset === "cash_savings" ? "remainder" : "fixed");
     const [mode, setMode] = useState<SavingsAllocation["mode"]>(startingMode);
+    const [currency, setCurrency] = useState(
+        allocation ? (allocation.currency ?? "AUD") : plan.currency,
+    );
     const selectedGoal = plan.goals.find((g) => g.id === goalId);
     const defaultName =
         allocation?.name ??
         selectedGoal?.name ??
         (preset === "custom" ? "" : SAVINGS_PRESETS[preset]);
-    const accounts = plan.accounts.filter((a) => a.currency === "AUD");
+    const accounts = plan.accounts.filter((a) => a.currency === currency);
     const goals = plan.goals.filter(
         (g) =>
-            g.currency === "AUD" &&
+            g.currency === currency &&
             !plan.allocations.some(
                 (a) => a.goalId === g.id && a.id !== allocation?.id,
             ),
     );
     const allocatedGoal = allocation?.goalId ?? goalId ?? null;
+
     return (
         <EntryDialog
             url={
@@ -73,6 +79,10 @@ export function AllocationDialog({
             }
             onOpen={() => {
                 setMode(startingMode);
+                // Pin the record currency until this form closes, even if reports refresh.
+                setCurrency(
+                    allocation ? (allocation.currency ?? "AUD") : plan.currency,
+                );
                 draftId.current =
                     allocation?.id ?? createPublicId("allocation");
             }}
@@ -83,6 +93,7 @@ export function AllocationDialog({
                     requestId,
                     allocation: {
                         id: allocation?.id ?? draftId.current,
+                        currency: fieldText(form, "currency"),
                         name: fieldText(form, "name"),
                         preset: allocation?.preset ?? preset,
                         mode,
@@ -98,6 +109,7 @@ export function AllocationDialog({
             }
         >
             <AllocationFields
+                currency={currency}
                 allocation={allocation}
                 mode={mode}
                 setMode={setMode}
@@ -111,6 +123,7 @@ export function AllocationDialog({
 }
 
 function AllocationFields({
+    currency,
     allocation,
     mode,
     setMode,
@@ -119,6 +132,7 @@ function AllocationFields({
     goals,
     allocatedGoal,
 }: {
+    currency: string;
     allocation?: SavingsAllocation;
     mode: SavingsAllocation["mode"];
     setMode: (mode: SavingsAllocation["mode"]) => void;
@@ -129,7 +143,7 @@ function AllocationFields({
 }) {
     return (
         <>
-            {" "}
+            <input type="hidden" name="currency" value={currency} />
             <Field
                 name="name"
                 label="Allocation name"
@@ -152,7 +166,7 @@ function AllocationFields({
                     ]}
                 />
                 {mode === "remainder" ? (
-                    <p className="self-center text-kumo-subtle text-sm leading-6">
+                    <p className="self-center text-sm leading-6 text-kumo-subtle">
                         Receives income left after planned costs and other
                         savings allocations. Only one allocation can use the
                         remainder.
@@ -162,6 +176,7 @@ function AllocationFields({
                         key="fixed"
                         name="amount"
                         label="Monthly saving"
+                        currency={currency}
                         min="0"
                         defaultValue={
                             allocation?.mode === mode ? allocation.amount : 0
@@ -236,9 +251,9 @@ function AllocationFields({
                     ]}
                 />
             </FormGrid>
-            <p className="text-kumo-subtle text-sm leading-6">
-                Allocations plan future transfers in AUD. They do not move money
-                or change a goal’s recorded savings.{" "}
+            <p className="text-sm leading-6 text-kumo-subtle">
+                Allocations plan future transfers in {currency}. They do not
+                move money or change a goal’s recorded savings.{" "}
                 <TextLink href="/goals">Manage your goals</TextLink>.
             </p>
         </>

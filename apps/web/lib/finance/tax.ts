@@ -55,6 +55,7 @@ const TAX_YEAR_RULES: Record<
 function yearRules(year: TaxYear) {
     if (!Object.hasOwn(TAX_YEAR_RULES, year))
         throw new RangeError("Only 2025–26 and 2026–27 are supported.");
+
     return TAX_YEAR_RULES[year];
 }
 
@@ -63,6 +64,7 @@ export function residentIncomeTax(income: number, year: TaxYear): number {
     boundedNumber(income, "Taxable income");
     const rules = yearRules(year);
     const taxable = Math.floor(income);
+
     return (
         Math.max(0, Math.min(taxable, 45_000) - 18_200) * rules.firstRate +
         Math.max(0, Math.min(taxable, 135_000) - 45_000) * 0.3 +
@@ -77,6 +79,7 @@ export function lowIncomeTaxOffset(income: number): number {
     const taxable = Math.floor(income);
     if (taxable <= 37_500) return 700;
     if (taxable <= 45_000) return 700 - (taxable - 37_500) * 0.05;
+
     return Math.max(0, 325 - (taxable - 45_000) * 0.015);
 }
 
@@ -88,6 +91,7 @@ export function singleMedicareLevy(income: number, year: TaxYear): number {
     if (taxable <= 28_011) return 0;
     if (taxable <= 35_013)
         return Math.min(taxable * 0.02, (taxable - 28_011) * 0.1);
+
     return taxable * 0.02;
 }
 
@@ -105,6 +109,7 @@ export function helpRepayment(
         Math.max(0, Math.min(repaymentIncome, helpSecond) - helpMinimum) *
             0.15 +
         Math.max(0, repaymentIncome - helpSecond) * 0.17;
+
     return Math.min(marginal, repaymentIncome * 0.1, repayableDebt);
 }
 
@@ -216,6 +221,7 @@ export function estimateResidentSalary(input: SalaryScenario): SalaryResult {
     const annualTakeHome = roundMoney(
         cashEarnings - input.salarySacrifice - totalWithheldEstimate,
     );
+
     return {
         status: "estimated",
         year: input.year,

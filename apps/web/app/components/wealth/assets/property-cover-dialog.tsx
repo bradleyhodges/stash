@@ -3,9 +3,11 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPhoto, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
+
 import { propertyPhotoError } from "@/lib/wealth/property-cover";
 import { usePropertyCover } from "@/lib/wealth/property-cover-client";
 import type { Asset } from "@/lib/wealth/types";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { PropertyCoverPreview } from "./property-cover-image";
 import { PropertyCoverUploadButton } from "./property-cover-upload";
@@ -16,6 +18,7 @@ export function PropertyCoverDialog({ asset }: { asset: Asset }) {
     const [remove, setRemove] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const existing = asset.coverPhotoUrl ?? null;
+
     return (
         <EntryDialog
             dirty={Boolean(file) || remove}
@@ -57,12 +60,12 @@ export function PropertyCoverDialog({ asset }: { asset: Asset }) {
                 }}
             />
             {error && (
-                <p role="alert" className="text-destructive text-sm">
+                <p role="alert" className="text-sm text-destructive">
                     {error}
                 </p>
             )}
             {remove ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <p>The cover photo will be removed when you save.</p>
                     <Button
                         variant="secondary"

@@ -4,11 +4,14 @@ import type { RentalPaymentStatus } from "@repo/database/income/rental-payments"
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import { useQuery } from "@tanstack/react-query";
+
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { TextLink } from "../../wealth/shared/text-link";
 
 export function useRentalPayments(ids: string[]) {
     const selected = [...ids].sort().join(",");
+
     return useQuery({
         queryKey: ["income", "rental-payments", selected],
         queryFn: async ({ signal }) => {
@@ -18,6 +21,7 @@ export function useRentalPayments(ids: string[]) {
             );
             if (!response.ok)
                 throw new Error("Rent payment status could not be loaded.");
+
             return response.json() as Promise<{
                 timezone: string;
                 statuses: RentalPaymentStatus[];
@@ -38,11 +42,12 @@ export function RentalPaymentDetails({
 }) {
     if (status.status === "setup_required")
         return (
-            <p className="mt-2 text-kumo-subtle text-xs">
+            <p className="mt-2 text-xs text-kumo-subtle">
                 Edit this agreement to choose a payment source and start
                 tracking rent.
             </p>
         );
+
     return (
         <details className="mt-2 text-xs">
             <summary className="cursor-pointer rounded-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -123,7 +128,7 @@ export function RentalPaymentDetails({
                                           )}
                                 </span>
                                 {payment.description && (
-                                    <span className="wrap-break-word block">
+                                    <span className="block wrap-break-word">
                                         {payment.description}
                                     </span>
                                 )}
@@ -164,7 +169,7 @@ export function RentalPaymentLoadState({
     retry: () => void;
 }) {
     return (
-        <p className="text-kumo-subtle text-sm">
+        <p className="text-sm text-kumo-subtle">
             {error ? (
                 <>
                     Rent payment status could not be loaded.{" "}

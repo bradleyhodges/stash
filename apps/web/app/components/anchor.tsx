@@ -3,7 +3,7 @@ export const Anchor = ({ anchor }: { anchor: string }) => {
         <span
             id={anchor}
             aria-hidden="true"
-            className="pointer-events-none select-none opacity-0"
+            className="pointer-events-none opacity-0 select-none"
         />
     );
 };

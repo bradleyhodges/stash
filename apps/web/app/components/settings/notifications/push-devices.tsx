@@ -1,6 +1,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import type { UserNotificationState } from "@repo/notifications/store";
+
 import type { usePushDevices } from "./use-push-devices";
 
 export function PushDevices({
@@ -16,7 +17,7 @@ export function PushDevices({
 }) {
     return (
         <div className="space-y-3">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Register each browser where you want notifications. On iPhone
                 and iPad, open Stash from your Home Screen. Permission is
                 requested only when you press the button.
@@ -42,11 +43,11 @@ export function PushDevices({
                         <div className="text-sm">
                             {device.label}
                             {device.endpoint_hash === push.currentHash && (
-                                <span className="ml-2 text-primary text-sm">
+                                <span className="ml-2 text-sm text-primary">
                                     This browser
                                 </span>
                             )}
-                            <p className="mt-1 text-kumo-subtle text-sm">
+                            <p className="mt-1 text-sm text-kumo-subtle">
                                 Added{" "}
                                 <Timestamp
                                     value={device.created_at}

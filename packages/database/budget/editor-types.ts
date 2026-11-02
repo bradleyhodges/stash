@@ -53,6 +53,7 @@ export type BudgetSaveFailure = {
     error: string;
 };
 
+/** Closed JSON payload persisted verbatim for idempotent budget command replay. */
 export type BudgetItemsSaveResult = {
     success: true;
     revision: string;

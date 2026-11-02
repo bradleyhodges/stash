@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import type { useIncomeChoices } from "@/lib/income/client";
 
 /** Keeps long reference lists reachable without changing the table being edited. */
@@ -9,8 +10,9 @@ export function MoreIncomeChoices({
     choices: ReturnType<typeof useIncomeChoices>;
 }) {
     if (!choices.hasMore && !choices.error) return null;
+
     return (
-        <div className="space-y-2 text-kumo-subtle text-sm">
+        <div className="space-y-2 text-sm text-kumo-subtle">
             <p>Need another employer, income source, property or account?</p>
             <Button
                 type="button"

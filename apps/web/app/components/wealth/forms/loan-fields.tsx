@@ -14,6 +14,7 @@ import {
     IconUser,
 } from "@tabler/icons-react";
 import { Fragment, type ReactNode, useContext, useState } from "react";
+
 import {
     createLoanForm,
     linkLoanForm,
@@ -28,6 +29,7 @@ import type {
     LiabilityInput,
     LoanSyncedField,
 } from "@/lib/wealth/types";
+
 import { AccountSelectField } from "../forms/account-select-field";
 import { FormCurrency } from "./currency-context";
 import { Field } from "./field";
@@ -234,6 +236,7 @@ type LoanFieldSession = ReturnType<typeof useLoanFieldSession>;
 export function LoanFields(props: LoanFieldsProps) {
     const form = useLoanFieldSession(props);
     const { loan, state, values, bankTracking, linkedBalance } = form;
+
     return (
         <div className="space-y-3">
             <input
@@ -285,10 +288,11 @@ function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
         setBalanceSource,
         selectedAccount,
     } = form;
+
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
-            <h3 className="font-[650] text-[15px]">Basic details</h3>
-            <p className="mb-6 text-kumo-subtle text-xs">
+            <h3 className="text-[15px] font-[650]">Basic details</h3>
+            <p className="mb-6 text-xs text-kumo-subtle">
                 These details make it easier to find and track your liability
                 later on.
             </p>
@@ -353,7 +357,7 @@ function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
                         selectedAccount={selectedAccount}
                     />
                     {(loan || !selectedAccount) && (
-                        <p className="mt-1 text-kumo-subtle text-xs">
+                        <p className="mt-1 text-xs text-kumo-subtle">
                             Link a bank account to import balances, interest
                             rates, and other loan details.
                         </p>
@@ -375,10 +379,11 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
         linkedBalance,
         currency,
     } = form;
+
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
-            <h3 className="font-[650] text-[15px]">About your loan</h3>
-            <p className="mb-6 text-kumo-subtle text-xs">
+            <h3 className="text-[15px] font-[650]">About your loan</h3>
+            <p className="mb-6 text-xs text-kumo-subtle">
                 Provide the key details of your loan to help Stash track it
                 accurately.
             </p>
@@ -503,10 +508,11 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
 
 function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
     const { values, synced, change, currency } = form;
+
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
-            <h3 className="font-[650] text-[15px]">Repayments</h3>
-            <p className="mb-6 text-kumo-subtle text-xs">
+            <h3 className="text-[15px] font-[650]">Repayments</h3>
+            <p className="mb-6 text-xs text-kumo-subtle">
                 Tell us about how you currently repay your loan.
             </p>
 
@@ -552,7 +558,7 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                 name="frequency"
                                 value="month"
                             />
-                            <p className="mt-1 text-kumo-subtle text-xs">
+                            <p className="mt-1 text-xs text-kumo-subtle">
                                 Monthly: the greater amount, up to the balance
                                 owing.
                             </p>
@@ -595,7 +601,7 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                 change("nextPaymentDate", value)
                             }
                         />
-                        <p className="mt-1 text-kumo-subtle text-xs">
+                        <p className="mt-1 text-xs text-kumo-subtle">
                             The repayment will be added to your bills calendar.
                         </p>
                     </div>

@@ -95,13 +95,13 @@ type PropertyKind =
     | "blendMode"
     | "overlayText"
     | "rotation";
-type PropertyConfig = {
+interface PropertyConfig {
     key: string;
     kind: PropertyKind;
     label: string;
     /** Only shown while editing an existing annotation, never for tool defaults. */
     editOnly?: boolean;
-};
+}
 const PROPERTY_CONFIGS: Record<string, PropertyConfig> = {
     color: { key: "color", kind: "colorWithTransparent", label: "Fill" },
     strokeColor: {
@@ -294,6 +294,7 @@ function getSharedProperties(toolIds: string[]) {
             if (!own.has(property)) first.delete(property);
         }
     }
+
     return (TOOL_PROPERTIES[unique[0]] ?? []).filter((property) =>
         first.has(property),
     );
@@ -301,10 +302,10 @@ function getSharedProperties(toolIds: string[]) {
 const FONT_SIZE_PRESETS = [
     8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72,
 ];
-const LINE_ENDING_OPTIONS: Array<{
+const LINE_ENDING_OPTIONS: {
     value: PdfAnnotationLineEnding;
     label: string;
-}> = [
+}[] = [
     { value: PdfAnnotationLineEnding.None, label: "None" },
     { value: PdfAnnotationLineEnding.OpenArrow, label: "Open arrow" },
     { value: PdfAnnotationLineEnding.ClosedArrow, label: "Closed arrow" },
@@ -319,11 +320,11 @@ const LINE_ENDING_OPTIONS: Array<{
     { value: PdfAnnotationLineEnding.Butt, label: "Butt" },
     { value: PdfAnnotationLineEnding.Slash, label: "Slash" },
 ];
-const FLAG_OPTIONS: Array<{
+const FLAG_OPTIONS: {
     flag: PdfAnnotationFlagName;
     label: string;
     description: string;
-}> = [
+}[] = [
     {
         flag: "locked",
         label: "Lock position",
@@ -378,6 +379,7 @@ function useDebouncedCommit<T>(
         },
         [delay],
     );
+
     return [draft, update] as const;
 }
 function PropertySwitch({
@@ -394,6 +396,7 @@ function PropertySwitch({
     onCheckedChange: (checked: boolean) => void;
 }) {
     const id = React.useId();
+
     return (
         <label
             htmlFor={id}
@@ -406,7 +409,7 @@ function PropertySwitch({
             <span className="min-w-0">
                 <span className="block text-sm leading-4">{label}</span>
                 {description ? (
-                    <span className="block text-muted-foreground text-xs">
+                    <span className="block text-xs text-muted-foreground">
                         {description}
                     </span>
                 ) : null}
@@ -436,6 +439,7 @@ function ColorControl({
     const current = (value ?? "").toLowerCase();
     const isTransparent = !value || current === "transparent";
     const pickerSource = isTransparent ? "#111827" : (value ?? "#111827");
+
     return (
         <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -491,6 +495,7 @@ function SliderControl({
     onChange: (value: number) => void;
 }) {
     const [draft, update] = useDebouncedCommit(value, onChange);
+
     return (
         <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -525,14 +530,14 @@ type StrokeStyleValue =
     | "cloudy-2"
     | "underline"
     | "custom";
-const STROKE_STYLE_PRESETS: Array<{
+const STROKE_STYLE_PRESETS: {
     value: Exclude<
         StrokeStyleValue,
         "cloudy-1" | "cloudy-2" | "underline" | "custom"
     >;
     label: string;
     dashArray?: number[];
-}> = [
+}[] = [
     { value: "solid", label: "Solid" },
     { value: "dotted", label: "Dotted", dashArray: [1, 2] },
     { value: "short-dashed", label: "Short dashed", dashArray: [2, 2] },
@@ -566,6 +571,7 @@ function StrokeStylePreview({
             ? "M1 8 Q3 2 5 8 Q7 2 9 8 Q11 2 13 8 Q15 2 17 8 Q19 2 21 8 Q23 2 25 8 Q27 2 29 8 Q31 2 33 8 Q35 2 37 8 Q39 2 41 8 Q43 2 45 8 Q47 2 49 8 Q51 2 55 8"
             : "M1 8 Q5 1 9 8 Q13 1 17 8 Q21 1 25 8 Q29 1 33 8 Q37 1 41 8 Q45 1 49 8 Q53 1 55 8";
     const resolvedDashArray = dashArray ?? getStrokeDashArray(value);
+
     return (
         <svg
             aria-hidden="true"
@@ -591,15 +597,16 @@ function SelectControl({
 }: {
     label: string;
     value: string;
-    options: Array<{
+    options: {
         value: string;
         label: string;
         preview?: React.ReactNode;
-    }>;
+    }[];
     onChange: (value: string) => void;
 }) {
     const selectedOption =
         options.find((option) => option.value === value) ?? null;
+
     return (
         <div className="space-y-1.5">
             <PdfEditorFieldLabel>{label}</PdfEditorFieldLabel>
@@ -658,12 +665,15 @@ function getStrokeStyleValue(
         const preset = STROKE_STYLE_PRESETS.find((item) => {
             if (!item.dashArray || !strokeDashArray) return false;
             if (item.dashArray.length !== strokeDashArray.length) return false;
+
             return item.dashArray.every(
                 (part, index) => part === strokeDashArray[index],
             );
         });
+
         return preset?.value ?? "custom";
     }
+
     return "solid";
 }
 function getStrokeStylePatch(
@@ -735,6 +745,7 @@ function FontControl({
         if (next !== undefined && next !== PdfStandardFont.Unknown)
             onChange(next);
     };
+
     return (
         <div className="space-y-1.5">
             <PdfEditorFieldLabel>Font</PdfEditorFieldLabel>
@@ -812,6 +823,7 @@ function FontSizeControl({
             ? FONT_SIZE_PRESETS
             : [...FONT_SIZE_PRESETS, draft].sort((a, b) => a - b)
     ).map((size) => ({ label: `${size} pt`, value: String(size) }));
+
     return (
         <div className="space-y-1.5">
             <PdfEditorFieldLabel>Font size</PdfEditorFieldLabel>
@@ -856,11 +868,11 @@ function AlignControl({
     label: string;
     value: string;
     onChange: (value: string) => void;
-    options: Array<{
+    options: {
         value: string;
         label: string;
         glyph: React.ReactNode;
-    }>;
+    }[];
 }) {
     return (
         <div className="space-y-1.5">
@@ -891,6 +903,7 @@ function AlignControl({
 function LineEndingPreview({ value }: { value: PdfAnnotationLineEnding }) {
     const { isOpenArrow, isClosedArrow, isReverse, lineEndX } =
         getLineEndingGeometry(value);
+
     return (
         <svg
             aria-hidden="true"
@@ -960,6 +973,7 @@ function LineEndingsControl({
         label: option.label,
         preview: <LineEndingPreview value={option.value} />,
     }));
+
     return (
         <div className="space-y-2">
             <SelectControl
@@ -968,7 +982,7 @@ function LineEndingsControl({
                 options={options}
                 onChange={(next) =>
                     onChange({
-                        start: Number(next) as PdfAnnotationLineEnding,
+                        start: Number(next),
                         end,
                     })
                 }
@@ -980,7 +994,7 @@ function LineEndingsControl({
                 onChange={(next) =>
                     onChange({
                         start,
-                        end: Number(next) as PdfAnnotationLineEnding,
+                        end: Number(next),
                     })
                 }
             />
@@ -1001,14 +1015,13 @@ function LineEndingControl({
         label: option.label,
         preview: <LineEndingPreview value={option.value} />,
     }));
+
     return (
         <SelectControl
             label={label}
             value={String(value ?? PdfAnnotationLineEnding.None)}
             options={options}
-            onChange={(next) =>
-                onChange(Number(next) as PdfAnnotationLineEnding)
-            }
+            onChange={(next) => onChange(Number(next))}
         />
     );
 }
@@ -1024,6 +1037,7 @@ function TextControl({
     onChange: (value: string) => void;
 }) {
     const [draft, update] = useDebouncedCommit(value, onChange, 400);
+
     return (
         <div className="space-y-1.5">
             <PdfEditorFieldLabel>{label}</PdfEditorFieldLabel>
@@ -1046,6 +1060,7 @@ function RotationControl({
     onChange: (value: number) => void;
 }) {
     const [draft, update] = useDebouncedCommit(value, onChange, 250);
+
     return (
         <div className="space-y-1.5">
             <PdfEditorFieldLabel>Rotation</PdfEditorFieldLabel>
@@ -1060,7 +1075,7 @@ function RotationControl({
                     }
                     className={cn("h-8 px-2.5", "w-20")}
                 />
-                <span className="text-muted-foreground text-xs">degrees</span>
+                <span className="text-xs text-muted-foreground">degrees</span>
                 {[0, 90, 180, 270].map((preset) => (
                     <Button
                         key={preset}
@@ -1081,15 +1096,16 @@ function RotationControl({
 /* -------------------------------------------------------------------------- */
 /* Property list                                                              */
 /* -------------------------------------------------------------------------- */
-type PropertyControlProps = {
+interface PropertyControlProps {
     config: PropertyConfig;
     values: Record<string, unknown>;
     colorPresets: string[];
     onPatch: (patch: Record<string, unknown>) => void;
     onRotate?: (rotation: number) => void;
-};
+}
 function PropertyControl(props: PropertyControlProps) {
     const Renderer = propertyControlRenderers[props.config.kind];
+
     return Renderer ? <Renderer {...props} /> : null;
 }
 const propertyControlRenderers: Record<
@@ -1121,6 +1137,7 @@ function ColorPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <ColorControl
             label={config.label}
@@ -1138,6 +1155,7 @@ function OpacityPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <SliderControl
             label={config.label}
@@ -1157,6 +1175,7 @@ function StrokeWidthPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <SliderControl
             label={config.label}
@@ -1183,11 +1202,11 @@ function StrokeStylePropertyControl({
         values.cloudyBorderIntensity as number | undefined,
         strokeDashArray,
     );
-    const options: Array<{
+    const options: {
         value: string;
         label: string;
         preview: React.ReactNode;
-    }> = STROKE_STYLE_PRESETS.map((preset) => ({
+    }[] = STROKE_STYLE_PRESETS.map((preset) => ({
         value: preset.value,
         label: preset.label,
         preview: (
@@ -1230,6 +1249,7 @@ function StrokeStylePropertyControl({
             ),
         });
     }
+
     return (
         <SelectControl
             label={config.label}
@@ -1253,6 +1273,7 @@ function LineEndingPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <LineEndingControl
             label={config.label}
@@ -1268,6 +1289,7 @@ function LineEndingsPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <LineEndingsControl
             value={value as LineEndings | undefined}
@@ -1282,6 +1304,7 @@ function FontFamilyPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <FontControl
             value={value as PdfStandardFont | undefined}
@@ -1296,6 +1319,7 @@ function FontSizePropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <FontSizeControl
             value={typeof value === "number" ? value : undefined}
@@ -1310,6 +1334,7 @@ function TextAlignPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <AlignControl
             label={config.label}
@@ -1342,6 +1367,7 @@ function VerticalAlignPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <AlignControl
             label={config.label}
@@ -1374,6 +1400,7 @@ function BlendModePropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <SelectControl
             label={config.label}
@@ -1393,6 +1420,7 @@ function OverlayTextPropertyControl({
     onPatch,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <TextControl
             label={config.label}
@@ -1410,6 +1438,7 @@ function RotationPropertyControl({
     onRotate,
 }: PropertyControlProps) {
     const value = values[config.key];
+
     return (
         <RotationControl
             value={typeof value === "number" ? value : 0}
@@ -1475,6 +1504,7 @@ function WidgetProperties({
         const nextName = nameDraft.trim();
         if (!form || !nextName || nextName === field.name) {
             setNameDraft(field.name);
+
             return;
         }
         form.renameField(widget.id, nextName, documentId).wait(
@@ -1512,7 +1542,8 @@ function WidgetProperties({
         getWidgetFieldSettings(field);
     const optionRows = useChoiceOptionRows(widget.id, options);
     const setOptions = (next: PdfWidgetAnnoOption[]) =>
-        updateField({ options: next } as Partial<PdfWidgetAnnoField>);
+        updateField({ options: next });
+
     return (
         <PdfEditorSection title={`${fieldLabel} settings`}>
             <div className="space-y-3">
@@ -1538,7 +1569,7 @@ function WidgetProperties({
                         className={cn("h-8 px-2.5")}
                     />
                     {nameError ? (
-                        <div className="text-destructive text-xs">
+                        <div className="text-xs text-destructive">
                             {nameError}
                         </div>
                     ) : null}
@@ -1573,7 +1604,7 @@ function WidgetProperties({
                                             : parsed;
                                     updateField({
                                         maxLen: next,
-                                    } as Partial<PdfWidgetAnnoField>);
+                                    });
                                     if (!next && isComb)
                                         toggleFlag(
                                             PDF_FORM_FIELD_FLAG.TEXT_COMB,
@@ -1697,6 +1728,7 @@ export function PdfEditorPropertiesPanel({
     const verticalAlignmentConfig = configs.find(
         (config) => config.kind === "verticalAlign",
     );
+
     return (
         <div className="space-y-5 p-3">
             <PdfPropertiesHeading
@@ -1779,6 +1811,7 @@ function NoteEditor({
         setPreviousValue(value);
         setDraft(value);
     }
+
     return (
         <PdfEditorSection title={<label htmlFor={inputId}>Note</label>}>
             <textarea
@@ -1812,6 +1845,7 @@ function PdfChoiceOptionLabel({
         setSource(value);
         setDraft(value);
     }
+
     return (
         <Input
             aria-label="Option label"
@@ -1830,11 +1864,11 @@ function PdfChoiceOptionLabel({
     );
 }
 
-type PdfAnnotationDetailsProps = {
+interface PdfAnnotationDetailsProps {
     singleMeta: import("./pdf-editor-catalog").PdfEditorAnnotationMeta | null;
     single: TrackedAnnotation<PdfAnnotationObject>;
     flags: PdfAnnotationFlagName[];
-};
+}
 function PdfAnnotationDetails({
     singleMeta,
     single,
@@ -1864,7 +1898,7 @@ function PdfAnnotationDetails({
     );
 }
 
-type PdfAnnotationBehaviorSettingsProps = {
+interface PdfAnnotationBehaviorSettingsProps {
     selected: TrackedAnnotation<PdfAnnotationObject>[];
     canEdit: boolean;
     annotation:
@@ -1872,7 +1906,7 @@ type PdfAnnotationBehaviorSettingsProps = {
               import("@embedpdf/plugin-annotation").AnnotationToolMap
           >
         | null;
-};
+}
 function PdfAnnotationBehaviorSettings({
     selected,
     canEdit,
@@ -1885,6 +1919,7 @@ function PdfAnnotationBehaviorSettings({
                     const checked = selected.every((item) =>
                         (item.object.flags ?? []).includes(option.flag),
                     );
+
                     return (
                         <PropertySwitch
                             key={option.flag}
@@ -1902,6 +1937,7 @@ function PdfAnnotationBehaviorSettings({
                                                   (flag) =>
                                                       flag !== option.flag,
                                               );
+
                                         return {
                                             pageIndex: item.object.pageIndex,
                                             id: item.object.id,
@@ -1920,7 +1956,7 @@ function PdfAnnotationBehaviorSettings({
     );
 }
 
-type PdfAnnotationAppearanceSettingsProps = {
+interface PdfAnnotationAppearanceSettingsProps {
     isEditing: boolean;
     canEdit: boolean;
     structurallyLocked: boolean;
@@ -1930,7 +1966,7 @@ type PdfAnnotationAppearanceSettingsProps = {
     colorPresets: string[];
     applyPatch: (patch: Record<string, unknown>) => void;
     applyRotation: (rotation: number) => void;
-};
+}
 function PdfAnnotationAppearanceSettings({
     isEditing,
     canEdit,
@@ -1985,6 +2021,7 @@ function PdfAnnotationAppearanceSettings({
                             </div>
                         );
                     }
+
                     return (
                         <PropertyControl
                             key={config.key + config.kind}
@@ -2001,11 +2038,11 @@ function PdfAnnotationAppearanceSettings({
     );
 }
 
-type PdfWidgetChoiceSettingsProps = {
+interface PdfWidgetChoiceSettingsProps {
     optionRows: { id: string; option: PdfWidgetAnnoOption }[];
     setOptions: (next: PdfWidgetAnnoOption[]) => void;
     options: PdfWidgetAnnoOption[];
-};
+}
 function PdfWidgetChoiceSettings({
     optionRows,
     setOptions,
@@ -2070,12 +2107,12 @@ function PdfWidgetChoiceSettings({
     );
 }
 
-type PdfPropertiesHeadingProps = {
+interface PdfPropertiesHeadingProps {
     title: string;
     isEditing: boolean;
     structurallyLocked: boolean;
     canEdit: boolean;
-};
+}
 function PdfPropertiesHeading({
     title,
     isEditing,
@@ -2084,8 +2121,8 @@ function PdfPropertiesHeading({
 }: PdfPropertiesHeadingProps) {
     return (
         <div>
-            <div className="font-medium text-foreground text-sm">{title}</div>
-            <div className="text-muted-foreground text-xs">
+            <div className="text-sm font-medium text-foreground">{title}</div>
+            <div className="text-xs text-muted-foreground">
                 {isEditing
                     ? structurallyLocked
                         ? "This annotation is locked. Unlock it to make changes."
@@ -2098,9 +2135,9 @@ function PdfPropertiesHeading({
     );
 }
 
-type usePdfAnnotationPropertiesProps = {
+interface usePdfAnnotationPropertiesProps {
     documentId: string;
-};
+}
 function usePdfAnnotationProperties({
     documentId,
 }: usePdfAnnotationPropertiesProps) {
@@ -2113,6 +2150,7 @@ function usePdfAnnotationProperties({
     } | null>(null);
     React.useEffect(() => {
         if (!annotationCapability) return;
+
         return annotationCapability.onToolsChange(({ tools }) =>
             setToolSnapshot({ source: annotationCapability, tools }),
         );
@@ -2154,8 +2192,8 @@ function usePdfAnnotationProperties({
     const values = React.useMemo<Record<string, unknown>>(() => {
         if (isEditing)
             return selected[0].object as unknown as Record<string, unknown>;
-        if (activeTool)
-            return activeTool.defaults as unknown as Record<string, unknown>;
+        if (activeTool) return activeTool.defaults;
+
         return {};
     }, [activeTool, isEditing, selected]);
     const canEdit = permissions.canModifyAnnotations;
@@ -2174,17 +2212,14 @@ function usePdfAnnotationProperties({
                         patch: {
                             ...patch,
                             modified: new Date(),
-                        } as Partial<PdfAnnotationObject>,
+                        },
                     })),
                 );
+
                 return;
             }
             if (activeTool && annotationCapability) {
-                annotationCapability.setToolDefaults(
-                    activeTool.id,
-                    patch as Partial<PdfAnnotationObject> &
-                        Record<string, unknown>,
-                );
+                annotationCapability.setToolDefaults(activeTool.id, patch);
             }
         },
         [activeTool, annotation, annotationCapability, isEditing, selected],
@@ -2222,6 +2257,7 @@ function usePdfAnnotationProperties({
         },
         [annotation, annotationCapability, selected],
     );
+
     return {
         selected,
         isEditing,
@@ -2254,6 +2290,7 @@ function getLineEndingGeometry(value: PdfAnnotationLineEnding) {
         : isClosedArrow
           ? 68
           : 66;
+
     return { isOpenArrow, isClosedArrow, isReverse, lineEndX };
 }
 
@@ -2274,6 +2311,7 @@ function getWidgetFieldSettings(field: PdfWidgetAnnoField) {
     const isChoiceField =
         field.type === PDF_FORM_FIELD_TYPE.COMBOBOX ||
         field.type === PDF_FORM_FIELD_TYPE.LISTBOX;
+
     return { options, isTextField, maxLength, isComb, isChoiceField };
 }
 
@@ -2298,5 +2336,6 @@ function getPropertySelectionSummary(
         single && !isWidget && typeof single.object.contents === "string"
             ? single.object.contents
             : "";
+
     return { single, singleMeta, isWidget, title, flags, contents };
 }

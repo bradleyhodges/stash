@@ -3,9 +3,11 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactNode } from "react";
+
 import { useIncome } from "@/lib/income/client";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
+
 import { CollectionFooter } from "../wealth/shared/collection-footer";
 import { LoadState } from "../wealth/shared/load-state";
 import { Metrics } from "../wealth/shared/metrics";
@@ -144,7 +146,7 @@ export function IncomeContent({
                                     {["employment", "rental"].includes(key) &&
                                         state && (
                                             <Badge
-                                                className="min-w-5 bg-gray-200/90 px-1 font-semibold text-gray-700 transition-opacity group-data-active/tabs-trigger:bg-primary/10 group-data-active/tabs-trigger:text-primary/70 group-data-[state=inactive]/tabs-trigger:opacity-50"
+                                                className="min-w-5 bg-gray-200/90 px-1 font-semibold text-gray-700 transition-opacity group-data-[state=inactive]/tabs-trigger:opacity-50 group-data-active/tabs-trigger:bg-primary/10 group-data-active/tabs-trigger:text-primary/70"
                                                 variant="secondary"
                                                 data-slot="badge"
                                             >

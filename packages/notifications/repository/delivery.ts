@@ -1,4 +1,5 @@
 import "server-only";
+
 import { ulidSchema } from "@repo/database/records/identifiers";
 import {
     inTransaction,
@@ -7,6 +8,7 @@ import {
     type Transaction,
 } from "@repo/database/transaction";
 import { z } from "zod/v4";
+
 import { NotificationError } from "../errors";
 import { type Payload, payloadSchema } from "../message";
 import { type Channel, channels, type EventType, events } from "../schemas";
@@ -22,7 +24,9 @@ export interface EnqueueInput {
 export async function enqueueInTransaction(
     sql: Transaction,
     input: EnqueueInput,
+    signal?: AbortSignal,
 ) {
+    signal?.throwIfAborted();
     z.enum(channels).parse(input.channel);
     z.enum([...events, "test"]).parse(input.event);
     z.string().min(1).max(500).parse(input.key);
@@ -30,6 +34,7 @@ export async function enqueueInTransaction(
     if (Buffer.byteLength(JSON.stringify(payload)) > 64000)
         throw new NotificationError("Notification is too large");
     await lockOwner(sql, input.user);
+    signal?.throwIfAborted();
     if (
         input.device &&
         !(
@@ -56,8 +61,11 @@ export async function enqueueInTransaction(
         ).length >= 20
     )
         return false;
+    signal?.throwIfAborted();
     const rows =
         await sql`insert into stash.notification_delivery("user",channel,event,dedupe_key,payload,device_id) values(${input.user},${input.channel},${input.event},${input.key},${sql.json(payload)},${input.device ?? null}) on conflict("user",channel,dedupe_key) do nothing returning id`;
+    signal?.throwIfAborted();
+
     return rows.length > 0;
 }
 export const enqueueNotification = (input: EnqueueInput) =>
@@ -68,6 +76,7 @@ export async function claimDeliveryInTransaction(sql: Transaction) {
     const [row] = await sql<
         SqlRow<"notification_delivery">[]
     >`update stash.notification_delivery set status='sending',attempts=attempts+1,lease_token=gen_random_uuid(),lease_until=now()+interval '2 minutes' where id in(select id from stash.notification_delivery where status='pending' and available_at<=now() order by available_at,id limit 1 for update skip locked) returning *`;
+
     return row ? { ...row, attempts: Number(row.attempts) } : null;
 }
 export const claimDelivery = () => inTransaction(claimDeliveryInTransaction);
@@ -96,6 +105,7 @@ export const claimSchedule = () =>
         const [row] = await sql<
             SqlRow<"notification_preference">[]
         >`update stash.notification_preference set next_scan_at=now()+interval '1 hour' where "user" in(select "user" from stash.notification_preference where next_scan_at<=now() order by next_scan_at,"user" limit 1 for update skip locked) returning *`;
+
         return row ?? null;
     });
 export const pruneNotifications = () =>

@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import {
     type BankLoanTerms,
     type Frequency,
@@ -17,16 +18,19 @@ const decimal = (value: unknown, maximum = 1e12): number | undefined => {
     )
         return undefined;
     const result = Number(value);
+
     return Number.isFinite(result) && result >= 0 && result <= maximum
         ? result
         : undefined;
 };
 const date = (value: unknown) => {
     const result = z.iso.date().safeParse(value);
+
     return result.success ? result.data : undefined;
 };
 const money = (value: unknown) => {
     const result = decimal(value);
+
     return result !== undefined &&
         Math.abs(result * 100 - Math.round(result * 100)) <=
             Math.max(1e-7, Number.EPSILON * result * 100)
@@ -59,6 +63,7 @@ function fallbackRate(rates: Record<string, unknown>[]): number | undefined {
     )
         return undefined;
     const values = new Set(candidates.map((entry) => decimal(entry.rate, 1)));
+
     return values.size === 1 ? values.values().next().value : undefined;
 }
 
@@ -111,6 +116,7 @@ export function parseBankLoanTerms(
         purpose === "UNCONSTRAINED"
     )
         result.loanPurpose = purpose;
+
     return availableLoanFields(result).length ||
         nextPaymentDate ||
         result.loanPurpose
@@ -156,5 +162,6 @@ export function resolveLoanTerms<T extends object>(
         dates.startDate = prior.startDate;
         dates.endDate = prior.endDate;
     }
+
     return result;
 }

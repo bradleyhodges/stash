@@ -69,6 +69,7 @@ export function applyEnvironmentOverrides(
             "Instance configuration contains incompatible settings",
             503,
         );
+
     return result.data;
 }
 
@@ -96,6 +97,7 @@ export function publicInstanceConfig(
             { configured: !!effective[key], saved: !!stored.values[key] },
         ]),
     ) as Record<SecretConfigKey, { configured: boolean; saved: boolean }>;
+
     return {
         version: stored.version,
         updatedAt: stored.updated_at,

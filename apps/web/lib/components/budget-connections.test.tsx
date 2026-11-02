@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
 import { useIncomeCommand } from "../income/client";
 import { useTransactionCommand } from "../transactions/client";
 import { useBudgetPlanCommand } from "../wealth/budget-plan";
@@ -89,6 +90,7 @@ describe("connected financial cache", () => {
                                       action: "recurring.accept",
                                       key: "fixture",
                                   });
+
                 return null;
             }
             const element = document.createElement("div");

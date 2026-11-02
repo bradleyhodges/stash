@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { settingsSchema } from "../schemas";
 
 process.env.STASH_ENCRYPTION_KEY = "09".repeat(32);
@@ -33,6 +34,7 @@ test("Discord targets the configured thread and permits only the explicitly enab
                 request: async (url, init) => {
                     assert.ok(init);
                     requests.push({ url: String(url), init });
+
                     return new Response(null, { status: 204 });
                 },
                 push: async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { wealthCommandSchema } from "./schemas";
 
 vi.mock("server-only", () => ({}));

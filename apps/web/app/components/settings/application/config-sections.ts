@@ -82,15 +82,10 @@ export const configSections: Record<
                     placeholder: "eg. https://stash.yourdomain.com",
                 },
                 {
-                    key: "stash_pro_product_key",
-                    label: "Stash Pro product key",
-                    kind: "stashProductKey",
-                },
-                {
                     key: "currency",
                     label: "Default currency",
                     kind: "currency",
-                    hint: "Used for precious metal quotes. Existing account and report currencies stay unchanged.",
+                    hint: "Used for report totals, new records, planning scenarios and new metal quotes. Existing records keep their currency. Other currencies remain separate; amounts are not converted.",
                 },
                 {
                     key: "timezone",
@@ -127,6 +122,12 @@ export const configSections: Record<
                     label: "Check for new versions",
                     kind: "toggle",
                     hint: "Automatically check for new versions on GitHub.",
+                },
+                {
+                    key: "is_logo_contribution_enabled",
+                    label: "Share and reuse business logos",
+                    kind: "toggle",
+                    hint: "Use the shared logo cache. Non-Pro installations also contribute website domains and hashed brand names. Transaction details and credentials are never shared.",
                 },
             ],
         },

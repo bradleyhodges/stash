@@ -63,6 +63,7 @@ export function formatBytes(
  */
 export function formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) return "-";
+
     return value.toLocaleString();
 }
 
@@ -80,6 +81,7 @@ export function formatPercent(
 ): string {
     if (value === null || value === undefined) return "-";
     const percent = isDecimal ? value * 100 : value;
+
     return `${percent.toFixed(decimals)}%`;
 }
 
@@ -98,8 +100,10 @@ export function compactCount(n: number): string {
     for (const [threshold, suffix] of COMPACT_COUNT_UNITS) {
         if (abs >= threshold) {
             const rounded = Math.round((n / threshold) * 10) / 10;
+
             return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}${suffix}`;
         }
     }
+
     return String(n);
 }

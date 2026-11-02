@@ -1,4 +1,5 @@
 import { render, toPlainText } from "@react-email/components";
+
 import {
     NotificationEmail,
     type NotificationEmailProps,
@@ -8,6 +9,7 @@ export type { NotificationEmailProps } from "./templates/notification";
 
 export async function renderNotification(props: NotificationEmailProps) {
     const html = await render(<NotificationEmail {...props} />);
+
     return { html, text: toPlainText(html) };
 }
 
@@ -24,6 +26,7 @@ export async function sendNotificationEmail(
     request: typeof fetch = fetch,
 ) {
     const content = await renderNotification(input.props);
+
     return request("https://api.resend.com/emails", {
         method: "POST",
         redirect: "error",

@@ -20,31 +20,31 @@ export type ConversionRole =
     | "canonical"
     | "utc";
 
-export type ConversionContext = {
+export interface ConversionContext {
     epochMs: number;
     kind: TemporalKind;
     sourceOffsetMinutes: number | null;
     viewerZone: string;
     accountZone: string | null;
     canonicalZone?: string;
-};
+}
 
-export type ConversionTarget = {
+export interface ConversionTarget {
     role: ConversionRole;
     target: ZoneTarget;
     /** Why this row is here, when that is worth saying. */
     qualifier: string | null;
     offsetMinutes: number;
-};
+}
 
-export type ConversionRow = {
+export interface ConversionRow {
     role: ConversionRole;
     abbreviation: string;
     qualifier: string | null;
     /** Omitted for values that carry no time of day. */
     time: string | null;
     date: string;
-};
+}
 
 /**
  * The distinct ways a single instant can be read, in the order they should appear.

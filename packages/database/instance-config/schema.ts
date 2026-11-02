@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { validHolidayLocation } from "./location";
 
 const secret = z.string().trim().max(8192).default("");
@@ -13,6 +14,7 @@ const httpUrl = z
     .max(2048)
     .refine((value) => {
         const url = new URL(value);
+
         return (
             ["http:", "https:"].includes(url.protocol) &&
             !url.username &&
@@ -30,6 +32,7 @@ export const instanceConfigFields = z.strictObject({
         .default(true),
     is_coinmarketcap_api_enabled: z.boolean().default(false),
     is_brandfetch_api_enabled: z.boolean().default(false),
+    is_logo_contribution_enabled: z.boolean().default(true),
     is_goldapi_api_enabled: z.boolean().default(false),
     is_openai_api_enabled: z.boolean().default(false),
     is_stripe_api_enabled: z.boolean().default(false),
@@ -55,6 +58,7 @@ export const instanceConfigFields = z.strictObject({
         .refine((value) => {
             try {
                 new Intl.DateTimeFormat("en", { timeZone: value });
+
                 return true;
             } catch {
                 return false;
@@ -69,6 +73,7 @@ export const instanceConfigFields = z.strictObject({
             z.literal(""),
             httpUrl.refine((value) => {
                 const url = new URL(value);
+
                 return url.pathname === "/" && !url.search && !url.hash;
             }, "Use the application origin without a path"),
         ])
@@ -185,6 +190,7 @@ export const secretConfigKeys = [
     "brandfetch_api_key",
     "goldapi_api_key",
     "openai_api_key",
+    "stash_pro_product_key",
     "notify_email_resend_api_key",
     "notify_sms_twilio_auth_token",
     "notify_webpush_vapid_private_key",

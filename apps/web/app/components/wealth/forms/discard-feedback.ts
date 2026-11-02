@@ -37,6 +37,7 @@ export function useDiscardFeedback() {
                 window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
             ) {
                 setSignaling(false);
+
                 return;
             }
             const next =
@@ -82,6 +83,7 @@ export function createFormChangeTracker(form: HTMLFormElement) {
         ...initial.comboboxes.map(({ node }) => node),
     ]);
     const baseline = serializeSnapshot(initial);
+
     return (
         registeredFields: ReadonlyMap<string, { node: Element | null }>,
     ) => {
@@ -97,6 +99,7 @@ export function createFormChangeTracker(form: HTMLFormElement) {
             originalFieldNodes.has(node) ||
             !registeredNodes.has(node);
         const current = captureSnapshot(form);
+
         return (
             baseline !==
             serializeSnapshot({
@@ -120,6 +123,7 @@ function captureSnapshot(form: HTMLFormElement) {
         ([nameA, valueA], [nameB, valueB]) =>
             nameA.localeCompare(nameB) || valueA.localeCompare(valueB),
     );
+
     return {
         submitted,
         unnamed: Array.from(

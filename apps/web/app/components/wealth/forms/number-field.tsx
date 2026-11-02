@@ -11,7 +11,9 @@ import {
     useContext,
     useMemo,
 } from "react";
+
 import { numberMask, numericValidity } from "@/lib/maskito";
+
 import { FormCurrency } from "./currency-context";
 import { Field } from "./field";
 
@@ -123,6 +125,7 @@ export function NumberField({
 }) {
     const options = useMemo(() => {
         if (mask) return mask;
+
         return numberMask(decimals, grouped, forcedPrecision);
     }, [decimals, grouped, forcedPrecision, mask]);
 
@@ -175,7 +178,7 @@ export function NumberField({
                             type="text"
                             inputMode={decimals ? "decimal" : "numeric"}
                             className={cn(
-                                "peer z-5 h-9 align-middle! tabular-nums leading-9!",
+                                "peer z-5 h-9 align-middle! leading-9! tabular-nums",
                                 appearAsText
                                     ? "pointer-events-none! border-none! bg-transparent! shadow-none! ring-0!"
                                     : "bg-white",
@@ -223,7 +226,7 @@ export function NumberField({
                         {prefix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-s-0 inset-y-0 z-10 flex h-9 items-center py-1 ps-3 text-base text-muted-foreground leading-9! peer-disabled:opacity-50 md:text-sm"
+                                className="pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50 md:text-sm"
                             >
                                 {prefix}
                             </span>
@@ -231,7 +234,7 @@ export function NumberField({
                         {suffix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-e-0 inset-y-0 z-10 flex h-9 items-center py-1 pe-3 text-base text-muted-foreground leading-9! peer-disabled:opacity-50 md:text-sm"
+                                className="pointer-events-none absolute inset-y-0 inset-e-0 z-10 flex h-9 items-center py-1 pe-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50 md:text-sm"
                             >
                                 {suffix}
                             </span>
@@ -255,5 +258,6 @@ function maskedControlValue(
     options: Parameters<typeof maskitoTransform>[1],
 ) {
     if (typeof value !== "string" && typeof value !== "number") return value;
+
     return maskitoTransform(String(value), options);
 }

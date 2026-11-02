@@ -16,6 +16,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
+
 import type { TransactionExportFormat } from "@/lib/transactions/export";
 
 export function TransactionExport({
@@ -80,7 +81,7 @@ export function TransactionExport({
                                 className="size-4 opacity-60"
                             />
                         }
-                        className="min-w-0 bg-white font-medium! text-base data-placeholder:text-muted-foreground"
+                        className="min-w-0 bg-white text-base font-medium! data-placeholder:text-muted-foreground"
                     />
                 }
             >

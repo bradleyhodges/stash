@@ -2,7 +2,9 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { IconHome } from "@tabler/icons-react";
+
 import type { Transaction } from "@/lib/transactions/types";
+
 import { BankLogo } from "../shared/bank-logo";
 import { BusinessLogo } from "../shared/business-logo";
 
@@ -41,6 +43,9 @@ export function MerchantLogo({
                 transaction.presentation?.logo,
                 transaction.merchantId && !transaction.presentation?.logoDomain
                     ? `/api/merchants/${encodeURIComponent(transaction.merchantId)}/logo`
+                    : null,
+                transaction.merchantId && !transaction.presentation?.logoDomain
+                    ? `/_core/logos/merchants/${encodeURIComponent(transaction.merchantId)}`
                     : null,
             ]}
             domain={

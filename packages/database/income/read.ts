@@ -1,8 +1,9 @@
-import { queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { employerDto } from "./dto";
 import { employerReferences, incomeReferences } from "./queries";
 import { incomeStateQuerySchema } from "./schemas";
@@ -32,7 +33,7 @@ export async function incomeContext(
                 >
             >(
                 db,
-                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."employer", t."pay_currency", t."linked_pay_account" from stash."employment" t  where t."user" = ${user} order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."employer", t."pay_currency", t."linked_pay_account" from stash."employment" t  where t."user" = ${user} order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                 queryTimeout(signal),
             ),
         ),
@@ -51,7 +52,7 @@ export async function incomeContext(
                 > & { property: Pick<Tables<"property">, "name"> }
             >(
                 db,
-                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency", t."linked_account", t."property_id", t."start_date", t."end_date", t."payment_start_date", case when "property".id is null then null else (select row_to_json(j) from (select "property"."name") j) end as "property" from stash."rental_income" t join stash."property" "property" on t.property_id = property.id where t."user" = ${user} and "property"."user" = ${user} order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency", t."linked_account", t."property_id", t."start_date", t."end_date", t."payment_start_date", case when "property".id is null then null else (select row_to_json(j) from (select "property"."name") j) end as "property" from stash."rental_income" t join stash."property" "property" on t.property_id = property.id where t."user" = ${user} and "property"."user" = ${user} order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                 queryTimeout(signal),
             ),
         ),
@@ -75,7 +76,7 @@ export async function incomeContext(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."provider", t."field", t."metadata_key", t."match", t."pattern", t."connection_id", t."account_id", t."target_type", t."target_id", t."enabled" from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."provider", t."field", t."metadata_key", t."match", t."pattern", t."connection_id", t."account_id", t."target_type", t."target_id", t."enabled" from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(signal),
                 ),
             200,
@@ -103,6 +104,7 @@ export async function incomeContext(
     const companies = new Map(
         employers.map((row) => [row.id, employerDto(row)]),
     );
+
     return {
         rules,
         stripe,
@@ -141,6 +143,7 @@ export async function readIncomeState(
     suppliedDb?: DatabaseClient,
 ): Promise<IncomeState> {
     ({ page, limit } = incomeStateQuerySchema.parse({ page, limit }));
+
     return readIncomePage(
         suppliedDb ?? (await createDatabaseClient()),
         user,

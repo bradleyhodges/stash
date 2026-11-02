@@ -6,11 +6,13 @@ import {
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconSearch } from "@tabler/icons-react";
+
 import {
     type BudgetItemFilters,
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
+
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
@@ -79,6 +81,7 @@ export function BudgetFilters({
     const filtered =
         filters.search !== "" ||
         choices.some((choice) => filters[choice.key] !== "all");
+
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Field

@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { isRestrictedKey } from "./credentials.ts";
 
 const identifier = z.string().min(1).max(255);
@@ -65,6 +66,7 @@ export class StripeReadError extends Error {
 /** Keep only attribution fields; never persist full charges, payment methods or billing details. */
 function shape(row: z.infer<typeof transaction>): StripeCacheRow {
     const expanded = typeof row.source === "object" ? row.source : null;
+
     return {
         id: row.id,
         date: new Date(row.created * 1000).toISOString(),
@@ -108,6 +110,7 @@ async function boundedJson(response: Response): Promise<unknown> {
                 throw new StripeReadError("stripe_invalid_response");
             chunks.push(value);
         }
+
         return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
     } catch {
         await reader.cancel().catch(() => undefined);
@@ -156,8 +159,10 @@ export function createStripeReader(key: string, fetcher: typeof fetch = fetch) {
                         : "stripe_unavailable",
             );
         }
+
         return boundedJson(response);
     }
+
     return {
         async account(signal?: AbortSignal) {
             const parsed = z
@@ -171,6 +176,7 @@ export function createStripeReader(key: string, fetcher: typeof fetch = fetch) {
                 .safeParse(await get("account", new URLSearchParams(), signal));
             if (!parsed.success)
                 throw new StripeReadError("stripe_invalid_response");
+
             return {
                 id: parsed.data.id,
                 name: (
@@ -213,6 +219,7 @@ export function createStripeReader(key: string, fetcher: typeof fetch = fetch) {
             const rows = parsed.data.data.map(shape);
             if (new Set(rows.map((row) => row.id)).size !== rows.length)
                 throw new StripeReadError("stripe_invalid_response");
+
             return {
                 rows,
                 cursor: parsed.data.has_more ? (rows.at(-1)?.id ?? null) : null,
@@ -231,6 +238,7 @@ export function createStripeReader(key: string, fetcher: typeof fetch = fetch) {
             );
             if (!parsed.success)
                 throw new StripeReadError("stripe_invalid_response");
+
             return shape(parsed.data);
         },
     };

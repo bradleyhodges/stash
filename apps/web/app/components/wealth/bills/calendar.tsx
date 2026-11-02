@@ -2,8 +2,10 @@ import type { planOccurrences } from "@repo/database/budget/schedule";
 import type { PlanOccurrence } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+
 import type { calendarWeek } from "@/lib/income/calendar";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { today } from "../forms/values";
 import { EmptyState } from "../shared/empty-state";
 import {
@@ -35,6 +37,7 @@ export function BillsCalendar({
     onSelect: (occurrence: PlanOccurrence) => void;
 }) {
     const currentDate = today();
+
     return (
         <Section>
             <SectionHeader>
@@ -61,7 +64,7 @@ export function BillsCalendar({
             </SectionHeader>
             <SectionContent>
                 <div className="hidden md:block">
-                    <div className="grid grid-cols-7 border-kumo-line border-b text-kumo-subtle text-sm">
+                    <div className="grid grid-cols-7 border-b border-kumo-line text-sm text-kumo-subtle">
                         {week.labels.map((day) => (
                             <div key={day} className="p-3">
                                 {day}
@@ -74,15 +77,16 @@ export function BillsCalendar({
                             .map((weekday) => (
                                 <div
                                     key={weekday}
-                                    className="min-h-28 border-kumo-line border-b bg-kumo-tint/20"
+                                    className="min-h-28 border-b border-kumo-line bg-kumo-tint/20"
                                 />
                             ))}
                         {Array.from({ length: days }, (_, i) => {
                             const date = `${prefix}-${String(i + 1).padStart(2, "0")}`;
+
                             return (
                                 <div
                                     key={date}
-                                    className={`min-h-28 space-y-2 border-kumo-line border-r border-b p-3 ${date === currentDate ? "bg-primary/5" : ""}`}
+                                    className={`min-h-28 space-y-2 border-r border-b border-kumo-line p-3 ${date === currentDate ? "bg-primary/5" : ""}`}
                                 >
                                     <div
                                         aria-current={
@@ -103,7 +107,7 @@ export function BillsCalendar({
                                                 aria-haspopup="dialog"
                                                 aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
                                                 onClick={() => onSelect(row)}
-                                                className={`block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm leading-5 hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                className={`block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm leading-5 hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
                                             >
                                                 <span
                                                     className="block truncate font-medium"
@@ -137,10 +141,10 @@ export function BillsCalendar({
                                 aria-haspopup="dialog"
                                 aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
                                 onClick={() => onSelect(row)}
-                                className="flex min-h-11 w-full cursor-pointer justify-between gap-3 border-kumo-line border-b py-3 text-left text-sm hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                                className="flex min-h-11 w-full cursor-pointer justify-between gap-3 border-b border-kumo-line py-3 text-left text-sm hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                             >
                                 <span className="min-w-0">
-                                    <span className="wrap-break-word block font-medium">
+                                    <span className="block font-medium wrap-break-word">
                                         {row.entry.name}
                                     </span>
                                     <span className="mt-1 block text-kumo-subtle">

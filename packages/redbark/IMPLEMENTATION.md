@@ -52,9 +52,9 @@ Verified on 2026-10-08 with Node 24.16.0 and installed Next.js 16.2.12:
   pass for Server Component and Route Handler; Client Component import rejected.
 - `node node_modules/@biomejs/biome/bin/biome check packages/redbark --config-path biome.json`: scoped formatting and lint check.
 
-The pnpm scripts passed initially. Subsequent workspace changes introduced
-`apps/api` referencing missing `@repo/analytics`, which blocks pnpm's automatic
-install; final verification used the installed tools directly. The package does
-not require that missing dependency. No full application build or live-account
-API mutation was performed. Pre-existing and concurrent work outside this SDK
-was preserved.
+At that historical verification point, an unrelated workspace dependency blocked
+pnpm's automatic install, so final verification used the installed tools
+directly. That retired workspace is no longer part of the application. The
+current consumer and its tests live under `apps/server/src/jobs/redbark` and
+`apps/server/tests/jobs/domain/redbark`. No live-account API mutation was
+performed during the SDK verification; work outside this SDK was preserved.

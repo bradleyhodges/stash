@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import { WEALTH_READ_SCOPES } from "./scopes";
@@ -192,6 +193,7 @@ const goal = z.strictObject({
     targetDate: date.nullable(),
 });
 export const planningSchema = z.strictObject({
+    currency: currency.optional(),
     annualIncome: money,
     annualExpenses: money,
     retirementAge: z.number().int().min(18).max(100),
@@ -294,6 +296,12 @@ export const wealthCommandSchema = z
             id,
             price: precise,
             date,
+        }),
+        z.strictObject({
+            ...base,
+            action: z.literal("investment.pricing"),
+            id,
+            source: z.enum(["manual", "stash_pro"]),
         }),
         z.strictObject({
             ...base,
@@ -421,7 +429,9 @@ export const wealthStateSchema = z.object({
     scope: z.enum(WEALTH_READ_SCOPES).optional(),
     assets: z.array(
         asset.extend({
-            valuationSource: z.enum(["manual", "goldapi"]).optional(),
+            valuationSource: z
+                .enum(["manual", "goldapi", "stash_pro"])
+                .optional(),
             id,
             href: recordHrefSchema.optional(),
             links: z
@@ -482,6 +492,9 @@ export const wealthStateSchema = z.object({
             units: numeric,
             currentPrice: numeric,
             priceDate: date.nullable(),
+            priceSource: z.enum(["manual", "stash_pro"]).optional(),
+            priceObservedAt: z.string().nullable().optional(),
+            priceFxDate: date.nullable().optional(),
         }),
     ),
     trades: z.array(
@@ -569,7 +582,7 @@ export const wealthStateSchema = z.object({
         }),
     ),
     planning: planningSchema,
-    reportingCurrency: z.literal("AUD"),
+    reportingCurrency: currency,
     summary: z.object({
         assets: numeric,
         liabilities: numeric,

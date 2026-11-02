@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "@/lib/wealth/security";
 
 const mocks = vi.hoisted(() => ({

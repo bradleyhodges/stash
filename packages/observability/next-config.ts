@@ -1,4 +1,5 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
+
 import { keys } from "./keys";
 
 type ConfigWithTranspilePackages = object & {

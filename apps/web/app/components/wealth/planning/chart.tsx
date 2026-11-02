@@ -8,23 +8,38 @@ import {
     YAxis,
 } from "@repo/design-system/components/evilcharts/charts/area-chart";
 import { ChartTooltip } from "@repo/design-system/components/evilcharts/ui/tooltip";
+import { useMemo } from "react";
+
 import { money } from "@/lib/wealth/format";
 
 /** Stable axes and exact values make scenarios comparable at every screen width. */
-export function PlanningChart({
+export const PlanningChart = ({
     points,
     target,
     label,
     secondaryLabel,
     xLabel,
+    currency,
 }: {
     points: { x: number; value: number; secondary?: number }[];
     target?: number;
     label: string;
     secondaryLabel?: string;
     xLabel: string;
-}) {
+    currency: string;
+}) => {
+    const planningAmountFormatter = useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", {
+                notation: "compact",
+                style: "currency",
+                currency,
+                maximumFractionDigits: 1,
+            }),
+        [currency],
+    );
     if (points.length < 2) return null;
+
     return (
         <figure
             className="min-w-0 space-y-4 py-2"
@@ -107,6 +122,7 @@ export function PlanningChart({
                             typeof point.value !== "number"
                         )
                             return null;
+
                         return (
                             <div
                                 role="status"
@@ -118,7 +134,7 @@ export function PlanningChart({
                                 <p className="flex justify-between gap-5">
                                     <span>{label}</span>
                                     <strong className="tabular-nums">
-                                        {money(point.value)}
+                                        {money(point.value, currency)}
                                     </strong>
                                 </p>
                                 {secondaryLabel &&
@@ -126,7 +142,10 @@ export function PlanningChart({
                                         <p className="flex justify-between gap-5">
                                             <span>{secondaryLabel}</span>
                                             <strong className="tabular-nums">
-                                                {money(point.secondary)}
+                                                {money(
+                                                    point.secondary,
+                                                    currency,
+                                                )}
                                             </strong>
                                         </p>
                                     )}
@@ -135,16 +154,16 @@ export function PlanningChart({
                     }}
                 />
             </EvilAreaChart>
-            <figcaption className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground text-sm">
+            <figcaption className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-2">
                     <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />
-                    {label} · AUD
+                    {label} · {currency}
                 </span>
                 {secondaryLabel && (
                     <span className="flex items-center gap-2">
                         <span
                             aria-hidden="true"
-                            className="w-5 border-slate-500 border-t-2 border-dashed"
+                            className="w-5 border-t-2 border-dashed border-slate-500"
                         />
                         {secondaryLabel}
                     </span>
@@ -153,19 +172,12 @@ export function PlanningChart({
                     <span className="flex items-center gap-2">
                         <span
                             aria-hidden="true"
-                            className="w-5 border-amber-700 border-t border-dashed"
+                            className="w-5 border-t border-dashed border-amber-700"
                         />
-                        Target {money(target)}
+                        Target {money(target, currency)}
                     </span>
                 )}
             </figcaption>
         </figure>
     );
-}
-
-const planningAmountFormatter = new Intl.NumberFormat("en-AU", {
-    notation: "compact",
-    style: "currency",
-    currency: "AUD",
-    maximumFractionDigits: 1,
-});
+};

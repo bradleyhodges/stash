@@ -5,6 +5,7 @@ import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
+
 import { useTransactionCommand } from "@/lib/transactions/client";
 import {
     conditionGroups,
@@ -16,6 +17,7 @@ import type {
     TransactionCategory,
     TransactionRule,
 } from "@/lib/transactions/types";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -42,6 +44,7 @@ export function RuleDialog({
     const [conditions, setConditions] = useState<RuleConditionRow[]>([]);
     const checkboxId = useId();
     const save = useTransactionCommand();
+
     return (
         <EntryDialog
             title={rule ? "Edit rule" : "Add rule"}
@@ -76,6 +79,7 @@ export function RuleDialog({
                     throw new Error(
                         "Each condition needs 2–160 characters. Add up to 20 conditions.",
                     );
+
                 return save({
                     action: "rule.save",
                     rule: {

@@ -11,7 +11,9 @@ import {
     IconThumbUp,
     IconTrash,
 } from "@tabler/icons-react";
+
 import type { Liability, VehicleAsset } from "@/lib/wealth/types";
+
 import {
     AssetLinkedFinance,
     AssetValueFooter,
@@ -92,14 +94,14 @@ export function VehicleAssetCard({
                     <div className="min-w-0 flex-1">
                         <h3
                             className={cn(
-                                "wrap-break-word font-[650] text-[20px]!",
+                                "text-[20px]! font-[650] wrap-break-word",
                                 font.figtree.className,
                             )}
                         >
                             {asset.name}
                         </h3>
 
-                        <p className="wrap-break-word flex items-center gap-2 truncate text-ellipsis text-muted-foreground text-sm leading-5">
+                        <p className="flex items-center gap-2 truncate text-sm leading-5 wrap-break-word text-ellipsis text-muted-foreground">
                             {[
                                 asset.vehicle?.buildYear,
                                 asset.vehicle?.make,

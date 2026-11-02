@@ -1,4 +1,5 @@
 import "server-only";
+
 import {
     invalidateInstanceConfig,
     saveInstanceConfigInTransaction,
@@ -10,6 +11,7 @@ import {
     type Transaction,
 } from "@repo/database/transaction";
 import type { z } from "zod/v4";
+
 import { NotificationError } from "../errors";
 import type { preferencesSchema } from "../schemas";
 
@@ -31,6 +33,7 @@ export async function adminInTransaction(
             version: change.version,
             values: change.values,
         });
+
         return;
     }
     const locked =

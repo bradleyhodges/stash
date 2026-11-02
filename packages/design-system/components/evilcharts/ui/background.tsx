@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+
 import { BackgroundDefinitions } from "./background-definitions";
 import { useRecharts } from "./recharts-loader";
 
@@ -25,7 +26,9 @@ export type BackgroundVariant =
 
 // ── Pattern Components ───────────────────────────────────────────────────────
 
-type PatternProps = { id: string };
+interface PatternProps {
+    id: string;
+}
 
 const DotsPattern = ({ id }: PatternProps) => (
     <pattern

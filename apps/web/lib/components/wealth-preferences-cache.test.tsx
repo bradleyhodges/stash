@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { useSaveWealthPreferences } from "../wealth/preferences";
 
 vi.mock("@/app/context/csrf-provider", () => ({
@@ -16,6 +17,7 @@ const preferenceKey = ["wealth", "preferences"];
 const performanceKey = ["wealth", "liability-performance"];
 function Harness() {
     save = useSaveWealthPreferences();
+
     return null;
 }
 beforeEach(async () => {

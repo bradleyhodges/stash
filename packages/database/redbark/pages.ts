@@ -1,4 +1,5 @@
 import "server-only";
+
 import { applyMerchantRules } from "../merchants/rules";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
@@ -19,6 +20,7 @@ export async function commitPage(
                 typeof r.payload.id !== "string")
         )
             throw new DomainError("Invalid institution identity");
+
         return {
             source_account_id: cycle.source_account_id,
             kind: task.kind,
@@ -44,6 +46,7 @@ export async function commitPage(
         });
     await insertJobs(sql, cycle.id, c.children);
     await sql`update stash.redbark_consumer_task set state=${sql.json(c.state)},revision=revision+1,pages=pages+1,rows_seen=rows_seen+${rows.length},attempts=0,error_code=null,request_id=null,updated_at=now(),status=${c.complete ? "completed" : "pending"} where id=${task.id}`;
+
     return {};
 }
 export async function failTask(
@@ -70,5 +73,6 @@ export async function failTask(
           ? "pending"
           : "failed";
     await sql`update stash.redbark_consumer_task set status=${status},attempts=attempts+1,revision=revision+1,updated_at=now(),available_at=now()+make_interval(secs=>${c.delay_seconds}),error_code=${c.code},request_id=${c.request_id ?? null} where id=${task.id}`;
+
     return { status };
 }

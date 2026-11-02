@@ -80,6 +80,7 @@ export function projectLoanPayoff(scenario: LoanScenario): LoanProjection {
             break;
         }
     }
+
     return {
         status,
         months: status === "paid-off" ? schedule.length : null,

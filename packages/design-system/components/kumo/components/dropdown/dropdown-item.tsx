@@ -1,6 +1,7 @@
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon as Check } from "@phosphor-icons/react";
 import * as React from "react";
+
 import { cn } from "../../utils/cn";
 import { useLinkComponent } from "../../utils/link-provider";
 import {
@@ -73,7 +74,7 @@ const DropdownMenuItem = ({
         if (isExternal) {
             return (
                 <a
-                    className={cn(styles, "no-underline! w-full text-inherit!")}
+                    className={cn(styles, "w-full text-inherit! no-underline!")}
                     href={href}
                     target="_blank"
                     rel="noreferrer"
@@ -86,7 +87,7 @@ const DropdownMenuItem = ({
 
         return (
             <LinkComponent
-                className={cn(styles, "no-underline! w-full text-inherit!")}
+                className={cn(styles, "w-full text-inherit! no-underline!")}
                 href={href}
                 to={href}
                 onClick={(event) => event.stopPropagation()}
@@ -102,7 +103,7 @@ const DropdownMenuItem = ({
         <DropdownMenuPrimitive.Item
             ref={ref}
             className={cn(
-                "relative flex cursor-default select-none items-center rounded-md px-2 py-1.5 text-base outline-hidden focus:text-kumo-default focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand data-disabled:pointer-events-none data-highlighted:bg-kumo-overlay data-disabled:opacity-50",
+                "focus:text-kumo-default focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand data-highlighted:bg-kumo-overlay relative flex cursor-default items-center rounded-md px-2 py-1.5 text-base outline-hidden select-none focus-visible:ring-2 data-disabled:pointer-events-none data-disabled:opacity-50",
                 inset && "pl-8",
                 dropdownVariants({ variant }),
                 className,

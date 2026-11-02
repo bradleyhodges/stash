@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
+
 import type {
     TimeRangePeriod,
     TimeRangeValue,
@@ -41,6 +42,7 @@ export function toApiLibraryParams(value: TimeRangeValue): ApiLibraryParams {
     const period = toApiPeriod(value);
     if (value.period !== "custom" || !value.startDate || !value.endDate)
         return { period };
+
     return {
         period,
         startDate: utcDayStart(value.startDate),
@@ -57,6 +59,7 @@ export function toApiDayParams(value: TimeRangeValue): {
     if (value.period !== "custom" || !value.startDate || !value.endDate) {
         return { period: value.period };
     }
+
     return {
         period: value.period,
         startDate: utcDayStart(value.startDate),
@@ -87,6 +90,7 @@ export function resolveWindow(
         return { startDate: new Date(startDate), endDate: new Date(endDate) };
     }
     if (period === "all") return null;
+
     return {
         startDate: new Date(
             Date.now() - (PRESET_DAYS[period] ?? 30) * 86_400_000,
@@ -158,6 +162,7 @@ export function useTimeRange() {
                 endDate: nextLocalDay(value.endDate).toISOString(),
             };
         }
+
         return { period: value.period };
     }, [value]);
 

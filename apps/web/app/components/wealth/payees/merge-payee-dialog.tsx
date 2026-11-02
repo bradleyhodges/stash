@@ -3,11 +3,13 @@
 import type { Payee } from "@repo/database/payees/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useState } from "react";
+
 import {
     usePayeeCommand,
     usePayeeSearch,
     usePayees,
 } from "@/lib/wealth/payees";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
@@ -28,6 +30,7 @@ export function MergePayeeDialog({ payee }: { payee: Payee }) {
     );
     if (target && !choices.some((item) => item.id === target.id))
         choices.unshift(target);
+
     return (
         <EntryDialog
             title={`Merge ${payee.name}`}
@@ -51,6 +54,7 @@ export function MergePayeeDialog({ payee }: { payee: Payee }) {
             onClose={() => setOpen(false)}
             onSubmit={() => {
                 if (!target) throw new Error("Choose the payee to keep");
+
                 return save({
                     action: "merge",
                     id: payee.id,
@@ -83,17 +87,17 @@ export function MergePayeeDialog({ payee }: { payee: Payee }) {
                     retry={() => void query.refetch()}
                 />
             ) : !choices.length ? (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     No other active payees match. Try a different name, or
                     restore an archived payee first.
                 </p>
             ) : null}
             {query.data?.pagination.hasMore && (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Keep typing to narrow the matches.
                 </p>
             )}
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 {payee.budgetItemCount}{" "}
                 {payee.budgetItemCount === 1
                     ? "budget item will"

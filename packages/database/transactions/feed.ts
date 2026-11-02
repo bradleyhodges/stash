@@ -1,6 +1,8 @@
-import { queryOne, sql } from "../drizzle/query";
 import "server-only";
+
 import { z } from "zod";
+
+import { queryOne, sql } from "../drizzle/query";
 import { queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import { selectedAccounts, type TransactionSelection } from "./filters";
@@ -59,5 +61,6 @@ export async function readTransactionFeed(
         sql`select stash.stash_transaction_feed(p_user => ${user}, p_accounts => ${sql.param(selectedAccounts(filters))}::text[], p_direction => ${filters.direction ?? "any"}, p_search => ${filters.search ?? ""}, p_page => ${filters.page}, p_limit => ${filters.limit}, p_selection => ${sql.param(selected ?? null)}::jsonb) as data`,
         queryTimeout(signal),
     );
+
     return feedPageSchema.parse(result?.data);
 }

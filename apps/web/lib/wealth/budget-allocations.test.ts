@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+
 import type {
     BudgetAssignment,
     PlanAccount,
@@ -74,6 +75,7 @@ const goal: Goal = {
 };
 function present<T>(value: T | null): T {
     if (value === null) throw new Error("Expected a complete fixture plan");
+
     return value;
 }
 const cents = (amount: number) => Math.round(amount * 100);

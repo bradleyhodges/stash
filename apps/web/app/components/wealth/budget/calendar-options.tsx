@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useId } from "react";
+
 import { TextLink } from "../shared/text-link";
 
 export function BudgetCalendarOptions({
@@ -21,7 +22,7 @@ export function BudgetCalendarOptions({
 
     return (
         <fieldset className="space-y-4">
-            <legend className="mb-2 font-medium text-sm">
+            <legend className="mb-2 text-sm font-medium">
                 Calendar and reminders
             </legend>
 
@@ -59,7 +60,7 @@ export function BudgetCalendarOptions({
             <div>
                 <p
                     id={`${id}-reminders-help`}
-                    className="text-kumo-subtle text-sm leading-5"
+                    className="text-sm leading-5 text-kumo-subtle"
                 >
                     Reminders follow your{" "}
                     <TextLink href="/settings/notifications">

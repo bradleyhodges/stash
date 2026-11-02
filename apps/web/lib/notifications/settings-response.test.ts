@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { settingsAccessDenied, settingsResponse } from "./settings-response";
 
 describe("settings response failures", () => {

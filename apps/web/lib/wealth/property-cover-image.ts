@@ -1,5 +1,7 @@
 import "server-only";
+
 import sharp from "sharp";
+
 import {
     PROPERTY_PHOTO_MAX_BYTES,
     PROPERTY_PHOTO_TYPES,
@@ -59,6 +61,7 @@ export async function readPropertyPhoto(request: Request) {
         request.signal.removeEventListener("abort", onAbort);
         reader.releaseLock();
     }
+
     return normalizePropertyPhoto(Buffer.concat(chunks));
 }
 
@@ -90,6 +93,7 @@ export async function normalizePropertyPhoto(bytes: Buffer) {
             .timeout({ seconds: 10 })
             .toBuffer();
         if (output.length > 2 * 1024 * 1024) throw new Error("photo_too_large");
+
         return output;
     } catch {
         throw new WealthAccessError(

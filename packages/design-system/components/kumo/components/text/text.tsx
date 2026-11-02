@@ -4,6 +4,7 @@ import type {
     ElementRef,
     Ref,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import { resolveVariant } from "../../utils/resolve-variant";
 
@@ -230,7 +231,7 @@ export interface TextProps {
  * ```
  */
 function TextInner<Variant extends TextVariant = "body">({
-    variant = "body" as Variant,
+    variant = "body",
     bold = false,
     size = "base",
     truncate = false,

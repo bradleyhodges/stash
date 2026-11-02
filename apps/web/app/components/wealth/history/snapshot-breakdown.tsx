@@ -1,5 +1,6 @@
 import type { WealthSnapshotDetails } from "@repo/database/wealth/snapshot-details";
 import type { ReactNode } from "react";
+
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 
 function BreakdownGroup({
@@ -12,12 +13,12 @@ function BreakdownGroup({
     children: ReactNode;
 }) {
     return (
-        <section className="space-y-3 border-kumo-line border-t pt-4">
-            <h3 className="font-semibold text-sm">{title}</h3>
+        <section className="space-y-3 border-t border-kumo-line pt-4">
+            <h3 className="text-sm font-semibold">{title}</h3>
             {count ? (
                 <ul className="divide-y divide-kumo-line">{children}</ul>
             ) : (
-                <p className="text-kumo-subtle text-xs">
+                <p className="text-xs text-kumo-subtle">
                     None recorded in this snapshot.
                 </p>
             )}
@@ -37,9 +38,9 @@ function BreakdownRecord({
     return (
         <li className="grid gap-3 py-3 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-6">
             <div className="min-w-0">
-                <p className="wrap-anywhere font-medium text-sm">{name}</p>
+                <p className="text-sm font-medium wrap-anywhere">{name}</p>
                 {description && (
-                    <p className="wrap-anywhere mt-1 text-kumo-subtle text-xs leading-5">
+                    <p className="mt-1 text-xs leading-5 wrap-anywhere text-kumo-subtle">
                         {description}
                     </p>
                 )}
@@ -55,7 +56,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="min-w-0">
             <dt className="text-kumo-subtle">{label}</dt>
-            <dd className="wrap-anywhere mt-1 tabular-nums">{children}</dd>
+            <dd className="mt-1 wrap-anywhere tabular-nums">{children}</dd>
         </div>
     );
 }
@@ -85,7 +86,7 @@ export function SnapshotBreakdown({
 }) {
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-xs leading-5">
+            <p className="text-xs leading-5 text-kumo-subtle">
                 {capturedAt && `Captured ${dateLabel(capturedAt)}. `}
                 These are the values known when this snapshot was saved. Dates
                 below show when each balance or value was last updated. Records

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { wealthToday } from "../wealth/reporting-date";
 
 test("wealth reporting date changes at Perth midnight across months and years", () => {

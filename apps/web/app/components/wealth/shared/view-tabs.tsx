@@ -9,6 +9,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import type { motion } from "framer-motion";
 import type { ComponentProps, ReactNode } from "react";
+
 import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";
 import styles from "./workspace-motion.module.css";
 
@@ -38,7 +39,7 @@ export function ViewTabsList({
             className={cn(
                 "h-10.5! min-w-0 shrink-0 p-0!",
                 !noScroller &&
-                    "scrollbar-none max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden",
+                    "max-w-full scrollbar-none overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden",
                 className,
                 wrapperClassName,
             )}
@@ -84,6 +85,7 @@ export function ViewTabsPanel({
     className?: string;
 }) {
     const form = useOptionalAppForm();
+
     return (
         <TabsContent
             {...props}

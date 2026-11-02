@@ -9,23 +9,28 @@ export const ALL_PAYDAY_OPTIONS = [
 export function combinedPaydayFrequency(source: string) {
     if (source === "all:fortnight") return "fortnight";
     if (source === "all:month") return "month";
+
     return null;
 }
 
-export function paydayIncomes(plan: Pick<AllocationPlan, "entries">) {
+export function paydayIncomes(
+    plan: Pick<AllocationPlan, "entries" | "currency">,
+) {
     return plan.entries
         .filter(
             (entry) =>
                 entry.active &&
                 entry.direction === "income" &&
-                entry.currency === "AUD" &&
+                entry.currency === plan.currency &&
                 !entry.issue &&
                 (entry.amount ?? 0) > 0,
         )
         .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export function paydaySourceOptions(plan: Pick<AllocationPlan, "entries">) {
+export function paydaySourceOptions(
+    plan: Pick<AllocationPlan, "entries" | "currency">,
+) {
     return [
         ...ALL_PAYDAY_OPTIONS,
         ...paydayIncomes(plan)
@@ -36,7 +41,7 @@ export function paydaySourceOptions(plan: Pick<AllocationPlan, "entries">) {
 
 /** Archived or incomplete income defaults fall back to the combined fortnightly view. */
 export function resolvePaydaySource(
-    plan: Pick<AllocationPlan, "entries">,
+    plan: Pick<AllocationPlan, "entries" | "currency">,
     source?: string,
 ) {
     return source &&
@@ -48,8 +53,12 @@ export function resolvePaydaySource(
 
 export function paydayReceivingAccounts(plan: AllocationPlan) {
     const ids = new Set(paydayIncomes(plan).map((entry) => entry.accountId));
+
     return plan.accounts
-        .filter((account) => account.currency === "AUD" && ids.has(account.id))
+        .filter(
+            (account) =>
+                account.currency === plan.currency && ids.has(account.id),
+        )
         .sort(
             (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
         );

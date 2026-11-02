@@ -36,6 +36,7 @@ export function ToastProvider({
                 Math.max(0, item.createdAt + timeout - Date.now()),
             ),
         );
+
         return () =>
             timers.forEach((timer) => {
                 window.clearTimeout(timer);
@@ -53,7 +54,7 @@ export function ToastProvider({
                 <div
                     key={item.id}
                     role={item.type === "error" ? "alert" : "status"}
-                    className="pointer-events-auto rounded-lg border bg-popover px-3 py-2 text-popover-foreground text-sm shadow-lg"
+                    className="pointer-events-auto rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg"
                 >
                     {item.title}
                 </div>
@@ -61,6 +62,7 @@ export function ToastProvider({
         </div>
     );
     const container = portalProps?.container;
+
     return (
         <>
             {children}

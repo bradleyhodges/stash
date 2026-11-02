@@ -33,5 +33,6 @@ export async function verifyTypes(client: RedbarkClient) {
     client.iterate("list_holdings");
     // @ts-expect-error Enum values retain the published contract.
     await client.listSyncs({ query: { enabled: "maybe" } });
+
     return { account, transaction, money };
 }

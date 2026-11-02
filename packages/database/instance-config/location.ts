@@ -10,6 +10,7 @@ const countries = new Map(
 export function validHolidayLocation(country: string, region: string): boolean {
     if (!country) return !region;
     const location = countries.get(country);
+
     return (
         !!location &&
         (!region || location.regions.some((item) => item.code === region))

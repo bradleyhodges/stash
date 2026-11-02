@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import type { ServerResponse } from "node:http";
 import { type Agent, get } from "node:https";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { createNetworkClient } from "../client";
 import { dnsFixture, httpFixture, settings } from "./fixtures";
 
@@ -143,6 +145,34 @@ test("pool LRU can visit more than the origin limit sequentially", async (t) => 
     }
 });
 
+test("configuration retirement drains an unfinished native fetch body before close resolves", async (t) => {
+    let response!: ServerResponse;
+    const http = await httpFixture((request, incoming) => {
+        if (request.url === "/stream") {
+            response = incoming;
+            incoming.write("first");
+        } else incoming.end("new policy");
+    });
+    t.after(http.close);
+    let current = { ...settings };
+    const client = createNetworkClient(async () => current);
+    t.after(client.close);
+    const url = `http://127.0.0.1:${http.port}`;
+    const original = await client.fetch(`${url}/stream`);
+    current = { ...settings, is_network_force_ipv4_resolution: true };
+    assert.equal(await (await client.fetch(`${url}/new`)).text(), "new policy");
+    let closed = false;
+    const closing = client.close().then(() => {
+        closed = true;
+    });
+    await delay(10);
+    assert.equal(closed, false);
+    response.end(" last");
+    assert.equal(await original.text(), "first last");
+    await closing;
+    assert.equal(closed, true);
+});
+
 test("SDK helper owns its agent, enforces external cancellation and drains on close", async () => {
     const client = createNetworkClient(async () => settings);
     const controller = new AbortController();
@@ -162,6 +192,7 @@ test("SDK helper owns its agent, enforces external cancellation and drains on cl
                 destroy();
             };
             entered();
+
             return new Promise<never>(() => undefined);
         },
         controller.signal,
@@ -184,6 +215,7 @@ test("configuration loading is deduplicated and pre-aborted requests do not load
     let calls = 0;
     const client = createNetworkClient(async () => {
         calls += 1;
+
         return settings;
     });
     const signal = AbortSignal.abort(new Error("cancelled"));

@@ -23,8 +23,10 @@ export function useElementWidth<TElement extends HTMLElement>() {
         updateWidth();
         const observer = new ResizeObserver(updateWidth);
         observer.observe(element);
+
         return () => observer.disconnect();
     }, []);
+
     return [ref, width] as const;
 }
 export function useInlineThumbnailSidebar(width: number) {
@@ -54,11 +56,13 @@ export function DocumentViewerThumbnailSidebar({
                 setTransitionsReady(true);
             });
         });
+
         return () => {
             window.cancelAnimationFrame(firstFrameId);
             window.cancelAnimationFrame(secondFrameId);
         };
     }, []);
+
     return (
         <aside
             data-document-thumbnail-sidebar=""
@@ -94,6 +98,7 @@ export function DocumentViewerSidebarSkeleton({
     inline: boolean;
 }) {
     if (!inline) return null;
+
     return (
         <div className={cn("w-40 shrink-0 border-r bg-sidebar p-4", className)}>
             <div className="mx-auto h-28 w-20 overflow-hidden rounded-md bg-background shadow-xs">

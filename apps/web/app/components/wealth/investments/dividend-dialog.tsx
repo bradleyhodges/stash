@@ -2,8 +2,10 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconCash } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Holding } from "@/lib/wealth/types";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -16,6 +18,7 @@ export function DividendDialog({
     ...control
 }: { holding: Holding } & EntryDialogControl) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             {...control}

@@ -13,9 +13,10 @@ import {
     it,
     vi,
 } from "vitest";
-import { OverviewCashFlow } from "../../app/components/wealth/cash-flow/overview-cash-flow";
+
 import { CashFlowHeader } from "../../app/components/wealth/cash-flow/section-header";
 import { TransactionInsights } from "../../app/components/wealth/cash-flow/transaction-insights";
+import { money } from "../wealth/format";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
@@ -76,6 +77,57 @@ afterEach(async () => {
     container.remove();
 });
 describe("cash-flow chart states", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "formats %s amounts and coverage consistently in the transactions report",
+        async (currency) => {
+            const selected = { ...flow, currency };
+            mocks.flow.mockReturnValue({ data: selected });
+            await act(async () =>
+                root.render(
+                    <TransactionInsights
+                        filters={filters}
+                        sectionHeader={<h2>Transactions</h2>}
+                    />,
+                ),
+            );
+            expect(container.textContent).toContain(money(100, currency));
+            expect(container.textContent).toContain(money(50, currency));
+            expect(container.textContent).toContain(
+                `other credits (${money(100, currency)})`,
+            );
+            expect(container.textContent).toContain(
+                `· ${currency} · Perth dates`,
+            );
+            const categories = [...container.querySelectorAll("li")].filter(
+                (node) => node.textContent?.includes("Groceries"),
+            );
+            expect(
+                categories.some((node) =>
+                    node.textContent?.includes(money(50, currency)),
+                ),
+            ).toBe(true);
+        },
+    );
+    it.each(["AUD", "NZD", "USD"])(
+        "explains empty %s reports without falling back to AUD",
+        async (currency) => {
+            mocks.flow.mockReturnValue({
+                data: aggregateCashFlow([], filters, coverage, currency),
+            });
+            await act(async () =>
+                root.render(
+                    <TransactionInsights
+                        filters={filters}
+                        sectionHeader={<h2>Transactions</h2>}
+                    />,
+                ),
+            );
+            expect(container.textContent).toContain(
+                `Only posted ${currency} activity`,
+            );
+            expect(container.querySelector("[data-chart]")).toBeNull();
+        },
+    );
     it("keeps cached figures visible while reporting a failed refresh", async () => {
         mocks.flow.mockReturnValue({
             data: flow,
@@ -103,34 +155,24 @@ describe("cash-flow chart states", () => {
         await act(async () => retry?.click());
         expect(mocks.refetch).toHaveBeenCalledOnce();
     });
-    it("shows an exact-value alternative and makes the unmatched-credit basis visible", async () => {
-        await act(async () => root.render(<OverviewCashFlow />));
-        expect(container.textContent).toContain("Other credits");
+    it("makes the unmatched-credit basis and exclusions visible", async () => {
+        await act(async () =>
+            root.render(
+                <TransactionInsights
+                    filters={filters}
+                    sectionHeader={
+                        <CashFlowHeader title="Cash flow at a glance" />
+                    }
+                />,
+            ),
+        );
         expect(container.textContent).toContain(
             "not attributed to employment or rent",
         );
-        expect(
-            container.querySelector('[data-slot="collapsible-trigger"]')
-                ?.textContent,
-        ).toBe("View exact amounts");
         expect(container.textContent).toContain(
             "2 transfers · 1 ignored receipts · 1 transactions in USD",
         );
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
-        const select = container.querySelector<HTMLButtonElement>(
-            '[data-slot="select-trigger"]',
-        );
-        if (!select) throw new Error("Period select missing");
-        await act(async () => select.click());
-        const option = Array.from(
-            document.querySelectorAll<HTMLElement>('[role="option"]'),
-        ).find((node) => node.textContent?.includes("90"));
-        if (!option) throw new Error("90 day option missing");
-        await act(async () => option.click());
-        const passed = mocks.flow.mock.calls.at(-1)?.[0];
-        expect(
-            (Date.parse(passed.to) - Date.parse(passed.from)) / 86400000,
-        ).toBe(89);
     });
     it("uses empty-state guidance instead of a zero-value chart", async () => {
         mocks.flow.mockReturnValue({
@@ -161,7 +203,7 @@ describe("cash-flow chart states", () => {
             ),
         );
         expect(container.textContent).toContain(
-            "The transaction list can still show a wider period",
+            "Charts are available for selections of up to 365 days",
         );
         expect(container.querySelector("[data-chart]")).toBeNull();
     });

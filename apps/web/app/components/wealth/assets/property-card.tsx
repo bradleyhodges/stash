@@ -2,7 +2,9 @@ import { Frame, FramePanel } from "@repo/design-system/components/frame";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconHome } from "@tabler/icons-react";
+
 import type { Asset, Liability } from "@/lib/wealth/types";
+
 import {
     AssetLinkedFinance,
     AssetValueFooter,
@@ -44,11 +46,11 @@ export function PropertyAssetCard({
 
                     <div className="absolute inset-0 z-10 bg-linear-to-t from-black/60 via-black/10" />
 
-                    <div className="absolute inset-0 z-20 flex flex-col items-start justify-end gap-0.5 p-5 text-shadow-lg text-white">
+                    <div className="absolute inset-0 z-20 flex flex-col items-start justify-end gap-0.5 p-5 text-white text-shadow-lg">
                         <div className="flex flex-row items-center gap-2">
                             <h3
                                 className={cn(
-                                    "wrap-break-word font-semibold text-[20px]!",
+                                    "text-[20px]! font-semibold wrap-break-word",
                                     font.figtree.className,
                                 )}
                             >

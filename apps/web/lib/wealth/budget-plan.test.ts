@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+
 import {
     composeBudgetPlan,
     type PlanInputs,

@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import {
     fromPublicId,
     publicIdSchema,
@@ -40,6 +41,7 @@ export function privatePayeeCommand(command: PayeeCommand): PayeeCommand {
             id: fromPublicId("payee", command.id),
             targetId: fromPublicId("payee", command.targetId),
         };
+
     return command.action === "create"
         ? command
         : { ...command, id: fromPublicId("payee", command.id) };

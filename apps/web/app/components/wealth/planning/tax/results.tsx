@@ -7,7 +7,9 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import type { ReactNode } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { Metrics } from "../../shared/metrics";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
 import { TaxDetails } from "./fields";
@@ -42,6 +44,7 @@ export function TaxResults({
         ["Net addition to your super", estimate.netSuper],
         ["Remaining concessional cap", estimate.remainingConcessionalCap],
     ];
+
     return (
         <>
             <Metrics
@@ -82,7 +85,7 @@ export function TaxResults({
                                 : undefined
                         }
                     />
-                    <p className="text-kumo-subtle text-sm leading-5">
+                    <p className="text-sm leading-5 text-kumo-subtle">
                         Weekly, fortnightly and monthly amounts are averages of
                         the annual estimate. Your payslip can differ because
                         payroll withholding uses separate ATO tables and
@@ -133,7 +136,7 @@ export function TaxResults({
                         </TableBody>
                     </Table>
                     <TaxDetails title="Annual tax calculation">
-                        <p className="text-kumo-subtle text-sm leading-5">
+                        <p className="text-sm leading-5 text-kumo-subtle">
                             Tax deductions reduce taxable income and are not
                             subtracted again from the cash total. Net capital
                             gains and franking credits are included for tax
@@ -142,7 +145,7 @@ export function TaxResults({
                         <AnnualTable
                             rows={rows.filter(([, amount]) => amount !== 0)}
                         />
-                        <p className="text-kumo-subtle text-sm leading-5">
+                        <p className="text-sm leading-5 text-kumo-subtle">
                             HELP repayment income:{" "}
                             {money(estimate.repaymentIncome)}. Income for
                             Medicare surcharge:{" "}
@@ -153,7 +156,7 @@ export function TaxResults({
                     </TaxDetails>
                     <TaxDetails title="Annual super calculation">
                         <AnnualTable rows={superRows} />
-                        <p className="text-kumo-subtle text-sm leading-5">
+                        <p className="text-sm leading-5 text-kumo-subtle">
                             Concessional cap including entered carry-forward
                             capacity: {money(estimate.concessionalCap)}.
                             Contributions to your spouse’s fund are excluded

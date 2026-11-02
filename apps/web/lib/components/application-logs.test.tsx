@@ -1,20 +1,10 @@
 import type { ApplicationLogPage } from "@repo/observability/log-record";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import {
-    afterEach,
-    beforeAll,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { LogsPanel } from "../../app/components/settings/application/logs-panel";
 
-vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
-}));
 const fetchLogs = vi.fn();
 let root: Root;
 let container: HTMLDivElement;
@@ -47,15 +37,30 @@ const flush = async () => {
         await Promise.resolve();
     });
 };
-const button = (label: string) =>
-    [...container.querySelectorAll("button")].find(
+const button = (label: string) => {
+    const control = [...container.querySelectorAll("button")].find(
         (element) => element.textContent === label,
     );
+    if (!control) throw new Error(`Missing ${label} button`);
+    return control;
+};
 
-beforeAll(() => {
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-});
 beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+    }));
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
     vi.useFakeTimers();
     fetchLogs.mockReset();
     vi.stubGlobal("fetch", fetchLogs);
@@ -85,16 +90,25 @@ describe("application log viewer", () => {
         expect(container.querySelector("ol")?.getAttribute("aria-label")).toBe(
             "Application log entries",
         );
-        await act(async () => button("Pause updates")?.click());
+        // Status groups contain block content; the actual entries remain a valid list.
+        expect(container.querySelector('[role="status"]')?.tagName).toBe("DIV");
+        expect(
+            [...container.querySelectorAll("ol > *")].every(
+                (entry) => entry.tagName === "LI",
+            ),
+        ).toBe(true);
+        await act(async () => button("Pause updates").click());
         await act(async () => vi.advanceTimersByTime(20_000));
         expect(fetchLogs).toHaveBeenCalledTimes(1);
         expect(container.textContent).toContain("Updates paused");
-        await act(async () => button("Resume updates")?.click());
+        await act(async () => button("Follow live").click());
         expect(fetchLogs).toHaveBeenLastCalledWith(
             "/api/admin/logs?cursor=next",
             expect.any(Object),
         );
-        expect(container.querySelectorAll("li")).toHaveLength(1);
+        expect(
+            container.querySelectorAll('[data-slot="log-entry"]'),
+        ).toHaveLength(1);
     });
     it("shows loading, empty and storage-unavailable states", async () => {
         let finish: (response: ReturnType<typeof respond>) => void = () => {};
@@ -118,7 +132,7 @@ describe("application log viewer", () => {
         expect(container.textContent).toContain(
             "mounted log folder is writable",
         );
-        expect(button("Try again")).toBeDefined();
+        expect(button("Refresh")).toBeDefined();
     });
     it("cancels on unmount and never overlaps a slow request", async () => {
         fetchLogs.mockImplementation(() => new Promise(() => {}));
@@ -135,10 +149,12 @@ describe("application log viewer", () => {
             .mockRejectedValueOnce(new Error("network"))
             .mockResolvedValue(respond());
         await render();
-        expect(container.textContent).toContain("Retrying automatically");
+        expect(container.textContent).toContain(
+            "Connection lost. Reconnecting",
+        );
         await act(async () => vi.advanceTimersByTime(4000));
         expect(fetchLogs).toHaveBeenCalledTimes(2);
-        expect(container.textContent).toContain("Following new entries");
+        expect(container.textContent).toContain("Streaming logs live");
     });
     it("clears entries and stops polling when administrator access is revoked", async () => {
         fetchLogs

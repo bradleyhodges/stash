@@ -1,9 +1,10 @@
-import { queryRecordResult, queryResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryRecordResult, queryResult, sql } from "../drizzle/query";
 import { getInstanceConfig } from "../instance-config";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import {
     accountDto,
     employerDto,
@@ -80,7 +81,7 @@ export async function readIncomePage(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."employment" t  where t."user" = ${user} and t."deleted_at" is null) as count from (select t."id", t."employer", t."type", t."status", t."start_date", t."resign_date", t."end_date", t."annual_salary", t."net_pay", t."next_pay_date", t."pay_currency", t."pay_frequency", t."pay_day_of_week", t."pay_day_of_month", t."pay_day_of_month_2", t."annual_bonus_amount", t."annual_bonus_percent", t."annual_bonus_pay_frequency", t."au_super_percent", t."au_tax_no_taxfree_threshold", t."linked_pay_account", t."pro_rata_casual_hours", t."pro_rata_casual_unit", t."pro_rata_casual_period", t."au_salary_sacrifice_amount", t."au_salary_sacrifice_frequency", t."au_voluntary_super_amount" from stash."employment" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."employment" t  where t."user" = ${user} and t."deleted_at" is null) as count from (select t."id", t."employer", t."type", t."status", t."start_date", t."resign_date", t."end_date", t."annual_salary", t."net_pay", t."next_pay_date", t."pay_currency", t."pay_frequency", t."pay_day_of_week", t."pay_day_of_month", t."pay_day_of_month_2", t."annual_bonus_amount", t."annual_bonus_percent", t."annual_bonus_pay_frequency", t."au_super_percent", t."au_tax_no_taxfree_threshold", t."linked_pay_account", t."pro_rata_casual_hours", t."pro_rata_casual_unit", t."pro_rata_casual_period", t."au_salary_sacrifice_amount", t."au_salary_sacrifice_frequency", t."au_voluntary_super_amount" from stash."employment" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(),
                 ),
             page,
@@ -128,7 +129,7 @@ export async function readIncomePage(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null) as count from (select t."id", t."name", t."provider", t."field", t."metadata_key", t."match", t."pattern", t."connection_id", t."account_id", t."target_type", t."target_id", t."enabled" from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null) as count from (select t."id", t."name", t."provider", t."field", t."metadata_key", t."match", t."pattern", t."connection_id", t."account_id", t."target_type", t."target_id", t."enabled" from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(),
                 ),
             page,
@@ -175,7 +176,7 @@ export async function readIncomePage(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."stripe_connection" t  where t."user" = ${user}) as count from (select t."id", t."remote_id", t."name", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."failure_count", t."next_sync_at", t."lease_until" from stash."stripe_connection" t  where t."user" = ${user} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."stripe_connection" t  where t."user" = ${user}) as count from (select t."id", t."remote_id", t."name", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."failure_count", t."next_sync_at", t."lease_until" from stash."stripe_connection" t  where t."user" = ${user} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(),
                 ),
             page,
@@ -315,6 +316,7 @@ export async function readIncomePage(
         rentalDto(row, row.property.name ?? "Property"),
     );
     const ruleDtos = rules.rows.map((row) => ruleDto(row, selectedStripe));
+
     return {
         employments: employmentDtos.filter((row) =>
             jobs.rows.some((job) => job.id === row.id),

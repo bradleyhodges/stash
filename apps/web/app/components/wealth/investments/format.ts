@@ -23,5 +23,6 @@ export function unitPrice(amount: number, currency: string) {
         });
         priceFormatters.set(currency, formatter);
     }
+
     return formatter.format(amount);
 }

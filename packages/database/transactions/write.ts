@@ -1,4 +1,5 @@
 import "server-only";
+
 import { isBillCharge } from "../budget-matching/matcher";
 import { readBillCharges } from "../budget-matching/read";
 import { DomainError } from "../query";
@@ -118,6 +119,7 @@ export async function writeTransactionInTransaction(
             break;
         }
     }
+
     return { success: true as const };
 }
 export function writeTransaction(
@@ -126,6 +128,7 @@ export function writeTransaction(
     suggestion?: RecurringSuggestionWithEvidence,
 ) {
     const command = transactionCommand.parse(input);
+
     return inTransaction((sql) =>
         writeTransactionInTransaction(sql, user, command, suggestion),
     );

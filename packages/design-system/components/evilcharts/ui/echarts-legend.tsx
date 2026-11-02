@@ -5,6 +5,7 @@ import {
     getColorsCount,
 } from "@repo/design-system/components/evilcharts/ui/echarts-chart";
 import type { CSSProperties, ReactNode } from "react";
+
 import { legendFillStyle, legendOutlineStyle } from "./echarts-legend-styles";
 
 export { legendFillStyle, legendOutlineStyle } from "./echarts-legend-styles";
@@ -74,7 +75,7 @@ export function LegendIndicator({
 // the chart's LegendSlot even though positioning arrives fully via `style`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LegendOverlayProps = {
+interface LegendOverlayProps {
     seriesKeys: string[];
     config: ChartConfig;
     variant: LegendVariant;
@@ -85,7 +86,7 @@ type LegendOverlayProps = {
     isClickable: boolean;
     onToggle: (key: string) => void;
     style: CSSProperties;
-};
+}
 
 /** Give selectable legend entries native keyboard and pressed-state semantics. */
 export function LegendEntry({
@@ -100,6 +101,7 @@ export function LegendEntry({
     onToggle?: () => void;
 }) {
     if (!onToggle) return <div className={className}>{children}</div>;
+
     return (
         <button
             type="button"
@@ -133,7 +135,7 @@ export function LegendOverlay({
     return (
         <div
             style={style}
-            className={`flex select-none items-center gap-4 ${legendJustify}`}
+            className={`flex items-center gap-4 select-none ${legendJustify}`}
         >
             {seriesKeys.map((key) => {
                 const item = config[key];
@@ -141,6 +143,7 @@ export function LegendOverlay({
                 const isSelected =
                     (selectedKey === null || selectedKey === key) &&
                     (hoveredKey === null || hoveredKey === key);
+
                 return (
                     // No entrance here — the Recharts legend appears instantly, and a
                     // fade-in reads as disconnected from the canvas draw-in.

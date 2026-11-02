@@ -1,6 +1,7 @@
 /** All bulk-edit fixtures and mutations roll back; no user records are changed. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { createPublicId, fromPublicId } from "../records/identifiers";
@@ -29,6 +30,7 @@ async function main() {
                     const [row] = await sql<
                         { revision: string }[]
                     >`select revision from stash.budget_editor_state where "user"=${user}`;
+
                     return row?.revision ?? "initial";
                 };
                 const initialRevision = await revision();

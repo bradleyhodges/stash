@@ -1,5 +1,6 @@
 import { NotificationError, requireAdmin } from "@repo/notifications/store";
 import { NextResponse } from "next/server";
+
 import { instanceEnvironment } from "@/lib/instance-config/environment";
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
@@ -10,6 +11,7 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 export async function GET() {
     try {
         await requireAdmin(await requireWealthUser());
+
         return NextResponse.json(instanceEnvironment(), { headers });
     } catch (error) {
         if (
@@ -21,6 +23,7 @@ export async function GET() {
                 { status: error.status, headers },
             );
         reportWealthFailure("instance_environment", error);
+
         return NextResponse.json(
             {
                 error: "Server environment information is temporarily unavailable",

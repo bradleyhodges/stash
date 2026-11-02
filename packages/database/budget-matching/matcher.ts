@@ -47,6 +47,7 @@ export function matchesBillConditions(
     row: BillTransaction,
 ) {
     const names = billMerchantNames(rule);
+
     return (
         isEligibleBillSeed(rule, row) &&
         ((!rule.merchantId && !names.length) ||
@@ -72,6 +73,7 @@ export function createBillMatcher(rules: BillMatchingRule[]) {
             const key = billTransactionKey(seed);
             reserved.set(key, [...(reserved.get(key) ?? []), rule]);
         }
+
     return {
         match(row: BillTransaction): BillMatchingRule | null {
             if (!isBillCharge(row)) return null;
@@ -88,6 +90,7 @@ export function createBillMatcher(rules: BillMatchingRule[]) {
                 if (!matchesBillConditions(rule, row)) return false;
                 if (rule.intervalDays === null) return true;
                 const prior = previous.get(rule.id);
+
                 return (
                     !!prior &&
                     Math.abs(
@@ -101,6 +104,7 @@ export function createBillMatcher(rules: BillMatchingRule[]) {
                 return null;
             const rule = eligible[0];
             previous.set(rule.id, day);
+
             return rule;
         },
     };
@@ -127,6 +131,7 @@ export function matchBillTransactions(
         const rule = matcher.match(row);
         if (rule) links.set(billTransactionKey(transactionIdentity(row)), rule);
     }
+
     return links;
 }
 const ignored = new Set([
@@ -222,6 +227,7 @@ export function suggestBillConditions(
     const otherDescriptions = rows
         .slice(1)
         .map((row) => new Set(words(row.description)));
+
     return {
         currency: first.currency.toUpperCase(),
         merchantId: commonId,

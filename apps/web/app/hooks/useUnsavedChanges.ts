@@ -27,6 +27,7 @@ export function useUnsavedChanges(isDirty: boolean) {
         };
 
         window.addEventListener("beforeunload", warn);
+
         return () => window.removeEventListener("beforeunload", warn);
     }, [isDirty]);
 

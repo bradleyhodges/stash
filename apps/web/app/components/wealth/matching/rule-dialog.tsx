@@ -18,9 +18,12 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGitCompare, IconHelp } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
+
+import { useInstanceIdentity } from "@/app/context/instance-config";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
 import { billMatchingRuleSchema } from "@/lib/wealth/budget-schemas";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
@@ -68,6 +71,7 @@ export function BillRuleDialog({
     ) => void;
 }) {
     const save = useBillMatchingCommand();
+    const { currency } = useInstanceIdentity();
     const [draft, setDraft] = useState<MatchingDraft | null>(null);
     const [initial, setInitial] = useState("");
     const [chosen, setChosen] = useState<Transaction[]>([]);
@@ -84,7 +88,8 @@ export function BillRuleDialog({
         sourceKey: source?.id ?? "",
         name: source?.name ?? "",
         enabled: true,
-        currency: source?.currency ?? initialTransactions[0]?.currency ?? "AUD",
+        currency:
+            source?.currency ?? initialTransactions[0]?.currency ?? currency,
         merchantId: null,
         merchantName: source?.merchant || null,
         amount: null,
@@ -170,6 +175,7 @@ export function BillRuleDialog({
                             ? details
                             : undefined,
                     );
+
                     return;
                 }
                 const parsed = billMatchingRuleSchema.safeParse(
@@ -204,6 +210,7 @@ export function BillRuleDialog({
                         },
                     });
                     usePrefill.current = true;
+
                     return false;
                 }
                 if (onApply) onApply(parsed.data);
@@ -394,7 +401,7 @@ function BillRuleDraftFields({
             />
 
             <div>
-                <span className="mb-2 flex flex-row items-center gap-1 font-semibold text-[#32373d] text-sm">
+                <span className="mb-2 flex flex-row items-center gap-1 text-sm font-semibold text-[#32373d]">
                     Automatic bill matching{" "}
                     <Badge variant="secondary" className="text-gray-500">
                         Optional
@@ -456,7 +463,7 @@ function BillRuleDraftFields({
                             )}
                     </div>
 
-                    <span className="z-5 text-kumo-subtle text-xs">
+                    <span className="z-5 text-xs text-kumo-subtle">
                         {draft.rule.seedTransactions.length ? (
                             `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
                         ) : (

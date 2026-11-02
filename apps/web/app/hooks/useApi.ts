@@ -2,6 +2,7 @@
 
 import type { JSONAPIResponseProps } from "@bradleyhodges/jsonapi";
 import { useQuery } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 
 type ApiResponse<T> = Omit<JSONAPIResponseProps<T>, "data"> & { data: T };

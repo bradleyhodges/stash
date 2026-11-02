@@ -87,6 +87,7 @@ export function resolveTooltipPosition(
     position: TooltipPosition,
 ): TooltipComponentOption["position"] {
     if (position === "variable") return undefined;
+
     return (point, _params, _dom, _rect, size) => [
         point[0] - size.contentSize[0] / 2,
         8,

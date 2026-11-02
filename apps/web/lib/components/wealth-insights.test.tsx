@@ -11,6 +11,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { BillsController } from "../../app/components/wealth/bills/controller";
 import { BudgetPage } from "../../app/components/wealth/budget/budget-page";
 import { GoalsPage } from "../../app/components/wealth/goals/goals-page";
@@ -23,7 +24,7 @@ const planState = vi.hoisted(() => ({
     observe: vi.fn(),
     refetch: vi.fn(),
 }));
-const flowState = vi.hoisted(() => ({ outflow: 0 }));
+const flowState = vi.hoisted(() => ({ outflow: 0, currency: "AUD" }));
 const goalsState = vi.hoisted(() => ({
     total: 1,
     request: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
+        currency: "AUD",
         brandfetchClientId: "test",
         instanceName: "Stash",
     }),
@@ -106,6 +108,7 @@ const goal: Goal = {
 vi.mock("@/lib/wealth/client", () => ({
     useWealth: (page = 1, scope?: string) => {
         goalsState.request(page, scope);
+
         return {
             data: {
                 budgets: budgetItems,
@@ -137,6 +140,7 @@ vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlanCommand: () => vi.fn(),
     useBudgetPlan: () => {
         planState.observe(useId());
+
         return {
             error: planState.error,
             refetch: planState.refetch,
@@ -166,6 +170,7 @@ vi.mock("@/lib/income/client", () => ({
 vi.mock("@/lib/transactions/client", () => ({
     useCashFlow: () => ({
         data: {
+            currency: flowState.currency,
             outflow: flowState.outflow,
             coverage: { unavailable: 0 },
         },
@@ -203,6 +208,7 @@ beforeEach(() => {
     planState.observe.mockClear();
     planState.refetch.mockClear();
     flowState.outflow = 0;
+    flowState.currency = "AUD";
     goalsState.total = 1;
     goalsState.request.mockClear();
     container = document.createElement("div");
@@ -229,6 +235,7 @@ function button(text: string) {
         (node) => node.textContent === text,
     );
     if (!found) throw new Error(`Missing button ${text}`);
+
     return found;
 }
 describe("wealth insight interactions", () => {
@@ -274,6 +281,13 @@ describe("wealth insight interactions", () => {
         flowState.outflow = 2000;
         await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).toContain("Not on track");
+    });
+    it("withholds the spending comparison while reports have different currencies", async () => {
+        flowState.currency = "NZD";
+        await act(async () => root.render(await BudgetPage()));
+        expect(container.textContent).not.toContain("On track");
+        expect(container.textContent).not.toContain("Not on track");
+        expect(container.textContent).toContain("$2,790.00");
     });
     it("keeps the Budget page shell during loading and errors, then marks stale plan values", async () => {
         planState.available = false;

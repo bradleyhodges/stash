@@ -1,6 +1,9 @@
 import "server-only";
+
 import { mkdirSync } from "node:fs";
+
 import { createLogger, format, transports } from "winston";
+
 import {
     type LogConfiguration,
     logConfiguration,
@@ -73,6 +76,7 @@ export function createApplicationLogger(
             details: safeLogDetails(details),
         });
     };
+
     return {
         info: (event: LogEvent, details?: LogDetails) =>
             write("info", event, details),
@@ -93,5 +97,6 @@ const globalLogger = globalThis as typeof globalThis & {
 
 export function applicationLogger() {
     globalLogger.stashApplicationLogger ??= createApplicationLogger();
+
     return globalLogger.stashApplicationLogger;
 }

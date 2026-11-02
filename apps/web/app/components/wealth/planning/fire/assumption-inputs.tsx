@@ -3,6 +3,7 @@ import type { FireScenarioState } from "./use-scenario";
 
 export function AssumptionInputs({ state }: { state: FireScenarioState }) {
     const { settings, update } = state;
+
     return (
         <>
             <PlanningNumber

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import { rentalDto } from "./dto";
@@ -62,6 +63,7 @@ export async function readRentalPaymentStatuses(
         );
     const from = configured.reduce((date, rental) => {
         const start = rental.paymentStartDate ?? rental.nextDue;
+
         return start < date ? start : date;
     }, today);
     const query: ReceiptQuery = {
@@ -94,6 +96,7 @@ export async function readRentalPaymentStatuses(
         context,
         signal,
     );
+
     return rentals.map((rental) => {
         const status = reconcileRentalPayments(rental, receipts, today);
         if (!rental.paymentProvider) return status;
@@ -105,6 +108,7 @@ export async function readRentalPaymentStatuses(
             options.now ?? new Date(),
             timezone,
         );
+
         return source.issue
             ? {
                   ...status,

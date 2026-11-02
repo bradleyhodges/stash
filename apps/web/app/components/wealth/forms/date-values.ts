@@ -10,6 +10,7 @@ export function calendarDate(value: string): Date | undefined {
         date.getDate() !== day
     )
         return;
+
     return date;
 }
 
@@ -21,6 +22,7 @@ export function dateFromDisplay(value: string): string {
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return "";
     const [day, month, year] = value.split("/");
     const iso = `${year}-${month}-${day}`;
+
     return calendarDate(iso) ? iso : "";
 }
 

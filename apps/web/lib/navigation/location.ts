@@ -8,6 +8,7 @@ export const beforeLocationChange = "stash:beforelocationchange";
 /** Read a stable snapshot without exposing the browser origin to consumers. */
 export function getLocation(): string {
     if (typeof window === "undefined") return "";
+
     return (
         window.location.pathname + window.location.search + window.location.hash
     );
@@ -18,6 +19,7 @@ export function subscribeLocation(listener: () => void): () => void {
     window.addEventListener("popstate", listener);
     window.addEventListener("hashchange", listener);
     window.addEventListener(locationChange, listener);
+
     return () => {
         window.removeEventListener("popstate", listener);
         window.removeEventListener("hashchange", listener);

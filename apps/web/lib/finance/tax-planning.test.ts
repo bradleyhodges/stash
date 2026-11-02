@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
     annualiseIncome,
     categoryIncomeTax,
@@ -20,6 +21,7 @@ function estimate(patch: Partial<TaxPlanningInput> = {}) {
     });
     if (result.status !== "estimated")
         throw new Error(result.reasons.join(" "));
+
     return result;
 }
 

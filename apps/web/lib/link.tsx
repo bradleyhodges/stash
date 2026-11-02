@@ -55,7 +55,7 @@ const Link = ({
                 !naked
                     ? cn(
                           !hideUnderline && "animated-link",
-                          "group inline! wrap-break-word items-center gap-1 font-bold text-primary",
+                          "group inline! items-center gap-1 font-bold wrap-break-word text-primary",
                           className,
                       )
                     : cn(className)

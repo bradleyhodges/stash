@@ -10,19 +10,18 @@ import {
     type ReactNode,
     type Ref,
 } from "react";
+
 import { cn } from "../../utils/cn";
 
-const LAYER_CARD_SURFACE_CLASSES = cn(
-    "box rounded-xl rounded-xl bg-kumo-elevated! p-0!",
-);
+const LAYER_CARD_SURFACE_CLASSES = cn("box bg-kumo-elevated! rounded-xl p-0!");
 const LAYER_CARD_LAYERED_ROOT_CLASSES = cn(
-    "flex w-full flex-col overflow-hidden rounded-xl bg-kumo-elevated text-base ring ring-kumo-hairline",
+    "bg-kumo-elevated ring-kumo-hairline flex w-full flex-col overflow-hidden rounded-xl text-base ring",
 );
 const LAYER_CARD_SECONDARY_CLASSES = cn(
-    "flex items-center gap-2 rounded-t-xl bg-kumo-elevated px-4 py-2.5 font-[600] text-base text-kumo-subtle",
+    "bg-kumo-elevated text-kumo-subtle flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-base font-[600]",
 );
 const LAYER_CARD_PRIMARY_CLASSES = cn(
-    "relative flex flex-col gap-2 overflow-hidden rounded-xl bg-white! p-4 pr-3 text-inherit no-underline ring ring-kumo-fill",
+    "ring-kumo-fill relative flex flex-col gap-2 overflow-hidden rounded-xl bg-white! p-4 pr-3 text-inherit no-underline ring",
 );
 
 export type KumoLayerCardVariantsProps = Record<never, never>;
@@ -48,6 +47,7 @@ function hasLayerCardSections(children: ReactNode): boolean {
             const fragmentChild = child as ReactElement<{
                 children?: ReactNode;
             }>;
+
             return hasLayerCardSections(fragmentChild.props.children);
         }
 
@@ -133,7 +133,7 @@ function LayerCardSecondary({
     icon?: LucideIcon | undefined;
     iconClassName?: string | undefined;
 }) {
-    const Icon = icon as LucideIcon;
+    const Icon = icon!;
     if (Icon) {
         return (
             <div

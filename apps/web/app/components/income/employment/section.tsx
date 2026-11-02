@@ -1,4 +1,5 @@
 import type { IncomeState } from "@/lib/income/types";
+
 import { EmptyState } from "../../wealth/shared/empty-state";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import { EmploymentForm } from "./employment-form";
@@ -8,7 +9,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
     return (
         <section className="space-y-6">
             <div className="flex items-center justify-between gap-6">
-                <h2 className="flex w-full items-center gap-2.5 font-bold text-[18px]! leading-tight tracking-tight">
+                <h2 className="flex w-full items-center gap-2.5 text-[18px]! leading-tight font-bold tracking-tight">
                     <span>Your employment</span>
                 </h2>
 
@@ -30,7 +31,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                                 } as React.CSSProperties
                             }
                         >
-                            <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6">
+                            <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:gap-6">
                                 <span>Employer</span>
                                 <span>Status</span>
                                 <span>Pay cycle</span>

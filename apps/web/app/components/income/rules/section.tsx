@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { IncomeState } from "@/lib/income/types";
+
 import { EmptyState } from "../../wealth/shared/empty-state";
 import {
     Section,
@@ -32,10 +34,10 @@ export function RulesSection({
                                 className="flex flex-wrap justify-between gap-4 py-4"
                             >
                                 <div>
-                                    <div className="font-medium text-sm">
+                                    <div className="text-sm font-medium">
                                         {row.name}
                                     </div>
-                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                    <p className="mt-1 text-sm text-kumo-subtle">
                                         {row.provider === "bank"
                                             ? "Bank"
                                             : "Stripe"}{" "}

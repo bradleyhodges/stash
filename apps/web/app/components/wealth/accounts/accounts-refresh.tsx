@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconRefresh } from "@tabler/icons-react";
+
 import { useAccounts } from "./accounts-provider";
 
 export function AccountsRefresh() {

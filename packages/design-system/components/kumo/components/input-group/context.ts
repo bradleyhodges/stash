@@ -6,6 +6,7 @@ import {
     type ReactNode,
     use,
 } from "react";
+
 import type { FieldProps } from "../field/field";
 import type { KumoInputSize } from "../input/input";
 
@@ -165,6 +166,7 @@ export function useInputGroupContext(componentName: string) {
             `<InputGroup.${componentName}> must be used within <InputGroup>. Falling back to default values.`,
         );
     }
+
     return context;
 }
 
@@ -237,6 +239,7 @@ export function detectFocusMode(
 
         if (displayName === "InputGroup.Addon") {
             hasAddon = true;
+
             return;
         }
 
@@ -253,5 +256,6 @@ export function detectFocusMode(
 
     if (hasNonGhostDirectButton && hasAddon) return "hybrid";
     if (hasNonGhostDirectButton) return "individual";
+
     return "container";
 }

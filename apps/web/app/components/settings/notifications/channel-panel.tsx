@@ -9,6 +9,7 @@ import {
 } from "@repo/notifications/schemas";
 import type { UserNotificationState } from "@repo/notifications/store";
 import type { ReactNode } from "react";
+
 import { Field } from "../../wealth/forms/field";
 import {
     Section,
@@ -39,7 +40,8 @@ interface ChannelPanelProps {
     onInvalid: () => void;
 }
 
-export function ChannelPanel({
+/** Render existing channel opt-ins, limiting instance alerts to current administrators. */
+export const ChannelPanel = ({
     channel,
     heading,
     state,
@@ -54,7 +56,7 @@ export function ChannelPanel({
     toggle,
     action,
     onInvalid,
-}: ChannelPanelProps) {
+}: ChannelPanelProps) => {
     const descriptions: Record<EventType, string> = {
         monthly_digest: `Your previous month, ready on day ${state.digestDay} from ${String(state.digestHour).padStart(2, "0")}:00 in your time zone. The full digest arrives by email; push links to Stash.`,
         bill_due:
@@ -63,7 +65,10 @@ export function ChannelPanel({
             "A daily heads-up for yesterday’s posted bank expenses above your chosen amount. Transfers are excluded.",
         rent_overdue:
             "A daily alert when matched, settled rent is short after its due date. Checks start from each agreement’s saved next due date and include matched refunds and reversals. Delayed feeds can change the result.",
+        pro_issue:
+            "Administrator alerts when a Pro license or entitlement check needs attention. At most one alert every six hours per channel; previously confirmed features stay enabled.",
     };
+
     return (
         <TabsContent value={channel} keepMounted onInvalidCapture={onInvalid}>
             <Section>
@@ -77,7 +82,7 @@ export function ChannelPanel({
                 </SectionHeader>
                 <SectionContent>
                     {!state.providers[channel] && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             You can save your preferences now. Delivery starts
                             only when an administrator enables this channel.
                             {state.role === "admin" && (
@@ -91,7 +96,7 @@ export function ChannelPanel({
                         </p>
                     )}
                     {channel === "email" && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Emails go to your Stash account address. The digest
                             includes financial details; other alerts invite you
                             back to Stash.
@@ -150,6 +155,11 @@ export function ChannelPanel({
                         {events
                             .filter(
                                 (event) =>
+                                    event !== "pro_issue" ||
+                                    state.role === "admin",
+                            )
+                            .filter(
+                                (event) =>
                                     event !== "monthly_digest" ||
                                     channel === "email" ||
                                     channel === "push",
@@ -181,7 +191,7 @@ export function ChannelPanel({
                             Send test{" "}
                             {channelDetails[channel].title.toLowerCase()}
                         </Button>
-                        <span className="text-kumo-subtle text-sm">
+                        <span className="text-sm text-kumo-subtle">
                             Uses saved details. One test every ten minutes; SMS
                             charges may apply.
                         </span>
@@ -190,4 +200,4 @@ export function ChannelPanel({
             </Section>
         </TabsContent>
     );
-}
+};

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { readBudgetPlan } from "../budget/read";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import { readBankAccounts } from "../wealth/accounts";
@@ -35,6 +36,7 @@ export async function readRecord(
         case "account": {
             const accounts = await readBankAccounts(user, db, id);
             if (accounts.length !== 1) unavailable();
+
             return { kind, record: accounts[0] };
         }
         case "property":
@@ -48,6 +50,7 @@ export async function readRecord(
                       : otherAsset(
                             await ownedRecord(db, "other_asset", user, id),
                         );
+
             return {
                 kind,
                 record,
@@ -57,6 +60,7 @@ export async function readRecord(
         case "liability": {
             const row = await ownedRecord(db, "liability", user, id);
             const accounts = await readBankAccounts(user, db);
+
             return { kind, record: liabilityDto(row, accounts), accounts };
         }
         case "employment":
@@ -66,6 +70,7 @@ export async function readRecord(
             return readIncomeRecord(db, user, kind, id);
         case "holding": {
             const row = await ownedRecord(db, "holding", user, id);
+
             return {
                 kind,
                 record: {
@@ -78,11 +83,15 @@ export async function readRecord(
                     units: row.units,
                     currentPrice: row.current_price,
                     priceDate: row.price_date,
+                    priceSource: row.price_source ?? "manual",
+                    priceObservedAt: row.price_observed_at ?? null,
+                    priceFxDate: row.price_fx_date ?? null,
                 },
             };
         }
         case "budget": {
             const row = await ownedRecord(db, "budget", user, id);
+
             return {
                 kind,
                 record: {
@@ -104,6 +113,7 @@ export async function readRecord(
                 new Date().toISOString().slice(0, 10),
                 db,
             );
+
             return {
                 kind,
                 record:
@@ -113,6 +123,7 @@ export async function readRecord(
         }
         case "goal": {
             const row = await ownedRecord(db, "wealth_goal", user, id);
+
             return {
                 kind,
                 record: {
@@ -128,6 +139,7 @@ export async function readRecord(
         }
         case "super": {
             const row = await ownedRecord(db, "super_account", user, id);
+
             return {
                 kind,
                 record: {

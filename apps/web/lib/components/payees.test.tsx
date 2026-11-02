@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { PayeeInput } from "../../app/components/wealth/payees/payee-input";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), change: vi.fn() }));
@@ -35,6 +36,7 @@ function Harness({
     id?: string | null;
 }) {
     const [value, setValue] = useState({ merchant: initial, payeeId: id });
+
     return (
         <PayeeInput
             value={value.merchant}
@@ -51,6 +53,7 @@ async function render(initial = "", id: string | null = null) {
     await act(async () => root.render(<Harness initial={initial} id={id} />));
     const input = container.querySelector("input");
     if (!input) throw new Error("Payee input missing");
+
     return input;
 }
 async function type(input: HTMLInputElement, value: string) {

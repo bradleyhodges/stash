@@ -6,6 +6,7 @@ import {
     type ReactNode,
     type Ref,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import {
     INPUT_GROUP_SIZE,
@@ -47,10 +48,12 @@ export const Addon = Object.assign(
             if (!isValidElement(child)) return child;
             if (child.type === Button) {
                 containsButton = true;
+
                 return child;
             }
             const props = child.props as { size?: unknown };
             if (props.size !== undefined) return child;
+
             return cloneElement(child as ReactElement<{ size?: number }>, {
                 size: tokens.iconSize,
             });

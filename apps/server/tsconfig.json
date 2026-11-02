@@ -1,11 +1,16 @@
 {
-    "extends": "@repo/typescript-config/nextjs.json",
+    "extends": "@repo/typescript-config/base.json",
     "compilerOptions": {
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "lib": ["ES2022"],
         "allowImportingTsExtensions": true,
-        "paths": {
-            "@/*": ["./*"],
-            "@repo/*": ["../../packages/*"]
-        }
+        "jsx": "react-jsx",
+        "types": ["node"],
+        "noEmit": true,
+        "declaration": false,
+        "declarationMap": false
     },
-    "include": ["**/*.ts", "**/*.tsx"]
+    "include": ["src/**/*.ts", "tests/**/*.ts"],
+    "exclude": ["node_modules", "dist"]
 }

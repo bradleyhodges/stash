@@ -61,6 +61,7 @@ export function fromPublicId<K extends ResourceKind>(
         throw new IdentifierError(kind);
     const id = value.slice(prefix.length);
     if (!ULID_PATTERN.test(id)) throw new IdentifierError(kind);
+
     return id;
 }
 
@@ -71,9 +72,11 @@ export function toPublicId<K extends ResourceKind>(
 ): PublicId<K> {
     if (typeof value === "string" && value.startsWith(`${kind}_`)) {
         fromPublicId(kind, value);
+
         return value as PublicId<K>;
     }
     if (!ULID_PATTERN.test(value)) throw new IdentifierError(kind);
+
     return `${kind}_${value}`;
 }
 
@@ -81,6 +84,7 @@ export function publicIdSchema<K extends ResourceKind>(kind: K) {
     return z.string().refine((value) => {
         try {
             fromPublicId(kind, value);
+
             return true;
         } catch {
             return false;
@@ -106,6 +110,7 @@ export function createPublicId<K extends ResourceKind>(kind: K): PublicId<K> {
         suffix = alphabet[Number(random & 31n)] + suffix;
         random >>= 5n;
     }
+
     return toPublicId(kind, time + suffix);
 }
 
@@ -115,13 +120,16 @@ function sourceParts(value: string) {
     const kind = sourceKinds.find((candidate) => candidate === parts[0]);
     if (!kind || parts.length !== 2)
         throw new Error("Use a valid budget source");
+
     return { kind, id: parts[1] };
 }
 export function publicSourceKey(value: string): string {
     const { kind, id } = sourceParts(value);
+
     return `${kind}:${toPublicId(kind, id)}`;
 }
 export function privateSourceKey(value: string): string {
     const { kind, id } = sourceParts(value);
+
     return `${kind}:${fromPublicId(kind, id)}`;
 }

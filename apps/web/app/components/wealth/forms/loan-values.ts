@@ -1,5 +1,7 @@
 import { creditCardMinimum } from "@repo/database/wealth/credit-card-minimum";
+
 import type { Frequency, LiabilityInput } from "@/lib/wealth/types";
+
 import { fieldNumber, fieldText } from "./values";
 
 export function readLoan(
@@ -18,6 +20,7 @@ export function readLoan(
     const syncedFields = JSON.parse(
         fieldText(form, "syncedFields") || "[]",
     ) as NonNullable<LiabilityInput["syncedFields"]>;
+
     return {
         name: fieldText(form, "loanName"),
         type: fieldText(form, "loanType") as LiabilityInput["type"],

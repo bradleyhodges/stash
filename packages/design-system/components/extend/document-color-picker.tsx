@@ -74,10 +74,10 @@ declare global {
         EyeDropper?: EyeDropperConstructor;
     }
 }
-const COLOR_FORMAT_OPTIONS: Array<{
+const COLOR_FORMAT_OPTIONS: {
     value: ColorFormat;
     label: string;
-}> = [
+}[] = [
     { value: "oklch", label: "OKLCH" },
     { value: "hsl", label: "HSL" },
     { value: "rgb", label: "RGB" },
@@ -93,12 +93,13 @@ function withHueContinuity<
     const delta = Math.abs(next.h - previousHue) % 360;
     const angular = Math.min(delta, 360 - delta);
     const tolerance = Math.min(10, 1.5 / Math.max(chromaFraction, 0.15));
+
     return angular < tolerance ? { ...next, h: previousHue } : next;
 }
 const triggerGroupClass =
     "relative flex h-10 w-full min-w-0 items-center rounded-md border border-input bg-popover not-dark:bg-clip-padding text-base text-foreground shadow-xs/5 ring-input-focus/32 transition-shadow before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-md)-1px)] not-has-disabled:not-has-focus-visible:before:shadow-[0_1px_--theme(--color-black/4%)] has-focus-visible:border-input-focus has-focus-visible:ring-[3px] has-disabled:opacity-64 has-[:disabled,:focus-visible]:shadow-none dark:bg-input/32 dark:ring-input-focus/32 dark:has-focus-visible:border-input-focus dark:not-has-focus-visible:border-white/[0.08] dark:not-has-disabled:before:shadow-[0_-1px_--theme(--color-white/2%)] dark:not-has-disabled:not-has-focus-visible:before:shadow-[0_-1px_--theme(--color-white/6%)]";
 const fieldSurfaceClass = cn(
-    "relative rounded-md border border-input bg-popover not-dark:bg-clip-padding text-foreground shadow-xs/5 transition-shadow dark:border-white/[0.08] dark:bg-input/32",
+    "relative rounded-md border border-input bg-popover text-foreground shadow-xs/5 transition-shadow not-dark:bg-clip-padding dark:border-white/[0.08] dark:bg-input/32",
     cossOutlineEdge,
     cossOutlineEdgeHighlight,
     cossInputWrapperFocusRing,
@@ -163,6 +164,7 @@ function DraftInput({
     const reselect = () => {
         requestAnimationFrame(() => internalRef.current?.select());
     };
+
     return (
         <input
             autoComplete="off"
@@ -230,6 +232,7 @@ interface ChannelSpec {
 }
 function parseChannelText(text: string): number | null {
     const numeric = Number.parseFloat(text.replace(/[%°]/g, "").trim());
+
     return Number.isFinite(numeric) ? numeric : null;
 }
 function ChannelGroup({
@@ -277,7 +280,7 @@ function ChannelGroup({
                         className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-input dark:bg-white/8"
                     />
                 </div>
-                <div className="mt-1 grid h-4 grid-cols-3 items-center text-center font-medium text-muted-foreground text-xs">
+                <div className="mt-1 grid h-4 grid-cols-3 items-center text-center text-xs font-medium text-muted-foreground">
                     {channels.map((channel) => (
                         <span key={channel.key}>{channel.label}</span>
                     ))}
@@ -334,6 +337,7 @@ function SaturationValueArea({
             ),
         );
     };
+
     return (
         <button
             type="button"
@@ -415,6 +419,7 @@ function VerticalSlider({
             ),
         );
     };
+
     return (
         <button
             type="button"
@@ -480,6 +485,7 @@ function CopyColorButton({
             // Clipboard access can be unavailable outside secure browser contexts.
         }
     };
+
     return (
         <Tooltip>
             <TooltipTrigger
@@ -561,6 +567,7 @@ function AlphaScrubField({
               },
           }
         : {};
+
     return (
         <div
             className={cn(
@@ -605,7 +612,7 @@ function AlphaScrubField({
         </div>
     );
 }
-export type ColorPickerProps = {
+export interface ColorPickerProps {
     value?: string;
     color?: string;
     onChange?: (value: string) => void;
@@ -619,7 +626,7 @@ export type ColorPickerProps = {
     rainbowTrigger?: boolean;
     onTriggerMouseDown?: React.MouseEventHandler<HTMLButtonElement>;
     onTriggerPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
-};
+}
 export function ColorPicker({
     value: valueProp,
     color,
@@ -652,6 +659,7 @@ export function ColorPicker({
                 rgb: { r: 0, g: 0, b: 0 },
                 a: 1,
             };
+
         return {
             plane: rgbToOklchPlane(parsed.rgb),
             rgb: parsed.rgb,
@@ -856,6 +864,7 @@ export function ColorPicker({
         />
     );
     if (resolvedVariant === "panel") return panel;
+
     return (
         <ColorPickerTriggerPopover
             open={open}
@@ -938,7 +947,7 @@ type InlineRegistryIconProps = Omit<
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
 
-type ColorPickerTriggerPopoverProps = {
+interface ColorPickerTriggerPopoverProps {
     open: boolean;
     setOpen: React.Dispatch<React.SetStateAction<boolean>>;
     resolvedVariant: "input" | "swatch";
@@ -961,7 +970,7 @@ type ColorPickerTriggerPopoverProps = {
     hsva: HsvaColor;
     commitHsva: (next: HsvaColor) => void;
     panel: React.JSX.Element;
-};
+}
 function ColorPickerTriggerPopover({
     open,
     setOpen,
@@ -1100,7 +1109,7 @@ function ColorPickerTriggerPopover({
     );
 }
 
-type ColorPickerControlsProps = {
+interface ColorPickerControlsProps {
     resolvedVariant: "input" | "swatch" | "panel";
     className: string | undefined;
     hsva: HsvaColor;
@@ -1118,7 +1127,7 @@ type ColorPickerControlsProps = {
     format: ColorFormat;
     commitText: (text: string) => void;
     setFormat: React.Dispatch<React.SetStateAction<ColorFormat>>;
-};
+}
 function ColorPickerControls({
     resolvedVariant,
     className,
@@ -1273,7 +1282,7 @@ function ColorPickerControls({
                     >
                         <DraftInput
                             aria-label="Color value"
-                            className="h-full min-w-0 flex-1 rounded-[inherit] border-0 bg-transparent px-2 py-0 text-center text-sm tabular-nums leading-none outline-none focus:border-0 focus:ring-0"
+                            className="h-full min-w-0 flex-1 rounded-[inherit] border-0 bg-transparent px-2 py-0 text-center text-sm leading-none tabular-nums outline-none focus:border-0 focus:ring-0"
                             copyValue={() => cssColor}
                             value={formatColorValue(format, parts)}
                             onCommitText={commitText}
@@ -1300,7 +1309,7 @@ function ColorPickerControls({
                                     (option) => option.value === next,
                                 )
                             ) {
-                                setFormat(next as ColorFormat);
+                                setFormat(next!);
                             }
                         }}
                     >
@@ -1333,12 +1342,16 @@ function ColorPickerControls({
     );
 }
 
-type PickerColorState = { plane: HsvColor; rgb: RgbColor; a: number };
-type ControlledPickerValue = {
+interface PickerColorState {
+    plane: HsvColor;
+    rgb: RgbColor;
+    a: number;
+}
+interface ControlledPickerValue {
     value: string;
     showAlpha: boolean;
     pending: string[];
-};
+}
 function reconcileControlledPicker(
     value: string,
     showAlpha: boolean,
@@ -1384,7 +1397,9 @@ function reconcileControlledPicker(
                 };
             }
         }
+
         return { controlledValue: nextControlledValue, picker: nextPicker };
     }
+
     return null;
 }

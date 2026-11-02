@@ -15,6 +15,7 @@ export function periodWindows(
 ): { current: DateWindow; previous: DateWindow | null } {
     if (value.period === "custom" && value.startDate && value.endDate) {
         const span = value.endDate.getTime() - value.startDate.getTime();
+
         return {
             current: { startDate: value.startDate, endDate: value.endDate },
             previous: {
@@ -28,6 +29,7 @@ export function periodWindows(
 
     const span = PERIOD_DAYS[value.period] * DAY_MS;
     const start = new Date(now.getTime() - span);
+
     return {
         current: { startDate: start, endDate: now },
         previous: {
@@ -43,6 +45,7 @@ export function deltaPercent(
     previous: number | null,
 ): number | null {
     if (previous === null || previous <= 0) return null;
+
     return ((current - previous) / previous) * 100;
 }
 
@@ -54,5 +57,6 @@ export function formatDelta(
     const pct = deltaPercent(current, previous);
     if (pct === null) return null;
     const rounded = Math.round(pct);
+
     return `${rounded > 0 ? "+" : ""}${rounded}%`;
 }

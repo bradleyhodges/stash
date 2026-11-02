@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+
 import { getLocation, useLocation, writeLocation } from "./location";
 
 interface UrlTabOptions<T extends string> {
@@ -26,10 +27,12 @@ function readTab<T extends string>(
     if (tab) return tab;
     const recordTab = values.find((value) => {
         const prefix = recordPrefixes?.[value];
+
         return prefix && hash.startsWith(prefix) && hash.length > prefix.length;
     });
     if (recordTab) return recordTab;
     const query = queryKey ? url.searchParams.get(queryKey) : null;
+
     return values.find((value) => value === query) ?? defaultValue;
 }
 
@@ -45,6 +48,7 @@ export function useUrlTab<T extends string>(
         url.hash = next;
         writeLocation(url.pathname + url.search + url.hash);
     };
+
     return [value, setValue];
 }
 
@@ -59,5 +63,6 @@ export function useTabPage(
         (next: number) => setPagination({ tab, page: next }),
         [tab],
     );
+
     return [page, setPage];
 }

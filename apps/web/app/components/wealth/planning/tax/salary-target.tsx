@@ -1,9 +1,11 @@
 import { Button } from "@repo/design-system/components/button";
 import { useState } from "react";
+
 import { PAYROLL_PERIODS, type PayrollPeriod } from "@/lib/finance/payroll";
 import type { TaxPlanningInput } from "@/lib/finance/tax-planning";
 import { solveTargetSalary } from "@/lib/finance/tax-target";
 import { money } from "@/lib/wealth/format";
+
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { Metrics } from "../../shared/metrics";
@@ -35,9 +37,10 @@ export function SalaryTarget({
             ? request.output
             : null;
     const result = output?.result;
+
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Find an annual base salary for your target cash after tax and
                 contributions. This uses the annual tax assessment above,
                 including its other income, deductions, study loan, super and
@@ -104,7 +107,7 @@ export function SalaryTarget({
                             },
                         ]}
                     />
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Applying this amount switches your salary to annual cash
                         pay excluding employer super, with 100% work and no
                         purchased leave. All other adjustments stay as entered.
@@ -113,7 +116,7 @@ export function SalaryTarget({
                         meets a target.
                     </p>
                     {result.difference > 1 && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             This supported result exceeds the target by{" "}
                             {money(result.difference)} a year because retained
                             income or tax thresholds affect the result.

@@ -16,6 +16,7 @@ import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { cache } from "react";
 import { ZodError } from "zod";
+
 import { verifyPassword } from "./crypto";
 import { authenticatedUserId } from "./identity";
 import { keys as env } from "./keys";
@@ -28,6 +29,7 @@ import {
     promoteSecureSessionCookies,
     resolveAuthOrigin,
 } from "./origin";
+import { createRestoreEpochAuth } from "./restore-epoch";
 import { signInSchema } from "./schema";
 
 export type SessionUser = Omit<
@@ -53,6 +55,7 @@ declare module "next-auth" {
 const authPages = {
     signIn: "/auth",
 } satisfies NonNullable<NextAuthOptions["pages"]>;
+const restoreEpochAuth = createRestoreEpochAuth();
 
 /**
  * NextAuth configuration
@@ -127,15 +130,14 @@ export const config = {
     session: {
         strategy: "jwt",
     },
+    jwt: { decode: restoreEpochAuth.decode },
     pages: authPages,
     callbacks: {
-        jwt({ token, user }) {
-            if (user) token.sub = authenticatedUserId(user.id) ?? undefined;
-            return token;
-        },
+        jwt: restoreEpochAuth.jwt,
         session({ session, token }) {
             const id = authenticatedUserId(token.sub);
             if (session.user) session.user.id = id ?? "";
+
             return session;
         },
         redirect({ url, baseUrl }) {
@@ -153,6 +155,7 @@ const getUserFromDb = async (username: string) => {
             getDatabase(),
             sql`select row_to_json(profile) as profile from ${userInStash} profile where username = ${username} limit 1`,
         );
+
         return result?.profile ?? null;
     } catch {
         throw new Error("User authentication is temporarily unavailable");
@@ -164,6 +167,7 @@ const getUserFromDb = async (username: string) => {
  */
 async function configuredOrigin(): Promise<string> {
     const instance = await getInstanceConfig();
+
     return (
         instance.instance_url ||
         (process.env.STASH_INSTANCE_URL === undefined
@@ -189,6 +193,7 @@ async function handler(
         context,
         authOptionsForOrigin(config, origin, cookieNames),
     );
+
     return origin.startsWith("https://")
         ? promoteSecureSessionCookies(response, cookieNames)
         : response;
@@ -207,6 +212,7 @@ export async function middleware(request: NextRequest, _event: NextFetchEvent) {
     // v4 types require the nextauth field that its custom-middleware branch creates.
     const response = await withAuth(request as NextRequestWithAuth, {
         secret: config.secret,
+        jwt: { decode: restoreEpochAuth.decode },
         pages: config.pages,
         cookies: {
             sessionToken: {
@@ -226,6 +232,7 @@ export async function middleware(request: NextRequest, _event: NextFetchEvent) {
             authMiddlewareRedirect(location, request.url, origin),
         );
     }
+
     return response;
 }
 
@@ -263,6 +270,7 @@ export const getSession = cache(
                 host,
             );
         }
+
         return getServerSession(
             ...args,
             authOptionsForOrigin(config, origin, names),

@@ -38,6 +38,7 @@ async function client() {
             throw error;
         });
     }
+
     return fixture.db;
 }
 

@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { TransactionRow } from "../../app/components/wealth/transactions/row";
 import type { Transaction } from "../transactions/types";
 
@@ -55,6 +56,7 @@ async function render(row = transaction) {
         '[id^="transaction-"]',
     );
     if (!element) throw new Error("Missing transaction row");
+
     return element;
 }
 it("retains pending labels and puts debits and credits in their original columns", async () => {

@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import pg from "pg";
+
 import { connectionSettings } from "../connection-settings";
 import { migrateDatabase } from "./migrations.mjs";
 

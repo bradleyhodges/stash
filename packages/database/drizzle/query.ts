@@ -1,8 +1,10 @@
 import "server-only";
+
 import type { SQL } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type postgres from "postgres";
+
 import type { DatabaseClient } from "./client";
 
 export type { SQL } from "drizzle-orm";
@@ -56,6 +58,7 @@ export async function queryRows<T extends Record<string, unknown>>(
         );
     }
     if (!result.ok) throw result.error;
+
     return result.rows;
 }
 
@@ -67,6 +70,7 @@ export async function queryOne<T extends Record<string, unknown>>(
 ): Promise<T | null> {
     const rows = await queryRows<T>(db, statement, signal);
     if (rows.length > 1) throw new Error("database_expected_unique_row");
+
     return rows[0] ?? null;
 }
 
@@ -81,6 +85,7 @@ export async function queryResult<T>(
         statement,
         signal,
     );
+
     return {
         data: row?.data ?? [],
         count: row?.count ?? null,
@@ -96,6 +101,7 @@ export async function queryRecordResult<T>(
 ) {
     const result = await queryResult<T>(db, statement, signal);
     if (result.data.length > 1) throw new Error("database_expected_unique_row");
+
     return { ...result, data: result.data[0] ?? null };
 }
 
@@ -123,6 +129,7 @@ export function queryDtoPage<T>(
     ) {
         throw new Error("database_invalid_page");
     }
+
     return queryResult<T>(
         db,
         sql`with candidates as (${source}), page as (select * from candidates limit ${limit} offset ${offset})

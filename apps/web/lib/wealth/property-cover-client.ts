@@ -1,10 +1,12 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 
 export function usePropertyCover() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (id: string, photo: File | null) => {
         if (!csrfToken) throw new Error("Reload the page and try again.");
         const response = await fetch(

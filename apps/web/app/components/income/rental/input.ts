@@ -1,6 +1,8 @@
 import { rentalInputSchema } from "@repo/database/income/schemas";
+
 import type { RentalInput } from "@/lib/income/types";
 import { parseMoney } from "@/lib/maskito";
+
 import { schemaErrors } from "../../wealth/forms/schema-errors";
 import { fieldText } from "../../wealth/forms/values";
 import { optionalText } from "../shared/values";

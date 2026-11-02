@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
     configuration: vi.fn(),
     preference: vi.fn(),
+    instanceConfig: vi.fn(),
     readBudgetPlan: vi.fn(),
     readRentalPaymentStatuses: vi.fn(),
     claimSchedule: vi.fn(),
@@ -27,6 +28,9 @@ import { PgDialect } from "@repo/database/drizzle/query";
 
 vi.mock("@repo/database/budget/read", () => ({
     readBudgetPlan: mocks.readBudgetPlan,
+}));
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: mocks.instanceConfig,
 }));
 vi.mock("@repo/database/income/rental-payment-read", () => ({
     readRentalPaymentStatuses: mocks.readRentalPaymentStatuses,
@@ -253,6 +257,7 @@ function settings(
         version: 1,
     });
     mocks.preference.mockResolvedValue({ config, version: 1, webhook: null });
+
     return config;
 }
 function schedule(
@@ -285,6 +290,7 @@ function queuedBill() {
 
 beforeEach(() => {
     vi.resetAllMocks();
+    mocks.instanceConfig.mockResolvedValue({ country: "AU", region: "WA" });
     mocks.claimSchedule.mockResolvedValue(null);
     mocks.claimDelivery.mockResolvedValue(null);
     mocks.readBudgetPlan.mockResolvedValue({ entries: [entry()] });
@@ -293,6 +299,7 @@ beforeEach(() => {
     mocks.queryOne.mockResolvedValue({ email: "owner@example.test" });
     mocks.queryRows.mockImplementation(async (_db, statement) => {
         const query = new PgDialect().sqlToQuery(statement);
+
         return query.sql.includes("select id from stash.push_subscription")
             ? [{ id: "device" }]
             : [];
@@ -372,7 +379,10 @@ describe("upcoming payment scheduling", () => {
                 channel: "email",
                 event: "bill_due",
                 key: "bills:2026-10-14",
-                payload: expect.objectContaining({ path: "/budget" }),
+                payload: expect.objectContaining({
+                    path: "/budget",
+                    body: expect.stringContaining("Check Budget"),
+                }),
             }),
         );
         expect(
@@ -381,6 +391,35 @@ describe("upcoming payment scheduling", () => {
             ).success,
         ).toBe(true);
     });
+
+    it.each([
+        { visibility: [true], path: "/bills", label: "Bills" },
+        { visibility: [true, false], path: "/budget", label: "Budget" },
+    ])(
+        "links $visibility reminders to a page showing every payment",
+        async ({ visibility, path, label }) => {
+            schedule();
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: visibility.map((showInBillsCalendar, index) =>
+                    entry({
+                        id: `budget:bill-${index}`,
+                        sourceId: `bill-${index}`,
+                        notifyUpcomingPayments: true,
+                        showInBillsCalendar,
+                    }),
+                ),
+            });
+            await runNotifications(signal(), now);
+            expect(mocks.enqueueNotification).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    payload: expect.objectContaining({
+                        path,
+                        body: expect.stringContaining(`Check ${label}`),
+                    }),
+                }),
+            );
+        },
+    );
 
     it("supports an opted-in income payment", async () => {
         schedule();
@@ -659,6 +698,7 @@ describe("push subscription ownership and failure handling", () => {
                     .sql.startsWith("delete from stash.push_subscription")
             )
                 throw new Error("cleanup unavailable");
+
             return [];
         });
         await expect(runNotifications(signal(), now)).rejects.toThrow(

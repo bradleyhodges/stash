@@ -1,4 +1,5 @@
 // Re-export color utilities for consumers who need to match chart colors outside of a chart instance
+
 export { ChartPalette } from "./Color";
 export { ChartLegend } from "./chart-legend";
 export {

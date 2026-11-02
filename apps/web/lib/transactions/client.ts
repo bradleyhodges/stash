@@ -1,4 +1,5 @@
 "use client";
+
 import type {
     CashFlow,
     CashFlowFilters,
@@ -12,7 +13,10 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
+import { useInstanceIdentity } from "@/app/context/instance-config";
+
 import { cashFlowFilters } from "./schemas";
 import type {
     SuggestionState,
@@ -25,6 +29,7 @@ async function load<T>(url: string, signal: AbortSignal): Promise<T> {
     const body = await response.json();
     if (!response.ok)
         throw new Error(body.error || "Unable to load transactions");
+
     return body as T;
 }
 export function useTransactions(
@@ -32,6 +37,7 @@ export function useTransactions(
     options?: UseQueryOptions<TransactionState>,
 ) {
     const params = transactionQueryParams(filters);
+
     return useQuery<TransactionState>({
         queryKey: ["transactions", params.toString()],
         queryFn: ({ signal }) =>
@@ -52,9 +58,11 @@ export function useSuggestions() {
     });
 }
 export function useCashFlow(filters: CashFlowFilters) {
+    const { currency } = useInstanceIdentity();
     const params = transactionQueryParams(filters);
+
     return useQuery({
-        queryKey: ["transactions", "insights", params.toString()],
+        queryKey: ["transactions", "insights", params.toString(), currency],
         queryFn: ({ signal }) =>
             load<CashFlow>(`/api/transactions/insights?${params}`, signal),
         enabled: cashFlowFilters.safeParse(filters).success,
@@ -65,6 +73,7 @@ export function useCashFlow(filters: CashFlowFilters) {
 export function useTransactionCommand() {
     const { csrfToken } = useCsrf();
     const query = useQueryClient();
+
     return async (command: TransactionCommand) => {
         const response = await fetch("/api/transactions", {
             method: "POST",

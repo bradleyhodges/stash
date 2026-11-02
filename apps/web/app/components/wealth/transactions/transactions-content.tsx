@@ -3,7 +3,9 @@
 import { cn } from "@repo/design-system/lib/utils";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
+
 import { useTransactions } from "@/lib/transactions/client";
+
 import { TransactionInsights } from "../cash-flow/transaction-insights";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState } from "../shared/load-state";

@@ -68,6 +68,7 @@ export function rentalDueDates(rental: RentalInput, through: string): string[] {
             );
         if (date >= rental.startDate) dates.push(date);
     }
+
     return dates;
 }
 
@@ -140,6 +141,7 @@ export function reconcileRentalPayments(
             overdueCount++;
         }
     }
+
     return {
         rentalId: rental.id,
         provider,

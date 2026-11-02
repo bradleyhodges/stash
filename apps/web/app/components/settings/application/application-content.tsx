@@ -3,10 +3,12 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
+
 import { useInstanceConfig } from "@/lib/instance-config/client";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useApplicationSettings } from "@/lib/notifications/client";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+
 import { RefreshNotice } from "../../wealth/shared/load-state";
 import type { ApplicationSections } from "./sections";
 import { SettingsForm } from "./settings-form";
@@ -23,6 +25,9 @@ export function ApplicationContent({
             "integrations",
             "network",
             "providers",
+            "jobs",
+            "backups",
+            "pro",
             "users",
             "activity",
             "logs",
@@ -38,7 +43,7 @@ export function ApplicationContent({
             <div className="flex size-full items-center justify-center">
                 <p role="status" className="flex flex-col items-center gap-3">
                     <Spinner className="size-8 text-gray-500" weight={2} />
-                    <span className="font-medium text-base text-gray-500">
+                    <span className="text-base font-medium text-gray-500">
                         Loading application settings…
                     </span>
                 </p>
@@ -90,6 +95,7 @@ export function ApplicationContent({
                     if (result.error) throw result.error;
                     if (!result.data)
                         throw new Error("Settings could not be loaded");
+
                     return result.data;
                 }}
                 page={page}

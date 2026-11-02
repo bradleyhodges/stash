@@ -1,5 +1,6 @@
 "use client";
 import type * as React from "react";
+
 import { Slider as BaseSlider } from "./ui/slider";
 
 /** Normalize scalar values because the supplied shadcn template counts array thumbs. */

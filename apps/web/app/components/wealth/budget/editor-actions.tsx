@@ -18,7 +18,9 @@ import {
 import { AnimatePresence, domMax, LazyMotion } from "framer-motion";
 import * as m from "framer-motion/m";
 import { useMemo } from "react";
+
 import { changedBudgetItems } from "@/lib/wealth/budget-editor";
+
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
 
@@ -144,7 +146,7 @@ export const BudgetEditActionBar = () => {
                 {editor.editing && (
                     <m.div
                         layout
-                        className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 flex h-30 w-full max-w-100vw items-center justify-center"
+                        className="max-w-100vw pointer-events-none fixed right-0 bottom-0 left-0 z-40 flex h-30 w-full items-center justify-center"
                         style={{
                             paddingLeft: "var(--sidebar-width)",
                         }}
@@ -193,7 +195,7 @@ export const BudgetEditActionBar = () => {
                                 <p
                                     role="status"
                                     className={cn(
-                                        "mr-2 basis-full text-kumo-subtle text-sm sm:basis-auto",
+                                        "mr-2 basis-full text-sm text-kumo-subtle sm:basis-auto",
                                         count === 0 && "hidden",
                                     )}
                                 >

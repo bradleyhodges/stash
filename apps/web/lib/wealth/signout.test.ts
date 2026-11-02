@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+
 import { GET } from "../../app/(routes)/(authenticated)/signout/route";
 
 describe("sign-out", () => {

@@ -1,4 +1,5 @@
 import { isValidElement, type ReactNode, type Ref } from "react";
+
 import { cn } from "../../utils/cn";
 import { resolveVariant } from "../../utils/resolve-variant";
 
@@ -164,7 +165,7 @@ export const Banner = Object.assign(
                     <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                         <div className="flex flex-col gap-0.5">
                             {title && (
-                                <p className="font-medium leading-snug">
+                                <p className="leading-snug font-medium">
                                     {title}
                                 </p>
                             )}

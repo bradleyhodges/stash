@@ -35,10 +35,16 @@ export interface BrushProps {
 // handle progressively lags the pointer).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type BrushRange = { start: number; end: number };
-export type BrushGeometry = { bottom: number; height: number };
+export interface BrushRange {
+    start: number;
+    end: number;
+}
+export interface BrushGeometry {
+    bottom: number;
+    height: number;
+}
 
-export type BrushOverlayParams = {
+export interface BrushOverlayParams {
     range: BrushRange;
     geom: BrushGeometry;
     size: { width: number; height: number };
@@ -46,13 +52,13 @@ export type BrushOverlayParams = {
     labels: { start: string; end: string } | null;
     showLabels: boolean;
     hover: { left: boolean; right: boolean };
-};
+}
 
 type ZrRect = InstanceType<typeof echarts.graphic.Rect>;
 type ZrCircle = InstanceType<typeof echarts.graphic.Circle>;
 type ZrText = InstanceType<typeof echarts.graphic.Text>;
 
-export type BrushOverlayElements = {
+export interface BrushOverlayElements {
     dimLeft: ZrRect;
     dimRight: ZrRect;
     frame: ZrRect;
@@ -61,7 +67,7 @@ export type BrushOverlayElements = {
     grips: ZrCircle[]; // 3 left + 3 right
     labelStart: ZrText;
     labelEnd: ZrText;
-};
+}
 
 export function syncBrushOverlay(
     chart: EChartsInstance,
@@ -79,6 +85,7 @@ export function syncBrushOverlay(
             });
             store.brushOverlay = null;
         }
+
         return;
     }
 

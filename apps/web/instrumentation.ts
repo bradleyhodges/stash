@@ -43,5 +43,6 @@ export const onRequestError: typeof Sentry.captureRequestError = async (
             source: context.routerKind,
         });
     }
+
     return Sentry.captureRequestError(...args);
 };

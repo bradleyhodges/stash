@@ -1,6 +1,7 @@
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { useLinkedRecord } from "../wealth/use-linked-record";
 
 let root: Root, container: HTMLDivElement;
@@ -26,6 +27,7 @@ function Collection({
         onPage,
         highlightDurationMs,
     });
+
     return (
         <>
             <div id={id} tabIndex={-1}>

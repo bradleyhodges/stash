@@ -2,12 +2,15 @@
 
 import type { Payee } from "@repo/database/payees/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { usePayeeCommand } from "@/lib/wealth/payees";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 
 export function PayeeDialog({ payee }: { payee?: Payee }) {
     const save = usePayeeCommand();
+
     return (
         <EntryDialog
             title={payee ? "Rename payee" : "Add payee"}
@@ -56,6 +59,7 @@ export function PayeeDialog({ payee }: { payee?: Payee }) {
 export function PayeeStatusDialog({ payee }: { payee: Payee }) {
     const save = usePayeeCommand();
     const action = payee.archivedAt ? "restore" : "archive";
+
     return (
         <EntryDialog
             title={`${payee.archivedAt ? "Restore" : "Archive"} ${payee.name}`}
@@ -76,7 +80,7 @@ export function PayeeStatusDialog({ payee }: { payee: Payee }) {
             }
             onSubmit={() => save({ action, id: payee.id })}
         >
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 {payee.budgetItemCount} linked{" "}
                 {payee.budgetItemCount === 1 ? "budget item" : "budget items"}.
             </p>
@@ -87,6 +91,7 @@ export function PayeeStatusDialog({ payee }: { payee: Payee }) {
 export function DeletePayeeDialog({ payee }: { payee: Payee }) {
     const save = usePayeeCommand();
     if (payee.budgetItemCount) return null;
+
     return (
         <EntryDialog
             title={`Delete ${payee.name}`}
@@ -104,7 +109,7 @@ export function DeletePayeeDialog({ payee }: { payee: Payee }) {
             }
             onSubmit={() => save({ action: "delete", id: payee.id })}
         >
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Archive the payee instead if you may want to use it again.
             </p>
         </EntryDialog>

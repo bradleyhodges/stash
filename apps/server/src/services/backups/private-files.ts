@@ -1,0 +1,162 @@
+import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { chmod, lstat, mkdir, open, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+import lockfile from "proper-lockfile";
+
+/** Restrict each service-owned directory and reject symbolic-link replacements. */
+export async function privateDirectory(path: string): Promise<void> {
+    await mkdir(path, { recursive: true, mode: 0o700 });
+    const info = await lstat(path);
+    if (!info.isDirectory() || info.isSymbolicLink())
+        throw new Error("Invalid backup directory");
+    await chmod(path, 0o700);
+}
+
+/** Read bounded JSON through a verified regular file handle. Missing is distinct from corrupt. */
+export async function readPrivateJson(path: string): Promise<unknown | null> {
+    try {
+        const expected = await lstat(path);
+        if (
+            !expected.isFile() ||
+            expected.isSymbolicLink() ||
+            expected.size > 32_768
+        )
+            throw new Error("Invalid backup metadata file");
+        const file = await open(
+            path,
+            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+        );
+        try {
+            const actual = await file.stat();
+            if (
+                !actual.isFile() ||
+                actual.size > 32_768 ||
+                actual.dev !== expected.dev ||
+                actual.ino !== expected.ino
+            )
+                throw new Error("Invalid backup metadata file");
+            const buffer = Buffer.alloc(32_769);
+            let length = 0;
+            while (length < buffer.length) {
+                const { bytesRead } = await file.read(
+                    buffer,
+                    length,
+                    buffer.length - length,
+                    length,
+                );
+                if (!bytesRead) break;
+                length += bytesRead;
+            }
+            if (length > 32_768)
+                throw new Error("Backup metadata limit exceeded");
+
+            return JSON.parse(buffer.subarray(0, length).toString("utf8"));
+        } finally {
+            await file.close();
+        }
+    } catch (error) {
+        if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "ENOENT"
+        )
+            return null;
+        throw error;
+    }
+}
+
+export async function syncDirectory(directory: string): Promise<void> {
+    if (process.platform === "win32") return;
+    const handle = await open(directory, "r");
+    try {
+        await handle.sync();
+    } finally {
+        await handle.close();
+    }
+}
+
+/** Publish complete metadata atomically; callers hold the backup lock for replacement. */
+export async function writePrivateJson(
+    path: string,
+    value: unknown,
+): Promise<void> {
+    const bytes = Buffer.from(JSON.stringify(value));
+    if (bytes.length > 32_768)
+        throw new Error("Backup metadata limit exceeded");
+    const temporary = join(dirname(path), `.metadata-${randomUUID()}.tmp`);
+    let outcome: { ok: true } | { ok: false; error: unknown };
+    try {
+        const file = await open(temporary, "wx", 0o600);
+        try {
+            await file.writeFile(bytes);
+            await file.sync();
+        } finally {
+            await file.close();
+        }
+        await rename(temporary, path);
+        await syncDirectory(dirname(path));
+        outcome = { ok: true };
+    } catch (error) {
+        outcome = { ok: false, error };
+    }
+    try {
+        await rm(temporary, { force: true });
+    } catch (error) {
+        throw new AggregateError(
+            [...(outcome.ok ? [] : [outcome.error]), error],
+            "Incomplete backup metadata could not be removed",
+        );
+    }
+    if (!outcome.ok) throw outcome.error;
+}
+
+/** Serialize backup publication/settings/key changes across processes and abort on lock loss. */
+export async function withBackupLock<T>(
+    directory: string,
+    signal: AbortSignal | undefined,
+    operation: (signal: AbortSignal, ownsLock: () => boolean) => Promise<T>,
+): Promise<T> {
+    signal?.throwIfAborted();
+    await privateDirectory(directory);
+    const compromised = new AbortController();
+    const release = await lockfile.lock(directory, {
+        lockfilePath: join(directory, ".operation.lock"),
+        realpath: true,
+        retries: 0,
+        stale: 120_000,
+        update: 10_000,
+        onCompromised: () => compromised.abort(new Error("Backup lock lost")),
+    });
+    const combined = AbortSignal.any([
+        compromised.signal,
+        ...(signal ? [signal] : []),
+    ]);
+    let outcome: { ok: true; value: T } | { ok: false; error: unknown };
+    try {
+        combined.throwIfAborted();
+        // AbortSignal.any retains only its first reason. Ownership must remain observable
+        // independently when user cancellation precedes a later lease compromise.
+        outcome = {
+            ok: true,
+            value: await operation(combined, () => !compromised.signal.aborted),
+        };
+        combined.throwIfAborted();
+    } catch (error) {
+        outcome = { ok: false, error };
+    }
+    if (!compromised.signal.aborted) {
+        try {
+            await release();
+        } catch (error) {
+            throw new AggregateError(
+                [...(outcome.ok ? [] : [outcome.error]), error],
+                "Backup lock could not be released",
+            );
+        }
+    }
+    if (!outcome.ok) throw outcome.error;
+
+    return outcome.value;
+}

@@ -1,7 +1,6 @@
 "use client";
 
 import { Meter as MeterPrimitive } from "@base-ui/react/meter";
-
 import { cn } from "@repo/design-system/lib/utils";
 
 function Meter({ className, children, ...props }: MeterPrimitive.Root.Props) {
@@ -35,7 +34,7 @@ function MeterTrack({ className, ...props }: MeterPrimitive.Track.Props) {
     return (
         <MeterPrimitive.Track
             className={cn(
-                "bg-input block h-2 w-full overflow-hidden",
+                "block h-2 w-full overflow-hidden bg-input",
                 className,
             )}
             data-slot="meter-track"

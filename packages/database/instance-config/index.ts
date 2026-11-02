@@ -1,5 +1,7 @@
 import "server-only";
+
 import { decrypt, encrypt } from "@repo/crypto";
+
 import {
     inTransaction,
     type Transaction,
@@ -80,6 +82,7 @@ function decodeRow(row: ConfigRow): StoredInstanceConfig {
             "Saved instance configuration is invalid",
             503,
         );
+
     return {
         version: Number(row.version),
         updated_at: row.updated_at,
@@ -97,6 +100,7 @@ export async function getStoredInstanceConfig(): Promise<StoredInstanceConfig> {
             "Instance configuration is missing. Run the database migration",
             503,
         );
+
     return decodeRow(row);
 }
 
@@ -118,6 +122,7 @@ export async function getInstanceConfig(): Promise<InstanceConfig> {
                 .then((data) => {
                     if (readingGeneration === generation)
                         cached = { data, expires: Date.now() + CACHE_MS };
+
                     return data;
                 })
                 .finally(() => {
@@ -127,6 +132,7 @@ export async function getInstanceConfig(): Promise<InstanceConfig> {
         }
         stored = await pending;
     }
+
     return applyEnvironmentOverrides(stored.values);
 }
 
@@ -151,6 +157,7 @@ export async function readInstanceConfig(actor: string) {
                 "Instance configuration is missing",
                 503,
             );
+
         return publicInstanceConfig(decodeRow(row));
     });
 }

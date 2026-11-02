@@ -1,5 +1,7 @@
 import "server-only";
+
 import { drizzle, postgresJsCodecs } from "drizzle-orm/postgres-js";
+
 import { transactionClient } from "../transaction";
 
 export type DatabaseClient = ReturnType<typeof getDatabase>;
@@ -26,5 +28,6 @@ export function getDatabase() {
     // Drizzle replaces these with identity serializers; tagged sql.json() writes share this pool.
     client.options.serializers[114] = json;
     client.options.serializers[3802] = jsonb;
+
     return database;
 }

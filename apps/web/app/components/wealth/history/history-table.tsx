@@ -6,8 +6,10 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { SnapshotTable } from "./snapshot-table";
 import type { HistoryCollection } from "./types";
 
@@ -21,6 +23,7 @@ export function HistoryTable({
     if (view === "snapshots") {
         return <SnapshotTable snapshots={data.snapshots} />;
     }
+
     return (
         <Table>
             <TableHeader>

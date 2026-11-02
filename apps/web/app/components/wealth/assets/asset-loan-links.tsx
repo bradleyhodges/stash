@@ -1,11 +1,12 @@
 "use client";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
+
 import { money, percent } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
+
 import { BankLogo } from "../shared/bank-logo";
 
 /** Unavailable choices remain selected until explicitly removed; a partial page cannot clear a split. */
@@ -27,6 +28,7 @@ export function AssetLoanSelector({
         (loan) => loan && loan.effectiveBalance !== null,
     );
     const currencies = new Set(selectedLoans.map((loan) => loan?.currency));
+
     return (
         <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -54,6 +56,7 @@ export function AssetLoanSelector({
                 ].map((id) => {
                     const loan = available.get(id);
                     const checked = selectedIds.has(id);
+
                     return (
                         <label
                             htmlFor={`${checkboxId}-${id}`}
@@ -80,7 +83,7 @@ export function AssetLoanSelector({
                                     <BankLogo src={loan?.bankLogo} />
                                     {loan?.name ?? "Previously linked loan"}
                                 </span>
-                                <span className="mt-0.5 block text-muted-foreground text-sm">
+                                <span className="mt-0.5 block text-sm text-muted-foreground">
                                     {loan
                                         ? `${percent(loan.interestRate)} p.a. · ${loan.currency}`
                                         : "Details unavailable · kept unless you unlink it"}
@@ -122,12 +125,14 @@ export function AssetLoanLinks({
                 throw new Error(
                     "Some loan choices could not be loaded. Existing links are kept.",
                 );
+
             return response.json();
         },
         staleTime: 30_000,
         retry: false,
     });
     const choices = query.data?.loans ?? loans;
+
     return (
         <>
             {query.isError && (
@@ -146,7 +151,7 @@ export function AssetLoanLinks({
                 </div>
             )}
             {query.isPending && (
-                <p role="status" className="text-muted-foreground text-sm">
+                <p role="status" className="text-sm text-muted-foreground">
                     Loading loan choices…
                 </p>
             )}
@@ -156,7 +161,7 @@ export function AssetLoanLinks({
                 limit={limit}
             />
             {!choices.length && !query.isPending && (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                     Add each loan portion in Liabilities, then link them here.
                 </p>
             )}

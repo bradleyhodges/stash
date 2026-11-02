@@ -11,6 +11,7 @@ import {
 } from "@repo/notifications/schemas";
 import type { UserNotificationState } from "@repo/notifications/store";
 import { useState } from "react";
+
 import {
     AppFormProvider,
     focusFormError,
@@ -77,6 +78,7 @@ export function PreferencesForm({
             feedback.setError(
                 parsed.error.issues[0]?.message ?? "Check your settings",
             );
+
             return;
         }
         const saved = await feedback.action(
@@ -85,6 +87,7 @@ export function PreferencesForm({
         );
         if (saved) form.methods.reset(form.methods.getValues());
     }
+
     return (
         <AppFormProvider form={form}>
             <div className="space-y-6">
@@ -105,6 +108,7 @@ export function PreferencesForm({
                             label="Notification channels"
                             items={channels.map((channel) => {
                                 const Icon = channelDetails[channel].icon;
+
                                 return {
                                     value: channel,
                                     label: `${channelDetails[channel].title} (${prefs[channel].length})`,
@@ -151,16 +155,16 @@ export function PreferencesForm({
                         </SectionContent>
                     </Section>
                     {feedback.error && (
-                        <p role="alert" className="text-red-600 text-sm">
+                        <p role="alert" className="text-sm text-red-600">
                             {feedback.error}
                         </p>
                     )}
                     {feedback.message && (
-                        <p role="status" className="text-primary text-sm">
+                        <p role="status" className="text-sm text-primary">
                             {feedback.message}
                         </p>
                     )}
-                    <div className="flex items-center justify-end gap-3 border-kumo-line border-t pt-4">
+                    <div className="flex items-center justify-end gap-3 border-t border-kumo-line pt-4">
                         <Button
                             type="submit"
                             variant="primary"

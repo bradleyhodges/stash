@@ -8,6 +8,7 @@ export function boundedNumber(
     if (!Number.isFinite(value) || value < min || value > max) {
         throw new RangeError(`${label} must be between ${min} and ${max}.`);
     }
+
     return value;
 }
 
@@ -20,6 +21,7 @@ export function boundedInteger(
     boundedNumber(value, label, min, max);
     if (!Number.isInteger(value))
         throw new RangeError(`${label} must be a whole number.`);
+
     return value;
 }
 

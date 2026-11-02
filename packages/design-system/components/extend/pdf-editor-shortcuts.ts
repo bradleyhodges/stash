@@ -1,10 +1,10 @@
-export const PDF_EDITOR_SHORTCUTS: Array<{
+export const PDF_EDITOR_SHORTCUTS: {
     group: string;
-    items: Array<{
+    items: {
         keys: string[];
         label: string;
-    }>;
-}> = [
+    }[];
+}[] = [
     {
         group: "Document",
         items: [

@@ -168,6 +168,7 @@ function incomeIdentifiers(convert: ConvertId) {
                 return value;
         }
     };
+
     return {
         employerInput,
         employer,
@@ -231,5 +232,6 @@ export function publicIncomeResult(
           : command.action.startsWith("rule.")
             ? "income_rule"
             : "txn";
+
     return { success: true, id: toPublicId(kind, result.id) };
 }

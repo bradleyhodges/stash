@@ -79,6 +79,7 @@ async function client(tables: Record<string, Row[]>) {
         ...tables,
     };
     const { db, calls } = await nativeTableFixture(tables);
+
     return { db, requests: calls };
 }
 

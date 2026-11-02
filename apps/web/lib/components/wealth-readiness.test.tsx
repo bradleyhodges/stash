@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cloneElement, isValidElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { AssetValueSummary } from "../../app/components/wealth/assets/asset-card-summary";
 import { AssetsPage } from "../../app/components/wealth/assets/assets-page";
 import { GoalsPage } from "../../app/components/wealth/goals/goals-page";
@@ -226,6 +227,7 @@ function button(text: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((item) => item.textContent?.trim() === text);
     if (!found) throw new Error(`Missing button: ${text}`);
+
     return found;
 }
 

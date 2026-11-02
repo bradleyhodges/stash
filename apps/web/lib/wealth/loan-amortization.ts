@@ -53,6 +53,7 @@ function monthTime(anchor: number, months: number): number {
     date.setUTCMonth(date.getUTCMonth() + months + 1);
     date.setUTCDate(0);
     date.setUTCDate(Math.min(day, date.getUTCDate()));
+
     return date.getTime();
 }
 
@@ -89,6 +90,7 @@ function repaymentSchedule(
             if (at(index) < asOf) index++;
         }
     }
+
     return {
         assumed: !supplied || anchor < asOf,
         next: at(index),
@@ -111,11 +113,13 @@ function rateCurve(annualRate: number, change: number) {
             ? 0
             : Math.min(365, ((boundary - annualRate) / change) * 365);
     const heldRate = rateAt(rampDays);
+
     return {
         rateAt,
         integral(from: number, to: number) {
             const rampFrom = Math.min(from, rampDays);
             const rampTo = Math.min(to, rampDays);
+
             return (
                 ((rampTo - rampFrom) * (rateAt(rampFrom) + rateAt(rampTo))) /
                     2 +
@@ -197,6 +201,7 @@ export function simulateLoan(input: LoanSimulationInput): LoanSimulation {
             accrued -= paidInterest;
             principal -= payment - paidInterest;
         }
+
         return true;
     };
 

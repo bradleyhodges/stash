@@ -1,5 +1,6 @@
 "use client";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 import {
     AccordionContent as BaseAccordionContent,
@@ -31,6 +32,7 @@ export function AccordionContent({
     const heightAlias = {
         "--radix-accordion-content-height": "var(--accordion-panel-height)",
     } as React.CSSProperties;
+
     return (
         <BaseAccordionContent
             style={

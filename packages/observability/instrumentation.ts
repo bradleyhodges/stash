@@ -1,5 +1,6 @@
 import { init } from "@sentry/nextjs";
 import { registerOTel } from "@vercel/otel";
+
 import type { ObservabilityOptions } from "./config";
 import { getCommonSentryOptions, getServerSampleRates } from "./config";
 

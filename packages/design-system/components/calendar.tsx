@@ -6,6 +6,7 @@ import {
 } from "@tabler/icons-react";
 import type { ComponentProps } from "react";
 import { DayButton, type RootProps } from "react-day-picker";
+
 import { cn } from "../lib/utils";
 import { buttonVariants } from "./button";
 import {
@@ -27,20 +28,20 @@ export function Calendar({
             {...props}
             classNames={{
                 button_previous: cn(
-                    "inline-flex size-9 items-center justify-center gap-2 whitespace-nowrap rounded-md p-0 font-medium text-muted-foreground/80 text-sm outline-none transition-all hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                    "inline-flex size-9 items-center justify-center gap-2 rounded-md p-0 text-sm font-medium whitespace-nowrap text-muted-foreground/80 transition-all outline-none hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                     classNames?.button_previous,
                 ),
                 button_next: cn(
-                    "inline-flex size-9 items-center justify-center gap-2 whitespace-nowrap rounded-md p-0 font-medium text-muted-foreground/80 text-sm outline-none transition-all hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                    "inline-flex size-9 items-center justify-center gap-2 rounded-md p-0 text-sm font-medium whitespace-nowrap text-muted-foreground/80 transition-all outline-none hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                     classNames?.button_next,
                 ),
                 caption_label: cn(
-                    "flex cursor-pointer flex-row items-center justify-center gap-1 font-medium text-sm",
+                    "flex cursor-pointer flex-row items-center justify-center gap-1 text-sm font-medium",
                     classNames?.caption_label,
                 ),
                 day: cn("group size-9 px-0 py-px text-sm", classNames?.day),
                 day_button: cn(
-                    "relative flex size-9 items-center justify-center whitespace-nowrap rounded-md p-0 text-foreground outline-none hover:not-in-data-selected:bg-accent hover:not-in-data-selected:text-foreground focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-[.range-middle]:rounded-none group-[.range-end:not(.range-start)]:rounded-s-none group-[.range-start:not(.range-end)]:rounded-e-none group-[[data-selected]:not(.range-middle)]:duration-150 group-data-selected:group-data-outside:text-primary-foreground group-data-disabled:pointer-events-none group-data-selected:bg-primary group-data-disabled:text-foreground/30 group-data-outside:text-foreground/30 group-data-selected:text-primary-foreground group-data-disabled:line-through group-[.range-middle]:group-data-selected:bg-accent group-[.range-middle]:group-data-selected:text-foreground group-[[data-selected]:not(.range-middle)]:[transition-property:color,background-color,border-radius,box-shadow]",
+                    "relative flex size-9 items-center justify-center rounded-md p-0 whitespace-nowrap text-foreground outline-none group-data-outside:text-foreground/30 group-data-selected:bg-primary group-data-selected:text-primary-foreground group-data-selected:group-data-outside:text-primary-foreground group-data-disabled:pointer-events-none group-data-disabled:text-foreground/30 group-data-disabled:line-through group-[.range-end:not(.range-start)]:rounded-s-none group-[.range-middle]:rounded-none group-[.range-middle]:group-data-selected:bg-accent group-[.range-middle]:group-data-selected:text-foreground group-[.range-start:not(.range-end)]:rounded-e-none group-[[data-selected]:not(.range-middle)]:[transition-property:color,background-color,border-radius,box-shadow] group-[[data-selected]:not(.range-middle)]:duration-150 hover:not-in-data-selected:bg-accent hover:not-in-data-selected:text-foreground focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50",
                     classNames?.day_button,
                 ),
                 hidden: cn("invisible", classNames?.hidden),
@@ -75,11 +76,11 @@ export function Calendar({
                     classNames?.today,
                 ),
                 week_number: cn(
-                    "size-9 p-0 font-medium text-muted-foreground/80 text-xs",
+                    "size-9 p-0 text-xs font-medium text-muted-foreground/80",
                     classNames?.week_number,
                 ),
                 weekday: cn(
-                    "w-9 p-0 font-semibold text-muted-foreground/80 text-xs",
+                    "w-9 p-0 text-xs font-semibold text-muted-foreground/80",
                     classNames?.weekday,
                 ),
                 ...classNames,
@@ -153,7 +154,7 @@ export function CalendarDayButton({
             data-range-middle={modifiers.range_middle}
             className={cn(
                 buttonVariants({ variant: "ghost", size: "icon" }),
-                "relative flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 font-normal normal-nums leading-none data-[range-end=true]:rounded-(--cell-radius) data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-(--cell-radius) data-[range-end=true]:bg-primary data-[range-middle=true]:bg-muted data-[range-start=true]:bg-primary data-[selected-single=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:text-foreground data-[range-start=true]:text-primary-foreground data-[selected-single=true]:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70",
+                "relative flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal normal-nums data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70",
                 className,
             )}
         />

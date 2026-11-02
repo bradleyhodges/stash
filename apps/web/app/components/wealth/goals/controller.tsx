@@ -2,17 +2,20 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { type ReactNode, useState } from "react";
+
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
+
 import { today } from "../forms/values";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { GoalsList } from "./list";
 
-export function GoalsController({
+/** Show the available plan allowance in its own currency alongside saved goals. */
+export const GoalsController = ({
     savingsHeading,
     listHeading,
     children,
@@ -20,7 +23,7 @@ export function GoalsController({
     savingsHeading: ReactNode;
     listHeading: ReactNode;
     children: ReactNode;
-}) {
+}) => {
     const [page, setPage] = useState(1);
     const query = useWealth(page, "goals");
     const plan = useBudgetPlan();
@@ -35,6 +38,7 @@ export function GoalsController({
         (goal) => goalProgress(goal, asOf).status === "complete",
     ).length;
     const partial = data.pagination.goals.total > goals.length;
+
     return (
         <>
             <RefreshNotice
@@ -45,14 +49,14 @@ export function GoalsController({
             <Section>
                 <SectionHeader>{savingsHeading}</SectionHeader>
                 <SectionContent>
-                    <p className="font-semibold text-2xl tabular-nums">
+                    <p className="text-2xl font-semibold tabular-nums">
                         {plan.error
                             ? "Plan unavailable"
                             : !plan.data
                               ? "Loading your plan…"
                               : plan.data.monthlyUnallocated === null
                                 ? "Complete your budget"
-                                : `${money(plan.data.monthlyUnallocated)} / month`}
+                                : `${money(plan.data.monthlyUnallocated, plan.data.currency)} / month`}
                     </p>
                     {plan.error && (
                         <Button
@@ -67,7 +71,7 @@ export function GoalsController({
                                 : "Retry budget plan"}
                         </Button>
                     )}
-                    <p className="text-kumo-subtle text-sm leading-6">
+                    <p className="text-sm leading-6 text-kumo-subtle">
                         {!plan.error &&
                         plan.data?.monthlyUnallocated !== null &&
                         (plan.data?.monthlyUnallocated ?? 0) < 0
@@ -109,4 +113,4 @@ export function GoalsController({
             {children}
         </>
     );
-}
+};

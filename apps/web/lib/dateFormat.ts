@@ -79,6 +79,7 @@ function writeStorage(key: string, value: string): void {
 
 export function getTimeFormat(): TimeFormat {
     const stored = readStorage(TIME_FORMAT_STORAGE_KEY);
+
     return stored === "24h" ? "24h" : "12h";
 }
 
@@ -92,6 +93,7 @@ function getHour12(): boolean {
 
 export function getDateRegion(): DateRegion {
     const stored = readStorage(DATE_REGION_STORAGE_KEY);
+
     return stored && DATE_REGIONS.includes(stored) ? stored : "auto";
 }
 
@@ -101,6 +103,7 @@ export function setDateRegion(region: DateRegion): void {
 
 export function getWeekStartPref(): WeekStartPref {
     const stored = readStorage(WEEK_START_STORAGE_KEY);
+
     return stored === "0" || stored === "1" || stored === "6"
         ? (Number(stored) as 0 | 1 | 6)
         : "auto";
@@ -116,6 +119,7 @@ export const browserTimeZone = getClientTimezone;
 function pairedLocale(language: string, country: string): string | undefined {
     const pair = `${language}-${country}`;
     const resolved = new Intl.DateTimeFormat(pair).resolvedOptions().locale;
+
     return new Intl.Locale(resolved).region === country ? pair : undefined;
 }
 
@@ -136,6 +140,7 @@ export function resolveFormatLocale(
     const language = new Intl.Locale(uiLanguage).language;
     if (region !== "auto") {
         const fallback = `${new Intl.Locale(`und-${region}`).maximize().language}-${region}`;
+
         return (pairedLocale(language, region) ?? fallback) + LOCALE_EXTENSION;
     }
     for (const browserLocale of browserLocales) {
@@ -143,10 +148,13 @@ export function resolveFormatLocale(
         const paired = country ? pairedLocale(language, country) : undefined;
         if (paired) return paired + LOCALE_EXTENSION;
     }
+
     return uiLanguage + LOCALE_EXTENSION;
 }
 
-type WeekInfo = { firstDay: number };
+interface WeekInfo {
+    firstDay: number;
+}
 
 /** First day of the week for a locale, 0 = Sunday. */
 export function localeFirstDay(locale: string): Weekday {
@@ -156,6 +164,7 @@ export function localeFirstDay(locale: string): Weekday {
     };
     const firstDay = (intlLocale.getWeekInfo?.() ?? intlLocale.weekInfo)
         ?.firstDay;
+
     return (firstDay === undefined ? 0 : firstDay % 7) as Weekday;
 }
 
@@ -169,11 +178,13 @@ export function getFormatLocale(): string {
         locale = resolveFormatLocale("en", region, navigator.languages);
         resolvedLocales.set(key, locale);
     }
+
     return locale;
 }
 
 export function getWeekStart(): Weekday {
     const pref = getWeekStartPref();
+
     return pref === "auto" ? localeFirstDay(getFormatLocale()) : pref;
 }
 
@@ -194,6 +205,7 @@ export function formatDate(
         formatter = new Intl.DateTimeFormat(locale, withHour12);
         formatters.set(key, formatter);
     }
+
     // ICU 72+ puts a narrow no-break space before AM; plain spaces keep text matching working.
     return formatter.format(date).replace(/\u202f/g, " ");
 }
@@ -210,6 +222,7 @@ export function weekdayName(day: number, width: "short" | "long"): string {
 /** Day numbers (0 = Sunday) in display order, starting at the week start. */
 export function orderedWeekdays(): number[] {
     const start = getWeekStart();
+
     return Array.from({ length: 7 }, (_, i) => (start + i) % 7);
 }
 
@@ -225,6 +238,7 @@ export function formatHourOfDay(hour: number): string {
 export function formatClock(time: string): string {
     const [hours, minutes] = time.split(":").map(Number);
     const at = new Date(2026, 0, 1, hours ?? 0, minutes ?? 0);
+
     return formatDate(at, { hour: "numeric", minute: "2-digit" });
 }
 
@@ -237,6 +251,7 @@ export function safeParseDate(
 ): Date | null {
     if (!date) return null;
     const parsed = new Date(date);
+
     return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
@@ -251,6 +266,7 @@ export function safeFormatDate(
 ): string {
     const parsed = safeParseDate(date);
     if (!parsed) return fallback;
+
     return formatDate(parsed, options);
 }
 
@@ -264,12 +280,14 @@ export function safeFormatDistanceToNow(
 ): string {
     const parsed = safeParseDate(date);
     if (!parsed) return fallback;
+
     return formatDistanceToNow(parsed, { addSuffix: true });
 }
 
 /** The current year is implied; anything older says which year it came from. */
 export function dateLabel(iso: string): string {
     const date = new Date(iso);
+
     return formatDate(date, {
         month: "short",
         day: "numeric",
@@ -289,6 +307,7 @@ const yearIn = (date: Date, timeZone: string): string =>
 export function zonedDateLabel(iso: string, timeZone: string): string {
     const date = new Date(iso);
     const sameYear = yearIn(date, timeZone) === yearIn(new Date(), timeZone);
+
     return formatDate(date, {
         timeZone,
         month: "short",
@@ -324,6 +343,7 @@ export function toIsoDate(date: Date): string {
     if (Number.isNaN(date.getTime())) return "";
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
+
     return `${date.getFullYear()}-${month}-${day}`;
 }
 
@@ -335,6 +355,7 @@ export function fromIsoDate(
 ): Date | undefined {
     if (!value || !ISO_DAY.test(value)) return undefined;
     const date = new Date(`${value}T00:00:00`);
+
     return toIsoDate(date) === value ? date : undefined;
 }
 
@@ -367,6 +388,7 @@ export function formatUtcDay(iso: string): string {
         day.getUTCMonth(),
         day.getUTCDate(),
     );
+
     return formatDate(
         local,
         local.getFullYear() === new Date().getFullYear()
@@ -390,6 +412,7 @@ export function formatFilterDateRange(value: {
     if (from && to) return `Between ${from} and ${to}`;
     if (from) return `After ${from}`;
     if (to) return `Before ${to}`;
+
     return "";
 }
 
@@ -434,8 +457,10 @@ export function parseChartDate(dateStr: string): number {
         const normalized = dateStr
             .replace(" ", "T")
             .replace(/([+-]\d{2})$/, "$1:00");
+
         return new Date(normalized).getTime();
     }
+
     return fromIsoDate(dateStr)?.getTime() ?? NaN;
 }
 
@@ -475,6 +500,7 @@ export function formatBucketDate(
             year: "numeric",
         });
     }
+
     return formatDate(x, { month: "short", day: "numeric", hour: "numeric" });
 }
 
@@ -498,6 +524,7 @@ export function axisDateTimeLabelFormats(
             },
         }),
     } satisfies Record<string, { main: Intl.DateTimeFormatOptions }>;
+
     // Highcharts 13 formats an Intl options object given as `main`, but its d.ts types `main` as a strftime string.
     return formats as unknown as Highcharts.AxisDateTimeLabelFormatsOptions;
 }
@@ -525,6 +552,7 @@ export function formatDuration(
 
     if (ms === null || ms === undefined || ms === 0) {
         if (emptyValue !== undefined) return emptyValue;
+
         return style === "clock" ? "--:--" : "-";
     }
 
@@ -540,6 +568,7 @@ export function formatDuration(
             if (hours > 0) {
                 return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
             }
+
             return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 
         case "full": {
@@ -549,6 +578,7 @@ export function formatDuration(
             if (minutes > 0)
                 parts.push(`${minutes} minute${minutes !== 1 ? "s" : ""}`);
             if (parts.length === 0) return "<1 minute";
+
             return parts.join(" ");
         }
 
@@ -556,22 +586,26 @@ export function formatDuration(
             // "2h 30m" or "5m 30s" or "45s" format (includes seconds for smaller values)
             if (hours > 0) return `${hours}h ${minutes}m`;
             if (minutes > 0) return `${minutes}m ${seconds}s`;
+
             return `${seconds}s`;
 
         case "compactDays": {
             // Two largest units only: spans here run to months, where "4909h 1m" is unreadable.
             if (days > 0) {
                 const restHours = hours % 24;
+
                 return restHours > 0 ? `${days}d ${restHours}h` : `${days}d`;
             }
             if (hours > 0)
                 return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+
             return minutes > 0 ? `${minutes}m` : "<1m";
         }
         default:
             // "2h 30m" format (no seconds)
             if (hours > 0) return `${hours}h ${minutes}m`;
             if (minutes > 0) return `${minutes}m`;
+
             return "<1m";
     }
 }
@@ -595,6 +629,7 @@ export function formatWatchTime(ms: number): string {
     if (hours > 0) {
         return `${hours}h ${minutes}m`;
     }
+
     return `${minutes}m`;
 }
 
@@ -612,6 +647,7 @@ export function spanOf(ms: number): {
         return { unit: "minutes", count: Math.round(ms / 60_000) };
     if (ms < 2 * DAY_MS) return { unit: "hours", count: round(ms / HOUR_MS) };
     if (ms < 2 * WEEK_MS) return { unit: "days", count: round(ms / DAY_MS) };
+
     return { unit: "weeks", count: round(ms / WEEK_MS) };
 }
 
@@ -622,6 +658,7 @@ export function formatInterval(ms: number, emptyValue: string): string {
     if (seconds < 60) return `${seconds}s`;
     const minutes = seconds / 60;
     if (minutes < 60) return `${minutes}m`;
+
     return `${minutes / 60}h`;
 }
 
@@ -647,6 +684,7 @@ export function formatCompactAge(dateStr: string | null): string {
     if (weeks < 52) return `${weeks}w`;
     const months = Math.floor(days / 30.44);
     if (months < 12) return `${months}mo`;
+
     return `${Math.floor(days / 365.25)}y`;
 }
 
@@ -656,5 +694,6 @@ export function formatStaleTime(days: number): string {
     const years = Math.floor(days / 365);
     const months = Math.floor((days % 365) / 30);
     if (months === 0) return `${years}y`;
+
     return `${years}y ${months}m`;
 }

@@ -1,5 +1,6 @@
 import { IconSearch } from "@tabler/icons-react";
 import { Command as CommandPrimitive } from "cmdk";
+
 import { cn } from "../lib/utils";
 import { InputGroup, InputGroupAddon } from "./ui/input-group";
 

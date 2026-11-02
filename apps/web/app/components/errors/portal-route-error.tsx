@@ -7,12 +7,12 @@ import { AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-type PortalRouteErrorProps = {
+interface PortalRouteErrorProps {
     error: Error & { digest?: string };
     reset?: () => void;
     routeLabel: string;
     unstable_retry?: () => void;
-};
+}
 
 export function PortalRouteError({
     error,
@@ -53,13 +53,13 @@ export function PortalRouteError({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                        <p className="font-medium text-kumo-danger text-sm">
+                        <p className="text-sm font-medium text-kumo-danger">
                             Could not load {routeLabel}
                         </p>
-                        <h1 className="mt-2 text-balance font-semibold text-2xl text-kumo-default">
+                        <h1 className="mt-2 text-2xl font-semibold text-balance text-kumo-default">
                             This portal area could not load.
                         </h1>
-                        <p className="mt-3 max-w-xl text-kumo-subtle text-sm leading-6">
+                        <p className="mt-3 max-w-xl text-sm leading-6 text-kumo-subtle">
                             We have captured the error for review. Try again
                             now; if it keeps failing, the reference below will
                             help support trace the issue.
@@ -67,10 +67,10 @@ export function PortalRouteError({
 
                         {reference ? (
                             <dl className="mt-4 rounded-lg border border-kumo-line bg-kumo-tint px-3 py-2">
-                                <dt className="font-medium text-kumo-subtle text-xs">
+                                <dt className="text-xs font-medium text-kumo-subtle">
                                     Error reference
                                 </dt>
-                                <dd className="mt-1 break-all font-mono text-kumo-default text-xs">
+                                <dd className="mt-1 font-mono text-xs break-all text-kumo-default">
                                     {reference}
                                 </dd>
                             </dl>
@@ -86,7 +86,7 @@ export function PortalRouteError({
                                 Try again
                             </Button>
                             <Link
-                                className="inline-flex h-9 w-max items-center gap-1.5 rounded-lg px-3 font-medium text-kumo-default text-sm outline-none hover:bg-kumo-tint focus-visible:ring-2 focus-visible:ring-kumo-brand"
+                                className="inline-flex h-9 w-max items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-kumo-default outline-none hover:bg-kumo-tint focus-visible:ring-2 focus-visible:ring-kumo-brand"
                                 href="/dashboard"
                             >
                                 <ArrowLeftIcon

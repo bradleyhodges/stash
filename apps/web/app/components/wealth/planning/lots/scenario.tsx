@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+
 import { PlanningCheck } from "../fields/check";
 import { PlanningError } from "../scenario-error";
 import { LotsResults } from "./results";
@@ -17,6 +18,7 @@ export function LotsScenario({
 }) {
     const state = useLotsScenario();
     const { trades, confirmed, setConfirmed, calculation } = state;
+
     return (
         <div className="mt-5 space-y-5">
             {intro}

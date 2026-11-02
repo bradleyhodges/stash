@@ -52,7 +52,7 @@ export default function Component() {
             />
             <p
                 aria-live="polite"
-                className="mt-2 text-muted-foreground text-xs"
+                className="mt-2 text-xs text-muted-foreground"
                 role="region"
             >
                 Built with{" "}

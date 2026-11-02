@@ -1,6 +1,7 @@
 /** Live-database verification: all fixtures and mutations roll back, including failures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import { readWealth } from "../wealth/read";
 import { wealthStateSchema } from "../wealth/schemas";
@@ -119,7 +120,7 @@ async function main() {
                         isPrimaryResidence: true,
                     },
                     finance: { mode: "existing", liabilityIds: [first.id] },
-                } as WealthCommand);
+                });
                 await assert.rejects(
                     () =>
                         sql.savepoint((savepoint) =>
@@ -175,7 +176,7 @@ async function main() {
                     kind: "property",
                     value: 1600,
                     date: "2026-10-02",
-                } as WealthCommand);
+                });
                 const trade = {
                     action: "investment.trade",
                     symbol: "FIX",
@@ -206,7 +207,7 @@ async function main() {
                         balance: 500,
                         balanceDate: "2026-10-01",
                     },
-                } as WealthCommand);
+                });
                 const snapshot = await run({
                     action: "snapshot.create",
                     date: wealthToday(),

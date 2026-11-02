@@ -1,11 +1,11 @@
-import { queryDtoPage, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryDtoPage, sql } from "../drizzle/query";
 import { fromMinorUnits } from "../money";
 import { collectRows, DomainError, queryTimeout } from "../query";
 import { recordHref } from "../records/links";
 import { createDatabaseClient, type DatabaseClient } from "../server";
-import type { Json } from "../types/supabase";
+import type { Json, Tables } from "../types/supabase";
 import { accountDisplayName } from "./account-name";
 import { parseBankLoanTerms } from "./loan-terms";
 import type { BankAccount } from "./types";
@@ -147,6 +147,7 @@ export async function readBankAccountContext(
     }
     if (batches.length > 1)
         context.accounts.sort((a, b) => b.id.localeCompare(a.id));
+
     return context;
 }
 

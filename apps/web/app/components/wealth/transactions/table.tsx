@@ -1,12 +1,14 @@
 import type { CSSProperties } from "react";
+
 import type { TransactionState } from "@/lib/transactions/types";
+
 import { TransactionRow } from "./row";
 
 export function TransactionsTable({ data }: { data: TransactionState }) {
     return (
         <div
             data-slot="table"
-            className="w-full rounded-lg border border-kumo-line border-x-0 bg-[#fafafa] [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+            className="w-full rounded-lg border border-x-0 border-kumo-line bg-[#fafafa] [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
             style={
                 {
                     "--cols-wide":
@@ -16,7 +18,7 @@ export function TransactionsTable({ data }: { data: TransactionState }) {
                 } as CSSProperties
             }
         >
-            <div className="hidden w-full grid-cols-(--cols) items-center gap-3 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:grid xl:gap-6">
+            <div className="hidden w-full grid-cols-(--cols) items-center gap-3 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:grid xl:gap-6">
                 <span>Date</span>
                 <span>Description</span>
                 <span>Account</span>

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { requireRow, type Transaction } from "../transaction";
 import type { WealthCommand } from "./types";
 
@@ -17,5 +18,6 @@ export async function saveAccountNickname(
             returning a.id`,
         "Bank account is unavailable",
     );
+
     return account.id;
 }

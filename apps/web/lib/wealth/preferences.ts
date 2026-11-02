@@ -5,6 +5,7 @@ import {
     wealthPreferencesSchema,
 } from "@repo/database/wealth/preferences-schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import { PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 
@@ -24,6 +25,7 @@ export function useWealthPreferences() {
                         ? "Sign in again to view your preferences."
                         : "Your preferences could not be loaded. Try again shortly.",
                 );
+
             return wealthPreferencesSchema.parse(await response.json());
         },
         staleTime: 30_000,
@@ -35,6 +37,7 @@ export function useWealthPreferences() {
 export function useSaveWealthPreferences() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (preferences: WealthPreferences) => {
         if (!csrfToken)
             throw new Error("Reload the page to refresh your session");
@@ -57,6 +60,7 @@ export function useSaveWealthPreferences() {
         await cache.invalidateQueries({
             queryKey: ["wealth", "liability-performance"],
         });
+
         return saved;
     };
 }

@@ -1,0 +1,23 @@
+const messages = {
+    invalid_input: "Check the setup fields and try again.",
+    configured: "This instance is already configured. Sign in to continue.",
+    unavailable: "Setup is temporarily unavailable. Please try again shortly.",
+    csrf_invalid: "Reload this page before continuing setup.",
+    busy: "Another setup request is in progress. Please try again shortly.",
+    rate_limited: "Too many setup attempts. Please try again in a minute.",
+    redbark_required: "Enter a Redbark API key to continue.",
+    redbark_invalid: "The Redbark API key could not be verified.",
+    redbark_scopes: "The Redbark API key is missing required permissions.",
+    redbark_plan: "Your Redbark account needs API access enabled.",
+} as const;
+
+/** Static setup failures exclude submitted credentials and database/provider details. */
+export class SetupError extends Error {
+    constructor(
+        readonly code: keyof typeof messages,
+        readonly status = 400,
+    ) {
+        super(messages[code]);
+        this.name = "SetupError";
+    }
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { budgetCategoryNames } from "./budget-categories";
 
 const categories = ["Car", "Internet & Phone", "Pets"].map((name) => ({

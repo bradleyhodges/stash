@@ -104,10 +104,10 @@ import {
 } from "@tabler/icons-react";
 import type * as React from "react";
 
-export type PdfEditorGlyphProps = {
+export interface PdfEditorGlyphProps {
     className?: string;
     style?: React.CSSProperties;
-};
+}
 
 export type PdfEditorGlyph = React.ComponentType<PdfEditorGlyphProps>;
 

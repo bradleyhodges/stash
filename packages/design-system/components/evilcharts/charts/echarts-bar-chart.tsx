@@ -59,6 +59,7 @@ import {
     useMemo,
     useRef,
 } from "react";
+
 import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
 import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
@@ -311,7 +312,7 @@ const Legend: FC<LegendProps> = () => null;
 // option builder consumes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type BarSeriesConfig = {
+interface BarSeriesConfig {
     dataKey: string;
     variant: BarVariant;
     radius?: number;
@@ -320,37 +321,37 @@ type BarSeriesConfig = {
     enableHoverHighlight: boolean;
     glowing: boolean;
     bufferBar: boolean;
-};
+}
 
-type AxisSlot = {
+interface AxisSlot {
     present: boolean;
     dataKey?: string;
     tickFormatter?: (value: string, index: number) => string;
     label?: string;
     hideDots: boolean;
-};
-type TooltipSlot = {
+}
+interface TooltipSlot {
     present: boolean;
     variant: TooltipVariant;
     roundness: TooltipRoundness;
     defaultIndex?: number;
     position: TooltipPosition;
-};
-type LegendSlot = {
+}
+interface LegendSlot {
     present: boolean;
     variant: LegendVariant;
     align: "left" | "center" | "right";
     verticalAlign: "top" | "middle" | "bottom";
     isClickable: boolean;
-};
-type BrushSlot = {
+}
+interface BrushSlot {
     present: boolean; // a <Brush> child was passed — replaces the old showBrush prop
     height?: number;
     formatLabel?: (value: string, index: number) => string;
     onChange?: (range: { startIndex: number; endIndex: number }) => void;
-};
+}
 
-type CollectedConfig = {
+interface CollectedConfig {
     bars: BarSeriesConfig[];
     xAxis: AxisSlot;
     yAxis: AxisSlot;
@@ -358,7 +359,7 @@ type CollectedConfig = {
     tooltip: TooltipSlot;
     legend: LegendSlot;
     brush: BrushSlot;
-};
+}
 
 function collectConfig(children: ReactNode): CollectedConfig {
     const bars: BarSeriesConfig[] = [];
@@ -474,12 +475,14 @@ function solidVerticalPaint(
 ): string | echarts.graphic.LinearGradient {
     if (slots.length <= 1) {
         const base = slots[0] ?? GRAY;
+
         return alpha === 1 ? base : withAlpha(base, alpha);
     }
     const stops = slots.map((color, i) => ({
         offset: i / (slots.length - 1),
         color: withAlpha(color, alpha),
     }));
+
     return new echarts.graphic.LinearGradient(0, 0, 0, 1, stops);
 }
 
@@ -494,6 +497,7 @@ function verticalFadePaint(slots: string[]): echarts.graphic.LinearGradient {
         offset: t,
         color: withAlpha(sampleGradient(slots, t), alphaAt(t)),
     }));
+
     return new echarts.graphic.LinearGradient(0, 0, 0, 1, stops);
 }
 
@@ -514,6 +518,7 @@ function duotoneSplitPaint(
         { offset: 0.5, color: withAlpha(base, rightAlpha) },
         { offset: 1, color: withAlpha(base, rightAlpha) },
     ];
+
     // Split across the cross-axis: horizontal (0→1 in x) for vertical bars, and
     // vertical (0→1 in y) for horizontal bars, so it always reads across the bar.
     return isHorizontal
@@ -546,6 +551,7 @@ function strippedDatumPaint(
         { offset: f, color: bodyTop },
         { offset: 1, color: bodyEnd },
     ];
+
     // Tip at offset 0: top (y 0→1) for vertical bars, right (x 1→0) for horizontal.
     return isHorizontal
         ? new echarts.graphic.LinearGradient(1, 0, 0, 0, stops)
@@ -563,6 +569,7 @@ function strippedCapFraction(
     if (valuePxPerUnit == null) return STRIPPED_FALLBACK_FRACTION;
     const barPx = Math.abs(value) * valuePxPerUnit;
     if (!(barPx > 0)) return STRIPPED_FALLBACK_FRACTION;
+
     return Math.min(STRIPPED_CAP_HEIGHT / barPx, STRIPPED_CAP_MAX_FRACTION);
 }
 
@@ -582,6 +589,7 @@ function measureValuePxPerUnit(
         const p1 = chart.convertToPixel(finder, 1);
         if (typeof p0 !== "number" || typeof p1 !== "number") return null;
         const delta = Math.abs(p1 - p0);
+
         return Number.isFinite(delta) && delta > 0 ? delta : null;
     } catch {
         return null;
@@ -606,6 +614,7 @@ function measureBarWidthPx(
         if (!Number.isFinite(pitch) || pitch <= 0) return null;
         const width =
             barCategoryGap != null ? pitch - barCategoryGap : pitch * 0.8;
+
         return width > 1 ? width : null;
     } catch {
         return null;
@@ -648,6 +657,7 @@ function patternFill(
         size(1, blockSize + BLOCK_GAP);
         ctx.fillStyle = withAlpha(color, 1);
         ctx.fillRect(0, 0, 1, blockSize);
+
         return pattern();
     }
 
@@ -659,6 +669,7 @@ function patternFill(
         ctx.fillRect(0, 0, 5, 5);
         ctx.fillStyle = withAlpha(color, 1);
         ctx.fillRect(0, 0, 1.5, 5);
+
         return pattern(-Math.PI / 4);
     }
 
@@ -667,6 +678,7 @@ function patternFill(
     size(5, 5);
     ctx.fillStyle = withAlpha(color, 1);
     ctx.fillRect(0, 0, 1, 5);
+
     return pattern(-Math.PI / 4);
 }
 
@@ -683,6 +695,7 @@ function expandableDatumPaint(
     const left = 0.5 - half;
     const right = 0.5 + half;
     const clear = withAlpha(base, 0);
+
     return new echarts.graphic.LinearGradient(0, 0, 1, 0, [
         { offset: 0, color: clear },
         { offset: left, color: clear },
@@ -745,6 +758,7 @@ function barBorderRadius(
     // expandable bar is a thin line at rest, where a radius would swallow it.
     if (variant === "blocks" || variant === "expandable") return 0;
     if (variant !== "stripped") return radius;
+
     // ECharts corner order: [top-left, top-right, bottom-right, bottom-left].
     return isHorizontal ? [0, radius, radius, 0] : [radius, radius, 0, 0];
 }
@@ -784,6 +798,7 @@ function barStaggerDelay(
         default: // left-to-right
             step = index;
     }
+
     return step * BAR_STAGGER;
 }
 
@@ -802,7 +817,7 @@ function barStaggerDelay(
 // be reasoned about in isolation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type OptionBuildContext = {
+interface OptionBuildContext {
     data: Record<string, unknown>[];
     config: ChartConfig;
     bars: BarSeriesConfig[];
@@ -840,7 +855,7 @@ type OptionBuildContext = {
         progress: Map<number, number>;
     };
     maxHighlightIndex: number | null; // column to keep colored under enableMaxValueHighlight
-};
+}
 
 // Grid insets plus the footer band reserved for the brush. ECharts 6 contains
 // axis labels automatically (the legacy `containLabel` flag now only triggers a
@@ -1289,6 +1304,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
             const value = Number(row[key]) || 0;
             if (!isPercent) return value;
             const total = rowTotals[i];
+
             return total ? value / total : 0;
         });
 
@@ -1348,6 +1364,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
                           !isMuted(i)
                       )
                           return value;
+
                       return {
                           value,
                           ...(isExpandable
@@ -1483,6 +1500,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
             z: 1,
         });
     });
+
     return spaced;
 }
 
@@ -1493,7 +1511,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
 // not React state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LiveState = {
+interface LiveState {
     resolved: ResolvedColors | null; // colors read off the live DOM — feeds builds and rAF loops
     hasRevealed: boolean; // the intro grow-in already played on this chart instance
     revealEndsAt: number; // performance.now() the entrance settles — gates the stripped-cap correction
@@ -1539,7 +1557,7 @@ type LiveState = {
     // merges them with a silent lazyUpdate — never notMerge, so it leaves the
     // dataZoom drag anchor and the running entrance untouched. Set by the sync effect.
     patchStrippedCaps: () => void;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
@@ -1665,7 +1683,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
     // category key: category axis dataKey → root xDataKey → first data column no <Bar> claims.
     const categoryKey = useMemo(() => {
         if (categorySlot.dataKey) return categorySlot.dataKey;
-        if (xDataKey) return xDataKey as string;
+        if (xDataKey) return xDataKey;
         const firstRow = data[0];
         if (firstRow) {
             const claimed = new Set(seriesKeys);
@@ -1674,6 +1692,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
             );
             if (found) return found;
         }
+
         return "";
     }, [categorySlot.dataKey, xDataKey, data, seriesKeys]);
 
@@ -1697,6 +1716,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
                 best = i;
             }
         });
+
         return best;
     }, [enableMaxValueHighlight, data, seriesKeys]);
 
@@ -1848,6 +1868,7 @@ function getLoadingBarData(bars: number): number[] {
         value = Math.min(85, Math.max(20, value + (Math.random() - 0.5) * 30));
         rows.push(Math.round(value));
     }
+
     return rows;
 }
 
@@ -1862,6 +1883,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
         const dist = Math.abs(x - center);
         if (dist <= half - feather) return peak;
         if (dist >= half) return 0;
+
         // Sine-eased falloff — a linear ramp still reads as a hard cut.
         return (
             peak *
@@ -1890,6 +1912,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
             stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
         }
     }
+
     return stops;
 }
 
@@ -2002,6 +2025,7 @@ function useBarChartRenderer({
                 const point = [event.offsetX, event.offsetY];
                 if (!chart.containPixel({ gridIndex: 0 }, point)) {
                     live.animateExpand(expandableKey, null);
+
                     return;
                 }
                 // A grid finder returns [xValue, yValue]; on a category axis the x value IS
@@ -2184,7 +2208,7 @@ function useBarChartRenderer({
                 });
                 // chartOptions is an untyped escape hatch — the spread erases the option's
                 // shape, so re-assert it. The only cast in the file.
-                chart.setOption(merged as EChartsOption, { notMerge: true });
+                chart.setOption(merged, { notMerge: true });
             };
 
             apply();
@@ -2390,6 +2414,7 @@ function useBarChartRenderer({
                 dataIndex: index,
             });
         }, 300);
+
         return () => clearTimeout(timer);
     }, [
         echartsRef,
@@ -2422,6 +2447,7 @@ function useBarChartRenderer({
             const h = chart.getHeight();
             if (!w || !h) {
                 raf = requestAnimationFrame(tick);
+
                 return;
             }
             // Sweep the clip window from fully off-screen to fully off-screen, leaned
@@ -2462,6 +2488,7 @@ function useBarChartRenderer({
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
+
         return () => cancelAnimationFrame(raf);
     }, [echartsRef, renderer, live, isLoading, loadingBars, loadingData]);
 }
@@ -2482,6 +2509,7 @@ function useBarChartBrushOverlay({
         const tokens = live.resolved?.tokens;
         if (!geom || !tokens) {
             syncBrushOverlay(chart, live, null);
+
             return;
         }
 

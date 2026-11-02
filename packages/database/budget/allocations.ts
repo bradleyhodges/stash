@@ -51,6 +51,7 @@ export function allocateBudget(
                       (e) => e.id === assignment?.fundingSourceKey,
                   )
                 : undefined;
+
         return {
             ...entry,
             amount,
@@ -95,7 +96,7 @@ export function allocateBudget(
     const expenses = entries.filter(
         (entry) =>
             entry.active &&
-            entry.currency === "AUD" &&
+            entry.currency === plan.currency &&
             entry.direction === "expense",
     );
     const monthlyExpenses =
@@ -121,14 +122,18 @@ export function allocateBudget(
             ? null
             : (cents(plan.monthlyIncome) - cents(monthlyExpenses)) / 100,
     };
-    const resolved: ResolvedAllocation[] = allocations.map((allocation) => {
+    // An older unlabelled draft is AUD. Never reinterpret its amount in a new reporting currency.
+    const included = allocations.filter(
+        (allocation) => (allocation.currency ?? "AUD") === plan.currency,
+    );
+    const resolved: ResolvedAllocation[] = included.map((allocation) => {
         const goal = goals.find((g) => g.id === allocation.goalId);
         const remaining = goal
             ? Math.max(0, cents(goal.targetAmount) - cents(goal.savedAmount))
             : null;
         const issue =
-            allocation.goalId && goal?.currency !== "AUD"
-                ? "The linked goal is unavailable or uses another currency. Choose an active AUD goal."
+            allocation.goalId && goal?.currency !== plan.currency
+                ? `The linked goal is unavailable or uses another currency. Choose an active ${plan.currency} goal.`
                 : null;
         const value =
             allocation.mode === "fixed"
@@ -138,8 +143,10 @@ export function allocateBudget(
                         (cents(plan.monthlyIncome) * allocation.amount) / 100,
                     )
                   : 0;
+
         return {
             ...allocation,
+            currency: plan.currency,
             href: recordHref("allocation", allocation.id),
             links: {
                 account:
@@ -181,6 +188,7 @@ export function allocateBudget(
         (sum, a) => sum + cents(a.monthlyAmount ?? 0),
         0,
     );
+
     return {
         ...plan,
         entries,
@@ -210,6 +218,7 @@ function splitCents(total: number, weights: number[]): number[] {
         .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
     const spare = total - result.reduce((a, b) => a + b, 0);
     for (let i = 0; i < spare; i++) result[order[i].index]++;
+
     return result;
 }
 
@@ -252,11 +261,11 @@ export function paydayPlan(
         );
     if (plan.excludedCurrencies.length)
         issues.push(
-            "This transfer plan includes AUD only. Other currencies need a separate plan.",
+            `This transfer plan includes ${plan.currency} only. Other currencies need a separate plan.`,
         );
     if (
         !plan.accounts.some(
-            (a) => a.id === income.accountId && a.currency === "AUD",
+            (a) => a.id === income.accountId && a.currency === plan.currency,
         )
     )
         issues.push("Choose the account that receives this income.");
@@ -287,7 +296,7 @@ export function paydayPlan(
         (e) =>
             e.active &&
             e.direction === "expense" &&
-            e.currency === "AUD" &&
+            e.currency === plan.currency &&
             e.monthlyAmount !== null &&
             !e.issue,
     );
@@ -358,7 +367,7 @@ export function paydayPlan(
     const grouped = new Map<string, TransferDestination>();
     items.forEach((item, index) => {
         const account = plan.accounts.find(
-            (a) => a.id === item.accountId && a.currency === "AUD",
+            (a) => a.id === item.accountId && a.currency === plan.currency,
         );
         const key = account?.id ?? "unassigned";
         const destination = grouped.get(key) ?? {
@@ -392,6 +401,7 @@ export function paydayPlan(
         issues.push(
             "Some allocations need a payment or savings account. Their amounts remain included below.",
         );
+
     return {
         income,
         destinations: [...grouped.values()].sort((a, b) => b.amount - a.amount),

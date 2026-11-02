@@ -16,10 +16,12 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+
 import {
     AppFormProvider,
     focusFormError,
@@ -63,6 +65,7 @@ export function IntegrationDialog({
             version: snapshot.version,
             values: submissionDraft,
         });
+
         return parsed.success
             ? {}
             : Object.fromEntries(
@@ -85,6 +88,7 @@ export function IntegrationDialog({
             )
                 delete next[key];
             else Object.assign(next, { [key]: value });
+
             return next;
         });
     }
@@ -105,6 +109,7 @@ export function IntegrationDialog({
             if (settingsAccessDenied(cause)) {
                 setDraft({});
                 close();
+
                 return;
             }
             setConflict(
@@ -137,6 +142,7 @@ export function IntegrationDialog({
             if (settingsAccessDenied(cause)) {
                 setDraft({});
                 close();
+
                 return;
             }
             setError(
@@ -153,7 +159,7 @@ export function IntegrationDialog({
         <AppFormProvider form={form}>
             <form
                 noValidate
-                className="space-y-5 [&+[data-slot='dialog-close']]:text-white! [&+[data-slot='dialog-close']]:hover:bg-gray-800/80! [&_label_[data-slot=badge]]:text-gray-600"
+                className="space-y-5 [&_label_[data-slot=badge]]:text-gray-600 [&+[data-slot='dialog-close']]:text-white! [&+[data-slot='dialog-close']]:hover:bg-gray-800/80!"
                 onSubmit={form.methods.handleSubmit(submit, () =>
                     focusFormError(form),
                 )}
@@ -172,7 +178,7 @@ export function IntegrationDialog({
                         />
                     </div>
 
-                    <DialogTitle className="font-bold text-lg">
+                    <DialogTitle className="text-lg font-bold">
                         Configure {integration.name} integration
                     </DialogTitle>
 
@@ -183,7 +189,7 @@ export function IntegrationDialog({
                     )}
                 </DialogHeader>
 
-                <div className="-mx-5 space-y-4 border-kumo-line border-y bg-kumo-tint/10 px-6 pt-6 pb-8">
+                <div className="-mx-5 space-y-4 border-y border-kumo-line bg-kumo-tint/10 px-6 pt-6 pb-8">
                     {fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
@@ -226,7 +232,7 @@ export function IntegrationDialog({
                 {error && (
                     <p
                         role="alert"
-                        className="text-red-700 text-sm dark:text-red-400"
+                        className="text-sm text-red-700 dark:text-red-400"
                     >
                         {error}
                     </p>

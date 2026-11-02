@@ -8,6 +8,7 @@ export function FlowLoadState({
     retry: () => void;
 }) {
     if (error) return <LoadState error={error} retry={retry} />;
+
     return (
         <div
             role="status"
@@ -16,7 +17,7 @@ export function FlowLoadState({
         >
             <div
                 aria-hidden="true"
-                className="grid grid-cols-3 gap-6 border-kumo-line border-b pb-6"
+                className="grid grid-cols-3 gap-6 border-b border-kumo-line pb-6"
             >
                 {[1, 2, 3].map((key) => (
                     <div key={key} className="space-y-3">
@@ -25,7 +26,7 @@ export function FlowLoadState({
                     </div>
                 ))}
             </div>
-            <div className="flex h-64 items-center justify-center rounded-xl bg-kumo-tint/30 text-kumo-subtle text-sm">
+            <div className="flex h-64 items-center justify-center rounded-xl bg-kumo-tint/30 text-sm text-kumo-subtle">
                 Loading cash flow…
             </div>
         </div>

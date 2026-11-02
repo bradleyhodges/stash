@@ -1,8 +1,10 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useState } from "react";
+
 import type { ReceiptPeriod } from "@/lib/income/receipt-view";
 import { incomeReceiptQuerySchema } from "@/lib/income/schemas";
+
 import { Field } from "../../wealth/forms/field";
 import { SelectField } from "../../wealth/forms/select-field";
 import { ValidatedForm } from "../../wealth/forms/validated-form";
@@ -33,6 +35,7 @@ export function PeriodFilters({
     onDatesChange,
 }: PeriodFiltersProps) {
     const [dateError, setDateError] = useState<string | null>(null);
+
     return (
         <>
             <div className="grid items-end gap-3 sm:grid-cols-3">
@@ -110,6 +113,7 @@ export function PeriodFilters({
                                 parsed.error.issues[0]?.message ??
                                     "Choose valid start and end dates.",
                             );
+
                             return;
                         }
                         setDateError(null);
@@ -136,7 +140,7 @@ export function PeriodFilters({
                         </Button>
                     </div>
                     {dateError && (
-                        <p role="alert" className="text-destructive text-sm">
+                        <p role="alert" className="text-sm text-destructive">
                             {dateError}
                         </p>
                     )}

@@ -76,9 +76,10 @@ export function PreferencesPage() {
                         <SectionTitle className="flex items-center gap-0.5">
                             Your finances
                             <InfoPopover title="Your finances">
-                                Reports currently total Australian dollars. Each
-                                record keeps its own currency, and other
-                                currencies are shown separately.
+                                Reports total the instance reporting currency.
+                                Each record keeps its own currency, and other
+                                currencies are shown separately. Amounts are not
+                                converted.
                             </InfoPopover>
                         </SectionTitle>
                     </SectionHeader>

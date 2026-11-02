@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { InfoPopover } from "../../wealth/shared/info-popover";
 import { SectionTitle } from "../../wealth/shared/section";
 

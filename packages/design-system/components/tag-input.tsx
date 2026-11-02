@@ -77,6 +77,7 @@ export function TagInput({
                   : "";
         setError(message);
         container.current?.querySelector("input")?.setCustomValidity(message);
+
         return !message;
     };
 
@@ -114,6 +115,7 @@ export function TagInput({
                     setActiveTagIndex((current) => {
                         const index =
                             typeof next === "function" ? next(current) : next;
+
                         return index !== null &&
                             index >= 0 &&
                             index < value.length
@@ -143,7 +145,7 @@ export function TagInput({
                 customTagRenderer={(tag, active) => (
                     <span
                         key={tag.id}
-                        className={`relative inline-flex h-7 max-w-full items-center rounded-md border border-input bg-background ps-2 pe-7 font-medium text-xs ${active ? "ring-2 ring-ring" : ""}`}
+                        className={`relative inline-flex h-7 max-w-full items-center rounded-md border border-input bg-background ps-2 pe-7 text-xs font-medium ${active ? "ring-2 ring-ring" : ""}`}
                     >
                         <span className="truncate" title={tag.text}>
                             {tag.text}
@@ -152,7 +154,7 @@ export function TagInput({
                             type="button"
                             aria-label={`Remove ${tag.text}`}
                             disabled={disabled}
-                            className="absolute -inset-e-px -inset-y-px flex size-7 items-center justify-center rounded-e-md p-0 text-muted-foreground/80 outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
+                            className="absolute -inset-y-px -inset-e-px flex size-7 items-center justify-center rounded-e-md p-0 text-muted-foreground/80 transition-[color,box-shadow] outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
                             onClick={() => {
                                 focusAfterRemoval.current = true;
                                 onValueChange(
@@ -214,7 +216,7 @@ export function TagInput({
             {error && (
                 <p
                     id={`${id}-error`}
-                    className="text-destructive text-xs"
+                    className="text-xs text-destructive"
                     role="alert"
                 >
                     {error}

@@ -1,6 +1,7 @@
 import { DomainError } from "@repo/database/query";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "../wealth/security";
 
 const mocks = vi.hoisted(() => ({

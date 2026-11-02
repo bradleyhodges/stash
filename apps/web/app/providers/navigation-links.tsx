@@ -15,6 +15,7 @@ function NavigationLink({
 }: LinkComponentProps & { ref?: Ref<HTMLAnchorElement> }) {
     const destination = href ?? to;
     if (!destination) return <a {...props} ref={ref} href={destination} />;
+
     return (
         <NextLink {...props} ref={ref} href={destination} prefetch={false} />
     );

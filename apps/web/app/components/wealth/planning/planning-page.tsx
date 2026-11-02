@@ -3,6 +3,7 @@ import {
     IconChartLine,
     IconCreditCard,
 } from "@tabler/icons-react";
+
 import { UrlTabs } from "../shared/url-tabs";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { Workspace } from "../shared/workspace";
@@ -15,7 +16,7 @@ export function PlanningPage() {
         <Workspace
             refined
             title="Planning"
-            description="Compare scenarios in Australian dollars. Results are estimates."
+            description="Compare scenarios in your reporting currency. Salary and tax calculations use Australian rules and AUD. Results are estimates."
         >
             <UrlTabs
                 values={["tax", "fire", "loan"]}

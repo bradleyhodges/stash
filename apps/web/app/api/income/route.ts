@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     incomeCommandSchema,
@@ -27,6 +28,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("income_request", error);
+
     return NextResponse.json(
         { error: "Income is temporarily unavailable" },
         { status: 503, headers },
@@ -45,6 +47,7 @@ export async function GET(request: NextRequest) {
                     },
                     { status: 400, headers },
                 );
+
             return NextResponse.json(
                 await readIncomeReceipts(userId, parsed.data),
                 { headers },
@@ -56,6 +59,7 @@ export async function GET(request: NextRequest) {
                 { error: "Use page >= 1 and limit between 1 and 200" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             await readIncomeState(userId, parsed.data.page, parsed.data.limit),
             { headers },
@@ -88,11 +92,13 @@ export async function POST(request: NextRequest) {
                 fieldErrors[field] ??= [];
                 fieldErrors[field].push(issue.message);
             }
+
             return NextResponse.json(
                 { error: "Check the highlighted fields", fieldErrors },
                 { status: 400, headers },
             );
         }
+
         return NextResponse.json(
             await executeIncomeCommand(userId, parsed.data),
             { headers },

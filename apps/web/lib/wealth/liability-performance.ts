@@ -5,6 +5,7 @@ import type {
 } from "@repo/database/wealth/liability-performance-read";
 import { bundledRateHistory } from "@repo/database/wealth/rate-history";
 import { wealthToday } from "@repo/database/wealth/reporting-date";
+
 import { type LoanSimulation, simulateLoan } from "./loan-amortization";
 import {
     type LoanRateEvidence,
@@ -105,6 +106,7 @@ function loanMonthDate(date: string, months: number): string {
         source.getUTCDate(),
         new Date(Date.UTC(year, month + 1, 0)).getUTCDate(),
     );
+
     return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
 }
 
@@ -118,6 +120,7 @@ function monthsBetween(start: string, end: string): number {
     if (loanMonthDate(start, months) > end) months--;
     const lower = timestamp(loanMonthDate(start, months));
     const upper = timestamp(loanMonthDate(start, months + 1));
+
     return months + (timestamp(end) - lower) / (upper - lower);
 }
 
@@ -128,6 +131,7 @@ function groupByLoan<T extends { liabilityId: string }>(rows: T[]) {
         group.push(row);
         groups.set(row.liabilityId, group);
     }
+
     return groups;
 }
 
@@ -147,6 +151,7 @@ function interpolateBalance(
             ? elapsed / duration
             : Math.expm1(elapsed * Math.log1p(rate)) /
               Math.expm1(duration * Math.log1p(rate));
+
     return cents(
         Math.max(0, first.balance + (last.balance - first.balance) * fraction),
     );
@@ -160,6 +165,7 @@ function scenarioEnvelope(
     const completeThrough = series
         .flatMap((points) => {
             const last = points.at(-1);
+
             return last && last.balance > 0 ? [last.date] : [];
         })
         .sort()[0];
@@ -171,6 +177,7 @@ function scenarioEnvelope(
         .filter((date) => !completeThrough || date <= completeThrough)
         .sort();
     const cursors = series.map(() => 0);
+
     return dates.map((date) => {
         const balances = series.map((points, index) => {
             while (
@@ -184,10 +191,12 @@ function scenarioEnvelope(
             const fraction =
                 (timestamp(date) - timestamp(first.date)) /
                 (timestamp(last.date) - timestamp(first.date));
+
             return cents(
                 first.balance + (last.balance - first.balance) * fraction,
             );
         });
+
         return {
             date,
             lower: Math.min(...balances),
@@ -262,6 +271,7 @@ function performanceForLoan(
             if (ratePoints[middle].date <= date) low = middle + 1;
             else high = middle - 1;
         }
+
         return ratePoints[Math.max(0, high)]?.interestRate ?? currentRate;
     };
     const rateDuration =
@@ -273,6 +283,7 @@ function performanceForLoan(
                   const from =
                       index === 0 ? (historyStart ?? point.date) : point.date;
                   const to = ratePoints[index + 1]?.date ?? asOf;
+
                   return (
                       total +
                       point.interestRate *
@@ -436,6 +447,7 @@ function performanceForLoan(
                 Math.log1p(rate / 1200) *
                     Math.max(1, monthsBetween(previous.date, point.date)),
             );
+
         return point.balance > previous.balance + accrued + 0.01;
     });
     if (increased)
@@ -630,6 +642,7 @@ function performanceForLoan(
         !unsupported &&
         rateKnown &&
         loan.paymentFrequencyKnown;
+
     return {
         id: loan.id,
         name: loan.name,
@@ -687,6 +700,7 @@ export function buildLiabilityPerformance(
         throw new Error("A valid performance date is required");
     const observations = groupByLoan(inputs.observations),
         payments = groupByLoan(inputs.payments);
+
     return {
         asOf: inputs.asOf,
         currencies: [

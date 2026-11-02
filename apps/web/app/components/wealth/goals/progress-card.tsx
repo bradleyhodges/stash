@@ -1,8 +1,10 @@
 import { IconCalendar, IconCheck, IconTarget } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
 import type { Goal } from "@/lib/wealth/types";
+
 import { ProgressTrack, ToneBadge } from "../shared/visuals";
 import styles from "../shared/visuals.module.css";
 
@@ -24,9 +26,10 @@ export function GoalProgressCard({
             : progress.status === "overdue"
               ? "amber"
               : "blue";
+
     return (
         <article className={styles.card}>
-            <div className="flex items-start justify-between gap-3 border-kumo-line border-b bg-kumo-tint/30 p-4">
+            <div className="flex items-start justify-between gap-3 border-b border-kumo-line bg-kumo-tint/30 p-4">
                 <div className="min-w-0 space-y-2">
                     <ToneBadge tone={tone}>
                         {progress.status === "complete" ? (
@@ -46,7 +49,7 @@ export function GoalProgressCard({
                               ? "Past target date"
                               : "In progress"}
                     </ToneBadge>
-                    <h3 className="wrap-break-word font-semibold leading-6">
+                    <h3 className="leading-6 font-semibold wrap-break-word">
                         {goal.name}
                     </h3>
                 </div>
@@ -54,13 +57,13 @@ export function GoalProgressCard({
             </div>
             <div className="space-y-4 p-4 sm:p-5">
                 <div>
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Set aside · {goal.currency}
                     </p>
-                    <p className="mt-1 font-semibold text-2xl tabular-nums tracking-tight">
+                    <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
                         {money(goal.savedAmount, goal.currency)}
                     </p>
-                    <p className="mt-1 text-kumo-subtle text-sm tabular-nums">
+                    <p className="mt-1 text-sm text-kumo-subtle tabular-nums">
                         of {money(goal.targetAmount, goal.currency)}
                     </p>
                 </div>
@@ -82,7 +85,7 @@ export function GoalProgressCard({
                     </div>
                 </div>
                 {funding}
-                <p className="flex items-center gap-1.5 border-kumo-line border-t pt-3 text-kumo-subtle text-sm">
+                <p className="flex items-center gap-1.5 border-t border-kumo-line pt-3 text-sm text-kumo-subtle">
                     <IconCalendar className="size-3.5" aria-hidden="true" />
                     {goal.targetDate
                         ? `Target ${dateLabel(goal.targetDate)}`
