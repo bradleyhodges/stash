@@ -14,7 +14,17 @@
     background-color: var(--muted);
 }
 
-:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:is(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex],
+    [data-slot="input"]
+):focus-visible,
+[data-slot="input"][data-focus-within] {
     outline: 2px solid var(--interaction-focus);
     outline-offset: 3px;
 }
