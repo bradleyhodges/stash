@@ -46,8 +46,9 @@ export function OverviewPage() {
                                                 <HelpCalloutClose />
                                             </HelpCalloutHeader>
                                             <HelpCalloutDescription>
-                                                The chart connects complete AUD
-                                                snapshots on their actual dates.
+                                                The chart connects complete
+                                                snapshots in your reporting
+                                                currency on their actual dates.
                                                 Periods end at your most recent
                                                 complete snapshot. Changes
                                                 reflect recorded values,
@@ -59,7 +60,7 @@ export function OverviewPage() {
                                     </HelpCallout>
                                 </div>
                                 <SectionDescription>
-                                    Your recorded history · AUD
+                                    Your recorded history · reporting currency
                                 </SectionDescription>
                             </div>
                             <TextLink href="/history">View history</TextLink>

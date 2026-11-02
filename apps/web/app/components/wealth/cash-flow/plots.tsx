@@ -5,6 +5,7 @@ import {
     cashFlowDiagram,
     leadingCategories,
 } from "@repo/database/transactions/cash-flow";
+import { useMemo } from "react";
 import {
     Bar,
     BarChart,
@@ -24,11 +25,23 @@ import { dateLabel, money } from "@/lib/wealth/format";
 
 import styles from "./cash-flow.module.css";
 
-const compact = (value: number) => cashFlowAmountFormatter.format(value);
+/** Reuse one formatter per displayed currency across chart ticks and compact totals. */
+const useFlowAmountFormatter = (currency: string) =>
+    useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", {
+                notation: "compact",
+                style: "currency",
+                currency,
+                maximumFractionDigits: 1,
+            }),
+        [currency],
+    );
 const shortDate = (day: string) =>
     cashFlowDateFormatter.format(new Date(`${day}T00:00:00Z`));
 
 export function CashFlowTrend({ flow }: { flow: CashFlow }) {
+    const amountFormatter = useFlowAmountFormatter(flow.currency);
     return (
         <div className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height={256} minWidth={0}>
@@ -60,7 +73,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                     <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tickFormatter={compact}
+                        tickFormatter={amountFormatter.format}
                         width={68}
                         tick={{
                             fontSize: 12,
@@ -89,13 +102,14 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                                             : ""}
                                     </p>
                                     <p className="text-emerald-700 dark:text-emerald-400">
-                                        In {money(point.inflow)}
+                                        In {money(point.inflow, flow.currency)}
                                     </p>
                                     <p className="mt-1">
-                                        Out {money(point.outflow)}
+                                        Out{" "}
+                                        {money(point.outflow, flow.currency)}
                                     </p>
                                     <p className="mt-2 border-t pt-2 font-medium">
-                                        Net {money(point.net)}
+                                        Net {money(point.net, flow.currency)}
                                     </p>
                                 </div>
                             );
@@ -124,6 +138,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
 }
 
 export function SpendingRing({ flow }: { flow: CashFlow }) {
+    const amountFormatter = useFlowAmountFormatter(flow.currency);
     const categories = leadingCategories(flow.categories);
 
     return (
@@ -150,7 +165,7 @@ export function SpendingRing({ flow }: { flow: CashFlow }) {
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-sm text-kumo-subtle">Money out</span>
                 <strong className="mt-1 text-xl tracking-tight tabular-nums">
-                    {compact(flow.outflow)}
+                    {amountFormatter.format(flow.outflow)}
                 </strong>
             </div>
         </div>
@@ -211,7 +226,8 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                         return (
                             <g>
                                 <title>
-                                    {node.name}: {money(node.amount)}
+                                    {node.name}:{" "}
+                                    {money(node.amount, flow.currency)}
                                 </title>
                                 <rect
                                     x={x}
@@ -245,7 +261,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                                         fill="var(--color-kumo-subtle)"
                                         fontSize={13}
                                     >
-                                        {money(node.amount)}
+                                        {money(node.amount, flow.currency)}
                                     </text>
                                 )}
                             </g>
@@ -278,7 +294,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                                 <title>
                                     {data.nodes[link.source]?.name} →{" "}
                                     {data.nodes[link.target]?.name}:{" "}
-                                    {money(link.value)}
+                                    {money(link.value, flow.currency)}
                                 </title>
                             </path>
                         );
@@ -288,13 +304,6 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
         </div>
     );
 }
-
-const cashFlowAmountFormatter = new Intl.NumberFormat("en-AU", {
-    notation: "compact",
-    style: "currency",
-    currency: "AUD",
-    maximumFractionDigits: 1,
-});
 
 const cashFlowDateFormatter = new Intl.DateTimeFormat("en-AU", {
     day: "numeric",

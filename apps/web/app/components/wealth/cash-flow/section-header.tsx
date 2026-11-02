@@ -39,15 +39,16 @@ export function CashFlowHeader({
                                 <HelpCalloutClose />
                             </HelpCalloutHeader>
                             <HelpCalloutDescription>
-                                Posted AUD bank transactions in the selected
-                                period, using Perth calendar dates. Transfers
-                                and receipts marked Ignore are excluded. Stripe
-                                receipts are shown in Income separately, so they
-                                are not counted again alongside bank payouts.
-                                Other credits can include refunds, borrowing and
-                                unmatched income. A surplus is money in less
-                                money out, not an investment return or a
-                                measured change in your balances.
+                                Posted bank transactions in your reporting
+                                currency and selected period, using Perth
+                                calendar dates. Transfers and receipts marked
+                                Ignore are excluded. Stripe receipts are shown
+                                in Income separately, so they are not counted
+                                again alongside bank payouts. Other credits can
+                                include refunds, borrowing and unmatched income.
+                                A surplus is money in less money out, not an
+                                investment return or a measured change in your
+                                balances.
                             </HelpCalloutDescription>
                         </HelpCalloutContent>
                     </HelpCallout>

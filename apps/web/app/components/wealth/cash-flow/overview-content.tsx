@@ -39,7 +39,7 @@ export function OverviewFlowContent() {
                 <>
                     <EmptyState
                         title="No cash flow to show for this period"
-                        description="Choose another period or review your bank-feed records. Transfers and non-AUD transactions do not appear in this chart."
+                        description={`Choose another period or review your bank-feed records. Transfers and transactions in currencies other than ${flow.currency} do not appear in this chart.`}
                     />
                     <FlowCoverage flow={flow} />
                 </>

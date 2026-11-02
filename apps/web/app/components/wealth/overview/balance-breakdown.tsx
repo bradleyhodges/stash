@@ -20,10 +20,12 @@ import styles from "../shared/visuals.module.css";
 
 export function BalanceBreakdown({
     summary,
+    currency,
     accounts,
     heading,
 }: {
     summary: WealthSummary;
+    currency: string;
     accounts: number;
     heading: ReactNode;
 }) {
@@ -39,7 +41,7 @@ export function BalanceBreakdown({
                         {summary.incomplete
                             ? "Known balances"
                             : "Current recorded balances"}{" "}
-                        · AUD
+                        · {currency}
                     </SectionDescription>
                 </div>
             </SectionHeader>
@@ -91,7 +93,7 @@ export function BalanceBreakdown({
                                 {item.label}
                             </dt>
                             <dd className="font-medium tabular-nums">
-                                {money(item.value)}
+                                {money(item.value, currency)}
                             </dd>
                         </div>
                     ))}
@@ -101,7 +103,7 @@ export function BalanceBreakdown({
                         {summary.incomplete ? "Known net worth" : "Net worth"}
                     </span>
                     <span className="font-semibold tabular-nums">
-                        {money(summary.netWorth)}
+                        {money(summary.netWorth, currency)}
                     </span>
                 </div>
                 <div className="-mx-2 border-t border-kumo-line pt-2">

@@ -17,7 +17,9 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
     const { kind, page, query, setPage, missingRecord } = useAssets();
     const data = query.data;
     const assets = data?.assets.filter((asset) => asset.kind === kind) ?? [];
-    const local = assets.filter((asset) => asset.currency === "AUD");
+    const local = assets.filter(
+        (asset) => asset.currency === data?.reportingCurrency,
+    );
     const collection = data && {
         assets,
         liabilities: data.liabilities,
@@ -54,30 +56,32 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                                     kind === "other"
                                         ? "Asset value"
                                         : "Recorded value",
-                                detail: "Shown assets · AUD",
+                                detail: `Shown assets · ${data.reportingCurrency}`,
                                 value: money(
                                     local.reduce(
                                         (sum, asset) =>
                                             sum + asset.currentValue,
                                         0,
                                     ),
+                                    data.reportingCurrency,
                                 ),
                             },
                             {
                                 label: "Purchase value",
-                                detail: "Shown assets · AUD",
+                                detail: `Shown assets · ${data.reportingCurrency}`,
                                 value: money(
                                     local.reduce(
                                         (sum, asset) =>
                                             sum + asset.purchaseValue,
                                         0,
                                     ),
+                                    data.reportingCurrency,
                                 ),
                             },
                             {
                                 label: "Assets shown",
                                 value: assets.length,
-                                detail: "AUD totals · other currencies shown per asset",
+                                detail: `${data.reportingCurrency} totals · other currencies shown per asset`,
                             },
                         ]}
                     />

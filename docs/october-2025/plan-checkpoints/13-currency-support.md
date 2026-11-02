@@ -146,16 +146,37 @@ modified during validation. The real authenticated Budget overview loaded throug
 HTTPS Portless with no browser console errors after the external route repair
 recorded in checkpoint11.
 
+## Wealth and cash-flow reporting screens — completed 2026-11-02
+
+Overview summaries/breakdowns, paged asset and investment metrics use the returned
+reporting currency. Net-worth charts filter snapshots before connecting points,
+and use the same currency for axes, latest value, changes and tooltips. Liability
+charts initially prefer the installation default when matching loans exist;
+explicit chart selections remain available separately.
+
+Cash-flow totals, category/detail lists, coverage, empty states, chart axes,
+tooltips, compact spending rings and Sankey labels use the response currency.
+Amounts are never converted or combined across currencies. Existing calendar-date
+semantics remain unchanged. Static server headings describe the reporting currency;
+data-driven totals and history identify the actual code.
+
+Validation: 54 component checks pass across overview, collection boundaries,
+liability performance, mixed-currency report displays, cash-flow views/rendering
+callbacks and wealth insights. An older collection fixture omitted the now-required
+reporting currency; corrected it and reran all 11 collection cases successfully.
+Sixteen presentation/transaction-insights unit checks pass. Web typecheck passes;
+scoped Biome checks all 24 changed files with zero findings. Tests use three
+currencies, retain per-record displays, and verify Budget declines mismatched
+spending comparisons. Chart renderer mocks exercise actual series selection,
+axis formatters and tooltip/diagram callbacks without depending on jsdom SVG layout.
+
 Remaining screen groups:
 
-- Wealth: overview summary and history series/axes, asset/investment metrics,
-  and currency-aware liability metric defaults.
 - Forms: loan default, other-asset valuation fallback, employment currency input
   and any source-specific hard-coded AUD defaults.
 - Planning: pin each scenario's currency; explicit FIRE planning currency on
   save and matching connected portfolio/budget currency; chart/table labels and
   lots. Keep the Australian tax calculator clearly AUD/Australia-specific.
-- Cash flow: chart axes, tooltips, summaries, empty-state and coverage copy.
 - Settings: replace the old quote-only currency hint and AUD-only reports copy.
 
 ## Discovery pointers

@@ -1,0 +1,197 @@
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { AssetsContent } from "../../app/components/wealth/assets/assets-content";
+import { InvestmentMetrics } from "../../app/components/wealth/investments/investments-metrics";
+import { NetWorthChart } from "../../app/components/wealth/overview/net-worth-chart";
+import { money } from "../wealth/format";
+import type { Asset, Holding, Snapshot, WealthState } from "../wealth/types";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "" } },
+}));
+vi.mock("../../app/components/wealth/assets/assets-provider", () => ({
+    useAssets: () => ({
+        kind: "other",
+        page: 1,
+        query: { data: current },
+        setPage: vi.fn(),
+        missingRecord: false,
+    }),
+}));
+vi.mock("../../app/components/wealth/assets/assets-table", () => ({
+    AssetsTable: ({ rows }: { rows: Asset[] }) => (
+        <div>
+            {rows.map((asset) => (
+                <span key={asset.id}>{asset.name}</span>
+            ))}
+        </div>
+    ),
+}));
+vi.mock("../../app/components/wealth/assets/property-collection", () => ({
+    PropertyCollection: () => null,
+}));
+vi.mock("../../app/components/wealth/assets/vehicle-collection", () => ({
+    VehicleCollection: () => null,
+}));
+
+// Retain the real data selection and formatting while replacing only the chart renderer.
+vi.mock("@repo/design-system/components/evilcharts/charts/area-chart", () => ({
+    EvilAreaChart: ({
+        data,
+        children,
+    }: {
+        data: { value: number }[];
+        children: ReactNode;
+    }) => (
+        <div>
+            <output data-testid="series">
+                {data.map((point) => point.value).join(",")}
+            </output>
+            {children}
+        </div>
+    ),
+    YAxis: ({
+        tickFormatter,
+    }: {
+        tickFormatter: (value: number) => string;
+    }) => <output data-testid="axis">{tickFormatter(1000)}</output>,
+    XAxis: () => null,
+    Area: () => null,
+    Dot: () => null,
+    Grid: () => null,
+}));
+vi.mock("@repo/design-system/components/evilcharts/ui/tooltip", () => ({
+    ChartTooltip: () => null,
+}));
+
+const page = { page: 1, limit: 100, total: 3, hasMore: false };
+const pagination: WealthState["pagination"] = {
+    assets: page,
+    accounts: page,
+    liabilities: page,
+    budgets: page,
+    holdings: page,
+    trades: page,
+    dividends: page,
+    superAccounts: page,
+    superContributions: page,
+    goals: page,
+    snapshots: page,
+    liabilityPayments: page,
+    valuations: page,
+};
+const currencies = ["AUD", "NZD", "USD"];
+const assets: Asset[] = currencies.map((currency, index) => ({
+    id: currency,
+    kind: "other",
+    name: `${currency} asset`,
+    currency,
+    currentValue: (index + 1) * 100,
+    purchaseValue: (index + 1) * 50,
+    valuationDate: "2026-10-01",
+    isPrimaryResidence: false,
+    liabilityIds: [],
+}));
+const holdings: Holding[] = currencies.map((currency, index) => ({
+    id: currency,
+    name: `${currency} holding`,
+    currency,
+    symbol: currency,
+    type: "share",
+    units: 10,
+    currentPrice: (index + 1) * 20,
+    priceDate: "2026-10-01",
+}));
+const snapshots: Snapshot[] = currencies.flatMap((currency, index) =>
+    [1, 2].map((day) => ({
+        id: `${currency}-${day}`,
+        currency,
+        date: `2026-10-0${day}`,
+        assets: (index + 1) * day * 100,
+        super: 0,
+        liabilities: 0,
+        excludedCurrencies: currencies.filter((code) => code !== currency),
+        incomplete: false,
+    })),
+);
+const data = {
+    assets,
+    holdings,
+    accounts: [],
+    liabilities: [],
+    pagination,
+    reportingCurrency: "AUD",
+};
+let current = data;
+let container: HTMLDivElement, root: Root;
+beforeEach(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    current = data;
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+
+it.each(currencies)(
+    "totals %s assets and investments while keeping every asset in the collection",
+    async (currency) => {
+        current = { ...data, reportingCurrency: currency };
+        await act(async () =>
+            root.render(
+                <>
+                    <AssetsContent sectionHeader={<h2>Assets</h2>} />
+                    <InvestmentMetrics data={current} />
+                </>,
+            ),
+        );
+        const index = currencies.indexOf(currency) + 1;
+        expect(container.textContent).toContain(money(index * 100, currency));
+        expect(container.textContent).toContain(money(index * 50, currency));
+        expect(container.textContent).toContain(money(index * 200, currency));
+        expect(container.textContent).toContain(`Shown assets · ${currency}`);
+        expect(container.textContent).toContain(
+            `${currency} · using recorded prices`,
+        );
+        for (const code of currencies)
+            expect(container.textContent).toContain(`${code} asset`);
+    },
+);
+
+it("switches snapshot series, current values and chart axes together without connecting different currencies", async () => {
+    for (const currency of currencies) {
+        await act(async () =>
+            root.render(
+                <NetWorthChart
+                    currency={currency}
+                    snapshots={snapshots}
+                    partial={false}
+                    sectionHeader={<h2>Net worth</h2>}
+                />,
+            ),
+        );
+        const index = currencies.indexOf(currency) + 1;
+        expect(
+            container.querySelector('[data-testid="series"]')?.textContent,
+        ).toBe(`${index * 100},${index * 200}`);
+        expect(container.textContent).toContain(money(index * 200, currency));
+        expect(container.textContent).toContain(
+            `+${money(index * 100, currency)}`,
+        );
+        expect(
+            container.querySelector('[data-testid="axis"]')?.textContent,
+        ).toBe(
+            new Intl.NumberFormat("en-AU", {
+                style: "currency",
+                currency,
+                notation: "compact",
+                maximumFractionDigits: 1,
+            }).format(1000),
+        );
+    }
+});

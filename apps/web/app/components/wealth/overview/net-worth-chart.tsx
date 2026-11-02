@@ -14,7 +14,7 @@ import {
     IconTrendingDown,
     IconTrendingUp,
 } from "@tabler/icons-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 
 import { dateLabel, money } from "@/lib/wealth/format";
 import { type HistoryRange, snapshotSeries } from "@/lib/wealth/presentation";
@@ -23,20 +23,30 @@ import type { Snapshot } from "@/lib/wealth/types";
 import { Section, SectionContent } from "../shared/section";
 import { ToneBadge } from "../shared/visuals";
 
-const compactMoney = (value: number) => netWorthAmountFormatter.format(value);
-
 export function NetWorthChart({
     snapshots,
+    currency,
     partial,
     sectionHeader,
 }: {
     snapshots: Snapshot[];
+    currency: string;
     partial: boolean;
     sectionHeader: ReactNode;
 }) {
     const [range, setRange] = useState<HistoryRange>("all");
     const id = useId();
-    const history = snapshotSeries(snapshots, range);
+    const amountFormatter = useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", {
+                style: "currency",
+                currency,
+                notation: "compact",
+                maximumFractionDigits: 1,
+            }),
+        [currency],
+    );
+    const history = snapshotSeries(snapshots, range, currency);
     const first = history[0];
     const last = history.at(-1);
     const change =
@@ -49,10 +59,12 @@ export function NetWorthChart({
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <p className="text-sm text-kumo-subtle">
-                            Latest complete snapshot
+                            Latest complete snapshot · {currency}
                         </p>
                         <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
-                            {last ? money(last.value) : "Not recorded"}
+                            {last
+                                ? money(last.value, currency)
+                                : "Not recorded"}
                         </p>
                         {last && (
                             <p className="mt-1 text-sm text-kumo-subtle">
@@ -125,7 +137,7 @@ export function NetWorthChart({
                                 />
                                 <YAxis
                                     width={68}
-                                    tickFormatter={compactMoney}
+                                    tickFormatter={amountFormatter.format}
                                 />
                                 <ChartTooltip
                                     isAnimationActive={false}
@@ -145,7 +157,10 @@ export function NetWorthChart({
                                                     {dateLabel(point.date)}
                                                 </p>
                                                 <p className="mt-1 font-semibold tabular-nums">
-                                                    {money(point.value)}
+                                                    {money(
+                                                        point.value,
+                                                        currency,
+                                                    )}
                                                 </p>
                                             </div>
                                         );
@@ -157,6 +172,7 @@ export function NetWorthChart({
                             </EvilAreaChart>
                             <NetWorthChange
                                 change={change}
+                                currency={currency}
                                 count={history.length}
                                 firstDate={first?.date}
                                 lastDate={last?.date}
@@ -196,13 +212,6 @@ export function NetWorthChart({
     );
 }
 
-const netWorthAmountFormatter = new Intl.NumberFormat("en-AU", {
-    style: "currency",
-    currency: "AUD",
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
-
 const netWorthDateFormatter = new Intl.DateTimeFormat("en-AU", {
     month: "short",
     day: "numeric",
@@ -211,11 +220,13 @@ const netWorthDateFormatter = new Intl.DateTimeFormat("en-AU", {
 
 function NetWorthChange({
     change,
+    currency,
     count,
     firstDate,
     lastDate,
 }: {
     change: number | null;
+    currency: string;
     count: number;
     firstDate?: string;
     lastDate?: string;
@@ -230,7 +241,7 @@ function NetWorthChange({
                 )}
                 {change === 0
                     ? "No change"
-                    : `${(change ?? 0) > 0 ? "+" : ""}${money(change)}`}
+                    : `${(change ?? 0) > 0 ? "+" : ""}${money(change, currency)}`}
             </ToneBadge>
             <span className="text-kumo-subtle">
                 Across {count} snapshots · {dateLabel(firstDate)} to{" "}

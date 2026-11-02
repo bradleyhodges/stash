@@ -4,6 +4,8 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Progress } from "@repo/design-system/components/progress";
 import { useMemo, useState } from "react";
 
+import { useInstanceIdentity } from "@/app/context/instance-config";
+
 import { money, percent } from "@/lib/wealth/format";
 import { useLiabilityPerformance } from "@/lib/wealth/use-liability-performance";
 
@@ -23,11 +25,13 @@ import { LiabilityPerformanceDetails } from "./liability-performance-details";
 
 export function LiabilityMetrics() {
     const query = useLiabilityPerformance();
-    const [selectedCurrency, setCurrency] = useState("AUD");
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const [selectedCurrency, setCurrency] = useState<string | null>(null);
+    const preferredCurrency = selectedCurrency ?? defaultCurrency;
     const data = query.data;
-    const currency = data?.currencies.includes(selectedCurrency)
-        ? selectedCurrency
-        : (data?.currencies[0] ?? "AUD");
+    const currency = data?.currencies.includes(preferredCurrency)
+        ? preferredCurrency
+        : (data?.currencies[0] ?? defaultCurrency);
     const loans = useMemo(
         () => data?.loans.filter((loan) => loan.currency === currency) ?? [],
         [data, currency],

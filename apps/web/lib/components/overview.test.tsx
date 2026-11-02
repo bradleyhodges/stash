@@ -5,8 +5,10 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { AccountsGlance } from "../../app/components/wealth/overview/accounts-glance";
 import { OverviewActions } from "../../app/components/wealth/overview/actions";
+import { BalanceBreakdown } from "../../app/components/wealth/overview/balance-breakdown";
 import { OverviewProvider } from "../../app/components/wealth/overview/overview-provider";
 import { OverviewSummary } from "../../app/components/wealth/overview/summary";
+import { money } from "../wealth/format";
 import type { WealthSummary } from "../wealth/types";
 
 const mocks = vi.hoisted(() => ({
@@ -85,7 +87,7 @@ it("keeps unavailable balances distinct from zero and labels incomplete AUD tota
     await act(async () =>
         root.render(
             <>
-                <OverviewSummary summary={summary} />
+                <OverviewSummary summary={summary} currency="AUD" />
                 <AccountsGlance
                     title={<h2>Accounts at a glance</h2>}
                     actions={null}
@@ -118,6 +120,34 @@ it("keeps unavailable balances distinct from zero and labels incomplete AUD tota
         "$0.00",
     );
 });
+
+it.each(["AUD", "NZD", "USD"])(
+    "labels the %s net-worth summary and balance breakdown with the returned currency",
+    async (currency) => {
+        const current = { ...summary, excludedCurrencies: ["EUR"] };
+        await act(async () =>
+            root.render(
+                <>
+                    <OverviewSummary summary={current} currency={currency} />
+                    <BalanceBreakdown
+                        summary={current}
+                        currency={currency}
+                        accounts={1}
+                        heading={<h2>Balances</h2>}
+                    />
+                </>,
+            ),
+        );
+        expect(container.textContent).toContain(money(130, currency));
+        expect(container.textContent).toContain(money(100, currency));
+        expect(container.textContent).toContain(money(50, currency));
+        expect(container.textContent).toContain(money(20, currency));
+        expect(container.textContent).toContain(
+            `Balances in EUR are excluded from ${currency} totals`,
+        );
+        expect(container.textContent).toContain(`Known balances · ${currency}`);
+    },
+);
 
 it("refreshes wealth and insights without offering manual snapshot capture", async () => {
     const invalidate = vi.spyOn(cache, "invalidateQueries");

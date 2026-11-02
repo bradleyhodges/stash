@@ -79,6 +79,7 @@ function data(page = 1) {
     ) as WealthState["pagination"];
 
     return {
+        reportingCurrency: "AUD",
         pagination,
         summary: {
             assets: 1000,
@@ -209,6 +210,7 @@ function data(page = 1) {
         ],
     } satisfies Pick<
         WealthState,
+        | "reportingCurrency"
         | "pagination"
         | "summary"
         | "accounts"

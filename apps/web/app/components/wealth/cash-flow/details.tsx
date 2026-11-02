@@ -5,8 +5,10 @@ import { money } from "@/lib/wealth/format";
 export function FlowList({
     title,
     rows,
+    currency,
 }: {
     title: string;
+    currency: string;
     rows: { name: string; amount: number }[];
 }) {
     return (
@@ -20,7 +22,7 @@ export function FlowList({
                     >
                         <dt className="min-w-0 text-kumo-subtle">{row.name}</dt>
                         <dd className="shrink-0 font-medium tabular-nums">
-                            {money(row.amount)}
+                            {money(row.amount, currency)}
                         </dd>
                     </div>
                 ))}
@@ -34,6 +36,7 @@ export function FlowDetails({ flow }: { flow: CashFlow }) {
         <div className="grid gap-6 sm:grid-cols-2">
             <FlowList
                 title="Where it came from"
+                currency={flow.currency}
                 rows={[
                     ...flow.sources,
                     ...(flow.net < 0
@@ -43,6 +46,7 @@ export function FlowDetails({ flow }: { flow: CashFlow }) {
             />
             <FlowList
                 title="Where it went"
+                currency={flow.currency}
                 rows={[
                     ...flow.categories,
                     ...(flow.net > 0

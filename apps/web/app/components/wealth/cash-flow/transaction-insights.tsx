@@ -66,7 +66,7 @@ export function TransactionInsights({
                     <>
                         <EmptyState
                             title="No matching cash flow"
-                            description="Try a different account, description or period. Only posted AUD activity, excluding transfers and ignored receipts, is included."
+                            description={`Try a different account, description or period. Only posted ${flow.currency} activity, excluding transfers and ignored receipts, is included.`}
                         />
                         <FlowCoverage flow={flow} />
                     </>

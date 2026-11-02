@@ -48,7 +48,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                                         {row.name}
                                     </span>
                                     <span className="shrink-0 font-medium tabular-nums">
-                                        {money(row.amount)}
+                                        {money(row.amount, flow.currency)}
                                     </span>
                                     <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
                                         {(row.amount / flow.outflow) * 100 < 1
@@ -73,6 +73,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                                     <FlowList
                                         title="Spending by category"
                                         rows={flow.categories}
+                                        currency={flow.currency}
                                     />
                                 </div>
                             </CollapsibleContent>

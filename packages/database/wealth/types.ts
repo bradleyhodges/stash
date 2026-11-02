@@ -314,7 +314,7 @@ export type WealthCollection =
     | "liabilityPayments"
     | "valuations";
 export interface WealthSummary {
-    /** AUD totals across all active records, independent of pagination. */
+    /** Reporting-currency totals across all active records, independent of pagination. */
     assets: number;
     liabilities: number;
     super: number;

@@ -17,6 +17,7 @@ import {
 import { OverviewCashFlow } from "../../app/components/wealth/cash-flow/overview-cash-flow";
 import { CashFlowHeader } from "../../app/components/wealth/cash-flow/section-header";
 import { TransactionInsights } from "../../app/components/wealth/cash-flow/transaction-insights";
+import { money } from "../wealth/format";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
@@ -77,6 +78,66 @@ afterEach(async () => {
     container.remove();
 });
 describe("cash-flow chart states", () => {
+    it.each(["AUD", "NZD", "USD"])(
+        "formats %s amounts and coverage consistently in both report views",
+        async (currency) => {
+            const selected = { ...flow, currency };
+            mocks.flow.mockReturnValue({ data: selected });
+            await act(async () =>
+                root.render(
+                    <>
+                        <OverviewCashFlow />
+                        <TransactionInsights
+                            filters={filters}
+                            sectionHeader={<h2>Transactions</h2>}
+                        />
+                    </>,
+                ),
+            );
+            expect(container.textContent).toContain(money(100, currency));
+            expect(container.textContent).toContain(money(50, currency));
+            expect(container.textContent).toContain(
+                `other credits (${money(100, currency)})`,
+            );
+            expect(container.textContent).toContain(
+                `· ${currency} · Perth dates`,
+            );
+            const categories = [...container.querySelectorAll("li")].filter(
+                (node) => node.textContent?.includes("Groceries"),
+            );
+            expect(
+                categories.some((node) =>
+                    node.textContent?.includes(money(50, currency)),
+                ),
+            ).toBe(true);
+        },
+    );
+    it.each(["AUD", "NZD", "USD"])(
+        "explains empty %s reports without falling back to AUD",
+        async (currency) => {
+            mocks.flow.mockReturnValue({
+                data: aggregateCashFlow([], filters, coverage, currency),
+            });
+            await act(async () =>
+                root.render(
+                    <>
+                        <OverviewCashFlow />
+                        <TransactionInsights
+                            filters={filters}
+                            sectionHeader={<h2>Transactions</h2>}
+                        />
+                    </>,
+                ),
+            );
+            expect(container.textContent).toContain(
+                `currencies other than ${currency}`,
+            );
+            expect(container.textContent).toContain(
+                `Only posted ${currency} activity`,
+            );
+            expect(container.querySelector("[data-chart]")).toBeNull();
+        },
+    );
     it("keeps cached figures visible while reporting a failed refresh", async () => {
         mocks.flow.mockReturnValue({
             data: flow,

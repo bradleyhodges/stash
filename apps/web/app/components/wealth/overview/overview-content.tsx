@@ -37,15 +37,20 @@ export function OverviewContent({
                     retry={() => void query.refetch()}
                 />
             )}
-            <OverviewSummary summary={data.summary} />
+            <OverviewSummary
+                summary={data.summary}
+                currency={data.reportingCurrency}
+            />
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,1fr)]">
                 <NetWorthChart
                     snapshots={data.snapshots}
+                    currency={data.reportingCurrency}
                     partial={data.pagination.snapshots.hasMore}
                     sectionHeader={netWorthHeader}
                 />
                 <BalanceBreakdown
                     summary={data.summary}
+                    currency={data.reportingCurrency}
                     accounts={data.pagination.accounts.total}
                     heading={breakdownHeading}
                 />

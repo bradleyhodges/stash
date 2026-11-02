@@ -5,8 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LoanFields } from "../../app/components/wealth/forms/loan-fields";
 import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import { LiabilityMetrics } from "../../app/components/wealth/liabilities/liabilities-metrics";
+import { money } from "../wealth/format";
 import { buildLiabilityPerformance } from "../wealth/liability-performance";
 import type { BankLoanTerms } from "../wealth/types";
+
+const identity = vi.hoisted(() => ({ currency: "AUD" }));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => identity,
+}));
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: {
@@ -78,6 +84,7 @@ const accountControls = {
 };
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
+    identity.currency = "AUD";
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     container = document.createElement("div");
     document.body.append(container);
@@ -302,6 +309,36 @@ it("renders real principal progress and accessible estimate details", async () =
     expect(container.textContent).toContain("Estimated lifetime payments");
     expect(container.textContent).not.toContain("10.7%");
 });
+
+it.each(["NZD", "USD"])(
+    "defaults liability charts to %s when matching loans exist",
+    async (currency) => {
+        identity.currency = currency;
+        query.data = {
+            ...performance,
+            currencies: ["AUD", currency],
+            loans: [
+                ...performance.loans,
+                {
+                    ...performance.loans[0],
+                    id: "selected",
+                    name: "Selected loan",
+                    currency,
+                    originalBalance: 10000,
+                    currentBalance: 4000,
+                },
+            ],
+        };
+        await act(async () => root.render(<LiabilityMetrics />));
+        expect(container.textContent).toContain(money(4000, currency, true));
+        expect(container.textContent).toContain("Selected loan");
+        expect(container.textContent).not.toContain("Home loan");
+        identity.currency = "AUD";
+        await act(async () => root.render(<LiabilityMetrics />));
+        expect(container.textContent).toContain("Home loan");
+        expect(container.textContent).not.toContain("Selected loan");
+    },
+);
 it("provides distinct empty, loading and retry states", async () => {
     query.data = undefined;
     await act(async () => root.render(<LiabilityMetrics />));

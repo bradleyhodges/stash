@@ -39,7 +39,7 @@ export function FlowTotals({ flow }: { flow: CashFlow }) {
                     <dd
                         className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${item.colour}`}
                     >
-                        {money(item.value)}
+                        {money(item.value, flow.currency)}
                     </dd>
                     <dd className="mt-1 text-sm text-kumo-subtle">
                         {item.detail}
