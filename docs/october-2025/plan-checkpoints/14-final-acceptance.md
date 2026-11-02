@@ -1,5 +1,10 @@
 # Final plan audit and acceptance — 2026-11-02
 
+**Final update:** checkpoint15 resolves the hosted sender/worker/binding gap below,
+verifies successful live schedules and provider simulation, and records a rebuilt
+current image with a passing full restore smoke. The gap descriptions in this file
+are historical observations before that deployment, not remaining work.
+
 Root source: `83184c4`, branch `codex/october-platform`. Separate Stash Pro source:
 `f65efcb`, existing `main` branch. User changes remain excluded from commits.
 `open-matching.md` has not been implemented.
@@ -102,7 +107,7 @@ readiness and suppression after seat removal, plus native workerd. Provider call
 are injected. Typecheck, scoped Biome and dry-run bundle pass. Pro `ac00f33` includes
 the adapter in the four-worker build and adds explicit dev/deployment commands.
 
-## Remaining operational work
+## Historical operational work — resolved in checkpoint15
 
 1. Establish a verified hosted sending mailbox and intended Resend token. Do not
    guess a sender or reuse a self-hosted instance's personal credentials.
