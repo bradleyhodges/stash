@@ -2,6 +2,23 @@
 
 Source of truth: [../plan.md](../plan.md). `open-matching.md` is explicitly excluded.
 
+## Latest resume point — 2026-11-02
+
+The local-development follow-up is committed: b4a0ee9 restores `pnpm dev` from
+apps/server through HTTPS Portless and repairs the verified local migration issues;
+ae1ee26 adds actual startup progress, migration counts, approximate remaining time,
+retry states and automatic readiness handoff. See 11-local-development.md and
+11-startup-progress.md for current evidence. The local instance is running at
+`https://web.stash.localhost`; preserve it during isolated verification.
+
+The proprietary workers now live in `C:/Users/bradley/Projects/stash-pro/workers`,
+tracked by the separate Stash Pro repository. The prior notification-adapter files
+are already tracked there. The older paragraphs below are historical and do not
+prove current completion. Resume with the web regression changes still in this
+working tree, the current notification deployment audit, updated-container smoke,
+and a complete requirement-by-requirement plan audit. Docker Desktop was stopped
+at the latest check. Do not mark the overall goal complete yet.
+
 ## Recovery instructions
 
 Work on `codex/october-platform` in `C:\Users\bradley\Projects\stash`. The starting commit was `0c4cacc`; the working tree was clean. Read this file and the latest numbered checkpoint, inspect `git status` and recent commits, and resume the first unfinished stage. Never interpret a planned check as a passing check. Preserve unrelated concurrent edits. Commit each coherent completed stage using Conventional Commits.

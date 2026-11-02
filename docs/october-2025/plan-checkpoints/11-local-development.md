@@ -47,8 +47,9 @@ active and `open-matching.md` remains excluded.
 
 ## Resume broader work
 
-The uncommitted hosted-notification adapter and web component fixes from prior
-agents still need final review/commits. Preserve user CSS/font/design-system work,
+The hosted-notification adapter still needs its deployment/configuration audit;
+the web component fixes from prior agents still need final review/commits.
+Preserve user CSS/font/design-system work,
 lockfile and Turbo edits. Docker Desktop is currently stopped, so the final updated
 image smoke must be rerun when the daemon is running. Earlier successful container
 recovery evidence remains in 09-container-recovery.md. Do not mark the full plan

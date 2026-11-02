@@ -51,6 +51,14 @@ Companion local repair commit: b4a0ee9 (`fix(server): restore local development 
 ## Current scope and follow-up
 
 This completes the user's local startup/Portless/progress follow-up. The broader
-October platform goal is still active. Its outstanding notification-adapter and
-web regression review/commit work, final Docker image smoke and complete plan audit
+October platform goal is still active. Its outstanding notification deployment
+audit, web regression review/commit work, final Docker image smoke and complete plan audit
 remain. Preserve unrelated concurrent work. `open-matching.md` is still excluded.
+
+Current-source refresh discovered the proprietary workers have moved to
+`C:/Users/bradley/Projects/stash-pro/workers`, tracked by the separate `stash-pro`
+repository (not a nested workers repository). Its notification adapter files are
+already tracked and have no working changes. Do not recreate the old Stash workers
+folder or recommit old worker snapshots. Inspect current Stash Pro instructions,
+source/history and live deployment state before continuing that audit. Preserve
+its concurrent marketing-page changes.
