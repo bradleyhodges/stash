@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import {
+    createCipheriv,
+    createHash,
+    randomBytes,
+    randomUUID,
+} from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
@@ -69,7 +74,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 15);
+    assert.equal(manifest.length, 16);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -156,6 +161,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0013-pro-issue-notifications.sql",
                 "0014-recovery-commit.sql",
                 "0015-auth-restore-epoch.sql",
+                "0016-plan-currencies.sql",
             ],
         );
         assert.deepEqual(
@@ -352,6 +358,142 @@ async function isolatedDatabase(run) {
         await admin.end();
     }
 }
+
+test("plan currencies preserve legacy AUD amounts and isolate saved assumptions and savings choices", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, {
+            through: "0015-auth-restore-epoch.sql",
+        });
+        const user = "currency-owner";
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$1)',
+            [user, "currencies@example.invalid"],
+        );
+        await database.query("UPDATE stash.instance_config SET currency='USD'");
+        await database.query(
+            `INSERT INTO stash.wealth_planning
+            ("user",annual_income,annual_expenses,current_age,retirement_age,expected_return,inflation,withdrawal_rate,include_super)
+            VALUES ($1,100,25,30,60,7,2.5,4,false)`,
+            [user],
+        );
+        await database.query(
+            `INSERT INTO stash.budget_allocation ("user",name,preset,mode,amount)
+            VALUES ($1,'Cash savings','cash_savings','fixed',35),($1,'Remaining','custom','remainder',0)`,
+            [user],
+        );
+
+        // Reconstructing and upgrading an older backup must retain its AUD meaning.
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT currency,annual_income FROM stash.wealth_planning WHERE "user"=$1',
+                    [user],
+                )
+            ).rows,
+            [{ currency: "AUD", annual_income: "100.00" }],
+        );
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT DISTINCT currency FROM stash.budget_allocation WHERE "user"=$1',
+                    [user],
+                )
+            ).rows,
+            [{ currency: "AUD" }],
+        );
+        for (const [currency, income] of [
+            ["NZD", 200],
+            ["USD", 300],
+        ]) {
+            await database.query(
+                `INSERT INTO stash.wealth_planning
+                ("user",currency,annual_income,annual_expenses,current_age,retirement_age,expected_return,inflation,withdrawal_rate,include_super)
+                VALUES ($1,$2,$3,25,30,60,7,2.5,4,false)`,
+                [user, currency, income],
+            );
+            await database.query(
+                `INSERT INTO stash.budget_allocation ("user",currency,name,preset,mode,amount)
+                VALUES ($1,$2,'Cash savings','cash_savings','fixed',50),($1,$2,'Remaining','custom','remainder',0)`,
+                [user, currency],
+            );
+        }
+        await assert.rejects(
+            database.query(
+                `INSERT INTO stash.budget_allocation ("user",currency,name,preset,mode,amount)
+            VALUES ($1,'NZD','Duplicate preset','cash_savings','fixed',1)`,
+                [user],
+            ),
+            { code: "23505" },
+        );
+        await assert.rejects(
+            database.query(
+                `INSERT INTO stash.budget_allocation ("user",currency,name,preset,mode,amount)
+            VALUES ($1,'USD','Duplicate remainder','custom','remainder',0)`,
+                [user],
+            ),
+            { code: "23505" },
+        );
+        await assert.rejects(
+            database.query(
+                `UPDATE stash.wealth_planning SET currency='usd' WHERE "user"=$1 AND currency='USD'`,
+                [user],
+            ),
+            { code: "23514" },
+        );
+        await assert.rejects(
+            database.query(
+                `UPDATE stash.wealth_planning SET currency='AUD' WHERE "user"=$1 AND currency='USD'`,
+                [user],
+            ),
+            { code: "23505" },
+        );
+
+        // Existing SQL clients continue to update/read only their original AUD plan.
+        await database.query("SELECT stash.wealth_command($1,$2::jsonb)", [
+            user,
+            JSON.stringify({
+                requestId: randomUUID(),
+                action: "planning.save",
+                settings: {
+                    annualIncome: 125,
+                    annualExpenses: 25,
+                    currentAge: 30,
+                    retirementAge: 60,
+                    expectedReturn: 7,
+                    inflation: 2.5,
+                    withdrawalRate: 4,
+                    includeSuper: false,
+                },
+            }),
+        ]);
+        const state = (
+            await database.query("SELECT stash.wealth_state($1) AS data", [
+                user,
+            ])
+        ).rows[0].data;
+        assert.equal(state.reportingCurrency, "AUD");
+        assert.equal(state.planning.annualIncome, 125);
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT currency,annual_income FROM stash.wealth_planning WHERE "user"=$1 ORDER BY currency',
+                    [user],
+                )
+            ).rows,
+            [
+                { currency: "AUD", annual_income: "125.00" },
+                { currency: "NZD", annual_income: "200.00" },
+                { currency: "USD", annual_income: "300.00" },
+            ],
+        );
+        const protection = await database.query(`SELECT c.relrowsecurity AS rls,
+            has_table_privilege('stash_app',c.oid,'SELECT,INSERT,UPDATE,DELETE') AS accessible
+            FROM pg_class c WHERE c.oid IN ('stash.wealth_planning'::regclass,'stash.budget_allocation'::regclass)`);
+        assert.ok(protection.rows.every((row) => row.rls && row.accessible));
+    });
+});
 
 test("release-note migration and account-scoped dismissals survive reads and concurrent initialization", async () => {
     await isolatedDatabase(async (database) => {

@@ -251,6 +251,7 @@ export interface Database {
                 Row: {
                     account_id: string | null;
                     amount: number;
+                    currency: string;
                     deleted_at: string | null;
                     enabled: boolean;
                     goal_id: string | null;
@@ -264,6 +265,7 @@ export interface Database {
                 Insert: {
                     account_id?: string | null;
                     amount: number;
+                    currency?: string;
                     deleted_at?: string | null;
                     enabled?: boolean;
                     goal_id?: string | null;
@@ -277,6 +279,7 @@ export interface Database {
                 Update: {
                     account_id?: string | null;
                     amount?: number;
+                    currency?: string;
                     deleted_at?: string | null;
                     enabled?: boolean;
                     goal_id?: string | null;
@@ -4019,6 +4022,7 @@ export interface Database {
                 Row: {
                     annual_expenses: number;
                     annual_income: number;
+                    currency: string;
                     current_age: number;
                     expected_return: number;
                     include_super: boolean;
@@ -4031,6 +4035,7 @@ export interface Database {
                 Insert: {
                     annual_expenses: number;
                     annual_income: number;
+                    currency?: string;
                     current_age: number;
                     expected_return: number;
                     include_super: boolean;
@@ -4043,6 +4048,7 @@ export interface Database {
                 Update: {
                     annual_expenses?: number;
                     annual_income?: number;
+                    currency?: string;
                     current_age?: number;
                     expected_return?: number;
                     include_super?: boolean;
@@ -4056,7 +4062,7 @@ export interface Database {
                     {
                         foreignKeyName: "wealth_planning_user_fkey";
                         columns: ["user"];
-                        isOneToOne: true;
+                        isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
                     },

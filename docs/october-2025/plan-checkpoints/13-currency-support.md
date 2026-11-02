@@ -25,17 +25,8 @@ Executed checks:
 
 ## Remaining implementation stages
 
-1. Preserve currency in persisted amounts. Add a new immutable bootstrap
-   migration after 0015; never edit earlier migration SQL/checksums.
-   - Budget allocations need their own currency (legacy rows remain AUD),
-     currency-scoped preset/remainder uniqueness and same-currency account/goal
-     validation. Existing linked goals must retain ownership and currency checks.
-   - Planning assumptions need a currency so a default change cannot silently
-     relabel saved annual income/expenses. Prefer separate saved assumptions per
-     user and currency; inspect legacy SQL functions before changing the key.
-   - Update Drizzle metadata and compatibility table types with the migration.
-     Test upgrade preservation, independent currencies, constraints, repeat
-     startup and recovery from an older trusted migration prefix.
+1. Persistence schema is now prepared (details below). Still connect currency to
+   the allocation command/DTO, account/goal validation and planning command/DTO.
 2. Resolve reporting currency from effective instance configuration and use it
    throughout budget/allocation/payday reads and writes, cash-flow selection,
    wealth reads and automatic/manual snapshots. Keep environment overrides
@@ -48,6 +39,31 @@ Executed checks:
    Keep Australian tax/super rules explicitly Australian; no NZ/US tax engine.
 4. Validate mixed-currency persistence, UI rendering and default changes, with
    existing AUD regressions, complete type checks and appropriate browser checks.
+
+## Persistence foundation — completed 2026-11-02
+
+New immutable migration `0016-plan-currencies.sql` tags existing allocations and
+planning assumptions as AUD even when the instance is configured for USD.
+Allocation preset/remainder uniqueness now includes currency; planning uses a
+user-and-currency primary key. Ownership foreign keys, RLS and grants remain.
+Drizzle schema and compatibility table types agree with these changes.
+
+The legacy `wealth_command` and `wealth_state` SQL functions remain available and
+preserve their AUD-only behavior. Their trusted definitions are included in the
+new migration, with only the planning conflict target/read filter changed. No
+historical migration source/checksum was edited. Current TypeScript planning
+reads/writes also retain AUD until the runtime and UI currency stage is connected.
+
+Validation: all **14 migration integration tests passed** against disposable
+PostgreSQL databases, including old-prefix reconstruction/upgrade, data
+preservation, separate NZD/USD rows, duplicate savings choices, invalid currency,
+legacy SQL calls, repeat startup and retained RLS/runtime grants. Database and web
+type checks pass; scoped Biome reports zero findings.
+
+Restarted the existing local development supervisor through its source watcher.
+The automatic migration succeeded. HTTPS `/_core/startup/status` reports ready,
+100%, all four tasks complete and **16 of 16 updates checked**. Portless remains
+at `https://web.stash.localhost`; no local business amounts were changed.
 
 ## Discovery pointers
 

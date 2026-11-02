@@ -519,6 +519,7 @@ export const budget_allocationInStash = stash.table.withRLS(
         preset: text().notNull(),
         mode: text().notNull(),
         amount: numeric({ precision: 14, scale: 2 }).notNull(),
+        currency: text().default("AUD").notNull(),
         account_id: text(),
         goal_id: text(),
         enabled: boolean().default(true).notNull(),
@@ -573,14 +574,23 @@ export const budget_allocationInStash = stash.table.withRLS(
             .using(
                 "btree",
                 table.user.asc().nullsLast(),
+                table.currency.asc().nullsLast(),
                 table.preset.asc().nullsLast(),
             )
             .where(sql`((preset <> 'custom'::text) AND (deleted_at IS NULL))`),
         uniqueIndex("budget_allocation_remainder")
-            .using("btree", table.user.asc().nullsLast())
+            .using(
+                "btree",
+                table.user.asc().nullsLast(),
+                table.currency.asc().nullsLast(),
+            )
             .where(
                 sql`((mode = 'remainder'::text) AND enabled AND (deleted_at IS NULL))`,
             ),
+        check(
+            "budget_allocation_currency_check",
+            sql`${table.currency} ~ '^[A-Z]{3}$'`,
+        ),
         check(
             "budget_allocation_amount_check",
             sql`((amount >= (0)::numeric) AND (amount <= (1000000000)::numeric))`,
@@ -3886,8 +3896,9 @@ export const wealth_planningInStash = stash.table.withRLS(
     "wealth_planning",
     {
         user: text()
-            .primaryKey()
+            .notNull()
             .references(() => userInStash.id, { onDelete: "cascade" }),
+        currency: text().default("AUD").notNull(),
         annual_income: customType<{ data: string }>({
             dataType: () => "stash.wealth_money",
         })().notNull(),
@@ -3904,7 +3915,15 @@ export const wealth_planningInStash = stash.table.withRLS(
             .default(sql`now()`)
             .notNull(),
     },
-    () => [
+    (table) => [
+        primaryKey({
+            columns: [table.user, table.currency],
+            name: "wealth_planning_pkey",
+        }),
+        check(
+            "wealth_planning_currency_check",
+            sql`${table.currency} ~ '^[A-Z]{3}$'`,
+        ),
         check(
             "wealth_planning_current_age_check",
             sql`((current_age >= 18) AND (current_age <= 100))`,

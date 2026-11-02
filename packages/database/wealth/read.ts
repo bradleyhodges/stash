@@ -694,7 +694,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} limit ${2} offset ${0}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} and t."currency" = 'AUD' limit ${2} offset ${0}) q`,
                   queryTimeout(),
               )
             : { data: null, error: null },

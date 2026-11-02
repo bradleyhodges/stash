@@ -95,7 +95,7 @@ export async function savePlanning(
             withdrawal_rate: p.withdrawalRate,
             include_super: p.includeSuper,
         };
-    await sql`insert into stash.wealth_planning ${sql({ ...values, user })} on conflict("user") do update set ${sql(values)},updated_at=now()`;
+    await sql`insert into stash.wealth_planning ${sql({ ...values, user, currency: "AUD" })} on conflict("user",currency) do update set ${sql(values)},updated_at=now()`;
 
     return user;
 }
