@@ -33,7 +33,8 @@ Companion local repair commit: b4a0ee9 (`fix(server): restore local development 
   23/23 pass; server typecheck pass.
 - Migration integration suite: 13/13 pass against disposable local databases.
 - Supervisor suites: 11 pass, seven POSIX/Linux-only skips on Windows. New Windows
-  descendant-termination regression passes. Linux container rerun remains pending.
+  descendant-termination regression passes. Current Linux rerun now passes all 27
+  supervisor/maintenance/health/credential cases; see checkpoint14.
 - Scoped Biome across the changed runtime, scripts and tests: zero findings.
 - Actual `pnpm dev` from apps/server registered HTTPS Portless, applied/verified local
   migrations and served the existing authenticated dashboard. Verified certificate
@@ -52,8 +53,9 @@ Companion local repair commit: b4a0ee9 (`fix(server): restore local development 
 
 This completes the user's local startup/Portless/progress follow-up. The broader
 October platform goal is still active. Its outstanding notification deployment
-audit, web regression review/commit work, final Docker image smoke and complete plan audit
-remain. Preserve unrelated concurrent work. `open-matching.md` is still excluded.
+configuration is recorded in checkpoint14. Web acceptance, currency work, the final
+Docker image smoke and requirement audit have since passed. Preserve unrelated
+concurrent work. `open-matching.md` is still excluded.
 
 Current-source refresh discovered the proprietary workers have moved to
 `C:/Users/bradley/Projects/stash-pro/workers`, tracked by the separate `stash-pro`

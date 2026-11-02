@@ -249,8 +249,6 @@ Portless, displayed connected FIRE data and rendered its chart/table. A local-on
 schedule. Browser console had no errors; no financial records or settings saved.
 Temporary verification tab closed. Full acceptance suites are next.
 
-## Discovery pointers
-
 ## Final currency acceptance — 2026-11-02
 
 At 0f347cf, the full web unit suite passed 1,576 tests with 24 intentional skips,
@@ -268,6 +266,8 @@ This display-only follow-up does not change calculations, saved data or tax rule
 The production image at 0f347cf also built and passed the complete disposable
 backup/restore smoke. That image precedes these two label corrections; it is not
 claimed as a build of the later label fix. See checkpoint14 for runtime evidence.
+
+## Discovery pointers
 
 - Instance default exists: `stash.instance_config.currency`; its current schema
   accepts ISO currencies and its runtime cache is in `instance-config/index.ts`.
