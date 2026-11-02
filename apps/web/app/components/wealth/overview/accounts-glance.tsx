@@ -51,8 +51,12 @@ export function AccountsGlance({
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Account</TableHead>
-                                <TableHead>Balance status</TableHead>
-                                <TableHead>Last observed</TableHead>
+                                <TableHead className="hidden md:table-cell">
+                                    Balance status
+                                </TableHead>
+                                <TableHead className="hidden md:table-cell">
+                                    Last observed
+                                </TableHead>
                                 <TableHead className="text-right">
                                     Balance
                                 </TableHead>
@@ -86,7 +90,7 @@ export function AccountsGlance({
                                                 </div>
                                             </div>
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="hidden md:table-cell">
                                             <ToneBadge
                                                 tone={
                                                     health === "recent"
@@ -101,7 +105,7 @@ export function AccountsGlance({
                                                       : "Unavailable"}
                                             </ToneBadge>
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="hidden md:table-cell">
                                             {dateLabel(account.observedAt)}
                                         </TableCell>
                                         <TableCell className="text-right font-medium tabular-nums">

@@ -21,14 +21,3 @@ export const SpendingRing = dynamic(
     () => import("./plots").then((module) => module.SpendingRing),
     { loading: () => <div className="mx-auto h-48 w-48" />, ssr: false },
 );
-export const MoneySankey = dynamic(
-    () => import("./plots").then((module) => module.MoneySankey),
-    {
-        loading: () => (
-            <div className="hidden h-90 md:block">
-                <PlotLoading />
-            </div>
-        ),
-        ssr: false,
-    },
-);

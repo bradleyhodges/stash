@@ -5,9 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AssetsContent } from "../../app/components/wealth/assets/assets-content";
 import { GoalsController } from "../../app/components/wealth/goals/controller";
 import { InvestmentMetrics } from "../../app/components/wealth/investments/investments-metrics";
-import { NetWorthChart } from "../../app/components/wealth/overview/net-worth-chart";
+import { NetWorthHero } from "../../app/components/wealth/overview/net-worth-hero";
 import { SuperMetrics } from "../../app/components/wealth/super/super-metrics";
 import { money } from "../wealth/format";
+import { balanceSheet } from "../wealth/overview";
 import type { Asset, Holding, Snapshot, WealthState } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -49,9 +50,14 @@ vi.mock("../../app/components/wealth/assets/vehicle-collection", () => ({
     VehicleCollection: () => null,
 }));
 
-// Retain the real data selection and formatting while replacing only the chart renderer.
-vi.mock("@repo/design-system/components/evilcharts/charts/area-chart", () => ({
-    EvilAreaChart: ({
+// Load the real plots synchronously, replacing only the SVG renderer so selection and formatting stay real.
+vi.mock("../../app/components/wealth/overview/charts", async () => {
+    const plots = await import("../../app/components/wealth/overview/plots");
+
+    return { NetWorthPlot: plots.NetWorthPlot, PacePlot: plots.PacePlot };
+});
+vi.mock("recharts", () => {
+    const Chart = ({
         data,
         children,
     }: {
@@ -64,20 +70,26 @@ vi.mock("@repo/design-system/components/evilcharts/charts/area-chart", () => ({
             </output>
             {children}
         </div>
-    ),
-    YAxis: ({
-        tickFormatter,
-    }: {
-        tickFormatter: (value: number) => string;
-    }) => <output data-testid="axis">{tickFormatter(1000)}</output>,
-    XAxis: () => null,
-    Area: () => null,
-    Dot: () => null,
-    Grid: () => null,
-}));
-vi.mock("@repo/design-system/components/evilcharts/ui/tooltip", () => ({
-    ChartTooltip: () => null,
-}));
+    );
+
+    return {
+        ResponsiveContainer: ({ children }: { children: ReactNode }) => (
+            <div>{children}</div>
+        ),
+        AreaChart: Chart,
+        LineChart: Chart,
+        Area: () => null,
+        Line: () => null,
+        CartesianGrid: () => null,
+        XAxis: () => null,
+        Tooltip: () => null,
+        YAxis: ({
+            tickFormatter,
+        }: {
+            tickFormatter: (value: number) => string;
+        }) => <output data-testid="axis">{tickFormatter(1000)}</output>,
+    };
+});
 
 const page = { page: 1, limit: 100, total: 3, hasMore: false };
 const pagination: WealthState["pagination"] = {
@@ -216,23 +228,36 @@ it.each(currencies)(
 
 it("switches snapshot series, current values and chart axes together without connecting different currencies", async () => {
     for (const currency of currencies) {
+        const index = currencies.indexOf(currency) + 1;
         await act(async () =>
             root.render(
-                <NetWorthChart
+                <NetWorthHero
+                    netWorth={index * 200}
+                    incomplete={false}
                     currency={currency}
                     snapshots={snapshots}
                     partial={false}
-                    sectionHeader={<h2>Net worth</h2>}
+                    sheet={balanceSheet(
+                        {
+                            assets: [],
+                            accounts: [],
+                            liabilities: [],
+                            holdings: [],
+                            superAccounts: [],
+                        },
+                        currency,
+                    )}
                 />,
             ),
         );
-        const index = currencies.indexOf(currency) + 1;
         expect(
             container.querySelector('[data-testid="series"]')?.textContent,
         ).toBe(`${index * 100},${index * 200}`);
-        expect(container.textContent).toContain(money(index * 200, currency));
         expect(container.textContent).toContain(
-            `+${money(index * 100, currency)}`,
+            money(index * 200, currency, true),
+        );
+        expect(container.textContent).toContain(
+            `+${money(index * 100, currency, true)}`,
         );
         expect(
             container.querySelector('[data-testid="axis"]')?.textContent,

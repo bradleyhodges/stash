@@ -22,6 +22,7 @@ export function OverviewActions() {
                     cache.invalidateQueries({
                         queryKey: ["transactions", "insights"],
                     }),
+                    cache.invalidateQueries({ queryKey: ["budget-plan"] }),
                 ])
             }
         >

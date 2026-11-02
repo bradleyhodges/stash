@@ -1,9 +1,3 @@
-.ribbon {
-    transition: stroke-opacity 160ms ease-out;
-}
-.ribbon:hover {
-    stroke-opacity: 0.48;
-}
 .loaded {
     animation: appear 180ms ease-out both;
 }
@@ -18,9 +12,6 @@
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .ribbon {
-        transition: none;
-    }
     .loaded {
         animation: none;
     }

@@ -1,71 +1,239 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+import {
+    balanceSheet,
+    cashBuffer,
+    categoryComparison,
+    coveredMonths,
+    debtSummary,
+    goalOutlook,
+    netWorthTrend,
+    overviewInsights,
+    rankGoals,
+    savingsSummary,
+    spendingPace,
+    staleAccountCount,
+    upcomingPayments,
+} from "@/lib/wealth/overview";
 
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
+import { SectionTitle } from "../shared/section";
+import { TextLink } from "../shared/text-link";
 import { AccountsGlance } from "./accounts-glance";
-import { BalanceBreakdown } from "./balance-breakdown";
-import { NetWorthChart } from "./net-worth-chart";
+import { OverviewNotice } from "./data-notice";
+import { DebtsPanel } from "./debts-panel";
+import { GoalsPanel } from "./goals-panel";
+import { InsightsPanel } from "./insights-panel";
+import { NetWorthHero } from "./net-worth-hero";
 import { useOverview } from "./overview-provider";
-import { OverviewSummary } from "./summary";
+import { OverviewPulse } from "./pulse";
+import { SpendingPanel } from "./spending-panel";
+import { UpcomingPanel } from "./upcoming-panel";
+import { useOverviewFlows } from "./use-overview-flows";
 
-export function OverviewContent({
-    netWorthHeader,
-    breakdownHeading,
-    accountsTitle,
-    accountsAction,
-    cashFlow,
-}: {
-    netWorthHeader: ReactNode;
-    breakdownHeading: ReactNode;
-    accountsTitle: ReactNode;
-    accountsAction: ReactNode;
-    cashFlow: ReactNode;
-}) {
+/** Two-column rows on wide screens, with the narrower column fixed at a readable width. */
+const ROW =
+    "grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]";
+
+/**
+ * Whether a query has finished its first attempt, successfully or not.
+ *
+ * @param query - The query's data and error.
+ * @returns True once the query has data or has failed.
+ */
+const settled = (query: { data?: unknown; error?: Error | null }) =>
+    query.data !== undefined || !!query.error;
+
+/**
+ * Keeps a report only when it is in the reporting currency.
+ *
+ * Figures in different currencies are never compared, so a report captured
+ * before a currency change is ignored until its replacement arrives.
+ *
+ * @param report - The report, if loaded.
+ * @param currency - The reporting currency.
+ * @returns The report, or undefined when absent or in another currency.
+ */
+const inCurrency = <T extends { currency: string }>(
+    report: T | undefined,
+    currency: string,
+): T | undefined => (report?.currency === currency ? report : undefined);
+
+/**
+ * Composes the overview from saved wealth, bank activity and the budget plan.
+ *
+ * Wealth data is required to render the page. Bank activity and the plan load
+ * alongside it and fail independently, so one unavailable source only affects
+ * the panels that depend on it.
+ */
+export const OverviewContent = () => {
     const query = useOverview();
+    const flows = useOverviewFlows();
+    const plan = useBudgetPlan();
     const data = query.data;
+
+    // The page cannot be composed until saved balances have loaded once.
     if (!data)
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
 
+    const currency = data.reportingCurrency;
+    const { periods } = flows;
+
+    // Discard any report that is not in the reporting currency.
+    const current = inCurrency(flows.current.data, currency);
+    const previous = inCurrency(flows.previous.data, currency);
+    const baseline = inCurrency(flows.baseline.data, currency);
+    const planData = inCurrency(plan.data, currency);
+
+    // Derive the balance sheet and debt ranking from saved records.
+    const sheet = balanceSheet(data, currency);
+    const debts = debtSummary(data.liabilities, currency);
+
+    // Compare this month's activity with last month and a typical month.
+    const months = baseline
+        ? coveredMonths(baseline, periods.baseline.months)
+        : 0;
+    const pace =
+        current && previous
+            ? spendingPace(current, previous, periods.today)
+            : null;
+    const categories = current
+        ? categoryComparison(current, baseline, months, periods.current)
+        : [];
+    const savings = baseline && months >= 1 ? savingsSummary(baseline) : null;
+    const buffer = baseline ? cashBuffer(sheet.cash, baseline, months) : null;
+
+    // Project the plan's next fortnight and each goal's outlook.
+    const upcoming = planData
+        ? upcomingPayments(planData.entries, planData.currency, planData.asOf)
+        : null;
+    const goals = planData
+        ? rankGoals(
+              planData.goals.map((goal) =>
+                  goalOutlook(goal, planData.allocations, planData.asOf),
+              ),
+          )
+        : null;
+
+    // Hold insights until every source has answered, so the list does not reorder as it loads.
+    const ready = [flows.current, flows.previous, flows.baseline, plan].every(
+        settled,
+    );
+    const insights = ready
+        ? overviewInsights({
+              currency,
+              periods,
+              cash: sheet.cash,
+              staleAccounts: staleAccountCount(data.accounts),
+              trend: netWorthTrend(data.snapshots, "all", currency),
+              pace,
+              categories,
+              savings,
+              upcoming,
+              goals: goals ?? [],
+              debts,
+          })
+        : null;
+
+    const retryFlows = () =>
+        void Promise.all([
+            flows.current.refetch(),
+            flows.previous.refetch(),
+            flows.baseline.refetch(),
+        ]);
+
     return (
         <>
-            {query.error && (
-                <LoadState
-                    error={query.error}
-                    retry={() => void query.refetch()}
-                />
-            )}
-            <OverviewSummary
-                summary={data.summary}
-                currency={data.reportingCurrency}
+            <RefreshNotice
+                error={query.error}
+                isFetching={query.isFetching}
+                retry={() => void query.refetch()}
             />
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,1fr)]">
-                <NetWorthChart
+            <OverviewNotice summary={data.summary} currency={currency} />
+
+            <div className={ROW}>
+                <NetWorthHero
+                    netWorth={data.summary.netWorth}
+                    incomplete={data.summary.incomplete}
                     snapshots={data.snapshots}
-                    currency={data.reportingCurrency}
                     partial={data.pagination.snapshots.hasMore}
-                    sectionHeader={netWorthHeader}
+                    sheet={sheet}
+                    currency={currency}
                 />
-                <BalanceBreakdown
-                    summary={data.summary}
-                    currency={data.reportingCurrency}
-                    accounts={data.pagination.accounts.total}
-                    heading={breakdownHeading}
+                <InsightsPanel insights={insights} />
+            </div>
+
+            <OverviewPulse
+                periods={periods}
+                currency={currency}
+                cash={sheet.cash}
+                spent={{
+                    value: current ? { outflow: current.outflow, pace } : null,
+                    loading: !current && !flows.current.error,
+                    failed: !current && !!flows.current.error,
+                }}
+                savings={{
+                    value: savings,
+                    loading: !baseline && !flows.baseline.error,
+                    failed: !baseline && !!flows.baseline.error,
+                }}
+                buffer={{
+                    value: buffer,
+                    loading: !baseline && !flows.baseline.error,
+                    failed: !baseline && !!flows.baseline.error,
+                }}
+                upcoming={{
+                    value: upcoming,
+                    loading: !planData && !plan.error,
+                    failed: !planData && !!plan.error,
+                }}
+            />
+
+            <div className={ROW}>
+                <SpendingPanel
+                    periods={periods}
+                    currency={currency}
+                    pace={pace}
+                    spent={current?.outflow ?? 0}
+                    categories={categories}
+                    loading={!current && !flows.current.error}
+                    error={current ? null : flows.current.error}
+                    retry={retryFlows}
+                    retrying={flows.current.isFetching}
+                />
+                <UpcomingPanel
+                    upcoming={upcoming}
+                    error={plan.error}
+                    retry={() => void plan.refetch()}
+                    retrying={plan.isFetching}
                 />
             </div>
-            {cashFlow}
+
+            <div className="grid items-stretch gap-5 lg:grid-cols-2">
+                <GoalsPanel
+                    goals={goals}
+                    error={plan.error}
+                    retry={() => void plan.refetch()}
+                    retrying={plan.isFetching}
+                />
+                <DebtsPanel debts={debts} currency={currency} />
+            </div>
+
             <AccountsGlance
                 accounts={data.accounts}
                 total={data.pagination.accounts.total}
-                title={accountsTitle}
-                actions={accountsAction}
+                title={<SectionTitle>Accounts at a glance</SectionTitle>}
+                actions={<TextLink href="/accounts">All accounts</TextLink>}
             />
+
             <p className="text-sm leading-5 text-kumo-subtle">
-                Figures use the latest saved values. A refreshed page reads the
-                cache; bank synchronisation runs separately.
+                Figures use the latest saved values. Refreshing reloads what is
+                saved; bank synchronisation runs separately. Insights describe
+                your records and are not financial advice.
             </p>
         </>
     );
-}
+};

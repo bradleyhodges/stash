@@ -1,5 +1,3 @@
-import type { CashFlow } from "@repo/database/transactions/cash-flow";
-
 import { money } from "@/lib/wealth/format";
 
 export function FlowList({
@@ -27,33 +25,6 @@ export function FlowList({
                     </div>
                 ))}
             </dl>
-        </div>
-    );
-}
-
-export function FlowDetails({ flow }: { flow: CashFlow }) {
-    return (
-        <div className="grid gap-6 sm:grid-cols-2">
-            <FlowList
-                title="Where it came from"
-                currency={flow.currency}
-                rows={[
-                    ...flow.sources,
-                    ...(flow.net < 0
-                        ? [{ name: "Cash-flow shortfall", amount: -flow.net }]
-                        : []),
-                ]}
-            />
-            <FlowList
-                title="Where it went"
-                currency={flow.currency}
-                rows={[
-                    ...flow.categories,
-                    ...(flow.net > 0
-                        ? [{ name: "Cash-flow surplus", amount: flow.net }]
-                        : []),
-                ]}
-            />
         </div>
     );
 }
