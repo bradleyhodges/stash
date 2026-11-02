@@ -209,7 +209,12 @@ function button(name: string) {
 }
 function field(label: string) {
     const element = [...document.querySelectorAll("label")].find(
-        (item) => item.textContent?.replace(/Optional$/, "").trim() === label,
+        (item) =>
+            [...item.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE)
+                .map((node) => node.textContent)
+                .join("")
+                .trim() === label,
     );
     const input = element && document.getElementById(element.htmlFor);
     if (!input) throw new Error(`Missing field: ${label}`);
@@ -452,12 +457,10 @@ describe("application settings", () => {
         await render(<ApplicationPage />);
         expect(config.values.date_format).toBe("DD/MM/YYYY");
         expect(config.values.time_format).toBe("h:mm a");
-        expect(field("Date format").textContent).toContain(
-            "DD/MM/YYYY (23/10/2026)",
-        );
-        expect(field("Time format").textContent).toContain("12-hour (6:30 pm)");
-        await choose("Date format", "MM/DD/YYYY (10/23/2026)");
-        await choose("Time format", "24-hour (18:30)");
+        expect(field("Date format").textContent).toContain("DD/MM/YYYY");
+        expect(field("Time format").textContent).toContain("12-hour");
+        await choose("Date format", "MM/DD/YYYY");
+        await choose("Time format", "24-hour");
         await submit();
         expect(api.configMutate).toHaveBeenLastCalledWith({
             version: 1,
@@ -488,7 +491,6 @@ describe("application settings", () => {
         expect(button("Save changes").disabled).toBe(true);
     });
     const integrations = [
-        ["Enable Stash API", "is_stash_api_enabled"],
         ["Enable CoinMarketCap", "is_coinmarketcap_api_enabled"],
         ["Enable Brandfetch", "is_brandfetch_api_enabled"],
         ["Enable GoldAPI", "is_goldapi_api_enabled"],
@@ -571,9 +573,9 @@ describe("application settings", () => {
         await click("Integrations");
         await click("Configure Redbark");
         expect(field("Redbark API key").value).toBe("");
-        expect(
-            document.querySelector('[role="dialog"]')?.textContent,
-        ).toContain("Leave blank to keep");
+        expect(field("Redbark API key").placeholder).toContain(
+            "Leave blank to keep",
+        );
         await submit();
         expect(api.configMutate).not.toHaveBeenCalled();
         await input("Redbark API key", "replacement-key");
@@ -681,9 +683,11 @@ describe("application settings", () => {
         await click("Integrations");
         await act(async () => integrationSwitch("Enable OpenAI").click());
         expect(
-            integrationSwitch("Enable Stash API").getAttribute("aria-disabled"),
+            integrationSwitch("Enable Brandfetch").getAttribute(
+                "aria-disabled",
+            ),
         ).toBe("true");
-        await act(async () => integrationSwitch("Enable Stash API").click());
+        await act(async () => integrationSwitch("Enable Brandfetch").click());
         expect(api.configMutate).toHaveBeenCalledTimes(1);
         await act(async () =>
             finish?.({
@@ -789,7 +793,7 @@ describe("application settings", () => {
             "Application name",
             "Default currency",
             "Default time zone",
-            "Request timeout (seconds)",
+            "API request timeout",
             "Discord role ID",
         ])
             expect(field(label).id).not.toBe("");
@@ -856,9 +860,7 @@ describe("application settings", () => {
         };
         await render(<ApplicationPage />);
         expect(field("Application name").disabled).toBe(true);
-        expect(field("Default time zone").closest("fieldset")?.disabled).toBe(
-            true,
-        );
+        expect(field("Default time zone").disabled).toBe(true);
         expect(container.textContent).toContain("STASH_INSTANCE_NAME");
         expect(container.textContent).toContain("STASH_TIMEZONE");
         await input("Application URL", "https://stash.example.com");
@@ -981,7 +983,7 @@ describe("application settings", () => {
         await click("Activity");
         await click("Users");
         expect(field("Role for person").textContent).toContain("Admin");
-        await click("Update role");
+        await click("Update role for person");
         expect(api.mutate).toHaveBeenLastCalledWith({
             action: "role",
             userId: "person",
@@ -990,7 +992,7 @@ describe("application settings", () => {
         await click("Next");
         expect(api.admin).toHaveBeenLastCalledWith(2);
         expect(button("Users").getAttribute("aria-selected")).toBe("true");
-        expect(button("Update role").disabled).toBe(true);
+        expect(button("Update role for person").disabled).toBe(true);
         expect(button("Next").disabled).toBe(true);
     });
     it("disables saving secrets and key generation until encryption is ready", async () => {

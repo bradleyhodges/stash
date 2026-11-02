@@ -1,7 +1,6 @@
-import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 
-import styles from "./workspace-motion.module.css";
+import { WorkspaceContainer } from "./workspace-container";
 
 export function Workspace({
     title,
@@ -20,14 +19,7 @@ export function Workspace({
     actions?: ReactNode;
 }) {
     return (
-        <div
-            className={cn(
-                "relative mx-auto w-full max-w-360 min-w-0 space-y-6 px-4 py-6 sm:px-7 lg:py-12 lg:pb-32",
-                refined && styles.refined,
-                className,
-            )}
-            {...props}
-        >
+        <WorkspaceContainer className={className} refined={refined} {...props}>
             {title && (
                 <header className="flex flex-wrap items-center justify-between gap-4 lg:mb-10">
                     <div className="max-w-2xl">
@@ -56,6 +48,6 @@ export function Workspace({
             )}
 
             {children}
-        </div>
+        </WorkspaceContainer>
     );
 }

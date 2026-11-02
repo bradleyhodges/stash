@@ -120,8 +120,10 @@ export const proxy: NextProxy = async (request, event) => {
 
     const [noseconeResponse, authResult] = await Promise.all([
         securityHeaders(),
-        // Readiness authenticates its own service token in the route handler.
-        request.nextUrl.pathname === "/health"
+        // Setup must load before an account exists; core guards its status and
+        // mutations independently. Keep the exemption exact, like readiness.
+        request.nextUrl.pathname === "/health" ||
+        request.nextUrl.pathname === "/setup"
             ? undefined
             : runAuthMiddleware(request, event),
     ]);

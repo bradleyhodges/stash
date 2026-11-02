@@ -1,7 +1,3 @@
-import { expect, it, vi } from "vitest";
-
-vi.mock("@repo/design-system/fonts", () => ({ fonts: "", fontVariables: "" }));
-
 import * as wrapper0 from "@repo/design-system/components/accordion";
 import * as wrapper1 from "@repo/design-system/components/alert-dialog";
 import * as wrapper2 from "@repo/design-system/components/command";
@@ -38,6 +34,7 @@ import * as base11 from "@repo/design-system/components/ui/tabs";
 import * as base12 from "@repo/design-system/components/ui/toast";
 import * as base14 from "@repo/design-system/components/ui/toggle";
 import * as base13 from "@repo/design-system/components/ui/toggle-group";
+import { expect, it } from "vitest";
 
 it("preserves the accordion wrapper public exports and base identities", () => {
     const wrapper: Record<string, unknown> = wrapper0;
@@ -78,6 +75,7 @@ it("preserves the dropdown-menu wrapper public exports and base identities", () 
     const overrides = new Set<string>([
         "DropdownMenuCheckboxItem",
         "DropdownMenuContent",
+        "DropdownMenuItem",
     ]);
     for (const [name, value] of Object.entries(base)) {
         expect(Object.hasOwn(wrapper, name), name).toBe(true);

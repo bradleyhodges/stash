@@ -107,8 +107,9 @@ export const HeaderUser = () => {
                     <DropdownMenuSeparator />
 
                     <DropdownMenuGroup>
+                        {/* Signout changes cookies, so it must never be prefetched. */}
                         <DropdownMenuItem
-                            render={<Link href="/signout" />}
+                            render={<a href="/signout" />}
                             className="font-medium hover:bg-red-600/5 hover:text-red-700"
                             variant="destructive"
                         >

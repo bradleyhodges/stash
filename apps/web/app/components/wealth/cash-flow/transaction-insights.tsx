@@ -30,7 +30,7 @@ export function TransactionInsights({
 
     if (!cashFlowFilters.safeParse(filters).success)
         return (
-            <p className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-sm text-kumo-subtle">
+            <div className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-sm text-kumo-subtle">
                 <div className="flex flex-col items-center justify-center gap-1.5">
                     <IconBomb stroke={2} className="size-7 opacity-50" />
                     <p className="text-[14px] font-semibold">
@@ -42,7 +42,7 @@ export function TransactionInsights({
                         search.
                     </p>
                 </div>
-            </p>
+            </div>
         );
 
     return (
@@ -81,6 +81,7 @@ export function TransactionInsights({
                             <FlowTrend flow={flow} />
                             <FlowSpending flow={flow} />
                         </div>
+                        <FlowCoverage flow={flow} />
                     </div>
                 )}
             </SectionContent>

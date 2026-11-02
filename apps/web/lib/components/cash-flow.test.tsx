@@ -162,7 +162,7 @@ describe("cash-flow chart states", () => {
             ),
         );
         expect(container.textContent).toContain(
-            "The transaction list can still show a wider period",
+            "Charts are available for selections of up to 365 days",
         );
         expect(container.querySelector("[data-chart]")).toBeNull();
     });

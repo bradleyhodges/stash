@@ -9,9 +9,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApplicationSections } from "../../app/components/settings/application/sections";
 import { SettingsForm } from "../../app/components/settings/application/settings-form";
 
-vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
-}));
 vi.mock("@/lib/notifications/client", () => ({
     useSettingsMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));

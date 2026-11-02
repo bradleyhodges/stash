@@ -46,7 +46,7 @@ it("links only the source name and retains the exact bank description on hover",
     expect(link?.getAttribute("href")).toBe("/accounts#account-saver");
     expect(link?.parentElement?.title).toBe(description);
     expect(link?.querySelector("img")?.getAttribute("src")).toContain(
-        "cdn.brandfetch.io/domain/bankwest.com.au/",
+        "/_core/logos?domain=bankwest.com.au",
     );
 });
 it("keeps unknown transfers and ordinary merchants as plain text", async () => {

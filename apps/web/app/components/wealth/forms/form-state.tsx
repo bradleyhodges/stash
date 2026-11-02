@@ -130,7 +130,7 @@ export function useFieldBinding({
             label,
         };
     }, [value, defaultValue, required, disabled, validate, label]);
-    const { register, unregister, resetField, setValue, getValues } =
+    const { register, unregister, resetField, setValue, getValues, trigger } =
         form?.methods ?? {};
     const fields = form?.fields;
     const submitted = form?.methods.formState.isSubmitted ?? false;
@@ -184,6 +184,15 @@ export function useFieldBinding({
                 shouldValidate: submitted,
             });
     }, [value, name, getValues, setValue, submitted]);
+    const constraints = useRef({ required, disabled });
+    useEffect(() => {
+        const changed =
+            constraints.current.required !== required ||
+            constraints.current.disabled !== disabled;
+        constraints.current = { required, disabled };
+        // A condition can invalidate or resolve a submitted field without changing its value.
+        if (changed && submitted) void trigger?.(name);
+    }, [required, disabled, submitted, trigger, name]);
     const ref = useCallback(
         (element: Control | null) => {
             node.current = element;

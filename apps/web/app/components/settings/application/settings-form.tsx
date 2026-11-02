@@ -6,7 +6,7 @@ import type { AdminSettingsState } from "@repo/notifications/store";
 import { useState } from "react";
 
 import { ViewTabsList } from "../../wealth/shared/view-tabs";
-import { Workspace } from "../../wealth/shared/workspace";
+import { WorkspaceContainer } from "../../wealth/shared/workspace-container";
 import { useSettingsAction } from "../shared/use-settings-action";
 import { AboutPanel } from "./about-panel";
 import { ActivityPanel } from "./activity-panel";
@@ -48,11 +48,11 @@ export function SettingsForm({
 
     return (
         <>
-            <Workspace className="py-6 lg:py-12 lg:pb-12">
+            <WorkspaceContainer className="py-6 lg:py-12 lg:pb-12">
                 <h1 className="flex items-center gap-2.5 text-2xl leading-tight font-bold tracking-tight">
                     Application settings
                 </h1>
-            </Workspace>
+            </WorkspaceContainer>
 
             <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
                 <div className="relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border">
@@ -73,7 +73,7 @@ export function SettingsForm({
                     </div>
                 </div>
 
-                <Workspace refined className="pt-6!">
+                <WorkspaceContainer refined className="pt-6!">
                     <InstanceConfigForm
                         state={config}
                         encryptionReady={state.encryptionReady}
@@ -151,7 +151,7 @@ export function SettingsForm({
                     <TabsContent value="about">
                         {tab === "about" && <AboutPanel config={config} />}
                     </TabsContent>
-                </Workspace>
+                </WorkspaceContainer>
             </Tabs>
         </>
     );

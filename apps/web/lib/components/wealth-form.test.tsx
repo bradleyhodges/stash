@@ -687,9 +687,11 @@ describe("guided wealth forms", () => {
             ),
         ).toEqual(["unavailable"]);
         const logo = container.querySelector("label img");
-        const brandfetchLogo =
-            "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id";
-        expect(logo?.getAttribute("src")).toBe(brandfetchLogo);
+        const sharedLogo = new URL(
+            "/_core/logos?domain=example.com.au",
+            window.location.origin,
+        ).href;
+        expect(logo?.getAttribute("src")).toBe(sharedLogo);
         expect(logo?.closest("label")?.textContent).toContain("Portion 1");
         expect(logo?.getAttribute("alt")).toBe("");
         const choices = Array.from(
@@ -728,7 +730,7 @@ describe("guided wealth forms", () => {
             ),
         );
         const cardLogo = container.querySelector("li img");
-        expect(cardLogo?.getAttribute("src")).toBe(brandfetchLogo);
+        expect(cardLogo?.getAttribute("src")).toBe(sharedLogo);
         expect(cardLogo?.closest("li")?.textContent).toContain("Portion 1");
         expect(container.querySelectorAll("li img")).toHaveLength(1);
     });

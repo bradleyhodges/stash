@@ -4,6 +4,14 @@ Source of truth: [../plan.md](../plan.md). `open-matching.md` is explicitly excl
 
 ## Latest resume point — 2026-11-02
 
+The web acceptance repairs are complete and validated (712 component tests,
+11 setup/auth proxy tests, web typecheck and scoped Biome). See
+12-web-acceptance.md. The next major implementation is full AUD/NZD/USD support,
+explicitly required by the source plan but missing from the older stage list.
+Preserve the currency of existing allocations and planning records when adding
+configurable reporting/default currencies. Notification deployment audit and
+updated-container/final acceptance checks also remain.
+
 The local-development follow-up is committed: b4a0ee9 restores `pnpm dev` from
 apps/server through HTTPS Portless and repairs the verified local migration issues;
 ae1ee26 adds actual startup progress, migration counts, approximate remaining time,
@@ -15,7 +23,7 @@ The proprietary workers now live in `C:/Users/bradley/Projects/stash-pro/workers
 tracked by the separate Stash Pro repository. The prior notification-adapter files
 are already tracked there. The older paragraphs below are historical and do not
 prove current completion. Resume with the web regression changes still in this
-working tree, the current notification deployment audit, updated-container smoke,
+web acceptance checkpoint, the current notification deployment audit, updated-container smoke,
 and a complete requirement-by-requirement plan audit. Docker Desktop was stopped
 at the latest check. Do not mark the overall goal complete yet.
 

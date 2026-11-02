@@ -308,7 +308,16 @@ function IntegrationCard({
                     </div>
 
                     {integration.required ? (
-                        <Switch aria-hidden checked={true} disabled={true} />
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs text-kumo-subtle">
+                                Required
+                            </span>
+                            <Switch
+                                aria-hidden
+                                checked={true}
+                                disabled={true}
+                            />
+                        </div>
                     ) : (
                         <div className="flex items-center gap-2">
                             {saving && (

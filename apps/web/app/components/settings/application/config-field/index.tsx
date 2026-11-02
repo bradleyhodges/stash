@@ -139,7 +139,9 @@ export function ConfigField({
                                 </Fragment>
                             ),
                         ].filter(Boolean)
-                    ) : undefined
+                    ) : (
+                        description
+                    )
                 }
                 className={cn(
                     "peer/input relative",
@@ -175,37 +177,45 @@ export function ConfigField({
                             data-slot="end-children"
                         >
                             <Tooltip>
-                                <TooltipTrigger delay={400}>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            onChange(
-                                                key,
-                                                removing ? undefined : "",
-                                            )
-                                        }
-                                        data-slot="end-children-button"
-                                        className={cn(
-                                            "group flex h-9 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0 p-0 pr-1",
-                                            removing &&
-                                                "bg-gray-200 text-gray-500 hover:text-black",
-                                        )}
-                                    >
-                                        {removing ? (
-                                            <IconArrowBackUp
-                                                stroke={2}
-                                                className="size-5"
-                                            />
-                                        ) : (
-                                            <IconEraser
-                                                stroke={2}
-                                                className="size-5 text-kumo-subtle group-hover:text-kumo-default"
-                                            />
-                                        )}
-                                    </Button>
+                                <TooltipTrigger
+                                    delay={400}
+                                    render={
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={busy}
+                                            aria-label={
+                                                removing
+                                                    ? `Keep ${label}`
+                                                    : `Remove ${label}`
+                                            }
+                                            onClick={() =>
+                                                onChange(
+                                                    key,
+                                                    removing ? undefined : "",
+                                                )
+                                            }
+                                            data-slot="end-children-button"
+                                            className={cn(
+                                                "group flex h-9 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0 p-0 pr-1",
+                                                removing &&
+                                                    "bg-gray-200 text-gray-500 hover:text-black",
+                                            )}
+                                        />
+                                    }
+                                >
+                                    {removing ? (
+                                        <IconArrowBackUp
+                                            stroke={2}
+                                            className="size-5"
+                                        />
+                                    ) : (
+                                        <IconEraser
+                                            stroke={2}
+                                            className="size-5 text-kumo-subtle group-hover:text-kumo-default"
+                                        />
+                                    )}
                                 </TooltipTrigger>
 
                                 <TooltipContent className="px-2 py-1 text-xs">

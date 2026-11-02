@@ -114,7 +114,9 @@ export function FieldLayout({
                         {children}
                     </motion.div>
                 ) : (
-                    children
+                    <Fragment key={`${id}-${label}-field-children`}>
+                        {children}
+                    </Fragment>
                 )}
 
                 {!horizontal && description}

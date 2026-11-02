@@ -52,7 +52,7 @@ export function LogsPanel() {
 
             <ConfigSectionContent>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-                    <p role="status" className="text-xs text-kumo-subtle">
+                    <div role="status" className="text-xs text-kumo-subtle">
                         {logs.paused ? (
                             "Updates paused"
                         ) : logs.status === "reconnecting" ? (
@@ -90,7 +90,7 @@ export function LogsPanel() {
                         ) : (
                             logs.message
                         )}
-                    </p>
+                    </div>
 
                     <div className="flex gap-2">
                         {logs.status === "reconnecting" ||
@@ -153,9 +153,8 @@ export function LogsPanel() {
 
                 {logs.entries.length > 0 && (
                     <ScrollArea>
-                        <ol
+                        <div
                             data-slot="table"
-                            aria-label="Application log entries"
                             className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                             style={
                                 {
@@ -166,7 +165,7 @@ export function LogsPanel() {
                                 } as React.CSSProperties
                             }
                         >
-                            <li
+                            <div
                                 data-slot="header"
                                 className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-sm font-semibold text-kumo-subtle xl:gap-6"
                             >
@@ -176,12 +175,16 @@ export function LogsPanel() {
                                     Operation
                                 </span>
                                 <span>Message</span>
-                            </li>
+                            </div>
 
-                            <div className="w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm">
+                            <ol
+                                aria-label="Application log entries"
+                                className="m-0! w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm"
+                            >
                                 <AnimatePresence>
                                     {logsReady && !logs.paused && (
                                         <motion.li
+                                            key="waiting-for-entries"
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{
                                                 opacity: 1,
@@ -210,8 +213,8 @@ export function LogsPanel() {
                                             />
                                         ))}
                                 </AnimatePresence>
-                            </div>
-                        </ol>
+                            </ol>
+                        </div>
                     </ScrollArea>
                 )}
             </ConfigSectionContent>
@@ -225,6 +228,7 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
 
     return (
         <motion.li
+            data-slot="log-entry"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}

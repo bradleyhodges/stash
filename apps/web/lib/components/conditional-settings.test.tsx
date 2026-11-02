@@ -104,10 +104,11 @@ it("indents child settings across field types without indenting the parent or di
     );
     const rows = container.querySelectorAll("ul > li");
     expect(rows).toHaveLength(6);
-    expect(rows[0].classList.contains("ps-4")).toBe(false);
+    const childIndent =
+        "sm:data-[orientation=horizontal]:[&_[data-slot=field-layout]]:pl-6!";
+    expect(rows[0].classList.contains(childIndent)).toBe(false);
     for (const row of [...rows].slice(1)) {
-        expect(row.classList.contains("ps-4")).toBe(true);
-        expect(row.classList.contains("sm:ps-8")).toBe(true);
+        expect(row.classList.contains(childIndent)).toBe(true);
     }
     await toggle("Check versions");
     expect(onChange).toHaveBeenCalledWith("is_version_check_enabled", false);
@@ -364,6 +365,13 @@ it("clears a required error when its condition changes without hiding the field"
     await toggle("Require URL");
     expect(input("instance_url").required).toBe(false);
     expect(input("instance_url").getAttribute("aria-invalid")).toBeNull();
+    await submit();
+    expect(saved).toHaveBeenCalledOnce();
+    const control = input("instance_url");
+    await toggle("Require URL");
+    expect(input("instance_url")).toBe(control);
+    expect(control.required).toBe(true);
+    expect(control.getAttribute("aria-invalid")).toBe("true");
     await submit();
     expect(saved).toHaveBeenCalledOnce();
 });
