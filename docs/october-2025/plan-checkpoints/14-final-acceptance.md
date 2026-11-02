@@ -4,6 +4,13 @@ Root source: `83184c4`, branch `codex/october-platform`. Separate Stash Pro sour
 `f65efcb`, existing `main` branch. User changes remain excluded from commits.
 `open-matching.md` has not been implemented.
 
+While the ledger was being committed, concurrent commits `3aa9cf28`, `0485a721`
+and `7aaba7c4` changed Overview and its tests. They were preserved. A fresh focused
+run of wealth-report-currency, cash-flow-currency-plots, cash-flow and overview
+component files passed all **35 tests**; web typecheck also passes. The Goals/Super
+currency regression remains present. Earlier full-suite and image results below
+predate these concurrent changes; do not attribute them to the new Overview.
+
 ## Requirement matrix
 
 | Source-plan requirement | Implementation and evidence | Outcome |

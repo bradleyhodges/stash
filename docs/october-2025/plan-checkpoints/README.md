@@ -18,8 +18,10 @@ later checkpoints. Do not replay migrations based on an old checkpoint.
 
 Current source commits:
 
-- Stash: 83184c4, on codex/october-platform. Latest change fixes the Goals and
-  Super summary currency labels after the final syntax-tree audit.
+- Stash platform implementation: 83184c4, on codex/october-platform. This fixes
+  Goals/Super currency labels. Concurrent commits 3aa9cf28, 0485a721 and 7aaba7c4
+  subsequently updated Overview; preserved, with 35 affected component checks and
+  web typecheck passing. Latest platform ledger commit is a254742d plus this refresh.
 - Stash Pro: f65efcb, in C:/Users/bradley/Projects/stash-pro, on its existing
   main branch. The notification adapter now honors paid additional-instance
   capacity. ac00f33 includes it in the worker release checks.
@@ -50,6 +52,8 @@ do not kill unknown protected processes or overwrite the separate Pro route.
 - Full web component suite at 0f347cf: **774 passed, zero failures**.
 - Subsequent two-label correction: seven focused component checks, web typecheck
   and scoped Biome pass. No broad-suite rerun is claimed after this bounded fix.
+- Concurrent Overview update: all 35 affected currency/cash-flow/Overview component
+  checks and web typecheck pass. Earlier full-suite/image results predate this update.
 - Production image at 0f347cf: built successfully; full disposable PostgreSQL 18
   startup, encrypted backup/download, restart, streamed restore, original-password
   login and old-session invalidation smoke passed. The image predates the two-label
