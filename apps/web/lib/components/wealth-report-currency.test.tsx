@@ -3,13 +3,26 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AssetsContent } from "../../app/components/wealth/assets/assets-content";
+import { GoalsController } from "../../app/components/wealth/goals/controller";
 import { InvestmentMetrics } from "../../app/components/wealth/investments/investments-metrics";
 import { NetWorthChart } from "../../app/components/wealth/overview/net-worth-chart";
+import { SuperMetrics } from "../../app/components/wealth/super/super-metrics";
 import { money } from "../wealth/format";
 import type { Asset, Holding, Snapshot, WealthState } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" } },
+}));
+vi.mock("@/lib/wealth/client", () => ({
+    useWealth: () => ({ data: current }),
+}));
+vi.mock("@/lib/wealth/budget-plan", () => ({
+    useBudgetPlan: () => ({
+        data: { currency: current.reportingCurrency, monthlyUnallocated: 1234 },
+    }),
+}));
+vi.mock("../../app/components/wealth/goals/list", () => ({
+    GoalsList: () => null,
 }));
 vi.mock("../../app/components/wealth/assets/assets-provider", () => ({
     useAssets: () => ({
@@ -121,6 +134,17 @@ const data = {
     holdings,
     accounts: [],
     liabilities: [],
+    goals: [],
+    summary: {
+        assets: 0,
+        liabilities: 0,
+        super: 5678,
+        netWorth: 5678,
+        investable: 0,
+        excludedCurrencies: [],
+        incomplete: false,
+        missingBalances: 0,
+    },
     pagination,
     reportingCurrency: "AUD",
 };
@@ -160,6 +184,33 @@ it.each(currencies)(
         );
         for (const code of currencies)
             expect(container.textContent).toContain(`${code} asset`);
+    },
+);
+
+it.each(currencies)(
+    "shows the %s goal allowance and super summary in their report currency",
+    async (currency) => {
+        current = { ...data, reportingCurrency: currency };
+        await act(async () =>
+            root.render(
+                <>
+                    <GoalsController
+                        savingsHeading={<h2>Available for goals</h2>}
+                        listHeading={<h2>Goals</h2>}
+                    >
+                        {null}
+                    </GoalsController>
+                    <SuperMetrics data={current} />
+                </>,
+            ),
+        );
+        expect(container.textContent).toContain(
+            `${money(1234, currency)} / month`,
+        );
+        expect(container.textContent).toContain(money(5678, currency));
+        expect(container.textContent).toContain(
+            `${currency} · included in net worth`,
+        );
     },
 );
 

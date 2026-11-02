@@ -14,7 +14,8 @@ import { Metrics } from "../shared/metrics";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { GoalsList } from "./list";
 
-export function GoalsController({
+/** Show the available plan allowance in its own currency alongside saved goals. */
+export const GoalsController = ({
     savingsHeading,
     listHeading,
     children,
@@ -22,7 +23,7 @@ export function GoalsController({
     savingsHeading: ReactNode;
     listHeading: ReactNode;
     children: ReactNode;
-}) {
+}) => {
     const [page, setPage] = useState(1);
     const query = useWealth(page, "goals");
     const plan = useBudgetPlan();
@@ -55,7 +56,7 @@ export function GoalsController({
                               ? "Loading your plan…"
                               : plan.data.monthlyUnallocated === null
                                 ? "Complete your budget"
-                                : `${money(plan.data.monthlyUnallocated)} / month`}
+                                : `${money(plan.data.monthlyUnallocated, plan.data.currency)} / month`}
                     </p>
                     {plan.error && (
                         <Button
@@ -112,4 +113,4 @@ export function GoalsController({
             {children}
         </>
     );
-}
+};

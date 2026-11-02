@@ -251,6 +251,24 @@ Temporary verification tab closed. Full acceptance suites are next.
 
 ## Discovery pointers
 
+## Final currency acceptance — 2026-11-02
+
+At 0f347cf, the full web unit suite passed 1,576 tests with 24 intentional skips,
+and the full component suite passed all 774 tests. Reports are local ignored files
+`apps/web/.data/currency-acceptance-{unit,components}.json`.
+
+The final syntax-tree audit inspected all 214 production `money(...)` calls.
+It found two remaining implicit AUD labels: the Goals plan allowance and Super
+summary. Both now use their response currency, including the Super caption.
+The new NZD/USD regression cases failed before the fix and all seven report
+component cases pass afterward. Web typecheck and scoped Biome pass. The only
+remaining one-argument calls are in the explicitly Australian tax calculator.
+This display-only follow-up does not change calculations, saved data or tax rules.
+
+The production image at 0f347cf also built and passed the complete disposable
+backup/restore smoke. That image precedes these two label corrections; it is not
+claimed as a build of the later label fix. See checkpoint14 for runtime evidence.
+
 - Instance default exists: `stash.instance_config.currency`; its current schema
   accepts ISO currencies and its runtime cache is in `instance-config/index.ts`.
   No per-user reporting-currency preference exists in wealth preferences.
@@ -264,9 +282,9 @@ Temporary verification tab closed. Full acceptance suites are next.
 - Settings offers all ISO currencies; the shared supported catalogue now lists
   AUD/NZD/USD. Preserve existing record currencies and
   avoid silently relabelling other configured quote currencies during cutover.
-- Snapshot capture/jobs, transaction insights and payday options now use the
-  reporting currency. `apps/web/lib/wealth/budget-editor.ts`, form defaults and
-  many display components still hard-code AUD.
+- Snapshot capture/jobs, transaction insights, payday options, Budget editing,
+  shared and source-specific forms, planning and report displays now use their
+  report/record currency. Historical AUD defaults remain for compatibility.
 - Repository migration runner is `scripts/migrations.mjs`, not Drizzle Kit's
   generated initial schema workflow. Drizzle skill check: installed revision12,
   matching the current skills. Do not generate/reapply a replacement baseline.
