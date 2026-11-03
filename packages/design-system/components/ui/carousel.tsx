@@ -13,12 +13,12 @@ type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
 type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
 
-interface CarouselProps {
+type CarouselProps = {
     opts?: CarouselOptions;
     plugins?: CarouselPlugin;
     orientation?: "horizontal" | "vertical";
     setApi?: (api: CarouselApi) => void;
-}
+};
 
 type CarouselContextProps = {
     carouselRef: ReturnType<typeof useEmblaCarousel>[0];
@@ -99,37 +99,25 @@ function Carousel({
         api.on("select", onSelect);
 
         return () => {
-            api.off("reInit", onSelect);
-            api.off("select", onSelect);
+            api?.off("select", onSelect);
         };
     }, [api, onSelect]);
 
-    const contextValue = React.useMemo(
-        () => ({
-            carouselRef,
-            api: api,
-            opts,
-            orientation:
-                orientation || (opts?.axis === "y" ? "vertical" : "horizontal"),
-            scrollPrev,
-            scrollNext,
-            canScrollPrev,
-            canScrollNext,
-        }),
-        [
-            carouselRef,
-            api,
-            opts,
-            orientation,
-            scrollPrev,
-            scrollNext,
-            canScrollPrev,
-            canScrollNext,
-        ],
-    );
-
     return (
-        <CarouselContext.Provider value={contextValue}>
+        <CarouselContext.Provider
+            value={{
+                carouselRef,
+                api: api,
+                opts,
+                orientation:
+                    orientation ||
+                    (opts?.axis === "y" ? "vertical" : "horizontal"),
+                scrollPrev,
+                scrollNext,
+                canScrollPrev,
+                canScrollNext,
+            }}
+        >
             <div
                 onKeyDownCapture={handleKeyDown}
                 className={cn("relative", className)}

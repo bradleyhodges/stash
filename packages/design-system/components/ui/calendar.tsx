@@ -15,8 +15,6 @@ import {
     type Locale,
 } from "react-day-picker";
 
-import { formatCalendarDay } from "./calendar-day";
-
 function Calendar({
     className,
     classNames,
@@ -36,7 +34,7 @@ function Calendar({
         <DayPicker
             showOutsideDays={showOutsideDays}
             className={cn(
-                "group/calendar bg-background p-3 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
+                "group/calendar bg-background p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
                 String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
                 String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
                 className,
@@ -121,16 +119,16 @@ function Calendar({
                     defaultClassNames.day,
                 ),
                 range_start: cn(
-                    defaultClassNames.range_start,
                     "relative isolate z-0 rounded-l-(--cell-radius) bg-muted after:absolute after:inset-y-0 after:right-0 after:w-4 after:bg-muted",
+                    defaultClassNames.range_start,
                 ),
                 range_middle: cn(
                     "rounded-none",
                     defaultClassNames.range_middle,
                 ),
                 range_end: cn(
-                    defaultClassNames.range_end,
                     "relative isolate z-0 rounded-r-(--cell-radius) bg-muted after:absolute after:inset-y-0 after:left-0 after:w-4 after:bg-muted",
+                    defaultClassNames.range_end,
                 ),
                 today: cn(
                     "rounded-(--cell-radius) bg-muted text-foreground data-[selected=true]:rounded-none",
@@ -207,7 +205,7 @@ function CalendarDayButton({
     className,
     day,
     modifiers,
-    locale: _locale,
+    locale,
     ...props
 }: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
     const defaultClassNames = getDefaultClassNames();
@@ -221,7 +219,7 @@ function CalendarDayButton({
         <Button
             variant="ghost"
             size="icon"
-            data-day={formatCalendarDay(day.date)}
+            data-day={day.date.toLocaleDateString(locale?.code)}
             data-selected-single={
                 modifiers.selected &&
                 !modifiers.range_start &&

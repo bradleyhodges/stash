@@ -102,7 +102,6 @@ export async function loadHighlighter(language: string) {
                 lines: tokens.map((line) =>
                     line.map((token, index) => (
                         <span
-                            // biome-ignore lint/suspicious/noArrayIndexKey: The index is the line number, so this is a safe and reliable key
                             key={index}
                             style={token.htmlStyle as React.CSSProperties}
                             className="text-(--shiki-light) dark:text-(--shiki-dark)"
