@@ -1,12 +1,15 @@
 import "server-only";
 
+import {
+    type PayeeListInput,
+    payeeListSchema,
+} from "@repo/shared/payees/schemas";
+import type { PayeeList } from "@repo/shared/payees/types";
 import { queryResult, sql } from "../drizzle/query";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import { inTransaction, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
-import { type PayeeListInput, payeeListSchema } from "./schemas";
-import type { PayeeList } from "./types";
 
 /** Search and counts are scoped to the session owner, including archived references. */
 export function readPayees(

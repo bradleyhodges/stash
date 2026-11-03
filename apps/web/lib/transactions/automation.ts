@@ -1,8 +1,8 @@
 import { recurrenceBetween } from "@repo/database/budget/recurrence";
 import { recurringSchedule } from "@repo/database/budget/schedule";
 import { transactionIdentity } from "@repo/database/budget-matching/matcher";
-import { recordLink } from "@repo/database/records/links";
 import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
+import { recordLink } from "@repo/shared/records/links";
 import { median } from "simple-statistics";
 
 import type { Budget, Frequency } from "../wealth/types";

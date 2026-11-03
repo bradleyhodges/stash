@@ -1,4 +1,3 @@
-import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import {
     nextRecurrence,
     recurrenceBetween,
@@ -6,6 +5,7 @@ import {
     recurrenceSet,
 } from "@repo/database/budget/recurrence";
 import { recurringSchedule } from "@repo/database/budget/schedule";
+import { budgetEditorItemSchema } from "@repo/shared/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
 
 describe("date-only recurrence", () => {

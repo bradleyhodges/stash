@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import {
+    billMatchingCommandSchema,
+    billMatchingRuleSchema,
+    transactionIdentitySchema,
+} from "@repo/shared/budget-matching/schemas";
+import {
+    type BillMatchingRule,
+    type BillTransaction,
+    billTransactionKey,
+} from "@repo/shared/budget-matching/types";
 import {
     createBillMatcher,
     matchBillTransactions,
@@ -9,16 +19,6 @@ import {
     suggestBillConditions,
     transactionIdentity,
 } from "../budget-matching/matcher";
-import {
-    billMatchingCommandSchema,
-    billMatchingRuleSchema,
-    transactionIdentitySchema,
-} from "../budget-matching/schemas";
-import {
-    type BillMatchingRule,
-    type BillTransaction,
-    billTransactionKey,
-} from "../budget-matching/types";
 
 const connectionId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const charge = (

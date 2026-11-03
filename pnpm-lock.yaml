@@ -293,6 +293,9 @@ importers:
       '@repo/setup':
         specifier: workspace:*
         version: link:../../packages/setup
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@repo/txn-merchant':
         specifier: workspace:*
         version: link:../../packages/txn-merchant
@@ -645,6 +648,9 @@ importers:
       '@repo/crypto':
         specifier: workspace:*
         version: link:../crypto
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@repo/txn-merchant':
         specifier: workspace:*
         version: link:../txn-merchant
@@ -1068,6 +1074,9 @@ importers:
       '@repo/network':
         specifier: workspace:*
         version: link:../network
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: 1.0.0-rc.4
         version: 1.0.0-rc.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(arktype@2.2.8)(pg@8.23.1)(postgres@3.4.9(patch_hash=8b724788c2464ca085758ee9600cef0999d06b9292fba7e7396a4df3a6dfdc45))(typebox@1.1.38)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)

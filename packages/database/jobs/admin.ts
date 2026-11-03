@@ -1,6 +1,6 @@
+import { jobCommandSchema, jobHistorySchema } from "@repo/shared/jobs/schema";
 import { administrator, mutationLimit } from "../administration";
 import { inTransaction } from "../transaction";
-import { jobCommandSchema, jobHistorySchema } from "./schema";
 import { databaseNow, type ScheduleRow } from "./shared";
 import { JobAccessError, type JobMetadata, type NextOccurrence } from "./types";
 

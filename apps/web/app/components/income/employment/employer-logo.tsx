@@ -1,4 +1,4 @@
-import { toPublicId } from "@repo/database/records/identifiers";
+import { toPublicId } from "@repo/shared/records/identifiers";
 
 import { BusinessLogo } from "../../wealth/shared/business-logo";
 

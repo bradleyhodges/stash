@@ -9,12 +9,12 @@ import {
     rentalDueDates,
 } from "@repo/database/income/rental-payments";
 import { assertRentalScheduleUpdate } from "@repo/database/income/rental-schedule";
-import { rentalInputSchema } from "@repo/database/income/schemas";
+import { rentalInputSchema } from "@repo/shared/income/schemas";
 import type {
     IncomeReceipt,
     IncomeRule,
     RentalInput,
-} from "@repo/database/income/types";
+} from "@repo/shared/income/types";
 import { describe, expect, it } from "vitest";
 
 const rental: RentalInput & { id: string } = {

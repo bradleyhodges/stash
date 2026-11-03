@@ -1,5 +1,4 @@
 import { readPayees } from "@repo/database/payees/read";
-import { payeeListSchema } from "@repo/database/payees/schemas";
 import {
     privatePayeeCommand,
     publicPayeeCommandSchema,
@@ -7,7 +6,8 @@ import {
 } from "@repo/database/payees/wire";
 import { writePayee } from "@repo/database/payees/write";
 import { DomainError } from "@repo/database/query";
-import { toPublicId } from "@repo/database/records/identifiers";
+import { payeeListSchema } from "@repo/shared/payees/schemas";
+import { toPublicId } from "@repo/shared/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";

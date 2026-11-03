@@ -1,8 +1,11 @@
 import "server-only";
 
+import type {
+    MetalQuoteInput,
+    MetalSymbol,
+} from "@repo/shared/wealth/metals/types";
 import { inTransaction } from "../../transaction";
 import { claimMetalRequest, recordMetalPrice } from "./repository";
-import type { MetalQuoteInput, MetalSymbol } from "./types";
 
 /** Each daily attempt is committed before fetch; failures never spend quota on automatic retries. */
 export async function syncMetalPrices({

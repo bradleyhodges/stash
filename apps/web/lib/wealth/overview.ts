@@ -1,12 +1,12 @@
-import type { ResolvedAllocation } from "@repo/database/budget/allocation-types";
 import { planOccurrences } from "@repo/database/budget/schedule";
-import type { PlanEntry, PlanOccurrence } from "@repo/database/budget/types";
 import {
     addFlowDays,
     type CashFlow,
     currentFlowMonth,
 } from "@repo/database/transactions/cash-flow";
 import { transactionQueryParams } from "@repo/database/transactions/filters";
+import type { ResolvedAllocation } from "@repo/shared/budget/allocation-types";
+import type { PlanEntry, PlanOccurrence } from "@repo/shared/budget/types";
 
 import { accountHealth } from "./account-view";
 import { dateLabel, money, percent } from "./format";

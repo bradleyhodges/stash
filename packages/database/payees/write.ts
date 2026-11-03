@@ -1,8 +1,11 @@
 import "server-only";
 
+import {
+    type PayeeCommand,
+    payeeCommandSchema,
+} from "@repo/shared/payees/schemas";
 import { DomainError } from "../query";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
-import { type PayeeCommand, payeeCommandSchema } from "./schemas";
 
 /** Owner locking serializes names and budget references with all other financial writes. */
 export async function writePayeeInTransaction(

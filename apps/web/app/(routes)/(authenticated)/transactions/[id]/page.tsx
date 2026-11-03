@@ -1,9 +1,9 @@
 import { DomainError } from "@repo/database/query";
-import { fromPublicId } from "@repo/database/records/identifiers";
 import {
     publicTransaction,
     publicTransactionCategory,
 } from "@repo/database/records/wire/transactions";
+import { fromPublicId } from "@repo/shared/records/identifiers";
 import { notFound } from "next/navigation";
 
 import { TextLink } from "@/app/components/wealth/shared/text-link";

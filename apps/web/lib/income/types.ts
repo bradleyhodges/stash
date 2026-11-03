@@ -1,1 +1,1 @@
-export * from "@repo/database/income/types";
+export * from "@repo/shared/income/types";

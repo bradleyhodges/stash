@@ -1,7 +1,7 @@
 "use client";
 
-import type { PlanEntry } from "@repo/database/budget/types";
 import { EChartsBarChart } from "@repo/design-system/components/evilcharts/charts/echarts-bar-chart";
+import type { PlanEntry } from "@repo/shared/budget/types";
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
 

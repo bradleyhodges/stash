@@ -1,10 +1,7 @@
 "use client";
 
-import type {
-    PayeeCommand,
-    PayeeListInput,
-} from "@repo/database/payees/schemas";
-import type { PayeeList } from "@repo/database/payees/types";
+import type { PayeeCommand, PayeeListInput } from "@repo/shared/payees/schemas";
+import type { PayeeList } from "@repo/shared/payees/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 

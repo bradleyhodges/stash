@@ -1,11 +1,11 @@
+import type { Tables } from "@repo/database/types/supabase";
 import {
     incomeReceiptsSchema,
     incomeStateSchema,
-} from "@repo/database/income/schemas";
-import { recordLink } from "@repo/database/records/links";
-import { recordLinkSchema } from "@repo/database/records/schemas";
-import type { Tables } from "@repo/database/types/supabase";
-import { wealthStateSchema } from "@repo/database/wealth/schemas";
+} from "@repo/shared/income/schemas";
+import { recordLink } from "@repo/shared/records/links";
+import { recordLinkSchema } from "@repo/shared/records/schemas";
+import { wealthStateSchema } from "@repo/shared/wealth/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));

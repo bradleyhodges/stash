@@ -1,6 +1,5 @@
 "use client";
 
-import { BUDGET_COLUMNS } from "@repo/database/budget/editor-types";
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -9,6 +8,7 @@ import {
 } from "@repo/design-system/components/dropdown-menu";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
+import { BUDGET_COLUMNS } from "@repo/shared/budget/editor-types";
 import {
     IconAdjustmentsHorizontal,
     IconCheck,

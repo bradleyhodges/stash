@@ -1,5 +1,5 @@
 import type { Tables } from "@repo/database/types/supabase";
-import { wealthStateSchema } from "@repo/database/wealth/schemas";
+import { wealthStateSchema } from "@repo/shared/wealth/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 import type { BankAccount } from "./types";

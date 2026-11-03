@@ -4,11 +4,6 @@ import {
     suggestBillConditions,
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
-import type {
-    BillMatchingRule,
-    BillPaymentPrefill,
-} from "@repo/database/budget-matching/types";
-import { createPublicId } from "@repo/database/records/identifiers";
 import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
@@ -16,6 +11,11 @@ import {
     type ButtonProps,
 } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
+import type {
+    BillMatchingRule,
+    BillPaymentPrefill,
+} from "@repo/shared/budget-matching/types";
+import { createPublicId } from "@repo/shared/records/identifiers";
 import { IconGitCompare, IconHelp } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
 

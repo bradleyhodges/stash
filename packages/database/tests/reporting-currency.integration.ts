@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, afterEach, test } from "node:test";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
+import { DEFAULT_PLANNING_SETTINGS } from "@repo/shared/wealth/types";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { connectionSettings } from "../connection-settings";
 import { readReportingCurrencyInTransaction } from "../instance-config/currency";
-import { createPublicId, fromPublicId } from "../records/identifiers";
 import { closeDatabase, inTransaction, type Transaction } from "../transaction";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { snapshotDetailsSchema } from "../wealth/snapshot-details";
 import { captureSnapshot } from "../wealth/snapshots";
-import { DEFAULT_PLANNING_SETTINGS } from "../wealth/types";
 import { writeWealthInTransaction } from "../wealth/write";
 
 const currencies = ["AUD", "NZD", "USD"] as const;

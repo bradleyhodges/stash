@@ -1,7 +1,6 @@
+import type { RecordLink } from "@repo/shared/records/links";
 import { z } from "zod";
-
 import { fromMinorUnits } from "../money";
-import type { RecordLink } from "../records/links";
 import {
     filterInstant,
     selectionFields,

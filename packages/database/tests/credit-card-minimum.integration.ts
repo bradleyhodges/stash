@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { inTransaction, transactionClient } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { liabilityDto } from "../wealth/read";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 async function main() {

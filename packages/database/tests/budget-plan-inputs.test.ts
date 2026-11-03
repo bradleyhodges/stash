@@ -8,8 +8,8 @@ import {
 
 afterEach(closeNativeFixtures);
 
+import { DEFAULT_BUDGET_COLUMNS } from "@repo/shared/budget/editor-types";
 import { readBudgetEditor, readBudgetRevision } from "../budget/editor-read";
-import { DEFAULT_BUDGET_COLUMNS } from "../budget/editor-types";
 import { loanPayoffDetails } from "../budget/loan-payoff";
 import { DEFAULT_PAYDAY_SOURCE } from "../budget/payday-options";
 import { readBudgetPlanInputs } from "../budget/plan-inputs";

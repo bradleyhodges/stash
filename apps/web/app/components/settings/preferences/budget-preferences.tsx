@@ -1,11 +1,11 @@
 "use client";
 
-import type { BudgetEditorState } from "@repo/database/budget/editor-types";
 import {
     paydaySourceOptions,
     resolvePaydaySource,
 } from "@repo/database/budget/payday-options";
 import { Spinner } from "@repo/design-system/components/spinner";
+import type { BudgetEditorState } from "@repo/shared/budget/editor-types";
 import { useState } from "react";
 
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";

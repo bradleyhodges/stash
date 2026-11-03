@@ -1,13 +1,13 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/react/sortable";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/lib/utils";
 import type {
     AllocationPlan,
     RoutedEntry,
-} from "@repo/database/budget/allocation-types";
-import type { BudgetColumn } from "@repo/database/budget/editor-types";
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { cn } from "@repo/design-system/lib/utils";
+} from "@repo/shared/budget/allocation-types";
+import type { BudgetColumn } from "@repo/shared/budget/editor-types";
 import {
     IconChevronDown,
     IconGripVertical,

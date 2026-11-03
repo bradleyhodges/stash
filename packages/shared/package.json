@@ -4,14 +4,25 @@
     "private": true,
     "type": "module",
     "exports": {
-        ".": "./src/index.ts",
-        "./*": "./src/*"
+        ".": "./index.ts",
+        "./*": "./src/*",
+        "./wealth/*": "./src/wealth/*.ts",
+        "./income/*": "./src/income/*.ts",
+        "./transactions/*": "./src/transactions/*.ts",
+        "./payees/*": "./src/payees/*.ts",
+        "./market/*": "./src/market/*.ts",
+        "./budget/*": "./src/budget/*.ts",
+        "./budget-matching/*": "./src/budget-matching/*.ts",
+        "./records/*": "./src/records/*.ts",
+        "./merchants/*": "./src/merchants/*.ts",
+        "./jobs/*": "./src/jobs/*.ts"
     },
     "scripts": {
         "build": "pnpm run build:timezones",
         "build:timezones": "tsx scripts/buildTimezones.mjs",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
-        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+        "test": "tsx --test tests/domain-contracts.test.mjs"
     },
     "dependencies": {
         "currency-codes-ts": "^3.0.0",

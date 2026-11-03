@@ -1,4 +1,4 @@
-import type { RecordDetail } from "../types";
+import type { RecordDetail } from "@repo/shared/records/types";
 import { publicAllocationPlan, publicResolvedAllocation } from "./budget";
 import {
     publicEmployer,

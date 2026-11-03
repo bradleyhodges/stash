@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-
-import postgres from "postgres";
-
-import { budgetPlanCommandSchema } from "../budget/schemas";
-import { writeBudgetPlanInTransaction } from "../budget/write";
-import { createPublicId, fromPublicId } from "../records/identifiers";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import {
     MAX_BUDGET_CATEGORY_ORDER,
     MAX_BUDGET_ITEM_ORDER,
-} from "../transactions/category-limits";
+} from "@repo/shared/transactions/category-limits";
+import postgres from "postgres";
+import { writeBudgetPlanInTransaction } from "../budget/write";
 import { writeTransactionInTransaction } from "../transactions/write";
 
 /** Migrations and fixtures run only in a disposable local database and roll back together. */

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
+import type { WealthCommand } from "@repo/shared/wealth/types";
 import { selectHoldingPriceSource } from "../market/holdings";
 import { DomainError } from "../query";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
@@ -19,9 +21,7 @@ import {
 } from "./liabilities";
 import { lockMetalValuations } from "./metals/repository";
 import { savePlanning, writeBudget, writeGoal } from "./planning";
-import { wealthCommandSchema } from "./schemas";
 import { captureSnapshot } from "./snapshots";
-import type { WealthCommand } from "./types";
 
 /** Visible routing only: each domain owns its queries and validation in a named module. */
 async function dispatch(

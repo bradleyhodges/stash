@@ -2,8 +2,8 @@ import {
     closeNativeFixtures,
     nativeTableFixture,
 } from "@repo/database/tests/native-table-fixture";
-import { wealthStateSchema } from "@repo/database/wealth/schemas";
-import { DEFAULT_PLANNING_SETTINGS } from "@repo/database/wealth/types";
+import { wealthStateSchema } from "@repo/shared/wealth/schemas";
+import { DEFAULT_PLANNING_SETTINGS } from "@repo/shared/wealth/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));

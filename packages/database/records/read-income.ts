@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { RecordDetail } from "@repo/shared/records/types";
 import { queryRecordResult, sql } from "../drizzle/query";
 import { readIncomeDetailChoices } from "../income/detail-choices";
 import { propertyDto } from "../income/dto";
@@ -14,7 +15,6 @@ import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { ownedRecord, unavailable } from "./owned";
-import type { RecordDetail } from "./types";
 
 async function employer(db: DatabaseClient, user: string, id: string) {
     const row = queryData(

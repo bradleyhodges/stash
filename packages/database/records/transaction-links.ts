@@ -1,4 +1,4 @@
-import { toPublicId } from "./identifiers";
+import { toPublicId } from "@repo/shared/records/identifiers";
 
 /** Local transaction IDs remain scoped by owned connection and account at the destination. */
 export function transactionHref({

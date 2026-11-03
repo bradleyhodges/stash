@@ -1,6 +1,5 @@
 "use client";
 
-import type { JobCommand } from "@repo/database/jobs/schema";
 import {
     DialogDescription,
     DialogFooter,
@@ -8,6 +7,7 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { JobCommand } from "@repo/shared/jobs/schema";
 import { useRef, useState } from "react";
 
 import {

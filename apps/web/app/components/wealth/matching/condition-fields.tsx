@@ -1,7 +1,7 @@
 "use client";
-import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { TagInput } from "@repo/design-system/components/tag-input";
+import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
 import { useId } from "react";
 
 import { Field } from "../forms/field";

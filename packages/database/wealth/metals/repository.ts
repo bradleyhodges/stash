@@ -1,10 +1,13 @@
 import "server-only";
 
+import type {
+    MetalQuoteInput,
+    MetalSymbol,
+} from "@repo/shared/wealth/metals/types";
 import { instanceConfigFields } from "../../instance-config/schema";
 import { DomainError } from "../../query";
 import { requireRow, type Transaction } from "../../transaction";
 import { wealthToday } from "../reporting-date";
-import type { MetalQuoteInput, MetalSymbol } from "./types";
 
 /** Lock before asset rows so holdings created during a sync cannot miss its new quote. */
 export async function lockMetalValuations(sql: Transaction) {

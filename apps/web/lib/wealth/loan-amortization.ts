@@ -1,4 +1,4 @@
-import type { Frequency } from "@repo/database/wealth/types";
+import type { Frequency } from "@repo/shared/wealth/types";
 
 export interface LoanSimulationInput {
     asOf: string;

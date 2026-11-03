@@ -5,12 +5,12 @@ import {
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
 import { suggestBillPaymentPrefill } from "@repo/database/budget-matching/prefill";
-import { billMatchingRuleSchema } from "@repo/database/budget-matching/schemas";
+import { billMatchingRuleSchema } from "@repo/shared/budget-matching/schemas";
 import {
     type BillMatchingRule,
     type BillTransaction,
     billTransactionKey,
-} from "@repo/database/budget-matching/types";
+} from "@repo/shared/budget-matching/types";
 import { describe, expect, it } from "vitest";
 
 const charge = (

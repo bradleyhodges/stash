@@ -1,7 +1,2 @@
-import { z } from "zod";
-
-export const wealthPreferencesSchema = z.strictObject({
-    useHistoricalRateScenarios: z.boolean(),
-});
-
-export type WealthPreferences = z.infer<typeof wealthPreferencesSchema>;
+/** Compatibility export; shared domain contracts live in @repo/shared. */
+export * from "@repo/shared/wealth/preferences-schema";

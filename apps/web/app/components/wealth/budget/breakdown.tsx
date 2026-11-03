@@ -1,6 +1,6 @@
 "use client";
 
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { type ReactNode, useMemo, useState } from "react";
 import { Cell, Pie, PieChart } from "recharts";
 

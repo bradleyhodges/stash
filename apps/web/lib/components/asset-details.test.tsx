@@ -1,7 +1,7 @@
 import type {
     PropertyDetails,
     VehicleDetails,
-} from "@repo/database/wealth/types";
+} from "@repo/shared/wealth/types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {

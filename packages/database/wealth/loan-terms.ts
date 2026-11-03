@@ -1,11 +1,10 @@
-import { z } from "zod/v4";
-
 import {
     type BankLoanTerms,
     type Frequency,
     LOAN_SYNCED_FIELDS,
     type LoanSyncedField,
-} from "./types";
+} from "@repo/shared/wealth/types";
+import { z } from "zod/v4";
 
 const object = (value: unknown): Record<string, unknown> =>
     value && typeof value === "object" && !Array.isArray(value)

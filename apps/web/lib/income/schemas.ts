@@ -1,11 +1,11 @@
-import * as internal from "@repo/database/income/schemas";
 import * as identifiers from "@repo/database/records/wire/income";
 import { wireSchema } from "@repo/database/records/wire/schema";
+import * as internal from "@repo/shared/income/schemas";
 
 export {
     incomeReceiptQuerySchema,
     incomeStateQuerySchema,
-} from "@repo/database/income/schemas";
+} from "@repo/shared/income/schemas";
 
 const _employerInputSchema = wireSchema(
     internal.employerInputSchema,

@@ -1,6 +1,6 @@
+import { incomeStateSchema } from "@repo/shared/income/schemas";
 import { queryRows, sql } from "../drizzle/query";
 import { readIncomeState } from "../income/read";
-import { incomeStateSchema } from "../income/schemas";
 import { readIncomeRecord } from "../records/read-income";
 import { createDatabaseClient } from "../server";
 import { closeDatabase } from "../transaction";

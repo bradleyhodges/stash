@@ -1,6 +1,5 @@
+import { ulidSchema } from "@repo/shared/records/identifiers";
 import { z } from "zod";
-
-import { ulidSchema } from "../records/identifiers";
 import { selectionFields, transactionDate, validFilterRange } from "./filters";
 import { ruleConditionsSchema } from "./rule-conditions";
 

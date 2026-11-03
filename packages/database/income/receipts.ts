@@ -1,10 +1,12 @@
 import "server-only";
 
+import { incomeReceiptQuerySchema } from "@repo/shared/income/schemas";
+import type { IncomeReceipts, IncomeTarget } from "@repo/shared/income/types";
+import { recordLink } from "@repo/shared/records/links";
 import { type DatabaseClient, getDatabase } from "../drizzle/client";
 import { queryDtoPage, sql } from "../drizzle/query";
 import { fromMinorUnits } from "../money";
 import { collectRows, pageRows, queryTimeout } from "../query";
-import { recordLink } from "../records/links";
 import { stripeMajor } from "../stripe/money";
 import {
     matchesRuleConditions,
@@ -22,8 +24,6 @@ import {
     targetKey,
 } from "./matching";
 import { incomeContext, ruleDto } from "./read";
-import { incomeReceiptQuerySchema } from "./schemas";
-import type { IncomeReceipts, IncomeTarget } from "./types";
 
 export interface ReceiptQuery {
     from: string;

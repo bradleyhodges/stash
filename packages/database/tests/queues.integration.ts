@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-
+import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
 import { catalogueVersion } from "@repo/txn-merchant";
-
-import { merchantCommandSchema } from "../merchants/schemas";
 import { merchantInTransaction, nextMerchantRetry } from "../merchants/write";
 import { commandSchema, redbarkInTransaction } from "../redbark/commands";
 import { inTransaction, requireRow, transactionClient } from "../transaction";

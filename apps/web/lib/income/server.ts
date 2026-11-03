@@ -5,10 +5,6 @@ import {
     type ReceiptQuery,
     readIncomeReceipts as readReceipts,
 } from "@repo/database/income/receipts";
-import {
-    incomeReceiptsSchema,
-    incomeStateSchema,
-} from "@repo/database/income/schemas";
 import { writeIncome } from "@repo/database/income/write";
 import { DomainError } from "@repo/database/query";
 import {
@@ -17,6 +13,10 @@ import {
     publicIncomeResult,
     publicIncomeState,
 } from "@repo/database/records/wire/income";
+import {
+    incomeReceiptsSchema,
+    incomeStateSchema,
+} from "@repo/shared/income/schemas";
 
 import { WealthAccessError } from "../wealth/security";
 import { reportWealthFailure } from "../wealth/server";

@@ -1,14 +1,6 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/react/sortable";
-import type {
-    AllocationPlan,
-    RoutedEntry,
-} from "@repo/database/budget/allocation-types";
-import {
-    BUDGET_PRIORITIES,
-    type BudgetColumn,
-} from "@repo/database/budget/editor-types";
 import {
     ANNUAL_PAYMENTS,
     PLAN_FREQUENCIES,
@@ -21,6 +13,14 @@ import {
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
+import type {
+    AllocationPlan,
+    RoutedEntry,
+} from "@repo/shared/budget/allocation-types";
+import {
+    BUDGET_PRIORITIES,
+    type BudgetColumn,
+} from "@repo/shared/budget/editor-types";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 

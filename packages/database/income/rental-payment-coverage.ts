@@ -1,3 +1,4 @@
+import type { IncomeReceipt, RentalInput } from "@repo/shared/income/types";
 import { queryResult, sql } from "../drizzle/query";
 import { getInstanceConfig } from "../instance-config";
 import { collectRows, queryData } from "../query";
@@ -5,7 +6,6 @@ import type { DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { receiptDate } from "./matching";
 import type { RuleRow } from "./projections";
-import type { IncomeReceipt, RentalInput } from "./types";
 
 /** Sync completion, rather than an individual transaction timestamp, establishes cache freshness. */
 export async function readRentalCoverageSources(

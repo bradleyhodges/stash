@@ -1,6 +1,6 @@
 import { DomainError } from "@repo/database/query";
-import { toPublicId } from "@repo/database/records/identifiers";
 import { readAssetBudgetOptions } from "@repo/database/wealth/asset-options";
+import { toPublicId } from "@repo/shared/records/identifiers";
 import { NextResponse } from "next/server";
 
 import { WealthAccessError } from "@/lib/wealth/security";

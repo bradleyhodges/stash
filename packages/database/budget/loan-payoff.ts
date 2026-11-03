@@ -1,25 +1,10 @@
+import type { LoanPayoffDetails } from "@repo/shared/budget/loan-payoff-types";
+import type { Liability } from "@repo/shared/wealth/types";
 import { parseBankLoanTerms, resolveLoanTerms } from "../wealth/loan-terms";
-import type { Liability } from "../wealth/types";
 import { ANNUAL_PAYMENTS } from "./schedule";
 
-export interface LoanPayoffDetails {
-    balance: number | null;
-    annualRate: number | null;
-    rateSource: "bank" | "liability";
-    rateType: string | null;
-    repaymentType: string | null;
-    kind: Liability["type"];
-    minimumMonthlyPayment: number | null;
-    minimumSource: "bank" | "liability";
-    scheduledMonthlyPayment: number;
-    scheduledAmount: number;
-    originalAmount: number | null;
-    loanEndDate: string | null;
-    offsetEnabled: boolean;
-    observedAt: string | null;
-    balanceObservedAt: string | null;
-    lender: string | null;
-}
+export type { LoanPayoffDetails } from "@repo/shared/budget/loan-payoff-types";
+
 const object = (value: unknown): Record<string, unknown> =>
     value && typeof value === "object" && !Array.isArray(value)
         ? (value as Record<string, unknown>)

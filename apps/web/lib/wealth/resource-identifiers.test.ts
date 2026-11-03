@@ -5,7 +5,7 @@ import {
     publicSourceKey,
     RESOURCE_KINDS,
     toPublicId,
-} from "@repo/database/records/identifiers";
+} from "@repo/shared/records/identifiers";
 import { describe, expect, it } from "vitest";
 
 const id = "01M4QMYT73B7FANB0FQAXJ26CM";

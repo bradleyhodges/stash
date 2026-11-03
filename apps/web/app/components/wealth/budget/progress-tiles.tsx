@@ -1,10 +1,10 @@
 "use client";
 
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import {
     type ChartConfig,
     EChartsPieChart,
 } from "@repo/design-system/components/evilcharts/charts/echarts-pie-chart";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import {
     IconArrowRight,
     IconCurrencyDollar,

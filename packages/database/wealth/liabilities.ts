@@ -1,5 +1,12 @@
 import "server-only";
 
+import {
+    type BankLoanTerms,
+    type LiabilityInput,
+    LOAN_SYNCED_FIELDS,
+    type LoanSyncedField,
+    type WealthCommand,
+} from "@repo/shared/wealth/types";
 import { defaultBudgetCategory } from "../budget/categories";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
@@ -14,13 +21,6 @@ import {
     parseBankLoanTerms,
     resolveLoanTerms,
 } from "./loan-terms";
-import {
-    type BankLoanTerms,
-    type LiabilityInput,
-    LOAN_SYNCED_FIELDS,
-    type LoanSyncedField,
-    type WealthCommand,
-} from "./types";
 
 /** Asset references include archived assets when changing their historical currency. */
 async function hasAssetLinks(

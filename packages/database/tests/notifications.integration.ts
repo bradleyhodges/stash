@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { ulidSchema } from "@repo/shared/records/identifiers";
 import { digestSchema } from "../../notifications/digest";
 import {
     claimDeliveryInTransaction,
@@ -9,7 +9,6 @@ import {
 } from "../../notifications/repository/delivery";
 import { buildDigest } from "../../notifications/repository/digest";
 import { preferencesSchema } from "../../notifications/schemas";
-import { ulidSchema } from "../records/identifiers";
 import { inTransaction, requireRow, transactionClient } from "../transaction";
 
 /** Read-only response contracts followed by isolated, rolled-back permission and queue checks. */

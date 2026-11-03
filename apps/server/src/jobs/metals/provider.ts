@@ -1,4 +1,4 @@
-import type { MetalQuoteInput } from "@repo/database/wealth/metals/types";
+import type { MetalQuoteInput } from "@repo/shared/wealth/metals/types";
 import { z } from "zod/v4";
 
 const price = z.number().positive();

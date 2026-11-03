@@ -1,14 +1,6 @@
 "use client";
 
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
-import {
-    BUDGET_PRIORITIES,
-    type BudgetEditorItem,
-    type BudgetPriority,
-} from "@repo/database/budget/editor-types";
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
-import type { BillMatchingRule } from "@repo/database/budget-matching/types";
-import { createPublicId } from "@repo/database/records/identifiers";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     SelectGroup,
@@ -19,6 +11,14 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { TagInput } from "@repo/design-system/components/tag-input";
 import { Textarea } from "@repo/design-system/components/textarea";
 import { cn } from "@repo/design-system/lib/utils";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
+import {
+    BUDGET_PRIORITIES,
+    type BudgetEditorItem,
+    type BudgetPriority,
+} from "@repo/shared/budget/editor-types";
+import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
+import { createPublicId } from "@repo/shared/records/identifiers";
 import {
     IconArrowNarrowLeftDashed,
     IconArrowNarrowRightDashed,

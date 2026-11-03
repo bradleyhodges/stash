@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+    FX_CURRENCIES,
+    type MarketObservation,
+} from "@repo/shared/market/types";
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import {
@@ -9,7 +13,6 @@ import {
 } from "../wealth/metals/repository";
 import { wealthToday } from "../wealth/reporting-date";
 import { applyCryptoPrices } from "./holdings";
-import { FX_CURRENCIES, type MarketObservation } from "./types";
 
 interface Settings {
     metals: boolean;

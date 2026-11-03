@@ -8,12 +8,12 @@ import {
 
 afterEach(closeNativeFixtures);
 
-import { budgetItemsSaveSchema } from "../budget/editor-schemas";
-import { readTransactionCategories } from "../transactions/categories";
+import { budgetItemsSaveSchema } from "@repo/shared/budget/editor-schemas";
 import {
     MAX_BUDGET_CATEGORY_ORDER,
     MAX_BUDGET_ITEM_ORDER,
-} from "../transactions/category-limits";
+} from "@repo/shared/transactions/category-limits";
+import { readTransactionCategories } from "../transactions/categories";
 import type { Database } from "../types/supabase";
 
 type Row = Pick<

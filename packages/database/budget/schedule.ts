@@ -1,11 +1,11 @@
-import { recurrenceBetween } from "./recurrence";
 import type {
     BudgetPlan,
     PlanEntry,
     PlanFrequency,
     PlanOccurrence,
     PlanSchedule,
-} from "./types";
+} from "@repo/shared/budget/types";
+import { recurrenceBetween } from "./recurrence";
 
 export const PLAN_FREQUENCIES: Record<PlanFrequency, string> = {
     week: "Weekly",

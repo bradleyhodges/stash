@@ -1,6 +1,5 @@
 "use client";
 
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { paydayPlan } from "@repo/database/budget/allocations";
 import {
     combinedPaydayFrequency,
@@ -9,6 +8,7 @@ import {
     resolvePaydaySource,
 } from "@repo/database/budget/payday-options";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { IconArrowRight } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 

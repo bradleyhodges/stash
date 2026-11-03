@@ -1,8 +1,11 @@
 import "server-only";
 
+import type {
+    MetalPrices,
+    MetalSymbol,
+} from "@repo/shared/wealth/metals/types";
 import { inTransaction } from "../../transaction";
 import { instanceCurrency } from "./repository";
-import type { MetalPrices, MetalSymbol } from "./types";
 
 /** Read a record's cached currency, or the current default, without spending provider quota. */
 export const readMetalPrices = async (

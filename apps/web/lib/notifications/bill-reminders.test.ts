@@ -1,4 +1,4 @@
-import type { PlanEntry } from "@repo/database/budget/types";
+import type { PlanEntry } from "@repo/shared/budget/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

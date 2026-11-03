@@ -2,11 +2,7 @@ import {
     snapshotDetails,
     snapshotDetailsSchema,
 } from "@repo/database/wealth/snapshot-details";
-import type {
-    Asset,
-    BankAccount,
-    Liability,
-} from "@repo/database/wealth/types";
+import type { Asset, BankAccount, Liability } from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
 describe("monthly wealth detail", () => {

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Liability } from "@repo/shared/wealth/types";
 import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
@@ -7,7 +8,6 @@ import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { liabilityDto } from "./read";
 import { wealthToday } from "./snapshots";
-import type { Liability } from "./types";
 
 export interface LiabilityPerformanceLoan extends Liability {
     /** Annual percentage rate; null means unavailable, distinct from a genuine zero. */

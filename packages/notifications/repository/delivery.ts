@@ -1,12 +1,12 @@
 import "server-only";
 
-import { ulidSchema } from "@repo/database/records/identifiers";
 import {
     inTransaction,
     lockOwner,
     type SqlRow,
     type Transaction,
 } from "@repo/database/transaction";
+import { ulidSchema } from "@repo/shared/records/identifiers";
 import { z } from "zod/v4";
 
 import { NotificationError } from "../errors";

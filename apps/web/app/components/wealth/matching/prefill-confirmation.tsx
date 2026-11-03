@@ -1,9 +1,9 @@
 "use client";
 
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import type { BillPaymentPrefill } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { BillPaymentPrefill } from "@repo/shared/budget-matching/types";
 import { useId } from "react";
 
 import { dateLabel, money } from "@/lib/wealth/format";

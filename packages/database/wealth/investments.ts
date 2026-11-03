@@ -1,9 +1,9 @@
 import "server-only";
 
+import type { WealthCommand } from "@repo/shared/wealth/types";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
-import type { WealthCommand } from "./types";
 
 export async function recordTrade(
     sql: Transaction,

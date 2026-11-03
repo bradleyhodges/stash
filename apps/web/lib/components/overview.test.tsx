@@ -1,10 +1,10 @@
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import {
     aggregateCashFlow,
     type CashFlow,
     type CashFlowFilters,
     type FlowEntry,
 } from "@repo/database/transactions/cash-flow";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

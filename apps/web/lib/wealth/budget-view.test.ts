@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { DEFAULT_BUDGET_COLUMNS } from "@repo/database/budget/editor-types";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
+import { DEFAULT_BUDGET_COLUMNS } from "@repo/shared/budget/editor-types";
 import { describe, expect, it } from "vitest";
 
 import {

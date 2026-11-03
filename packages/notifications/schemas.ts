@@ -1,5 +1,5 @@
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
-import { ulidSchema } from "@repo/database/records/identifiers";
+import { ulidSchema } from "@repo/shared/records/identifiers";
 import { z } from "zod/v4";
 
 export const channels = ["email", "push", "discord", "sms"] as const;

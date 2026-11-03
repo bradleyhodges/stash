@@ -3,7 +3,7 @@
 import {
     type WealthPreferences,
     wealthPreferencesSchema,
-} from "@repo/database/wealth/preferences-schema";
+} from "@repo/shared/wealth/preferences-schema";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";

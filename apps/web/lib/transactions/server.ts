@@ -27,7 +27,6 @@ import {
     merchantDetails,
 } from "@repo/database/merchants/identity";
 import { DomainError, queryTimeout } from "@repo/database/query";
-import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
 import { readTransactionCategoryCatalogue } from "@repo/database/transactions/categories";
 import {
@@ -47,6 +46,7 @@ import { transactionSearch } from "@repo/database/transactions/search";
 import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
 import { writeTransaction } from "@repo/database/transactions/write";
 import { accountDisplayName } from "@repo/database/wealth/account-name";
+import { recordHref, recordLink } from "@repo/shared/records/links";
 
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";

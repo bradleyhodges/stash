@@ -1,5 +1,5 @@
-import type { JobCommand } from "@repo/database/jobs/schema";
 import { JobAccessError } from "@repo/database/jobs/types";
+import type { JobCommand } from "@repo/shared/jobs/schema";
 
 import type { JobDefinition } from "../../jobs/types.js";
 import type { BackupResult } from "./contracts.js";

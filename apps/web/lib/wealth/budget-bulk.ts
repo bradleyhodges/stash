@@ -1,4 +1,4 @@
-import type { BudgetPriority } from "@repo/database/budget/editor-types";
+import type { BudgetPriority } from "@repo/shared/budget/editor-types";
 
 import { type BudgetDraft, budgetDraftGroups } from "./budget-editor";
 

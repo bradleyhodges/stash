@@ -1,8 +1,8 @@
 import "server-only";
 
+import { recordHref } from "@repo/shared/records/links";
 import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
-import { recordHref } from "../records/links";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";

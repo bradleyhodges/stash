@@ -1,4 +1,4 @@
-import { recordLink } from "@repo/database/records/links";
+import { recordLink } from "@repo/shared/records/links";
 
 import type { Transaction } from "./types";
 

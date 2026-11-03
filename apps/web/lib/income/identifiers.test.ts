@@ -1,9 +1,3 @@
-import type {
-    IncomeCommand,
-    IncomeReceipts,
-    IncomeState,
-} from "@repo/database/income/types";
-import { recordHref, recordLink } from "@repo/database/records/links";
 import {
     privateIncomeCommand,
     privateIncomeReceipts,
@@ -13,6 +7,12 @@ import {
     publicIncomeResult,
     publicIncomeState,
 } from "@repo/database/records/wire/income";
+import type {
+    IncomeCommand,
+    IncomeReceipts,
+    IncomeState,
+} from "@repo/shared/income/types";
+import { recordHref, recordLink } from "@repo/shared/records/links";
 import { describe, expect, it } from "vitest";
 
 import {

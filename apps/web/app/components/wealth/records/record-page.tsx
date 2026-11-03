@@ -1,15 +1,15 @@
 import { DomainError } from "@repo/database/query";
+import { readRecord } from "@repo/database/records/read";
+import { publicRecordDetail } from "@repo/database/records/wire/detail";
 import {
     fromPublicId,
     IdentifierError,
-} from "@repo/database/records/identifiers";
+} from "@repo/shared/records/identifiers";
 import {
     type RecordKind,
     recordResourceKind,
-} from "@repo/database/records/links";
-import { readRecord } from "@repo/database/records/read";
-import type { RecordDetail } from "@repo/database/records/types";
-import { publicRecordDetail } from "@repo/database/records/wire/detail";
+} from "@repo/shared/records/links";
+import type { RecordDetail } from "@repo/shared/records/types";
 import { notFound, redirect } from "next/navigation";
 
 import {

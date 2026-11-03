@@ -1,5 +1,5 @@
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import type { PlanOccurrence } from "@repo/database/budget/types";
+import type { PlanOccurrence } from "@repo/shared/budget/types";
 import Link from "next/link";
 
 import { money } from "@/lib/wealth/format";

@@ -1,10 +1,9 @@
 /** Exercise production writes and DTOs inside a transaction that always rolls back. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { employmentInputSchema } from "@repo/shared/income/schemas";
+import type { EmploymentInput } from "@repo/shared/income/types";
 import { employmentDto } from "../income/read";
-import { employmentInputSchema } from "../income/schemas";
-import type { EmploymentInput } from "../income/types";
 import { writeIncomeInTransaction } from "../income/write";
 import { inTransaction, transactionClient } from "../transaction";
 import type { Tables } from "../types/supabase";

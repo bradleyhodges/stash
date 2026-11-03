@@ -6,7 +6,7 @@ import {
     closeNativeFixtures,
     nativeTableFixture,
 } from "@repo/database/tests/native-table-fixture";
-import { wealthStateSchema } from "@repo/database/wealth/schemas";
+import { wealthStateSchema } from "@repo/shared/wealth/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));

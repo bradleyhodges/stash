@@ -1,5 +1,8 @@
+import type {
+    Transaction,
+    TransactionRule,
+} from "@repo/shared/transactions/types";
 import { matchesRuleConditions } from "./rule-conditions";
-import type { Transaction, TransactionRule } from "./types";
 
 /** First matching rule wins; manual annotations always win over all rules. */
 export function applyRules(

@@ -1,9 +1,9 @@
-import { fromPublicId, toPublicId } from "@repo/database/records/identifiers";
 import type { notificationCommand } from "@repo/notifications/schemas";
 import type {
     AdminSettingsState,
     UserNotificationState,
 } from "@repo/notifications/store";
+import { fromPublicId, toPublicId } from "@repo/shared/records/identifiers";
 import type { z } from "zod/v4";
 
 type NotificationCommand = z.infer<typeof notificationCommand>;

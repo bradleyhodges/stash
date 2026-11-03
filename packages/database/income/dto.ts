@@ -1,7 +1,15 @@
 import "server-only";
 
+import type {
+    Employer,
+    Employment,
+    IncomeRule,
+    IncomeState,
+    RentalIncome,
+    StripeConnection,
+} from "@repo/shared/income/types";
+import { recordHref, recordLink } from "@repo/shared/records/links";
 import { DomainError } from "../query";
-import { recordHref, recordLink } from "../records/links";
 import { accountDisplayName } from "../wealth/account-name";
 import type {
     AccountRow,
@@ -12,14 +20,6 @@ import type {
     RuleRow,
     StripeRow,
 } from "./projections";
-import type {
-    Employer,
-    Employment,
-    IncomeRule,
-    IncomeState,
-    RentalIncome,
-    StripeConnection,
-} from "./types";
 export const employerDto = (r: EmployerRow): Employer => ({
     id: r.id,
     href: recordHref("employer", r.id),

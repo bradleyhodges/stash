@@ -1,13 +1,12 @@
-import { z } from "zod/v4";
-
-import { decimalUnits } from "../decimal";
 import type {
     IncomeCurrencyTotal,
     IncomeReceipt,
     IncomeRule,
     IncomeSource,
     IncomeTarget,
-} from "./types";
+} from "@repo/shared/income/types";
+import { z } from "zod/v4";
+import { decimalUnits } from "../decimal";
 
 export type ReceiptCandidate = Omit<
     IncomeReceipt,

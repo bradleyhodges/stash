@@ -1,4 +1,4 @@
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 
 import type { VisualTone } from "../shared/visual-tones";
 

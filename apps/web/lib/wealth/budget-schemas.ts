@@ -1,9 +1,3 @@
-import { budgetEditorItemSchema as internalBudgetEditorItem } from "@repo/database/budget/editor-schemas";
-import { budgetPlanCommandSchema as internalBudgetCommand } from "@repo/database/budget/schemas";
-import {
-    billMatchingCommandSchema as internalMatchingCommand,
-    billMatchingRuleSchema as internalMatchingRule,
-} from "@repo/database/budget-matching/schemas";
 import {
     privateBudgetCommand,
     privateBudgetEditorItem,
@@ -15,6 +9,12 @@ import {
     publicMatchingRule,
 } from "@repo/database/records/wire/budget";
 import { wireSchema } from "@repo/database/records/wire/schema";
+import { budgetEditorItemSchema as internalBudgetEditorItem } from "@repo/shared/budget/editor-schemas";
+import { budgetPlanCommandSchema as internalBudgetCommand } from "@repo/shared/budget/schemas";
+import {
+    billMatchingCommandSchema as internalMatchingCommand,
+    billMatchingRuleSchema as internalMatchingRule,
+} from "@repo/shared/budget-matching/schemas";
 
 export const budgetPlanCommandSchema = wireSchema(
     internalBudgetCommand,

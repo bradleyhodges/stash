@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import {
+    billTransactionKey,
+    type TransactionIdentity,
+} from "@repo/shared/budget-matching/types";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import {
     readBillMatchingProjectionInTransaction,
     readBillRulesInTransaction,
 } from "../budget-matching/read";
-import {
-    billTransactionKey,
-    type TransactionIdentity,
-} from "../budget-matching/types";
-import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 import type { RecurringSuggestionWithEvidence } from "../transactions/types";
 import { writeTransactionInTransaction } from "../transactions/write";

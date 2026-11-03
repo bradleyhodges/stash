@@ -4,13 +4,13 @@ import {
     billRuleInput,
     transactionIdentityInput,
 } from "@repo/database/budget-matching/inputs";
-import type { BillMatchingCommand } from "@repo/database/budget-matching/schemas";
+import { transactionQueryParams } from "@repo/database/transactions/filters";
+import type { BillMatchingCommand } from "@repo/shared/budget-matching/schemas";
 import type {
     BillMatchingRule,
     BillMatchingSuggestion,
     TransactionIdentity,
-} from "@repo/database/budget-matching/types";
-import { transactionQueryParams } from "@repo/database/transactions/filters";
+} from "@repo/shared/budget-matching/types";
 import {
     useInfiniteQuery,
     useQuery,

@@ -1,14 +1,13 @@
 /** Rollback-only coverage of nonempty recurrence arrays through both budget write paths. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import type { Budget } from "@repo/shared/wealth/types";
 import { recurrenceBetween } from "../budget/recurrence";
 import { recurringSchedule } from "../budget/schedule";
-import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { closeDatabase, inTransaction } from "../transaction";
 import { writeBudget } from "../wealth/planning";
-import type { Budget } from "../wealth/types";
 
 async function main() {
     process.loadEnvFile("../../apps/web/.env");

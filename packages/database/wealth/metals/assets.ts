@@ -1,9 +1,9 @@
 import "server-only";
 
+import { METAL_TYPES } from "@repo/shared/wealth/metals/types";
+import type { AssetInput, OtherAssetDetails } from "@repo/shared/wealth/types";
 import type { Transaction } from "../../transaction";
 import { wealthToday } from "../reporting-date";
-import type { AssetInput, OtherAssetDetails } from "../types";
-import { METAL_TYPES } from "./types";
 
 /** Resolve authoritative values from the cache inside the asset's save transaction. */
 export async function resolveOtherAsset(

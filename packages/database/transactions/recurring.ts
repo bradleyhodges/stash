@@ -1,5 +1,7 @@
 import "server-only";
 
+import { billMatchingRuleSchema } from "@repo/shared/budget-matching/schemas";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { defaultBudgetCategory } from "../budget/categories";
 import { availableBudgetCategories } from "../budget/category-validation";
 import {
@@ -7,11 +9,9 @@ import {
     suggestBillConditions,
 } from "../budget-matching/matcher";
 import { readBillCharges } from "../budget-matching/read";
-import { billMatchingRuleSchema } from "../budget-matching/schemas";
 import { saveBillRuleInTransaction } from "../budget-matching/write";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
-import { createPublicId, fromPublicId } from "../records/identifiers";
 import { requireRow, type Transaction } from "../transaction";
 import type { RecurringSuggestionWithEvidence } from "./types";
 

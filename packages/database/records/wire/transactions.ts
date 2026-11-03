@@ -1,14 +1,18 @@
-import type { CashFlow } from "../../transactions/cash-flow";
-import type { TransactionSelection } from "../../transactions/filters";
+import { fromPublicId, toPublicId } from "@repo/shared/records/identifiers";
+import {
+    type RecordLink,
+    recordHref,
+    recordLink,
+} from "@repo/shared/records/links";
 import type {
     SuggestionState,
     Transaction,
     TransactionCategory,
     TransactionCommand,
     TransactionState,
-} from "../../transactions/types";
-import { fromPublicId, toPublicId } from "../identifiers";
-import { type RecordLink, recordHref, recordLink } from "../links";
+} from "@repo/shared/transactions/types";
+import type { CashFlow } from "../../transactions/cash-flow";
+import type { TransactionSelection } from "../../transactions/filters";
 import { transactionHref } from "../transaction-links";
 
 /** Rebuild known links so the public ID and its URL always agree. */

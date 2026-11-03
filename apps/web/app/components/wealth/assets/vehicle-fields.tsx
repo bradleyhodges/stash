@@ -1,4 +1,4 @@
-import type { VehicleDetails } from "@repo/database/wealth/types";
+import type { VehicleDetails } from "@repo/shared/wealth/types";
 
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";

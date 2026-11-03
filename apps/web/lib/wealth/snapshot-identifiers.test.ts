@@ -8,7 +8,7 @@ import {
     type Snapshot,
     type WealthCollection,
     type WealthState,
-} from "@repo/database/wealth/types";
+} from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
 const id = (value: number) => value.toString().padStart(26, "0");

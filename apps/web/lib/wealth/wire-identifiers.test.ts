@@ -1,10 +1,10 @@
-import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
 import {
     privateWealthCommand,
     publicWealthCommand,
     publicWealthResult,
 } from "@repo/database/records/wire/wealth";
+import { recordHref, recordLink } from "@repo/shared/records/links";
 import { describe, expect, it } from "vitest";
 
 import { wealthCommandSchema } from "./schemas";

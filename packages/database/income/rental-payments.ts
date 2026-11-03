@@ -1,6 +1,10 @@
+import type {
+    IncomeReceipt,
+    IncomeSource,
+    RentalInput,
+} from "@repo/shared/income/types";
 import { decimalUnits } from "../decimal";
 import { sourceKey } from "./matching";
-import type { IncomeReceipt, IncomeSource, RentalInput } from "./types";
 
 export interface RentalPaymentStatus {
     rentalId: string;

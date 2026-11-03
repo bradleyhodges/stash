@@ -1,9 +1,8 @@
 import "server-only";
 
+import { ulidSchema } from "@repo/shared/records/identifiers";
 import { z } from "zod/v4";
-
 import { DomainError } from "../query";
-import { ulidSchema } from "../records/identifiers";
 import {
     inTransaction,
     lockOwner,

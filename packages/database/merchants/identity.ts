@@ -1,12 +1,6 @@
-export interface MerchantDetails {
-    brand: string;
-    domain: string | null;
-    entity: string | null;
-    description: string | null;
-    help: string | null;
-    abn: string | null;
-    phone: string | null;
-}
+import type { MerchantDetails } from "@repo/shared/merchants/types";
+
+export type { MerchantDetails } from "@repo/shared/merchants/types";
 
 /** Only public website domains may be sent to the icon providers. */
 export function merchantDomain(value: unknown): string | null {

@@ -1,4 +1,4 @@
-import { recordHref } from "@repo/database/records/links";
+import { recordHref } from "@repo/shared/records/links";
 import type { ReactNode } from "react";
 
 import type { IncomeState, RentalIncome } from "@/lib/income/types";

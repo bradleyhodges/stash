@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merchantCommandSchema } from "../merchants/schemas";
+import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
 
 test("shared artwork can retain its shorter cache age without extending existing provider limits", () => {
     const input = {

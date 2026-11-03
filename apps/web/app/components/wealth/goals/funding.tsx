@@ -1,5 +1,5 @@
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import type { Goal } from "@repo/database/wealth/types";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
+import type { Goal } from "@repo/shared/wealth/types";
 
 import { money } from "@/lib/wealth/format";
 

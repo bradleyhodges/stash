@@ -1,4 +1,4 @@
-export * from "@repo/database/wealth/schemas";
+export * from "@repo/shared/wealth/schemas";
 
 import { wireSchema } from "@repo/database/records/wire/schema";
 import {
@@ -10,7 +10,7 @@ import {
 import {
     wealthCommandSchema as rawCommand,
     wealthStateSchema as rawState,
-} from "@repo/database/wealth/schemas";
+} from "@repo/shared/wealth/schemas";
 
 export const wealthCommandSchema = wireSchema(
     rawCommand,

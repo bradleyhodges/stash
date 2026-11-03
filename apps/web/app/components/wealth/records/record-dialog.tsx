@@ -1,6 +1,6 @@
 "use client";
 
-import type { RecordDetail } from "@repo/database/records/types";
+import type { RecordDetail } from "@repo/shared/records/types";
 import { useRouter } from "next/navigation";
 
 import { EmploymentForm } from "../../income/employment/employment-form";

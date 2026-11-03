@@ -1,12 +1,14 @@
-import { z } from "zod/v4";
-
+import {
+    type PayeeCommand,
+    payeeNameSchema,
+} from "@repo/shared/payees/schemas";
+import type { PayeeList } from "@repo/shared/payees/types";
 import {
     fromPublicId,
     publicIdSchema,
     toPublicId,
-} from "../records/identifiers";
-import { type PayeeCommand, payeeNameSchema } from "./schemas";
-import type { PayeeList } from "./types";
+} from "@repo/shared/records/identifiers";
+import { z } from "zod/v4";
 
 export const publicPayeeCommandSchema = z.discriminatedUnion("action", [
     z.strictObject({

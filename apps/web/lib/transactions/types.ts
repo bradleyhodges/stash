@@ -1,1 +1,1 @@
-export * from "@repo/database/transactions/types";
+export * from "@repo/shared/transactions/types";

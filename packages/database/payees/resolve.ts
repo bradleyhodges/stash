@@ -1,8 +1,8 @@
 import "server-only";
 
+import { payeeNameSchema } from "@repo/shared/payees/schemas";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
-import { payeeNameSchema } from "./schemas";
 
 interface PayeeAssignment {
     sourceKey: string;

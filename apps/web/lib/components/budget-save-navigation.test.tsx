@@ -1,11 +1,11 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import type { BudgetItemsSaveResult } from "@repo/database/budget/editor-types";
 import {
     TabsContent,
     TabsList,
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
+import type { BudgetItemsSaveResult } from "@repo/shared/budget/editor-types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";

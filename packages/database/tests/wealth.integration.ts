@@ -1,12 +1,11 @@
 /** Live-database verification: all fixtures and mutations roll back, including failures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { wealthStateSchema } from "@repo/shared/wealth/schemas";
+import type { WealthCommand } from "@repo/shared/wealth/types";
 import { inTransaction, transactionClient } from "../transaction";
 import { readWealth } from "../wealth/read";
-import { wealthStateSchema } from "../wealth/schemas";
 import { wealthToday } from "../wealth/snapshots";
-import type { WealthCommand } from "../wealth/types";
 import { writeWealthInTransaction } from "../wealth/write";
 
 async function main() {

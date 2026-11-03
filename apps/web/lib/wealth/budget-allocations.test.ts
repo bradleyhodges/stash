@@ -1,15 +1,14 @@
 import { createHash } from "node:crypto";
-
+import { allocateBudget, paydayPlan } from "@repo/database/budget/allocations";
+import { composeBudgetPlan } from "@repo/database/budget/compose";
 import type {
     BudgetAssignment,
     PlanAccount,
     SavingsAllocation,
-} from "@repo/database/budget/allocation-types";
-import { allocateBudget, paydayPlan } from "@repo/database/budget/allocations";
-import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { budgetPlanCommandSchema } from "@repo/database/budget/schemas";
-import { recordLink } from "@repo/database/records/links";
-import type { Budget, Goal } from "@repo/database/wealth/types";
+} from "@repo/shared/budget/allocation-types";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { recordLink } from "@repo/shared/records/links";
+import type { Budget, Goal } from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
 const testId = (seed: string) =>

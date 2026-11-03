@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { incomeCommandSchema } from "@repo/shared/income/schemas";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
-import { incomeCommandSchema } from "../income/schemas";
 import { writeIncomeInTransaction } from "../income/write";
-import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 const allocationId = () =>

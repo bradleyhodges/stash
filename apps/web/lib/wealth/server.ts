@@ -5,18 +5,18 @@ import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import { userInStash } from "@repo/database/drizzle/schema";
 import { DomainError } from "@repo/database/query";
-import { IdentifierError } from "@repo/database/records/identifiers";
 import {
     privateWealthCommand,
     publicWealthResult,
     publicWealthState,
 } from "@repo/database/records/wire/wealth";
 import { readWealth } from "@repo/database/wealth/read";
-import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
 import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
+import { IdentifierError } from "@repo/shared/records/identifiers";
+import type { WealthReadScope } from "@repo/shared/wealth/scopes";
 
 import { wealthStateSchema } from "./schemas";
 import { WealthAccessError } from "./security";

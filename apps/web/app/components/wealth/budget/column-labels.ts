@@ -1,4 +1,4 @@
-import type { BudgetColumn } from "@repo/database/budget/editor-types";
+import type { BudgetColumn } from "@repo/shared/budget/editor-types";
 export const columnLabels: Record<BudgetColumn, string> = {
     amount: "Amount",
     percent: "Percent",

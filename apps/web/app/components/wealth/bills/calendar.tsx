@@ -1,6 +1,6 @@
 import type { planOccurrences } from "@repo/database/budget/schedule";
-import type { PlanOccurrence } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 
 import type { calendarWeek } from "@/lib/income/calendar";

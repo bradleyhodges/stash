@@ -1,8 +1,12 @@
 import "server-only";
 
+import type {
+    IncomeRuleInput,
+    IncomeSource,
+    IncomeTarget,
+} from "@repo/shared/income/types";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
-import type { IncomeRuleInput, IncomeSource, IncomeTarget } from "./types";
 
 /** Linked records must belong to the authenticated owner even with a service connection. */
 export async function checkBankAccount(

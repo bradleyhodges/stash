@@ -1,6 +1,6 @@
 "use client";
 
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
 
 import { money } from "@/lib/wealth/format";
 

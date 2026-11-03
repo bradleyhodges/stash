@@ -1,9 +1,9 @@
 "use client";
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import type {
     AllocationPlan,
     RoutedEntry,
-} from "@repo/database/budget/allocation-types";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+} from "@repo/shared/budget/allocation-types";
 import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
 

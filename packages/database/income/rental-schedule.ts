@@ -1,6 +1,6 @@
+import type { RentalInput } from "@repo/shared/income/types";
 import { DomainError } from "../query";
 import { rentalDueDates } from "./rental-payments";
-import type { RentalInput } from "./types";
 
 /** Historical terms cannot be rewritten by editing today's agreement amount. */
 export function assertRentalScheduleUpdate(

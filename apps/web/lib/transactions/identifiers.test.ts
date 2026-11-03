@@ -1,4 +1,3 @@
-import { fromPublicId, toPublicId } from "@repo/database/records/identifiers";
 import {
     privateTransactionCommand,
     privateTransactionFilters,
@@ -9,10 +8,11 @@ import {
     publicTransactionState,
 } from "@repo/database/records/wire/transactions";
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
+import { fromPublicId, toPublicId } from "@repo/shared/records/identifiers";
 import type {
     Transaction,
     TransactionCommand,
-} from "@repo/database/transactions/types";
+} from "@repo/shared/transactions/types";
 import { describe, expect, it } from "vitest";
 
 import { serializeTransactions } from "./export";

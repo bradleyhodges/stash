@@ -1,15 +1,14 @@
 /** Read-only checks of existing plans, plus rollback-only schedule/ownership fixtures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { incomeCommandSchema } from "@repo/shared/income/schemas";
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { readBudgetPlan } from "../budget/read";
 import { employmentDto } from "../income/read";
-import { incomeCommandSchema } from "../income/schemas";
 import { writeIncomeInTransaction } from "../income/write";
 import { inTransaction, transactionClient } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { liabilityDto } from "../wealth/read";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 async function main() {

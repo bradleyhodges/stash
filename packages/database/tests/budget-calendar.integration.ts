@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { inTransaction, transactionClient } from "../transaction";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 /** Calendar preferences use the same owner lock and retry ledger as budget editing. */

@@ -1,19 +1,21 @@
 /** Live verification compares cached reads; all write fixtures are rolled back. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
-import { readIncomeState } from "../income/read";
-import { readIncomeReceipts } from "../income/receipts";
-import { incomeReceiptsSchema, incomeStateSchema } from "../income/schemas";
-import type { EmploymentInput, IncomeCommand } from "../income/types";
-import { writeIncomeInTransaction } from "../income/write";
-import { fromPublicId } from "../records/identifiers";
+import {
+    incomeReceiptsSchema,
+    incomeStateSchema,
+} from "@repo/shared/income/schemas";
+import type { EmploymentInput, IncomeCommand } from "@repo/shared/income/types";
+import { fromPublicId } from "@repo/shared/records/identifiers";
 import {
     RECORD_PATHS,
     type RecordKind,
     recordHref,
     recordResourceKind,
-} from "../records/links";
+} from "@repo/shared/records/links";
+import { readIncomeState } from "../income/read";
+import { readIncomeReceipts } from "../income/receipts";
+import { writeIncomeInTransaction } from "../income/write";
 import { inTransaction, transactionClient } from "../transaction";
 
 function assertNavigation(value: unknown): void {

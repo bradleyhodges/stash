@@ -9,7 +9,7 @@ import { transactionCommand } from "@repo/database/transactions/schemas";
 import type {
     Transaction,
     TransactionRule,
-} from "@repo/database/transactions/types";
+} from "@repo/shared/transactions/types";
 import { describe, expect, it } from "vitest";
 
 const rule: TransactionRule = {

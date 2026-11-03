@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import {
     inTransaction,

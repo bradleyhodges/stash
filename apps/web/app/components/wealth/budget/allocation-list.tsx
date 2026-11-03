@@ -1,11 +1,11 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     type AllocationPlan,
     SAVINGS_PRESETS,
     type SavingsAllocation,
-} from "@repo/database/budget/allocation-types";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+} from "@repo/shared/budget/allocation-types";
 import { IconArchive, IconTarget } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 

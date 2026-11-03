@@ -1,14 +1,14 @@
 import "server-only";
 
+import { recordHref } from "@repo/shared/records/links";
+import type { BankAccount } from "@repo/shared/wealth/types";
 import { queryDtoPage, sql } from "../drizzle/query";
 import { fromMinorUnits } from "../money";
 import { collectRows, DomainError, queryTimeout } from "../query";
-import { recordHref } from "../records/links";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Json, Tables } from "../types/supabase";
 import { accountDisplayName } from "./account-name";
 import { parseBankLoanTerms } from "./loan-terms";
-import type { BankAccount } from "./types";
 
 interface BankAccountContext {
     accounts: BankAccount[];

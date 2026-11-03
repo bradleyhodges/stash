@@ -1,6 +1,6 @@
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
 import { defaultBudgetCategory } from "@repo/database/budget/categories";
 import { cn } from "@repo/design-system/lib/utils";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
 import {
     IconCreditCard,
     IconHome,

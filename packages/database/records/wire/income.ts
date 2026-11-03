@@ -14,8 +14,12 @@ import type {
     RentalIncome,
     RentalInput,
     StripeConnection,
-} from "../../income/types";
-import { fromPublicId, type ResourceKind, toPublicId } from "../identifiers";
+} from "@repo/shared/income/types";
+import {
+    fromPublicId,
+    type ResourceKind,
+    toPublicId,
+} from "@repo/shared/records/identifiers";
 
 type ConvertId = (kind: ResourceKind, id: string) => string;
 

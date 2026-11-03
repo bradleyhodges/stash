@@ -1,5 +1,8 @@
-import type { BillMatchingCommand } from "./schemas";
-import type { BillMatchingRule, TransactionIdentity } from "./types";
+import type { BillMatchingCommand } from "@repo/shared/budget-matching/schemas";
+import type {
+    BillMatchingRule,
+    TransactionIdentity,
+} from "@repo/shared/budget-matching/types";
 
 /** Response links never become persisted transaction identity fields. */
 export function transactionIdentityInput(identity: TransactionIdentity) {

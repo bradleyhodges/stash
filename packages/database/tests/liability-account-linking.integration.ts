@@ -1,9 +1,8 @@
 /** Exercises the real writer with disposable records in a rollback-only transaction. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { inTransaction, transactionClient } from "../transaction";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 async function main() {

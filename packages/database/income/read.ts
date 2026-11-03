@@ -1,14 +1,14 @@
 import "server-only";
 
+import { incomeStateQuerySchema } from "@repo/shared/income/schemas";
+import type { IncomeState } from "@repo/shared/income/types";
 import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { employerDto } from "./dto";
 import { employerReferences, incomeReferences } from "./queries";
-import { incomeStateQuerySchema } from "./schemas";
 import { readIncomePage } from "./state";
-import type { IncomeState } from "./types";
 
 export {
     employerDto,

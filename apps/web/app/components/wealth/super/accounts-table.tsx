@@ -1,4 +1,4 @@
-import { recordHref } from "@repo/database/records/links";
+import { recordHref } from "@repo/shared/records/links";
 import type { ReactNode } from "react";
 
 import { dateLabel, money } from "@/lib/wealth/format";

@@ -1,11 +1,10 @@
+import type { RecurrenceExceptions } from "@repo/shared/budget/recurrence-types";
+
+import type { PlanSchedule } from "@repo/shared/budget/types";
 import { RRule, RRuleSet } from "rrule";
 
-import type { PlanSchedule } from "./types";
+export type { RecurrenceExceptions } from "@repo/shared/budget/recurrence-types";
 
-export interface RecurrenceExceptions {
-    additionalDates?: string[];
-    excludedDates?: string[];
-}
 const DAY = 86_400_000;
 /** Strict civil-date parsing avoids JavaScript's silent rollover of invalid dates. */
 export function recurrenceDate(value: string): Date {

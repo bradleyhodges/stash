@@ -1,7 +1,7 @@
 "use client";
 
-import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { MetalPrices } from "@repo/shared/wealth/metals/types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 

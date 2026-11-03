@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { IncomeState } from "@repo/shared/income/types";
 import { queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import { accountDto, propertyDto } from "./dto";
@@ -9,7 +10,6 @@ import {
     incomePropertiesQuery,
     incomeReferences,
 } from "./queries";
-import type { IncomeState } from "./types";
 
 /** Detail forms need account choices, plus property choices for rent; other income sections stay unloaded. */
 export async function readIncomeDetailChoices(

@@ -1,4 +1,4 @@
-import type { PlanEntry } from "@repo/database/budget/types";
+import type { PlanEntry } from "@repo/shared/budget/types";
 import { describe, expect, it } from "vitest";
 
 import { billsCashflowMonths } from "./bills-chart";

@@ -2,28 +2,28 @@ import type {
     AllocationPlan,
     ResolvedAllocation,
     RoutedEntry,
-} from "../../budget/allocation-types";
+} from "@repo/shared/budget/allocation-types";
 import type {
     BudgetEditorItem,
     BudgetItemsSaveResult,
     BudgetPlanResult,
-} from "../../budget/editor-types";
-import type { BudgetPlanCommand } from "../../budget/schemas";
-import type { BillMatchingCommand } from "../../budget-matching/schemas";
+} from "@repo/shared/budget/editor-types";
+import type { BudgetPlanCommand } from "@repo/shared/budget/schemas";
+import type { BillMatchingCommand } from "@repo/shared/budget-matching/schemas";
 import type {
     BillConditions,
     BillMatchingRule,
     BillMatchingState,
     TransactionIdentity,
-} from "../../budget-matching/types";
-import type { Transaction } from "../../transactions/types";
+} from "@repo/shared/budget-matching/types";
 import {
     fromPublicId,
     privateSourceKey,
     publicSourceKey,
     toPublicId,
-} from "../identifiers";
-import { recordHref } from "../links";
+} from "@repo/shared/records/identifiers";
+import { recordHref } from "@repo/shared/records/links";
+import type { Transaction } from "@repo/shared/transactions/types";
 import {
     publicRecordLink,
     publicTransaction,

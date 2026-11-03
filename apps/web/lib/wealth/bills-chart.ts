@@ -1,5 +1,5 @@
 import { planOccurrences } from "@repo/database/budget/schedule";
-import type { PlanEntry } from "@repo/database/budget/types";
+import type { PlanEntry } from "@repo/shared/budget/types";
 
 export interface BillsCashflowMonth {
     month: string;

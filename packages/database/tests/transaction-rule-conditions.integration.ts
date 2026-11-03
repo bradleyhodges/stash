@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { createPublicId, fromPublicId } from "../records/identifiers";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 import {
     matchesRuleConditions,

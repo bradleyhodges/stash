@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
-
+import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
 import { catalogueVersion, createMatcher, rules } from "@repo/txn-merchant";
 import { icons } from "@repo/txn-merchant/icons";
 import postgres from "postgres";
-
 import { claimMerchant } from "../merchants/claim";
 import {
     applyMerchantRules,
     bundledCatalogue,
     merchantRulesReady,
 } from "../merchants/rules";
-import { merchantCommandSchema } from "../merchants/schemas";
 import { merchantInTransaction } from "../merchants/write";
 import { commitPage } from "../redbark/pages";
 import type { Transaction } from "../transaction";

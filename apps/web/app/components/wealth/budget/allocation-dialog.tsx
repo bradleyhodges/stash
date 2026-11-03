@@ -1,13 +1,13 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     type AllocationPlan,
     SAVINGS_PRESETS,
     type SavingsAllocation,
-} from "@repo/database/budget/allocation-types";
-import { createPublicId } from "@repo/database/records/identifiers";
-import { recordHref } from "@repo/database/records/links";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+} from "@repo/shared/budget/allocation-types";
+import { createPublicId } from "@repo/shared/records/identifiers";
+import { recordHref } from "@repo/shared/records/links";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 

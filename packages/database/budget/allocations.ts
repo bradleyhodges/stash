@@ -1,5 +1,3 @@
-import { type RecordLink, recordHref, recordLink } from "../records/links";
-import type { Goal } from "../wealth/types";
 import type {
     AllocationPlan,
     BudgetAssignment,
@@ -9,7 +7,14 @@ import type {
     RoutedEntry,
     SavingsAllocation,
     TransferDestination,
-} from "./allocation-types";
+} from "@repo/shared/budget/allocation-types";
+import type { BudgetPlan } from "@repo/shared/budget/types";
+import {
+    type RecordLink,
+    recordHref,
+    recordLink,
+} from "@repo/shared/records/links";
+import type { Goal } from "@repo/shared/wealth/types";
 import { defaultBudgetCategory } from "./categories";
 import {
     combinedPaydayFrequency,
@@ -17,7 +22,6 @@ import {
     paydayReceivingAccounts,
 } from "./payday-options";
 import { ANNUAL_PAYMENTS } from "./schedule";
-import type { BudgetPlan } from "./types";
 
 const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100);
 /** Resolve planned savings without treating transfers as consumption or recorded goal progress. */

@@ -1,11 +1,11 @@
-import { budgetItemsSaveSchema } from "@repo/database/budget/editor-schemas";
 import {
     billRuleInput,
     transactionIdentityInput,
 } from "@repo/database/budget-matching/inputs";
-import { billMatchingCommandSchema } from "@repo/database/budget-matching/schemas";
-import type { BillMatchingRule } from "@repo/database/budget-matching/types";
-import { recordLink } from "@repo/database/records/links";
+import { budgetItemsSaveSchema } from "@repo/shared/budget/editor-schemas";
+import { billMatchingCommandSchema } from "@repo/shared/budget-matching/schemas";
+import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
+import { recordLink } from "@repo/shared/records/links";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));

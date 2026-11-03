@@ -1,8 +1,8 @@
 import "server-only";
 
+import type { PlanSource } from "@repo/shared/budget/types";
 import type { Transaction } from "../transaction";
 import { defaultBudgetCategory } from "./categories";
-import type { PlanSource } from "./types";
 
 /** Caller verifies the active source belongs to the locked owner. Omitted values preserve existing choices. */
 export async function saveCalendarPreferences(

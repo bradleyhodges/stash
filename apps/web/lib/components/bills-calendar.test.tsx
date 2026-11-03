@@ -1,5 +1,5 @@
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
-import type { PlanOccurrence } from "@repo/database/budget/types";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
+import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";

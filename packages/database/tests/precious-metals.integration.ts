@@ -1,16 +1,18 @@
 /** Real persistence checks run in one rollback-only transaction, without provider calls. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import type {
+    MetalQuoteInput,
+    MetalSymbol,
+} from "@repo/shared/wealth/metals/types";
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
+import type { AssetInput, OtherAssetDetails } from "@repo/shared/wealth/types";
 import { inTransaction, transactionClient } from "../transaction";
 import {
     claimMetalRequest,
     recordMetalPrice,
 } from "../wealth/metals/repository";
-import type { MetalQuoteInput, MetalSymbol } from "../wealth/metals/types";
 import { wealthToday } from "../wealth/reporting-date";
-import { wealthCommandSchema } from "../wealth/schemas";
-import type { AssetInput, OtherAssetDetails } from "../wealth/types";
 import { writeWealthInTransaction } from "../wealth/write";
 
 const asset = (

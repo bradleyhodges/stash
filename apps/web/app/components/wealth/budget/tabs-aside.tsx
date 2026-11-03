@@ -1,6 +1,5 @@
 "use client";
 
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Separator } from "@repo/design-system/components/separator";
 import {
@@ -10,6 +9,7 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import {
     IconAlertTriangle,
     IconTrendingDown,

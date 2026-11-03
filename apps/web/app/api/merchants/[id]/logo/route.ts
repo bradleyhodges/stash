@@ -2,11 +2,11 @@ import { getSession } from "@repo/auth";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import { readMerchantLogo } from "@repo/database/merchants/logo-cache";
+import { captureSentryException } from "@repo/observability/error";
 import {
     fromPublicId,
     IdentifierError,
-} from "@repo/database/records/identifiers";
-import { captureSentryException } from "@repo/observability/error";
+} from "@repo/shared/records/identifiers";
 
 import { merchantLogoResponse } from "@/lib/merchantLogoResponse";
 

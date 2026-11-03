@@ -1,7 +1,7 @@
 import {
     fromPublicId,
     IdentifierError,
-} from "@repo/database/records/identifiers";
+} from "@repo/shared/records/identifiers";
 import type {
     FastifyPluginAsync,
     FastifyRequest,

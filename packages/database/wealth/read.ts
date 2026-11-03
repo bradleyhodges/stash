@@ -1,10 +1,22 @@
 import "server-only";
 
+import { toPublicId } from "@repo/shared/records/identifiers";
+import { recordHref, recordLink } from "@repo/shared/records/links";
+import type { WealthReadScope } from "@repo/shared/wealth/scopes";
+import {
+    type Asset,
+    type BankAccount,
+    DEFAULT_PLANNING_SETTINGS,
+    type Frequency,
+    type Holding,
+    type Liability,
+    LOAN_SYNCED_FIELDS,
+    type LoanSyncedField,
+    type WealthState,
+} from "@repo/shared/wealth/types";
 import { queryRecordResult, queryResult, sql } from "../drizzle/query";
 import { readReportingCurrency } from "../instance-config/currency";
 import { collectRows, pageRows, queryData, queryTimeout } from "../query";
-import { toPublicId } from "../records/identifiers";
-import { recordHref, recordLink } from "../records/links";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
@@ -18,20 +30,8 @@ import type {
     SuperAccountRow,
     VehicleRow,
 } from "./rows";
-import type { WealthReadScope } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
-import {
-    type Asset,
-    type BankAccount,
-    DEFAULT_PLANNING_SETTINGS,
-    type Frequency,
-    type Holding,
-    type Liability,
-    LOAN_SYNCED_FIELDS,
-    type LoanSyncedField,
-    type WealthState,
-} from "./types";
 
 const defined = (value: string | null): value is string => value !== null;
 export function propertyAsset(row: PropertyRow): Asset {

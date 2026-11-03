@@ -1,8 +1,8 @@
 "use client";
-import { createPublicId } from "@repo/database/records/identifiers";
 import { ruleConditionsSchema } from "@repo/database/transactions/rule-conditions";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { createPublicId } from "@repo/shared/records/identifiers";
 import { IconPencil } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
 

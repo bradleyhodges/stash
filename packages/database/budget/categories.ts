@@ -1,5 +1,5 @@
-import type { TransactionCategory } from "../transactions/types";
-import type { PlanSource } from "./types";
+import type { PlanSource } from "@repo/shared/budget/types";
+import type { TransactionCategory } from "@repo/shared/transactions/types";
 
 export const BUDGET_CATEGORIES: readonly TransactionCategory[] = [
     {

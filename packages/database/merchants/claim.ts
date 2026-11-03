@@ -1,10 +1,9 @@
 import "server-only";
 
+import type { MerchantCommand } from "@repo/shared/merchants/schemas";
 import { catalogueVersion } from "@repo/txn-merchant";
-
 import type { Transaction } from "../transaction";
 import type { Json } from "../types/supabase";
-import type { MerchantCommand } from "./schemas";
 
 /** Bounded housekeeping keeps image licensing and identity retry schedules independent. */
 export async function claimMerchant(

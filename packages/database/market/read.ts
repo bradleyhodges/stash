@@ -1,7 +1,7 @@
 import "server-only";
 
+import { FX_CURRENCIES } from "@repo/shared/market/types";
 import { inTransaction } from "../transaction";
-import { FX_CURRENCIES } from "./types";
 
 /** A bounded cached DTO, safe to expose after session authentication. No provider calls or secrets. */
 export async function readMarketPrices() {

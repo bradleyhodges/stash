@@ -1,11 +1,11 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import {
     loanPayoffDetails,
     projectLoanPayoff,
 } from "@repo/database/budget/loan-payoff";
-import type { Liability } from "@repo/database/wealth/types";
+import { budgetEditorItemSchema } from "@repo/shared/budget/editor-schemas";
+import type { Liability } from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
 import {

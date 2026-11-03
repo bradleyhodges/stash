@@ -1,7 +1,10 @@
+import type {
+    BillPaymentPrefill,
+    BillTransaction,
+} from "@repo/shared/budget-matching/types";
+import type { Frequency } from "@repo/shared/wealth/types";
 import { receiptDate } from "../income/matching";
-import type { Frequency } from "../wealth/types";
 import { compareBillTransactions, isBillCharge } from "./matcher";
-import type { BillPaymentPrefill, BillTransaction } from "./types";
 
 const DAY = 86_400_000;
 const cadences: {

@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-
+import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
 import postgres from "postgres";
-
 import { applyMerchantRules } from "../merchants/rules";
-import { merchantCommandSchema } from "../merchants/schemas";
 import { merchantInTransaction } from "../merchants/write";
 import type { Transaction } from "../transaction";
 

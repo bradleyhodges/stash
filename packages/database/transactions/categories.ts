@@ -1,11 +1,11 @@
 import "server-only";
 
+import { MAX_TRANSACTION_CATEGORY_ROWS } from "@repo/shared/transactions/category-limits";
+import type { TransactionCategory } from "@repo/shared/transactions/types";
 import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
-import { MAX_TRANSACTION_CATEGORY_ROWS } from "./category-limits";
-import type { TransactionCategory } from "./types";
 
 /** Read selectable categories from the owner's current Redbark connections. */
 export async function readTransactionCategories(

@@ -1,11 +1,11 @@
 import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
+import { publicIncomeSource } from "@repo/database/records/wire/income";
+import { preference } from "@repo/notifications/store";
 import {
     fromPublicId,
     publicIdSchema,
     toPublicId,
-} from "@repo/database/records/identifiers";
-import { publicIncomeSource } from "@repo/database/records/wire/income";
-import { preference } from "@repo/notifications/store";
+} from "@repo/shared/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 

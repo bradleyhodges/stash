@@ -4,7 +4,7 @@ import {
     calendarCoverage,
     planOccurrences,
 } from "@repo/database/budget/schedule";
-import type { PlanOccurrence } from "@repo/database/budget/types";
+import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { type ReactNode, useState } from "react";
 
 import { calendarWeek } from "@/lib/income/calendar";

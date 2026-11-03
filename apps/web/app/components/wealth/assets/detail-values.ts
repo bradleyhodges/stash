@@ -1,4 +1,4 @@
-import type { AssetInput, AssetKind } from "@repo/database/wealth/types";
+import type { AssetInput, AssetKind } from "@repo/shared/wealth/types";
 
 import { fieldNumber, fieldText } from "../forms/values";
 

@@ -1,16 +1,2 @@
-export interface Payee {
-    id: string;
-    name: string;
-    archivedAt: string | null;
-    budgetItemCount: number;
-}
-
-export interface PayeeList {
-    payees: Payee[];
-    pagination: {
-        page: number;
-        limit: number;
-        total: number;
-        hasMore: boolean;
-    };
-}
+/** Compatibility export; shared domain contracts live in @repo/shared. */
+export * from "@repo/shared/payees/types";

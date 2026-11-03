@@ -1,6 +1,6 @@
 "use client";
 
-import type { JobCommand } from "@repo/database/jobs/schema";
+import type { JobCommand } from "@repo/shared/jobs/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";

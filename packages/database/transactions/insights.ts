@@ -1,5 +1,10 @@
 import "server-only";
 
+import { recordLink } from "@repo/shared/records/links";
+import type {
+    Transaction,
+    TransactionRule,
+} from "@repo/shared/transactions/types";
 import { getDatabase } from "../drizzle/client";
 import { queryDtoPage, sql } from "../drizzle/query";
 import {
@@ -11,7 +16,6 @@ import { assignmentsByIds, classifyIncomeCandidates } from "../income/receipts";
 import { readReportingCurrency } from "../instance-config/currency";
 import { fromMinorUnits } from "../money";
 import { collectRows, queryTimeout } from "../query";
-import { recordLink } from "../records/links";
 import type { Tables } from "../types/supabase";
 import { accountDisplayName } from "../wealth/account-name";
 import {
@@ -31,7 +35,6 @@ import {
 } from "./filters";
 import { readRuleConditions } from "./rule-conditions";
 import { transactionSearch } from "./search";
-import type { Transaction, TransactionRule } from "./types";
 
 function merchantBrand(identity: unknown) {
     if (!identity || typeof identity !== "object" || !("brand" in identity))

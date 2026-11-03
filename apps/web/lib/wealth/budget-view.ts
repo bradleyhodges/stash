@@ -1,12 +1,12 @@
+import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type {
     AllocationPlan,
     RoutedEntry,
-} from "@repo/database/budget/allocation-types";
+} from "@repo/shared/budget/allocation-types";
 import {
     BUDGET_PRIORITIES,
     type BudgetColumn,
-} from "@repo/database/budget/editor-types";
-import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
+} from "@repo/shared/budget/editor-types";
 
 import {
     BUDGET_INCOME_GROUP,

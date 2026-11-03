@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { budgetItemsSaveSchema } from "@repo/database/budget/editor-schemas";
+import { budgetItemsSaveSchema } from "@repo/shared/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
 
 import { applyBudgetBulkAction } from "./budget-bulk";

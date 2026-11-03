@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { billMatchingCommandSchema } from "@repo/shared/budget-matching/schemas";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import {
     readBillMatchingProjectionInTransaction,
     readBillRulesInTransaction,
 } from "../budget-matching/read";
-import { billMatchingCommandSchema } from "../budget-matching/schemas";
 import { writeBillMatchingInTransaction } from "../budget-matching/write";
-import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 
 async function main() {

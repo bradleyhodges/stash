@@ -1,11 +1,10 @@
 /** Real persistence checks inside one rollback-only transaction; no user assets are edited. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { inTransaction, transactionClient } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { propertyAsset, vehicleAsset } from "../wealth/read";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 async function main() {

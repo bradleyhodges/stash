@@ -1,10 +1,10 @@
-import type { ResolvedAllocation } from "@repo/database/budget/allocation-types";
-import type { PlanEntry } from "@repo/database/budget/types";
 import {
     aggregateCashFlow,
     type CashFlow,
     type FlowEntry,
 } from "@repo/database/transactions/cash-flow";
+import type { ResolvedAllocation } from "@repo/shared/budget/allocation-types";
+import type { PlanEntry } from "@repo/shared/budget/types";
 import { describe, expect, it } from "vitest";
 
 import {

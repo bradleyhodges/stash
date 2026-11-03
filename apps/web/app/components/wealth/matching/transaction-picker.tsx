@@ -4,14 +4,14 @@ import {
     isBillCharge,
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Spinner } from "@repo/design-system/components/spinner";
+import { cn } from "@repo/design-system/lib/utils";
 import {
     type BillConditions,
     billTransactionKey,
     type TransactionIdentity,
-} from "@repo/database/budget-matching/types";
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { Spinner } from "@repo/design-system/components/spinner";
-import { cn } from "@repo/design-system/lib/utils";
+} from "@repo/shared/budget-matching/types";
 import {
     IconArrowDown,
     IconCactus,

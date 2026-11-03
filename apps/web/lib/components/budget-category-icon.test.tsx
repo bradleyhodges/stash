@@ -1,4 +1,4 @@
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 

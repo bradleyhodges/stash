@@ -1,6 +1,6 @@
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";

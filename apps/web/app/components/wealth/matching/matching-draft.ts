@@ -1,6 +1,6 @@
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import { billMerchantNames } from "@repo/database/budget-matching/matcher";
-import type { BillMatchingRule } from "@repo/database/budget-matching/types";
+import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
 
 export interface MatchingDraft {
     rule: BillMatchingRule;

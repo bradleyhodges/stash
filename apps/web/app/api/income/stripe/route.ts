@@ -4,10 +4,6 @@ import { user_preferencesInStash } from "@repo/database/drizzle/schema";
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { DomainError } from "@repo/database/query";
 import {
-    fromPublicId,
-    publicIdSchema,
-} from "@repo/database/records/identifiers";
-import {
     createStripeReader,
     StripeReadError,
 } from "@repo/database/stripe/client";
@@ -24,6 +20,7 @@ import {
     stripeEncryptionReady,
 } from "@repo/database/stripe/credentials";
 import { configuredFetch } from "@repo/network";
+import { fromPublicId, publicIdSchema } from "@repo/shared/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 

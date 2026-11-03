@@ -1,4 +1,4 @@
-import { RECORD_PATHS, type RecordKind } from "@repo/database/records/links";
+import { RECORD_PATHS, type RecordKind } from "@repo/shared/records/links";
 
 export function recordCollection(kind: RecordKind): string {
     switch (kind) {

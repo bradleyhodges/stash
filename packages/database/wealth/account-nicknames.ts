@@ -1,7 +1,7 @@
 import "server-only";
 
+import type { WealthCommand } from "@repo/shared/wealth/types";
 import { requireRow, type Transaction } from "../transaction";
-import type { WealthCommand } from "./types";
 
 /** A user label never changes provider fields or their synchronization timestamps. */
 export async function saveAccountNickname(

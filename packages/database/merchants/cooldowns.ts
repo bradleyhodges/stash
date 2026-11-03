@@ -1,5 +1,5 @@
+import type { MerchantJob } from "@repo/shared/merchants/schemas";
 import type { Transaction } from "../transaction";
-import type { MerchantJob } from "./schemas";
 
 export interface MerchantCooldown {
     stage: MerchantJob["stage"];

@@ -1,9 +1,9 @@
 import { getSession } from "@repo/auth";
+import { captureSentryException } from "@repo/observability/error";
 import {
     fromPublicId,
     IdentifierError,
-} from "@repo/database/records/identifiers";
-import { captureSentryException } from "@repo/observability/error";
+} from "@repo/shared/records/identifiers";
 
 import { employerLogo } from "@/lib/income/employer-logo";
 import { merchantLogoResponse } from "@/lib/merchantLogoResponse";

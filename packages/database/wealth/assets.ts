@@ -1,5 +1,10 @@
 import "server-only";
 
+import type {
+    PropertyDetails,
+    VehicleDetails,
+    WealthCommand,
+} from "@repo/shared/wealth/types";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
@@ -7,7 +12,6 @@ import type { Tables } from "../types/supabase";
 import { saveLiability } from "./liabilities";
 import { recordMetalAssetValue, resolveOtherAsset } from "./metals/assets";
 import { lockMetalValuations } from "./metals/repository";
-import type { PropertyDetails, VehicleDetails, WealthCommand } from "./types";
 
 const vehicleColumns = {
     make: "make",

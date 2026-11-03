@@ -1,8 +1,8 @@
 "use client";
 
-import { recordHref } from "@repo/database/records/links";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
 import { type ReactElement, useId, useState } from "react";
 

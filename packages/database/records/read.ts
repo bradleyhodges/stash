@@ -1,5 +1,8 @@
 import "server-only";
 
+import { type RecordKind, recordHref } from "@repo/shared/records/links";
+import type { RecordDetail } from "@repo/shared/records/types";
+import type { Budget, Holding } from "@repo/shared/wealth/types";
 import { readBudgetPlan } from "../budget/read";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import { readBankAccounts } from "../wealth/accounts";
@@ -10,11 +13,8 @@ import {
     propertyAsset,
     vehicleAsset,
 } from "../wealth/read";
-import type { Budget, Holding } from "../wealth/types";
-import { type RecordKind, recordHref } from "./links";
 import { ownedRecord, unavailable } from "./owned";
 import { readIncomeRecord } from "./read-income";
-import type { RecordDetail } from "./types";
 
 /** Direct lookup prevents a valid link depending on the current collection page. */
 export async function readRecord(

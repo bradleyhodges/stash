@@ -1,14 +1,14 @@
-import type { Employment, RentalIncome } from "../income/types";
-import { recordHref, recordLink } from "../records/links";
-import type { Budget, Liability } from "../wealth/types";
-import { type LoanPayoffDetails, loanPayoffDetails } from "./loan-payoff";
-import { ANNUAL_PAYMENTS, recurringSchedule } from "./schedule";
 import type {
     BudgetPlan,
     PlanEntry,
     PlanFrequency,
     PlanSchedule,
-} from "./types";
+} from "@repo/shared/budget/types";
+import type { Employment, RentalIncome } from "@repo/shared/income/types";
+import { recordHref, recordLink } from "@repo/shared/records/links";
+import type { Budget, Liability } from "@repo/shared/wealth/types";
+import { type LoanPayoffDetails, loanPayoffDetails } from "./loan-payoff";
+import { ANNUAL_PAYMENTS, recurringSchedule } from "./schedule";
 
 export interface PlanInputs {
     budgets: Budget[];

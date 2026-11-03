@@ -1,7 +1,7 @@
 "use client";
 
-import type { Payee } from "@repo/database/payees/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { Payee } from "@repo/shared/payees/types";
 import { useState } from "react";
 
 import {

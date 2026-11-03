@@ -6,8 +6,8 @@ import type {
     BillConditions,
     BillMatchingRule,
     BillPaymentPrefill,
-} from "@repo/database/budget-matching/types";
-import { recordLink } from "@repo/database/records/links";
+} from "@repo/shared/budget-matching/types";
+import { recordLink } from "@repo/shared/records/links";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

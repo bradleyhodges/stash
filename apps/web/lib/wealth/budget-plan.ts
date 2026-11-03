@@ -1,8 +1,8 @@
 "use client";
 
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import type { BudgetItemsSaveResult } from "@repo/database/budget/editor-types";
-import type { BudgetPlanCommand } from "@repo/database/budget/schemas";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
+import type { BudgetItemsSaveResult } from "@repo/shared/budget/editor-types";
+import type { BudgetPlanCommand } from "@repo/shared/budget/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";

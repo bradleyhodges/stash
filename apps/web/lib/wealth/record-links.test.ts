@@ -3,8 +3,8 @@ import {
     recordHref,
     recordLink,
     recordResourceKind,
-} from "@repo/database/records/links";
-import { recordHrefSchema } from "@repo/database/records/schemas";
+} from "@repo/shared/records/links";
+import { recordHrefSchema } from "@repo/shared/records/schemas";
 import { describe, expect, it } from "vitest";
 
 describe("financial record links", () => {

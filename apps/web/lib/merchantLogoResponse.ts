@@ -45,4 +45,4 @@ export async function merchantLogoResponse(
     return new Response(Buffer.from(logo.content.slice(2), "hex"), { headers });
 }
 
-import { ulidSchema } from "@repo/database/records/identifiers";
+import { ulidSchema } from "@repo/shared/records/identifiers";

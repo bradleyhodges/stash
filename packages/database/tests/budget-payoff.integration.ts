@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { budgetPlanCommandSchema } from "../budget/schemas";
+import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import type { LiabilityInput } from "@repo/shared/wealth/types";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { inTransaction, transactionClient } from "../transaction";
 import { saveLiability } from "../wealth/liabilities";
-import type { LiabilityInput } from "../wealth/types";
 
 async function main() {
     process.loadEnvFile("../../apps/web/.env");

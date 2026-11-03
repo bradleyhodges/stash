@@ -1,4 +1,4 @@
-import type { PlanSource } from "@repo/database/budget/types";
+import type { PlanSource } from "@repo/shared/budget/types";
 import {
     IconCreditCard,
     IconHome,

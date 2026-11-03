@@ -1,10 +1,10 @@
 import type { DurableJobStore } from "@repo/database/jobs";
+import { JobAccessError } from "@repo/database/jobs/types";
 import {
     type JobCommand,
     jobCommandSchema,
     jobHistorySchema,
-} from "@repo/database/jobs/schema";
-import { JobAccessError } from "@repo/database/jobs/types";
+} from "@repo/shared/jobs/schema";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
 function failure(error: unknown, reply: FastifyReply) {

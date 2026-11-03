@@ -1,11 +1,11 @@
 "use client";
 
+import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type {
     PlanAccount,
     RoutedEntry,
-} from "@repo/database/budget/allocation-types";
-import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import type { PlanOccurrence } from "@repo/database/budget/types";
+} from "@repo/shared/budget/allocation-types";
+import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { useState } from "react";
 
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";

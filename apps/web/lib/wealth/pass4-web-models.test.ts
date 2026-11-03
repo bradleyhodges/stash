@@ -1,4 +1,4 @@
-import type { MetalPrices } from "@repo/database/wealth/metals/types";
+import type { MetalPrices } from "@repo/shared/wealth/metals/types";
 import { describe, expect, it } from "vitest";
 
 import {

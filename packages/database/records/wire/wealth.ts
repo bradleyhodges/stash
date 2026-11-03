@@ -1,4 +1,9 @@
-import type { WealthSnapshotDetails } from "../../wealth/snapshot-details";
+import {
+    fromPublicId,
+    type ResourceKind,
+    toPublicId,
+} from "@repo/shared/records/identifiers";
+import { recordHref } from "@repo/shared/records/links";
 import type {
     Asset,
     AssetInput,
@@ -14,9 +19,8 @@ import type {
     WealthCommand,
     WealthResult,
     WealthState,
-} from "../../wealth/types";
-import { fromPublicId, type ResourceKind, toPublicId } from "../identifiers";
-import { recordHref } from "../links";
+} from "@repo/shared/wealth/types";
+import type { WealthSnapshotDetails } from "../../wealth/snapshot-details";
 
 type ConvertId = (kind: ResourceKind, value: string) => string;
 const assetKind = (kind: AssetKind) => (kind === "other" ? "asset" : kind);

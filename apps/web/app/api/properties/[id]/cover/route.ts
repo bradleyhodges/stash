@@ -1,7 +1,7 @@
 import {
     fromPublicId,
     IdentifierError,
-} from "@repo/database/records/identifiers";
+} from "@repo/shared/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";

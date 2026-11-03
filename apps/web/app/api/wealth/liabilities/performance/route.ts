@@ -1,6 +1,6 @@
-import { toPublicId } from "@repo/database/records/identifiers";
 import { readLiabilityPerformanceInputs } from "@repo/database/wealth/liability-performance-read";
 import { readWealthPreferences } from "@repo/database/wealth/preferences";
+import { toPublicId } from "@repo/shared/records/identifiers";
 import { NextResponse } from "next/server";
 
 import { buildLiabilityPerformance } from "@/lib/wealth/liability-performance";

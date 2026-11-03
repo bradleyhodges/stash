@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { readPayeesInTransaction } from "../payees/read";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { writePayeeInTransaction } from "../payees/write";
-import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 
 /** Schema rehearsal and fixtures are rolled back together; no migration history is written. */

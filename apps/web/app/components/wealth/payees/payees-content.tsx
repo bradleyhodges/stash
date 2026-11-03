@@ -1,6 +1,6 @@
 "use client";
 
-import type { PayeeListInput } from "@repo/database/payees/schemas";
+import type { PayeeListInput } from "@repo/shared/payees/schemas";
 import { useState } from "react";
 
 import { usePayeeSearch, usePayees } from "@/lib/wealth/payees";

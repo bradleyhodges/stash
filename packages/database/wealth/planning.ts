@@ -1,8 +1,8 @@
 import "server-only";
 
+import type { WealthCommand } from "@repo/shared/wealth/types";
 import { saveCalendarPreferences } from "../budget/calendar-preferences";
 import { requireRow, type Transaction } from "../transaction";
-import type { WealthCommand } from "./types";
 
 export async function writeBudget(
     sql: Transaction,

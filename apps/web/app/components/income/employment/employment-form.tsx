@@ -1,7 +1,7 @@
 "use client";
 
-import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { recordHref } from "@repo/shared/records/links";
 import type { ReactElement } from "react";
 import { useState } from "react";
 

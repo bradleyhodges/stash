@@ -1,7 +1,7 @@
 "use client";
 
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { IconSearch } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 

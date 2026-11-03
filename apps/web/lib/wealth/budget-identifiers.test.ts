@@ -1,7 +1,3 @@
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import type { BudgetPlanCommand } from "@repo/database/budget/schemas";
-import type { BillMatchingRule } from "@repo/database/budget-matching/types";
-import { toPublicId } from "@repo/database/records/identifiers";
 import {
     privateBudgetCommand,
     privateMatchingCommand,
@@ -13,6 +9,10 @@ import {
     publicMatchingRule,
     publicMatchingState,
 } from "@repo/database/records/wire/budget";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
+import type { BudgetPlanCommand } from "@repo/shared/budget/schemas";
+import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
+import { toPublicId } from "@repo/shared/records/identifiers";
 import { describe, expect, it } from "vitest";
 
 import {

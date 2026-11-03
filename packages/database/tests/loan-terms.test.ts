@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
+import type { Liability } from "@repo/shared/wealth/types";
 import { loanPayoffDetails } from "../budget/loan-payoff";
 import {
     availableLoanFields,
     parseBankLoanTerms,
     resolveLoanTerms,
 } from "../wealth/loan-terms";
-import type { Liability } from "../wealth/types";
 
 const payload = {
     lending_rate: "0.0629",

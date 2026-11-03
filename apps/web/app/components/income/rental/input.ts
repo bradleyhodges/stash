@@ -1,4 +1,4 @@
-import { rentalInputSchema } from "@repo/database/income/schemas";
+import { rentalInputSchema } from "@repo/shared/income/schemas";
 
 import type { RentalInput } from "@/lib/income/types";
 import { parseMoney } from "@/lib/maskito";

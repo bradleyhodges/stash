@@ -1,9 +1,8 @@
 /** Nickname writes and provider refreshes use disposable, rollback-only fixtures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
+import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { inTransaction, transactionClient } from "../transaction";
-import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
 
 function command(

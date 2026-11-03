@@ -1,16 +1,16 @@
 "use client";
 
 import {
-    BUDGET_PRIORITIES,
-    type BudgetPriority,
-} from "@repo/database/budget/editor-types";
-import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    BUDGET_PRIORITIES,
+    type BudgetPriority,
+} from "@repo/shared/budget/editor-types";
 
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetPriorityIcon } from "./priority-icon";

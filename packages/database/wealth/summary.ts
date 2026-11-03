@@ -1,4 +1,3 @@
-import { decimalUnits, fromDecimalUnits } from "../decimal";
 import type {
     Asset,
     BankAccount,
@@ -6,7 +5,8 @@ import type {
     Liability,
     SuperAccount,
     WealthSummary,
-} from "./types";
+} from "@repo/shared/wealth/types";
+import { decimalUnits, fromDecimalUnits } from "../decimal";
 
 const scale = 16;
 const amount = (value: number) => decimalUnits(value, scale);

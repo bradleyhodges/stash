@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { IncomeState } from "@repo/shared/income/types";
 import { queryRecordResult, queryResult, sql } from "../drizzle/query";
 import { getInstanceConfig } from "../instance-config";
 import { queryData, queryTimeout } from "../query";
@@ -25,7 +26,6 @@ import {
     incomeRentalsQuery,
     unique,
 } from "./queries";
-import type { IncomeState } from "./types";
 
 /** Page configuration in PostgreSQL and fetch only selected destinations outside those pages. */
 export async function readIncomePage(

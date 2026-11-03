@@ -7,8 +7,8 @@ import {
     getDatabase,
 } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
-import { toPublicId } from "@repo/database/records/identifiers";
 import { propertyStorage } from "@repo/database/storage/property-covers";
+import { toPublicId } from "@repo/shared/records/identifiers";
 
 import { readPropertyPhoto } from "./property-cover-image";
 import { WealthAccessError } from "./security";

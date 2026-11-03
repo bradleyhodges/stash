@@ -1,16 +1,16 @@
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
+import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import {
     type BudgetColumn,
     type BudgetEditorItem,
     type BudgetItemsSaveResult,
     DEFAULT_BUDGET_COLUMNS,
     DEFAULT_BUDGET_PRIORITY,
-} from "@repo/database/budget/editor-types";
-import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
-import type { BillMatchingRule } from "@repo/database/budget-matching/types";
-import type { Budget } from "@repo/database/wealth/types";
+} from "@repo/shared/budget/editor-types";
+import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
+import type { Budget } from "@repo/shared/wealth/types";
 
 import {
     BUDGET_INCOME_GROUP,

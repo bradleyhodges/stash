@@ -1,5 +1,5 @@
-import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { wealthToday } from "@repo/database/wealth/reporting-date";
+import type { MetalPrices } from "@repo/shared/wealth/metals/types";
 
 import { parseMoney } from "@/lib/maskito";
 import type { Asset } from "@/lib/wealth/types";

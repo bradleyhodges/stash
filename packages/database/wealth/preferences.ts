@@ -1,14 +1,14 @@
 import "server-only";
 
+import {
+    type WealthPreferences,
+    wealthPreferencesSchema,
+} from "@repo/shared/wealth/preferences-schema";
 import { queryRecordResult, sql } from "../drizzle/query";
 import { DomainError, queryData, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
-import {
-    type WealthPreferences,
-    wealthPreferencesSchema,
-} from "./preferences-schema";
 
 /** Missing preference rows inherit the same enabled default as new database rows. */
 export async function readWealthPreferences(

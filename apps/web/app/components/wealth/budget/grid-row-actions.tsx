@@ -1,6 +1,5 @@
 "use client";
 
-import type { RoutedEntry } from "@repo/database/budget/allocation-types";
 import { createDialogHandle } from "@repo/design-system/components/dialog";
 import {
     DropdownMenu,
@@ -15,6 +14,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
+import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
 import { IconArchive, IconDots, IconPencil } from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { WealthReadScope } from "@repo/database/wealth/scopes";
+import type { WealthReadScope } from "@repo/shared/wealth/scopes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";

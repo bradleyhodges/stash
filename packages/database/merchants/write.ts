@@ -1,19 +1,17 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-
+import {
+    type MerchantCommand,
+    type MerchantJob,
+    merchantCommandSchema,
+} from "@repo/shared/merchants/schemas";
 import { z } from "zod/v4";
-
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import { claimMerchant, prepareBackfill } from "./claim";
 import { merchantCooldowns } from "./cooldowns";
 import { applyMerchantRules, merchantRulesReady } from "./rules";
-import {
-    type MerchantCommand,
-    type MerchantJob,
-    merchantCommandSchema,
-} from "./schemas";
 
 /** Spread negative lookups over the next UTC calendar month without repeating paid work daily. */
 export function nextMerchantRetry(now: Date, random = Math.random()) {

@@ -3,7 +3,7 @@ import {
     readWealthPreferences,
     saveWealthPreferences,
 } from "@repo/database/wealth/preferences";
-import { wealthPreferencesSchema } from "@repo/database/wealth/preferences-schema";
+import { wealthPreferencesSchema } from "@repo/shared/wealth/preferences-schema";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";

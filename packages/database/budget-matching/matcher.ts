@@ -1,10 +1,10 @@
-import { receiptDate } from "../income/matching";
 import type {
     BillConditions,
     BillMatchingRule,
     BillTransaction,
-} from "./types";
-import { billTransactionKey } from "./types";
+} from "@repo/shared/budget-matching/types";
+import { billTransactionKey } from "@repo/shared/budget-matching/types";
+import { receiptDate } from "../income/matching";
 
 const normalise = (s: string) =>
     s.normalize("NFKC").toLocaleLowerCase("en-AU").trim();

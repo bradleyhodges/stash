@@ -1,6 +1,5 @@
 "use client";
 
-import type { RecordDetail } from "@repo/database/records/types";
 import {
     Dialog,
     DialogContent,
@@ -10,6 +9,7 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { RecordDetail } from "@repo/shared/records/types";
 
 import { EmployerLogo } from "../../income/employment/employer-logo";
 

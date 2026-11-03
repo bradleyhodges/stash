@@ -1,10 +1,10 @@
 "use client";
 
-import type { JobCommand } from "@repo/database/jobs/schema";
 import { Dialog, DialogContent } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JobCommand } from "@repo/shared/jobs/schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 

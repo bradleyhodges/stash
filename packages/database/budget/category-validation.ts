@@ -1,9 +1,9 @@
 import "server-only";
 
+import type { PlanSource } from "@repo/shared/budget/types";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
 import { BUDGET_CATEGORIES, defaultBudgetCategory } from "./categories";
-import type { PlanSource } from "./types";
 
 /** Preserve occupied/source groups while limiting new choices to the owner's live catalogue. */
 export async function availableBudgetCategories(

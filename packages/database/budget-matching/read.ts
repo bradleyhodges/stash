@@ -1,15 +1,26 @@
 import "server-only";
 
+import { billMatchingRuleSchema } from "@repo/shared/budget-matching/schemas";
+import {
+    type BillMatchingRule,
+    type BillMatchingState,
+    type BillMatchingStatus,
+    billTransactionKey,
+    type TransactionIdentity,
+} from "@repo/shared/budget-matching/types";
+import { recordLink } from "@repo/shared/records/links";
+import type {
+    Transaction,
+    TransactionRule,
+} from "@repo/shared/transactions/types";
 import { receiptDate } from "../income/matching";
 import { DomainError } from "../query";
-import { recordLink } from "../records/links";
 import {
     inTransaction,
     type Transaction as SqlTransaction,
 } from "../transaction";
 import { applyRules } from "../transactions/classification";
 import { readRuleConditions } from "../transactions/rule-conditions";
-import type { Transaction, TransactionRule } from "../transactions/types";
 import { currencyMinorUnitFactor } from "./currency";
 import { transactionIdentityInput } from "./inputs";
 import {
@@ -20,14 +31,6 @@ import {
     matchesBillConditions,
     transactionIdentity,
 } from "./matcher";
-import { billMatchingRuleSchema } from "./schemas";
-import {
-    type BillMatchingRule,
-    type BillMatchingState,
-    type BillMatchingStatus,
-    billTransactionKey,
-    type TransactionIdentity,
-} from "./types";
 
 interface StoredRule {
     id: string;

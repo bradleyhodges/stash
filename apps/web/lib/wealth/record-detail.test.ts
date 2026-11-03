@@ -1,9 +1,9 @@
-import type { IncomeState } from "@repo/database/income/types";
 import {
     closeNativeFixtures,
     type NativeCall,
     nativeTableFixture,
 } from "@repo/database/tests/native-table-fixture";
+import type { IncomeState } from "@repo/shared/income/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));

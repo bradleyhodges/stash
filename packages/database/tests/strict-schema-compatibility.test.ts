@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
+import { wealthPreferencesSchema } from "@repo/shared/wealth/preferences-schema";
 import { cashFlowFilters } from "../transactions/cash-flow";
 import { transactionCommand } from "../transactions/schemas";
-import { wealthPreferencesSchema } from "../wealth/preferences-schema";
 
 test("cash-flow and wealth preferences reject unexpected fields", () => {
     const filters = { from: "2026-10-01", to: "2026-10-18" };

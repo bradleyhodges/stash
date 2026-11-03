@@ -5,13 +5,13 @@ import {
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
 import { readBillMatchingProjection } from "@repo/database/budget-matching/read";
-import { billTransactionKey } from "@repo/database/budget-matching/types";
 import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { receiptDate, sourceKey } from "@repo/database/income/matching";
 import { incomeContext } from "@repo/database/income/read";
 import { classifyIncomeCandidates } from "@repo/database/income/receipts";
-import { toPublicId } from "@repo/database/records/identifiers";
-import { recordLink } from "@repo/database/records/links";
+import { billTransactionKey } from "@repo/shared/budget-matching/types";
+import { toPublicId } from "@repo/shared/records/identifiers";
+import { recordLink } from "@repo/shared/records/links";
 
 import {
     type TransferAccount,

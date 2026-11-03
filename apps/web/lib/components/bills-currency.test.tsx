@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-
-import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, expect, it, vi } from "vitest";

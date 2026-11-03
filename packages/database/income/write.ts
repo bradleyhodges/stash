@@ -1,5 +1,7 @@
 import "server-only";
 
+import { incomeCommandSchema } from "@repo/shared/income/schemas";
+import type { EmployerInput, IncomeCommand } from "@repo/shared/income/types";
 import { DomainError } from "../query";
 import type { SqlRow } from "../transaction";
 import {
@@ -10,8 +12,6 @@ import {
 } from "../transaction";
 import { rentalDto } from "./dto";
 import { assertRentalScheduleUpdate } from "./rental-schedule";
-import { incomeCommandSchema } from "./schemas";
-import type { EmployerInput, IncomeCommand } from "./types";
 import {
     checkBankAccount,
     checkReceipt,

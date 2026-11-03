@@ -1,4 +1,4 @@
-import type { AllocationPlan } from "./allocation-types";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 
 export const DEFAULT_PAYDAY_SOURCE = "all:fortnight";
 export const ALL_PAYDAY_OPTIONS = [

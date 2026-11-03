@@ -8,8 +8,8 @@ import {
     calendarCoverage,
     planOccurrences,
 } from "@repo/database/budget/schedule";
-import type { Employment } from "@repo/database/income/types";
-import type { Budget, Liability } from "@repo/database/wealth/types";
+import type { Employment } from "@repo/shared/income/types";
+import type { Budget, Liability } from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
 const testId = (seed: string) =>

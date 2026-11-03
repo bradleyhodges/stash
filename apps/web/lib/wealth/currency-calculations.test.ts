@@ -2,11 +2,7 @@ import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { aggregateCashFlow } from "@repo/database/transactions/cash-flow";
 import { snapshotDetails } from "@repo/database/wealth/snapshot-details";
 import { calculateWealthSummary } from "@repo/database/wealth/summary";
-import type {
-    BankAccount,
-    Budget,
-    Liability,
-} from "@repo/database/wealth/types";
+import type { BankAccount, Budget, Liability } from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
 import { budgetOverview, snapshotSeries } from "./presentation";
