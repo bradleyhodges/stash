@@ -224,21 +224,17 @@ test("invalid catalogue rules fail at compile time", () => {
     );
 });
 
-test(
-    "nested quantifiers cannot catastrophically backtrack",
-    {
-        timeout: 1500,
-    },
-    () => {
-        assert.equal(
-            matches(
-                { description: { regex: "^(a+)+$" } },
-                { description: `${"a".repeat(4000)}!` },
-            ),
-            false,
-        );
-    },
-);
+test("nested quantifiers cannot catastrophically backtrack", {
+    timeout: 1500,
+}, () => {
+    assert.equal(
+        matches(
+            { description: { regex: "^(a+)+$" } },
+            { description: `${"a".repeat(4000)}!` },
+        ),
+        false,
+    );
+});
 
 test("Redbark adapter converts signed minor units exactly across currency exponents", () => {
     for (const [currency, amount, expected] of [

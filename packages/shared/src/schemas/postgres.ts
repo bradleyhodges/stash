@@ -70,7 +70,7 @@ const DATABASE_URL_REGEX = createDatabaseUrlRegex(false);
  * Additionally permits Docker Compose variable interpolation
  * within the password component.
  */
-const DATABASE_URL_TEMPLATE_REGEX = createDatabaseUrlRegex(true);
+const _DATABASE_URL_TEMPLATE_REGEX = createDatabaseUrlRegex(true);
 
 /**
  * Validates PostgreSQL connection URLs at the syntax level.
