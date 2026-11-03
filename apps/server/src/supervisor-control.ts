@@ -16,7 +16,7 @@ export function createSupervisorControl(
     const supported =
         (options.supervised ??
             (process.env.STASH_SUPERVISED === "1" &&
-                process.platform === "linux")) &&
+                ["linux", "win32"].includes(process.platform))) &&
         Boolean(channel.send && channel.connected);
     const pending = new Map<
         string,

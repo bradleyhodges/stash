@@ -115,7 +115,7 @@ export function superviseCore(
             execFile(
                 "taskkill.exe",
                 ["/PID", String(pid), "/T", "/F"],
-                { windowsHide: true },
+                { windowsHide: true, timeout: pauseMs },
                 callback,
             ),
         platform = process.platform,
@@ -235,7 +235,11 @@ export function superviseCore(
             }
         }
         async function handle(message) {
-            if (stopping || platform !== "linux" || !webCommand) {
+            if (
+                stopping ||
+                !["linux", "win32"].includes(platform) ||
+                !webCommand
+            ) {
                 reply(message, false, "unavailable");
                 return;
             }
@@ -255,15 +259,30 @@ export function superviseCore(
                 maintenanceToken = message.token;
                 const child = web;
                 const exit = exited.get(child);
-                terminateChild(child, "SIGTERM", "pause");
                 try {
-                    try {
-                        await bounded(exit, pauseMs);
-                    } catch {
-                        terminateChild(child, "SIGKILL", "pause");
-                        await bounded(exit, 5000);
+                    if (platform === "win32") {
+                        // Parent exit alone does not prove Next's worker tree has stopped.
+                        if (!child.pid)
+                            throw new Error("Web process ID unavailable");
+                        expected.set(child, "pause");
+                        const terminated = new Promise(
+                            (resolveTree, rejectTree) => {
+                                killWindowsTree(child.pid, (error) =>
+                                    error ? rejectTree(error) : resolveTree(),
+                                );
+                            },
+                        );
+                        await bounded(Promise.all([exit, terminated]), pauseMs);
+                    } else {
+                        terminateChild(child, "SIGTERM", "pause");
+                        try {
+                            await bounded(exit, pauseMs);
+                        } catch {
+                            terminateChild(child, "SIGKILL", "pause");
+                            await bounded(exit, 5000);
+                        }
                     }
-                    if (child.pid) {
+                    if (child.pid && platform === "linux") {
                         try {
                             process.kill(-child.pid, "SIGKILL");
                         } catch (error) {

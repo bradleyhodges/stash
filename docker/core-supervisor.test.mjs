@@ -101,6 +101,74 @@ test("runtime separates the core and Next ports and React conditions", () => {
     );
 });
 
+test("Windows snapshots wait for successful tree termination before acknowledging pause", async () => {
+    let finishTree;
+    const h = harness(500, {
+        platform: "win32",
+        killWindowsTree: (_pid, callback) => {
+            finishTree = callback;
+        },
+    });
+    const [core, web] = h.children;
+    web.pid = 102;
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "pause",
+        token: "snapshot",
+        action: "pause",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    web.emit("close", 1, null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.length, 0);
+    assert.equal(typeof finishTree, "function");
+    finishTree(null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.state, "paused");
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "resume",
+        token: "snapshot",
+        action: "resume",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.state, "running");
+    assert.equal(h.children.length, 3);
+    h.signals.emit("SIGTERM");
+    core.emit("close", 0, null);
+    h.children[2].emit("close", 0, null);
+    assert.equal(await h.running, 0);
+});
+
+test("Windows snapshots fail closed when tree termination fails after parent exit", async () => {
+    let finishTree;
+    const h = harness(500, {
+        platform: "win32",
+        killWindowsTree: (_pid, callback) => {
+            finishTree = callback;
+        },
+    });
+    const [core, web] = h.children;
+    web.pid = 102;
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "pause",
+        token: "snapshot",
+        action: "pause",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    web.emit("close", 1, null);
+    assert.equal(typeof finishTree, "function");
+    finishTree(new Error("tree still running"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.ok, false);
+    core.emit("close", 0, null);
+    assert.equal(await h.running, 1);
+});
+
 test("Windows shutdown terminates each owned child tree so Next workers cannot retain their port", async () => {
     const terminated = [];
     const h = harness(500, {

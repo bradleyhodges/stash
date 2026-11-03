@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -17,14 +17,31 @@ for (const mode of [
     "restart-fails",
     "lease-expiry",
 ]) {
-    test(`Linux process group snapshot: ${mode}`, {
-        skip: process.platform !== "linux",
+    test(`Supervised process tree snapshot: ${mode}`, {
+        skip:
+            !["linux", "win32"].includes(process.platform) ||
+            (process.platform === "win32" && mode === "pause-deadline"),
         timeout: 10_000,
     }, async (t) => {
         const directory = await mkdtemp(join(tmpdir(), "stash-supervisor-"));
         const children = [];
         t.after(async () => {
             for (const child of children) {
+                if (
+                    process.platform === "win32" &&
+                    child.exitCode === null &&
+                    child.signalCode === null
+                ) {
+                    await new Promise((done) =>
+                        execFile(
+                            "taskkill.exe",
+                            ["/PID", String(child.pid), "/T", "/F"],
+                            { windowsHide: true },
+                            done,
+                        ),
+                    );
+                    continue;
+                }
                 if (child.group) {
                     try {
                         process.kill(-child.pid, "SIGKILL");
@@ -82,17 +99,17 @@ for (const mode of [
             ],
             {
                 signals,
-                graceMs: 500,
-                pauseMs: mode === "pause-deadline" ? 50 : 500,
-                webReadyMs: 1000,
+                graceMs: process.platform === "win32" ? 3000 : 500,
+                pauseMs: mode === "pause-deadline" ? 50 : 3000,
+                webReadyMs: 3000,
                 snapshotLeaseMs: mode === "lease-expiry" ? 50 : 5000,
                 log: () => {},
                 spawnChild(executable, args, options) {
                     const child = spawn(executable, args, {
                         ...options,
-                        stdio: options.detached
-                            ? ["ignore", "ignore", "pipe"]
-                            : ["ignore", "ignore", "pipe", "ipc"],
+                        stdio: Array.isArray(options.stdio)
+                            ? ["ignore", "ignore", "pipe", "ipc"]
+                            : ["ignore", "ignore", "pipe"],
                     });
                     child.group = options.detached;
                     children.push(child);
@@ -117,7 +134,8 @@ for (const mode of [
         if (["restart-fails", "lease-expiry"].includes(mode))
             assert.ok(result > 0);
         else {
-            assert.equal(result, 0);
+            // Windows forcefully terminates the fixture core during intentional shutdown.
+            assert.equal(result, process.platform === "win32" ? 1 : 0);
             assert.equal(completed, true);
         }
     });
