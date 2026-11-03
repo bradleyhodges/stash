@@ -149,8 +149,6 @@ trustPolicyExclude:
 patchedDependencies:
   next-auth@4.24.15: packages/auth/patches/next-auth@4.24.15.patch
   postgres@3.4.9: pnpm-patches/postgres.patch
-  '@mintlify/link-rot': pnpm-patches/@mintlify__link-rot.patch
-  portless@0.15.8: pnpm-patches/portless@0.15.8.patch
 permissions:
   drizzle-kit:
     skills: true
