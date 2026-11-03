@@ -10,21 +10,11 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
     environment:
-      STASH_DATA_DIR: /data
-      STASH_STORAGE_DIR: /data/storage
       STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
       STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
-      STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
-      NODE_ENV: production
-      HOST: 0.0.0.0
-      PORT: 6350
-      DATABASE_URL: "postgresql://stash_runtime:${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}@postgres:5432/stash"
-      MIGRATION_DATABASE_URL: "postgresql://stash_admin:${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}@postgres:5432/stash"
-      DATABASE_SSL: "false"
-      CORS_ORIGIN: ${CORS_ORIGIN:-}
-      TRUST_PROXY: ${TRUST_PROXY:-}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
+      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
     depends_on:
       postgres:
         condition: service_healthy
