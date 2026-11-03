@@ -12,6 +12,7 @@
     },
     "scripts": {
         "build": "pnpm run images:optimize && turbo build",
+        "docker:build": "node scripts/docker-build/index.mjs",
         "dev": "pnpm --filter server dev",
         "images:optimize": "node scripts/optimize-images/index.mjs",
         "images:check": "node scripts/optimize-images/index.mjs --check",
@@ -43,6 +44,7 @@
         "@types/node": "^26.6.5",
         "chalk": "^6.0.1",
         "cli-progress": "^3.12.0",
+        "dayjs": "^1.11.23",
         "deepsec": "^2.3.10",
         "gzip-size": "^7.0.0",
         "ignore": "^7.0.14",
@@ -55,6 +57,7 @@
         "prettier": "^3.9.10",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "prettier-plugin-tailwindcss-canonical-classes": "^0.1.6",
+        "prompt-sync": "^4.2.0",
         "react-doctor": "^0.9.18",
         "semantic-release": "^25.0.9",
         "sharp": "^0.35.5",
