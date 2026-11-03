@@ -27,7 +27,7 @@
         "boundaries": "turbo boundaries",
         "bump-deps": "npx npm-check-updates --deep -u -x react-day-picker && pnpm run lint:sherif",
         "bump-kumo-ui": "node scripts/kumo-ui/bump-kumo-ui.mjs",
-        "bump-ui": "pnpm dlx shadcn@latest add --all --overwrite -c packages/design-system && node scripts/shadcn/normalize-imports.mjs && pnpm lint:sherif",
+        "bump-ui": "pnpm dlx shadcn@latest add --all --overwrite -c packages/design-system && node scripts/shadcn/normalize-imports.mjs && biome check packages/design-system --write --skip-parse-errors --config-path ./biome.json && pnpm run lint:sherif",
         "clean": "git clean -xdf node_modules",
         "postinstall": "npx patch-package -y",
         "deepsec-scan": "cd .deepsec && pnpm deepsec scan",
@@ -36,7 +36,7 @@
         "knip:strict": "knip --production --strict"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.5.15",
+        "@biomejs/biome": "2.6.3",
         "@semantic-release/changelog": "^7.0.0",
         "@semantic-release/git": "^11.0.1",
         "@total-typescript/ts-reset": "^0.6.1",
@@ -45,13 +45,13 @@
         "cli-progress": "^3.12.0",
         "deepsec": "^2.3.10",
         "gzip-size": "^7.0.0",
-        "ignore": "^7.0.13",
-        "knip": "^6.41.0",
+        "ignore": "^7.0.14",
+        "knip": "^6.43.0",
         "mkdirp": "^3.0.1",
-        "next": "16.4.2",
+        "next": "16.4.3",
         "ora": "^9.4.1",
         "patch-package": "^8.0.1",
-        "portless": "^0.15.8",
+        "portless": "^0.15.12",
         "prettier": "^3.9.10",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "prettier-plugin-tailwindcss-canonical-classes": "^0.1.6",
@@ -61,14 +61,14 @@
         "sherif": "^1.13.0",
         "tsc": "^2.0.4",
         "tsup": "^9.0.0",
-        "turbo": "^2.11.9",
+        "turbo": "^2.11.10",
         "typed-query-selector": "^2.12.3",
         "typescript": "^7.0.2"
     },
     "engines": {
         "node": ">=22.19.0"
     },
-    "packageManager": "pnpm@12.14.0",
+    "packageManager": "pnpm@12.16.0",
     "overrides": {
         "tmp@<=0.2.3": ">=0.2.4"
     },
