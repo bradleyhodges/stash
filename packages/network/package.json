@@ -11,7 +11,7 @@
     },
     "dependencies": {
         "@repo/database": "workspace:*",
-        "server-only": "^0.0.1",
+        "server-only": "0.0.1",
         "undici": "^8.12.2"
     },
     "devDependencies": {
