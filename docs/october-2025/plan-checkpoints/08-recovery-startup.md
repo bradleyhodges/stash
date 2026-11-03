@@ -1,9 +1,0 @@
-# Startup recovery barrier — 2026-10-30
-
-Implemented and independently reviewed: the actual core entry point reconciles pending filesystem replacement before migrations/readiness. An installed file journal uses a fresh owner connection to check the transactional recovery marker; an outage fails closed rather than assuming rollback. Completed decisions resume cleanup without querying the database. Journal binding includes the configured destination host/port/database (no credentials), so changing database configuration cannot apply an old decision to a different destination.
-
-Review found that the Pro monitor could start before reconciliation and write application network policy files. A startup barrier now waits for successful reconciliation and the normal background start request. It starts once, remains independent from later database outages, and cannot reopen after shutdown. A test uses the actual activated Pro service, monitor and network policy adapter with an injected transport to verify this ordering.
-
-Validation: filesystem/reconcile/background tests18/18 passed independently; native marker plus freshly compiled real-core startup tests4/4 passed; server build and typecheck passed during review. The native startup scenarios create disposable PostgreSQL databases and actually restart the compiled core around installed file journals, covering committed and uncommitted outcomes. No production database was restored.
-
-Still required: real upload/Pro recovery service, reconstruction and promotion orchestration, browser integration, interrupted-operation resource cleanup and end-to-end restore. The HTTP/UI adapter and operation-state finalization are in parallel review; do not treat their worktree presence as complete. Worker deployment prerequisites and final full validation remain.
