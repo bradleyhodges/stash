@@ -2088,6 +2088,25 @@ export const propertyInStash = stash.table.withRLS(
         address_postcode: text(),
         au_realestate_property_id: text(),
         is_manage_value: boolean().default(true),
+        country_code: text(),
+        automatic_valuation: boolean().notNull().default(false),
+        valuation_revision: integer().notNull().default(0),
+        valuation_lease_token: uuid(),
+        valuation_lease_expires_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }),
+        valuation_last_checked_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }),
+        valuation_next_check_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }),
+        valuation_last_error_code: text(),
+        valuation_estimate: jsonb(),
+        valuation_manual_date: date(),
         modified_at: timestamp({ mode: "string", withTimezone: true }),
         created_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)
@@ -2100,6 +2119,19 @@ export const propertyInStash = stash.table.withRLS(
         cover_photo_path: text(),
     },
     (table) => [
+        check(
+            "property_country_code_check",
+            sql`${table.country_code} IS NULL OR ${table.country_code} ~ '^[A-Z]{2}$'`,
+        ),
+        check(
+            "property_automatic_valuation_link_check",
+            sql`NOT ${table.automatic_valuation} OR (${table.country_code} = 'AU' AND nullif(btrim(${table.au_realestate_property_id}),'') IS NOT NULL AND ${table.country_code} IS NOT NULL)`,
+        ),
+        index("property_valuation_due_idx")
+            .on(table.valuation_next_check_at, table.id)
+            .where(
+                sql`${table.automatic_valuation} AND ${table.country_code}='AU' AND ${table.deleted_at} IS NULL`,
+            ),
         foreignKey({
             columns: [table.user, table.loan1_linked_liability],
             foreignColumns: [liabilityInStash.user, liabilityInStash.id],
@@ -2172,6 +2204,41 @@ export const propertyInStash = stash.table.withRLS(
             "property_wealth_values",
             sql`(((wealth_purchase_value IS NULL) OR ((wealth_purchase_value >= (0)::numeric) AND (wealth_purchase_value < 'Infinity'::numeric))) AND ((wealth_current_value IS NULL) OR ((wealth_current_value >= (0)::numeric) AND (wealth_current_value < 'Infinity'::numeric))) AND (currency ~ '^[A-Z]{3}$'::text))`,
         ),
+    ],
+);
+
+/** Applied property quotes and exact USD-base conversion evidence for valuation audit. */
+export const property_valuation_observationInStash = stash.table.withRLS(
+    "property_valuation_observation",
+    {
+        id: text().default(sql`stash.generate_ulid(NULL::text)`).primaryKey(),
+        property_id: text()
+            .notNull()
+            .references(() => propertyInStash.id, { onDelete: "cascade" }),
+        address_id: text().notNull(),
+        source_date: date().notNull(),
+        quote: jsonb().notNull(),
+        checked_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+        currency: text().notNull(),
+        value: numeric({ precision: 18, scale: 2 }).notNull(),
+        aud_rate: numeric(),
+        target_rate: numeric(),
+        fx_date: date(),
+        asset_valuation_id: text()
+            .notNull()
+            .references(() => asset_valuationInStash.id),
+    },
+    (table) => [
+        unique().on(table.property_id, table.address_id, table.source_date),
+        check(
+            "property_valuation_observation_value_check",
+            sql`${table.value}>0 AND ${table.value}<=1000000000000`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
     ],
 );
 

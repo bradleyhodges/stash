@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 
 import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
+import { propertyValueResponseSchema } from "./property-valuations";
 import { WEALTH_READ_SCOPES } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-schema";
 import { LOAN_SYNCED_FIELDS, type WealthCommand } from "./types";
@@ -89,6 +90,12 @@ const vehicleDetails = z.strictObject({
     image: optionalUnlimitedLengthText().nullable(),
 });
 const propertyDetails = z.strictObject({
+    countryCode: z
+        .string()
+        .regex(/^[A-Z]{2}$/)
+        .nullable()
+        .optional(),
+    automaticValuation: z.boolean().optional(),
     addressLine1: optionalText(240),
     addressLine2: optionalText(240),
     addressCity: optionalText(120),
@@ -96,7 +103,7 @@ const propertyDetails = z.strictObject({
     addressPostcode: optionalText(20),
     moveInDate: date.nullable(),
     moveOutDate: date.nullable(),
-    realestatePropertyId: optionalText(100),
+    realestatePropertyId: optionalText(256),
 });
 const asset = z.strictObject({
     kind,
@@ -444,7 +451,29 @@ export const wealthStateSchema = z.object({
                 .optional(),
             liabilityIds: links,
             vehicle: vehicleDetails.optional(),
-            property: propertyDetails.optional(),
+            property: propertyDetails
+                .extend({
+                    countryCode: z
+                        .string()
+                        .regex(/^[A-Z]{2}$/)
+                        .nullable()
+                        .default(null),
+                    automaticValuation: z.boolean().default(false),
+                    valuationSync: z
+                        .object({
+                            lastCheckedAt: z.iso.datetime().nullable(),
+                            nextCheckAt: z.iso.datetime().nullable(),
+                            lastErrorCode: z.string().nullable(),
+                            estimate: propertyValueResponseSchema.nullable(),
+                        })
+                        .default({
+                            lastCheckedAt: null,
+                            nextCheckAt: null,
+                            lastErrorCode: null,
+                            estimate: null,
+                        }),
+                })
+                .optional(),
             coverPhotoUrl: z.string().nullable().optional(),
         }),
     ),

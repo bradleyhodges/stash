@@ -1916,6 +1916,16 @@ export interface Database {
             };
             property: {
                 Row: {
+                    country_code?: string | null;
+                    automatic_valuation?: boolean;
+                    valuation_revision?: number;
+                    valuation_lease_token?: string | null;
+                    valuation_lease_expires_at?: string | null;
+                    valuation_last_checked_at?: string | null;
+                    valuation_next_check_at?: string | null;
+                    valuation_last_error_code?: string | null;
+                    valuation_estimate?: Json | null;
+                    valuation_manual_date?: string | null;
                     address_city: string | null;
                     address_line_1: string | null;
                     address_line_2: string | null;
@@ -1945,6 +1955,16 @@ export interface Database {
                     wealth_purchase_value: number | null;
                 };
                 Insert: {
+                    country_code?: string | null;
+                    automatic_valuation?: boolean;
+                    valuation_revision?: number;
+                    valuation_lease_token?: string | null;
+                    valuation_lease_expires_at?: string | null;
+                    valuation_last_checked_at?: string | null;
+                    valuation_next_check_at?: string | null;
+                    valuation_last_error_code?: string | null;
+                    valuation_estimate?: Json | null;
+                    valuation_manual_date?: string | null;
                     address_city?: string | null;
                     address_line_1?: string | null;
                     address_line_2?: string | null;
@@ -1974,6 +1994,16 @@ export interface Database {
                     wealth_purchase_value?: number | null;
                 };
                 Update: {
+                    country_code?: string | null;
+                    automatic_valuation?: boolean;
+                    valuation_revision?: number;
+                    valuation_lease_token?: string | null;
+                    valuation_lease_expires_at?: string | null;
+                    valuation_last_checked_at?: string | null;
+                    valuation_next_check_at?: string | null;
+                    valuation_last_error_code?: string | null;
+                    valuation_estimate?: Json | null;
+                    valuation_manual_date?: string | null;
                     address_city?: string | null;
                     address_line_1?: string | null;
                     address_line_2?: string | null;

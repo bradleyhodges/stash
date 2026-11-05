@@ -1,4 +1,5 @@
 import type { RecordLink } from "../records/links";
+import type { PropertyValueResponse } from "./property-valuations";
 import type { WealthReadScope } from "./scopes";
 import type { WealthSnapshotDetails } from "./snapshot-schema";
 
@@ -107,6 +108,14 @@ export interface VehicleDetails {
     image: string | null;
 }
 export interface PropertyDetails {
+    countryCode?: string | null;
+    automaticValuation?: boolean;
+    valuationSync?: {
+        lastCheckedAt: string | null;
+        nextCheckAt: string | null;
+        lastErrorCode: string | null;
+        estimate: PropertyValueResponse | null;
+    };
     addressLine1: string | null;
     addressLine2: string | null;
     addressCity: string | null;
@@ -363,7 +372,7 @@ export type AssetInput = Omit<
     | "valuationSource"
 > & {
     vehicle?: Partial<VehicleDetails>;
-    property?: Partial<PropertyDetails>;
+    property?: Partial<Omit<PropertyDetails, "valuationSync">>;
 };
 export type LiabilityInput = Omit<
     Liability,
