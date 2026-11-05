@@ -42,6 +42,8 @@ const providerReasons: Record<PropertyFailureReason, string> = {
         "Realestate.com.au did not provide a usable property estimate",
     estimate_invalid: "The property estimate failed validation",
     estimate_timeout: "Waiting for the property estimate timed out",
+    estimate_extraction_failed:
+        "The hosted browser could not read the property estimate",
     operation_timeout: "The hosted property operation exceeded its time limit",
     provider_request_failed: "The hosted request to Realestate.com.au failed",
     provider_response_invalid:

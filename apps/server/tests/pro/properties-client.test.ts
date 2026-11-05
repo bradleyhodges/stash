@@ -204,6 +204,31 @@ test("property failures retain transport and provider evidence without remote me
     );
 });
 
+test("property diagnostics preserve extraction failures after a successful provider page load", async () => {
+    const client = createProClient({
+        fetch: async () =>
+            hostedFailure({
+                ...failureHeaders,
+                "X-Stash-Failure-Stage": "estimate_extraction",
+                "X-Stash-Failure-Reason": "estimate_extraction_failed",
+                "X-Stash-Provider-Status": "200",
+            }),
+    });
+    await assert.rejects(
+        client.propertyValue(auth, quote.addressId),
+        (error: unknown) => {
+            assert.ok(error instanceof ProError);
+            assert.deepEqual(error.diagnostics?.property, {
+                providerOperation: "property_value",
+                providerStage: "estimate_extraction",
+                providerReason: "estimate_extraction_failed",
+                providerStatus: 200,
+            });
+            return true;
+        },
+    );
+});
+
 test("property diagnostics reject unknown, mismatched, partial and oversized classifications", async () => {
     for (const headers of [
         { ...failureHeaders, "X-Stash-Failure-Operation": "property_search" },

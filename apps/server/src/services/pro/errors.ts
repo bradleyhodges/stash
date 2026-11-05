@@ -62,6 +62,7 @@ export const propertyFailureReasons = [
     "estimate_unavailable",
     "estimate_invalid",
     "estimate_timeout",
+    "estimate_extraction_failed",
     "operation_timeout",
     "provider_request_failed",
     "provider_response_invalid",
