@@ -13,6 +13,7 @@ import {
 import { PropertyActions } from "./property-actions";
 import { PropertyCoverDialog } from "./property-cover-dialog";
 import { PropertyCoverImage } from "./property-cover-image";
+import { PropertyValuationStatus } from "./property-valuation-status";
 
 export function PropertyAssetCard({
     asset,
@@ -65,6 +66,10 @@ export function PropertyAssetCard({
                 </div>
 
                 <AssetValueSummary asset={asset} />
+                {(asset.property?.realestatePropertyId ||
+                    asset.property?.valuationSync?.estimate) && (
+                    <PropertyValuationStatus asset={asset} />
+                )}
                 <AssetLinkedFinance asset={asset} loans={loans} />
                 <AssetValueFooter asset={asset}>
                     <PropertyActions asset={asset} loans={loans} />
