@@ -196,9 +196,29 @@ export function createProClient(
             if (signal?.aborted) throw new ProError("cancelled");
             if (controller.signal.aborted)
                 throw new ProError("request_timeout");
-            throw error instanceof ProError
-                ? error
-                : new ProError("service_unavailable");
+
+            // Retain a trusted request reference so local logs can identify the hosted failure.
+            const failure =
+                error instanceof ProError
+                    ? error
+                    : new ProError("service_unavailable");
+            const reference = response?.headers.get("x-request-id");
+            const requestId =
+                reference &&
+                /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+                    reference,
+                )
+                    ? reference
+                    : undefined;
+            throw new ProError(failure.code, failure.retryAfterMs, {
+                stage: !response
+                    ? "transport"
+                    : failure.code === "invalid_response"
+                      ? "validation"
+                      : "response",
+                ...(response ? { status: response.status } : {}),
+                ...(requestId ? { requestId } : {}),
+            });
         } finally {
             clearTimeout(timeout);
             signal?.removeEventListener("abort", abort);

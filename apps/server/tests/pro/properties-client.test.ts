@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createProClient } from "../../src/services/pro/client.js";
+import { ProError } from "../../src/services/pro/errors.js";
 
 const auth = {
     credential: "a".repeat(64),
@@ -77,4 +78,73 @@ test("property requests have an enforced deadline even if transport ignores canc
     await assert.rejects(client.propertyValue(auth, quote.addressId), {
         code: "request_timeout",
     });
+});
+
+test("property failures retain safe upstream status and request references for application logs", async () => {
+    const requestId = "11111111-1111-4111-8111-111111111111";
+    const client = createProClient({
+        fetch: async () =>
+            Response.json(
+                {
+                    apiVersion: "1",
+                    requestId,
+                    error: {
+                        code: "service_unavailable",
+                        message: "remote text must not be logged",
+                        retryable: true,
+                    },
+                },
+                { status: 503, headers: { "X-Request-ID": requestId } },
+            ),
+    });
+    await assert.rejects(
+        client.propertySearch(auth, "10 Main"),
+        (error: unknown) => {
+            assert.ok(error instanceof ProError);
+            assert.equal(error.code, "service_unavailable");
+            assert.deepEqual(error.diagnostics, {
+                stage: "response",
+                status: 503,
+                requestId,
+            });
+            assert.equal(JSON.stringify(error).includes("remote text"), false);
+            return true;
+        },
+    );
+});
+
+test("property diagnostics reject untrusted references and retain no raw transport errors", async () => {
+    const invalid = createProClient({
+        fetch: async () =>
+            new Response("private upstream body", {
+                status: 502,
+                headers: { "X-Request-ID": "private upstream reference" },
+            }),
+    });
+    await assert.rejects(
+        invalid.propertySearch(auth, "10 Main"),
+        (error: unknown) => {
+            assert.ok(error instanceof ProError);
+            assert.deepEqual(error.diagnostics, {
+                stage: "validation",
+                status: 502,
+            });
+            assert.equal(JSON.stringify(error).includes("private"), false);
+            return true;
+        },
+    );
+    const transport = createProClient({
+        fetch: async () => {
+            throw new Error("private upstream credential");
+        },
+    });
+    await assert.rejects(
+        transport.propertySearch(auth, "10 Main"),
+        (error: unknown) => {
+            assert.ok(error instanceof ProError);
+            assert.deepEqual(error.diagnostics, { stage: "transport" });
+            assert.equal(JSON.stringify(error).includes("private"), false);
+            return true;
+        },
+    );
 });

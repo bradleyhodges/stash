@@ -30,6 +30,12 @@ const messages = {
 } as const;
 
 export type ProErrorCode = keyof typeof messages;
+/** Safe transport evidence for operators; excludes URLs, headers and response bodies. */
+export interface ProFailureDiagnostics {
+    stage: "transport" | "response" | "validation";
+    status?: number;
+    requestId?: string;
+}
 export const proErrorCodes = Object.keys(messages) as [
     ProErrorCode,
     ...ProErrorCode[],
@@ -51,6 +57,7 @@ export class ProError extends Error {
     constructor(
         readonly code: ProErrorCode,
         readonly retryAfterMs = 30_000,
+        readonly diagnostics?: ProFailureDiagnostics,
     ) {
         super(messages[code]);
         this.name = "ProError";
