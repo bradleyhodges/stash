@@ -677,7 +677,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."date" desc, t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
