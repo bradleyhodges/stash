@@ -57,8 +57,10 @@ visible in the property status and aggregate scheduler results.
 4. If a standalone `rea-pvscraper` deployment exists, retire its public routes.
    Deleting its tracked source does not remove a deployed worker.
 
-No hosted deployment or live-user migration was performed during implementation.
-The public autocomplete endpoint was checked live; rendered estimate tests use
+The initial implementation did not deploy the hosted worker or migrate live-user
+data. The address-search repair was deployed on 5 November 2026 and verified
+through the hosted endpoint and the Stash form; see the
+[repair report](property-address-search-2026-11-05.md). Rendered estimate tests use
 the supplied HTML and controlled browser cases. Provider markup/access may change;
 incomplete or challenged pages return errors and preserve the user's last value.
 
