@@ -6,7 +6,7 @@ import {
     IconTrendingDown,
     IconTrendingUp,
 } from "@tabler/icons-react";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import {
@@ -105,7 +105,12 @@ export const NetWorthHero = ({
 }) => {
     const [range, setRange] = useState<NetWorthRange>("3m");
     const chart = useId();
-    const trend = netWorthTrend(snapshots, range, currency);
+
+    // Headline and query updates must not restart an unchanged chart's reveal.
+    const trend = useMemo(
+        () => netWorthTrend(snapshots, range, currency),
+        [snapshots, range, currency],
+    );
     const hasHistory =
         range === "all" ||
         netWorthTrend(snapshots, "all", currency).points.length > 0;

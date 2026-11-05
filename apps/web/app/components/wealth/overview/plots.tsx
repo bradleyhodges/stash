@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { memo, useId } from "react";
 import {
     Area,
     AreaChart,
@@ -89,13 +89,14 @@ const EndMarker = ({
  * Draws recorded net worth over time as a single line with a light wash.
  *
  * The x-axis is a true time scale, so uneven gaps between snapshots stay
- * visible instead of being spaced evenly.
+ * visible instead of being spaced evenly. Memoization keeps unrelated parent
+ * updates from replacing Recharts' axis settings during the entrance animation.
  *
  * @param props.points - Saved snapshots in date order, including quality flags.
  * @param props.currency - The reporting currency.
  * @param props.range - The selected period, which sets the tick format.
  */
-export const NetWorthPlot = ({
+const NetWorthPlotContent = ({
     points,
     currency,
     range,
@@ -208,7 +209,10 @@ export const NetWorthPlot = ({
                         strokeLinejoin="round"
                         strokeLinecap="round"
                         fill={`url(#${gradient})`}
-                        isAnimationActive={false}
+                        isAnimationActive="auto"
+                        animationDuration={1300}
+                        animationEasing="ease-in-out"
+                        animationBegin={200}
                         dot={({ cx, cy, index }) => (
                             <EndMarker
                                 key={`net-worth-${index}`}
@@ -230,6 +234,9 @@ export const NetWorthPlot = ({
         </div>
     );
 };
+
+/** Keep unchanged chart settings stable while the surrounding overview updates. */
+export const NetWorthPlot = memo(NetWorthPlotContent);
 
 /**
  * Compares cumulative spending this month with last month, day by day.
