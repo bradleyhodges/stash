@@ -84,3 +84,30 @@ property failures into Application logs. The logging integration was verified in
 tests, not by deliberately failing the running user's application. Its existing
 processes were not stopped or restarted during this repair. See
 [the logging guide](../packages/observability/README.md) for storage configuration.
+
+## Follow-up: saving automatic property values
+
+After autocomplete was repaired, saving a property with automation enabled could
+still report that Stash Pro could not be verified. The subscription was valid.
+Fastify 5.12.7 aborts its request signal on `IncomingMessage.close`, which also
+fires when a normal POST body has been consumed. The property route used that
+signal for its fresh subscription check, so it cancelled verification before the
+authorized write. Cancellation suppression also correctly kept that misclassified
+failure out of Application logs.
+
+The property routes now use a shared response-lifetime helper extracted from the
+existing setup flow. It cancels work on actual response disconnection or a bounded
+deadline, without treating body completion as cancellation. The 12-second Pro
+deadline uses a timeout error, making actual timeouts visible in Application logs.
+The outer route deadlines log once and avoid sending a second error response.
+
+A real HTTP POST regression reproduced the exact 503 message before the fix and
+returned 200 afterward. Additional tests cover actual disconnection during Pro
+verification (no authorized write) and deadline expiry after POST body completion.
+An isolated HTTP route using the saved live Pro identity and production network
+adapter returned 200; its injected test writer made no property database changes.
+
+Validation: `pnpm --filter server test` passed 405 tests with one platform-specific
+skip. The seven focused property/logging/request tests, server typecheck, server
+build and five-file Biome check passed. The Stash application needs the updated
+server process; this follow-up does not require another Cloudflare deployment.

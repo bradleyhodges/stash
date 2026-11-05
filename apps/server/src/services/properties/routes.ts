@@ -10,6 +10,8 @@ import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+import { requestLifetime } from "../../lib/request-lifetime.js";
+import { withDeadline } from "../pro/deadline.js";
 import { ProError } from "../pro/errors.js";
 import type { createProService } from "../pro/service.js";
 import { reportPropertyFailure } from "./logging.js";
@@ -62,15 +64,28 @@ export const propertyRoutes =
                 const site = request.headers["sec-fetch-site"];
                 if (site && site !== "same-origin" && site !== "none")
                     return reply.code(403).send({ error: "Forbidden" });
+                const lifetime = requestLifetime(request, reply, {
+                    timeoutMs: 15000,
+                    onTimeout: () => {
+                        reportPropertyFailure(
+                            "search",
+                            new ProError("request_timeout"),
+                            { status: 503 },
+                        );
+                        void reply.code(503).send({
+                            error: "Address search is temporarily unavailable. You can enter the address manually.",
+                        });
+                    },
+                });
                 try {
-                    return await pro.propertySearch(
-                        parsed.data.query,
-                        AbortSignal.any([
-                            request.signal,
-                            AbortSignal.timeout(12000),
-                        ]),
+                    return await withDeadline(
+                        (signal) =>
+                            pro.propertySearch(parsed.data.query, signal),
+                        lifetime.signal,
+                        12000,
                     );
                 } catch (error) {
+                    if (reply.sent) return reply;
                     const requiresPro =
                         error instanceof ProError && denied.has(error.code);
                     const status = requiresPro
@@ -81,7 +96,7 @@ export const propertyRoutes =
                           : 503;
                     reportPropertyFailure("search", error, {
                         status,
-                        signal: request.signal,
+                        signal: lifetime.signal,
                     });
                     return reply
                         .code(
@@ -97,6 +112,8 @@ export const propertyRoutes =
                                 ? "An active Stash Pro subscription is required to search addresses."
                                 : "Address search is temporarily unavailable. You can enter the address manually.",
                         });
+                } finally {
+                    lifetime.cleanup();
                 }
             },
         );
@@ -115,11 +132,24 @@ export const propertyRoutes =
                     return reply.code(400).send({
                         error: "Check the property details and try again.",
                     });
+                const lifetime = requestLifetime(request, reply, {
+                    timeoutMs: 45000,
+                    onTimeout: () => {
+                        reportPropertyFailure(
+                            "save",
+                            new ProError("request_timeout"),
+                            { status: 503 },
+                        );
+                        void reply.code(503).send({
+                            error: "The property could not be saved. Try again shortly.",
+                        });
+                    },
+                });
                 try {
                     const user = options.actor(request);
                     const command = privateWealthCommand(parsed.data);
                     const write = options.write ?? writeWealth;
-                    request.signal.throwIfAborted();
+                    lifetime.signal.throwIfAborted();
                     let result: Awaited<ReturnType<typeof writeWealth>>;
                     try {
                         // Unchanged settings and opt-out never depend on the paid provider being reachable.
@@ -132,20 +162,22 @@ export const propertyRoutes =
                             )
                         )
                             throw error;
-                        await pro.refreshEntitlement(
-                            AbortSignal.any([
-                                request.signal,
-                                AbortSignal.timeout(12000),
-                            ]),
+                        await withDeadline(
+                            (signal) => pro.refreshEntitlement(signal),
+                            lifetime.signal,
+                            12000,
                         );
-                        request.signal.throwIfAborted();
+                        lifetime.signal.throwIfAborted();
                         result = await write(user, command, {
                             allowPropertyAutomation: true,
                         });
                     }
 
+                    if (reply.sent) return reply;
+
                     return publicWealthResult(parsed.data, result);
                 } catch (error) {
+                    if (reply.sent) return reply;
                     reportPropertyFailure("save", error, {
                         status:
                             error instanceof DomainError
@@ -156,7 +188,7 @@ export const propertyRoutes =
                                       denied.has(error.code)
                                     ? 403
                                     : 503,
-                        signal: request.signal,
+                        signal: lifetime.signal,
                     });
                     if (error instanceof DomainError)
                         return reply
@@ -177,6 +209,8 @@ export const propertyRoutes =
                     return reply.code(503).send({
                         error: "The property could not be saved. Try again shortly.",
                     });
+                } finally {
+                    lifetime.cleanup();
                 }
             },
         );
