@@ -244,3 +244,144 @@ test("cancelled monthly work never commits a result after shutdown", async () =>
     );
     await assert.rejects(runner({ signal: controller.signal }));
 });
+
+test("monthly bookkeeping failures preserve both the original valuation error and the database cause", async () => {
+    const original = new ProError("service_unavailable", 30000, {
+        stage: "response",
+        status: 503,
+        property: {
+            providerOperation: "property_value",
+            providerStage: "provider_navigation",
+            providerReason: "provider_blocked",
+            providerStatus: 403,
+        },
+    });
+    const database = Object.assign(
+        new Error("connection terminated unexpectedly"),
+        { code: "08006" },
+    );
+    const claim: PropertyValuationClaim = {
+        id: "property-123",
+        userId: "owner",
+        addressId: quote.addressId,
+        currency: "AUD",
+        token: "lease-secret",
+        revision: 1,
+    };
+    const runner = createPropertyRunner(
+        {
+            getStatus: async () => ({ features: ["market_data"] }),
+            propertyValue: async () => {
+                throw original;
+            },
+        },
+        {
+            store: {
+                claimPropertyValuations: async () => [claim],
+                completePropertyValuation: async () => {
+                    assert.fail("The failed estimate must not be applied");
+                },
+                failPropertyValuation: async (_claim, code) => {
+                    assert.equal(code, "service_unavailable");
+                    throw database;
+                },
+            },
+        },
+    );
+    await assert.rejects(
+        runner({ signal: new AbortController().signal }),
+        (error: unknown) => {
+            assert.ok(error instanceof AggregateError);
+            assert.equal(error.cause, original);
+            assert.deepEqual(error.errors, [original, database]);
+            return true;
+        },
+    );
+});
+
+test("a cancelled property request does not write retry bookkeeping even before the caller signal changes", async () => {
+    const cancellation = new ProError("cancelled");
+    const runner = createPropertyRunner(
+        {
+            getStatus: async () => ({ features: ["market_data"] }),
+            propertyValue: async () => {
+                throw cancellation;
+            },
+        },
+        {
+            store: {
+                claimPropertyValuations: async () => [
+                    {
+                        id: "property-123",
+                        userId: "owner",
+                        addressId: quote.addressId,
+                        currency: "AUD",
+                        token: "lease-secret",
+                        revision: 1,
+                    },
+                ],
+                completePropertyValuation: async () => {
+                    assert.fail("Cancelled work must not be applied");
+                },
+                failPropertyValuation: async () => {
+                    assert.fail(
+                        "Cancelled work must leave the lease to expire",
+                    );
+                },
+            },
+        },
+    );
+    await assert.rejects(
+        runner({ signal: new AbortController().signal }),
+        (error: unknown) => error === cancellation,
+    );
+});
+
+test("monthly local database exceptions retain their identity while persistence uses a stable failure code", async () => {
+    const database = Object.assign(new Error("deadlock detected"), {
+        code: "40P01",
+    });
+    const claim: PropertyValuationClaim = {
+        id: "property-123",
+        userId: "owner",
+        addressId: quote.addressId,
+        currency: "AUD",
+        token: "lease-secret",
+        revision: 1,
+    };
+    let claimFails = true;
+    let retryCode: string | undefined;
+    const runner = createPropertyRunner(
+        {
+            getStatus: async () => ({ features: ["market_data"] }),
+            propertyValue: async () => quote,
+        },
+        {
+            store: {
+                claimPropertyValuations: async () => {
+                    if (claimFails) throw database;
+                    return [claim];
+                },
+                completePropertyValuation: async () => {
+                    throw database;
+                },
+                failPropertyValuation: async (_claim, code) => {
+                    retryCode = code;
+                },
+            },
+        },
+    );
+    const context = { signal: new AbortController().signal };
+    await assert.rejects(
+        runner(context),
+        (error: unknown) => error === database,
+    );
+    claimFails = false;
+    assert.deepEqual(await runner(context), {
+        processed: 1,
+        updated: 0,
+        failed: 1,
+        skipped: 0,
+    });
+    assert.equal(retryCode, "service_unavailable");
+});

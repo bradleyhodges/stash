@@ -1,11 +1,54 @@
 import { DomainError } from "@repo/database/query";
-import type { LogDetails } from "@repo/observability/log-record";
+import {
+    type LogDetails,
+    safeErrorDetails,
+} from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 import { IdentifierError } from "@repo/shared/records/identifiers";
 
-import { ProError } from "../pro/errors.js";
+import {
+    ProError,
+    type PropertyFailureReason,
+    propertyFailureOperations,
+    propertyFailureReasons,
+    propertyFailureStages,
+} from "../pro/errors.js";
 
 type Operation = "search" | "save" | "monthly";
+type Phase = "entitlement" | "claim" | "fetch" | "complete" | "retry";
+interface FailureOptions {
+    status: number;
+    signal?: AbortSignal;
+    propertyId?: string;
+    phase?: Phase;
+    retryAt?: Date;
+    retryScheduled?: boolean;
+}
+
+const providerReasons: Record<PropertyFailureReason, string> = {
+    browser_unavailable: "The hosted browser could not be started",
+    browser_setup_failed: "The hosted browser could not be configured",
+    provider_blocked: "Realestate.com.au refused automated access",
+    provider_rate_limited: "Realestate.com.au limited the request rate",
+    provider_unavailable: "Realestate.com.au was unavailable",
+    property_not_found: "Realestate.com.au did not find this property",
+    provider_redirect_invalid:
+        "Realestate.com.au redirected outside the supported property page",
+    provider_navigation_failed:
+        "The hosted browser could not open the property page",
+    provider_navigation_timeout:
+        "Opening the Realestate.com.au property page timed out",
+    estimate_unavailable:
+        "Realestate.com.au did not provide a usable property estimate",
+    estimate_invalid: "The property estimate failed validation",
+    estimate_timeout: "Waiting for the property estimate timed out",
+    operation_timeout: "The hosted property operation exceeded its time limit",
+    provider_request_failed: "The hosted request to Realestate.com.au failed",
+    provider_response_invalid:
+        "Realestate.com.au returned an unsupported response",
+    cache_read_failed: "The hosted property cache could not be read",
+    cache_write_failed: "The hosted property cache could not be updated",
+};
 const expected = new Set([
     "data_unavailable",
     "fx_unavailable",
@@ -20,7 +63,7 @@ const expected = new Set([
 const requestId =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Keep identifiers, input values and arbitrary error messages outside the property log boundary. */
+/** Classify failures independently from the original exception retained for administrator diagnostics. */
 const failureCode = (error: unknown): string => {
     if (error instanceof ProError) return error.code;
     if (error instanceof IdentifierError) return "invalid_reference";
@@ -41,11 +84,72 @@ const failureCode = (error: unknown): string => {
     return "internal_error";
 };
 
+/** Explain the observed failure without attributing a generic hosted error to an unverified provider cause. */
+const failureExplanation = (
+    error: unknown,
+    code: string,
+    context: Record<string, unknown>,
+    phase?: Phase,
+): string => {
+    if (phase === "retry")
+        return "The property retry could not be recorded in the local database";
+    if (phase === "claim")
+        return "Due properties could not be claimed from the local database";
+    if (phase === "complete")
+        return "The property estimate could not be applied locally";
+    if (context.providerReason) {
+        const reason = context.providerReason as PropertyFailureReason;
+        return `${providerReasons[reason]}${context.providerStatus ? ` (HTTP ${context.providerStatus})` : ""}`;
+    }
+    if (code === "fx_unavailable")
+        return "The exchange rate needed to apply the property estimate is unavailable";
+    if (code === "data_unavailable")
+        return "The hosted property service could not provide an estimate";
+    if (code === "request_timeout") return "The request to Stash Pro timed out";
+    if (code === "rate_limited") return "Stash Pro limited the request rate";
+    if (
+        code === "not_activated" ||
+        code === "invalid_credentials" ||
+        code === "invalid_license" ||
+        code === "license_revoked"
+    )
+        return "Stash Pro activation or subscription verification failed";
+    if (error instanceof ProError && error.diagnostics?.stage === "response")
+        return "The hosted property service failed without supplying a cause";
+    if (error instanceof ProError && error.diagnostics?.stage === "transport")
+        return "The connection to Stash Pro failed";
+    if (code === "invalid_response")
+        return "The Stash Pro response failed local validation";
+    if (error instanceof ProError)
+        return new ProError(error.code).message.replace(/\.$/, "");
+
+    return "The local property operation failed; the original error is included below";
+};
+
+/** Keep Pro messages fixed while preserving the original local exception and its source stack. */
+const propertyErrorDetails = (error: unknown): LogDetails => {
+    if (!(error instanceof ProError)) return safeErrorDetails(error);
+
+    const message = new ProError(error.code).message;
+    const stack = error.stack;
+    const frames = stack?.indexOf("\n    at ") ?? -1;
+
+    return safeErrorDetails({
+        name: error.name,
+        code: error.code,
+        message,
+        ...(frames >= 0
+            ? { stack: `${error.name}: ${message}${stack?.slice(frames)}` }
+            : {}),
+        ...(error.cause instanceof Error ? { cause: error.cause } : {}),
+    });
+};
+
 /** Persist an actionable, allowlisted property failure in the existing administrator log stream. */
 export const reportPropertyFailure = (
     operation: Operation,
     error: unknown,
-    options: { status: number; signal?: AbortSignal },
+    options: FailureOptions,
 ): void => {
     if (
         options.signal?.aborted ||
@@ -55,7 +159,7 @@ export const reportPropertyFailure = (
     const code = failureCode(error);
     const context: Record<string, unknown> = {};
 
-    // Only trusted transport metadata is useful for correlating a hosted failure; never serialize the error itself.
+    // Transport and provider failures are separate layers; retain both for hosted request correlation.
     if (error instanceof ProError && error.diagnostics) {
         const diagnostics = error.diagnostics;
         if (["transport", "response", "validation"].includes(diagnostics.stage))
@@ -72,8 +176,75 @@ export const reportPropertyFailure = (
             requestId.test(diagnostics.requestId)
         )
             context.upstreamRequestId = diagnostics.requestId;
+        const property = diagnostics.property;
+        if (
+            property &&
+            propertyFailureOperations.includes(property.providerOperation) &&
+            propertyFailureStages.includes(property.providerStage) &&
+            propertyFailureReasons.includes(property.providerReason)
+        ) {
+            context.providerOperation = property.providerOperation;
+            context.providerStage = property.providerStage;
+            context.providerReason = property.providerReason;
+            if (
+                Number.isInteger(property.providerStatus) &&
+                property.providerStatus !== undefined &&
+                property.providerStatus >= 100 &&
+                property.providerStatus <= 599
+            )
+                context.providerStatus = property.providerStatus;
+        }
     }
+    if (options.propertyId && /^[a-z0-9_-]{1,100}$/i.test(options.propertyId))
+        context.propertyId = options.propertyId;
+    if (options.phase) context.phase = options.phase;
+    const retryAt =
+        options.retryAt && Number.isFinite(options.retryAt.getTime())
+            ? options.retryAt.toISOString()
+            : undefined;
+    if (retryAt) context.retryAt = retryAt;
+    if (options.retryScheduled !== undefined)
+        context.retryScheduled = options.retryScheduled;
+
+    const operationLabel =
+        operation === "search"
+            ? "Property address search"
+            : operation === "save"
+              ? "Saving the property"
+              : "Monthly property valuation";
+    context.summary = `${operationLabel} failed: ${failureExplanation(error, code, context, options.phase)}.`;
+    context.consequence =
+        operation === "monthly"
+            ? options.phase === "retry"
+                ? "The previous property value is kept. The retry time could not be saved; the current lease will expire."
+                : "The previous property value is kept."
+            : operation === "search"
+              ? "Address suggestions are unavailable. Manual entry remains available."
+              : "The property change was not saved.";
+    context.action =
+        options.retryScheduled === false
+            ? "Inspect the local database error and restore database access. The property can be retried after its current lease expires."
+            : code === "not_activated" ||
+                code === "invalid_credentials" ||
+                code === "invalid_license" ||
+                code === "license_revoked"
+              ? "Check Stash Pro activation and subscription status in Settings."
+              : context.providerReason === "property_not_found" ||
+                  context.providerReason === "estimate_unavailable" ||
+                  code === "data_unavailable"
+                ? "Check the linked property and use a manual value if an estimate remains unavailable."
+                : context.providerReason === "provider_blocked"
+                  ? operation === "monthly"
+                      ? "Allow the scheduled retry. If access remains blocked, the hosted property integration needs attention; use a manual value in the meantime."
+                      : "Enter the address manually or retry later. If access remains blocked, the hosted property integration needs attention."
+                  : context.upstreamRequestId
+                    ? "Retry later. If the failure repeats, use upstreamRequestId to find the corresponding hosted worker error."
+                    : "Inspect the error details and retry after the underlying service or database issue is resolved.";
+    if (retryAt && options.retryScheduled !== false)
+        context.action = `Next eligible retry: ${retryAt}. ${context.action}`;
+
     const details: LogDetails = {
+        ...propertyErrorDetails(error),
         operation,
         code,
         status: options.status,

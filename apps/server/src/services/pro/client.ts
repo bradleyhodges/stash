@@ -17,7 +17,15 @@ import {
     marketSchema,
 } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
-import { cancelled, ProError, type ProErrorCode } from "./errors.js";
+import {
+    cancelled,
+    ProError,
+    type ProErrorCode,
+    type PropertyFailureDiagnostics,
+    type PropertyFailureOperation,
+    propertyFailureReasons,
+    propertyFailureStages,
+} from "./errors.js";
 import {
     downloadGrant,
     type RemoteReserveRequest,
@@ -77,34 +85,66 @@ const statusCodes: Record<number, readonly ProErrorCode[]> = {
     503: ["service_unconfigured", "service_unavailable"],
 };
 
-function parse<T>(
+/** Accept a complete, bounded failure classification only for the property operation actually requested. */
+const propertyFailure = (
+    response: Response | undefined,
+    operation?: PropertyFailureOperation,
+): PropertyFailureDiagnostics | undefined => {
+    if (!response || response.ok || !operation) return undefined;
+    if (response.headers.get("x-stash-failure-operation") !== operation)
+        return undefined;
+
+    const stage = z
+        .enum(propertyFailureStages)
+        .safeParse(response.headers.get("x-stash-failure-stage"));
+    const reason = z
+        .enum(propertyFailureReasons)
+        .safeParse(response.headers.get("x-stash-failure-reason"));
+    if (!stage.success || !reason.success) return undefined;
+
+    const status = response.headers.get("x-stash-provider-status");
+
+    return {
+        providerOperation: operation,
+        providerStage: stage.data,
+        providerReason: reason.data,
+        ...(status && /^[1-5][0-9]{2}$/.test(status)
+            ? { providerStatus: Number(status) }
+            : {}),
+    };
+};
+
+/** Enforce trusted request and response contracts without retaining rejected payloads. */
+const parse = <T>(
     schema: z.ZodType<T>,
     value: unknown,
     code: "invalid_request" | "invalid_response",
-): T {
+): T => {
     const parsed = schema.safeParse(value);
     if (!parsed.success) throw new ProError(code);
 
     return parsed.data;
-}
+};
 
 /** Fixed-origin, bounded, uncached client. Injection changes transport, never credential destinations. */
-export function createProClient(
+export const createProClient = (
     options: { fetch?: typeof fetch; timeoutMs?: number } = {},
-) {
+) => {
     const send = options.fetch ?? fetch;
     const timeoutMs = options.timeoutMs ?? 10_000;
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000)
         throw new ProError("invalid_request");
 
-    async function transfer<T>(
+    /** Bound response bytes and cancellation, retaining only safe hosted evidence and actual local causes. */
+    const transfer = async <T>(
         url: string,
         schema: z.ZodType<T>,
         init: RequestInit,
         signal?: AbortSignal,
         statuses: readonly number[] = [200],
         operationTimeoutMs = timeoutMs,
-    ): Promise<T> {
+        propertyOperation?: PropertyFailureOperation,
+    ): Promise<T> => {
         cancelled(signal);
         const controller = new AbortController();
         const timeout = setTimeout(
@@ -194,14 +234,12 @@ export function createProClient(
             return parse(schema, value, "invalid_response");
         } catch (error) {
             if (signal?.aborted) throw new ProError("cancelled");
-            if (controller.signal.aborted)
-                throw new ProError("request_timeout");
-
             // Retain a trusted request reference so local logs can identify the hosted failure.
-            const failure =
-                error instanceof ProError
-                    ? error
-                    : new ProError("service_unavailable");
+            const failure = controller.signal.aborted
+                ? new ProError("request_timeout")
+                : error instanceof ProError
+                  ? error
+                  : new ProError("service_unavailable");
             const reference = response?.headers.get("x-request-id");
             const requestId =
                 reference &&
@@ -210,15 +248,25 @@ export function createProClient(
                 )
                     ? reference
                     : undefined;
-            throw new ProError(failure.code, failure.retryAfterMs, {
-                stage: !response
-                    ? "transport"
-                    : failure.code === "invalid_response"
-                      ? "validation"
-                      : "response",
-                ...(response ? { status: response.status } : {}),
-                ...(requestId ? { requestId } : {}),
-            });
+            const property = propertyFailure(response, propertyOperation);
+            const cause = error instanceof ProError ? error.cause : error;
+
+            // Only local exceptions are retained; the remote body and its message are never attached.
+            throw new ProError(
+                failure.code,
+                failure.retryAfterMs,
+                {
+                    stage: !response
+                        ? "transport"
+                        : failure.code === "invalid_response"
+                          ? "validation"
+                          : "response",
+                    ...(response ? { status: response.status } : {}),
+                    ...(requestId ? { requestId } : {}),
+                    ...(property ? { property } : {}),
+                },
+                cause instanceof Error ? { cause } : undefined,
+            );
         } finally {
             clearTimeout(timeout);
             signal?.removeEventListener("abort", abort);
@@ -226,15 +274,18 @@ export function createProClient(
             void reader?.cancel().catch(() => {});
             if (!reader) void response?.body?.cancel().catch(() => {});
         }
-    }
-    function request<T>(
+    };
+
+    /** Enforce the deadline even when an injected transport does not honor abort signals. */
+    const request = <T>(
         url: string,
         schema: z.ZodType<T>,
         init: RequestInit,
         signal?: AbortSignal,
         statuses: readonly number[] = [200],
         operationTimeoutMs = timeoutMs,
-    ): Promise<T> {
+        propertyOperation?: PropertyFailureOperation,
+    ): Promise<T> => {
         return withDeadline(
             (deadlineSignal) =>
                 transfer(
@@ -244,12 +295,15 @@ export function createProClient(
                     deadlineSignal,
                     statuses,
                     operationTimeoutMs,
+                    propertyOperation,
                 ),
             signal,
             operationTimeoutMs,
         );
-    }
-    function headers(auth: InstanceAuth) {
+    };
+
+    /** Validate the stored identity before sending credentials to the fixed hosted origin. */
+    const headers = (auth: InstanceAuth) => {
         const valid = parse(authSchema, auth, "invalid_request");
 
         return {
@@ -259,7 +313,7 @@ export function createProClient(
             "cache-control": "no-store",
             accept: "application/json",
         };
-    }
+    };
 
     return {
         /** Autocomplete remains server-to-server; browser clients never receive the credential. */
@@ -284,6 +338,9 @@ export function createProClient(
                 propertySearchResponseSchema,
                 { headers: headers(auth) },
                 signal,
+                [200],
+                timeoutMs,
+                "property_search",
             );
         },
         /** Browser rendering has its own bounded budget, independent of ordinary Pro requests. */
@@ -304,6 +361,7 @@ export function createProClient(
                 signal,
                 [200],
                 options.timeoutMs ?? 65000,
+                "property_value",
             );
             if (
                 quote.addressId !== valid ||
@@ -470,5 +528,6 @@ export function createProClient(
             return result;
         },
     };
-}
+};
+
 export type ProClient = ReturnType<typeof createProClient>;

@@ -11,6 +11,7 @@ import { coreApplicationLogger } from "@repo/observability/server";
 import Fastify from "fastify";
 
 import { createPropertyRunner } from "../src/jobs/properties/adapter.js";
+import { createProClient } from "../src/services/pro/client.js";
 import { ProError } from "../src/services/pro/errors.js";
 import { propertyRoutes } from "../src/services/properties/routes.js";
 
@@ -51,9 +52,23 @@ test("property search, save and scheduled failures reach Application logs withou
             {
                 actor: () => "private-owner-do-not-log",
                 write: async () => {
-                    throw new DomainError(
-                        "Private address and internal SQL must not be logged",
-                        409,
+                    throw Object.assign(
+                        new DomainError(
+                            "The property could not be saved because its transaction was rejected",
+                            409,
+                        ),
+                        {
+                            cause: Object.assign(
+                                new Error(
+                                    "deadlock detected; connection postgres://admin:database-secret@localhost/stash",
+                                ),
+                                {
+                                    code: "40P01",
+                                    detail: "Process 101 waits for transaction 202",
+                                    table: "property",
+                                },
+                            ),
+                        },
                     );
                 },
             },
@@ -78,11 +93,20 @@ test("property search, save and scheduled failures reach Application logs withou
         assert.equal(page.entries[0]?.details.operation, "search");
         assert.equal(page.entries[0]?.details.code, "service_unavailable");
         assert.equal(page.entries[0]?.details.status, 503);
-        assert.deepEqual(page.entries[0]?.details.context, {
-            stage: "response",
-            upstreamStatus: 503,
-            upstreamRequestId: "12345678-1234-4234-8234-123456789abc",
-        });
+        assert.equal(page.entries[0]?.details.context?.stage, "response");
+        assert.equal(page.entries[0]?.details.context?.upstreamStatus, 503);
+        assert.equal(
+            page.entries[0]?.details.context?.upstreamRequestId,
+            "12345678-1234-4234-8234-123456789abc",
+        );
+        assert.match(
+            String(page.entries[0]?.details.context?.summary),
+            /without supplying a cause/,
+        );
+        assert.match(
+            String(page.entries[0]?.details.context?.action),
+            /upstreamRequestId/,
+        );
         assert.doesNotMatch(
             JSON.stringify(page),
             /Private|private-owner|token=secret|internal SQL/,
@@ -123,21 +147,52 @@ test("property search, save and scheduled failures reach Application logs withou
         );
 
         let claimed = false;
+        const auth = {
+            credential: "a".repeat(64),
+            fingerprint: "b".repeat(64),
+            fingerprintVersion: 1 as const,
+        };
+        const hosted = createProClient({
+            fetch: async () =>
+                Response.json(
+                    {
+                        apiVersion: "1",
+                        requestId: "12345678-1234-4234-8234-123456789abc",
+                        error: {
+                            code: "service_unavailable",
+                            message:
+                                "Private provider HTML and credential must not be retained",
+                            retryable: true,
+                        },
+                    },
+                    {
+                        status: 503,
+                        headers: {
+                            "X-Request-ID":
+                                "12345678-1234-4234-8234-123456789abc",
+                            "X-Stash-Failure-Operation": "property_value",
+                            "X-Stash-Failure-Stage": "provider_navigation",
+                            "X-Stash-Failure-Reason": "provider_blocked",
+                            "X-Stash-Provider-Status": "403",
+                        },
+                    },
+                ),
+        });
         await createPropertyRunner(
             {
                 getStatus: async () => ({ features: ["market_data"] }),
-                propertyValue: async () => {
-                    throw new ProError("data_unavailable");
-                },
+                propertyValue: (addressId, signal) =>
+                    hosted.propertyValue(auth, addressId, signal),
             },
             {
+                now: () => new Date("2026-11-05T01:00:00Z"),
                 store: {
                     claimPropertyValuations: async () => {
                         if (claimed) return [];
                         claimed = true;
                         return [
                             {
-                                id: "private-property",
+                                id: "property-123",
                                 userId: "private-owner",
                                 addressId: "private-address",
                                 currency: "AUD",
@@ -147,7 +202,10 @@ test("property search, save and scheduled failures reach Application logs withou
                         ];
                     },
                     completePropertyValuation: async () => "updated",
-                    failPropertyValuation: async () => {},
+                    failPropertyValuation: async (_claim, code, options) => {
+                        assert.equal(code, "service_unavailable");
+                        assert.equal(options.retryAfterMs, 3600000);
+                    },
                 },
             },
         )({ signal });
@@ -175,11 +233,58 @@ test("property search, save and scheduled failures reach Application logs withou
         assert.equal(
             later.entries.find((entry) => entry.details.operation === "monthly")
                 ?.level,
-            "warn",
+            "error",
         );
+        const monthly = later.entries.find(
+            (entry) => entry.details.operation === "monthly",
+        );
+        assert.equal(
+            monthly?.details.context?.providerReason,
+            "provider_blocked",
+        );
+        assert.equal(
+            monthly?.details.context?.providerStage,
+            "provider_navigation",
+        );
+        assert.equal(monthly?.details.context?.providerStatus, 403);
+        assert.equal(monthly?.details.context?.upstreamStatus, 503);
+        assert.equal(monthly?.details.context?.propertyId, "property-123");
+        assert.equal(
+            monthly?.details.context?.retryAt,
+            "2026-11-05T02:00:00.000Z",
+        );
+        assert.equal(monthly?.details.context?.retryScheduled, true);
+        assert.match(
+            String(monthly?.details.context?.summary),
+            /Realestate.com.au refused automated access \(HTTP 403\)/,
+        );
+        assert.match(
+            String(monthly?.details.context?.consequence),
+            /previous property value is kept/,
+        );
+        assert.match(
+            String(monthly?.details.context?.action),
+            /2026-11-05T02:00:00.000Z/,
+        );
+        const save = later.entries.find(
+            (entry) => entry.details.operation === "save",
+        );
+        assert.match(
+            save?.details.error?.message ?? "",
+            /transaction was rejected/,
+        );
+        assert.ok(
+            save?.details.error?.stack?.includes("properties-logging.test.ts"),
+        );
+        assert.equal(typeof save?.details.error?.cause, "object");
+        if (typeof save?.details.error?.cause === "object") {
+            assert.equal(save.details.error.cause.code, "40P01");
+            assert.match(save.details.error.cause.message, /deadlock detected/);
+            assert.match(save.details.error.cause.detail ?? "", /Process 101/);
+        }
         assert.doesNotMatch(
             JSON.stringify(later),
-            /Private|private-owner|private-address|private-token|internal SQL/,
+            /Private|private-owner|private-address|private-token|database-secret/,
         );
     } finally {
         await app.close();
