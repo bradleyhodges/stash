@@ -147,6 +147,7 @@ test("property search, save and scheduled failures reach Application logs withou
         );
 
         let claimed = false;
+        let rateLimited = false;
         const auth = {
             credential: "a".repeat(64),
             fingerprint: "b".repeat(64),
@@ -159,26 +160,33 @@ test("property search, save and scheduled failures reach Application logs withou
                         apiVersion: "1",
                         requestId: "12345678-1234-4234-8234-123456789abc",
                         error: {
-                            code: "service_unavailable",
+                            code: rateLimited
+                                ? "rate_limited"
+                                : "service_unavailable",
                             message:
                                 "Private provider HTML and credential must not be retained",
                             retryable: true,
                         },
                     },
                     {
-                        status: 503,
+                        status: rateLimited ? 429 : 503,
                         headers: {
                             "X-Request-ID":
                                 "12345678-1234-4234-8234-123456789abc",
                             "X-Stash-Failure-Operation": "property_value",
                             "X-Stash-Failure-Stage": "provider_navigation",
-                            "X-Stash-Failure-Reason": "provider_blocked",
-                            "X-Stash-Provider-Status": "403",
+                            "X-Stash-Failure-Reason": rateLimited
+                                ? "provider_rate_limited"
+                                : "provider_blocked",
+                            "X-Stash-Provider-Status": rateLimited
+                                ? "429"
+                                : "403",
+                            ...(rateLimited ? { "Retry-After": "7200" } : {}),
                         },
                     },
                 ),
         });
-        await createPropertyRunner(
+        const runner = createPropertyRunner(
             {
                 getStatus: async () => ({ features: ["market_data"] }),
                 propertyValue: (addressId, signal) =>
@@ -203,12 +211,21 @@ test("property search, save and scheduled failures reach Application logs withou
                     },
                     completePropertyValuation: async () => "updated",
                     failPropertyValuation: async (_claim, code, options) => {
-                        assert.equal(code, "service_unavailable");
-                        assert.equal(options.retryAfterMs, 3600000);
+                        assert.equal(
+                            code,
+                            rateLimited
+                                ? "rate_limited"
+                                : "service_unavailable",
+                        );
+                        assert.equal(
+                            options.retryAfterMs,
+                            rateLimited ? 7200000 : 3600000,
+                        );
                     },
                 },
             },
-        )({ signal });
+        );
+        await runner({ signal });
         let later = await readApplicationLogs(
             page.cursor,
             signal,
@@ -285,6 +302,58 @@ test("property search, save and scheduled failures reach Application logs withou
         assert.doesNotMatch(
             JSON.stringify(later),
             /Private|private-owner|private-address|private-token|database-secret/,
+        );
+
+        // Provider throttling is distinct from subscription rejection and honors the hosted cooldown.
+        rateLimited = true;
+        claimed = false;
+        await runner({ signal });
+        let limitedPage = await readApplicationLogs(
+            later.cursor,
+            signal,
+            configuration,
+        );
+        for (
+            let attempt = 0;
+            !limitedPage.entries.length && attempt < 30;
+            attempt++
+        ) {
+            await delay(10);
+            limitedPage = await readApplicationLogs(
+                later.cursor,
+                signal,
+                configuration,
+            );
+        }
+        assert.equal(limitedPage.entries.length, 1);
+        const limited = limitedPage.entries[0];
+        assert.equal(limited?.level, "warn");
+        assert.equal(limited?.details.code, "rate_limited");
+        assert.equal(limited?.details.status, 429);
+        assert.equal(
+            limited?.details.context?.providerReason,
+            "provider_rate_limited",
+        );
+        assert.equal(limited?.details.context?.providerStatus, 429);
+        assert.equal(
+            limited?.details.context?.retryAt,
+            "2026-11-05T03:00:00.000Z",
+        );
+        assert.match(
+            String(limited?.details.context?.summary),
+            /Realestate.com.au limited the request rate \(HTTP 429\)/,
+        );
+        assert.match(
+            String(limited?.details.context?.action),
+            /Realestate.com.au's rate limit cooldown/,
+        );
+        assert.match(
+            String(limited?.details.context?.action),
+            /2026-11-05T03:00:00.000Z/,
+        );
+        assert.doesNotMatch(
+            String(limited?.details.context?.summary),
+            /Stash Pro limited|subscription|activation/,
         );
     } finally {
         await app.close();

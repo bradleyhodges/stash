@@ -237,9 +237,13 @@ export const reportPropertyFailure = (
                   ? operation === "monthly"
                       ? "Allow the scheduled retry. If access remains blocked, the hosted property integration needs attention; use a manual value in the meantime."
                       : "Enter the address manually or retry later. If access remains blocked, the hosted property integration needs attention."
-                  : context.upstreamRequestId
-                    ? "Retry later. If the failure repeats, use upstreamRequestId to find the corresponding hosted worker error."
-                    : "Inspect the error details and retry after the underlying service or database issue is resolved.";
+                  : context.providerReason === "provider_rate_limited"
+                    ? operation === "monthly"
+                        ? "Wait for Realestate.com.au's rate limit cooldown and allow the scheduled retry. Avoid repeated manual retries; use a manual value if needed."
+                        : "Wait for Realestate.com.au's rate limit cooldown before trying again. You can enter the address manually in the meantime."
+                    : context.upstreamRequestId
+                      ? "Retry later. If the failure repeats, use upstreamRequestId to find the corresponding hosted worker error."
+                      : "Inspect the error details and retry after the underlying service or database issue is resolved.";
     if (retryAt && options.retryScheduled !== false)
         context.action = `Next eligible retry: ${retryAt}. ${context.action}`;
 
