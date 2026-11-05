@@ -12,6 +12,7 @@ interface DomainRunners {
     notifications: Runner;
     report: (id: string) => void | Promise<void>;
     market?: Runner;
+    properties?: Runner;
 }
 
 const defaults: DomainRunners = {
@@ -91,7 +92,12 @@ function result(id: string, raw: Result): JobResult {
         if (failures !== undefined)
             counts.failed = Math.max(counts.failed ?? 0, failures);
     } else if (id === "wealth") set("succeeded", raw.captured);
-    else if (id === "metals" || id === "stripe" || id === "market")
+    else if (
+        id === "metals" ||
+        id === "stripe" ||
+        id === "market" ||
+        id === "property-valuations"
+    )
         set("succeeded", raw.updated);
     else if (id === "notifications") set("sent", raw.accepted);
     else if (id === "merchants") {
@@ -167,6 +173,19 @@ export function createDomainJobs(
     });
 
     return [
+        ...(runners.properties
+            ? [
+                  define(
+                      "property-valuations",
+                      "Property values",
+                      "Check due Australian property estimates for Stash Pro.",
+                      "3-59/5 * * * *",
+                      240000,
+                      runners.properties,
+                      "property-valuations",
+                  ),
+              ]
+            : []),
         ...(runners.market
             ? [
                   define(

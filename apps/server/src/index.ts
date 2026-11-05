@@ -23,6 +23,7 @@ import { readConfig } from "./config.js";
 import { createDatabaseDependencies } from "./database.js";
 import { createDomainJobs } from "./jobs/domain.js";
 import { createMarketRunners } from "./jobs/market/adapter.js";
+import { createPropertyRunner } from "./jobs/properties/adapter.js";
 import { jobRoutes } from "./jobs/routes.js";
 import { nextOccurrence } from "./jobs/schedule.js";
 import { createJobRuntime } from "./jobs/scheduler.js";
@@ -39,6 +40,7 @@ import { webHealthy } from "./services/health.js";
 import { logoRoutes } from "./services/logos/routes.js";
 import { createProIssueReporter } from "./services/notifications/pro-issues.js";
 import { entitlementRoutes } from "./services/pro/entitlement-routes.js";
+import { propertyRoutes } from "./services/properties/routes.js";
 import { reconcileRecoveryFiles } from "./services/recovery/reconcile.js";
 import { createRecoveryBackgroundBarrier } from "./services/recovery/startup-background.js";
 import { serviceRoutes } from "./services/routes.js";
@@ -67,6 +69,7 @@ export async function start() {
     const definitions = [
         ...createDomainJobs({
             ...createMarketRunners(services.pro),
+            properties: createPropertyRunner(services.pro),
             merchants: async (context) =>
                 (await import("./jobs/merchants/adapter.js")).runMerchants(
                     context,
@@ -151,6 +154,11 @@ export async function start() {
                     }),
                 );
                 await scope.register(entitlementRoutes(services.pro));
+                await scope.register(
+                    propertyRoutes(services.pro, {
+                        actor: sessionBoundary.actor,
+                    }),
+                );
             },
         },
         admin: {

@@ -1,3 +1,7 @@
+import {
+    propertySearchResponseSchema,
+    propertyValueResponseSchema,
+} from "@repo/shared/wealth/property-valuations";
 import { z } from "zod";
 
 import {
@@ -99,10 +103,14 @@ export function createProClient(
         init: RequestInit,
         signal?: AbortSignal,
         statuses: readonly number[] = [200],
+        operationTimeoutMs = timeoutMs,
     ): Promise<T> {
         cancelled(signal);
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), timeoutMs);
+        const timeout = setTimeout(
+            () => controller.abort(),
+            operationTimeoutMs,
+        );
         const abort = () => controller.abort();
         signal?.addEventListener("abort", abort, { once: true });
         let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -205,12 +213,20 @@ export function createProClient(
         init: RequestInit,
         signal?: AbortSignal,
         statuses: readonly number[] = [200],
+        operationTimeoutMs = timeoutMs,
     ): Promise<T> {
         return withDeadline(
             (deadlineSignal) =>
-                transfer(url, schema, init, deadlineSignal, statuses),
+                transfer(
+                    url,
+                    schema,
+                    init,
+                    deadlineSignal,
+                    statuses,
+                    operationTimeoutMs,
+                ),
             signal,
-            timeoutMs,
+            operationTimeoutMs,
         );
     }
     function headers(auth: InstanceAuth) {
@@ -226,6 +242,57 @@ export function createProClient(
     }
 
     return {
+        /** Autocomplete remains server-to-server; browser clients never receive the credential. */
+        propertySearch: (
+            auth: InstanceAuth,
+            query: string,
+            signal?: AbortSignal,
+        ) => {
+            const valid = parse(
+                z
+                    .string()
+                    .trim()
+                    .min(3)
+                    .max(160)
+                    .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+                query,
+                "invalid_request",
+            );
+
+            return request(
+                `https://entitlements.usestash.net/v1/properties/search?${new URLSearchParams({ query: valid })}`,
+                propertySearchResponseSchema,
+                { headers: headers(auth) },
+                signal,
+            );
+        },
+        /** Browser rendering has its own bounded budget, independent of ordinary Pro requests. */
+        propertyValue: async (
+            auth: InstanceAuth,
+            addressId: string,
+            signal?: AbortSignal,
+        ) => {
+            const valid = parse(
+                z.string().regex(/^[a-z0-9][a-z0-9._:/-]{0,255}$/i),
+                addressId,
+                "invalid_request",
+            );
+            const quote = await request(
+                `https://entitlements.usestash.net/v1/properties/value?${new URLSearchParams({ addressId: valid })}`,
+                propertyValueResponseSchema,
+                { headers: headers(auth) },
+                signal,
+                [200],
+                options.timeoutMs ?? 65000,
+            );
+            if (
+                quote.addressId !== valid ||
+                Date.parse(quote.checkedAt) > Date.now() + 60000
+            )
+                throw new ProError("invalid_response");
+
+            return quote;
+        },
         reserveBackup: (
             auth: InstanceAuth,
             input: RemoteReserveRequest,
