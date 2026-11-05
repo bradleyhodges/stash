@@ -46,6 +46,7 @@ const button = (label: string) => {
 };
 
 beforeEach(() => {
+    vi.stubGlobal("scrollTo", vi.fn());
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("matchMedia", (query: string) => ({
         matches: false,
@@ -83,6 +84,47 @@ const render = async () => {
 };
 
 describe("application log viewer", () => {
+    it("keeps the merged process streams chronological when a later page contains older events", async () => {
+        const template = page().entries[0];
+        if (!template) throw new Error("Missing log fixture");
+        fetchLogs
+            .mockResolvedValueOnce(
+                respond(
+                    page({
+                        hasMore: true,
+                        entries: [
+                            {
+                                ...template,
+                                id: "recent",
+                                timestamp: "2026-10-18T12:01:00.000Z",
+                                details: { operation: "recent_web" },
+                            },
+                        ],
+                    }),
+                ),
+            )
+            .mockResolvedValue(
+                respond(
+                    page({
+                        entries: [
+                            {
+                                ...template,
+                                id: "older",
+                                details: { operation: "older_core" },
+                            },
+                        ],
+                    }),
+                ),
+            );
+        await render();
+        await act(async () => vi.advanceTimersByTime(250));
+        const entries = [
+            ...container.querySelectorAll('[data-slot="log-entry"]'),
+        ];
+        expect(entries).toHaveLength(2);
+        expect(entries[0]?.textContent).toContain("recent_web");
+        expect(entries[1]?.textContent).toContain("older_core");
+    });
     it("renders real entries and preserves the cursor through pause and resume", async () => {
         fetchLogs.mockResolvedValue(respond());
         await render();

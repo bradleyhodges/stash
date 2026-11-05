@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { isAbsolute } from "node:path";
 import { test } from "node:test";
 import { runtimeCommands, superviseCore } from "./core-supervisor.mjs";
 
@@ -89,6 +90,8 @@ test("runtime separates the core and Next ports and React conditions", () => {
     assert.equal(web.env.PORT, "6351");
     assert.equal(web.env.HOSTNAME, "127.0.0.1");
     assert.equal(core.env.AUTH_SECRET, web.env.AUTH_SECRET);
+    assert.ok(isAbsolute(core.env.STASH_LOG_DIR));
+    assert.equal(core.env.STASH_LOG_DIR, web.env.STASH_LOG_DIR);
     assert.equal(web.env.MIGRATION_DATABASE_URL, undefined);
     assert.equal(web.env.STASH_INTEGRATION_ENCRYPTION_KEY, undefined);
     assert.equal(

@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import type { LogLevel } from "./log-record";
 
 export interface LogConfiguration {
+    stream?: "application" | "core";
     directory: string;
     fileEnabled: boolean;
     maxBytes: number;
@@ -53,6 +54,8 @@ export function logConfiguration(
     };
 }
 
-export function logFilename(index = 0) {
-    return index === 0 ? "application.log" : `application${index}.log`;
-}
+/** Fixed process namespaces prevent independent writers from racing the same rotation files. */
+export const logFilename = (
+    index = 0,
+    stream: "application" | "core" = "application",
+) => (index === 0 ? `${stream}.log` : `${stream}${index}.log`);

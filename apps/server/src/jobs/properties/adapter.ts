@@ -4,6 +4,7 @@ import type * as Store from "@repo/database/wealth/property-valuations";
 import type { PropertyValueResponse } from "@repo/shared/wealth/property-valuations";
 
 import { ProError } from "../../services/pro/errors.js";
+import { reportPropertyFailure } from "../../services/properties/logging.js";
 
 interface PropertyClient {
     getStatus(): Promise<{ features: readonly string[] }>;
@@ -67,8 +68,14 @@ export const createPropertyRunner =
                     { now: now(), signal },
                 );
                 if (result === "updated") updated++;
-                else if (result === "fx_unavailable") failed++;
-                else skipped++;
+                else if (result === "fx_unavailable") {
+                    failed++;
+                    reportPropertyFailure(
+                        "monthly",
+                        { code: "fx_unavailable" },
+                        { status: 503, signal },
+                    );
+                } else skipped++;
             } catch (error) {
                 // Cancellation leaves a short, recoverable lease rather than writing through shutdown.
                 signal.throwIfAborted();
@@ -77,6 +84,14 @@ export const createPropertyRunner =
                         ? error.code
                         : "service_unavailable";
                 failed++;
+                reportPropertyFailure("monthly", error, {
+                    status: denied.has(code)
+                        ? 403
+                        : code === "rate_limited"
+                          ? 429
+                          : 503,
+                    signal,
+                });
                 const retryAfterMs =
                     code === "data_unavailable"
                         ? 7 * 86400000

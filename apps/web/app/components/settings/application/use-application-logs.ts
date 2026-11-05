@@ -37,7 +37,11 @@ function update(state: State, action: Action): State {
         entries: [
             ...existing,
             ...page.entries.filter((entry) => !seen.has(entry.id)),
-        ].slice(-500),
+        ]
+            .sort((left, right) =>
+                left.timestamp.localeCompare(right.timestamp),
+            )
+            .slice(-500),
         status: page.state,
         message: null,
         rotated: page.reset || state.rotated,

@@ -19,6 +19,7 @@
         "@repo/database": "workspace:*",
         "@repo/network": "workspace:*",
         "@repo/notifications": "workspace:*",
+        "@repo/observability": "workspace:*",
         "@repo/redbark": "workspace:*",
         "@repo/setup": "workspace:*",
         "@repo/shared": "workspace:*",

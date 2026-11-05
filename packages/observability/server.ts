@@ -57,7 +57,7 @@ export function createApplicationLogger(
             });
             const file = new transports.File({
                 dirname: configuration.directory,
-                filename: logFilename(),
+                filename: logFilename(0, configuration.stream),
                 maxsize: configuration.maxBytes,
                 maxFiles: configuration.maxFiles,
                 tailable: true,
@@ -93,6 +93,7 @@ export function createApplicationLogger(
 
 const globalLogger = globalThis as typeof globalThis & {
     stashApplicationLogger?: ReturnType<typeof createApplicationLogger>;
+    stashCoreApplicationLogger?: ReturnType<typeof createApplicationLogger>;
 };
 
 export function applicationLogger() {
@@ -100,3 +101,13 @@ export function applicationLogger() {
 
     return globalLogger.stashApplicationLogger;
 }
+
+/** Core owns only core.log and its rotations, sharing the web viewer's configured root. */
+export const coreApplicationLogger = () => {
+    globalLogger.stashCoreApplicationLogger ??= createApplicationLogger({
+        ...logConfiguration(),
+        stream: "core",
+    });
+
+    return globalLogger.stashCoreApplicationLogger;
+};

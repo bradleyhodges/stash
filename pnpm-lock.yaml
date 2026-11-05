@@ -288,6 +288,9 @@ importers:
       '@repo/notifications':
         specifier: workspace:*
         version: link:../../packages/notifications
+      '@repo/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@repo/redbark':
         specifier: workspace:*
         version: link:../../packages/redbark

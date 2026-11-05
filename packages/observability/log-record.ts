@@ -2,6 +2,7 @@ export const logEvents = {
     "application.started": "Application server started",
     "request.failed": "A server request failed",
     "wealth.failed": "A financial data operation failed",
+    "property.failed": "A property valuation operation failed",
     "settings.updated": "Application settings updated",
     "settings.failed": "A settings operation failed",
     "logs.unavailable": "Application log storage is unavailable",
@@ -84,8 +85,8 @@ const limits = {
     keys: 50,
     depth: 4,
     errorDepth: 3,
-    /** Keeps every record well inside one reader chunk. */
-    record: 48 * 1024,
+    /** Reserve one KiB for the logger's timestamp/event envelope within the 48 KiB UTF-8 record cap. */
+    record: 47 * 1024,
 };
 
 function truncate(value: string, max: number) {
@@ -246,7 +247,9 @@ function boundedText(value: unknown, max = limits.text) {
         : undefined;
 }
 
-const size = (value: unknown) => JSON.stringify(value).length;
+const encoder = new TextEncoder();
+const size = (value: unknown) =>
+    encoder.encode(JSON.stringify(value)).byteLength;
 
 /** Drops the least useful fields first so a record always fits one reader chunk. */
 function bound(details: LogDetails): LogDetails {
@@ -268,6 +271,26 @@ function bound(details: LogDetails): LogDetails {
             code: details.error.code,
             query: details.error.query,
             stack: details.error.stack,
+        };
+    if (size(details) > limits.record && details.error) {
+        delete details.error.query;
+        delete details.error.stack;
+    }
+    // Even escaped lone surrogates must remain bounded; keep the diagnostic identity if text still exceeds the byte cap.
+    if (size(details) > limits.record)
+        return {
+            operation: details.operation,
+            code: details.code,
+            errorType: details.errorType,
+            method: details.method,
+            status: details.status,
+            source: details.source && truncate(details.source, 256),
+            error: details.error && {
+                name: details.error.name,
+                message: truncate(details.error.message, 512),
+                code: details.error.code,
+            },
+            context: { omitted: "diagnostics exceeded the UTF-8 record limit" },
         };
 
     return details;

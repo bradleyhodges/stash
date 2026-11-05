@@ -1,7 +1,8 @@
 # Application logs
 
 The web server writes structured Winston events to stdout and, when enabled,
-`application.log`. **Settings → Application logs** tails that file through an
+`application.log`. Core writes its property events to a separate `core.log` stream.
+**Settings → Application logs** merges both streams through an
 administrator-only endpoint. It does not query or write application logs in the
 database. Existing settings audit and notification delivery records are separate.
 
@@ -37,11 +38,23 @@ the host before starting the container. Files are created with mode `0600`, and
 directories created by the logger use `0700`. Follow the existing container UID
 instead of running the application as root to gain write access.
 
-Use **one Node writer per log directory**. Multiple web replicas need separate
+Use **one Node writer per named log stream**. Core owns `core.log` and its
+rotations; web owns `application.log` and its rotations. They share one configured
+root without sharing a writable file. Multiple web replicas need separate
 volumes or subdirectories, and the Settings viewer shows the files on the web
 instance serving its request. Use sticky routing for a consistent tail in a
-replicated deployment. A separate API/scheduler process must not share the web
-writer's directory: use `/logs/api` if that process is later instrumented.
+replicated deployment. The production supervisor resolves `STASH_LOG_DIR` once
+before launching either child. The development supervisor resolves it relative
+to `apps/web` (default `.cache/logs`) so different process working directories
+cannot split the writer and viewer roots.
+
+Property events use `property.failed` and deliberately allowlist only operation,
+code, local status, fixed route/method, source, hosted stage/status and a UUID
+upstream request ID. They omit user/property identifiers, address queries, raw
+URLs, upstream bodies and arbitrary error messages/stacks. Expected missing data,
+FX gaps and subscription rejection are warnings; infrastructure failures are
+errors. Typing/shutdown cancellation is quiet. Other application log events keep
+their existing detailed error contract.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -53,14 +66,18 @@ writer's directory: use `/logs/api` if that process is later instrumented.
 
 Default retention is approximately 50 MiB per writer. A file can exceed its size
 threshold by one bounded record. Rotated files are `application1.log`,
-`application2.log`, and so on. The oldest file expires automatically. Configuration
+`application2.log` and `core1.log`, `core2.log`, and so on. The oldest file in each
+stream expires automatically. Configuration
 outside the documented limits falls back to the defaults.
 
 The log viewer checks the signed-in user's current administrator role on every
-request. It reads at most 256 KiB / 100 entries per response and retains at most 500
+request. It reads at most 256 KiB / 100 entries total per response and retains at most 500
 entries in the browser. It follows rotation, resets when its cursor has expired,
 pauses in a hidden tab, cancels on unmount, and retries interrupted requests with a
-bounded delay. It never accepts a filename from a browser request.
+bounded delay. Each stream has its own opaque cursor and a fair share of the page
+budget when both are present. Old single-stream cursors remain valid. If either
+cursor expires, both snapshots refresh together before the viewer resets its
+cache. It never accepts a filename from a browser request.
 
 If storage becomes unavailable, Winston keeps stdout active and emits
 `logs.unavailable` to stderr. The viewer reports storage unavailable. Correct the

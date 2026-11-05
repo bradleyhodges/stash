@@ -50,6 +50,10 @@ export const developmentCommands = (env, nextPort) => {
         STASH_INSTANCE_URL: origin,
         STASH_PUBLIC_ORIGIN: origin,
         NEXTAUTH_URL: origin,
+        STASH_LOG_DIR: resolve(
+            webDirectory,
+            env.STASH_LOG_DIR || ".cache/logs",
+        ),
         STASH_DATA_DIR: resolve(serverDirectory, env.STASH_DATA_DIR ?? ".data"),
         STASH_STORAGE_DIR: resolve(
             webDirectory,

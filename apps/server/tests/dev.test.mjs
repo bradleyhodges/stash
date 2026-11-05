@@ -32,8 +32,10 @@ test("Portless owns the public origin and core port; Next is private and receive
         assert.ok(isAbsolute(command.cwd));
         assert.ok(isAbsolute(command.env.STASH_DATA_DIR));
         assert.ok(isAbsolute(command.env.STASH_STORAGE_DIR));
+        assert.ok(isAbsolute(command.env.STASH_LOG_DIR));
     }
     assert.equal(core.env.MIGRATION_DATABASE_URL, "owner-secret");
+    assert.equal(core.env.STASH_LOG_DIR, web.env.STASH_LOG_DIR);
     assert.equal(web.env.MIGRATION_DATABASE_URL, undefined);
     assert.equal(web.env.STASH_INTEGRATION_ENCRYPTION_KEY, undefined);
     assert.equal(web.env.PORT, "4568");

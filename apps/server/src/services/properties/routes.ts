@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { ProError } from "../pro/errors.js";
 import type { createProService } from "../pro/service.js";
+import { reportPropertyFailure } from "./logging.js";
 
 type Pro = Pick<
     ReturnType<typeof createProService>,
@@ -72,6 +73,16 @@ export const propertyRoutes =
                 } catch (error) {
                     const requiresPro =
                         error instanceof ProError && denied.has(error.code);
+                    const status = requiresPro
+                        ? 403
+                        : error instanceof ProError &&
+                            error.code === "rate_limited"
+                          ? 429
+                          : 503;
+                    reportPropertyFailure("search", error, {
+                        status,
+                        signal: request.signal,
+                    });
                     return reply
                         .code(
                             requiresPro
@@ -135,6 +146,18 @@ export const propertyRoutes =
 
                     return publicWealthResult(parsed.data, result);
                 } catch (error) {
+                    reportPropertyFailure("save", error, {
+                        status:
+                            error instanceof DomainError
+                                ? error.status
+                                : error instanceof IdentifierError
+                                  ? 400
+                                  : error instanceof ProError &&
+                                      denied.has(error.code)
+                                    ? 403
+                                    : 503,
+                        signal: request.signal,
+                    });
                     if (error instanceof DomainError)
                         return reply
                             .code(error.status)
@@ -151,10 +174,6 @@ export const propertyRoutes =
                                     ? "An active Stash Pro subscription is required for automatic property values."
                                     : "Stash Pro could not be verified. Try again, or turn off automatic property values to save.",
                             });
-                    request.log.error(
-                        { event: "property_command_failed" },
-                        "Property could not be saved",
-                    );
                     return reply.code(503).send({
                         error: "The property could not be saved. Try again shortly.",
                     });
