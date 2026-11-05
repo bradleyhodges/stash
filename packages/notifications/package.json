@@ -10,6 +10,7 @@
         "@repo/database": "workspace:*",
         "@repo/email": "workspace:*",
         "@repo/network": "workspace:*",
+        "@repo/observability": "workspace:*",
         "@repo/shared": "workspace:*",
         "drizzle-orm": "1.0.0-rc.4",
         "server-only": "0.0.1",

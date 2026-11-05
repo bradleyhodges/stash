@@ -14,6 +14,7 @@ import { z } from "zod/v4";
 
 import { calendarParts, priorMonth } from "./digest";
 import { type Payload, payloadSchema } from "./message";
+import { reportNotificationFailure } from "./reporting";
 import {
     claimDelivery,
     claimSchedule,
@@ -261,11 +262,18 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
 
         return true;
     } catch (error) {
-        await queryRows(
-            db,
-            sql`update stash.notification_preference set next_scan_at=${new Date(now.getTime() + 300000).toISOString()} where "user"=${row.user}`,
-            AbortSignal.timeout(5000),
-        );
+        try {
+            await queryRows(
+                db,
+                sql`update stash.notification_preference set next_scan_at=${new Date(now.getTime() + 300000).toISOString()} where "user"=${row.user}`,
+                AbortSignal.timeout(5000),
+            );
+        } catch (retryError) {
+            throw new AggregateError(
+                [error, retryError],
+                "Notification scheduling and retry persistence failed",
+            );
+        }
         throw error;
     }
 }
@@ -280,10 +288,16 @@ export const deliverOne = async (
     const row = await claimDelivery();
     if (!row) return null;
     let result: DeliveryResult;
+    let stage = "configuration";
+    const privateValues: string[] = [];
     try {
         const app = await configuration(signal);
+        privateValues.push(...Object.values(app.secrets));
+        stage = "preferences";
         const prefs = await preference(row.user, signal);
+        privateValues.push(prefs.config.phone, prefs.webhook ?? "");
         const channel = z.enum(channels).parse(row.channel);
+        stage = "eligibility";
         if (
             row.event === "pro_issue" &&
             !(await queryOne<{ id: string }>(
@@ -328,6 +342,7 @@ export const deliverOne = async (
         ) {
             result = { status: "cancelled", code: "bill_reminders_disabled" };
         } else {
+            stage = "destination";
             let recipient = "",
                 credential = "";
             if (channel === "email") {
@@ -358,12 +373,17 @@ export const deliverOne = async (
                     ? unseal(device.subscription, `push:${row.user}`)
                     : "";
             }
+            privateValues.push(recipient, credential);
+            const payload = payloadSchema.parse(row.payload);
+            privateValues.push(payload.title, payload.body, payload.path);
+            stage = "transport";
             result = await transport(
                 {
                     id: row.id,
+                    attempt: row.attempts,
                     channel,
                     app: app.config,
-                    payload: payloadSchema.parse(row.payload),
+                    payload,
                     recipient,
                     credential,
                     pushPrivateKey:
@@ -374,7 +394,7 @@ export const deliverOne = async (
                 signal,
             );
         }
-    } catch {
+    } catch (error) {
         result = signal.aborted
             ? { status: "pending", code: "delivery_deferred", retrySeconds: 60 }
             : row.event === "pro_issue"
@@ -390,28 +410,62 @@ export const deliverOne = async (
                       retrySeconds: 300,
                   }
                 : { status: "failed", code: "delivery_configuration_invalid" };
+        reportNotificationFailure(
+            error,
+            {
+                stage,
+                deliveryId: row.id,
+                channel: row.channel,
+                event: row.event,
+                attempt: row.attempts,
+                outcome: result.status,
+                retrySeconds: result.retrySeconds,
+                retryScheduled: result.status === "pending" && row.attempts < 4,
+            },
+            privateValues,
+        );
     }
-    if (!row.lease_token) throw new Error("notification_lease_missing");
-    await finishDelivery({
-        id: row.id,
-        lease: row.lease_token,
-        status: result.status,
-        code: result.code,
-        provider: result.provider,
-        retrySeconds:
-            result.retrySeconds ?? 60 * Math.max(1, row.attempts) ** 2,
-    });
-    if (row.device_id) {
-        if (result.expiredDevice)
-            await queryRows(
-                db,
-                sql`delete from stash.push_subscription where id=${row.device_id} and "user"=${row.user}`,
-            );
-        else if (result.status === "accepted")
-            await queryRows(
-                db,
-                sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user}`,
-            );
+    // A failed outcome write must retain its delivery identity without retrying the send.
+    stage = "persist_delivery";
+    try {
+        if (!row.lease_token) throw new Error("notification_lease_missing");
+        await finishDelivery({
+            id: row.id,
+            lease: row.lease_token,
+            status: result.status,
+            code: result.code,
+            provider: result.provider,
+            retrySeconds:
+                result.retrySeconds ?? 60 * Math.max(1, row.attempts) ** 2,
+        });
+        stage = "persist_device";
+        if (row.device_id) {
+            if (result.expiredDevice)
+                await queryRows(
+                    db,
+                    sql`delete from stash.push_subscription where id=${row.device_id} and "user"=${row.user}`,
+                );
+            else if (result.status === "accepted")
+                await queryRows(
+                    db,
+                    sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user}`,
+                );
+        }
+    } catch (error) {
+        reportNotificationFailure(
+            error,
+            {
+                stage,
+                deliveryId: row.id,
+                channel: row.channel,
+                event: row.event,
+                attempt: row.attempts,
+                outcome: result.status,
+                retryScheduled: false,
+            },
+            privateValues,
+        );
+        throw error;
     }
 
     return result.status;
@@ -436,7 +490,12 @@ export async function runNotifications(signal: AbortSignal, now = new Date()) {
             try {
                 if (!(await scheduleOne(workSignal, now))) break;
                 scheduled++;
-            } catch {
+            } catch (error) {
+                reportNotificationFailure(error, {
+                    stage: "schedule",
+                    attempt: i + 1,
+                    outcome: "failed",
+                });
                 failed++;
                 break;
             }
@@ -457,11 +516,26 @@ export async function runNotifications(signal: AbortSignal, now = new Date()) {
 
         return { scheduled, processed, accepted, failed };
     } catch (error) {
-        await queryRows(
-            db,
-            sql`update stash.notification_job set last_finished_at=${new Date().toISOString()},status='failed',processed=${processed},failures=${failed + 1} where id=true`,
-            AbortSignal.timeout(5000),
-        );
+        reportNotificationFailure(error, {
+            stage: "worker",
+            outcome: "failed",
+        });
+        try {
+            await queryRows(
+                db,
+                sql`update stash.notification_job set last_finished_at=${new Date().toISOString()},status='failed',processed=${processed},failures=${failed + 1} where id=true`,
+                AbortSignal.timeout(5000),
+            );
+        } catch (persistenceError) {
+            reportNotificationFailure(persistenceError, {
+                stage: "persist_job",
+                outcome: "failed",
+            });
+            throw new AggregateError(
+                [error, persistenceError],
+                "Notification worker and failure persistence failed",
+            );
+        }
         throw error;
     }
 }

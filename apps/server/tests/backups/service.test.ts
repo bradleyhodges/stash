@@ -11,6 +11,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { LogDetails } from "@repo/observability/log-record";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { createBackupService } from "../../src/services/backups/service.js";
@@ -25,6 +26,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     await mkdir(storageDirectory);
     await writeFile(join(storageDirectory, "logo.webp"), "image");
     let time = Date.parse("2026-10-28T10:00:00Z");
+    const failures: LogDetails[] = [];
     const options = {
         directory,
         applicationDirectory,
@@ -44,11 +46,14 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
             await writeFile(output, "PGDMP-fixture");
         },
         validateDump: async () => {},
+        reportFailure: (details: LogDetails) => {
+            failures.push(details);
+        },
     };
     const service = createBackupService(options);
     t.after(() => service.close());
 
-    return { root, directory, service, options };
+    return { root, directory, service, options, failures };
 }
 
 test("encryption defaults on and cannot create an encrypted backup without a generated recovery key", async (t) => {
@@ -276,6 +281,77 @@ test("settings reject stale updates and remote failure preserves a local backup"
     const result = await f.service.create();
     assert.equal(result.remote, "failed");
     assert.equal((await f.service.list()).length, 1);
+    assert.equal(f.failures[0]?.operation, "backup.upload");
+    assert.equal(f.failures[0]?.context?.backupId, result.backup.id);
+    assert.equal(f.failures[0]?.context?.localAvailable, true);
+});
+
+test("remote failure retains its cause in diagnostics while the local archive and result stay usable", async (t) => {
+    const f = await fixture(t);
+    const remoteError = new Error("Remote upload rejected", {
+        cause: Object.assign(
+            new Error("connect postgres://admin:private-secret@db/failed"),
+            { code: "ECONNRESET" },
+        ),
+    });
+    const service = createBackupService({
+        ...f.options,
+        upload: async () => {
+            throw remoteError;
+        },
+    });
+    t.after(() => service.close());
+    await service.updateSettings(1, { encryption: false, remote: true });
+    const result = await service.create(undefined, { runId: "backup-job-123" });
+    assert.deepEqual(result.warnings, ["remote_failed"]);
+    assert.equal(result.remote, "failed");
+    assert.equal(f.failures[0]?.error?.message, remoteError.message);
+    assert.equal(f.failures[0]?.context?.runId, "backup-job-123");
+    assert.equal(f.failures[0]?.context?.fallback, "local_backup");
+    assert.equal(
+        (f.failures[0]?.error?.cause as { code: string } | undefined)?.code,
+        "ECONNRESET",
+    );
+    assert.doesNotMatch(JSON.stringify(f.failures), /private-secret/);
+    assert.doesNotMatch(
+        JSON.stringify(result),
+        /Remote upload rejected|ECONNRESET/,
+    );
+    const download = await service.download(result.backup.id);
+    for await (const _chunk of download.stream) {
+        /* Drain the verified archive. */
+    }
+});
+
+test("retention failure records its filesystem cause and keeps the new local backup", async (t) => {
+    const f = await fixture(t);
+    await f.service.updateSettings(1, { encryption: false });
+    for (let index = 0; index < 5; index++) await f.service.create();
+    const original = fsPromises.rm;
+    t.mock.method(
+        fsPromises,
+        "rm",
+        async (...args: Parameters<typeof original>) => {
+            if (String(args[0]).includes("archives"))
+                throw Object.assign(new Error("archive removal denied"), {
+                    code: "EACCES",
+                });
+
+            return original(...args);
+        },
+    );
+    syncBuiltinESMExports();
+    try {
+        const result = await f.service.create();
+        assert.deepEqual(result.warnings, ["retention_failed"]);
+        assert.equal((await f.service.list()).length, 6);
+        assert.equal(f.failures[0]?.operation, "backup.retention");
+        assert.equal(f.failures[0]?.error?.code, "EACCES");
+        assert.equal(f.failures[0]?.context?.backupId, result.backup.id);
+    } finally {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    }
 });
 
 test("wrong restore keys leave no staging contents and shutdown cancels work", async (t) => {
