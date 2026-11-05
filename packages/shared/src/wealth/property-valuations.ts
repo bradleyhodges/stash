@@ -3,6 +3,16 @@ import { z } from "zod/v4";
 const addressId = z.string().regex(/^[a-z0-9][a-z0-9._:/-]{0,255}$/i);
 const text = z.string().trim().min(1).max(300);
 const amount = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const providerCalendar = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Australia/Sydney",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+});
+
+/** REA source dates are Australian calendar dates, independent of the UTC check timestamp. */
+export const propertySourceDateAt = (timestamp: string): string =>
+    providerCalendar.format(new Date(timestamp));
 
 /** Hosted Australian address suggestions, bounded to the provider's seven results. */
 export const propertySearchResponseSchema = z.strictObject({
@@ -35,6 +45,12 @@ export const propertyValueResponseSchema = z
         confidenceLevel: z.enum(["low", "medium", "high"]),
         checkedAt: z.iso.datetime(),
     })
+    .refine(
+        (quote) =>
+            Number.isFinite(Date.parse(quote.checkedAt)) &&
+            quote.lastUpdated <= propertySourceDateAt(quote.checkedAt),
+        "Source date cannot be after the Australian check date",
+    )
     .refine(
         (quote) =>
             quote.lowRangeValue <= quote.midRangeValue &&

@@ -156,6 +156,8 @@ export const completePropertyValuation = async (
         throw new DomainError(
             "Property estimate does not match the claimed address",
         );
+    if (Date.parse(quote.checkedAt) > options.now.getTime() + 60000)
+        throw new DomainError("Property check timestamp is in the future");
 
     return inTransaction(async (sql) => {
         const row = await eligibleClaim(sql, claim, options);
@@ -169,7 +171,7 @@ export const completePropertyValuation = async (
         if (
             alreadyApplied ||
             (row.valuation_manual_date &&
-                quote.lastUpdated < row.valuation_manual_date) ||
+                quote.lastUpdated <= row.valuation_manual_date) ||
             (row.valuation_date && quote.lastUpdated < row.valuation_date) ||
             (row.valuation_estimate &&
                 quote.lastUpdated < row.valuation_estimate.lastUpdated)

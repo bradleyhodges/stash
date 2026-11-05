@@ -83,6 +83,7 @@ test("hosted valuation contract rejects incomplete dates, unsafe money and unord
     for (const invalid of [
         { lastUpdated: "2028-02-30" },
         { lastUpdated: "2028-01" },
+        { lastUpdated: "2028-02-02" },
         { checkedAt: "2028-01-31" },
         { midRangeValue: 0 },
         { midRangeValue: 10.2 },
@@ -95,6 +96,21 @@ test("hosted valuation contract rejects incomplete dates, unsafe money and unord
             propertyValueResponseSchema.safeParse({ ...quote, ...invalid })
                 .success,
             false,
+        );
+});
+
+test("provider calendar accepts Sydney's next day during both daylight saving and standard time", () => {
+    for (const [checkedAt, lastUpdated] of [
+        ["2026-11-04T14:00:00Z", "2026-11-05"],
+        ["2026-07-04T14:30:00Z", "2026-07-05"],
+    ])
+        assert.equal(
+            propertyValueResponseSchema.safeParse({
+                ...quote,
+                checkedAt,
+                lastUpdated,
+            }).success,
+            true,
         );
 });
 

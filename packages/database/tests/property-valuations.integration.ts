@@ -537,14 +537,18 @@ test("property automation authorisation, leases, races, schedules, provenance an
                 true,
             )
         ).id;
-        const [staleFx] = await claims();
+        const fxNow = new Date("2028-02-07T12:00:00Z");
+        const fxClaims = () => claim({ now: fxNow, limit: 10, leaseMs: 60000 });
+        const staleFxQuote = {
+            ...quote,
+            addressId: "stale-fx",
+            lastUpdated: "2028-02-07",
+            checkedAt: fxNow.toISOString(),
+        };
+        const [staleFx] = await fxClaims();
         assert.equal(staleFx.id, noFreshFx);
         assert.equal(
-            await complete(
-                staleFx,
-                { ...quote, addressId: "stale-fx", lastUpdated: "2028-02-07" },
-                { now },
-            ),
+            await complete(staleFx, staleFxQuote, { now: fxNow }),
             "fx_unavailable",
         );
         await db.query(
@@ -554,13 +558,9 @@ test("property automation authorisation, leases, races, schedules, provenance an
         await db.query(
             "insert into stash.market_fx(currency,date,rate,observed_at) values ('AUD','2028-02-08',2,'2028-02-08')",
         );
-        const [futureFx] = await claims();
+        const [futureFx] = await fxClaims();
         assert.equal(
-            await complete(
-                futureFx,
-                { ...quote, addressId: "stale-fx", lastUpdated: "2028-02-07" },
-                { now },
-            ),
+            await complete(futureFx, staleFxQuote, { now: fxNow }),
             "fx_unavailable",
         );
         await db.query(
@@ -570,13 +570,9 @@ test("property automation authorisation, leases, races, schedules, provenance an
         await db.query(
             "insert into stash.market_fx(currency,date,rate,observed_at) values ('AUD','2028-02-07',1.5,'2028-02-07')",
         );
-        const [usd] = await claims();
+        const [usd] = await fxClaims();
         assert.equal(
-            await complete(
-                usd,
-                { ...quote, addressId: "stale-fx", lastUpdated: "2028-02-07" },
-                { now },
-            ),
+            await complete(usd, staleFxQuote, { now: fxNow }),
             "updated",
         );
         assert.equal(
@@ -624,6 +620,79 @@ test("property automation authorisation, leases, races, schedules, provenance an
             ],
             { env: process.env },
         );
+        // A day-only estimate cannot establish it is newer than a manual value from that day.
+        const sameDayId = (
+            await create(
+                {
+                    ...asset,
+                    property: {
+                        ...asset.property,
+                        realestatePropertyId: "same-day-manual",
+                    },
+                },
+                true,
+            )
+        ).id;
+        await writeWealth("property-owner", {
+            requestId: randomUUID(),
+            action: "asset.value",
+            kind: "property",
+            id: sameDayId,
+            value: 1234567,
+            date: "2028-01-30",
+        });
+        const sameDayClaim = (await claims()).find(
+            (entry) => entry.id === sameDayId,
+        );
+        assert.ok(sameDayClaim);
+        const sameDayQuote = { ...quote, addressId: "same-day-manual" };
+        await assert.rejects(
+            complete(
+                sameDayClaim,
+                { ...sameDayQuote, checkedAt: "2028-02-05T00:00:00Z" },
+                { now },
+            ),
+            /future/,
+        );
+        assert.equal(
+            await complete(sameDayClaim, sameDayQuote, { now }),
+            "unchanged",
+        );
+        assert.equal(
+            (
+                await db.query(
+                    "select wealth_current_value from stash.property where id=$1",
+                    [sameDayId],
+                )
+            ).rows[0].wealth_current_value,
+            "1234567.00",
+        );
+        assert.equal(
+            (
+                await db.query(
+                    "select count(*)::int as count from stash.property_valuation_observation where property_id=$1",
+                    [sameDayId],
+                )
+            ).rows[0].count,
+            0,
+        );
+        await db.query(
+            "update stash.property set valuation_next_check_at=null where id=$1",
+            [sameDayId],
+        );
+        const laterSource = (await claims()).find(
+            (entry) => entry.id === sameDayId,
+        );
+        assert.ok(laterSource);
+        assert.equal(
+            await complete(
+                laterSource,
+                { ...sameDayQuote, lastUpdated: "2028-01-31" },
+                { now },
+            ),
+            "updated",
+        );
+
         // Confirming an inert legacy link may select the very same provider ID.
         const legacyId = (
             await db.query(
