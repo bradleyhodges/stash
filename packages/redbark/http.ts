@@ -136,10 +136,11 @@ export async function readJson(
         text += decoder.decode();
         try {
             return JSON.parse(text) as unknown;
-        } catch {
+        } catch (error) {
             throw new RedbarkClientError(
                 "invalid_response",
                 "Redbark returned invalid JSON.",
+                { cause: error },
             );
         }
     } finally {

@@ -52,8 +52,12 @@ export class GoldApiError extends Error {
         | "goldapi_timeout"
         | "goldapi_cancelled";
 
-    constructor(code: GoldApiError["code"]) {
-        super(code);
+    constructor(
+        code: GoldApiError["code"],
+        options?: ErrorOptions,
+        readonly status?: number,
+    ) {
+        super(code, options);
         this.code = code;
     }
 }
@@ -86,9 +90,9 @@ async function boundedJson(
         }
 
         return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
-    } catch {
+    } catch (error) {
         await reader.cancel().catch(() => undefined);
-        throw new GoldApiError("goldapi_invalid_response");
+        throw new GoldApiError("goldapi_invalid_response", { cause: error });
     } finally {
         signal.removeEventListener("abort", cancel);
         reader.releaseLock();
@@ -134,12 +138,16 @@ export function createGoldApiReader(
                         : response.status === 429
                           ? "goldapi_rate_limited"
                           : "goldapi_unavailable",
+                    undefined,
+                    response.status,
                 );
             }
             const payload = await boundedJson(response, abort);
             const parsed = quote.safeParse(payload);
             if (!parsed.success)
-                throw new GoldApiError("goldapi_invalid_response");
+                throw new GoldApiError("goldapi_invalid_response", {
+                    cause: parsed.error,
+                });
             const data = parsed.data;
             if (
                 data.metal !== metal ||
@@ -178,10 +186,12 @@ export function createGoldApiReader(
                 raw: payload as Record<string, unknown>,
             };
         } catch (error) {
-            if (signal.aborted) throw new GoldApiError("goldapi_cancelled");
-            if (timeout.aborted) throw new GoldApiError("goldapi_timeout");
+            if (signal.aborted)
+                throw new GoldApiError("goldapi_cancelled", { cause: error });
+            if (timeout.aborted)
+                throw new GoldApiError("goldapi_timeout", { cause: error });
             if (error instanceof GoldApiError) throw error;
-            throw new GoldApiError("goldapi_unavailable");
+            throw new GoldApiError("goldapi_unavailable", { cause: error });
         }
     };
 }

@@ -152,6 +152,7 @@ test("provider errors expose only safe codes and never retry", async () => {
         });
         await assert.rejects(read("XAU", "AUD", signal()), (error) => {
             assert.ok(code(expected)(error));
+            assert.equal(error.status, status);
             assert.equal(String(error), `Error: ${expected}`);
             assert.equal(JSON.stringify(error).includes(key), false);
 
@@ -161,16 +162,54 @@ test("provider errors expose only safe codes and never retry", async () => {
     }
 });
 
-test("network failures discard raw error messages", async () => {
+test("network failures keep fixed public codes and retain their diagnostic cause", async () => {
+    const cause = Object.assign(
+        new Error("getaddrinfo ENOTFOUND www.goldapi.io"),
+        { code: "ENOTFOUND" },
+    );
+    const failure = new Error(`Request failed for key ${key}`, { cause });
     const read = createGoldApiReader(key, async () => {
-        throw new Error(`Request failed for key ${key}`);
+        throw failure;
     });
     await assert.rejects(read("XAU", "AUD", signal()), (error) => {
         assert.equal(String(error), "Error: goldapi_unavailable");
-        assert.equal(error.cause, undefined);
+        assert.equal(error.cause, failure);
+        assert.equal(error.cause.cause, cause);
+        assert.equal(JSON.stringify(error).includes(key), false);
 
         return true;
     });
+});
+
+test("invalid JSON and failed body reads retain their local causes", async () => {
+    const bodyFailure = new Error("socket closed before response completed");
+    const response = new Response(
+        new ReadableStream({
+            start(controller) {
+                controller.error(bodyFailure);
+            },
+        }),
+    );
+    await assert.rejects(
+        createGoldApiReader(key, async () => response)("XAU", "AUD", signal()),
+        (error) => {
+            assert.ok(code("goldapi_invalid_response")(error));
+            assert.equal(error.cause, bodyFailure);
+            return true;
+        },
+    );
+    await assert.rejects(
+        createGoldApiReader(key, async () => new Response("not json"))(
+            "XAU",
+            "AUD",
+            signal(),
+        ),
+        (error) => {
+            assert.ok(code("goldapi_invalid_response")(error));
+            assert.ok(error.cause instanceof SyntaxError);
+            return true;
+        },
+    );
 });
 
 test("rejects oversized and malformed response bodies", async () => {

@@ -32,6 +32,7 @@ export function createStore(
                         error.message === "lease_or_revision_lost"
                         ? "lease_or_revision_lost"
                         : "database_operation_failed",
+                    { cause: error },
                 );
             }
         },

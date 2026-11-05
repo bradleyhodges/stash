@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { RedbarkApiError, type RedbarkClient } from "@repo/redbark";
 import type { Account } from "@repo/redbark/types";
 
+import type { JobFailureReporter } from "../reporting.js";
 import { ConsumerError, object, sanitize, type Task, text } from "./model.ts";
 import { operations } from "./operations.ts";
 import { pageCommit, requestInput } from "./page.ts";
@@ -18,6 +19,7 @@ export interface WorkerOptions {
     /** Allow deterministic scheduling tests. */
     pause?: (ms: number, signal: AbortSignal) => Promise<void>;
     now?: () => number;
+    reportFailure?: JobFailureReporter;
 }
 
 /** Bounded, sequential, checkpointed worker. Pending work survives crashes and deployment restarts. */
@@ -60,6 +62,7 @@ export async function consume(options: WorkerOptions) {
                 task_id: task.id,
                 revision: task.revision,
             };
+            let stage = "prepare";
             try {
                 if (!Object.hasOwn(operations, task.spec.operation))
                     throw new ConsumerError("unsupported_operation");
@@ -93,11 +96,13 @@ export async function consume(options: WorkerOptions) {
                 const expectedUrl = new URL(
                     `${options.baseUrl.replace(/\/$/, "")}${expectedPath}`,
                 );
+                stage = "request";
                 const response = await client.requestWithResponse(
                     task.spec.operation,
                     input,
                     { signal },
                 );
+                stage = "transform";
                 const commit = pageCommit(
                     task,
                     response.data,
@@ -117,6 +122,7 @@ export async function consume(options: WorkerOptions) {
                     ),
                 );
                 for (let batch = 0; batch < batches; batch++) {
+                    stage = "commit";
                     signal.throwIfAborted();
                     const last = batch === batches - 1;
                     await store.call("commit", {
@@ -137,6 +143,14 @@ export async function consume(options: WorkerOptions) {
                 pages++;
             } catch (error) {
                 if (signal.aborted) break;
+                const context = {
+                    taskId: task.id,
+                    cycleId: task.cycle_id,
+                    accountId: profile.id,
+                    providerOperation: task.spec.operation,
+                    stage,
+                    attempt: task.attempts + 1,
+                };
                 // An ambiguous database response must end the invocation; the next run
                 // reloads the committed revision instead of marking an already-saved page failed.
                 if (
@@ -145,8 +159,13 @@ export async function consume(options: WorkerOptions) {
                         "database_operation_failed",
                         "lease_or_revision_lost",
                     ].includes(error.code)
-                )
+                ) {
+                    options.reportFailure?.(error, {
+                        ...context,
+                        action: "The run stops; the next run will reload the committed revision.",
+                    });
                     throw error;
+                }
                 const api =
                     error instanceof RedbarkApiError ? error : undefined;
                 const skip =
@@ -160,22 +179,32 @@ export async function consume(options: WorkerOptions) {
                     (error instanceof ConsumerError
                         ? error.code
                         : "upstream_request_failed");
+                const retryAfterMs = Math.max(
+                    60_000 * 2 ** task.attempts,
+                    api?.metadata.retryAfterMs ?? 0,
+                );
+                options.reportFailure?.(error, {
+                    ...context,
+                    code,
+                    status: api?.status,
+                    upstreamRequestId: api?.requestId,
+                    retryable: retry,
+                    skipped: skip,
+                    ...(retry ? { retryAfterMs } : {}),
+                });
                 await store.call("fail", {
                     ...common,
                     skip,
                     retry,
-                    delay_seconds: Math.ceil(
-                        Math.max(
-                            60_000 * 2 ** task.attempts,
-                            api?.metadata.retryAfterMs ?? 0,
-                        ) / 1000,
-                    ),
+                    delay_seconds: Math.ceil(retryAfterMs / 1000),
                     code,
                     request_id: api?.requestId ?? null,
                 });
                 failures++;
                 if (api?.status === 401)
-                    throw new ConsumerError("credential_rejected");
+                    throw new ConsumerError("credential_rejected", {
+                        cause: error,
+                    });
             }
         }
 

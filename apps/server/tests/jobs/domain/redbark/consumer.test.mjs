@@ -515,28 +515,56 @@ test("missing scopes preserve cached data and are recorded explicitly", async ()
 });
 
 test("API failures become durable retries with Retry-After and request IDs", async () => {
+    const reports = [];
     const failure = new RedbarkApiError(
         { ...meta, status: 429, retryAfterMs: 120000 },
         null,
     );
-    const h = harness([roots()[0]], {
-        requestWithResponse: async () => {
-            throw failure;
+    const h = harness(
+        [roots()[0]],
+        {
+            requestWithResponse: async () => {
+                throw failure;
+            },
         },
-    });
+        { reportFailure: (error, context) => reports.push({ error, context }) },
+    );
     await consume(h.options);
     const failed = h.calls.find((c) => c.action === "fail").data;
     assert.equal(failed.retry, true);
     assert.equal(failed.delay_seconds, 120);
     assert.equal(failed.request_id, "req_test");
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].error, failure);
+    assert.deepEqual(reports[0].context, {
+        taskId: "task_0",
+        cycleId: "cycle",
+        accountId: "acc_test",
+        providerOperation: roots()[0].operation,
+        stage: "request",
+        attempt: 1,
+        code: "upstream_request_failed",
+        status: 429,
+        upstreamRequestId: "req_test",
+        retryable: true,
+        skipped: false,
+        retryAfterMs: 120000,
+    });
 });
 
 test("ambiguous database commit ends worker without marking a saved page failed", async () => {
-    const h = harness([roots()[0]]);
+    const reports = [];
+    const failure = new ConsumerError("database_operation_failed", {
+        cause: new Error("Connection closed after COMMIT"),
+    });
+    const h = harness(
+        [roots()[0]],
+        {},
+        { reportFailure: (error, context) => reports.push({ error, context }) },
+    );
     const original = h.options.store.call;
     h.options.store.call = async (action, data) => {
-        if (action === "commit")
-            throw new ConsumerError("database_operation_failed");
+        if (action === "commit") throw failure;
 
         return original(action, data);
     };
@@ -546,10 +574,24 @@ test("ambiguous database commit ends worker without marking a saved page failed"
         false,
     );
     assert.equal(h.calls.at(-1).action, "release");
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].error, failure);
+    assert.equal(reports[0].context.stage, "commit");
+    assert.equal(reports[0].context.taskId, "task_0");
+    assert.match(reports[0].context.action, /reload the committed revision/);
 });
 
 test("deadline abort leaves page pending and releases lease", async () => {
-    const h = harness([roots()[0]]);
+    const h = harness(
+        [roots()[0]],
+        {},
+        {
+            reportFailure: () =>
+                assert.fail(
+                    "Expected cancellation must not report a provider failure",
+                ),
+        },
+    );
     h.options.client.requestWithResponse = async () => {
         h.controller.abort();
         throw new Error("abort");
