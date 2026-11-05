@@ -263,7 +263,11 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                     </span>
 
                     <div className="flex min-w-0 flex-wrap items-baseline gap-4 truncate font-normal text-ellipsis">
-                        <span className="flex-inline">{entry.message}</span>
+                        <span className="flex-inline">
+                            {typeof entry.details.context?.summary === "string"
+                                ? entry.details.context.summary
+                                : entry.message}
+                        </span>
                         {entry.details.error && (
                             <span className="flex-inline truncate text-left text-kumo-danger opacity-50 transition-opacity group-hover:opacity-100 group-data-open:opacity-100">
                                 {entry.details.error.name}:{" "}

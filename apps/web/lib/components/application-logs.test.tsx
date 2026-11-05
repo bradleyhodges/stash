@@ -84,6 +84,38 @@ const render = async () => {
 };
 
 describe("application log viewer", () => {
+    it("shows the specific failure summary before the entry is expanded", async () => {
+        const summary =
+            "Monthly property valuation failed: Realestate.com.au limited the request rate (HTTP 429).";
+        fetchLogs.mockResolvedValue(
+            respond(
+                page({
+                    entries: [
+                        {
+                            id: "property-failure",
+                            timestamp: "2026-11-05T05:12:07.413Z",
+                            event: "property.failed",
+                            message: "A property valuation operation failed",
+                            level: "warn",
+                            details: {
+                                operation: "monthly",
+                                context: { summary },
+                            },
+                        },
+                    ],
+                }),
+            ),
+        );
+        await render();
+        const trigger = container.querySelector(
+            '[data-slot="log-entry"] button[aria-expanded="false"]',
+        );
+        expect(trigger?.textContent).toContain(summary);
+        expect(trigger?.textContent).not.toContain(
+            "A property valuation operation failed",
+        );
+    });
+
     it("keeps the merged process streams chronological when a later page contains older events", async () => {
         const template = page().entries[0];
         if (!template) throw new Error("Missing log fixture");
