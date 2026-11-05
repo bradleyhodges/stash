@@ -158,6 +158,57 @@ it("debounces AU searches and uses keyboard selection to populate only writable 
     expect(container.textContent).toContain("midpoint");
 });
 
+it.each(["ArrowDown", "ArrowUp"])(
+    "reopens dismissed results with %s and selects without submitting the manual form",
+    async (openingKey) => {
+        const last = {
+            ...suggestion,
+            id: "address-AU-456",
+            address: "20 Example Street, Perth WA 0600",
+            addressLine1: "20 Example Street",
+        };
+        request.mockImplementation(async () => result([suggestion, last]));
+        await render(details);
+        await act(async () => input("addressLine1").focus());
+        await typeAddress("Example");
+        await debounce();
+        const press = async (key: string) => {
+            const event = new KeyboardEvent("keydown", {
+                key,
+                bubbles: true,
+                cancelable: true,
+            });
+            await act(async () => input("addressLine1").dispatchEvent(event));
+            return event;
+        };
+        await press("ArrowDown");
+        const outside = vi.fn();
+        document.addEventListener("keydown", outside);
+        try {
+            expect((await press("Escape")).defaultPrevented).toBe(true);
+            expect(outside).not.toHaveBeenCalled();
+            expect(container.querySelector('[role="listbox"]')).toBeNull();
+            await press(openingKey);
+            const expected = openingKey === "ArrowDown" ? suggestion : last;
+            expect(input("addressLine1").getAttribute("aria-expanded")).toBe(
+                "true",
+            );
+            expect(
+                container.querySelector('[role="option"][aria-selected="true"]')
+                    ?.textContent,
+            ).toBe(expected.address);
+            expect(document.activeElement).toBe(input("addressLine1"));
+            expect((await press("Tab")).defaultPrevented).toBe(false);
+            expect(container.querySelector('[role="listbox"]')).toBeNull();
+            await press(openingKey);
+            expect((await press("Enter")).defaultPrevented).toBe(true);
+            expect(data()?.realestatePropertyId).toBe(expected.id);
+        } finally {
+            document.removeEventListener("keydown", outside);
+        }
+    },
+);
+
 it("retains an existing explicit opt-out when selecting another suggestion and invalidates manual edits", async () => {
     await render({
         ...details,

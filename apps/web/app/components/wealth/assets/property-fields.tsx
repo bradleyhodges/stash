@@ -94,14 +94,16 @@ const searchMessage = (
 const navigatePropertySuggestions = (
     event: KeyboardEvent<HTMLInputElement>,
     suggestions: Suggestion[],
+    expanded: boolean,
     activeIndex: number,
     setActiveIndex: (index: number) => void,
+    show: () => void,
     dismiss: () => void,
     select: (suggestion: Suggestion) => void,
 ): void => {
     if (event.key === "Tab") dismiss();
     if (!suggestions.length) return;
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && expanded) {
         event.preventDefault();
         event.stopPropagation();
         dismiss();
@@ -109,15 +111,17 @@ const navigatePropertySuggestions = (
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
+        show();
+        const previous = expanded ? activeIndex : -1;
         setActiveIndex(
             event.key === "ArrowDown"
-                ? (activeIndex + 1) % suggestions.length
-                : activeIndex <= 0
+                ? (previous + 1) % suggestions.length
+                : previous <= 0
                   ? suggestions.length - 1
-                  : activeIndex - 1,
+                  : previous - 1,
         );
     }
-    if (event.key === "Enter" && activeIndex >= 0) {
+    if (event.key === "Enter" && expanded && activeIndex >= 0) {
         event.preventDefault();
         const selected = suggestions[activeIndex];
         if (selected) select(selected);
@@ -161,7 +165,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
     // Keep the keyboard's active choice visible when seven results exceed the list's viewport.
     useEffect(() => {
         activeOption.current?.scrollIntoView?.({ block: "nearest" });
-    }, [activeIndex]);
+    }, [activeIndex, expanded]);
 
     /** Editing any address component makes the selected provider reference untrustworthy. */
     const editAddress = (field: keyof typeof address, next: string): void => {
@@ -239,9 +243,11 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 onKeyDown={(event) =>
                     navigatePropertySuggestions(
                         event,
-                        suggestions,
+                        search.suggestions,
+                        expanded,
                         activeIndex,
                         setActiveIndex,
+                        () => setDismissed(false),
                         () => setDismissed(true),
                         selectAddress,
                     )
