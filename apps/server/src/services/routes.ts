@@ -3,6 +3,7 @@ import { JobAccessError } from "@repo/database/jobs/types";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+import { reportCoreRequestFailure } from "../logging.js";
 import { backupId, settingsPatchSchema } from "./backups/contracts.js";
 import { BackupError } from "./backups/errors.js";
 import type { createBackupService } from "./backups/service.js";
@@ -30,7 +31,8 @@ interface ServiceRoutesOptions {
     authorizeAction(actor: string, action: ServiceAction): Promise<void>;
 }
 
-function failure(error: unknown, reply: FastifyReply) {
+/** Public service errors remain fixed; operational failures retain their original diagnostics. */
+const failure = (error: unknown, reply: FastifyReply) => {
     if (error instanceof JobAccessError || error instanceof BackupError)
         return reply.code(error.status).send({
             error: error.message,
@@ -59,15 +61,37 @@ function failure(error: unknown, reply: FastifyReply) {
                 Math.max(1, Math.ceil(error.retryAfterMs / 1000)),
             );
 
+        if (status >= 500 || status === 429)
+            reportCoreRequestFailure(
+                "instance_service_request",
+                error,
+                reply.request,
+                status,
+                {
+                    retryable: error.retryable,
+                    ...(error.retryable
+                        ? { retryAfterMs: error.retryAfterMs }
+                        : {}),
+                    upstream: error.diagnostics,
+                },
+            );
+
         return reply
             .code(status)
             .send({ error: error.message, code: error.code });
     }
 
+    reportCoreRequestFailure(
+        "instance_service_request",
+        error,
+        reply.request,
+        503,
+    );
+
     return reply
         .code(503)
         .send({ error: "Instance services are temporarily unavailable" });
-}
+};
 
 async function requestOperation<T>(
     request: FastifyRequest,

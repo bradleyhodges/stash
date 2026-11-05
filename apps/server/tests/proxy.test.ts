@@ -23,6 +23,7 @@ test("rejected and pending websocket handshakes survive TCP resets and half-open
             [
                 "--import",
                 "tsx",
+                "--conditions=react-server",
                 fileURLToPath(
                     new URL("./fixtures/upgrade-reset.mjs", import.meta.url),
                 ),

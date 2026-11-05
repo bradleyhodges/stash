@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     read: vi.fn(),
     save: vi.fn(),
     origin: vi.fn(),
+    error: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/instance-config", async () => ({
@@ -17,7 +18,7 @@ vi.mock("@repo/database/instance-config", async () => ({
     saveInstanceConfig: mocks.save,
 }));
 vi.mock("@repo/observability/server", () => ({
-    applicationLogger: () => ({ info: vi.fn(), error: vi.fn() }),
+    applicationLogger: () => ({ info: vi.fn(), error: mocks.error }),
 }));
 vi.mock("@/lib/wealth/server", () => ({ requireWealthUser: mocks.actor }));
 vi.mock("@/lib/wealth/security", async (original) => ({
@@ -95,8 +96,32 @@ it.each([400, 403, 409, 429])(
     },
 );
 it("does not expose unknown database errors", async () => {
-    mocks.read.mockRejectedValue(new Error("private-token-secret"));
+    mocks.read.mockRejectedValue(
+        new Error("Settings lookup failed", {
+            cause: Object.assign(
+                new Error(
+                    "connection postgres://admin:database-secret@localhost/stash refused",
+                ),
+                {
+                    code: "ECONNREFUSED",
+                },
+            ),
+        }),
+    );
     const response = await GET();
     expect(response.status).toBe(503);
-    expect(await response.text()).not.toContain("private-token-secret");
+    expect(await response.text()).not.toContain("Settings lookup failed");
+    expect(mocks.error).toHaveBeenCalledWith(
+        "settings.failed",
+        expect.objectContaining({
+            operation: "instance_config_read",
+            error: expect.objectContaining({
+                message: "Settings lookup failed",
+                cause: expect.objectContaining({ code: "ECONNREFUSED" }),
+            }),
+        }),
+    );
+    expect(JSON.stringify(mocks.error.mock.calls)).not.toContain(
+        "database-secret",
+    );
 });

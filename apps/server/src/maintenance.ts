@@ -12,13 +12,17 @@ export type MaintenanceCode =
     | "recovery_required"
     | "resume_failed";
 export class MaintenanceError extends Error {
-    constructor(readonly code: MaintenanceCode) {
+    constructor(
+        readonly code: MaintenanceCode,
+        options?: ErrorOptions,
+    ) {
         super(
             code === "unsupported"
                 ? "Consistent snapshots require the supervised application runtime."
                 : code === "recovery_required"
                   ? "Restoration requires recovery before the application can resume."
                   : "The application snapshot could not complete safely.",
+            options,
         );
         this.name = "MaintenanceError";
     }
@@ -42,7 +46,11 @@ interface Options {
     drainMs?: number;
     snapshotMs?: number;
     resumeMs?: number;
-    report?(code: MaintenanceCode): void;
+    report?(
+        code: MaintenanceCode,
+        error?: unknown,
+        context?: { runId?: string; phase: string },
+    ): void;
 }
 
 /** An admission barrier independent of health readiness, held until capture really settles. */
@@ -104,6 +112,7 @@ export function createMaintenance(options: Options) {
         );
         const releases: (() => void)[] = [];
         let webAttempted = false;
+        let failurePhase: string | undefined;
         const pending = (async () => {
             let outcome:
                 | { ok: true; value: T }
@@ -133,6 +142,7 @@ export function createMaintenance(options: Options) {
                 combined.throwIfAborted();
                 outcome = { ok: true, value };
             } catch (error) {
+                failurePhase = state.phase;
                 const code =
                     error instanceof MaintenanceError &&
                     error.code === "recovery_required"
@@ -144,7 +154,10 @@ export function createMaintenance(options: Options) {
                             : error instanceof MaintenanceError
                               ? error.code
                               : "snapshot_failed";
-                outcome = { ok: false, error: new MaintenanceError(code) };
+                outcome = {
+                    ok: false,
+                    error: new MaintenanceError(code, { cause: error }),
+                };
             }
             clearTimeout(timer);
             // Uncertain database/file commits must be reconciled before any application writer restarts.
@@ -159,11 +172,19 @@ export function createMaintenance(options: Options) {
                 );
                 try {
                     await options.web.resume(token, resumeAbort.signal);
-                } catch {
+                } catch (error) {
                     resumed = false;
+                    failurePhase = "resuming";
                     outcome = {
                         ok: false,
-                        error: new MaintenanceError("resume_failed"),
+                        error: new MaintenanceError("resume_failed", {
+                            cause: outcome.ok
+                                ? error
+                                : new AggregateError(
+                                      [outcome.error, error],
+                                      "Snapshot and application resume both failed",
+                                  ),
+                        }),
                     };
                 } finally {
                     clearTimeout(resumeTimer);
@@ -178,7 +199,11 @@ export function createMaintenance(options: Options) {
                   : "failed";
             state.active = stopping.signal.aborted || !resumed;
             if (!outcome.ok) {
-                options.report?.(outcome.error.code);
+                if (outcome.error.code !== "cancelled")
+                    options.report?.(outcome.error.code, outcome.error, {
+                        runId: context.excludeRunId,
+                        phase: failurePhase ?? state.phase,
+                    });
                 throw outcome.error;
             }
 

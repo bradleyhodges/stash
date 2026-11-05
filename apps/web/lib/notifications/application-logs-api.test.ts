@@ -6,6 +6,7 @@ const mock = vi.hoisted(() => ({
     admin: vi.fn(),
     read: vi.fn(),
     available: vi.fn(),
+    error: vi.fn(),
 }));
 vi.mock("@/lib/wealth/server", () => ({ requireWealthUser: mock.user }));
 vi.mock("@repo/notifications/store", () => ({
@@ -24,7 +25,10 @@ vi.mock("@repo/observability/log-reader", () => ({
     InvalidLogCursor: class extends Error {},
 }));
 vi.mock("@repo/observability/server", () => ({
-    applicationLogger: () => ({ fileAvailable: mock.available }),
+    applicationLogger: () => ({
+        fileAvailable: mock.available,
+        error: mock.error,
+    }),
 }));
 
 import { NotificationError } from "@repo/notifications/store";
@@ -86,5 +90,14 @@ describe("administrator file log access", () => {
         const error = await GET(request());
         expect(error.status).toBe(503);
         expect(await error.text()).not.toContain("secret");
+        expect(mock.error).toHaveBeenCalledWith(
+            "logs.unavailable",
+            expect.objectContaining({
+                operation: "read_logs",
+                error: expect.objectContaining({
+                    message: "private/path token=[redacted]",
+                }),
+            }),
+        );
     });
 });

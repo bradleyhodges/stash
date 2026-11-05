@@ -3,6 +3,10 @@ export const logEvents = {
     "request.failed": "A server request failed",
     "wealth.failed": "A financial data operation failed",
     "property.failed": "A property valuation operation failed",
+    "jobs.failed": "A background job operation failed",
+    "service.failed": "An application service operation failed",
+    "backup.failed": "A backup operation needs attention",
+    "notification.failed": "A notification operation needs attention",
     "settings.updated": "Application settings updated",
     "settings.failed": "A settings operation failed",
     "logs.unavailable": "Application log storage is unavailable",
@@ -17,6 +21,9 @@ export interface SerializedError {
     message: string;
     code?: string;
     status?: number;
+    exitCode?: number;
+    syscall?: string;
+    errno?: string;
     digest?: string;
     stack?: string;
     severity?: string;
@@ -101,6 +108,18 @@ export function redactText(value: string, max: number = limits.text) {
         value
             .replace(/(\w+:\/\/)[^/\s:@]+:[^/\s@]+@/g, `$1${redacted}@`)
             .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, `$1 ${redacted}`)
+            .replace(
+                /([?&](?:access[-_]?token|api[-_]?key|token|secret|password|signature)=)[^&#\s]+/gi,
+                `$1${redacted}`,
+            )
+            .replace(
+                /(\b(?:password|passwd|secret|api[-_]?key|(?:access[-_]?)?token)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&#]+)/gi,
+                `$1${redacted}`,
+            )
+            .replace(
+                /(https:\/\/(?:[\w-]+\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/)[^/?#\s]+/gi,
+                `$1${redacted}`,
+            )
             .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, redacted),
         max,
     );
@@ -186,6 +205,8 @@ const errorFields = {
     dataType: "data_type_name",
     constraint: "constraint_name",
     routine: "routine",
+    syscall: "syscall",
+    errno: "errno",
 } as const;
 
 /**
@@ -217,6 +238,11 @@ export function serializeError(error: unknown, depth = 0): SerializedError {
     const status = source.status ?? source.statusCode;
     if (typeof status === "number" && Number.isInteger(status))
         result.status = status;
+    if (
+        typeof source.exitCode === "number" &&
+        Number.isInteger(source.exitCode)
+    )
+        result.exitCode = source.exitCode;
     const query = field(source, "query", "sql");
     if (query) result.query = redactText(query, limits.long);
     const parameters = source.parameters ?? source.params;
@@ -254,6 +280,10 @@ const size = (value: unknown) =>
 /** Drops the least useful fields first so a record always fits one reader chunk. */
 function bound(details: LogDetails): LogDetails {
     if (size(details) <= limits.record) return details;
+    // A large context must not displace the exception that explains the failure.
+    if (details.context)
+        details.context = { omitted: "context exceeded the record limit" };
+    if (size(details) <= limits.record) return details;
     if (details.error) {
         const { cause: _cause, errors: _errors, ...error } = details.error;
         details.error = {
@@ -262,8 +292,6 @@ function bound(details: LogDetails): LogDetails {
             stack: error.stack && truncate(error.stack, limits.text),
         };
     }
-    if (size(details) > limits.record && details.context)
-        details.context = { omitted: "context exceeded the record limit" };
     if (size(details) > limits.record && details.error)
         details.error = {
             name: details.error.name,

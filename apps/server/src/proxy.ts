@@ -53,7 +53,10 @@ function requestHeaders(req: IncomingMessage, peer: ForwardedPeer) {
 export function createNextProxy(
     origin: URL,
     idleTimeoutMs: number,
-    report: () => void,
+    report: (
+        error: unknown,
+        context?: { method?: string; stage: string },
+    ) => void,
 ) {
     const agent = new Agent({
         keepAlive: true,
@@ -113,8 +116,9 @@ export function createNextProxy(
             req.removeListener("aborted", cancel);
             res.removeListener("close", cancel);
         });
-        upstream.once("error", () => {
-            report();
+        upstream.once("error", (error) => {
+            if (!req.aborted && !res.destroyed)
+                report(error, { method: req.method, stage: "request" });
             if (res.destroyed) return;
             if (res.headersSent) {
                 res.destroy();
@@ -132,7 +136,11 @@ export function createNextProxy(
                 response.statusCode ?? 502,
                 headersForHop(response.headers),
             );
-            response.once("error", () => res.destroy());
+            response.once("error", (error) => {
+                if (!req.aborted && !res.destroyed)
+                    report(error, { method: req.method, stage: "response" });
+                res.destroy();
+            });
             response.once("aborted", () => res.destroy());
             res.once("close", () => response.destroy());
             response.pipe(res);

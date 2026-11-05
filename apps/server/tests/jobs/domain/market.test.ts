@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { LogDetails } from "@repo/observability/log-record";
 import { createDomainJobs } from "../../../src/jobs/domain.js";
 import {
     createMarketRunners,
@@ -31,6 +32,7 @@ test("confirmed Pro features survive outages and explicit manual environment cho
 });
 
 test("hourly Pro refresh preserves decimal strings and isolates failures without a paid fallback", async () => {
+    const reports: LogDetails[] = [];
     const calls: string[] = [],
         saved: unknown[] = [];
     const runners = createMarketRunners(
@@ -70,6 +72,9 @@ test("hourly Pro refresh preserves decimal strings and isolates failures without
         },
         {
             env: {},
+            report: (details) => {
+                reports.push(details);
+            },
             now: () => new Date("2026-10-28T01:00:00Z"),
             save: async (data, options) => {
                 saved.push(data);
@@ -79,10 +84,17 @@ test("hourly Pro refresh preserves decimal strings and isolates failures without
                 assert.fail("Pro failures never spend GoldAPI quota"),
         },
     );
-    const result = await runners.market({ signal: signal() });
+    const result = await runners.market({
+        signal: signal(),
+        runId: "market-run",
+    });
     assert.equal(result.failed, 1);
     assert.equal(result.updated, 6);
     assert.deepEqual(calls, ["BTC", "ETH"]);
+    assert.equal(reports[0]?.error?.message, "Fixture outage");
+    assert.equal(reports[0]?.context?.asset, "BTC");
+    assert.equal(reports[0]?.context?.stage, "fetch");
+    assert.equal(reports[0]?.context?.runId, "market-run");
     assert.ok(
         saved.some(
             (item) =>
@@ -146,6 +158,7 @@ test("unactivated instances keep the existing manual metal runner", async () => 
 });
 
 test("a provider retry deadline defers remaining reads and subsequent manual refreshes", async () => {
+    const reports: LogDetails[] = [];
     let time = Date.parse("2026-10-28T00:00:00Z");
     let calls = 0;
     const runners = createMarketRunners(
@@ -164,7 +177,13 @@ test("a provider retry deadline defers remaining reads and subsequent manual ref
                 throw new ProError("rate_limited", 300_000);
             },
         },
-        { env: {}, now: () => new Date(time) },
+        {
+            env: {},
+            now: () => new Date(time),
+            report: (details) => {
+                reports.push(details);
+            },
+        },
     );
 
     assert.deepEqual(await runners.market({ signal: signal() }), {
@@ -174,6 +193,8 @@ test("a provider retry deadline defers remaining reads and subsequent manual ref
         status: "partial",
     });
     assert.equal(calls, 1);
+    assert.equal(reports[0]?.context?.retryAt, "2026-10-28T00:05:00.000Z");
+    assert.equal(reports[0]?.context?.retryable, true);
     time += 60_000;
     assert.deepEqual(await runners.market({ signal: signal() }), {
         updated: 0,
@@ -189,6 +210,49 @@ test("a provider retry deadline defers remaining reads and subsequent manual ref
     time += 240_000;
     await runners.market({ signal: signal() });
     assert.equal(calls, 2);
+});
+
+test("market persistence failures identify the asset and preserve database diagnostics", async () => {
+    const reports: LogDetails[] = [];
+    const runners = createMarketRunners(
+        {
+            getStatus: async () => active,
+            fx: async (from, to) => ({
+                apiVersion: "1",
+                kind: "fx",
+                base: "USD",
+                from,
+                to,
+                rows: [],
+            }),
+            crypto: async () => assert.fail("Manual crypto configuration"),
+            metal: async () => assert.fail("Manual metal configuration"),
+        },
+        {
+            env: {
+                STASH_IS_GOLDAPI_API_ENABLED: "false",
+                STASH_IS_COINMARKETCAP_API_ENABLED: "false",
+            },
+            report: (details) => {
+                reports.push(details);
+            },
+            save: async () => {
+                throw Object.assign(
+                    new Error("market observation constraint failed"),
+                    { code: "23514", detail: "Invalid observation timestamp" },
+                );
+            },
+        },
+    );
+    const result = await runners.market({
+        signal: signal(),
+        runId: "save-run",
+    });
+    assert.equal(result.failed, 1);
+    assert.equal(reports[0]?.context?.stage, "save");
+    assert.equal(reports[0]?.context?.asset, "FX");
+    assert.equal(reports[0]?.error?.code, "23514");
+    assert.equal(reports[0]?.error?.detail, "Invalid observation timestamp");
 });
 
 test("cancellation during status lookup prevents a manual provider request", async () => {

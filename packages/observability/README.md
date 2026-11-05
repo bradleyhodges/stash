@@ -1,7 +1,8 @@
 # Application logs
 
 The web server writes structured Winston events to stdout and, when enabled,
-`application.log`. Core writes its property events to a separate `core.log` stream.
+`application.log`. Core writes job, service, property, backup and notification
+events to a separate `core.log` stream.
 **Settings → Application logs** merges both streams through an
 administrator-only endpoint. It does not query or write application logs in the
 database. Existing settings audit and notification delivery records are separate.
@@ -13,7 +14,9 @@ Each record has a known event name plus `details` that locate the failure:
   aggregated `errors`, and for PostgreSQL/Drizzle errors the failing `query`,
   its `parameters` and the server's `detail`, `hint`, `position`, `where`,
   `schema`, `table`, `column`, `constraint` and `routine`.
-- `context`: the inputs the caller passes, such as the user ID and the command.
+- `context`: relevant entity, user, job and run identifiers; the failing stage;
+  retry timing; and any recovery or fallback action. Supply only the inputs
+  needed to diagnose the operation, never entire requests or provider bodies.
 
 Report a failure with the caught error, for example
 `reportWealthFailure("command", error, { userId, command })`, or pass
@@ -21,9 +24,10 @@ Report a failure with the caught error, for example
 
 The log contract redacts values under credential-shaped keys (passwords, tokens,
 secrets, API keys, cookies, authorisation headers, card numbers), connection
-string credentials, bearer/basic tokens and JWTs. Strings, arrays and nesting are
-bounded, and a record is capped at 48 KiB by dropping the cause chain, then the
-context. The reader applies the same contract before returning file content.
+string credentials, bearer/basic tokens, JWTs, credential query parameters and
+Discord webhook secrets. Strings, arrays and nesting are
+bounded, and a record is capped at 48 KiB by dropping oversized context before
+reducing error diagnostics. The reader applies the same contract before returning file content.
 These details are visible only to administrators; API responses stay generic.
 
 Production builds emit server source maps (`experimental.serverSourceMaps`) and
@@ -48,13 +52,21 @@ before launching either child. The development supervisor resolves it relative
 to `apps/web` (default `.cache/logs`) so different process working directories
 cannot split the writer and viewer roots.
 
-Property events use `property.failed` and deliberately allowlist only operation,
-code, local status, fixed route/method, source, hosted stage/status and a UUID
-upstream request ID. They omit user/property identifiers, address queries, raw
-URLs, upstream bodies and arbitrary error messages/stacks. Expected missing data,
-FX gaps and subscription rejection are warnings; infrastructure failures are
-errors. Typing/shutdown cancellation is quiet. Other application log events keep
-their existing detailed error contract.
+Property events use `property.failed`. Their administrator diagnostics retain
+actual local errors, stacks and causes alongside property identifiers, hosted
+operation/stage/reason/status and the upstream request ID when available. Do not
+replace a useful cause with the public error code. Expected missing data, FX gaps
+and subscription rejection are warnings; infrastructure failures are errors.
+Typing/shutdown cancellation is quiet. Raw upstream bodies, credential-bearing
+URLs and secrets are never diagnostic context.
+
+Core job reports use `jobs.failed`; service and lifecycle failures use
+`service.failed`. Backup and delivery failures use `backup.failed` and
+`notification.failed`. These fixed labels identify the subsystem; `details.error`
+and `details.context` must explain what failed and what the runtime will do next.
+Public API responses and durable job summaries keep their safe existing codes.
+Failures contained within a batch must be logged before continuing: an aggregate
+failure count cannot recover an exception that has already been discarded.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -80,7 +92,8 @@ cursor expires, both snapshots refresh together before the viewer resets its
 cache. It never accepts a filename from a browser request.
 
 If storage becomes unavailable, Winston keeps stdout active and emits
-`logs.unavailable` to stderr. The viewer reports storage unavailable. Correct the
+`logs.unavailable` with the original sanitized filesystem error to stderr. The
+viewer reports storage unavailable. Correct the
 mount/permissions and restart the server to re-enable a failed file transport.
 On Vercel, stdout-only logging is the default and the file viewer reports that
 persistent log storage is unavailable.

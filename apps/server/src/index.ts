@@ -31,6 +31,7 @@ import {
     createAdministratorBoundary,
     createSessionBoundary,
 } from "./lib/admin.js";
+import { reportCoreFailure } from "./logging.js";
 import { buildServer } from "./server.js";
 import { createBackgroundServices } from "./services/background.js";
 import { assertBackupCommandReady } from "./services/backups/jobs.js";
@@ -63,8 +64,14 @@ export async function start() {
         reportIssue: createProIssueReporter(),
         snapshot: (operation, signal, context) =>
             snapshot(operation, signal, context),
-        report: (event) =>
-            console.error(JSON.stringify({ level: "warn", event })),
+        report: (event, details) =>
+            reportCoreFailure(
+                "service.failed",
+                event,
+                undefined,
+                details,
+                event === "recovery_failed" ? "error" : "warn",
+            ),
     });
     const definitions = [
         ...createDomainJobs({
@@ -87,8 +94,6 @@ export async function start() {
         store,
         definitions,
         isReady: () => ready(),
-        report: (event, jobId) =>
-            console.error(JSON.stringify({ level: "warn", event, jobId })),
     });
     const background = createRecoveryBackgroundBarrier(
         createBackgroundServices(jobs, services.monitor, services.pro),
@@ -201,7 +206,8 @@ export async function start() {
         deadline.unref();
         void app.server
             .close()
-            .catch(() => {
+            .catch((error: unknown) => {
+                reportCoreFailure("service.failed", "core_shutdown", error);
                 process.exitCode = 1;
             })
             .finally(() => {
@@ -220,14 +226,8 @@ if (
     process.argv[1] &&
     import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-    start().catch(() => {
-        console.error(
-            JSON.stringify({
-                level: "error",
-                event: "core_start_failed",
-                message: "Core failed to start; check server configuration",
-            }),
-        );
+    start().catch((error: unknown) => {
+        reportCoreFailure("service.failed", "core_start", error);
         process.exitCode = 1;
     });
 }

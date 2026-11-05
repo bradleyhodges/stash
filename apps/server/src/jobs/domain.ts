@@ -1,3 +1,4 @@
+import { reportCoreFailure } from "../logging.js";
 import type { JobDefinition, JobResult } from "./types.js";
 
 type Context = Parameters<JobDefinition["run"]>[0];
@@ -10,7 +11,11 @@ interface DomainRunners {
     wealth: Runner;
     stripe: Runner;
     notifications: Runner;
-    report: (id: string) => void | Promise<void>;
+    report: (
+        id: string,
+        error?: unknown,
+        context?: Record<string, unknown>,
+    ) => void | Promise<void>;
     market?: Runner;
     properties?: Runner;
 }
@@ -51,15 +56,10 @@ const defaults: DomainRunners = {
     },
     notifications: async ({ signal }) =>
         (await import("@repo/notifications/worker")).runNotifications(signal),
-    report: (id) => {
-        console.error(
-            JSON.stringify({
-                event: "domain_job_failed",
-                jobId: id,
-                errorCode: "work_failed",
-            }),
-        );
-    },
+    report: (id, error, context) =>
+        reportCoreFailure("jobs.failed", "domain_job", error, {
+            context: { jobId: id, ...context },
+        }),
 };
 
 function count(value: unknown): number | undefined {
@@ -159,14 +159,28 @@ export function createDomainJobs(
         async run(context) {
             context.signal.throwIfAborted();
             let outcome: JobResult;
+            let failure: unknown;
             try {
                 outcome = result(id, await runner(context));
-            } catch {
+            } catch (error) {
                 context.signal.throwIfAborted();
+                failure = error;
                 outcome = { status: "failed", errorCode: "work_failed" };
             }
             context.signal.throwIfAborted();
-            if (outcome.errorCode) await runners.report(id);
+            if (outcome.errorCode)
+                await runners.report(id, failure, {
+                    runId: context.runId,
+                    group,
+                    status: outcome.status,
+                    counts: outcome.counts,
+                    stage: failure === undefined ? "result" : "run",
+                    ...(failure === undefined
+                        ? {
+                              action: "Review the individual operation failures from this run for their causes.",
+                          }
+                        : {}),
+                });
 
             return outcome;
         },

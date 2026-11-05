@@ -72,6 +72,41 @@ const fixture = async (
     return { data, options, service };
 };
 
+test("recovery diagnostics retain the original failure and operation stage without exposing it in status", async (t) => {
+    const failure = new Error("database reconstruction failed", {
+        cause: Object.assign(new Error("constraint could not be restored"), {
+            code: "23503",
+        }),
+    });
+    const reports: unknown[][] = [];
+    const f = await fixture(t, {
+        restore: async () => {
+            throw failure;
+        },
+        report: (...args) => {
+            reports.push(args);
+        },
+    });
+    const admitted = await f.service.begin(
+        { source: "upload", encryptionKey: "", archiveSize: 4 },
+        token,
+        signal(),
+    );
+    await f.service.upload(token, Readable.from(Buffer.from("data")), signal());
+    const status = await terminal(f.service);
+    await f.service.close();
+    assert.equal(status.phase, "failed");
+    assert.doesNotMatch(JSON.stringify(status), /reconstruction|constraint/);
+    const report = reports.find((entry) => entry[1] === failure);
+    assert.ok(report);
+    assert.deepEqual(report[2], {
+        operationId: admitted.id,
+        source: "upload",
+        stage: "validating",
+        commitStarted: false,
+    });
+});
+
 test("admission is cookie-owned and idempotent, streams exact bytes, and persists no keys", async (t) => {
     const bytes = Buffer.from("private archive bytes");
     let restoreStarted = false;

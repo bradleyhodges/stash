@@ -65,6 +65,40 @@ afterEach(async () => {
 });
 
 describe("application file logs", () => {
+    it("preserves useful causes and process diagnostics while removing embedded credentials", () => {
+        const details = safeErrorDetails(
+            Object.assign(
+                new Error(
+                    "pg_dump failed: password=database-secret; https://host.test/path?api_key=query-secret&mode=safe " +
+                        "https://discord.com/api/webhooks/123/webhook-secret",
+                    {
+                        cause: Object.assign(new Error("open output failed"), {
+                            code: "ENOSPC",
+                            syscall: "write",
+                            errno: -28,
+                        }),
+                    },
+                ),
+                { exitCode: 1 },
+            ),
+        );
+        expect(details.error).toMatchObject({
+            exitCode: 1,
+            cause: {
+                message: "open output failed",
+                code: "ENOSPC",
+                syscall: "write",
+                errno: "-28",
+            },
+        });
+        const encoded = JSON.stringify(details);
+        expect(encoded).toContain("pg_dump failed");
+        expect(encoded).toContain("mode=safe");
+        expect(encoded).not.toMatch(
+            /database-secret|query-secret|webhook-secret/,
+        );
+    });
+
     it("merges independent core and web streams with a shared page bound and independent cursors", async () => {
         const config = await fixture();
         await writeFile(
@@ -302,6 +336,27 @@ describe("application file logs", () => {
         expect(JSON.stringify(details).length).toBeLessThanOrEqual(48 * 1024);
         expect(details.error?.message).toContain("more characters");
     });
+    it("keeps the cause when large context exceeds the record budget", () => {
+        const details = safeLogDetails({
+            ...safeErrorDetails(
+                new Error("Query failed", {
+                    cause: new Error("connection reset"),
+                }),
+            ),
+            context: Object.fromEntries(
+                Array.from({ length: 40 }, (_, index) => [
+                    `field${index}`,
+                    "x".repeat(2000),
+                ]),
+            ),
+        });
+        expect(details.error?.cause).toMatchObject({
+            message: "connection reset",
+        });
+        expect(details.context).toEqual({
+            omitted: "context exceeded the record limit",
+        });
+    });
     it("bounds Unicode diagnostics by UTF-8 bytes rather than JavaScript character count", () => {
         const details = safeLogDetails({
             context: Object.fromEntries(
@@ -494,9 +549,12 @@ describe("application file logs", () => {
             expect(stderr).toHaveBeenCalledWith(
                 expect.stringContaining("logs.unavailable"),
             );
-            expect(stderr.mock.calls.flat().join(" ")).not.toContain(
-                "sensitive path",
-            );
+            const failure = JSON.parse(String(stderr.mock.calls[0]?.[0]));
+            expect(failure.details.error).toMatchObject({
+                code: "ENOSPC",
+                message: "sensitive path",
+            });
+            expect(failure.details.context.action).toContain("disk space");
         } finally {
             stderr.mockRestore();
         }

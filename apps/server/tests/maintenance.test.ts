@@ -80,6 +80,46 @@ test("snapshot gates admissions and drains active handlers before stopping web a
     await controller.close();
 });
 
+test("snapshot failure diagnostics preserve capture and resume causes with the run identity", async () => {
+    const captureError = new Error("database dump failed");
+    const resumeError = new Error("web process did not restart");
+    const reports: unknown[][] = [];
+    const { controller } = fixture({
+        web: {
+            supported: true,
+            pause: async () => {},
+            resume: async () => {
+                throw resumeError;
+            },
+            close: () => {},
+        },
+        report: (...args) => {
+            reports.push(args);
+        },
+    });
+    await assert.rejects(
+        controller.snapshot(
+            async () => {
+                throw captureError;
+            },
+            new AbortController().signal,
+            { excludeRunId: "backup-run" },
+        ),
+        (error: unknown) => {
+            assert.ok(error instanceof MaintenanceError);
+            assert.ok(error.cause instanceof AggregateError);
+            assert.equal(error.cause.errors[0].cause, captureError);
+            assert.equal(error.cause.errors[1], resumeError);
+            return true;
+        },
+    );
+    assert.deepEqual(reports[0]?.[2], {
+        runId: "backup-run",
+        phase: "resuming",
+    });
+    await controller.close();
+});
+
 test("snapshot failure and cancellation resume web before releasing jobs or admission", async () => {
     for (const mode of ["failure", "cancel", "deadline"] as const) {
         const { controller, events } = fixture({ snapshotMs: 15 });

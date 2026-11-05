@@ -4,11 +4,16 @@ import { after, beforeEach, mock, test } from "node:test";
 
 process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 let state;
-mock.method(console, "error", (message) =>
-    state.logs.push(JSON.parse(message)),
-);
 const moduleUrl = (path) =>
     new URL(`../../../../../packages/${path}`, import.meta.url);
+
+mock.module(moduleUrl("observability/server.ts"), {
+    exports: {
+        coreApplicationLogger: () => ({
+            error: (event, details) => state.logs.push({ event, details }),
+        }),
+    },
+});
 
 mock.module(moduleUrl("database/instance-config/index.ts"), {
     exports: {
@@ -178,13 +183,16 @@ test("Redbark base URL restrictions fail before claims or credentialed requests"
         assert.ok(
             state.logs.every(
                 (entry) =>
-                    JSON.stringify(entry) ===
-                    JSON.stringify({
-                        event: "domain_job_failed",
-                        jobId: "redbark-snapshot",
-                        errorCode: "work_failed",
-                    }),
+                    entry.event === "jobs.failed" &&
+                    entry.details.context.jobId === "redbark-snapshot" &&
+                    entry.details.context.runId === "fixture-run" &&
+                    typeof entry.details.error.message === "string" &&
+                    typeof entry.details.error.stack === "string",
             ),
+        );
+        assert.doesNotMatch(
+            JSON.stringify(state.logs),
+            /fixture-secret|user:secret/,
         );
     } finally {
         if (previous === undefined) delete process.env.REDBARK_API_BASE_URL;
