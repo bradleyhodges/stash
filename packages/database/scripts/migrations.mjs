@@ -44,6 +44,10 @@ const migrations = [
         "../drizzle/bootstrap/0017-pro-property-valuations.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0018-financial-calendar.sql",
+        import.meta.url,
+    ),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the

@@ -39,6 +39,14 @@ vi.mock("@/lib/wealth/client", () => ({
 }));
 vi.mock("@/lib/transactions/client", () => ({ useCashFlow: mocks.flow }));
 vi.mock("@/lib/wealth/budget-plan", () => ({ useBudgetPlan: mocks.plan }));
+vi.mock("@/lib/wealth/calendar-preferences", () => ({
+    useCalendarPreferences: () => ({
+        data: { startMonth: 7, startDay: 1, timeZone: "Australia/Perth" },
+        error: null,
+        isFetching: false,
+        refetch: mocks.refetch,
+    }),
+}));
 vi.mock("next/dynamic", () => ({
     default: () => () => <div data-chart="true" />,
 }));

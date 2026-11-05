@@ -3633,6 +3633,9 @@ export interface Database {
             };
             user_preferences: {
                 Row: {
+                    financial_year_start_month: number;
+                    financial_year_start_day: number;
+                    financial_calendar_timezone: string | null;
                     whats_new_last_seen_version: string | null;
                     asset_alloc_cash: number;
                     asset_alloc_crypto: number;
@@ -3665,6 +3668,9 @@ export interface Database {
                 };
                 Insert: {
                     whats_new_last_seen_version?: string | null;
+                    financial_year_start_month?: number;
+                    financial_year_start_day?: number;
+                    financial_calendar_timezone?: string | null;
                     asset_alloc_cash?: number;
                     asset_alloc_crypto?: number;
                     asset_alloc_etf?: number;
@@ -3696,6 +3702,9 @@ export interface Database {
                 };
                 Update: {
                     whats_new_last_seen_version?: string | null;
+                    financial_year_start_month?: number;
+                    financial_year_start_day?: number;
+                    financial_calendar_timezone?: string | null;
                     asset_alloc_cash?: number;
                     asset_alloc_crypto?: number;
                     asset_alloc_etf?: number;

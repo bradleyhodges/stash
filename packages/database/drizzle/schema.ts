@@ -3696,42 +3696,65 @@ export const userInStash = stash.table.withRLS(
     ],
 );
 
-export const user_preferencesInStash = stash.table.withRLS("user_preferences", {
-    whats_new_last_seen_version: text(),
-    user: text()
-        .primaryKey()
-        .references(() => userInStash.id, {
-            onDelete: "cascade",
-            onUpdate: "cascade",
-        }),
-    modified_at: timestamp({ mode: "string", withTimezone: true })
-        .default(sql`now()`)
-        .notNull(),
-    start_of_week: smallint().default(0).notNull(),
-    cash_savings_target: bigint({ mode: "number" }),
-    asset_alloc_etf: real().default(30).notNull(),
-    asset_alloc_securities: real().default(10).notNull(),
-    asset_alloc_crypto: real().default(0).notNull(),
-    asset_alloc_cash: real().default(60).notNull(),
-    eoy_cash_goal: real(),
-    assumed_securities_market_return: real().default(6.8).notNull(),
-    au_capital_gains_short_term_tax_rate: real().default(32),
-    au_capital_gains_long_term_tax_rate: real().default(16),
-    au_income_tax_rate: au_tax_bracketsInStash().default("30"),
-    emergency_fund_months: smallint().default(6),
-    crypto_trans_fee: real(),
-    crypto_pricing_source: crypto_price_sourceInStash(),
-    au_mls_surcharge_payable: boolean().default(true).notNull(),
-    au_medicare_exemption: au_medicare_exemption_typeInStash()
-        .default("none")
-        .notNull(),
-    au_tax_nonresident: boolean().default(false).notNull(),
-    au_tax_working_holiday_maker: boolean().default(false).notNull(),
-    is_stripe_integration_enabled: boolean().default(false).notNull(),
-    stripe_api_key: text(),
-    is_has_private_health: boolean(),
-    use_historical_loan_rate_scenarios: boolean().default(true).notNull(),
-});
+export const user_preferencesInStash = stash.table.withRLS(
+    "user_preferences",
+    {
+        financial_year_start_month: smallint().default(7).notNull(),
+        financial_year_start_day: smallint().default(1).notNull(),
+        financial_calendar_timezone: text(),
+        whats_new_last_seen_version: text(),
+        user: text()
+            .primaryKey()
+            .references(() => userInStash.id, {
+                onDelete: "cascade",
+                onUpdate: "cascade",
+            }),
+        modified_at: timestamp({ mode: "string", withTimezone: true })
+            .default(sql`now()`)
+            .notNull(),
+        start_of_week: smallint().default(0).notNull(),
+        cash_savings_target: bigint({ mode: "number" }),
+        asset_alloc_etf: real().default(30).notNull(),
+        asset_alloc_securities: real().default(10).notNull(),
+        asset_alloc_crypto: real().default(0).notNull(),
+        asset_alloc_cash: real().default(60).notNull(),
+        eoy_cash_goal: real(),
+        assumed_securities_market_return: real().default(6.8).notNull(),
+        au_capital_gains_short_term_tax_rate: real().default(32),
+        au_capital_gains_long_term_tax_rate: real().default(16),
+        au_income_tax_rate: au_tax_bracketsInStash().default("30"),
+        emergency_fund_months: smallint().default(6),
+        crypto_trans_fee: real(),
+        crypto_pricing_source: crypto_price_sourceInStash(),
+        au_mls_surcharge_payable: boolean().default(true).notNull(),
+        au_medicare_exemption: au_medicare_exemption_typeInStash()
+            .default("none")
+            .notNull(),
+        au_tax_nonresident: boolean().default(false).notNull(),
+        au_tax_working_holiday_maker: boolean().default(false).notNull(),
+        is_stripe_integration_enabled: boolean().default(false).notNull(),
+        stripe_api_key: text(),
+        is_has_private_health: boolean(),
+        use_historical_loan_rate_scenarios: boolean().default(true).notNull(),
+    },
+    (table) => [
+        check(
+            "user_preferences_financial_calendar_date_check",
+            sql`
+        ${table.financial_year_start_month} BETWEEN 1 AND 12
+        AND ${table.financial_year_start_day} BETWEEN 1 AND CASE
+            WHEN ${table.financial_year_start_month} = 2 THEN 28
+            WHEN ${table.financial_year_start_month} IN (4, 6, 9, 11) THEN 30
+            ELSE 31 END`,
+        ),
+        check(
+            "user_preferences_financial_calendar_timezone_check",
+            sql`
+        ${table.financial_calendar_timezone} IS NULL
+        OR length(${table.financial_calendar_timezone}) BETWEEN 1 AND 100`,
+        ),
+    ],
+);
 
 export const user_redbarkInStash = stash.table.withRLS(
     "user_redbark",

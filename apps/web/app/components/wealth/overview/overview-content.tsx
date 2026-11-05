@@ -22,6 +22,7 @@ import { SectionTitle } from "../shared/section";
 import { TextLink } from "../shared/text-link";
 import { AccountsGlance } from "./accounts-glance";
 import { OverviewNotice } from "./data-notice";
+import { DaysInQuarter } from "./days-in-quarter";
 import { DebtsPanel } from "./debts-panel";
 import { GoalsPanel } from "./goals-panel";
 import { InsightsPanel } from "./insights-panel";
@@ -204,12 +205,15 @@ export const OverviewContent = () => {
                     retry={retryFlows}
                     retrying={flows.current.isFetching}
                 />
-                <UpcomingPanel
-                    upcoming={upcoming}
-                    error={plan.error}
-                    retry={() => void plan.refetch()}
-                    retrying={plan.isFetching}
-                />
+                <div className="space-y-5">
+                    <DaysInQuarter />
+                    <UpcomingPanel
+                        upcoming={upcoming}
+                        error={plan.error}
+                        retry={() => void plan.refetch()}
+                        retrying={plan.isFetching}
+                    />
+                </div>
             </div>
 
             <div className="grid items-stretch gap-5 lg:grid-cols-2">
