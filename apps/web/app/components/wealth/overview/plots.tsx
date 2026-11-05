@@ -91,7 +91,7 @@ const EndMarker = ({
  * The x-axis is a true time scale, so uneven gaps between snapshots stay
  * visible instead of being spaced evenly.
  *
- * @param props.points - Complete snapshots in date order.
+ * @param props.points - Saved snapshots in date order, including quality flags.
  * @param props.currency - The reporting currency.
  * @param props.range - The selected period, which sets the tick format.
  */
@@ -189,6 +189,11 @@ export const NetWorthPlot = ({
                                     <p className="mt-0.5 text-kumo-subtle">
                                         {dateLabel(point.date)}
                                     </p>
+                                    {point.incomplete && (
+                                        <p className="mt-1 text-kumo-subtle">
+                                            Includes missing or older values
+                                        </p>
+                                    )}
                                 </div>
                             );
                         }}

@@ -208,6 +208,7 @@ export interface NetWorthPoint {
     date: string;
     timestamp: number;
     value: number;
+    incomplete: boolean;
 }
 
 export interface NetWorthChange {
@@ -221,20 +222,21 @@ export interface NetWorthChange {
 export interface NetWorthTrend {
     points: NetWorthPoint[];
     change: NetWorthChange | null;
-    /** True when the latest complete snapshot is the highest yet recorded. */
+    /** Whether the displayed period includes missing or older source values. */
+    incomplete: boolean;
+    /** True only when the entire loaded history is complete and the latest is highest. */
     latestIsPeak: boolean;
 }
 
 /**
- * Selects the complete snapshots for a period and measures the change across it.
+ * Selects saved snapshots for a period and compares fully covered periods.
  *
- * Only complete snapshots in the reporting currency are compared, so a partial
- * or foreign-currency observation never registers as a gain or loss. The change
- * reflects recorded values, including deposits and withdrawals; it is not an
- * investment return.
+ * Incomplete totals remain visible with their quality flag, but do not produce
+ * gain, loss or peak claims. Foreign-currency observations are excluded. Changes
+ * include deposits and withdrawals; they are not investment returns.
  *
  * @param snapshots - Saved snapshots, in any order.
- * @param range - The period ending at the latest complete snapshot.
+ * @param range - The period ending at the latest saved snapshot.
  * @param currency - The reporting currency.
  * @returns The points to chart, the change across them and whether the latest value is a peak.
  */
@@ -243,8 +245,10 @@ export const netWorthTrend = (
     range: NetWorthRange,
     currency: string,
 ): NetWorthTrend => {
-    // Start from every complete, same-currency snapshot in date order.
-    const history = snapshotSeries(snapshots, "all", currency);
+    // A saved total is still history when a source balance is missing or old.
+    const history = snapshotSeries(snapshots, "all", currency, {
+        includeIncomplete: true,
+    });
     const latest = history.at(-1);
 
     // Keep the points that fall within the requested window ending at the latest snapshot.
@@ -257,10 +261,11 @@ export const netWorthTrend = (
               )
             : history;
     const first = points[0];
+    const incomplete = points.some((point) => point.incomplete);
 
-    // A change needs two distinct observations.
+    // Avoid presenting changes in data coverage as changes in wealth.
     const change =
-        first && latest && points.length > 1
+        first && latest && points.length > 1 && !incomplete
             ? {
                   amount: cents(latest.value - first.value),
                   percent:
@@ -278,9 +283,11 @@ export const netWorthTrend = (
     const latestIsPeak =
         !!latest &&
         history.length > 1 &&
-        history.every((point) => point.value <= latest.value);
+        history.every(
+            (point) => !point.incomplete && point.value <= latest.value,
+        );
 
-    return { points, change, latestIsPeak };
+    return { points, change, incomplete, latestIsPeak };
 };
 
 export type OwnKey =

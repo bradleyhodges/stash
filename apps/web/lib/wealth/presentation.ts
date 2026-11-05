@@ -112,18 +112,29 @@ export function goalProgress(goal: Goal, asOf: string) {
 }
 
 export type HistoryRange = "90d" | "1y" | "all";
-/** Preserve actual observation dates and compare only complete snapshots in the requested currency. */
+/**
+ * Preserve actual observation dates in the requested currency.
+ *
+ * Comparisons default to complete records. History displays can opt into saved
+ * incomplete totals and retain their quality flag rather than hiding them.
+ */
 export const snapshotSeries = (
     snapshots: Snapshot[],
     range: HistoryRange = "all",
     currency = "AUD",
+    { includeIncomplete = false }: { includeIncomplete?: boolean } = {},
 ) => {
     const points = snapshots
-        .filter((item) => item.currency === currency && !item.incomplete)
+        .filter(
+            (item) =>
+                item.currency === currency &&
+                (includeIncomplete || !item.incomplete),
+        )
         .map((item) => ({
             date: item.date,
             timestamp: Date.parse(`${item.date}T00:00:00Z`),
             value: item.assets + item.super - item.liabilities,
+            incomplete: item.incomplete,
         }))
         .filter(
             (item) =>

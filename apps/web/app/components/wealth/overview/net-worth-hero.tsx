@@ -78,8 +78,8 @@ const RangeToggle = ({
 /**
  * The overview's lead section: net worth, its trend and what makes it up.
  *
- * The headline uses the live summary total; the trend and change use complete
- * saved snapshots, so a partial reading never shows as a fall.
+ * The headline uses the live summary total. History includes all saved totals,
+ * with quality notices and no gain/loss claims for incomplete periods.
  *
  * @param props.netWorth - The current net-worth total.
  * @param props.incomplete - Whether some balances are missing or stale.
@@ -122,11 +122,12 @@ export const NetWorthHero = ({
                         <InfoPopover title={title}>
                             Everything you own, including super, less everything
                             you owe. Debts linked to an asset are counted once.
-                            The chart connects complete saved snapshots in{" "}
-                            {currency} on their actual dates, so changes include
-                            deposits and withdrawals; they are not investment
-                            returns. Other currencies are excluded until
-                            conversion is available.
+                            The chart connects saved snapshots in {currency} on
+                            their actual dates, so changes include deposits and
+                            withdrawals; they are not investment returns. Totals
+                            with missing or older values remain visible, but are
+                            not used for change comparisons. Other currencies
+                            are excluded until conversion is available.
                         </InfoPopover>
                     </div>
                     <SectionDescription>
@@ -170,7 +171,7 @@ export const NetWorthHero = ({
                             </>
                         ) : (
                             <span className="text-kumo-subtle">
-                                A trend appears after two complete snapshots
+                                Change is available after two complete snapshots
                             </span>
                         )}
                     </div>
@@ -185,8 +186,9 @@ export const NetWorthHero = ({
                                 range={range}
                             />
                             <p className="sr-only">
-                                {change &&
-                                    `Net worth moved from ${money(trend.points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(trend.points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`}
+                                {change
+                                    ? `Net worth moved from ${money(trend.points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(trend.points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`
+                                    : `Saved totals run from ${dateLabel(trend.points[0]?.date)} to ${dateLabel(trend.points.at(-1)?.date)} and include missing or older values.`}
                             </p>
                         </>
                     ) : (
@@ -209,9 +211,16 @@ export const NetWorthHero = ({
                                 range !== "all" &&
                                 !trend.points.length
                                     ? "Choose a longer period to see more of your recorded history."
-                                    : "Stash saves your net worth each day. A trend appears once there are two complete dates."}
+                                    : "Stash saves your net worth each day. A chart appears once there are two saved dates."}
                             </p>
                         </div>
+                    )}
+                    {trend.incomplete && (
+                        <p className="mt-3 text-sm leading-5 text-kumo-subtle">
+                            Saved totals include missing or older values. Change
+                            is unavailable for this period. Update your account
+                            balances and valuations to improve future snapshots.
+                        </p>
                     )}
                     {partial && (
                         <p className="mt-3 text-sm text-kumo-subtle">
