@@ -44,6 +44,18 @@ days; subscription denial backs off for a day; other provider failures back off
 for at least an hour. Provider-wide failures stop the current batch. Errors are
 visible in the property status and aggregate scheduler results.
 
+Provider HTTP 429 responses retain their rate-limit classification and
+`Retry-After` delay. The worker accepts seconds or HTTP dates, bounds the delay
+to one day, and uses one hour when the provider supplies no valid delay. Stash
+never changes the saved property value on a failed check.
+
+Application logs include the failed stage, provider status and reason, property
+identifier, next eligible retry, and whether that retry was recorded. Local
+exceptions retain their message, stack and cause chain with credentials redacted.
+Hosted exceptions remain in Cloudflare logs and can be correlated using
+`upstreamRequestId`; their validated classification reaches Stash. The log list
+shows the specific failure summary before the entry is expanded.
+
 ## Rollout
 
 1. Deploy `stash-pro/workers/pro-services` using
@@ -63,6 +75,12 @@ through the hosted endpoint and the Stash form; see the
 [repair report](property-address-search-2026-11-05.md). Rendered estimate tests use
 the supplied HTML and controlled browser cases. Provider markup/access may change;
 incomplete or challenged pages return errors and preserve the user's last value.
+
+On 5 November 2026 a live valuation request reached realestate.com.au and received
+HTTP 429. The worker repair now distinguishes this from subscription failure and
+a generic outage. A successful live valuation has **not** been verified; provider
+access remains a dependency. See the
+[monthly failure and reporting report](property-monthly-reporting-2026-11-05.md).
 
 ## Validation
 
