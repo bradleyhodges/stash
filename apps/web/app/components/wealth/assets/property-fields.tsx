@@ -26,6 +26,7 @@ const COUNTRIES = holidayLocations
     .sort((a, b) => a.label.localeCompare(b.label));
 type Suggestion = PropertySearchResponse["suggestions"][number];
 const PROPERTY_CONTROL_CLASS = "h-11! min-h-11 text-kumo-default!";
+const PROPERTY_FIELD_CONTAINER_CLASS = "[&_[data-slot=badge]]:text-gray-600!";
 
 /** Apply the listbox relationship as a unit only while paid address matching is available. */
 const propertyComboboxAttributes = (
@@ -203,6 +204,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 name="countryCode"
                 label="Country"
                 className={PROPERTY_CONTROL_CLASS}
+                containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                 triggerContainerClassName="h-11!"
                 value={country}
                 onValueChange={(next) => {
@@ -231,6 +233,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 name="addressLine1"
                 label="Street address"
                 className={PROPERTY_CONTROL_CLASS}
+                containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                 maxLength={240}
                 value={address.addressLine1}
                 onValueChange={(next) => editAddress("addressLine1", next)}
@@ -308,6 +311,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 name="addressLine2"
                 label="Address line 2"
                 className={PROPERTY_CONTROL_CLASS}
+                containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                 maxLength={240}
                 value={address.addressLine2}
                 onValueChange={(next) => editAddress("addressLine2", next)}
@@ -317,6 +321,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 name="addressCity"
                 label="Suburb / city"
                 className={PROPERTY_CONTROL_CLASS}
+                containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                 maxLength={120}
                 value={address.addressCity}
                 onValueChange={(next) => editAddress("addressCity", next)}
@@ -327,6 +332,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                     name="addressState"
                     label="State / region"
                     className={PROPERTY_CONTROL_CLASS}
+                    containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                     maxLength={80}
                     value={address.addressState}
                     onValueChange={(next) => editAddress("addressState", next)}
@@ -336,6 +342,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                     name="addressPostcode"
                     label="Postcode"
                     className={PROPERTY_CONTROL_CLASS}
+                    containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                     maxLength={20}
                     value={address.addressPostcode}
                     onValueChange={(next) =>
@@ -373,6 +380,7 @@ export const PropertyAdditionalFields = ({
                 name="moveInDate"
                 label="Move-in date"
                 className={PROPERTY_CONTROL_CLASS}
+                containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                 type="date"
                 defaultValue={value?.moveInDate ?? ""}
             />
@@ -380,6 +388,7 @@ export const PropertyAdditionalFields = ({
                 name="moveOutDate"
                 label="Move-out date"
                 className={PROPERTY_CONTROL_CLASS}
+                containerClassName={PROPERTY_FIELD_CONTAINER_CLASS}
                 type="date"
                 defaultValue={value?.moveOutDate ?? ""}
             />
