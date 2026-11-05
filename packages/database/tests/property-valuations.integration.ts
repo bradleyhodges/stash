@@ -624,6 +624,41 @@ test("property automation authorisation, leases, races, schedules, provenance an
             ],
             { env: process.env },
         );
+        // Confirming an inert legacy link may select the very same provider ID.
+        const legacyId = (
+            await db.query(
+                `select id from stash.property where "user"='legacy-property-owner'`,
+            )
+        ).rows[0].id;
+        const confirmation: WealthCommand = {
+            requestId: randomUUID(),
+            action: "asset.update",
+            id: legacyId,
+            asset: {
+                ...asset,
+                property: {
+                    ...asset.property,
+                    realestatePropertyId: "legacy-reference",
+                },
+            },
+            liabilityIds: [],
+        };
+        await assert.rejects(
+            writeWealth("legacy-property-owner", confirmation),
+            PropertyAutomationAuthorizationError,
+        );
+        await writeWealth("legacy-property-owner", confirmation, {
+            allowPropertyAutomation: true,
+        });
+        const confirmed = (
+            await db.query(
+                "select country_code,automatic_valuation,au_realestate_property_id from stash.property where id=$1",
+                [legacyId],
+            )
+        ).rows[0];
+        assert.equal(confirmed.country_code, "AU");
+        assert.equal(confirmed.automatic_valuation, true);
+        assert.equal(confirmed.au_realestate_property_id, "legacy-reference");
     } finally {
         await closeDatabase();
         await db.end();

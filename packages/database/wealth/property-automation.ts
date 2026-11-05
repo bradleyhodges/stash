@@ -82,8 +82,16 @@ export const propertyAutomationColumns = async (
         (addressChanged || country !== previous.country_code) &&
         reference === previous.au_realestate_property_id
     ) {
-        reference = null;
-        automatic = input?.automaticValuation === true;
+        const confirming =
+            input?.automaticValuation === true &&
+            input.realestatePropertyId !== undefined &&
+            country === "AU";
+        if (confirming && !options.allowPropertyAutomation)
+            throw new PropertyAutomationAuthorizationError();
+        if (!confirming) {
+            reference = null;
+            automatic = false;
+        }
     }
     if (
         automatic &&
@@ -104,6 +112,7 @@ export const propertyAutomationColumns = async (
 
     const changed =
         !previous ||
+        Boolean(addressChanged) ||
         country !== previous.country_code ||
         reference !== previous.au_realestate_property_id ||
         automatic !== previous.automatic_valuation ||
