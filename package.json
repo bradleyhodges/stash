@@ -37,7 +37,7 @@
         "knip:strict": "knip --production --strict"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.3",
+        "@biomejs/biome": "2.5.15",
         "@semantic-release/changelog": "^7.0.0",
         "@semantic-release/git": "^11.0.1",
         "@total-typescript/ts-reset": "^0.6.1",

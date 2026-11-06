@@ -11,12 +11,7 @@ import { OverviewProvider } from "./overview-provider";
  */
 export const OverviewPage = () => (
     <OverviewProvider>
-        <Workspace
-            refined
-            title="Your money, in view"
-            description="What you own and owe, how this month is tracking, and what’s coming up."
-            actions={<OverviewActions />}
-        >
+        <Workspace refined className="2xl:p-0!">
             <OverviewContent />
         </Workspace>
     </OverviewProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@repo/design-system/lib/utils";
 import { memo, useId } from "react";
 import {
     Area,
@@ -12,14 +13,12 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-
 import { dateLabel, money } from "@/lib/wealth/format";
 import type {
     NetWorthPoint,
     NetWorthRange,
     PacePoint,
 } from "@/lib/wealth/overview";
-
 import { SERIES_VARIABLES } from "./palette";
 
 const AXIS_TICK = { fontSize: 12, fill: "var(--text-color-kumo-subtle)" };
@@ -38,7 +37,7 @@ const compactCurrency = (currency: string) => {
         maximumFractionDigits: 1,
     });
 
-    return (value: number) => formatter.format(value);
+    return (value: number) => formatter.format(value)?.toLowerCase();
 };
 
 const dayMonthFormatter = new Intl.DateTimeFormat("en-AU", {
@@ -109,8 +108,18 @@ const NetWorthPlotContent = ({
     const short = range === "1m" || range === "3m";
 
     return (
-        <div className={`h-56 w-full min-w-0 sm:h-64 ${SERIES_VARIABLES}`}>
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <div
+            className={cn(
+                "h-56 w-full min-w-0 sm:h-64 outline-0!",
+                SERIES_VARIABLES,
+            )}
+        >
+            <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                className="outline-0!"
+            >
                 <AreaChart
                     data={points}
                     accessibilityLayer
@@ -137,10 +146,7 @@ const NetWorthPlotContent = ({
                         </linearGradient>
                     </defs>
 
-                    <CartesianGrid
-                        vertical={false}
-                        stroke="var(--color-kumo-line)"
-                    />
+                    <CartesianGrid vertical={false} stroke="#f4f4f5" />
 
                     <XAxis
                         dataKey="timestamp"
@@ -165,7 +171,9 @@ const NetWorthPlotContent = ({
                         tickLine={false}
                         width={64}
                         domain={["auto", "auto"]}
-                        tick={AXIS_TICK}
+                        tick={{ ...AXIS_TICK }}
+                        dx={10}
+                        orientation="right"
                         tickFormatter={compactCurrency(currency)}
                     />
 
@@ -201,11 +209,12 @@ const NetWorthPlotContent = ({
                     />
 
                     <Area
-                        type="linear"
+                        type="monotone"
+                        //type="linear"
                         dataKey="value"
                         name="Net worth"
                         stroke="var(--series-accent)"
-                        strokeWidth={2}
+                        strokeWidth={2.5}
                         strokeLinejoin="round"
                         strokeLinecap="round"
                         fill={`url(#${gradient})`}
@@ -223,10 +232,10 @@ const NetWorthPlotContent = ({
                             />
                         )}
                         activeDot={{
-                            r: 4.5,
-                            fill: "var(--series-accent)",
-                            stroke: "var(--color-background)",
-                            strokeWidth: 2,
+                            r: 6,
+                            fill: "var(--color-background)",
+                            stroke: "var(--series-accent)",
+                            strokeWidth: 2.5,
                         }}
                     />
                 </AreaChart>
