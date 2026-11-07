@@ -6,8 +6,10 @@
     "scripts": {
         "dev": "portless run tsx watch --include \"src/**/*.ts\" scripts/dev.mjs",
         "build": "node scripts/build.mjs",
+        "build:startup": "node scripts/build-startup.mjs",
+        "preview:startup": "node scripts/preview-startup.mjs",
         "start": "node --conditions=react-server dist/index.js",
-        "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+        "typecheck": "node scripts/build-startup.mjs && tsc -p src/startup/tsconfig.json && tsc --noEmit --emitDeclarationOnly false",
         "test": "node scripts/test.mjs",
         "merchants:enrich": "tsx --conditions=react-server scripts/enrich-merchants.mjs",
         "test:jobs:integration": "pnpm build && tsx --conditions=react-server --env-file=../../packages/database/.env --test tests/jobs/*.integration.ts",
@@ -40,8 +42,12 @@
         "@types/node": "^26.6.5",
         "@types/pg": "^8.23.1",
         "@types/proper-lockfile": "^4.1.4",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
         "@types/tar-stream": "^3.1.5",
         "esbuild": "^0.28.2",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }

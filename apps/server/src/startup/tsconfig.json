@@ -1,0 +1,14 @@
+{
+    "extends": "@repo/typescript-config/base.json",
+    "compilerOptions": {
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "jsx": "react-jsx",
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "types": ["react", "react-dom"],
+        "noEmit": true,
+        "declaration": false,
+        "declarationMap": false
+    },
+    "include": ["./*.ts", "./*.tsx"]
+}

@@ -9,6 +9,7 @@ import {
     runtimeCommands,
     superviseCore,
 } from "../../../docker/core-supervisor.mjs";
+import { buildStartup } from "./build-startup.mjs";
 
 const serverDirectory = fileURLToPath(new URL("../", import.meta.url));
 const webDirectory = fileURLToPath(new URL("../../web/", import.meta.url));
@@ -102,6 +103,7 @@ if (
     import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
     try {
+        await buildStartup();
         loadDevelopmentEnvironment();
         const commands = developmentCommands(
             process.env,

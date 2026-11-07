@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 
+import { buildStartup } from "./build-startup.mjs";
+
 const root = new URL("../", import.meta.url);
 const require = createRequire(new URL("package.json", root));
 const manifest = JSON.parse(
@@ -28,6 +30,7 @@ if (sourceCommit !== undefined && !/^[a-f0-9]{7,64}$/.test(sourceCommit))
     throw new Error("Invalid STASH_SOURCE_COMMIT");
 if (!fileURLToPath(output).startsWith(fileURLToPath(root)))
     throw new Error("Invalid build output directory");
+await buildStartup();
 await rm(output, { recursive: true, force: true });
 // Keep the migration source byte-for-byte: its checksum includes its companion script.
 await mkdir(new URL("dist/database/scripts/", root), { recursive: true });
