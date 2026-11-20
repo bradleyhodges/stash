@@ -159,6 +159,7 @@ test("monthly runner bounds work, persists isolated failures and stops on subscr
         currency: "AUD",
         token: "token",
         revision: 1,
+        previousRateLimitMs: 0,
     };
     let providerError: string | undefined;
     const runner = createPropertyRunner(
@@ -188,6 +189,12 @@ test("monthly runner bounds work, persists isolated failures and stops on subscr
                 },
                 failPropertyValuation: async (_claim, code, options) => {
                     failures.push({ code, delay: options.retryAfterMs });
+                    return {
+                        retryAt: new Date(
+                            options.now.getTime() + options.retryAfterMs,
+                        ),
+                        propertyRetryScheduled: true,
+                    };
                 },
             },
         },
@@ -231,6 +238,7 @@ test("cancelled monthly work never commits a result after shutdown", async () =>
                         currency: "AUD",
                         token: "token",
                         revision: 1,
+                        previousRateLimitMs: 0,
                     },
                 ],
                 completePropertyValuation: async () => {
@@ -267,6 +275,7 @@ test("monthly bookkeeping failures preserve both the original valuation error an
         currency: "AUD",
         token: "lease-secret",
         revision: 1,
+        previousRateLimitMs: 0,
     };
     const runner = createPropertyRunner(
         {
@@ -318,6 +327,7 @@ test("a cancelled property request does not write retry bookkeeping even before 
                         currency: "AUD",
                         token: "lease-secret",
                         revision: 1,
+                        previousRateLimitMs: 0,
                     },
                 ],
                 completePropertyValuation: async () => {
@@ -348,6 +358,7 @@ test("monthly local database exceptions retain their identity while persistence 
         currency: "AUD",
         token: "lease-secret",
         revision: 1,
+        previousRateLimitMs: 0,
     };
     let claimFails = true;
     let retryCode: string | undefined;
@@ -365,8 +376,14 @@ test("monthly local database exceptions retain their identity while persistence 
                 completePropertyValuation: async () => {
                     throw database;
                 },
-                failPropertyValuation: async (_claim, code) => {
+                failPropertyValuation: async (_claim, code, options) => {
                     retryCode = code;
+                    return {
+                        retryAt: new Date(
+                            options.now.getTime() + options.retryAfterMs,
+                        ),
+                        propertyRetryScheduled: true,
+                    };
                 },
             },
         },
@@ -384,4 +401,56 @@ test("monthly local database exceptions retain their identity while persistence 
         skipped: 0,
     });
     assert.equal(retryCode, "service_unavailable");
+});
+
+test("consecutive valuation rate limits back off with a daily cap and respect longer provider cooldowns", async () => {
+    const hour = 3_600_000;
+    for (const [previous, provider, expected] of [
+        [0, 0, 1],
+        [1, 1, 2],
+        [2, 8, 8],
+        [16, 1, 24],
+        [24, 1, 24],
+    ] as const) {
+        let recordedDelay: number | undefined;
+        const runner = createPropertyRunner(
+            {
+                getStatus: async () => ({ features: ["market_data"] }),
+                propertyValue: async () => {
+                    throw new ProError("rate_limited", provider * hour);
+                },
+            },
+            {
+                store: {
+                    claimPropertyValuations: async () => [
+                        {
+                            id: "home",
+                            userId: "owner",
+                            addressId: quote.addressId,
+                            currency: "AUD",
+                            token: "lease",
+                            revision: 1,
+                            previousRateLimitMs: previous * hour,
+                        },
+                    ],
+                    completePropertyValuation: async () =>
+                        assert.fail("No quote was returned"),
+                    failPropertyValuation: async (_claim, code, options) => {
+                        assert.equal(code, "rate_limited");
+                        recordedDelay = options.retryAfterMs;
+                        return {
+                            retryAt: new Date(
+                                options.now.getTime() + options.retryAfterMs,
+                            ),
+                            propertyRetryScheduled: true,
+                        };
+                    },
+                },
+            },
+        );
+
+        const result = await runner({ signal: new AbortController().signal });
+        assert.equal(result.processed, 1);
+        assert.equal(recordedDelay, expected * hour);
+    }
 });

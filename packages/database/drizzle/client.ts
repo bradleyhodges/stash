@@ -6,28 +6,33 @@ import { transactionClient } from "../transaction";
 
 export type DatabaseClient = ReturnType<typeof getDatabase>;
 
-/** Build a typed query facade over the application's single shared connection pool. */
-export function getDatabase() {
+/**
+ * Build a Drizzle facade over the shared pool while keeping tagged SQL writes
+ * on the Postgres.js wire encoders configured for that pool.
+ */
+export const getDatabase = () => {
     const client = transactionClient();
-    const json = client.options.serializers[114];
-    const jsonb = client.options.serializers[3802];
-    const database = drizzle({
-        client,
-        codecs: {
-            ...postgresJsCodecs,
-            json: {
-                ...postgresJsCodecs.json,
-                normalizeParam: (value) => value,
-            },
-            jsonb: {
-                ...postgresJsCodecs.jsonb,
-                normalizeParam: (value) => value,
-            },
-        },
-    });
-    // Drizzle replaces these with identity serializers; tagged sql.json() writes share this pool.
-    client.options.serializers[114] = json;
-    client.options.serializers[3802] = jsonb;
+    const serializers = client.options.serializers;
 
-    return database;
-}
+    // Drizzle installs identity serializers synchronously. Give it a copy so those
+    // assignments cannot replace the pool's native date-array and JSON encoders.
+    client.options.serializers = { ...serializers };
+    try {
+        return drizzle({
+            client,
+            codecs: {
+                ...postgresJsCodecs,
+                json: {
+                    ...postgresJsCodecs.json,
+                    normalizeParam: (value) => value,
+                },
+                jsonb: {
+                    ...postgresJsCodecs.jsonb,
+                    normalizeParam: (value) => value,
+                },
+            },
+        });
+    } finally {
+        client.options.serializers = serializers;
+    }
+};

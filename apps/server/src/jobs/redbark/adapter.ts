@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { redbarkCommand } from "@repo/database/redbark/commands";
@@ -60,6 +60,9 @@ export async function runRedbark(
 
     return consume({
         client,
+        credentialId: createHash("sha256")
+            .update(parsed.data.apiKey)
+            .digest("hex"),
         store: createStore(randomUUID(), redbarkCommand),
         baseUrl: parsed.data.baseUrl,
         enqueue,

@@ -25,6 +25,27 @@ const denied = new Set([
     "invalid_license",
     "license_revoked",
 ]);
+const hourMs = 3_600_000;
+const dayMs = 24 * hourMs;
+
+/**
+ * Schedule the next eligible check using the hosted delay and the previous durable cooldown.
+ * A successful check or a different failure ends a property's sequence of rate limits.
+ */
+const propertyRetryDelay = (
+    code: string,
+    retryAfterMs: number,
+    previousRateLimitMs: number,
+): number => {
+    if (code === "data_unavailable") return 7 * dayMs;
+    if (denied.has(code)) return dayMs;
+
+    // Double consecutive cooldowns up to one day, while respecting a longer hosted delay.
+    const backoff =
+        code === "rate_limited" ? Math.min(dayMs, previousRateLimitMs * 2) : 0;
+
+    return Math.min(7 * dayMs, Math.max(hourMs, backoff, retryAfterMs));
+};
 
 /** Bounded sequential work with durable per-property leases and retry times. */
 export const createPropertyRunner =
@@ -116,20 +137,19 @@ export const createPropertyRunner =
                         ? error.code
                         : "service_unavailable";
                 failed++;
-                const retryAfterMs =
-                    code === "data_unavailable"
-                        ? 7 * 86400000
-                        : denied.has(code)
-                          ? 86400000
-                          : Math.min(
-                                7 * 86400000,
-                                Math.max(
-                                    3600000,
-                                    error instanceof ProError
-                                        ? error.retryAfterMs
-                                        : 0,
-                                ),
-                            );
+                const retryAfterMs = propertyRetryDelay(
+                    code,
+                    error instanceof ProError ? error.retryAfterMs : 0,
+                    claim.previousRateLimitMs,
+                );
+                // Only identify the upstream provider when the hosted response confirms the source of the limit.
+                const storedCode =
+                    code === "rate_limited" &&
+                    error instanceof ProError &&
+                    error.diagnostics?.property?.providerReason ===
+                        "provider_rate_limited"
+                        ? "provider_rate_limited"
+                        : code;
                 const failedAt = now();
                 const details = {
                     status: denied.has(code)
@@ -144,12 +164,19 @@ export const createPropertyRunner =
                 };
 
                 // Report both failures if retry persistence fails, preserving the original cause for the job runner.
+                let saved: Awaited<
+                    ReturnType<PropertyStore["failPropertyValuation"]>
+                >;
                 try {
-                    await store.failPropertyValuation(claim, code, {
-                        now: failedAt,
-                        retryAfterMs,
-                        signal,
-                    });
+                    saved = await store.failPropertyValuation(
+                        claim,
+                        storedCode,
+                        {
+                            now: failedAt,
+                            retryAfterMs,
+                            signal,
+                        },
+                    );
                 } catch (storageError) {
                     signal.throwIfAborted();
                     reportPropertyFailure("monthly", error, {
@@ -170,7 +197,9 @@ export const createPropertyRunner =
                 }
                 reportPropertyFailure("monthly", error, {
                     ...details,
-                    retryScheduled: true,
+                    retryAt: saved.retryAt ?? undefined,
+                    retryScheduled: saved.propertyRetryScheduled,
+                    superseded: !saved.propertyRetryScheduled,
                 });
                 // Stop provider-wide failures; a missing estimate belongs to this property alone.
                 if (code !== "data_unavailable") break;

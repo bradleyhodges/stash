@@ -19,6 +19,9 @@ async function main() {
                     other = randomUUID(),
                     user = `test-queue-${randomUUID()}`,
                     account = `account-${randomUUID()}`;
+                const credential = createHash("sha256")
+                    .update(owner)
+                    .digest("hex");
                 await sql`insert into stash."user"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
                 const { id: link } = requireRow(
                     await sql<
@@ -34,14 +37,32 @@ async function main() {
                     redbarkInTransaction(
                         sql,
                         owner,
-                        commandSchema.parse({ ...data, action }),
+                        commandSchema.parse({ credential, ...data, action }),
                     );
+                await rb("profile", { enqueue: true });
+                await rb("cooldown", {
+                    operations: ["get_me"],
+                    scope: "",
+                    delay_seconds: 120,
+                    code: "rate_limit_exceeded",
+                    request_id: "fixture-profile",
+                });
+                assert.deepEqual(await rb("profile", { enqueue: false }), {
+                    deferred: true,
+                    enqueue: true,
+                });
+                await sql`update stash.redbark_request_gate set retry_at=now()
+                    where credential_id=${credential} and operation='get_me'`;
+                assert.deepEqual(await rb("profile", { enqueue: false }), {
+                    deferred: false,
+                    enqueue: true,
+                });
                 const enqueued = await rb("enqueue", {
                     profile: { id: account, object: "account", plan: "test" },
                     jobs: [
                         {
                             key: "fixture",
-                            operation: "institutions",
+                            operation: "list_institutions",
                             input: {},
                             kind: "institution",
                             scope: "",
@@ -55,6 +76,29 @@ async function main() {
                         { id: string }[]
                     >`select id from stash.redbark_consumer_task where cycle_id=${String(enqueued.cycle_id)}`,
                 );
+                assert.equal(
+                    (await rb("profile", { enqueue: false })).enqueue,
+                    false,
+                );
+                await rb("cooldown", {
+                    operations: ["list_institutions", "list_connections"],
+                    scope: "",
+                    delay_seconds: 120,
+                    code: "rate_limit_exceeded",
+                    request_id: "fixture-read",
+                });
+                // The next invocation sees the same gate, while a replacement key has its own allowance.
+                await rb("release");
+                assert.equal((await rb("acquire")).acquired, true);
+                assert.deepEqual(await rb("next", { account }), {
+                    waiting: true,
+                });
+                assert.ok(
+                    (await rb("next", { account, credential: "b".repeat(64) }))
+                        .task,
+                );
+                await sql`update stash.redbark_request_gate set retry_at=now() where credential_id=${credential}`;
+                assert.ok((await rb("next", { account })).task);
                 const page = {
                     account,
                     task_id: task.id,

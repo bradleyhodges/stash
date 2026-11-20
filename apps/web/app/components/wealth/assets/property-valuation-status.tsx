@@ -1,5 +1,6 @@
 "use client";
 
+import { Timestamp } from "@repo/design-system/components/time";
 import type { Asset } from "@repo/shared/wealth/types";
 
 import { useInstanceEntitlements } from "@/lib/instance-services/entitlements";
@@ -7,6 +8,10 @@ import { dateLabel, money } from "@/lib/wealth/format";
 
 /** Explain failed checks without exposing upstream codes or suggesting that the saved value changed. */
 const failedCheckMessage = (code: string): string => {
+    if (code === "provider_rate_limited")
+        return "Realestate.com.au is limiting valuation requests. Stash will retry automatically. You can record a manual valuation in the meantime.";
+    if (code === "rate_limited")
+        return "The valuation service is limiting requests. Stash will retry automatically. You can record a manual valuation in the meantime.";
     if (code === "fx_unavailable")
         return "A recent exchange rate is unavailable. Your saved value is unchanged; Stash will try again.";
     if (code === "data_unavailable")
@@ -86,11 +91,21 @@ export const PropertyValuationStatus = ({ asset }: { asset: Asset }) => {
             <p className="text-kumo-subtle text-pretty">{status}</p>
             {sync?.lastCheckedAt && (
                 <p className="text-xs text-kumo-subtle">
-                    Last checked {dateLabel(sync.lastCheckedAt)}
+                    Last checked{" "}
+                    <Timestamp value={sync.lastCheckedAt} tooltip={false} />
                     {property?.automaticValuation &&
                         pro &&
-                        sync.nextCheckAt &&
-                        ` · Next check ${dateLabel(sync.nextCheckAt)}`}
+                        sync.nextCheckAt && (
+                            <>
+                                {sync.lastErrorCode
+                                    ? " · Retry from "
+                                    : " · Next check from "}
+                                <Timestamp
+                                    value={sync.nextCheckAt}
+                                    tooltip={false}
+                                />
+                            </>
+                        )}
                 </p>
             )}
         </section>

@@ -15,6 +15,7 @@ export interface PropertyValuationClaim {
     currency: string;
     token: string;
     revision: number;
+    previousRateLimitMs: number;
 }
 interface ClaimOptions {
     limit: number;
@@ -121,11 +122,14 @@ export const claimPropertyValuations = async (
     const expires = new Date(options.now.getTime() + options.leaseMs);
 
     return inTransaction(async (sql) => {
+        // All linked properties share one hosted service. A saved 429 also gates the next scheduler run.
         const due = await sql<{ id: string }[]>`select id from stash.property
             where deleted_at is null and automatic_valuation and country_code='AU'
                 and nullif(btrim(au_realestate_property_id),'') is not null
                 and (valuation_next_check_at is null or valuation_next_check_at<=${options.now.toISOString()})
                 and (valuation_lease_expires_at is null or valuation_lease_expires_at<=${options.now.toISOString()})
+                and not exists (select 1 from stash.property_valuation_cooldown
+                    where retry_at>${options.now.toISOString()})
             order by valuation_next_check_at nulls first,id limit ${options.limit} for update skip locked`;
         const claims: PropertyValuationClaim[] = [];
         for (const row of due) {
@@ -136,7 +140,10 @@ export const claimPropertyValuations = async (
                 set valuation_lease_token=${randomUUID()}::uuid,valuation_lease_expires_at=${expires.toISOString()}
                 where id=${row.id}
                 returning id,"user" as "userId",au_realestate_property_id as "addressId",currency,
-                    valuation_lease_token as token,valuation_revision as revision`;
+                    valuation_lease_token as token,valuation_revision as revision,
+                    case when valuation_last_error_code in ('rate_limited','provider_rate_limited')
+                        then coalesce(extract(epoch from (valuation_next_check_at-valuation_last_checked_at))*1000,0)
+                        else 0 end::double precision as "previousRateLimitMs"`;
             claims.push(claim);
         }
 
@@ -232,26 +239,44 @@ export const completePropertyValuation = async (
     });
 };
 
-/** Record sanitized failure state only while the same, unexpired claim remains eligible. */
+/** Record a provider-wide limit independently of whether this property's lease is still eligible. */
 export const failPropertyValuation = async (
     claim: PropertyValuationClaim,
     errorCode: string,
     options: CompletionOptions & { retryAfterMs: number },
-): Promise<void> => {
+): Promise<{ retryAt: Date | null; propertyRetryScheduled: boolean }> => {
     checkClock(options.now, options.signal);
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(errorCode))
         throw new DomainError("Invalid property valuation error code");
     if (!Number.isFinite(options.retryAfterMs))
         throw new DomainError("Invalid property valuation retry delay");
     const delay = Math.max(60000, Math.min(7 * 86400000, options.retryAfterMs));
-    await inTransaction(async (sql) => {
-        if (!(await eligibleClaim(sql, claim, options))) return;
-        await releaseClaim(
-            sql,
-            claim,
-            options,
-            errorCode,
-            new Date(options.now.getTime() + delay),
-        );
+    return inTransaction(async (sql) => {
+        let retryAt = new Date(options.now.getTime() + delay);
+        const rateLimited =
+            errorCode === "rate_limited" ||
+            errorCode === "provider_rate_limited";
+
+        // Relinking or archiving this property cannot lift a limit that also applies to other owners.
+        if (rateLimited) {
+            const [gate] = await sql<
+                { retry_at: string }[]
+            >`insert into stash.property_valuation_cooldown (retry_at)
+                values (${retryAt.toISOString()}) on conflict (singleton) do update
+                set retry_at=greatest(stash.property_valuation_cooldown.retry_at, excluded.retry_at)
+                returning retry_at`;
+            retryAt = new Date(gate.retry_at);
+        }
+
+        // A superseded claim may update the shared deadline only. Leave the edited property's status alone.
+        if (!(await eligibleClaim(sql, claim, options)))
+            return {
+                retryAt: rateLimited ? retryAt : null,
+                propertyRetryScheduled: false,
+            };
+
+        await releaseClaim(sql, claim, options, errorCode, retryAt);
+
+        return { retryAt, propertyRetryScheduled: true };
     });
 };

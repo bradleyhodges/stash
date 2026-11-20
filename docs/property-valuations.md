@@ -47,7 +47,11 @@ visible in the property status and aggregate scheduler results.
 Provider HTTP 429 responses retain their rate-limit classification and
 `Retry-After` delay. The worker accepts seconds or HTTP dates, bounds the delay
 to one day, and uses one hour when the provider supplies no valid delay. Stash
-never changes the saved property value on a failed check.
+checks for active cooldowns before claiming another linked property. Consecutive
+rate limits for the same property double its previous wait up to one day.
+The property card identifies confirmed realestate.com.au limits and shows when
+the scheduler may retry in the reader's timezone. Existing rate-limit records
+keep their service-level description. A failed check preserves the saved value.
 
 Application logs include the failed stage, provider status and reason, property
 identifier, next eligible retry, and whether that retry was recorded. Local

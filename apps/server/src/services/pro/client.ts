@@ -85,6 +85,39 @@ const statusCodes: Record<number, readonly ProErrorCode[]> = {
     503: ["service_unconfigured", "service_unavailable"],
 };
 
+/**
+ * Resolve a hosted Retry-After header within the existing status-specific retry bounds.
+ *
+ * @param response - The hosted response whose error body and status have been validated.
+ * @returns The delay in milliseconds, capped at one day.
+ */
+const retryDelayMs = (response: Response): number => {
+    const minimum = response.status === 429 ? 60_000 : 30_000;
+    const value = response.headers.get("retry-after");
+    if (!value) return minimum;
+
+    // Accept delay-seconds or an HTTP date. The legacy asctime form implies GMT.
+    let delay: number;
+    if (/^\d+$/.test(value)) {
+        delay = Number(value) * 1000;
+    } else {
+        const zonedDate =
+            /^[A-Za-z]+, (?:\d{2} [A-Za-z]{3} \d{4}|\d{2}-[A-Za-z]{3}-\d{2}) \d{2}:\d{2}:\d{2} GMT$/;
+        const asctimeDate =
+            /^[A-Za-z]{3} [A-Za-z]{3} (?:\d{2}| \d) \d{2}:\d{2}:\d{2} \d{4}$/;
+        if (!zonedDate.test(value) && !asctimeDate.test(value)) return minimum;
+
+        const deadline = Date.parse(
+            value.endsWith(" GMT") ? value : `${value} GMT`,
+        );
+        if (!Number.isFinite(deadline)) return minimum;
+
+        delay = deadline - Date.now();
+    }
+
+    return Math.min(86_400_000, Math.max(minimum, delay));
+};
+
 /** Accept a complete, bounded failure classification only for the property operation actually requested. */
 const propertyFailure = (
     response: Response | undefined,
@@ -219,16 +252,10 @@ export const createProClient = (
                     )
                 )
                     throw new ProError("service_unavailable");
-                const retry = response.headers.get("retry-after");
-                const minimum = response.status === 429 ? 60_000 : 30_000;
-                const delay =
-                    retry && /^\d+$/.test(retry)
-                        ? Math.min(
-                              86400_000,
-                              Math.max(minimum, Number(retry) * 1000),
-                          )
-                        : minimum;
-                throw new ProError(error.data.error.code, delay);
+                throw new ProError(
+                    error.data.error.code,
+                    retryDelayMs(response),
+                );
             }
 
             return parse(schema, value, "invalid_response");

@@ -33,9 +33,11 @@ export async function availableBudgetCategories(
     ]);
     const choices = names.filter((name) => !allowed.has(name));
     if (!choices.length) return allowed;
-    const live = await sql<
-        { name: string }[]
-    >`select name from stash.stash_transaction_category_names(${user}) as category(name) where name=any(${sql.array(choices)}::text[])`;
+
+    // Bind the remaining names as one text array so punctuation in custom labels stays literal.
+    const live = await sql<{ name: string }[]>`
+        select name from stash.stash_transaction_category_names(${user}) as category(name)
+        where name = any(${choices}::text[])`;
     for (const { name } of live) allowed.add(name);
 
     return allowed;

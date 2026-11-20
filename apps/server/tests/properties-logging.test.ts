@@ -148,6 +148,7 @@ test("property search, save and scheduled failures reach Application logs withou
 
         let claimed = false;
         let rateLimited = false;
+        let superseded = false;
         const auth = {
             credential: "a".repeat(64),
             fingerprint: "b".repeat(64),
@@ -206,6 +207,7 @@ test("property search, save and scheduled failures reach Application logs withou
                                 currency: "AUD",
                                 token: "private-token",
                                 revision: 1,
+                                previousRateLimitMs: 0,
                             },
                         ];
                     },
@@ -214,13 +216,19 @@ test("property search, save and scheduled failures reach Application logs withou
                         assert.equal(
                             code,
                             rateLimited
-                                ? "rate_limited"
+                                ? "provider_rate_limited"
                                 : "service_unavailable",
                         );
                         assert.equal(
                             options.retryAfterMs,
                             rateLimited ? 7200000 : 3600000,
                         );
+                        return {
+                            retryAt: new Date(
+                                options.now.getTime() + options.retryAfterMs,
+                            ),
+                            propertyRetryScheduled: !superseded,
+                        };
                     },
                 },
             },
@@ -354,6 +362,35 @@ test("property search, save and scheduled failures reach Application logs withou
         assert.doesNotMatch(
             String(limited?.details.context?.summary),
             /Stash Pro limited|subscription|activation/,
+        );
+
+        // A lease superseded during the request retains the shared cooldown without promising this property a retry.
+        claimed = false;
+        superseded = true;
+        await runner({ signal });
+        let stale = await readApplicationLogs(
+            limitedPage.cursor,
+            signal,
+            configuration,
+        );
+        for (
+            let attempt = 0;
+            !stale.entries.length && attempt < 30;
+            attempt++
+        ) {
+            await delay(10);
+            stale = await readApplicationLogs(
+                limitedPage.cursor,
+                signal,
+                configuration,
+            );
+        }
+        const staleContext = stale.entries[0]?.details.context;
+        assert.equal(staleContext?.retryScheduled, false);
+        assert.equal(staleContext?.superseded, true);
+        assert.match(
+            String(staleContext?.action),
+            /Other property checks may resume from 2026-11-05T03:00:00.000Z/,
         );
     } finally {
         await app.close();

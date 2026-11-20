@@ -2207,6 +2207,26 @@ export const propertyInStash = stash.table.withRLS(
     ],
 );
 
+/** The hosted valuation cooldown survives property edits and in-flight lease invalidation. */
+export const property_valuation_cooldownInStash = stash.table.withRLS(
+    "property_valuation_cooldown",
+    {
+        singleton: boolean().primaryKey().default(true),
+        retry_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+    },
+    (table) => [
+        check(
+            "property_valuation_cooldown_singleton_check",
+            sql`${table.singleton}`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+
 /** Applied property quotes and exact USD-base conversion evidence for valuation audit. */
 export const property_valuation_observationInStash = stash.table.withRLS(
     "property_valuation_observation",
@@ -2618,6 +2638,35 @@ export const redbark_consumer_leaseInStash = stash.table.withRLS(
         expires_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
     },
     () => [check("redbark_consumer_lease_id_check", sql`id`)],
+);
+
+export const redbark_request_gateInStash = stash.table.withRLS(
+    "redbark_request_gate",
+    {
+        credential_id: text().notNull(),
+        operation: text().notNull(),
+        scope_id: text().notNull().default(""),
+        retry_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .defaultNow(),
+        snapshot_pending: boolean().notNull().default(false),
+        error_code: text(),
+        request_id: text(),
+    },
+    (table) => [
+        primaryKey({
+            columns: [table.credential_id, table.operation, table.scope_id],
+        }),
+        check(
+            "redbark_request_gate_snapshot_check",
+            sql`NOT ${table.snapshot_pending} OR (${table.operation} = 'get_me' AND ${table.scope_id} = '')`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
 );
 
 export const redbark_consumer_taskInStash = stash.table.withRLS(

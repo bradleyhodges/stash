@@ -51,14 +51,21 @@ Database-clock leases and task revisions fence stale workers; ambiguous database
 responses stop the invocation so the next run reloads durable state.
 
 Runs are bounded to 240 seconds. Cancellation reaches upstream requests and
-pacing waits. Durable retries honor upstream rate limits; SDK retries remain
-disabled to avoid duplicate retry layers. Authentication failures stop a run;
+pacing waits. An HTTP 429 saves Redbark's retry deadline in PostgreSQL and
+defers reads that share the affected credential and rate tier. An account-specific
+limit defers only the affected account's reads. Other eligible work continues.
+Deferred reads keep their page cursor and retry budget. If the account profile
+is throttled, the next eligible drain resumes any pending hourly discovery.
+SDK retries remain disabled. Authentication failures stop a run;
 unsupported resources and missing permissions skip their affected tasks.
 A long cycle resumes rather than accumulating hourly duplicates, so the hourly
 schedule is not a freshness guarantee.
 
-Inspect job history and `stash.redbark_consumer_health` for pending work and
-retry times. After an outage, run Bank queue to resume checkpoints. Do not reset
+Job history shows how many pages completed and how many tasks are deferred.
+`stash.redbark_consumer_health` shows each cycle's pending work and per-task
+retry time. Provider cooldowns apply in addition to those times. Inspect
+`stash.redbark_request_gate.retry_at` with its operation, scope and request ID
+for the provider deadline. After an outage, run Bank queue to resume checkpoints. Do not reset
 cursors while a lease is held or delete cached financial data to force a refresh.
 Persisted job results contain only aggregate counts and safe error codes.
 

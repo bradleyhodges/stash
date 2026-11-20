@@ -38,8 +38,20 @@ test("property automation authorisation, leases, races, schedules, provenance an
         await db.query(
             `insert into stash.property("user",name,purchase_value,current_value,valuation_date,au_realestate_property_id,is_manage_value) values ('legacy-property-owner','Legacy Home',100,100,'2027-12-01','legacy-reference',true)`,
         );
+        await migrateDatabase(db, {
+            through: "0019-redbark-request-gates.sql",
+        });
+        await db.query(`update stash.property set valuation_last_error_code='rate_limited',
+            valuation_next_check_at=now()+interval '1 hour' where "user"='legacy-property-owner'`);
         await migrateDatabase(db);
         await migrateDatabase(db);
+        const inheritedCooldown =
+            await db.query(`select retry_at=valuation_next_check_at as preserved
+            from stash.property_valuation_cooldown, stash.property where "user"='legacy-property-owner'`);
+        assert.deepEqual(inheritedCooldown.rows, [{ preserved: true }]);
+
+        // Start the remaining lease scenarios on their controlled clock after proving the upgrade path.
+        await db.query("truncate table stash.property_valuation_cooldown");
         const legacy = (
             await db.query(
                 `select country_code,automatic_valuation,is_manage_value,au_realestate_property_id,valuation_manual_date::text from stash.property where "user"='legacy-property-owner'`,
@@ -728,6 +740,121 @@ test("property automation authorisation, leases, races, schedules, provenance an
         assert.equal(confirmed.country_code, "AU");
         assert.equal(confirmed.automatic_valuation, true);
         assert.equal(confirmed.au_realestate_property_id, "legacy-reference");
+
+        // Older rows use the generic code. Both classifications must block other addresses until the deadline.
+        const limited = (await claims()).find((entry) => entry.id === legacyId);
+        assert.ok(limited);
+        assert.equal(limited.previousRateLimitMs, 0);
+        await fail(limited, "rate_limited", { now, retryAfterMs: 3_600_000 });
+        const another = await create(
+            {
+                ...asset,
+                property: {
+                    ...asset.property,
+                    realestatePropertyId: "other-due-address",
+                },
+            },
+            true,
+        );
+        assert.deepEqual(await claims(), []);
+
+        const firstRetry = new Date(now.getTime() + 3_600_000);
+        const resumed = await claim({
+            now: firstRetry,
+            limit: 100,
+            leaseMs: 60_000,
+        });
+        const retried = resumed.find((entry) => entry.id === limited.id);
+        assert.ok(retried);
+        assert.equal(retried.previousRateLimitMs, 3_600_000);
+        assert.equal(
+            resumed.find((entry) => entry.id === another.id)
+                ?.previousRateLimitMs,
+            0,
+        );
+
+        await fail(retried, "provider_rate_limited", {
+            now: firstRetry,
+            retryAfterMs: 7_200_000,
+        });
+        const duringCooldown = new Date(firstRetry.getTime() + 60_001);
+        assert.deepEqual(
+            await claim({ now: duringCooldown, limit: 100, leaseMs: 60_000 }),
+            [],
+        );
+
+        const secondRetry = new Date(firstRetry.getTime() + 7_200_000);
+        const ready = await claim({
+            now: secondRetry,
+            limit: 100,
+            leaseMs: 60_000,
+        });
+        const recovered = ready.find((entry) => entry.id === legacyId);
+        assert.ok(recovered);
+        assert.equal(recovered.previousRateLimitMs, 7_200_000);
+
+        // A usable quote after the cooldown must restore the normal monthly cycle and the saved midpoint.
+        assert.equal(
+            await complete(
+                recovered,
+                { ...quote, addressId: recovered.addressId },
+                { now: secondRetry },
+            ),
+            "updated",
+        );
+        const restored = (
+            await db.query(
+                "select wealth_current_value, valuation_last_error_code, valuation_next_check_at from stash.property where id=$1",
+                [legacyId],
+            )
+        ).rows[0];
+        assert.equal(restored.wealth_current_value, "900000.00");
+        assert.equal(restored.valuation_last_error_code, null);
+        assert.equal(
+            restored.valuation_next_check_at.toISOString(),
+            "2028-02-29T15:30:00.000Z",
+        );
+
+        // A 429 received after an archive still gates newly linked properties, without reviving the archived check.
+        const archivedInFlight = ready.find((entry) => entry.id === another.id);
+        assert.ok(archivedInFlight);
+        await command({
+            action: "asset.archive",
+            kind: "property",
+            id: another.id,
+        });
+        const afterArchive = new Date(secondRetry.getTime() + 3_600_000);
+        for (const retryAfterMs of [3_600_000, 60_000]) {
+            const receipt = await fail(
+                archivedInFlight,
+                "provider_rate_limited",
+                { now: secondRetry, retryAfterMs },
+            );
+            assert.deepEqual(receipt, {
+                retryAt: afterArchive,
+                propertyRetryScheduled: false,
+            });
+        }
+        const linkedAfterLimit = await create(
+            {
+                ...asset,
+                property: {
+                    ...asset.property,
+                    realestatePropertyId: "linked-after-limit",
+                },
+            },
+            true,
+        );
+        assert.deepEqual(
+            await claim({ now: secondRetry, limit: 100, leaseMs: 60_000 }),
+            [],
+        );
+        const available = await claim({
+            now: afterArchive,
+            limit: 100,
+            leaseMs: 60_000,
+        });
+        assert.ok(available.some((entry) => entry.id === linkedAfterLimit.id));
     } finally {
         await closeDatabase();
         await db.end();

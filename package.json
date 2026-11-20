@@ -1,7 +1,7 @@
 {
     "name": "stash",
     "license": "AGPL-3.0-only",
-    "version": "1.0.0",
+    "version": "0.2.460",
     "apps": {
         "apps/www": {
             "name": "stash"

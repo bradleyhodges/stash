@@ -2098,6 +2098,21 @@ export interface Database {
                     },
                 ];
             };
+            property_valuation_cooldown: {
+                Row: {
+                    retry_at: string;
+                    singleton: boolean;
+                };
+                Insert: {
+                    retry_at: string;
+                    singleton?: boolean;
+                };
+                Update: {
+                    retry_at?: string;
+                    singleton?: boolean;
+                };
+                Relationships: [];
+            };
             push_subscription: {
                 Row: {
                     created_at: string;
@@ -2738,6 +2753,36 @@ export interface Database {
                         referencedColumns: ["id"];
                     },
                 ];
+            };
+            redbark_request_gate: {
+                Row: {
+                    credential_id: string;
+                    error_code: string | null;
+                    operation: string;
+                    request_id: string | null;
+                    retry_at: string;
+                    scope_id: string;
+                    snapshot_pending: boolean;
+                };
+                Insert: {
+                    credential_id: string;
+                    error_code?: string | null;
+                    operation: string;
+                    request_id?: string | null;
+                    retry_at?: string;
+                    scope_id?: string;
+                    snapshot_pending?: boolean;
+                };
+                Update: {
+                    credential_id?: string;
+                    error_code?: string | null;
+                    operation?: string;
+                    request_id?: string | null;
+                    retry_at?: string;
+                    scope_id?: string;
+                    snapshot_pending?: boolean;
+                };
+                Relationships: [];
             };
             redbark_resource: {
                 Row: {

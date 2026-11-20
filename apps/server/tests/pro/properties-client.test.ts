@@ -80,6 +80,45 @@ test("property requests have an enforced deadline even if transport ignores canc
     });
 });
 
+test("property rate limits honour equivalent Retry-After dates and seconds within the client bounds", async (t) => {
+    const now = Date.UTC(2026, 10, 20, 8);
+    const hourMs = 3_600_000;
+    t.mock.method(Date, "now", () => now);
+
+    for (const [header, expectedDelay] of [
+        ["28800", 8 * hourMs],
+        [new Date(now + 8 * hourMs).toUTCString(), 8 * hourMs],
+        ["Friday, 20-Nov-26 16:00:00 GMT", 8 * hourMs],
+        ["Fri Nov 20 16:00:00 2026", 8 * hourMs],
+        [new Date(now + 48 * hourMs).toUTCString(), 24 * hourMs],
+        [new Date(now - hourMs).toUTCString(), 60_000],
+        ["not a date", 60_000],
+        ["2.5", 60_000],
+    ] as const) {
+        const client = createProClient({
+            fetch: async () =>
+                Response.json(
+                    {
+                        apiVersion: "1",
+                        requestId: "rate-limit-fixture",
+                        error: {
+                            code: "rate_limited",
+                            message: "Retry later",
+                            retryable: true,
+                        },
+                    },
+                    { status: 429, headers: { "Retry-After": header } },
+                ),
+        });
+
+        await assert.rejects(
+            client.propertyValue(auth, quote.addressId),
+            { code: "rate_limited", retryAfterMs: expectedDelay },
+            header,
+        );
+    }
+});
+
 test("property failures retain safe upstream status and request references for application logs", async () => {
     const requestId = "11111111-1111-4111-8111-111111111111";
     const client = createProClient({

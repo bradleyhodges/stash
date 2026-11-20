@@ -7,11 +7,11 @@ Drizzle and tagged SQL transactions share one postgres-js connection pool.
 
 Use `queryRows`/`queryOne` for parameterized Drizzle SQL and supply an abort signal
 when a request owns the query lifetime. Array and JSON parameters must use
-`sql.param(value)`; do not pre-serialize JSON. The shared client preserves
-postgres-js JSON serializers so existing tagged `sql.json(value)` writes and
-Drizzle's typed JSON columns both work. The pinned postgres-js patch makes its
-cancellation transport promise observable; the native query integration test
-covers cancellation and subsequent pool reuse.
+`sql.param(value)`; do not pre-serialize JSON. Initialising Drizzle preserves
+the shared pool's native serializers. Tagged writes can bind JavaScript date
+arrays and `sql.json(value)` on the same pool as Drizzle queries. The pinned
+postgres-js patch makes its cancellation transport promise observable. The
+native query integration test covers cancellation and subsequent pool reuse.
 
 Numeric columns and the `wealth_money` and `wealth_precision` domains retain
 decimal strings. Dates and timestamps also retain strings. Convert amounts at an
