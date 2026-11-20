@@ -1,53 +1,53 @@
 # Set the four secrets below in .env (use a different random hex value for each).
 # Docker-managed volumes retain all data across image updates and container replacement.
 services:
-  stash:
-    image: ghcr.io/bradleyhodges/stash:latest
-    container_name: stash
-    ports:
-      - "${STASH_WEB_PORT:-6350}:6350"
-    stop_grace_period: 30s
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: ["ALL"]
-    environment:
-      STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
-      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
-      STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
-      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - /path/to/stash/data:/data
-    restart: unless-stopped
-    networks:
-      - stash-network
+    stash:
+        image: ghcr.io/bradleyhodges/stash:latest
+        container_name: stash
+        ports:
+            - "${STASH_WEB_PORT:-6350}:6350"
+        stop_grace_period: 30s
+        security_opt: ["no-new-privileges:true"]
+        cap_drop: ["ALL"]
+        environment:
+            STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
+            AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
+            STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
+            DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
+            PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        volumes:
+            - /path/to/stash/data:/data
+        restart: unless-stopped
+        networks:
+            - stash-network
 
-  postgres:
-    image: postgres:18-bookworm
-    container_name: stash-db
-    networks:
-      - stash-network
-    shm_size: 512mb
-    ulimits:
-      nofile:
-        soft: 65536
-        hard: 65536
-    environment:
-      POSTGRES_USER: stash_admin
-      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex value}
-      STASH_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a different random hex value}
-      POSTGRES_DB: stash
-    volumes:
-      - /path/to/stash/postgres:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U stash_admin -d stash"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-    restart: unless-stopped
+    postgres:
+        image: postgres:18-bookworm
+        container_name: stash-db
+        networks:
+            - stash-network
+        shm_size: 512mb
+        ulimits:
+            nofile:
+                soft: 65536
+                hard: 65536
+        environment:
+            POSTGRES_USER: stash_admin
+            POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex value}
+            STASH_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a different random hex value}
+            POSTGRES_DB: stash
+        volumes:
+            - /path/to/stash/postgres:/var/lib/postgresql
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U stash_admin -d stash"]
+            interval: 5s
+            timeout: 5s
+            retries: 12
+        restart: unless-stopped
 
 networks:
-  stash-network:
-    driver: bridge
+    stash-network:
+        driver: bridge
