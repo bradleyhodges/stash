@@ -2207,6 +2207,26 @@ export const propertyInStash = stash.table.withRLS(
     ],
 );
 
+/** The hosted valuation cooldown survives property edits and in-flight lease invalidation. */
+export const property_valuation_cooldownInStash = stash.table.withRLS(
+    "property_valuation_cooldown",
+    {
+        singleton: boolean().primaryKey().default(true),
+        retry_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+    },
+    (table) => [
+        check(
+            "property_valuation_cooldown_singleton_check",
+            sql`${table.singleton}`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+
 /** Applied property quotes and exact USD-base conversion evidence for valuation audit. */
 export const property_valuation_observationInStash = stash.table.withRLS(
     "property_valuation_observation",

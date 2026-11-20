@@ -2098,6 +2098,21 @@ export interface Database {
                     },
                 ];
             };
+            property_valuation_cooldown: {
+                Row: {
+                    retry_at: string;
+                    singleton: boolean;
+                };
+                Insert: {
+                    retry_at: string;
+                    singleton?: boolean;
+                };
+                Update: {
+                    retry_at?: string;
+                    singleton?: boolean;
+                };
+                Relationships: [];
+            };
             push_subscription: {
                 Row: {
                     created_at: string;

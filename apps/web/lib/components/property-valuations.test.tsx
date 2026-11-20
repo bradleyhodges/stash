@@ -1,3 +1,4 @@
+import { TimeZoneProvider } from "@repo/design-system/components/time";
 import type { PropertyDetails, WealthCommand } from "@repo/shared/wealth/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -494,44 +495,55 @@ it("shows saved AUD source figures, confidence and a safe failed-conversion stat
 });
 
 it.each([
-    "invalid_credentials",
-    "invalid_license",
-    "license_revoked",
-    "not_activated",
+    ["invalid_credentials", "paused until Pro access is restored"],
+    ["invalid_license", "paused until Pro access is restored"],
+    ["license_revoked", "paused until Pro access is restored"],
+    ["not_activated", "paused until Pro access is restored"],
+    ["rate_limited", "The valuation service is limiting requests"],
+    [
+        "provider_rate_limited",
+        "Realestate.com.au is limiting valuation requests",
+    ],
 ])(
-    "explains %s as paused Pro checks without exposing raw codes",
-    async (lastErrorCode) => {
+    "explains %s and displays distinct local times for same-day checks",
+    async (lastErrorCode, message) => {
         await act(async () =>
             root.render(
-                <PropertyValuationStatus
-                    asset={{
-                        id: "home",
-                        kind: "property",
-                        name: "Home",
-                        currency: "AUD",
-                        purchaseValue: 1,
-                        currentValue: 1,
-                        valuationDate: null,
-                        isPrimaryResidence: true,
-                        liabilityIds: [],
-                        property: {
-                            ...details,
-                            realestatePropertyId: "linked",
-                            automaticValuation: true,
-                            valuationSync: {
-                                lastCheckedAt: null,
-                                nextCheckAt: null,
-                                estimate: null,
-                                lastErrorCode,
+                <TimeZoneProvider accountZone="Australia/Perth">
+                    <PropertyValuationStatus
+                        asset={{
+                            id: "home",
+                            kind: "property",
+                            name: "Home",
+                            currency: "AUD",
+                            purchaseValue: 1,
+                            currentValue: 1,
+                            valuationDate: null,
+                            isPrimaryResidence: true,
+                            liabilityIds: [],
+                            property: {
+                                ...details,
+                                realestatePropertyId: "linked",
+                                automaticValuation: true,
+                                valuationSync: {
+                                    lastCheckedAt: "2026-11-20T09:49:51.376Z",
+                                    nextCheckAt: "2026-11-20T10:49:51.370Z",
+                                    estimate: null,
+                                    lastErrorCode,
+                                },
                             },
-                        },
-                    }}
-                />,
+                        }}
+                    />
+                </TimeZoneProvider>,
             ),
         );
-        expect(container.textContent).toContain(
-            "paused until Pro access is restored",
-        );
+        expect(container.textContent).toContain(message);
         expect(container.textContent).not.toContain(lastErrorCode);
+        const [lastCheck, nextCheck] = container.querySelectorAll("time");
+        expect(lastCheck?.dateTime).toBe("2026-11-20T09:49:51.376Z");
+        expect(nextCheck?.dateTime).toBe("2026-11-20T10:49:51.370Z");
+        expect(lastCheck?.textContent).toMatch(/(17|5):49/);
+        expect(nextCheck?.textContent).toMatch(/(18|6):49/);
+        expect(container.textContent).toContain("Retry from");
     },
 );

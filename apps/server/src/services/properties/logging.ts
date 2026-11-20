@@ -23,6 +23,7 @@ interface FailureOptions {
     phase?: Phase;
     retryAt?: Date;
     retryScheduled?: boolean;
+    superseded?: boolean;
 }
 
 const providerReasons: Record<PropertyFailureReason, string> = {
@@ -207,6 +208,7 @@ export const reportPropertyFailure = (
     if (retryAt) context.retryAt = retryAt;
     if (options.retryScheduled !== undefined)
         context.retryScheduled = options.retryScheduled;
+    if (options.superseded) context.superseded = true;
 
     const operationLabel =
         operation === "search"
@@ -215,37 +217,41 @@ export const reportPropertyFailure = (
               ? "Saving the property"
               : "Monthly property valuation";
     context.summary = `${operationLabel} failed: ${failureExplanation(error, code, context, options.phase)}.`;
-    context.consequence =
-        operation === "monthly"
-            ? options.phase === "retry"
-                ? "The previous property value is kept. The retry time could not be saved; the current lease will expire."
-                : "The previous property value is kept."
-            : operation === "search"
-              ? "Address suggestions are unavailable. Manual entry remains available."
-              : "The property change was not saved.";
-    context.action =
-        options.retryScheduled === false
-            ? "Inspect the local database error and restore database access. The property can be retried after its current lease expires."
-            : code === "not_activated" ||
-                code === "invalid_credentials" ||
-                code === "invalid_license" ||
-                code === "license_revoked"
-              ? "Check Stash Pro activation and subscription status in Settings."
-              : context.providerReason === "property_not_found" ||
-                  context.providerReason === "estimate_unavailable" ||
-                  code === "data_unavailable"
-                ? "Check the linked property and use a manual value if an estimate remains unavailable."
-                : context.providerReason === "provider_blocked"
+    context.consequence = options.superseded
+        ? "The property changed during this check. Its current valuation settings were preserved."
+        : operation === "monthly"
+          ? options.phase === "retry"
+              ? "The previous property value is kept. The retry time could not be saved; the current lease will expire."
+              : "The previous property value is kept."
+          : operation === "search"
+            ? "Address suggestions are unavailable. Manual entry remains available."
+            : "The property change was not saved.";
+    context.action = options.superseded
+        ? retryAt
+            ? `Other property checks may resume from ${retryAt}.`
+            : "The current property settings determine its next check."
+        : options.retryScheduled === false
+          ? "Inspect the local database error and restore database access. The property can be retried after its current lease expires."
+          : code === "not_activated" ||
+              code === "invalid_credentials" ||
+              code === "invalid_license" ||
+              code === "license_revoked"
+            ? "Check Stash Pro activation and subscription status in Settings."
+            : context.providerReason === "property_not_found" ||
+                context.providerReason === "estimate_unavailable" ||
+                code === "data_unavailable"
+              ? "Check the linked property and use a manual value if an estimate remains unavailable."
+              : context.providerReason === "provider_blocked"
+                ? operation === "monthly"
+                    ? "Allow the scheduled retry. If access remains blocked, the hosted property integration needs attention; use a manual value in the meantime."
+                    : "Enter the address manually or retry later. If access remains blocked, the hosted property integration needs attention."
+                : context.providerReason === "provider_rate_limited"
                   ? operation === "monthly"
-                      ? "Allow the scheduled retry. If access remains blocked, the hosted property integration needs attention; use a manual value in the meantime."
-                      : "Enter the address manually or retry later. If access remains blocked, the hosted property integration needs attention."
-                  : context.providerReason === "provider_rate_limited"
-                    ? operation === "monthly"
-                        ? "Wait for Realestate.com.au's rate limit cooldown and allow the scheduled retry. Avoid repeated manual retries; use a manual value if needed."
-                        : "Wait for Realestate.com.au's rate limit cooldown before trying again. You can enter the address manually in the meantime."
-                    : context.upstreamRequestId
-                      ? "Retry later. If the failure repeats, use upstreamRequestId to find the corresponding hosted worker error."
-                      : "Inspect the error details and retry after the underlying service or database issue is resolved.";
+                      ? "Wait for Realestate.com.au's rate limit cooldown and allow the scheduled retry. Avoid repeated manual retries; use a manual value if needed."
+                      : "Wait for Realestate.com.au's rate limit cooldown before trying again. You can enter the address manually in the meantime."
+                  : context.upstreamRequestId
+                    ? "Retry later. If the failure repeats, use upstreamRequestId to find the corresponding hosted worker error."
+                    : "Inspect the error details and retry after the underlying service or database issue is resolved.";
     if (retryAt && options.retryScheduled !== false)
         context.action = `Next eligible retry: ${retryAt}. ${context.action}`;
 
