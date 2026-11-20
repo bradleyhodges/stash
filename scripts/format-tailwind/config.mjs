@@ -166,12 +166,12 @@ export const BIOME = Object.freeze({
     ]),
 
     /**
-     * Rules disabled for this run. Biome's `useSortedClasses` approximates
+     * Rules disabled for this run. Biome's `useTailwindSortedClasses` approximates
      * Tailwind's order without loading the project's theme, so it disagrees
      * with `prettier-plugin-tailwindcss` and would silently undo the sort
      * that this script exists to apply.
      */
-    skip: Object.freeze(["nursery/useSortedClasses"]),
+    skip: Object.freeze(["nursery/useTailwindSortedClasses"]),
 
     /** Hard upper bound for a Biome run before it is terminated. */
     timeoutMs: 10 * 60 * 1000,

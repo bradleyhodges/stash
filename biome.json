@@ -1,5 +1,5 @@
 {
-    "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+    "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
     "vcs": {
         "enabled": false,
         "clientKind": "git",
@@ -23,14 +23,7 @@
         "rules": {
             "preset": "recommended",
             "nursery": {
-                "useSortedClasses": {
-                    "level": "off",
-                    "options": {
-                        "attributes": ["classList", "className", "class"],
-                        "functions": ["clsx", "cva", "tw", "cn"]
-                    },
-                    "fix": "safe"
-                }
+                "useTailwindSortedClasses": "off"
             },
             "a11y": {
                 "useSemanticElements": {

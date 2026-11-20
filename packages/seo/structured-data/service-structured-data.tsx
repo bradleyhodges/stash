@@ -31,10 +31,6 @@ export const ServiceStructuredData = ({
         provider: {
             "@id": organizationId,
         },
-        areaServed: {
-            "@type": "AdministrativeArea",
-            name: "Western Australia",
-        },
         ...(audience
             ? {
                   audience: {

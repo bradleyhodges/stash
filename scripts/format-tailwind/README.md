@@ -97,9 +97,9 @@ The two tools overlap, so the script assigns each one a job:
 
 - **Prettier owns Tailwind classes.** `prettier-plugin-tailwindcss` sorts
   classes using the project's real theme, including `@apply` in CSS and the
-  `clsx`, `cva`, `tw`, and `cn` helpers. Biome's `useSortedClasses` uses a
+  `clsx`, `cva`, `tw`, and `cn` helpers. Biome's `useTailwindSortedClasses` uses a
   different, theme-unaware order, so this script runs Biome with
-  `--skip=nursery/useSortedClasses`; otherwise Biome would undo the sort on
+  `--skip=nursery/useTailwindSortedClasses`; otherwise Biome would undo the sort on
   every run.
 - **Biome owns layout.** Biome runs last and disagrees with Prettier on some
   line breaking (mostly CSS). When Prettier's output differs from a file only
