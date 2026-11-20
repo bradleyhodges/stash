@@ -1,22 +1,99 @@
-/** Rollback-only coverage of nonempty recurrence arrays through both budget write paths. */
+/** Rollback-only coverage of recurrence arrays through both budget write paths. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
+import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import type { Budget } from "@repo/shared/wealth/types";
 import { recurrenceBetween } from "../budget/recurrence";
 import { recurringSchedule } from "../budget/schedule";
 import { writeBudgetPlanInTransaction } from "../budget/write";
+import { getDatabase } from "../drizzle/client";
 import { closeDatabase, inTransaction } from "../transaction";
 import { writeBudget } from "../wealth/planning";
 
+/** Build the same revision-checked editor command accepted by POST /api/budget/plan. */
+const editorCommand = (budget: Budget, expectedRevision: string) => {
+    const sourceKey = `budget:${budget.id}`;
+
+    return budgetPlanCommandSchema.parse({
+        action: "items.save",
+        requestId: randomUUID(),
+        expectedRevision,
+        categoryOrder: ["Uncategorised"],
+        itemOrder: [sourceKey],
+        items: [
+            {
+                sourceKey,
+                category: "Uncategorised",
+                merchant: "",
+                tags: [],
+                accountId: null,
+                fundingSourceKey: null,
+                priority: "essential",
+                budget,
+            },
+        ],
+    });
+};
+
 async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
+    // Web requests initialise Drizzle before tagged SQL writes use the shared pool.
+    getDatabase();
     const rollback = Symbol("rollback");
     let verified = false;
     try {
         await inTransaction(async (sql) => {
             const user = randomUUID();
             await sql`insert into stash."user"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
+            const editorId = fromPublicId("budget", createPublicId("budget"));
+            const sourceKey = `budget:${editorId}`;
+            const editorBudget: Budget = {
+                id: editorId,
+                name: "Laundry supplies",
+                direction: "expense",
+                amount: 18.18,
+                currency: "AUD",
+                frequency: "month",
+                nextDue: "2026-10-13",
+            };
+            const cleared = { additionalDates: [], excludedDates: [] };
+            const populated = {
+                additionalDates: ["2026-10-22"],
+                excludedDates: ["2026-11-13"],
+            };
+            let revision = "initial";
+
+            // Exercise the reported editor create, followed by replacement, omission, and explicit clearing.
+            for (const [submitted, expected] of [
+                [cleared, cleared],
+                [populated, populated],
+                [{}, populated],
+                [cleared, cleared],
+            ] as const) {
+                const saved = await writeBudgetPlanInTransaction(
+                    sql,
+                    user,
+                    editorCommand({ ...editorBudget, ...submitted }, revision),
+                );
+                assert.ok("savedSourceKeys" in saved);
+                assert.deepEqual(saved.failures, []);
+                assert.deepEqual(saved.savedSourceKeys, [sourceKey]);
+                revision = saved.revision;
+
+                const [row] = await sql<
+                    { data: Budget }[]
+                >`select data from stash.budget_dto where "user"=${user} and id=${editorId}`;
+                assert.deepEqual(
+                    row.data.additionalDates,
+                    expected.additionalDates,
+                );
+                assert.deepEqual(
+                    row.data.excludedDates,
+                    expected.excludedDates,
+                );
+            }
             const input = {
                 name: "Recurrence fixture",
                 direction: "expense" as const,
@@ -45,29 +122,15 @@ async function main() {
             assert.deepEqual((await read()).excludedDates, input.excludedDates);
             const [state] =
                 await sql`select revision from stash.budget_editor_state where "user"=${user}`;
-            const command = budgetPlanCommandSchema.parse({
-                action: "items.save",
-                requestId: randomUUID(),
-                expectedRevision: state?.revision ?? "initial",
-                categoryOrder: ["Uncategorised"],
-                itemOrder: [`budget:${id}`],
-                items: [
-                    {
-                        sourceKey: `budget:${id}`,
-                        category: "Uncategorised",
-                        merchant: "",
-                        accountId: null,
-                        fundingSourceKey: null,
-                        priority: "essential",
-                        budget: {
-                            id,
-                            ...input,
-                            additionalDates: ["2028-02-14", "2028-03-01"],
-                            excludedDates: ["2028-01-31", "2028-02-29"],
-                        },
-                    },
-                ],
-            });
+            const command = editorCommand(
+                {
+                    id,
+                    ...input,
+                    additionalDates: ["2028-02-14", "2028-03-01"],
+                    excludedDates: ["2028-01-31", "2028-02-29"],
+                },
+                state?.revision ?? "initial",
+            );
             const result = await writeBudgetPlanInTransaction(
                 sql,
                 user,
