@@ -5,7 +5,7 @@ import {
     IconChevronRight,
 } from "@tabler/icons-react";
 import type { ComponentProps } from "react";
-import { DayButton, type RootProps } from "react-day-picker";
+import { type ChevronProps, DayButton, type RootProps } from "react-day-picker";
 
 import { cn } from "../lib/utils";
 import { buttonVariants } from "./button";
@@ -16,6 +16,30 @@ import {
 import { formatCalendarDay } from "./ui/calendar-day";
 
 export type CalendarProps = ComponentProps<typeof BaseCalendar>;
+
+const chevrons = {
+    left: IconChevronLeft,
+    right: IconChevronRight,
+    down: IconChevronDown,
+    up: IconChevronDown,
+};
+
+/** Use the calendar's down chevron for both dropdown orientations. */
+const CalendarChevron = ({
+    className,
+    orientation = "down",
+    ...props
+}: ChevronProps) => {
+    const Icon = chevrons[orientation];
+
+    return (
+        <Icon
+            stroke={2}
+            className={cn("size-4 fill-none!", className)}
+            {...props}
+        />
+    );
+};
 
 /** Preserve upstream styling while keeping range overlays behind interactive days. */
 export function Calendar({
@@ -88,35 +112,7 @@ export function Calendar({
             components={{
                 Root: CalendarRoot,
                 DayButton: CalendarDayButton,
-                Chevron: ({ className, orientation, ...props }) => {
-                    if (orientation === "left") {
-                        return (
-                            <IconChevronLeft
-                                stroke={2}
-                                className={cn("size-4 fill-none!", className)}
-                                {...props}
-                            />
-                        );
-                    }
-
-                    if (orientation === "right") {
-                        return (
-                            <IconChevronRight
-                                stroke={2}
-                                className={cn("size-4 fill-none!", className)}
-                                {...props}
-                            />
-                        );
-                    }
-
-                    return (
-                        <IconChevronDown
-                            stroke={2}
-                            className={cn("size-4 fill-none!", className)}
-                            {...props}
-                        />
-                    );
-                },
+                Chevron: CalendarChevron,
                 ...components,
             }}
         />

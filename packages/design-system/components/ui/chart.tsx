@@ -316,6 +316,7 @@ function ChartLegendContent({
         return null;
     }
 
+    const occurrences = new Map<string, number>();
     return (
         <div
             className={cn(
@@ -326,17 +327,28 @@ function ChartLegendContent({
         >
             {payload
                 .filter((item) => item.type !== "none")
-                .map((item, index) => {
+                .map((item) => {
                     const key = `${nameKey ?? item.dataKey ?? "value"}`;
                     const itemConfig = getPayloadConfigFromPayload(
                         config,
                         item,
                         key,
                     );
+                    const id =
+                        item.payload && "id" in item.payload
+                            ? item.payload.id
+                            : undefined;
+                    const identity = JSON.stringify([
+                        item.dataKey,
+                        id == null ? "value" : "id",
+                        id == null ? item.value : String(id),
+                    ]);
+                    const occurrence = occurrences.get(identity) ?? 0;
+                    occurrences.set(identity, occurrence + 1);
 
                     return (
                         <div
-                            key={index}
+                            key={`${identity}:${occurrence}`}
                             className={cn(
                                 "flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground",
                             )}

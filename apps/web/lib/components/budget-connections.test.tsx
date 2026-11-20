@@ -14,15 +14,69 @@ vi.mock("@/app/context/csrf-provider", () => ({
 beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));
 afterEach(() => vi.unstubAllGlobals());
 
+const actions = [
+    "employment",
+    "loan",
+    "recurring",
+    "goal",
+    "allocation",
+    "nickname",
+] as const;
+
+const CommandProbe = ({
+    action,
+    onReady,
+}: {
+    action: (typeof actions)[number];
+    onReady: (run: () => Promise<unknown>) => void;
+}) => {
+    const income = useIncomeCommand(),
+        wealth = useWealthCommand(),
+        allocation = useBudgetPlanCommand(),
+        transactions = useTransactionCommand();
+    onReady(() =>
+        action === "nickname"
+            ? wealth({
+                  action: "account.nickname",
+                  id: "fixture",
+                  nickname: "Credit Card",
+                  requestId: "fixture",
+              })
+            : action === "allocation"
+              ? allocation({
+                    action: "allocation.archive",
+                    id: "fixture",
+                    requestId: "fixture",
+                })
+              : action === "goal"
+                ? wealth({
+                      action: "goal.archive",
+                      id: "fixture",
+                      requestId: "fixture",
+                  })
+                : action === "employment"
+                  ? income({
+                        action: "employment.archive",
+                        id: "fixture",
+                        requestId: "fixture",
+                    })
+                  : action === "loan"
+                    ? wealth({
+                          action: "liability.archive",
+                          id: "fixture",
+                          requestId: "fixture",
+                      })
+                    : transactions({
+                          action: "recurring.accept",
+                          key: "fixture",
+                      }),
+    );
+
+    return null;
+};
+
 describe("connected financial cache", () => {
-    it.each([
-        "employment",
-        "loan",
-        "recurring",
-        "goal",
-        "allocation",
-        "nickname",
-    ] as const)(
+    it.each(actions)(
         "refreshes the shared plan after %s changes",
         async (action) => {
             const cache = new QueryClient({
@@ -49,57 +103,18 @@ describe("connected financial cache", () => {
                     ),
             );
             let run: (() => Promise<unknown>) | undefined;
-            function Probe() {
-                const income = useIncomeCommand(),
-                    wealth = useWealthCommand(),
-                    allocation = useBudgetPlanCommand(),
-                    transactions = useTransactionCommand();
-                run = () =>
-                    action === "nickname"
-                        ? wealth({
-                              action: "account.nickname",
-                              id: "fixture",
-                              nickname: "Credit Card",
-                              requestId: "fixture",
-                          })
-                        : action === "allocation"
-                          ? allocation({
-                                action: "allocation.archive",
-                                id: "fixture",
-                                requestId: "fixture",
-                            })
-                          : action === "goal"
-                            ? wealth({
-                                  action: "goal.archive",
-                                  id: "fixture",
-                                  requestId: "fixture",
-                              })
-                            : action === "employment"
-                              ? income({
-                                    action: "employment.archive",
-                                    id: "fixture",
-                                    requestId: "fixture",
-                                })
-                              : action === "loan"
-                                ? wealth({
-                                      action: "liability.archive",
-                                      id: "fixture",
-                                      requestId: "fixture",
-                                  })
-                                : transactions({
-                                      action: "recurring.accept",
-                                      key: "fixture",
-                                  });
-
-                return null;
-            }
             const element = document.createElement("div");
             const root = createRoot(element);
             try {
                 await act(async () =>
                     root.render(
                         <QueryClientProvider client={cache}>
-                            <Probe />
+                            <CommandProbe
+                                action={action}
+                                onReady={(command) => {
+                                    run = command;
+                                }}
+                            />
                         </QueryClientProvider>,
                     ),
                 );

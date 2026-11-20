@@ -12,6 +12,38 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 let container: HTMLDivElement;
 let root: Root;
+
+/** Give each mounted option an identity so reordering can be distinguished from remounting. */
+const OptionLabel = ({
+    name,
+    nextIdentity,
+}: {
+    name: string;
+    nextIdentity: () => number;
+}) => {
+    const [identity] = useState(nextIdentity);
+
+    return <span data-identity={identity}>{name}</span>;
+};
+
+const Icon = forwardRef<SVGSVGElement, { size?: string | number }>(
+    ({ size }, ref) => <svg ref={ref} data-icon-size={size} />,
+);
+
+/** Expose the slider hook’s edited text across successive parent renders. */
+const Slider = ({ initial }: { initial: number[] }) => {
+    const state = useSliderWithInput({
+        initialValue: initial,
+        defaultValue: [5],
+    });
+
+    return (
+        <button type="button" onClick={() => state.handleSliderChange([8])}>
+            {state.inputValues.join(",")}
+        </button>
+    );
+};
+
 beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -26,17 +58,22 @@ afterEach(async () => {
 
 it("retains object and numeric option label state when generic items reorder", async () => {
     let created = 0;
-    function OptionLabel({ name }: { name: string }) {
-        const [identity] = useState(() => ++created);
-
-        return <span data-identity={identity}>{name}</span>;
-    }
+    const nextIdentity = () => ++created;
     const first = { id: "first" },
         second = { id: "second" };
     const items = [
-        { value: first, label: <OptionLabel name="First" /> },
-        { value: second, label: <OptionLabel name="Second" /> },
-        { value: 7, label: <OptionLabel name="Number" /> },
+        {
+            value: first,
+            label: <OptionLabel name="First" nextIdentity={nextIdentity} />,
+        },
+        {
+            value: second,
+            label: <OptionLabel name="Second" nextIdentity={nextIdentity} />,
+        },
+        {
+            value: 7,
+            label: <OptionLabel name="Number" nextIdentity={nextIdentity} />,
+        },
     ];
     await act(async () =>
         root.render(
@@ -130,9 +167,6 @@ it("keeps tabs controlled and uncontrolled selection behavior after trigger extr
 });
 
 it("preserves contextual button icon sizing, inherited disabled and explicit overrides", async () => {
-    const Icon = forwardRef<SVGSVGElement, { size?: string | number }>(
-        ({ size }, ref) => <svg ref={ref} data-icon-size={size} />,
-    );
     const render = (disabled?: boolean) => (
         <InputGroupContext
             value={{
@@ -160,18 +194,6 @@ it("preserves contextual button icon sizing, inherited disabled and explicit ove
 });
 
 it("initializes slider text once and retains edited values across parent renders", async () => {
-    function Slider({ initial }: { initial: number[] }) {
-        const state = useSliderWithInput({
-            initialValue: initial,
-            defaultValue: [5],
-        });
-
-        return (
-            <button type="button" onClick={() => state.handleSliderChange([8])}>
-                {state.inputValues.join(",")}
-            </button>
-        );
-    }
     await act(async () => root.render(<Slider initial={[5]} />));
     expect(container.textContent).toBe("5");
     await act(async () => container.querySelector("button")?.click());

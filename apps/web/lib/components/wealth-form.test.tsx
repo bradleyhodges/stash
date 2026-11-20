@@ -82,6 +82,50 @@ function element<T extends HTMLElement>(selector: string): T {
     return node;
 }
 
+const ControlledDialog = () => {
+    const [dirty, setDirty] = useState(false);
+
+    return (
+        <EntryDialog
+            title="Edit budget item"
+            initiallyOpen
+            dirty={dirty}
+            trackFormChanges={false}
+            onSubmit={vi.fn()}
+        >
+            <Field name="name" label="Name" onInput={() => setDirty(true)} />
+        </EntryDialog>
+    );
+};
+
+const Scenario = ({ onChange }: { onChange: (value: number) => void }) => {
+    const [value, setValue] = useState(100000);
+
+    return (
+        <PlanningNumber
+            label="Balance (AUD)"
+            value={value}
+            onValueChange={(next) => {
+                onChange(next);
+                setValue(next);
+            }}
+        />
+    );
+};
+
+const Amount = ({ value }: { value: string }) => {
+    return (
+        <fieldset disabled={value !== ""}>
+            <MoneyField
+                name="startBalance"
+                label="Original amount borrowed"
+                value={value}
+                onChange={() => undefined}
+            />
+        </fieldset>
+    );
+};
+
 describe("guided wealth forms", () => {
     it("clears an invalid date error as soon as the completed date is valid", async () => {
         const save = vi.fn();
@@ -269,26 +313,6 @@ describe("guided wealth forms", () => {
     });
 
     it("keeps the focused field mounted when dialog state updates", async () => {
-        function ControlledDialog() {
-            const [dirty, setDirty] = useState(false);
-
-            return (
-                <EntryDialog
-                    title="Edit budget item"
-                    initiallyOpen
-                    dirty={dirty}
-                    trackFormChanges={false}
-                    onSubmit={vi.fn()}
-                >
-                    <Field
-                        name="name"
-                        label="Name"
-                        onInput={() => setDirty(true)}
-                    />
-                </EntryDialog>
-            );
-        }
-
         await act(async () => root.render(<ControlledDialog />));
         const input = element<HTMLInputElement>('input[name="name"]');
         input.focus();
@@ -601,21 +625,7 @@ describe("guided wealth forms", () => {
     });
     it("preserves decimal entry and grouping while updating a numeric scenario", async () => {
         const change = vi.fn();
-        function Scenario() {
-            const [value, setValue] = useState(100000);
-
-            return (
-                <PlanningNumber
-                    label="Balance (AUD)"
-                    value={value}
-                    onValueChange={(next) => {
-                        change(next);
-                        setValue(next);
-                    }}
-                />
-            );
-        }
-        await act(async () => root.render(<Scenario />));
+        await act(async () => root.render(<Scenario onChange={change} />));
         const input = element<HTMLInputElement>('input[type="text"]');
         expect(input.value).toBe("100,000");
         for (const text of ["6", "6.", "6.2", "6.25", "1,000.50", ""]) {
@@ -929,18 +939,6 @@ describe("guided wealth forms", () => {
     });
 
     it("formats a controlled amount when a linked value arrives after mount", async () => {
-        function Amount({ value }: { value: string }) {
-            return (
-                <fieldset disabled={value !== ""}>
-                    <MoneyField
-                        name="startBalance"
-                        label="Original amount borrowed"
-                        value={value}
-                        onChange={() => undefined}
-                    />
-                </fieldset>
-            );
-        }
         await act(async () => root.render(<Amount value="" />));
         const input = element<HTMLInputElement>('input[name="startBalance"]');
         expect(input.value).toBe("");

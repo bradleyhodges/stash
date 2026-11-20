@@ -147,25 +147,31 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
+const Draft = ({
+    dirty,
+    suspend,
+}: {
+    dirty: boolean;
+    suspend?: () => never;
+}) => {
+    useUnsavedChanges(() => dirty);
+    suspend?.();
+
+    return <span>Committed draft</span>;
+};
+
+const SilentParticipant = ({ isDirty }: { isDirty: () => boolean }) => {
+    useUnsavedChanges(isDirty);
+
+    return null;
+};
+
 describe("shared unsaved navigation", () => {
     it("keeps protecting the committed draft while a new render is suspended", async () => {
         const pending = new Promise<never>(() => {});
-        let suspended = false;
-        function Draft({
-            dirty,
-            suspend = false,
-        }: {
-            dirty: boolean;
-            suspend?: boolean;
-        }) {
-            useUnsavedChanges(() => dirty);
-            if (suspend) {
-                suspended = true;
-                throw pending;
-            }
-
-            return <span>Committed draft</span>;
-        }
+        const suspend = vi.fn((): never => {
+            throw pending;
+        });
         await act(async () =>
             root.render(
                 <Suspense>
@@ -177,13 +183,13 @@ describe("shared unsaved navigation", () => {
             startTransition(() =>
                 root.render(
                     <Suspense>
-                        <Draft dirty={false} suspend />
+                        <Draft dirty={false} suspend={suspend} />
                     </Suspense>,
                 ),
             );
         });
 
-        expect(suspended).toBe(true);
+        expect(suspend).toHaveBeenCalled();
         expect(container.textContent).toBe("Committed draft");
         expect(unload().defaultPrevented).toBe(true);
     });
@@ -365,12 +371,9 @@ describe("shared unsaved navigation", () => {
 
     it("checks silent changes on unload without an input event or React render", async () => {
         let dirty = false;
-        function SilentParticipant() {
-            useUnsavedChanges(() => dirty);
-
-            return null;
-        }
-        await act(async () => root.render(<SilentParticipant />));
+        await act(async () =>
+            root.render(<SilentParticipant isDirty={() => dirty} />),
+        );
         expect(unload().defaultPrevented).toBe(false);
         dirty = true;
         expect(unload().defaultPrevented).toBe(true);

@@ -36,6 +36,25 @@ vi.mock("recharts", async (importOriginal) => ({
 
 let container: HTMLDivElement;
 let root: Root;
+
+/** Exercise selection notifications both before and during an uncommitted render. */
+const Selection = ({
+    notify,
+    suspend,
+}: {
+    notify: (key: string | null) => void;
+    suspend?: () => never;
+}) => {
+    const [key, toggle] = useChartSelection(null, notify);
+    suspend?.();
+
+    return (
+        <button type="button" onClick={() => toggle("salary")}>
+            {key ?? "none"}
+        </button>
+    );
+};
+
 function button() {
     const element = container.querySelector("button");
     if (!element) throw new Error("Expected a button");
@@ -56,19 +75,10 @@ afterEach(async () => {
 
 it("notifies each chart selection once, including consecutive events in one batch", async () => {
     const notify = vi.fn();
-    function Selection() {
-        const [key, toggle] = useChartSelection(null, notify);
-
-        return (
-            <button type="button" onClick={() => toggle("salary")}>
-                {key ?? "none"}
-            </button>
-        );
-    }
     await act(async () =>
         root.render(
             <StrictMode>
-                <Selection />
+                <Selection notify={notify} />
             </StrictMode>,
         ),
     );
@@ -88,26 +98,9 @@ it("keeps the committed selection callback during a suspended update", async () 
     const original = vi.fn();
     const uncommitted = vi.fn();
     const pending = new Promise<never>(() => {});
-    let suspended = false;
-    function Selection({
-        notify,
-        suspend = false,
-    }: {
-        notify: typeof original;
-        suspend?: boolean;
-    }) {
-        const [key, toggle] = useChartSelection(null, notify);
-        if (suspend) {
-            suspended = true;
-            throw pending;
-        }
-
-        return (
-            <button type="button" onClick={() => toggle("salary")}>
-                {key ?? "none"}
-            </button>
-        );
-    }
+    const suspend = vi.fn(() => {
+        throw pending;
+    });
     await act(async () =>
         root.render(
             <Suspense>
@@ -119,12 +112,12 @@ it("keeps the committed selection callback during a suspended update", async () 
         startTransition(() =>
             root.render(
                 <Suspense>
-                    <Selection notify={uncommitted} suspend />
+                    <Selection notify={uncommitted} suspend={suspend} />
                 </Suspense>,
             ),
         ),
     );
-    expect(suspended).toBe(true);
+    expect(suspend).toHaveBeenCalled();
     await act(async () => button().click());
     expect(original).toHaveBeenCalledExactlyOnceWith("salary");
     expect(uncommitted).not.toHaveBeenCalled();
@@ -221,6 +214,37 @@ it("preserves distinct pie legend rows sharing a data key when reordered", async
             ),
         ).toBe(rent);
         expect(container.textContent).toBe("SalaryRent");
+        expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
+    } finally {
+        errors.mockRestore();
+    }
+});
+
+it("keeps falsy legend IDs distinct from repeated labels without IDs", async () => {
+    const values = [
+        { value: "Rent", payload: { id: 0 } },
+        { value: "Rent", payload: { id: "" } },
+        { value: "Rent" },
+        { value: "Rent" },
+    ];
+    const legend = (items: typeof values) => (
+        <ChartContainer config={{ Rent: { label: "Rent" } }}>
+            <ChartLegendContent nameKey="value" payload={items} />
+        </ChartContainer>
+    );
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+        await act(async () => root.render(legend(values)));
+        const rows = [...container.querySelectorAll("div")].filter(
+            (node) => node.textContent === "Rent",
+        );
+        expect(rows).toHaveLength(4);
+        await act(async () => root.render(legend([...values].reverse())));
+        const reordered = [...container.querySelectorAll("div")].filter(
+            (node) => node.textContent === "Rent",
+        );
+        expect(reordered[2]).toBe(rows[1]);
+        expect(reordered[3]).toBe(rows[0]);
         expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
     } finally {
         errors.mockRestore();
