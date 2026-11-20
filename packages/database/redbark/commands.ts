@@ -5,10 +5,12 @@ import { z } from "zod/v4";
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import type { Json } from "../types/supabase";
+import { checkProfileGate, recordCooldown } from "./gates";
 import { commitPage, failTask } from "./pages";
 import { enqueueCycle, finishCycle, nextTask } from "./queue";
 
 export const jsonObject = z.record(z.string(), z.json());
+const credentialId = z.string().regex(/^[0-9a-f]{64}$/);
 export const jobSchema = z.object({
     key: z.string().min(1).max(500),
     operation: z.string().min(1).max(150),
@@ -22,12 +24,28 @@ export const commandSchema = z.discriminatedUnion("action", [
     z.object({ action: z.literal("acquire") }),
     z.object({ action: z.literal("release") }),
     z.object({
+        action: z.literal("profile"),
+        credential: credentialId,
+        enqueue: z.boolean(),
+    }),
+    z.object({
+        action: z.literal("cooldown"),
+        credential: credentialId,
+        operations: z.array(z.string().min(1).max(150)).min(1).max(100),
+        scope: z.string().max(500),
+        delay_seconds: z.number().int().positive().max(2_147_483_647),
+        code: z.string().min(1).max(100),
+        request_id: z.string().max(100).nullable(),
+    }),
+    z.object({
         action: z.literal("enqueue"),
+        credential: credentialId,
         profile: jsonObject,
         jobs: z.array(jobSchema).max(1000),
     }),
     z.object({
         action: z.literal("next"),
+        credential: credentialId,
         account: z.string().min(1).max(255),
     }),
     z.object({
@@ -106,12 +124,22 @@ export async function redbarkInTransaction(
 
         return {};
     }
-    if (c.action === "enqueue") return enqueueCycle(sql, c);
+    if (c.action === "profile") return checkProfileGate(sql, c);
+    if (c.action === "cooldown") return recordCooldown(sql, c);
+    if (c.action === "enqueue") {
+        const cycle = await enqueueCycle(sql, c);
+
+        // Acknowledge discovery only after the inventory is durable in this transaction.
+        await sql`update stash.redbark_request_gate set snapshot_pending=false
+            where credential_id=${c.credential} and operation='get_me' and scope_id='' and snapshot_pending`;
+
+        return cycle;
+    }
     const [cycle] = await sql<
         Cycle[]
     >`select id,source_account_id,started_at from stash.redbark_consumer_cycle where source_account_id=${c.account} and status='running' for update`;
     if (!cycle) return { idle: true };
-    if (c.action === "next") return nextTask(sql, cycle);
+    if (c.action === "next") return nextTask(sql, cycle, c.credential);
     if (c.action === "finish") return finishCycle(sql, cycle);
     const [task] = await sql<
         Task[]

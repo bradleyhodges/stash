@@ -2739,6 +2739,36 @@ export interface Database {
                     },
                 ];
             };
+            redbark_request_gate: {
+                Row: {
+                    credential_id: string;
+                    error_code: string | null;
+                    operation: string;
+                    request_id: string | null;
+                    retry_at: string;
+                    scope_id: string;
+                    snapshot_pending: boolean;
+                };
+                Insert: {
+                    credential_id: string;
+                    error_code?: string | null;
+                    operation: string;
+                    request_id?: string | null;
+                    retry_at?: string;
+                    scope_id?: string;
+                    snapshot_pending?: boolean;
+                };
+                Update: {
+                    credential_id?: string;
+                    error_code?: string | null;
+                    operation?: string;
+                    request_id?: string | null;
+                    retry_at?: string;
+                    scope_id?: string;
+                    snapshot_pending?: boolean;
+                };
+                Relationships: [];
+            };
             redbark_resource: {
                 Row: {
                     changed_at: string;

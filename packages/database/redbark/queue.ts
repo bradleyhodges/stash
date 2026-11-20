@@ -45,10 +45,18 @@ export async function enqueueCycle(
 export async function nextTask(
     sql: Transaction,
     cycle: Cycle,
+    credential: string,
 ): Promise<Record<string, unknown>> {
     const [task] = await sql<
         { data: Record<string, unknown> }[]
-    >`select to_jsonb(t) as data from stash.redbark_consumer_task t where cycle_id=${cycle.id} and status='pending' and available_at<=now() order by priority,updated_at,id limit 1`;
+    >`select to_jsonb(t) as data from stash.redbark_consumer_task t
+        where cycle_id=${cycle.id} and status='pending' and available_at<=now()
+        and not exists (
+            select 1 from stash.redbark_request_gate g
+            where g.credential_id=${credential} and g.operation=t.spec->>'operation'
+            and g.scope_id in ('', t.scope_id) and g.retry_at>now()
+        )
+        order by priority,updated_at,id limit 1`;
     if (task) return { task: task.data, started_at: cycle.started_at };
 
     return {
@@ -63,12 +71,12 @@ export async function finishCycle(
     sql: Transaction,
     cycle: Cycle,
 ): Promise<Record<string, unknown>> {
-    if (
-        (
-            await sql`select id from stash.redbark_consumer_task where cycle_id=${cycle.id} and status='pending' limit 1`
-        ).length
-    )
-        return { status: "pending" };
+    const { deferred } = requireRow(
+        await sql<{ deferred: number }[]>`
+        select count(*)::int as deferred from stash.redbark_consumer_task
+        where cycle_id=${cycle.id} and status='pending'`,
+    );
+    if (deferred) return { status: "pending", deferred };
     await sql`update stash.redbark_resource r set deleted_at=now() where r.source_account_id=${cycle.source_account_id} and r.seen_cycle<>${cycle.id} and r.deleted_at is null and exists(select 1 from stash.redbark_consumer_task t where t.cycle_id=${cycle.id} and t.kind=r.kind and t.scope_id=r.scope_id group by t.kind,t.scope_id having bool_and(t.status='completed') and bool_or(t.reconcile))`;
     await sql`update stash.redbark_resource child set deleted_at=now() where child.source_account_id=${cycle.source_account_id} and child.deleted_at is null and exists(select 1 from stash.redbark_resource parent where parent.source_account_id=${cycle.source_account_id} and parent.deleted_at is not null and parent.resource_id=child.scope_id and ((parent.kind='account_item' and child.kind in ('balance','account_details','transaction','holding','trade')) or (parent.kind='sync' and child.kind in ('sync_run','category_mapping')) or (parent.kind='ruleset' and child.kind='rule') or (parent.kind='destination' and child.kind='destination_resource')))`;
     const counts = requireRow(

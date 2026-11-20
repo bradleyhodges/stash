@@ -4,6 +4,7 @@ import { RedbarkApiError, type RedbarkClient } from "@repo/redbark";
 import type { Account } from "@repo/redbark/types";
 
 import type { JobFailureReporter } from "../reporting.js";
+import { deferRateLimit } from "./limits.ts";
 import { ConsumerError, object, sanitize, type Task, text } from "./model.ts";
 import { operations } from "./operations.ts";
 import { pageCommit, requestInput } from "./page.ts";
@@ -12,6 +13,7 @@ import type { Store } from "./store.ts";
 
 export interface WorkerOptions {
     client: RedbarkClient;
+    credentialId: string;
     store: Store;
     baseUrl: string;
     enqueue: boolean;
@@ -24,7 +26,7 @@ export interface WorkerOptions {
 
 /** Bounded, sequential, checkpointed worker. Pending work survives crashes and deployment restarts. */
 export async function consume(options: WorkerOptions) {
-    const { store, client, signal } = options;
+    const { store, client, credentialId: credential, signal } = options;
     const acquired = await store.call("acquire");
     if (!acquired.acquired) return { status: "busy" };
     const now = options.now ?? Date.now;
@@ -36,18 +38,39 @@ export async function consume(options: WorkerOptions) {
     const nextAllowed: Record<string, number> = {};
     let pages = 0;
     let failures = 0;
-    let profile: Account | undefined;
     try {
-        profile = await client.getMe({}, { signal });
+        // Charge the profile read to the cheap tier and honour an earlier process's cooldown.
+        const gate = await store.call("profile", {
+            credential,
+            enqueue: options.enqueue,
+        });
+        if (gate.deferred)
+            return { status: "deferred", pages, failures, deferred: 1 };
+        nextAllowed.cheap = now() + 1100;
+
+        let profile: Account;
+        try {
+            profile = await client.getMe({}, { signal });
+        } catch (error) {
+            if (!(error instanceof RedbarkApiError) || error.status !== 429)
+                throw error;
+            await deferRateLimit(store, credential, error);
+
+            return { status: "deferred", pages, failures, deferred: 1 };
+        }
         if (!profile.id || profile.object !== "account")
             throw new ConsumerError("invalid_account_profile");
-        if (options.enqueue)
+        if (gate.enqueue)
             await store.call("enqueue", {
+                credential,
                 profile: sanitize(profile),
                 jobs: roots(),
             });
         while (!signal.aborted) {
-            const next = await store.call("next", { account: profile.id });
+            const next = await store.call("next", {
+                account: profile.id,
+                credential,
+            });
             if (!next.task) {
                 const finish = await store.call("finish", {
                     account: profile.id,
@@ -168,12 +191,17 @@ export async function consume(options: WorkerOptions) {
                 }
                 const api =
                     error instanceof RedbarkApiError ? error : undefined;
+                if (api?.status === 429) {
+                    // Leave the checkpoint untouched; the queue can still select unaffected operations.
+                    await deferRateLimit(store, credential, api, task.spec);
+                    continue;
+                }
                 const skip =
                     api?.status === 403 ||
                     api?.status === 404 ||
                     api?.status === 410;
                 const retry =
-                    !api || [429, 500, 502, 503, 504, 424].includes(api.status);
+                    !api || [500, 502, 503, 504, 424].includes(api.status);
                 const code =
                     api?.error?.code ??
                     (error instanceof ConsumerError

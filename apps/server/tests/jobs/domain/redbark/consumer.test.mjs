@@ -426,19 +426,49 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
     const queue = specs.map((spec, i) => ({ ...task(spec), id: `task_${i}` }));
     const calls = [];
     const controller = new AbortController();
+    const gates = [];
+    const now = overrides.now ?? Date.now;
+    let pendingSnapshot = false;
+    const blocked = (credential, operation, scope) =>
+        gates.some(
+            (gate) =>
+                gate.credential === credential &&
+                gate.operations.includes(operation) &&
+                (!gate.scope || gate.scope === scope) &&
+                gate.until > now(),
+        );
     const store = {
         async call(action, data = {}) {
             calls.push({ action, data });
             if (action === "acquire") return { acquired: true };
-            if (action === "next")
-                return queue[0]
-                    ? { task: structuredClone(queue[0]), started_at: started }
+            if (action === "profile") {
+                pendingSnapshot ||= data.enqueue;
+                return {
+                    deferred: blocked(data.credential, "get_me", ""),
+                    enqueue: pendingSnapshot,
+                };
+            }
+            if (action === "enqueue") pendingSnapshot = false;
+            if (action === "cooldown")
+                gates.push({
+                    ...data,
+                    until: now() + data.delay_seconds * 1000,
+                });
+            if (action === "next") {
+                const eligible = queue.find(
+                    ({ spec }) =>
+                        !blocked(data.credential, spec.operation, spec.scope),
+                );
+                return eligible
+                    ? { task: structuredClone(eligible), started_at: started }
                     : {};
+            }
             if (action === "commit") {
-                const head = queue[0];
+                const index = queue.findIndex(({ id }) => id === data.task_id);
+                const head = queue[index];
                 head.state = data.state;
                 head.revision++;
-                if (data.complete) queue.shift();
+                if (data.complete) queue.splice(index, 1);
 
                 return {};
             }
@@ -447,7 +477,10 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
 
                 return { status: data.skip ? "skipped" : "failed" };
             }
-            if (action === "finish") return { status: "succeeded" };
+            if (action === "finish")
+                return queue.length
+                    ? { status: "pending", deferred: queue.length }
+                    : { status: "succeeded" };
 
             return {};
         },
@@ -465,6 +498,7 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
         options: {
             store,
             client,
+            credentialId: "a".repeat(64),
             baseUrl: "https://api.redbark.com/v2",
             enqueue: true,
             signal: controller.signal,
@@ -479,7 +513,16 @@ test("worker commits progress and releases its lease", async () => {
     assert.equal((await consume(h.options)).status, "succeeded");
     assert.deepEqual(
         h.calls.map((c) => c.action),
-        ["acquire", "enqueue", "next", "commit", "next", "finish", "release"],
+        [
+            "acquire",
+            "profile",
+            "enqueue",
+            "next",
+            "commit",
+            "next",
+            "finish",
+            "release",
+        ],
     );
 });
 
@@ -517,7 +560,7 @@ test("missing scopes preserve cached data and are recorded explicitly", async ()
 test("API failures become durable retries with Retry-After and request IDs", async () => {
     const reports = [];
     const failure = new RedbarkApiError(
-        { ...meta, status: 429, retryAfterMs: 120000 },
+        { ...meta, status: 503, retryAfterMs: 120000 },
         null,
     );
     const h = harness(
@@ -544,12 +587,121 @@ test("API failures become durable retries with Retry-After and request IDs", asy
         stage: "request",
         attempt: 1,
         code: "upstream_request_failed",
-        status: 429,
+        status: 503,
         upstreamRequestId: "req_test",
         retryable: true,
         skipped: false,
         retryAfterMs: 120000,
     });
+});
+
+test("heavy-tier throttling defers sibling tasks across runs and resumes the saved page", async () => {
+    let time = 0;
+    const requests = [];
+    const spec = transactionTask().spec;
+    const cheap = roots()[0];
+    const h = harness(
+        [spec, spec, cheap],
+        {
+            requestWithResponse: async (op, input) => {
+                requests.push({ op, input });
+                if (requests.length === 1)
+                    throw new RedbarkApiError(
+                        { ...meta, status: 429, retryAfterMs: 123456 },
+                        null,
+                    );
+                return { data: list([]), metadata: meta };
+            },
+        },
+        {
+            now: () => time,
+            reportFailure: () => assert.fail("Throttling is deferred work"),
+        },
+    );
+    h.queue[0].state.page = "saved";
+    h.queue[0].attempts = 4;
+    const first = await consume(h.options);
+    assert.equal(first.status, "pending");
+    assert.equal(first.failures, 0);
+    assert.equal(first.deferred, 2);
+    assert.deepEqual(
+        requests.map(({ op }) => op),
+        ["list_transactions", cheap.operation],
+    );
+    const limit = h.calls.find(({ action }) => action === "cooldown").data;
+    assert.deepEqual(limit.operations.sort(), [
+        "list_holdings",
+        "list_trades",
+        "list_transactions",
+    ]);
+    assert.equal(limit.delay_seconds, 124);
+    assert.equal(limit.request_id, "req_test");
+    assert.equal(h.queue[0].attempts, 4);
+    assert.equal(h.queue[0].revision, 0);
+
+    time = 123999;
+    await consume({ ...h.options, enqueue: false });
+    assert.equal(requests.length, 2);
+    time++;
+    assert.equal(
+        (await consume({ ...h.options, enqueue: false })).status,
+        "succeeded",
+    );
+    assert.equal(requests[2].input.query.page, "saved");
+    assert.equal(h.calls.filter(({ action }) => action === "fail").length, 0);
+});
+
+test("an account-specific banking cooldown preserves the other account's eligibility", async () => {
+    const second = structuredClone(transactionTask().spec);
+    second.input.query.account = second.scope = "acct_b";
+    const calls = [];
+    const h = harness([transactionTask().spec, second], {
+        requestWithResponse: async (_operation, input) => {
+            calls.push(input.query.account);
+            if (input.query.account === "acct_a")
+                throw new RedbarkApiError(
+                    { ...meta, status: 429 },
+                    { code: "provider_wait" },
+                );
+            return { data: list([]), metadata: meta };
+        },
+    });
+    const result = await consume(h.options);
+    assert.equal(result.deferred, 1);
+    assert.equal(result.pages, 1);
+    assert.deepEqual(calls, ["acct_a", "acct_b"]);
+});
+
+test("a throttled profile defers all work and a later drain resumes the hourly snapshot", async () => {
+    let time = 0;
+    let profiles = 0;
+    const h = harness(
+        [],
+        {
+            getMe: async () => {
+                if (++profiles === 1)
+                    throw new RedbarkApiError({ ...meta, status: 429 }, null);
+                return profile;
+            },
+        },
+        { now: () => time },
+    );
+
+    assert.equal((await consume(h.options)).status, "deferred");
+    const drain = { ...h.options, enqueue: false };
+    assert.equal((await consume(drain)).status, "deferred");
+    assert.equal(profiles, 1);
+    assert.equal(
+        h.calls.some(({ action }) => action === "enqueue"),
+        false,
+    );
+    time = 60_000;
+    assert.equal((await consume(drain)).status, "succeeded");
+    assert.equal(profiles, 2);
+    assert.equal(
+        h.calls.filter(({ action }) => action === "enqueue").length,
+        1,
+    );
 });
 
 test("ambiguous database commit ends worker without marking a saved page failed", async () => {
@@ -612,5 +764,5 @@ test("rate pacing applies between requests of each tier", async () => {
         { now: () => 0, pause: async (ms) => delays.push(ms) },
     );
     await consume(h.options);
-    assert.deepEqual(delays, [1100]);
+    assert.deepEqual(delays, [1100, 1100]);
 });

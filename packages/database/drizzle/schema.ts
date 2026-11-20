@@ -2620,6 +2620,35 @@ export const redbark_consumer_leaseInStash = stash.table.withRLS(
     () => [check("redbark_consumer_lease_id_check", sql`id`)],
 );
 
+export const redbark_request_gateInStash = stash.table.withRLS(
+    "redbark_request_gate",
+    {
+        credential_id: text().notNull(),
+        operation: text().notNull(),
+        scope_id: text().notNull().default(""),
+        retry_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .defaultNow(),
+        snapshot_pending: boolean().notNull().default(false),
+        error_code: text(),
+        request_id: text(),
+    },
+    (table) => [
+        primaryKey({
+            columns: [table.credential_id, table.operation, table.scope_id],
+        }),
+        check(
+            "redbark_request_gate_snapshot_check",
+            sql`NOT ${table.snapshot_pending} OR (${table.operation} = 'get_me' AND ${table.scope_id} = '')`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+
 export const redbark_consumer_taskInStash = stash.table.withRLS(
     "redbark_consumer_task",
     {

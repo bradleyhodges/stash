@@ -5,6 +5,8 @@ export interface Store {
         action:
             | "acquire"
             | "release"
+            | "profile"
+            | "cooldown"
             | "enqueue"
             | "next"
             | "commit"
