@@ -7,9 +7,7 @@ vi.mock("server-only", () => ({}));
 
 describe("budget category validation", () => {
     it("allows built-in choices and Uncategorised before an owner has any sources", async () => {
-        const sql = Object.assign(vi.fn().mockResolvedValue([]), {
-            array: vi.fn((values: string[]) => values),
-        });
+        const sql = vi.fn().mockResolvedValue([]);
         await expect(
             requireBudgetCategories(sql as unknown as Transaction, "owner", [
                 "Uncategorised",
@@ -19,10 +17,30 @@ describe("budget category validation", () => {
         expect(sql).toHaveBeenCalledOnce();
     });
 
+    it("binds distinct custom choices as one array when checking the owner's catalogue", async () => {
+        const choices = ["Food, dining", 'Kids’ "activities"'];
+        const sql = vi
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce(choices.map((name) => ({ name })));
+
+        await expect(
+            requireBudgetCategories(sql as unknown as Transaction, "owner", [
+                "Uncategorised",
+                ...choices,
+                ...choices,
+            ]),
+        ).resolves.toBeUndefined();
+        expect(sql).toHaveBeenNthCalledWith(
+            2,
+            expect.any(Array),
+            "owner",
+            choices,
+        );
+    });
+
     it("still rejects a category outside the built-in and owner's live catalogue", async () => {
-        const sql = Object.assign(vi.fn().mockResolvedValue([]), {
-            array: vi.fn((values: string[]) => values),
-        });
+        const sql = vi.fn().mockResolvedValue([]);
         await expect(
             requireBudgetCategories(sql as unknown as Transaction, "owner", [
                 "Another owner's category",
