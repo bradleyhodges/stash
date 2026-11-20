@@ -8,6 +8,7 @@ import type {
     JobCompletion,
     JobStore,
 } from "@repo/database/jobs/types";
+import type { LogDetails } from "@repo/observability/log-record";
 
 import { createJobRuntime } from "../../src/jobs/scheduler.js";
 import type { JobDefinition, JobResult } from "../../src/jobs/types.js";
@@ -100,7 +101,11 @@ function deferred<T>() {
 }
 function fixture(
     run: JobDefinition["run"],
-    overrides: { ready?: boolean; timeoutMs?: number } = {},
+    overrides: {
+        ready?: boolean;
+        timeoutMs?: number;
+        report?: (event: string, jobId?: string, details?: LogDetails) => void;
+    } = {},
 ) {
     const queue: JobClaim[] = [1, 2].map((id) => ({
         id: String(id),
@@ -151,6 +156,7 @@ function fixture(
         isReady: () => ready,
         heartbeatMs: 5,
         pollMs: 1000,
+        report: overrides.report ?? (() => {}),
     });
 
     return {
@@ -338,4 +344,67 @@ test("resolved partial failures and provider exceptions never become successful 
     await g.runtime.close();
     assert.equal(g.completed[0]?.errorCode, "work_failed");
     assert.equal(JSON.stringify(g.completed).includes("secret-token"), false);
+});
+
+test("runner failures retain causes and run identity without changing safe persisted results", async () => {
+    const reports: { event: string; jobId?: string; details?: LogDetails }[] =
+        [];
+    const failure = new Error("Snapshot write failed", {
+        cause: Object.assign(new Error("disk capacity reached"), {
+            code: "ENOSPC",
+        }),
+    });
+    const f = fixture(
+        async () => {
+            throw failure;
+        },
+        {
+            report: (event, jobId, details) => {
+                reports.push({ event, jobId, details });
+            },
+        },
+    );
+    await f.runtime.tick();
+    await f.runtime.close();
+    const report = reports.find((item) => item.event === "job_failed");
+    assert.ok(report);
+    assert.equal(report.jobId, "fixture");
+    assert.deepEqual(report.details?.context, {
+        jobId: "fixture",
+        runId: "1",
+        group: "shared",
+        stage: "run",
+    });
+    assert.equal(report.details?.error?.message, failure.message);
+    assert.equal(typeof report.details?.error?.cause, "object");
+    assert.equal(f.completed[0]?.errorCode, "work_failed");
+});
+
+test("scheduler storage failures identify the failing stage and retry interval", async () => {
+    const reports: LogDetails[] = [];
+    const runtime = createJobRuntime({
+        store: {
+            initialize: async () => {},
+            prune: async () => {},
+            dispatch: async () => {
+                throw Object.assign(new Error("dispatch unavailable"), {
+                    code: "ECONNREFUSED",
+                });
+            },
+            claim: async () => null,
+            renew: async () => ({ owned: true, cancelRequested: false }),
+            finish: async () => true,
+        },
+        definitions: [],
+        isReady: () => true,
+        pollMs: 1234,
+        report: (_event, _jobId, details) => {
+            if (details) reports.push(details);
+        },
+    });
+    await runtime.tick();
+    await runtime.close();
+    assert.equal(reports[0]?.error?.code, "ECONNREFUSED");
+    assert.equal(reports[0]?.context?.stage, "dispatch");
+    assert.equal(reports[0]?.context?.retryAfterMs, 1234);
 });

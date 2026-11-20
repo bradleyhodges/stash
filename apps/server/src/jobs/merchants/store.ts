@@ -19,7 +19,9 @@ export function createStore(
                     error instanceof Error &&
                     error.message === "merchant_rules_pending"
                 )
-                    throw new EnrichmentError("merchant_rules_pending");
+                    throw new EnrichmentError("merchant_rules_pending", false, {
+                        cause: error,
+                    });
                 if (
                     error instanceof Error &&
                     error.message === "provider_insufficient_quota"
@@ -27,12 +29,14 @@ export function createStore(
                     throw new EnrichmentError(
                         "provider_insufficient_quota",
                         true,
+                        { cause: error },
                     );
                 throw new EnrichmentError(
                     error instanceof Error && error.message === "lease_lost"
                         ? "database_lease_lost"
                         : "database_operation_failed",
                     true,
+                    { cause: error },
                 );
             }
         },

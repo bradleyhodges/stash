@@ -3,6 +3,7 @@ import {
     InvalidLogCursor,
     readApplicationLogs,
 } from "@repo/observability/log-reader";
+import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -57,6 +58,11 @@ export async function GET(request: NextRequest) {
             );
         if (request.signal.aborted)
             return new NextResponse(null, { status: 499, headers });
+
+        applicationLogger().error("logs.unavailable", {
+            ...safeErrorDetails(error),
+            operation: "read_logs",
+        });
 
         return NextResponse.json(
             { error: "Application logs are temporarily unavailable" },

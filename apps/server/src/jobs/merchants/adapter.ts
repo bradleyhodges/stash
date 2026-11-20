@@ -6,7 +6,7 @@ import { getInstanceConfig } from "@repo/database/instance-config";
 import { merchantCommand } from "@repo/database/merchants/write";
 import { configuredFetch } from "@repo/network";
 import { z } from "zod";
-
+import { createJobFailureReporter } from "../reporting.js";
 import type { JobDefinition } from "../types.js";
 import {
     createProviders,
@@ -26,7 +26,7 @@ const configuration = z.object({
 
 /** Catalogue matching remains available when paid providers are disabled. */
 export async function runMerchants(
-    { signal }: Parameters<JobDefinition["run"]>[0],
+    { signal, runId }: Parameters<JobDefinition["run"]>[0],
     options: { logos?: MerchantLogoAdapter } = {},
 ) {
     signal.throwIfAborted();
@@ -43,7 +43,10 @@ export async function runMerchants(
             ? instance.brandfetch_client_id
             : "",
     });
-    if (!parsed.success) throw new EnrichmentError("invalid_configuration");
+    if (!parsed.success)
+        throw new EnrichmentError("invalid_configuration", false, {
+            cause: parsed.error,
+        });
     const config = parsed.data;
     signal.throwIfAborted();
 
@@ -63,6 +66,15 @@ export async function runMerchants(
         signal,
         60,
         3,
+        createJobFailureReporter(
+            "merchant_enrichment",
+            { jobId: "merchants", runId },
+            [
+                config.OPENAI_API_KEY,
+                config.BRANDFETCH_API_KEY,
+                config.BRANDFETCH_CLIENT_ID,
+            ],
+        ),
     );
 }
 

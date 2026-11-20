@@ -6,6 +6,7 @@ import { readConfig } from "../src/config.js";
 import { createLifecycle } from "../src/lifecycle.js";
 import { buildServer } from "../src/server.js";
 import { createStartupProgress } from "../src/startup.js";
+import { startupHtml } from "../src/startup-page.js";
 
 test("startup estimates use observed completed work and disappear while blocked or waiting on web", () => {
     let time = 0;
@@ -106,6 +107,9 @@ test("startup status is available before migrations, with no raw errors; page sc
         assert.doesNotMatch(response.body, /password|SQL|secrets/);
         const page = await app.server.inject("/auth");
         assert.equal(page.statusCode, 503);
+        assert.equal(page.body, startupHtml);
+        assert.equal(page.headers["cache-control"], "no-store");
+        assert.equal(page.headers["retry-after"], "10");
         assert.match(page.body, /<progress/);
         assert.match(page.body, /Check and apply database updates/);
         const csp = String(page.headers["content-security-policy"]);
@@ -122,6 +126,9 @@ test("startup status is available before migrations, with no raw errors; page sc
         }
         assert.match(csp, /connect-src 'self'/);
         assert.doesNotMatch(csp, /unsafe-inline/);
+        for (const task of response.json().tasks) {
+            assert.ok(page.body.includes(`id="task-${task.id}"`));
+        }
         const mutation = await app.server.inject({
             method: "POST",
             url: "/_core/startup/status",

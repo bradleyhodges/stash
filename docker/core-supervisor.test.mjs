@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { isAbsolute } from "node:path";
 import { test } from "node:test";
 import { runtimeCommands, superviseCore } from "./core-supervisor.mjs";
 
@@ -89,6 +90,8 @@ test("runtime separates the core and Next ports and React conditions", () => {
     assert.equal(web.env.PORT, "6351");
     assert.equal(web.env.HOSTNAME, "127.0.0.1");
     assert.equal(core.env.AUTH_SECRET, web.env.AUTH_SECRET);
+    assert.ok(isAbsolute(core.env.STASH_LOG_DIR));
+    assert.equal(core.env.STASH_LOG_DIR, web.env.STASH_LOG_DIR);
     assert.equal(web.env.MIGRATION_DATABASE_URL, undefined);
     assert.equal(web.env.STASH_INTEGRATION_ENCRYPTION_KEY, undefined);
     assert.equal(
@@ -99,6 +102,74 @@ test("runtime separates the core and Next ports and React conditions", () => {
         core.env.STASH_INTEGRATION_ENCRYPTION_KEY,
         "legacy-test-secret",
     );
+});
+
+test("Windows snapshots wait for successful tree termination before acknowledging pause", async () => {
+    let finishTree;
+    const h = harness(500, {
+        platform: "win32",
+        killWindowsTree: (_pid, callback) => {
+            finishTree = callback;
+        },
+    });
+    const [core, web] = h.children;
+    web.pid = 102;
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "pause",
+        token: "snapshot",
+        action: "pause",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    web.emit("close", 1, null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.length, 0);
+    assert.equal(typeof finishTree, "function");
+    finishTree(null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.state, "paused");
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "resume",
+        token: "snapshot",
+        action: "resume",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.state, "running");
+    assert.equal(h.children.length, 3);
+    h.signals.emit("SIGTERM");
+    core.emit("close", 0, null);
+    h.children[2].emit("close", 0, null);
+    assert.equal(await h.running, 0);
+});
+
+test("Windows snapshots fail closed when tree termination fails after parent exit", async () => {
+    let finishTree;
+    const h = harness(500, {
+        platform: "win32",
+        killWindowsTree: (_pid, callback) => {
+            finishTree = callback;
+        },
+    });
+    const [core, web] = h.children;
+    web.pid = 102;
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "pause",
+        token: "snapshot",
+        action: "pause",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    web.emit("close", 1, null);
+    assert.equal(typeof finishTree, "function");
+    finishTree(new Error("tree still running"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.ok, false);
+    core.emit("close", 0, null);
+    assert.equal(await h.running, 1);
 });
 
 test("Windows shutdown terminates each owned child tree so Next workers cannot retain their port", async () => {

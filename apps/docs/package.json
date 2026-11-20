@@ -9,5 +9,5 @@
         "lint": "mint broken-links",
         "test": "node --test tests/mintlify-paths.test.mjs && mint validate && mint broken-links"
     },
-    "devDependencies": { "mint": "4.2.1140" }
+    "devDependencies": { "mint": "4.3.23" }
 }

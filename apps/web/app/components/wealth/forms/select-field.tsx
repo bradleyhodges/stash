@@ -269,7 +269,7 @@ export function TimezoneSelectField({
 
     const timezones = useMemo(
         () =>
-            Intl.supportedValuesOf("timeZone").map((timezone) => ({
+            ["UTC", ...Intl.supportedValuesOf("timeZone")].map((timezone) => ({
                 timezone,
                 formatter: new Intl.DateTimeFormat("en", {
                     timeZone: timezone,
@@ -351,9 +351,9 @@ export function TimezoneSelectField({
                             )}
                         >
                             {value
-                                ? formattedTimezones.find(
+                                ? (formattedTimezones.find(
                                       (timezone) => timezone.value === value,
-                                  )?.label
+                                  )?.label ?? value.replace(/_/g, " "))
                                 : "Select timezone"}
                         </span>
 

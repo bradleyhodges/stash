@@ -175,7 +175,6 @@ describe("net-worth trend", () => {
     const history = [
         snapshot("2026-06-01", 100),
         snapshot("2026-10-01", 140),
-        snapshot("2026-10-20", 130, { incomplete: true }),
         snapshot("2026-10-25", 999, { currency: "NZD" }),
         snapshot("2026-11-01", 150),
     ];
@@ -203,6 +202,79 @@ describe("net-worth trend", () => {
                 "AUD",
             ).change?.percent,
         ).toBeNull();
+    });
+
+    it("keeps saved totals visible when both daily snapshots have older or missing values", () => {
+        const trend = netWorthTrend(
+            [
+                snapshot("2026-11-05", 120, { incomplete: true }),
+                snapshot("2026-11-04", 100, { incomplete: true }),
+            ],
+            "3m",
+            "AUD",
+        );
+
+        expect(trend.points.map((point) => [point.date, point.value])).toEqual([
+            ["2026-11-04", 100],
+            ["2026-11-05", 120],
+        ]);
+        expect(trend.points.every((point) => point.incomplete)).toBe(true);
+        expect(trend.incomplete).toBe(true);
+        expect(trend.change).toBeNull();
+        expect(trend.latestIsPeak).toBe(false);
+    });
+
+    it("does not report a gain or loss across a period containing incomplete totals", () => {
+        const trend = netWorthTrend(
+            [...history, snapshot("2026-10-20", 1, { incomplete: true })],
+            "1m",
+            "AUD",
+        );
+
+        expect(trend.points.map((point) => point.date)).toEqual([
+            "2026-10-01",
+            "2026-10-20",
+            "2026-11-01",
+        ]);
+        expect(trend.change).toBeNull();
+        expect(trend.latestIsPeak).toBe(false);
+    });
+
+    it("anchors the period to the latest saved date even when its total is incomplete", () => {
+        const trend = netWorthTrend(
+            [
+                snapshot("2026-01-01", 100),
+                snapshot("2026-11-04", 120),
+                snapshot("2026-11-05", 130, { incomplete: true }),
+                snapshot("2026-12-01", 999, { currency: "USD" }),
+                snapshot("invalid", 999),
+                snapshot("2026-11-06", Number.NaN),
+            ],
+            "1m",
+            "AUD",
+        );
+
+        expect(trend.points.map((point) => point.date)).toEqual([
+            "2026-11-04",
+            "2026-11-05",
+        ]);
+        expect(trend.incomplete).toBe(true);
+    });
+
+    it("allows complete period comparisons when incomplete records are outside the window", () => {
+        const trend = netWorthTrend(
+            [
+                snapshot("2026-01-01", 1, { incomplete: true }),
+                snapshot("2026-11-04", 100),
+                snapshot("2026-11-05", 120),
+            ],
+            "1m",
+            "AUD",
+        );
+
+        expect(trend.incomplete).toBe(false);
+        expect(trend.change?.amount).toBe(20);
+        expect(trend.latestIsPeak).toBe(false);
     });
 });
 

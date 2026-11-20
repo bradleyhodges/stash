@@ -199,6 +199,44 @@ async function fixture(failedTable?: string) {
 }
 
 describe("wealth read scopes", () => {
+    it("paginates snapshots by observation date when historical records are imported later", async () => {
+        const { db } = await nativeTableFixture({
+            wealth_snapshot: [
+                { id: id(1), user: "owner", date: "2026-11-05" },
+                { id: id(2), user: "owner", date: "2023-05-14" },
+                { id: id(3), user: "owner", date: "2026-03-13" },
+                { id: id(4), user: "other", date: "2026-11-06" },
+            ].map((row) => ({
+                ...row,
+                currency: "AUD",
+                assets: 100,
+                liabilities: 20,
+                super: 50,
+                capture_kind: "manual",
+                created_at: "2026-11-05T00:00:00Z",
+                details: null,
+                excluded_currencies: [],
+                incomplete: false,
+            })),
+        });
+        mocks.client.mockResolvedValue(db);
+
+        // A late import must not displace the newest observation from page one.
+        const first = await readWealth("owner", 1, 2, "overview");
+        const second = await readWealth("owner", 2, 2, "history");
+
+        expect(first.snapshots.map((row) => row.date)).toEqual([
+            "2026-11-05",
+            "2026-03-13",
+        ]);
+        expect(first.pagination.snapshots).toMatchObject({
+            total: 3,
+            hasMore: true,
+        });
+        expect(second.snapshots.map((row) => row.date)).toEqual(["2023-05-14"]);
+        expect(second.pagination.snapshots.hasMore).toBe(false);
+    });
+
     it("keeps the complete default response and bounded currency plus source reads", async () => {
         const calls = await fixture();
         const state = wealthStateSchema.parse(await readWealth("owner"));

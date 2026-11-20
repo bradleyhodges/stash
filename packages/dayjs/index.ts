@@ -5,6 +5,7 @@ import isBetween from "dayjs/plugin/isBetween";
 import isToday from "dayjs/plugin/isToday";
 import localizedFormat from "dayjs/plugin/localizedFormat";
 import minmax from "dayjs/plugin/minMax";
+import quarterOfYear from "dayjs/plugin/quarterOfYear";
 import relativeTime from "dayjs/plugin/relativeTime";
 import timeZone from "dayjs/plugin/timezone";
 import toArray from "dayjs/plugin/toArray";
@@ -29,6 +30,7 @@ dayjs.extend(duration);
 dayjs.extend(dayjsParser);
 dayjs.extend(dayjsRecur);
 dayjs.extend(greetPlugin);
+dayjs.extend(quarterOfYear);
 
 export type Dayjs = dayjs.Dayjs;
 

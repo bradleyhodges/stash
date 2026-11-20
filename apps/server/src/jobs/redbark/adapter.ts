@@ -7,7 +7,7 @@ import { redbarkCommand } from "@repo/database/redbark/commands";
 import { configuredFetch } from "@repo/network";
 import { RedbarkClient } from "@repo/redbark";
 import { z } from "zod";
-
+import { createJobFailureReporter } from "../reporting.js";
 import type { JobDefinition } from "../types.js";
 import { ConsumerError } from "./model.ts";
 import { createStore } from "./store.ts";
@@ -35,7 +35,7 @@ const configuration = z.object({
 /** Retain the domain lease and checkpoints underneath the scheduler's shared group. */
 export async function runRedbark(
     enqueue: boolean,
-    { signal }: Parameters<JobDefinition["run"]>[0],
+    { signal, runId }: Parameters<JobDefinition["run"]>[0],
 ) {
     signal.throwIfAborted();
     const instance = await getInstanceConfig();
@@ -45,7 +45,10 @@ export async function runRedbark(
         apiKey: instance.redbark_api_key,
         baseUrl: process.env.REDBARK_API_BASE_URL,
     });
-    if (!parsed.success) throw new ConsumerError("invalid_configuration");
+    if (!parsed.success)
+        throw new ConsumerError("invalid_configuration", {
+            cause: parsed.error,
+        });
     signal.throwIfAborted();
     const client = new RedbarkClient({
         apiKey: parsed.data.apiKey,
@@ -61,5 +64,10 @@ export async function runRedbark(
         baseUrl: parsed.data.baseUrl,
         enqueue,
         signal,
+        reportFailure: createJobFailureReporter(
+            "redbark_import",
+            { jobId: enqueue ? "redbark-snapshot" : "redbark-drain", runId },
+            [parsed.data.apiKey],
+        ),
     });
 }

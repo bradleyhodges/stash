@@ -4,6 +4,7 @@ import {
     saveInstanceConfig,
 } from "@repo/database/instance-config";
 import { instanceConfigPatchSchema } from "@repo/database/instance-config/schema";
+import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -19,9 +20,10 @@ import { requireWealthUser } from "@/lib/wealth/server";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
-function failure(error: unknown) {
+/** Preserve administrator diagnostics without changing public settings errors. */
+const failure = (error: unknown, operation: string) => {
     if (
-        error instanceof InstanceConfigError ||
+        (error instanceof InstanceConfigError && error.status < 500) ||
         error instanceof WealthAccessError
     )
         return NextResponse.json(
@@ -29,14 +31,15 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     applicationLogger().error("settings.failed", {
-        operation: "instance_config",
+        ...safeErrorDetails(error),
+        operation,
     });
 
     return NextResponse.json(
         { error: "Instance settings are temporarily unavailable" },
         { status: 503, headers },
     );
-}
+};
 
 export async function GET() {
     try {
@@ -45,7 +48,7 @@ export async function GET() {
             { headers },
         );
     } catch (error) {
-        return failure(error);
+        return failure(error, "instance_config_read");
     }
 }
 
@@ -80,6 +83,6 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json(await readInstanceConfig(actor), { headers });
     } catch (error) {
-        return failure(error);
+        return failure(error, "instance_config_write");
     }
 }

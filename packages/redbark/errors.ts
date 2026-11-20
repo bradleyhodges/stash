@@ -26,8 +26,9 @@ export class RedbarkApiError extends Error {
     constructor(
         metadata: ResponseMetadata,
         error: RedbarkErrorBody["error"] | null,
+        options?: ErrorOptions,
     ) {
-        super(`Redbark API request failed (HTTP ${metadata.status}).`);
+        super(`Redbark API request failed (HTTP ${metadata.status}).`, options);
         this.metadata = metadata;
         this.error = error;
     }
@@ -52,8 +53,12 @@ export class RedbarkClientError extends Error {
         | "invalid_response"
         | "pagination";
 
-    constructor(code: RedbarkClientError["code"], message: string) {
-        super(message);
+    constructor(
+        code: RedbarkClientError["code"],
+        message: string,
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
         this.code = code;
     }
 }

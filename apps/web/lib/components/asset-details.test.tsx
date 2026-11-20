@@ -29,6 +29,12 @@ import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
+vi.mock("@/lib/instance-services/entitlements", () => ({
+    useInstanceEntitlements: () => ({
+        data: { confirmed: false, features: [] },
+        isPending: false,
+    }),
+}));
 const vehicle: VehicleDetails = {
     image: null,
     make: "Kia",
@@ -173,7 +179,11 @@ describe("asset detail forms", () => {
             ),
         );
         expect(readAssetDetails(new FormData(form()), "property")).toEqual({
-            property,
+            property: {
+                ...property,
+                countryCode: null,
+                automaticValuation: false,
+            },
         });
         expect(readAssetDetails(new FormData(form()), "other")).toEqual({});
     });

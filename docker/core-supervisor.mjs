@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { connect } from "node:net";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -24,7 +25,14 @@ export function runtimeCommands(env = process.env) {
         throw new Error("Core and Next must use different ports");
     const identity = randomUUID(),
         webTag = `stash-web-${identity}`;
-    const common = { ...env, NODE_ENV: env.NODE_ENV ?? "production" };
+    const common = {
+        ...env,
+        NODE_ENV: env.NODE_ENV ?? "production",
+        STASH_LOG_DIR: resolve(
+            env.STASH_LOG_DIR ||
+                (process.platform === "win32" ? ".cache/logs" : "/logs"),
+        ),
+    };
     const webEnvironment = {
         ...common,
         PORT: nextPort,
@@ -115,7 +123,7 @@ export function superviseCore(
             execFile(
                 "taskkill.exe",
                 ["/PID", String(pid), "/T", "/F"],
-                { windowsHide: true },
+                { windowsHide: true, timeout: pauseMs },
                 callback,
             ),
         platform = process.platform,
@@ -235,7 +243,11 @@ export function superviseCore(
             }
         }
         async function handle(message) {
-            if (stopping || platform !== "linux" || !webCommand) {
+            if (
+                stopping ||
+                !["linux", "win32"].includes(platform) ||
+                !webCommand
+            ) {
                 reply(message, false, "unavailable");
                 return;
             }
@@ -255,15 +267,30 @@ export function superviseCore(
                 maintenanceToken = message.token;
                 const child = web;
                 const exit = exited.get(child);
-                terminateChild(child, "SIGTERM", "pause");
                 try {
-                    try {
-                        await bounded(exit, pauseMs);
-                    } catch {
-                        terminateChild(child, "SIGKILL", "pause");
-                        await bounded(exit, 5000);
+                    if (platform === "win32") {
+                        // Parent exit alone does not prove Next's worker tree has stopped.
+                        if (!child.pid)
+                            throw new Error("Web process ID unavailable");
+                        expected.set(child, "pause");
+                        const terminated = new Promise(
+                            (resolveTree, rejectTree) => {
+                                killWindowsTree(child.pid, (error) =>
+                                    error ? rejectTree(error) : resolveTree(),
+                                );
+                            },
+                        );
+                        await bounded(Promise.all([exit, terminated]), pauseMs);
+                    } else {
+                        terminateChild(child, "SIGTERM", "pause");
+                        try {
+                            await bounded(exit, pauseMs);
+                        } catch {
+                            terminateChild(child, "SIGKILL", "pause");
+                            await bounded(exit, 5000);
+                        }
                     }
-                    if (child.pid) {
+                    if (child.pid && platform === "linux") {
                         try {
                             process.kill(-child.pid, "SIGKILL");
                         } catch (error) {

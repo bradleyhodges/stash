@@ -180,7 +180,7 @@ test("reconnection revalidates schema through migrations before declaring readin
 
 export { dependencies, until };
 
-test("initialization reports bounded actionable diagnostics without exposing error text", async () => {
+test("initialization keeps public diagnostic categories free of exception text", async () => {
     for (const [error, expected] of [
         [
             Object.assign(new Error("secret SQL postgres://private"), {
@@ -232,4 +232,27 @@ test("initialization reports bounded actionable diagnostics without exposing err
             /secret|SQL|private|postgres/,
         );
     }
+});
+
+test("lifecycle retains the original failure and retry timing alongside its public category", async () => {
+    const error = new Error("Migration checksum changed: 0017-accounts.sql");
+    let reported: unknown;
+    let retry: number | undefined;
+    const lifecycle = createLifecycle(
+        dependencies({
+            migrate: async () => {
+                throw error;
+            },
+        }),
+        options,
+        (_phase, _diagnostic, cause, retryAfterMs) => {
+            reported = cause;
+            retry = retryAfterMs;
+        },
+    );
+    lifecycle.start();
+    await lifecycle.waitForAttempt();
+    await lifecycle.close();
+    assert.equal(reported, error);
+    assert.equal(retry, options.migrationRetryMs);
 });

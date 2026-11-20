@@ -6,8 +6,13 @@ import type {
     JobCompletion,
     JobStore,
 } from "@repo/database/jobs/types";
+import {
+    type LogDetails,
+    safeErrorDetails,
+} from "@repo/observability/log-record";
 
 import { waitUnlessAborted } from "../lib/abort.js";
+import { reportCoreFailure } from "../logging.js";
 import type { JobDefinition } from "./types.js";
 
 interface Options {
@@ -17,7 +22,7 @@ interface Options {
     pollMs?: number;
     heartbeatMs?: number;
     maxConcurrent?: number;
-    report?(event: string, jobId?: string): void;
+    report?(event: string, jobId?: string, details?: LogDetails): void;
 }
 /** Own claims, cancellation, fencing and drain. A timeout never releases unsettled work. */
 export function createJobRuntime({
@@ -27,7 +32,11 @@ export function createJobRuntime({
     pollMs = 1000,
     heartbeatMs = 10_000,
     maxConcurrent = 4,
-    report = () => {},
+    report = (event, jobId, details) =>
+        reportCoreFailure("jobs.failed", event, undefined, {
+            ...details,
+            context: { jobId, ...details?.context },
+        }),
 }: Options) {
     const registry = new Map(definitions.map((job) => [job.id, job]));
     if (
@@ -53,6 +62,7 @@ export function createJobRuntime({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ticking: Promise<void> | undefined;
     let closing: Promise<void> | undefined;
+    let pollStage = "initialize";
 
     function launch(claim: JobClaim) {
         const controller = new AbortController();
@@ -60,6 +70,11 @@ export function createJobRuntime({
         let settled = false;
         let renewal: Promise<void> = Promise.resolve();
         let heartbeat: ReturnType<typeof setTimeout> | undefined;
+        const context = {
+            jobId: claim.jobId,
+            runId: claim.id,
+            group: claim.group,
+        };
         const interrupt = (
             status: JobCompletion["status"],
             errorCode?: JobCompletion["errorCode"],
@@ -76,8 +91,16 @@ export function createJobRuntime({
                 const lease = await store.renew(claim);
                 if (!lease.owned) interrupt("interrupted", "lease_lost");
                 else if (lease.cancelRequested) interrupt("cancelled");
-            } catch {
-                report("job_lease_unavailable", claim.jobId);
+            } catch (error) {
+                report("job_lease_unavailable", claim.jobId, {
+                    ...safeErrorDetails(error),
+                    context: {
+                        ...context,
+                        stage: "renew",
+                        retryAfterMs: heartbeatMs,
+                        action: "Work was interrupted because its lease could not be renewed.",
+                    },
+                });
                 interrupt("interrupted", "lease_lost");
             } finally {
                 // Keep renewing cancelled/timed-out work until it really settles. An
@@ -91,10 +114,17 @@ export function createJobRuntime({
             }
         };
         const job = registry.get(claim.jobId);
-        const deadline = setTimeout(
-            () => interrupt("timed_out", "deadline_exceeded"),
-            job?.timeoutMs ?? 1,
-        );
+        const deadline = setTimeout(() => {
+            report("job_deadline_exceeded", claim.jobId, {
+                code: "deadline_exceeded",
+                context: {
+                    ...context,
+                    timeoutMs: job?.timeoutMs,
+                    action: "Cancellation was requested; ownership remains held until the work settles.",
+                },
+            });
+            interrupt("timed_out", "deadline_exceeded");
+        }, job?.timeoutMs ?? 1);
         deadline.unref();
         const done = Promise.resolve().then(async () => {
             let result: JobCompletion;
@@ -113,14 +143,17 @@ export function createJobRuntime({
                         }),
                     );
                 else throw new Error("Job is unavailable");
-            } catch {
+            } catch (error) {
                 result = {
                     status: "failed",
                     counts: {},
                     errorCode: "work_failed",
                 };
                 if (!controller.signal.aborted)
-                    report("job_failed", claim.jobId);
+                    report("job_failed", claim.jobId, {
+                        ...safeErrorDetails(error),
+                        context: { ...context, stage: "run" },
+                    });
             } finally {
                 settled = true;
                 clearTimeout(deadline);
@@ -129,10 +162,23 @@ export function createJobRuntime({
             }
             try {
                 if (!(await store.finish(claim, interruption ?? result)))
-                    report("job_completion_fenced", claim.jobId);
-            } catch {
+                    report("job_completion_fenced", claim.jobId, {
+                        context: {
+                            ...context,
+                            stage: "finish",
+                            action: "The lease no longer belongs to this run; its outcome was not overwritten.",
+                        },
+                    });
+            } catch (error) {
                 // The expired lease will mark this run interrupted. Never rerun it.
-                report("job_completion_unavailable", claim.jobId);
+                report("job_completion_unavailable", claim.jobId, {
+                    ...safeErrorDetails(error),
+                    context: {
+                        ...context,
+                        stage: "finish",
+                        action: "The expired lease will mark this run interrupted; completed work is not automatically repeated.",
+                    },
+                });
             } finally {
                 active.delete(claim.group);
             }
@@ -147,17 +193,21 @@ export function createJobRuntime({
     async function poll() {
         if (stopped || pauses.size > 0 || !isReady()) return;
         if (!initialized) {
+            pollStage = "initialize";
             await store.initialize();
             initialized = true;
         }
         if (stopped || pauses.size > 0 || !isReady()) return;
         if (Date.now() - lastPrune >= 3_600_000) {
+            pollStage = "prune";
             await store.prune();
             lastPrune = Date.now();
         }
+        pollStage = "dispatch";
         await store.dispatch();
         for (let i = 0; i < maxConcurrent && active.size < maxConcurrent; i++) {
             if (stopped || pauses.size > 0 || !isReady()) return;
+            pollStage = "claim";
             const claim = await store.claim(owner, [...active.keys()]);
             if (!claim) return;
             launch(claim);
@@ -165,7 +215,16 @@ export function createJobRuntime({
     }
     function tick() {
         ticking ??= poll()
-            .catch(() => report("job_scheduler_unavailable"))
+            .catch((error: unknown) =>
+                report("job_scheduler_unavailable", undefined, {
+                    ...safeErrorDetails(error),
+                    context: {
+                        stage: pollStage,
+                        retryAfterMs: pollMs,
+                        action: "The scheduler will retry at the next poll.",
+                    },
+                }),
+            )
             .finally(() => {
                 ticking = undefined;
             });

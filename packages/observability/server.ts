@@ -14,6 +14,7 @@ import {
     type LogEvent,
     type LogLevel,
     logEvents,
+    safeErrorDetails,
     safeLogDetails,
 } from "./log-record";
 
@@ -28,7 +29,7 @@ export function createApplicationLogger(
         exitOnError: false,
     });
     let fileAvailable = configuration.fileEnabled;
-    const unavailable = () => {
+    const unavailable = (error: unknown) => {
         fileAvailable = false;
         process.stderr.write(
             `${JSON.stringify({
@@ -36,13 +37,22 @@ export function createApplicationLogger(
                 level: "error",
                 event: "logs.unavailable",
                 message: logEvents["logs.unavailable"],
+                details: safeLogDetails({
+                    ...safeErrorDetails(error),
+                    operation: "log_storage",
+                    context: {
+                        directory: configuration.directory,
+                        stream: configuration.stream ?? "application",
+                        action: "Check log directory permissions and available disk space, then restart the server.",
+                    },
+                }),
             })}\n`,
         );
     };
     logger.on(
         "error",
-        (_error: unknown, transport?: InstanceType<typeof transports.File>) => {
-            unavailable();
+        (error: unknown, transport?: InstanceType<typeof transports.File>) => {
+            unavailable(error);
             if (transport instanceof transports.File) {
                 logger.remove(transport);
                 transport.close?.();
@@ -57,7 +67,7 @@ export function createApplicationLogger(
             });
             const file = new transports.File({
                 dirname: configuration.directory,
-                filename: logFilename(),
+                filename: logFilename(0, configuration.stream),
                 maxsize: configuration.maxBytes,
                 maxFiles: configuration.maxFiles,
                 tailable: true,
@@ -65,8 +75,8 @@ export function createApplicationLogger(
                 options: { flags: "a", mode: 0o600 },
             });
             logger.add(file);
-        } catch {
-            unavailable();
+        } catch (error) {
+            unavailable(error);
         }
     }
     const write = (level: LogLevel, event: LogEvent, details?: LogDetails) => {
@@ -93,6 +103,7 @@ export function createApplicationLogger(
 
 const globalLogger = globalThis as typeof globalThis & {
     stashApplicationLogger?: ReturnType<typeof createApplicationLogger>;
+    stashCoreApplicationLogger?: ReturnType<typeof createApplicationLogger>;
 };
 
 export function applicationLogger() {
@@ -100,3 +111,13 @@ export function applicationLogger() {
 
     return globalLogger.stashApplicationLogger;
 }
+
+/** Core owns only core.log and its rotations, sharing the web viewer's configured root. */
+export const coreApplicationLogger = () => {
+    globalLogger.stashCoreApplicationLogger ??= createApplicationLogger({
+        ...logConfiguration(),
+        stream: "core",
+    });
+
+    return globalLogger.stashCoreApplicationLogger;
+};

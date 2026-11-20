@@ -24,7 +24,14 @@ export type PropertyRow = Pick<
     | "move_in_date"
     | "move_out_date"
     | "au_realestate_property_id"
->;
+> & {
+    country_code?: string | null;
+    automatic_valuation?: boolean;
+    valuation_last_checked_at?: string | null;
+    valuation_next_check_at?: string | null;
+    valuation_last_error_code?: string | null;
+    valuation_estimate?: Tables<"property">["valuation_estimate"];
+};
 export type VehicleRow = Pick<
     Tables<"vehicle">,
     | "id"

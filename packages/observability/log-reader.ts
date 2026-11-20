@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { constants, type Stats } from "node:fs";
-import { lstat, open } from "node:fs/promises";
+import { type FileHandle, lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -18,6 +18,16 @@ const rowLimit = 100;
 interface Cursor {
     file: string;
     offset: number;
+}
+type LogStream = "application" | "core";
+interface StreamCursors {
+    application: string | null;
+    core: string | null;
+}
+interface LogFile {
+    index: number;
+    file: string;
+    size: number;
 }
 export class InvalidLogCursor extends Error {}
 
@@ -54,31 +64,52 @@ function decode(value: string | null): Cursor | null {
     }
 }
 
-/** Reads only fixed application log names; cursors never contain filesystem paths. */
-export async function readApplicationLogs(
-    cursorValue: string | null,
+/** Accept old single-file cursors while keeping each process's position independent. */
+const decodeStreamCursors = (value: string | null): StreamCursors => {
+    if (value === null) return { application: null, core: null };
+    if (value.length > 768 || !/^[A-Za-z0-9_-]+$/.test(value))
+        throw new InvalidLogCursor();
+    try {
+        const parsed = JSON.parse(
+            Buffer.from(value, "base64url").toString("utf8"),
+        );
+        if (parsed?.version !== 2) {
+            decode(value);
+            return { application: value, core: null };
+        }
+        if (
+            Object.keys(parsed).length !== 3 ||
+            !(
+                parsed.application === null ||
+                typeof parsed.application === "string"
+            ) ||
+            !(parsed.core === null || typeof parsed.core === "string")
+        )
+            throw new InvalidLogCursor();
+        decode(parsed.application);
+        decode(parsed.core);
+
+        return { application: parsed.application, core: parsed.core };
+    } catch {
+        throw new InvalidLogCursor();
+    }
+};
+
+/** Inspect only allowlisted stream names; links and foreign filesystem entries fail closed. */
+const streamFiles = async (
+    stream: LogStream,
     signal: AbortSignal,
-    configuration: LogConfiguration = logConfiguration(),
-): Promise<ApplicationLogPage> {
-    const cursor = decode(cursorValue);
-    const empty = (state: ApplicationLogPage["state"]): ApplicationLogPage => ({
-        entries: [],
-        cursor: cursorValue,
-        reset: false,
-        hasMore: false,
-        state,
-    });
-    if (!configuration.fileEnabled) return empty("unavailable");
-    signal.throwIfAborted();
-    const files: { index: number; file: string; size: number }[] = [];
+    configuration: LogConfiguration,
+): Promise<{ files: LogFile[]; available: boolean }> => {
+    const files: LogFile[] = [];
     for (let index = 0; index < configuration.maxFiles; index++) {
         signal.throwIfAborted();
         try {
             const stat = await lstat(
-                join(configuration.directory, logFilename(index)),
+                join(configuration.directory, logFilename(index, stream)),
             );
             if (stat.isSymbolicLink() || !stat.isFile())
-                return empty("unavailable");
+                return { files: [], available: false };
             files.push({ index, file: identity(stat), size: stat.size });
         } catch (error) {
             if (
@@ -89,9 +120,34 @@ export async function readApplicationLogs(
                     error.code === "ENOENT"
                 )
             )
-                return empty("unavailable");
+                return { files: [], available: false };
         }
     }
+
+    return { files, available: true };
+};
+
+/** Read one independently rotated process stream within its share of the response budget. */
+const readStream = async (
+    cursorValue: string | null,
+    signal: AbortSignal,
+    configuration: LogConfiguration,
+    stream: LogStream,
+    files: LogFile[],
+    available: boolean,
+    byteBudget: number,
+    rowBudget: number,
+): Promise<ApplicationLogPage> => {
+    const cursor = decode(cursorValue);
+    const empty = (state: ApplicationLogPage["state"]): ApplicationLogPage => ({
+        entries: [],
+        cursor: cursorValue,
+        reset: false,
+        hasMore: false,
+        state,
+    });
+    if (!available) return empty("unavailable");
+    signal.throwIfAborted();
     if (!files.length) return empty("empty");
     let selected = cursor
         ? files.find((file) => file.file === cursor.file)
@@ -102,7 +158,7 @@ export async function readApplicationLogs(
     let offset =
         cursor && !reset
             ? cursor.offset
-            : Math.max(0, selected.size - readBytes);
+            : Math.max(0, selected.size - byteBudget);
     if (cursor && !reset && offset === selected.size && selected.index > 0) {
         const index = selected.index;
         const newer = files.filter((file) => file.index < index).at(-1);
@@ -111,11 +167,31 @@ export async function readApplicationLogs(
             offset = 0;
         }
     }
-    const path = join(configuration.directory, logFilename(selected.index));
-    const handle = await open(
-        path,
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    const path = join(
+        configuration.directory,
+        logFilename(selected.index, stream),
     );
+    let handle: FileHandle;
+    try {
+        handle = await open(
+            path,
+            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+        );
+    } catch (error) {
+        if (
+            error &&
+            typeof error === "object" &&
+            "code" in error &&
+            error.code === "ENOENT"
+        )
+            return {
+                ...empty("ready"),
+                reset: true,
+                cursor: null,
+                hasMore: true,
+            };
+        throw error;
+    }
     try {
         const stat = await handle.stat();
         if (!stat.isFile()) return empty("unavailable");
@@ -130,7 +206,7 @@ export async function readApplicationLogs(
             offset = 0;
             reset = true;
         }
-        const buffer = Buffer.alloc(Math.min(readBytes, stat.size - offset));
+        const buffer = Buffer.alloc(Math.min(byteBudget, stat.size - offset));
         signal.throwIfAborted();
         const { bytesRead } = await handle.read(
             buffer,
@@ -146,13 +222,13 @@ export async function readApplicationLogs(
         }
         const entries: ApplicationLogPage["entries"] = [];
         let consumed = start;
-        while (start < bytesRead && entries.length < rowLimit) {
+        while (start < bytesRead && entries.length < rowBudget) {
             const end = buffer.indexOf(10, start);
             if (end < 0 || end >= bytesRead) break;
             try {
                 const entry = parseLogEntry(
                     JSON.parse(buffer.toString("utf8", start, end)),
-                    `${selected.file}:${offset + start}`,
+                    `${stream}:${selected.file}:${offset + start}`,
                 );
                 if (entry) entries.push(entry);
             } catch {
@@ -162,7 +238,7 @@ export async function readApplicationLogs(
             consumed = start;
         }
         // Skip oversized foreign records rather than pinning the tail to one line forever.
-        if (consumed === 0 && bytesRead === readBytes) consumed = bytesRead;
+        if (consumed === 0 && bytesRead === byteBudget) consumed = bytesRead;
         const position = offset + consumed;
 
         return {
@@ -176,4 +252,96 @@ export async function readApplicationLogs(
     } finally {
         await handle.close();
     }
-}
+};
+
+/** Merge fixed core/web streams with independent opaque cursors and a shared 256 KiB/100-row ceiling. */
+export const readApplicationLogs = async (
+    cursorValue: string | null,
+    signal: AbortSignal,
+    configuration: LogConfiguration = logConfiguration(),
+): Promise<ApplicationLogPage> => {
+    const cursors = decodeStreamCursors(cursorValue);
+    signal.throwIfAborted();
+    if (!configuration.fileEnabled)
+        return {
+            entries: [],
+            cursor: cursorValue,
+            reset: false,
+            hasMore: false,
+            state: "unavailable",
+        };
+
+    const streams = ["application", "core"] as const;
+    const inventories = await Promise.all(
+        streams.map((stream) => streamFiles(stream, signal, configuration)),
+    );
+    // An existing empty file may grow after inspection, so reserve its budget before either read starts.
+    const active = Math.max(
+        1,
+        inventories.filter(({ files }) => files.length).length,
+    );
+    // A viewer reset clears its whole cache, so refresh both snapshots if either retained position has expired.
+    const refresh = streams.some((stream, index) => {
+        const cursor = decode(cursors[stream]);
+        const inventory = inventories[index];
+        if (!cursor || !inventory?.available) return false;
+        const file = inventory.files.find((item) => item.file === cursor.file);
+        return !file || cursor.offset > file.size;
+    });
+    const pages = await Promise.all(
+        streams.map((stream, index) => {
+            const inventory = inventories[index];
+            if (!inventory) throw new Error("Missing log stream inventory");
+            return readStream(
+                refresh ? null : cursors[stream],
+                signal,
+                configuration,
+                stream,
+                inventory.files,
+                inventory.available,
+                // Legacy web records were capped by UTF-16 length and may need up to 192 KiB; new core records are byte-capped.
+                active === 1
+                    ? readBytes
+                    : stream === "application"
+                      ? 192 * 1024
+                      : 64 * 1024,
+                Math.floor(rowLimit / active),
+            );
+        }),
+    );
+    // Rotation during open/read requires another bounded snapshot, never an acknowledgement of the other stream alone.
+    if (pages.some((page) => page.reset))
+        return {
+            entries: [],
+            cursor: null,
+            reset: true,
+            hasMore: true,
+            state: "ready",
+        };
+    const [application, core] = pages;
+    if (!application || !core) throw new Error("Missing log stream page");
+
+    return {
+        entries: pages
+            .flatMap((page) => page.entries)
+            .sort(
+                (left, right) =>
+                    left.timestamp.localeCompare(right.timestamp) ||
+                    left.id.localeCompare(right.id),
+            ),
+        cursor: Buffer.from(
+            JSON.stringify({
+                version: 2,
+                application: application.cursor,
+                core: core.cursor,
+            }),
+        ).toString("base64url"),
+        reset: refresh,
+        hasMore: pages.some((page) => page.hasMore),
+        state: pages.some((page) => page.state === "unavailable")
+            ? "unavailable"
+            : pages.some((page) => page.state === "ready")
+              ? "ready"
+              : "empty",
+    };
+};

@@ -1,19 +1,15 @@
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
+import dayjs from "@repo/dayjs";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Separator } from "@repo/design-system/components/separator";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
+import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
-
+import { Fragment } from "react";
 import { money } from "@/lib/wealth/format";
 import type { UpcomingPayments } from "@/lib/wealth/overview";
-
 import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
-import {
-    Section,
-    SectionContent,
-    SectionDescription,
-    SectionHeader,
-    SectionTitle,
-} from "../shared/section";
 import { TextLink } from "../shared/text-link";
 import styles from "../shared/visuals.module.css";
 import { relativeDay } from "./dates";
@@ -73,80 +69,118 @@ export const UpcomingPanel = ({
             />
         ) : (
             <>
-                <dl className="grid grid-cols-2 gap-4 border-b border-kumo-line pb-4">
+                <dl className="grid grid-cols-2 gap-4 px-3 py-3 text-center">
                     <div>
-                        <dt className="text-sm text-kumo-subtle">Going out</dt>
-                        <dd className="mt-0.5 text-lg font-semibold">
-                            {money(upcoming.outgoing, upcoming.currency, true)}
+                        <dt className="flex flex-row items-center gap-1 justify-center text-sm text-kumo-subtle">
+                            Going out{" "}
+                        </dt>
+
+                        <dd className="mt-0.5 text-lg font-semibold text-red-800 flex flex-row items-center gap-1 justify-center">
+                            -{money(upcoming.outgoing, upcoming.currency, true)}
                         </dd>
                     </div>
-                    <div>
-                        <dt className="text-sm text-kumo-subtle">Coming in</dt>
-                        <dd className="mt-0.5 text-lg font-semibold">
-                            {money(upcoming.incoming, upcoming.currency, true)}
+
+                    <div className="border-l-2 border-kumo-line">
+                        <dt className="flex flex-row items-center gap-1 justify-center text-sm text-kumo-subtle">
+                            Coming in
+                        </dt>
+                        <dd className="mt-0.5 text-lg font-semibold text-emerald-700 flex flex-row items-center gap-1 justify-center">
+                            +{money(upcoming.incoming, upcoming.currency, true)}
                         </dd>
                     </div>
                 </dl>
 
-                <div className="-mx-2 space-y-3">
+                <div className="-mx-3 space-y-3 mt-4 px-3">
                     {byDate(visible).map(([date, rows]) => (
-                        <section
-                            key={date}
-                            aria-label={relativeDay(date, upcoming.range.from)}
-                        >
-                            <h3 className="px-2 text-xs! font-medium text-kumo-subtle">
-                                {relativeDay(date, upcoming.range.from)}
-                            </h3>
-                            <ul className="mt-1">
-                                {rows.map((row) => {
-                                    const income =
-                                        row.entry.direction === "income";
+                        <Fragment key={date}>
+                            <section
+                                aria-label={relativeDay(
+                                    date,
+                                    upcoming.range.from,
+                                )}
+                                className="flex flex-row gap-3 px-3"
+                            >
+                                <div className="flex flex-row items-start gap-2">
+                                    <div className="flex flex-col gap-0.5 items-center justify-center size-11 rounded-lg bg-accent text-center shrink-0 grow-0">
+                                        {/* {relativeDay(date, upcoming.range.from)} */}
+                                        <span className="text-base leading-none font-bold">
+                                            {dayjs(date).format("D")}
+                                        </span>
+                                        <span className="text-[11px] leading-none text-kumo-subtle font-medium">
+                                            {dayjs(date).format("MMM")}
+                                        </span>
+                                    </div>
+                                </div>
 
-                                    return (
-                                        <li key={row.id}>
-                                            <Link
-                                                href={row.entry.href}
-                                                className={`${styles.rowLink} flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-primary`}
-                                            >
-                                                <span className="min-w-0">
-                                                    <span className="block truncate text-sm font-medium">
-                                                        {row.entry.name}
-                                                    </span>
-                                                    <span className="block text-xs text-kumo-subtle">
-                                                        {
-                                                            PLAN_FREQUENCIES[
-                                                                row.entry
-                                                                    .frequency
-                                                            ]
-                                                        }
-                                                        {income
-                                                            ? " income"
-                                                            : ""}
-                                                    </span>
-                                                </span>
-                                                <span
-                                                    className={`shrink-0 text-sm font-medium tabular-nums ${income ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                                <ul className="w-full">
+                                    {rows.map((row) => {
+                                        const income =
+                                            row.entry.direction === "income";
+
+                                        return (
+                                            <li key={row.id}>
+                                                <Link
+                                                    href={row.entry.href}
+                                                    className={`${styles.rowLink} flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-primary`}
                                                 >
-                                                    {income ? "+" : ""}
-                                                    {money(
-                                                        row.entry.amount,
-                                                        row.entry.currency,
-                                                        true,
-                                                    )}
-                                                </span>
-                                            </Link>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </section>
+                                                    <span className="min-w-0 max-w-[80%]">
+                                                        <span className="block truncate text-sm font-medium w-full">
+                                                            {row.entry.name}
+                                                        </span>
+
+                                                        <span className="block text-xs text-kumo-subtle">
+                                                            {
+                                                                PLAN_FREQUENCIES[
+                                                                    row.entry
+                                                                        .frequency
+                                                                ]
+                                                            }
+                                                            {income
+                                                                ? " income"
+                                                                : ""}
+                                                        </span>
+                                                    </span>
+
+                                                    <span
+                                                        className={`shrink-0 text-sm font-bold tabular-nums ${income ? "text-emerald-700 dark:text-emerald-400" : "text-gray-700"}`}
+                                                    >
+                                                        {income ? "+" : "-"}
+                                                        {money(
+                                                            row.entry.amount,
+                                                            row.entry.currency,
+                                                            true,
+                                                        )}
+                                                    </span>
+                                                </Link>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </section>
+
+                            <Separator className="last-of-type:hidden bg-accent" />
+                        </Fragment>
                     ))}
                 </div>
 
                 {hidden > 0 && (
-                    <TextLink href="/bills">
-                        {hidden} more in the bills calendar
-                    </TextLink>
+                    <div className="p-2 pt-0">
+                        <Link
+                            href="/bills"
+                            className="w-full hover:no-underline!"
+                        >
+                            <Button
+                                variant="secondary"
+                                className="h-10! hover:bg-primary/10! hover:text-primary! w-full text-center items-center justify-center gap-1 group/button"
+                            >
+                                See {hidden} more in the bills calendar{" "}
+                                <IconArrowRight
+                                    stroke={3}
+                                    className="opacity-30 size-4 group-hover/button:opacity-100 transition-all duration-200 group-hover/button:translate-x-0.5"
+                                />
+                            </Button>
+                        </Link>
+                    </div>
                 )}
             </>
         )
@@ -161,23 +195,28 @@ export const UpcomingPanel = ({
     );
 
     return (
-        <Section className="h-full [&>[data-slot=frame]]:h-full">
-            <SectionHeader>
-                <div>
-                    <div className="flex items-center gap-0.5">
-                        <SectionTitle>Coming up</SectionTitle>
-                        <InfoPopover title="Coming up">
-                            Income, bills and repayments scheduled in Budget for
-                            the next 14 days, including today. Planned dates are
-                            not payment confirmations, and items hidden from the
-                            bills calendar are hidden here too.
-                        </InfoPopover>
+        <section className="border-2 border-accent bg-accent rounded-xl">
+            <div className="px-5 py-2.5">
+                <div className="flex flex-row items-center gap-2 justify-between">
+                    <div className="flex flex-col gap-0.5">
+                        <h2 className="text-[15px]! font-bold">
+                            Upcoming payments
+                        </h2>
+                        <p className="text-xs text-kumo-subtle font-normal">
+                            Next 14 days
+                        </p>
                     </div>
-                    <SectionDescription>The next 14 days</SectionDescription>
+
+                    <InfoPopover title="Coming up">
+                        Income, bills and repayments scheduled in Budget for the
+                        next 14 days, including today. Planned dates are not
+                        payment confirmations, and items hidden from the bills
+                        calendar are hidden here too.
+                    </InfoPopover>
                 </div>
-                <TextLink href="/bills">Bills calendar</TextLink>
-            </SectionHeader>
-            <SectionContent className="flex-1">{body}</SectionContent>
-        </Section>
+            </div>
+
+            <div className="flex-1 rounded-xl bg-white p-1">{body}</div>
+        </section>
     );
 };

@@ -39,6 +39,8 @@ export function createLifecycle(
     report: (
         phase: RuntimeState["phase"],
         diagnostic: SafeDiagnostic,
+        error?: unknown,
+        retryAfterMs?: number,
     ) => void = () => {},
 ) {
     const state: RuntimeState = { ready: false, phase: "starting" };
@@ -91,7 +93,7 @@ export function createLifecycle(
                           options.connectivityRetryMs,
                       )
                     : options.connectivityRetryMs;
-            report(failure, safeDiagnostic(error));
+            report(failure, safeDiagnostic(error), error, delay);
             if (failure === "connectivity")
                 progress.reset({ preserveElapsed: !wasReady });
             progress.retry(delay);

@@ -283,18 +283,24 @@ test("retry budget is finite and large Retry-After is not shortened", async () =
     );
 });
 
-test("network failures retry reads but not unsafe writes, without leaking causes", async () => {
+test("network failures retain diagnostic causes behind fixed messages and retry reads but not unsafe writes", async () => {
     let calls = 0;
+    const failure = new Error("secret request data", {
+        cause: Object.assign(new Error("socket closed"), {
+            code: "ECONNRESET",
+        }),
+    });
     const sdk = client(async () => {
         calls++;
-        throw new Error("secret request data");
+        throw failure;
     });
     await assert.rejects(
         sdk.getMe(),
         (e) =>
             isCode("network")(e) &&
             !e.message.includes("secret") &&
-            e.cause === undefined,
+            e.cause === failure &&
+            !JSON.stringify(e).includes("secret"),
     );
     assert.equal(calls, 3);
     await assert.rejects(
@@ -373,8 +379,34 @@ test("rejects invalid JSON, non-objects and oversized success responses", async 
                 new Response("<html>bad gateway</html>", { status: 502 }),
             { maxRetries: 0 },
         ).getMe(),
-        (e) => e instanceof RedbarkApiError && e.error === null,
+        (e) =>
+            e instanceof RedbarkApiError &&
+            e.error === null &&
+            e.cause.cause instanceof SyntaxError,
     );
+});
+
+test("response stream failures retain the original local cause", async () => {
+    const failure = Object.assign(
+        new Error("socket terminated during body read"),
+        { code: "ECONNRESET" },
+    );
+    const sdk = client(
+        async () =>
+            new Response(
+                new ReadableStream({
+                    start(controller) {
+                        controller.error(failure);
+                    },
+                }),
+            ),
+        { maxRetries: 0 },
+    );
+    await assert.rejects(sdk.getMe(), (error) => {
+        assert.ok(isCode("network")(error));
+        assert.equal(error.cause, failure);
+        return true;
+    });
 });
 
 test("JSON bodies reject cycles and BigInt; no-store provider header is explicit", async () => {

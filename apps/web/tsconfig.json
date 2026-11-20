@@ -6,7 +6,8 @@
         "paths": {
             "@/*": ["./*"],
             "@repo/shared/*": ["../../packages/shared/src/*"],
-            "@repo/*": ["../../packages/*"]
+            "@repo/*": ["../../packages/*"],
+            "@bklitui/*": ["../../packages/design-system/components/*"]
         }
     },
     "include": [

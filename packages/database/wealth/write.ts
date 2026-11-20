@@ -28,6 +28,7 @@ async function dispatch(
     sql: Transaction,
     user: string,
     command: WealthCommand,
+    options: WealthWriteOptions,
 ): Promise<string> {
     switch (command.action) {
         case "investment.pricing":
@@ -43,7 +44,7 @@ async function dispatch(
         case "asset.update":
         case "asset.archive":
         case "asset.value":
-            return writeAsset(sql, user, command);
+            return writeAsset(sql, user, command, options);
         case "liability.create":
             return saveLiability(sql, user, command.liability);
         case "liability.update":
@@ -83,6 +84,7 @@ export async function writeWealthInTransaction(
     sql: Transaction,
     user: string,
     command: WealthCommand,
+    options: WealthWriteOptions = {},
 ): Promise<{ success: true; id: string }> {
     // Quote history takes a User foreign-key lock; acquire the shared asset lock before the owner lock to avoid a cycle.
     if (
@@ -116,21 +118,31 @@ export async function writeWealthInTransaction(
         );
     const result = {
         success: true as const,
-        id: await dispatch(sql, user, command),
+        id: await dispatch(sql, user, command, options),
     };
     await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
 
     return result;
 }
-export async function writeWealth(user: string, command: WealthCommand) {
+/** Server-owned permissions supplied only after fresh subscription verification. */
+export interface WealthWriteOptions {
+    allowPropertyAutomation?: boolean;
+}
+
+/** Validate untrusted commands before entering the owner-serialized transaction. */
+export const writeWealth = async (
+    user: string,
+    command: WealthCommand,
+    options: WealthWriteOptions = {},
+) => {
     const parsed = wealthCommandSchema.safeParse(command);
     if (!parsed.success)
         throw new DomainError("Check the amounts and required fields", 400);
 
     return inTransaction(
-        (sql) => writeWealthInTransaction(sql, user, parsed.data),
+        (sql) => writeWealthInTransaction(sql, user, parsed.data, options),
         command.action === "snapshot.create"
             ? "repeatable read"
             : "read committed",
     );
-}
+};

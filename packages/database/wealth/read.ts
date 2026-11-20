@@ -2,6 +2,7 @@ import "server-only";
 
 import { toPublicId } from "@repo/shared/records/identifiers";
 import { recordHref, recordLink } from "@repo/shared/records/links";
+import { propertyValueResponseSchema } from "@repo/shared/wealth/property-valuations";
 import type { WealthReadScope } from "@repo/shared/wealth/scopes";
 import {
     type Asset,
@@ -34,7 +35,8 @@ import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
 
 const defined = (value: string | null): value is string => value !== null;
-export function propertyAsset(row: PropertyRow): Asset {
+/** Shape persisted property details and normalize timestamps for the public UTC contract. */
+export const propertyAsset = (row: PropertyRow): Asset => {
     return {
         id: row.id,
         kind: "property",
@@ -68,6 +70,20 @@ export function propertyAsset(row: PropertyRow): Asset {
             ? `/api/properties/${toPublicId("property", row.id)}/cover?v=${encodeURIComponent(row.cover_photo_path.split("/").pop() ?? "")}`
             : null,
         property: {
+            countryCode: row.country_code ?? null,
+            automaticValuation: row.automatic_valuation ?? false,
+            valuationSync: {
+                lastCheckedAt: row.valuation_last_checked_at
+                    ? new Date(row.valuation_last_checked_at).toISOString()
+                    : null,
+                nextCheckAt: row.valuation_next_check_at
+                    ? new Date(row.valuation_next_check_at).toISOString()
+                    : null,
+                lastErrorCode: row.valuation_last_error_code ?? null,
+                estimate: row.valuation_estimate
+                    ? propertyValueResponseSchema.parse(row.valuation_estimate)
+                    : null,
+            },
             addressLine1: row.address_line_1,
             addressLine2: row.address_line_2,
             addressCity: row.address_city,
@@ -78,7 +94,7 @@ export function propertyAsset(row: PropertyRow): Asset {
             realestatePropertyId: row.au_realestate_property_id,
         },
     };
-}
+};
 export function vehicleAsset(row: VehicleRow): Asset {
     return {
         id: row.id,
@@ -248,36 +264,9 @@ export async function readPortfolio(
     const [properties, vehicles, others, debts, accounts, holdings, supers] =
         await Promise.all([
             collectRows((a, b) =>
-                queryResult<
-                    Pick<
-                        Tables<"property">,
-                        | "id"
-                        | "deleted_at"
-                        | "loan1_linked_liability"
-                        | "loan2_linked_liability"
-                        | "loan3_linked_liability"
-                        | "loan4_linked_liability"
-                        | "name"
-                        | "currency"
-                        | "wealth_purchase_value"
-                        | "purchase_value"
-                        | "wealth_current_value"
-                        | "current_value"
-                        | "valuation_date"
-                        | "is_primary_residence"
-                        | "cover_photo_path"
-                        | "address_line_1"
-                        | "address_line_2"
-                        | "address_city"
-                        | "address_state"
-                        | "address_postcode"
-                        | "move_in_date"
-                        | "move_out_date"
-                        | "au_realestate_property_id"
-                    >
-                >(
+                queryResult<PropertyRow>(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan1_linked_liability", t."loan2_linked_liability", t."loan3_linked_liability", t."loan4_linked_liability", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."is_primary_residence", t."cover_photo_path", t."address_line_1", t."address_line_2", t."address_city", t."address_state", t."address_postcode", t."move_in_date", t."move_out_date", t."au_realestate_property_id" from stash."property" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan1_linked_liability", t."loan2_linked_liability", t."loan3_linked_liability", t."loan4_linked_liability", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."is_primary_residence", t."cover_photo_path", t."address_line_1", t."address_line_2", t."address_city", t."address_state", t."address_postcode", t."move_in_date", t."move_out_date", t."au_realestate_property_id", t."country_code", t."automatic_valuation", t."valuation_last_checked_at", t."valuation_next_check_at", t."valuation_last_error_code", t."valuation_estimate" from stash."property" t  where t."user" = ${userId} order by t."id" desc limit ${b - a + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -677,7 +666,7 @@ export async function readWealth(
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."id" desc limit ${to - from + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."date" desc, t."id" desc limit ${to - from + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,

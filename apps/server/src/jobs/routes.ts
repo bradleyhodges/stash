@@ -7,7 +7,13 @@ import {
 } from "@repo/shared/jobs/schema";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
-function failure(error: unknown, reply: FastifyReply) {
+import { reportCoreRequestFailure } from "../logging.js";
+
+/** Keep request errors safe while retaining unexpected storage failures for administrators. */
+const failure = (error: unknown, reply: FastifyReply) => {
+    if (!(error instanceof JobAccessError) || error.status >= 500)
+        reportCoreRequestFailure("jobs_request", error, reply.request, 503);
+
     return reply
         .code(error instanceof JobAccessError ? error.status : 503)
         .send({
@@ -16,7 +22,7 @@ function failure(error: unknown, reply: FastifyReply) {
                     ? error.message
                     : "Jobs are temporarily unavailable",
         });
-}
+};
 
 /** Requests only persist commands. The internal runtime owns every runner invocation. */
 export function jobRoutes(

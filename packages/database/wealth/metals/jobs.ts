@@ -11,6 +11,7 @@ import { claimMetalRequest, recordMetalPrice } from "./repository";
 export async function syncMetalPrices({
     signal,
     readPrice,
+    reportFailure,
 }: {
     signal: AbortSignal;
     readPrice: (
@@ -18,6 +19,15 @@ export async function syncMetalPrices({
         currency: string,
         signal: AbortSignal,
     ) => Promise<MetalQuoteInput>;
+    reportFailure?: (
+        error: unknown,
+        context: {
+            metal: MetalSymbol;
+            currency: string;
+            requestId: string;
+            stage: "fetch" | "save";
+        },
+    ) => void;
 }) {
     let updated = 0,
         failed = 0,
@@ -31,13 +41,22 @@ export async function syncMetalPrices({
             skipped++;
             continue;
         }
+        let stage: "fetch" | "save" = "fetch";
         try {
             const quote = await readPrice(metal, request.currency, signal);
+            stage = "save";
             await inTransaction((sql) =>
                 recordMetalPrice(sql, request.id, quote),
             );
             updated++;
-        } catch {
+        } catch (error) {
+            if (!signal.aborted)
+                reportFailure?.(error, {
+                    metal,
+                    currency: request.currency,
+                    requestId: request.id,
+                    stage,
+                });
             await inTransaction(async (sql) => {
                 await sql`update stash.precious_metal_request set status='failed',completed_at=now(),error_code='price_sync_failed' where id=${request.id} and status='pending'`;
             });

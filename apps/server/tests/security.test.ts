@@ -124,7 +124,7 @@ test("CIDR proxy trust rejects malformed prefixes and matches IPv4 mapped peers 
     assert.equal(trust("192.168.1.1", 0), false);
 });
 
-test("request errors and logs never expose URLs, credentials or exception messages", async () => {
+test("public request errors and access logs never expose URLs, credentials or exception messages", async () => {
     const lines: string[] = [];
     const app = await buildServer({
         config: readConfig({}),

@@ -46,6 +46,7 @@ const button = (label: string) => {
 };
 
 beforeEach(() => {
+    vi.stubGlobal("scrollTo", vi.fn());
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("matchMedia", (query: string) => ({
         matches: false,
@@ -83,6 +84,79 @@ const render = async () => {
 };
 
 describe("application log viewer", () => {
+    it("shows the specific failure summary before the entry is expanded", async () => {
+        const summary =
+            "Monthly property valuation failed: Realestate.com.au limited the request rate (HTTP 429).";
+        fetchLogs.mockResolvedValue(
+            respond(
+                page({
+                    entries: [
+                        {
+                            id: "property-failure",
+                            timestamp: "2026-11-05T05:12:07.413Z",
+                            event: "property.failed",
+                            message: "A property valuation operation failed",
+                            level: "warn",
+                            details: {
+                                operation: "monthly",
+                                context: { summary },
+                            },
+                        },
+                    ],
+                }),
+            ),
+        );
+        await render();
+        const trigger = container.querySelector(
+            '[data-slot="log-entry"] button[aria-expanded="false"]',
+        );
+        expect(trigger?.textContent).toContain(summary);
+        expect(trigger?.textContent).not.toContain(
+            "A property valuation operation failed",
+        );
+    });
+
+    it("keeps the merged process streams chronological when a later page contains older events", async () => {
+        const template = page().entries[0];
+        if (!template) throw new Error("Missing log fixture");
+        fetchLogs
+            .mockResolvedValueOnce(
+                respond(
+                    page({
+                        hasMore: true,
+                        entries: [
+                            {
+                                ...template,
+                                id: "recent",
+                                timestamp: "2026-10-18T12:01:00.000Z",
+                                details: { operation: "recent_web" },
+                            },
+                        ],
+                    }),
+                ),
+            )
+            .mockResolvedValue(
+                respond(
+                    page({
+                        entries: [
+                            {
+                                ...template,
+                                id: "older",
+                                details: { operation: "older_core" },
+                            },
+                        ],
+                    }),
+                ),
+            );
+        await render();
+        await act(async () => vi.advanceTimersByTime(250));
+        const entries = [
+            ...container.querySelectorAll('[data-slot="log-entry"]'),
+        ];
+        expect(entries).toHaveLength(2);
+        expect(entries[0]?.textContent).toContain("recent_web");
+        expect(entries[1]?.textContent).toContain("older_core");
+    });
     it("renders real entries and preserves the cursor through pause and resume", async () => {
         fetchLogs.mockResolvedValue(respond());
         await render();

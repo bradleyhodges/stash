@@ -60,6 +60,8 @@ export function readAssetDetails(
     if (kind === "property")
         return {
             property: {
+                countryCode: textOrNull(form, "countryCode"),
+                automaticValuation: form.get("automaticValuation") === "true",
                 addressLine1: textOrNull(form, "addressLine1"),
                 addressLine2: textOrNull(form, "addressLine2"),
                 addressCity: textOrNull(form, "addressCity"),

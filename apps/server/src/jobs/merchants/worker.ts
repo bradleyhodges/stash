@@ -1,5 +1,6 @@
 import type { MerchantCooldown } from "@repo/database/merchants/cooldowns";
 
+import type { JobFailureReporter } from "../reporting.js";
 import {
     type Candidate,
     type createProviders,
@@ -17,6 +18,7 @@ export async function enrich(
     signal: AbortSignal,
     maxJobs = 60,
     concurrency = 1,
+    reportFailure?: JobFailureReporter,
 ) {
     signal.throwIfAborted();
     const rules = (await store.call("match_rules", { limit: 200 })) as {
@@ -163,14 +165,25 @@ export async function enrich(
                 } else throw new EnrichmentError("missing_identity");
                 result.processed++;
             } catch (error) {
+                const context = {
+                    merchantId: job.id,
+                    stage: job.stage,
+                    attempt: job.attempts + 1,
+                };
                 if (
                     error instanceof EnrichmentError &&
                     error.code.startsWith("database_")
                 ) {
                     stopped = true;
+                    if (!signal.aborted)
+                        reportFailure?.(error, {
+                            ...context,
+                            action: "stop",
+                            reason: "database_result_uncertain",
+                        });
                     throw error;
                 }
-                // Never report descriptors, API bodies, headers, or raw transport error messages.
+                // Durable workflow codes stay fixed; detailed diagnostics use a separate administrator boundary.
                 const code =
                     error instanceof EnrichmentError
                         ? error.code
@@ -186,6 +199,13 @@ export async function enrich(
                     code === "provider_insufficient_quota" ||
                     code === "merchant_rules_pending" ||
                     code.endsWith("_not_configured");
+                if (!signal.aborted)
+                    reportFailure?.(error, {
+                        ...context,
+                        code,
+                        action: deferred ? "defer" : "retry",
+                        stopped: shouldStop,
+                    });
                 await store.call(deferred ? "defer" : "retry", {
                     ...data,
                     code,

@@ -15,8 +15,9 @@ export class BackupProcessError extends Error {
     constructor(
         readonly code: FailureCode,
         readonly exitCode?: number,
+        options?: ErrorOptions,
     ) {
-        super(`Backup database operation failed (${code})`);
+        super(`Backup database operation failed (${code})`, options);
         this.name = "BackupProcessError";
     }
 }
@@ -38,7 +39,11 @@ export async function runBackupProcess(options: {
         throw new Error("Invalid backup process timeout");
     if (options.signal?.aborted) throw new BackupProcessError("cancelled");
     const file = options.output
-        ? await open(options.output, "wx", 0o600)
+        ? await open(options.output, "wx", 0o600).catch((cause: unknown) => {
+              throw new BackupProcessError("output_failed", undefined, {
+                  cause,
+              });
+          })
         : undefined;
     const output =
         file?.createWriteStream({ autoClose: true, flush: true }) ??
@@ -52,8 +57,8 @@ export async function runBackupProcess(options: {
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let hasWarnings = false;
-    const stop = (code: FailureCode) => {
-        failure ??= new BackupProcessError(code);
+    const stop = (code: FailureCode, cause?: unknown) => {
+        failure ??= new BackupProcessError(code, undefined, { cause });
         if (child && child.exitCode === null && child.signalCode === null) {
             child.kill("SIGTERM");
             killTimer ??= setTimeout(() => child?.kill("SIGKILL"), 2000);
@@ -74,6 +79,8 @@ export async function runBackupProcess(options: {
                     "code" in error && error.code === "ENOENT"
                         ? "command_not_found"
                         : "command_failed",
+                    undefined,
+                    { cause: error },
                 );
             });
             running.once("close", (code) => {
@@ -93,8 +100,8 @@ export async function runBackupProcess(options: {
         timeout = setTimeout(() => stop("timeout"), options.timeoutMs);
         timeout.unref();
         if (!running.stdout) throw new BackupProcessError("command_failed");
-        const copied = pipeline(running.stdout, output).catch(() =>
-            stop("output_failed"),
+        const copied = pipeline(running.stdout, output).catch(
+            (error: unknown) => stop("output_failed", error),
         );
         await Promise.all([ended, copied]);
         if (failure) throw failure;
@@ -102,10 +109,10 @@ export async function runBackupProcess(options: {
         return { hasWarnings };
     } catch (error) {
         output.destroy();
-        if (file) {
+        if (file && options.output) {
             await file.close();
             try {
-                await unlink(options.output!);
+                await unlink(options.output);
             } catch (cleanupError) {
                 throw new AggregateError(
                     [error, cleanupError],
@@ -115,7 +122,9 @@ export async function runBackupProcess(options: {
         }
         throw error instanceof BackupProcessError
             ? error
-            : new BackupProcessError("output_failed");
+            : new BackupProcessError("output_failed", undefined, {
+                  cause: error,
+              });
     } finally {
         if (timeout) clearTimeout(timeout);
         if (killTimer) clearTimeout(killTimer);

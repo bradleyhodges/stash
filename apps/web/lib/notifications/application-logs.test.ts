@@ -65,6 +65,166 @@ afterEach(async () => {
 });
 
 describe("application file logs", () => {
+    it("preserves useful causes and process diagnostics while removing embedded credentials", () => {
+        const details = safeErrorDetails(
+            Object.assign(
+                new Error(
+                    "pg_dump failed: password=database-secret; https://host.test/path?api_key=query-secret&mode=safe " +
+                        "https://discord.com/api/webhooks/123/webhook-secret",
+                    {
+                        cause: Object.assign(new Error("open output failed"), {
+                            code: "ENOSPC",
+                            syscall: "write",
+                            errno: -28,
+                        }),
+                    },
+                ),
+                { exitCode: 1 },
+            ),
+        );
+        expect(details.error).toMatchObject({
+            exitCode: 1,
+            cause: {
+                message: "open output failed",
+                code: "ENOSPC",
+                syscall: "write",
+                errno: "-28",
+            },
+        });
+        const encoded = JSON.stringify(details);
+        expect(encoded).toContain("pg_dump failed");
+        expect(encoded).toContain("mode=safe");
+        expect(encoded).not.toMatch(
+            /database-secret|query-secret|webhook-secret/,
+        );
+    });
+
+    it("merges independent core and web streams with a shared page bound and independent cursors", async () => {
+        const config = await fixture();
+        await writeFile(
+            join(config.directory, "application.log"),
+            record("web").repeat(130),
+        );
+        await writeFile(
+            join(config.directory, "core.log"),
+            record("core").repeat(130),
+        );
+        let page = await read(config);
+        expect(page.entries).toHaveLength(100);
+        expect(
+            new Set(page.entries.map((entry) => entry.details.operation)),
+        ).toEqual(new Set(["web", "core"]));
+        const entries = [...page.entries];
+        while (page.hasMore) {
+            page = await read(config, page.cursor);
+            expect(page.entries.length).toBeLessThanOrEqual(100);
+            entries.push(...page.entries);
+        }
+        expect(entries).toHaveLength(260);
+        expect(new Set(entries.map((entry) => entry.id)).size).toBe(260);
+        await appendFile(
+            join(config.directory, "application.log"),
+            record("new_web"),
+        );
+        await rename(
+            join(config.directory, "core.log"),
+            join(config.directory, "core1.log"),
+        );
+        await writeFile(join(config.directory, "core.log"), record("new_core"));
+        const next = await read(config, page.cursor);
+        expect(
+            new Set(next.entries.map((entry) => entry.details.operation)),
+        ).toEqual(new Set(["new_web", "new_core"]));
+        expect(next.reset).toBe(false);
+        expect((await read(config, next.cursor)).entries).toEqual([]);
+    });
+
+    it("uses a separate fixed core rotation namespace and returns its records to Application logs", async () => {
+        const config = await fixture();
+        const core = createApplicationLogger({ ...config, stream: "core" });
+        loggers.push(core);
+        const consoleTransport = core.logger.transports[0];
+        if (consoleTransport) consoleTransport.silent = true;
+        core.error("property.failed", {
+            operation: "search",
+            code: "service_unavailable",
+            status: 503,
+        });
+        await vi.waitFor(async () => {
+            expect(await readdir(config.directory)).toContain("core.log");
+            const page = await read(config);
+            expect(page.entries[0]?.event).toBe("property.failed");
+            expect(page.entries[0]?.details.operation).toBe("search");
+        });
+        expect(await readdir(config.directory)).not.toContain(
+            "application.log",
+        );
+    });
+
+    it("accepts a legacy web cursor without replaying acknowledged web records", async () => {
+        const config = await fixture();
+        await writeFile(
+            join(config.directory, "application.log"),
+            record("acknowledged_web"),
+        );
+        const first = await read(config);
+        const legacy = JSON.parse(
+            Buffer.from(first.cursor ?? "", "base64url").toString("utf8"),
+        ).application;
+        await appendFile(
+            join(config.directory, "application.log"),
+            record("new_web"),
+        );
+        await writeFile(join(config.directory, "core.log"), record("core"));
+        const page = await read(config, legacy);
+        expect(page.reset).toBe(false);
+        expect(
+            new Set(page.entries.map((entry) => entry.details.operation)),
+        ).toEqual(new Set(["new_web", "core"]));
+        for (const cursors of [
+            { version: 2, application: "../../secret", core: null },
+            { version: 2, application: null, core: "not-a-cursor" },
+            { version: 2, application: null, core: null, path: "secret" },
+        ])
+            await expect(
+                read(
+                    config,
+                    Buffer.from(JSON.stringify(cursors)).toString("base64url"),
+                ),
+            ).rejects.toBeInstanceOf(InvalidLogCursor);
+    });
+
+    it("refreshes both stream snapshots when one cursor expires so the viewer reset retains the other stream", async () => {
+        const config = await fixture();
+        await writeFile(
+            join(config.directory, "application.log"),
+            record("retained_web"),
+        );
+        await writeFile(
+            join(config.directory, "core.log"),
+            record("expired_core"),
+        );
+        const first = await read(config);
+        await rename(
+            join(config.directory, "core.log"),
+            join(config.directory, "expired.log"),
+        );
+        await writeFile(
+            join(config.directory, "core.log"),
+            record("replacement_core"),
+        );
+        await appendFile(
+            join(config.directory, "application.log"),
+            record("new_web"),
+        );
+        const refreshed = await read(config, first.cursor);
+        expect(refreshed.reset).toBe(true);
+        expect(
+            new Set(refreshed.entries.map((entry) => entry.details.operation)),
+        ).toEqual(new Set(["retained_web", "new_web", "replacement_core"]));
+        expect((await read(config, refreshed.cursor)).entries).toEqual([]);
+    });
+
     it("keeps known fields and redacts credentials in context", () => {
         expect(
             safeLogDetails({
@@ -175,6 +335,67 @@ describe("application file logs", () => {
         });
         expect(JSON.stringify(details).length).toBeLessThanOrEqual(48 * 1024);
         expect(details.error?.message).toContain("more characters");
+    });
+    it("keeps the cause when large context exceeds the record budget", () => {
+        const details = safeLogDetails({
+            ...safeErrorDetails(
+                new Error("Query failed", {
+                    cause: new Error("connection reset"),
+                }),
+            ),
+            context: Object.fromEntries(
+                Array.from({ length: 40 }, (_, index) => [
+                    `field${index}`,
+                    "x".repeat(2000),
+                ]),
+            ),
+        });
+        expect(details.error?.cause).toMatchObject({
+            message: "connection reset",
+        });
+        expect(details.context).toEqual({
+            omitted: "context exceeded the record limit",
+        });
+    });
+    it("bounds Unicode diagnostics by UTF-8 bytes rather than JavaScript character count", () => {
+        const details = safeLogDetails({
+            context: Object.fromEntries(
+                Array.from({ length: 23 }, (_, index) => [
+                    `field${index}`,
+                    "界".repeat(2000),
+                ]),
+            ),
+        });
+        const serialized = JSON.stringify({
+            timestamp: "2026-11-05T01:00:00.000Z",
+            level: "error",
+            event: "request.failed",
+            details,
+        });
+        expect(
+            new TextEncoder().encode(serialized).byteLength,
+        ).toBeLessThanOrEqual(48 * 1024);
+    });
+    it("keeps legacy large Unicode web records readable beside the new core stream", async () => {
+        const config = await fixture();
+        const details = {
+            context: Object.fromEntries(
+                Array.from({ length: 23 }, (_, index) => [
+                    `field${index}`,
+                    "界".repeat(2000),
+                ]),
+            ),
+        };
+        await writeFile(
+            join(config.directory, "application.log"),
+            `${JSON.stringify({ timestamp: "2026-11-05T01:00:00.000Z", level: "error", event: "request.failed", details })}\n`,
+        );
+        await writeFile(join(config.directory, "core.log"), record("core"));
+        const page = await read(config);
+        expect(page.entries).toHaveLength(2);
+        expect(
+            page.entries.some((entry) => entry.event === "request.failed"),
+        ).toBe(true);
     });
     it("rejects foreign events", () => {
         expect(
@@ -328,9 +549,12 @@ describe("application file logs", () => {
             expect(stderr).toHaveBeenCalledWith(
                 expect.stringContaining("logs.unavailable"),
             );
-            expect(stderr.mock.calls.flat().join(" ")).not.toContain(
-                "sensitive path",
-            );
+            const failure = JSON.parse(String(stderr.mock.calls[0]?.[0]));
+            expect(failure.details.error).toMatchObject({
+                code: "ENOSPC",
+                message: "sensitive path",
+            });
+            expect(failure.details.context.action).toContain("disk space");
         } finally {
             stderr.mockRestore();
         }

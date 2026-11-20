@@ -10,6 +10,8 @@ import {
 } from "@repo/database/wealth/rate-history";
 import { configuredFetch } from "@repo/network";
 import { captureSentryException } from "@repo/observability/error";
+import { safeErrorDetails } from "@repo/observability/log-record";
+import { applicationLogger } from "@repo/observability/server";
 
 export interface LoadedRateHistory {
     data: RateHistoryData;
@@ -33,14 +35,20 @@ export async function loadRateHistory(): Promise<LoadedRateHistory> {
         assertRateHistoryRefresh(bundledRateHistory, data);
 
         return { data, source: "live" };
-    } catch {
-        captureSentryException(
-            new Error("RBA rate history refresh failed; using bundled history"),
-            {
-                level: "warning",
-                tags: { feature: "wealth", operation: "load_rate_history" },
+    } catch (error) {
+        applicationLogger().warn("wealth.failed", {
+            ...safeErrorDetails(error),
+            operation: "load_rate_history",
+            context: {
+                source: "RBA",
+                fallback: "bundled",
+                action: "Bundled history is being used because the live benchmark could not be refreshed.",
             },
-        );
+        });
+        captureSentryException(error, {
+            level: "warning",
+            tags: { feature: "wealth", operation: "load_rate_history" },
+        });
 
         return { data: bundledRateHistory, source: "bundled" };
     }
