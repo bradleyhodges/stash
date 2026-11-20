@@ -66,11 +66,13 @@ jobs:
           pnpm --filter @repo/txn-merchant check
           pnpm --filter @repo/txn-merchant test
           pnpm --filter @repo/txn-merchant typecheck
-      - name: Transaction merchant persistence
+      - name: Budget and merchant persistence
         env:
-          MERCHANT_TEST_DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/merchant_rules_test
+          DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/merchant_rules_test
         run: |
+          pnpm --filter @repo/database db:migrate
+          pnpm --filter @repo/database test:budget-recurrence
           pnpm --filter @repo/database typecheck:merchants
-          pnpm --filter @repo/database test:merchant-rules
+          MERCHANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @repo/database test:merchant-rules
       - name: Format check
         run: pnpm run format
