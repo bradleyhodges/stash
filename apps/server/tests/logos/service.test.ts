@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import {
     createLogoService,
+    type LogoServiceOptions,
     merchantNameHash,
 } from "../../src/services/logos/service.js";
 
@@ -52,6 +53,34 @@ test("merchant hash follows v1 NFKC whitespace and case normalization", () => {
             .digest("hex"),
     );
     assert.equal(merchantNameHash("   "), null);
+});
+
+test("logo diagnostics preserve configuration and network failures without changing fallbacks", async () => {
+    for (const stage of ["configuration", "request"] as const) {
+        const error = new Error("Logo dependency failed", {
+            cause: Object.assign(new Error("DNS lookup failed"), {
+                code: "ENOTFOUND",
+            }),
+        });
+        const reports: Parameters<NonNullable<LogoServiceOptions["report"]>>[] =
+            [];
+        const { service } = fixture({
+            enabled: async () => {
+                if (stage === "configuration") throw error;
+                return true;
+            },
+            fetch: async () => {
+                throw error;
+            },
+            report: (...args) => {
+                reports.push(args);
+            },
+        });
+        assert.equal(await service.lookup("example.com", signal()), null);
+        assert.equal(reports[0]?.[1], error);
+        assert.equal(reports[0]?.[2]?.stage, stage);
+        await service.close();
+    }
 });
 test("domainless merchant lookup sends only the v1 hash and never caches ambiguous aliases", async () => {
     const { service, calls } = fixture();

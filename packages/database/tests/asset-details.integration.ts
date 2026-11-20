@@ -169,7 +169,20 @@ async function main() {
                 const [record] = await sql<
                     { row: Tables<"property"> }[]
                 >`select to_jsonb(p) as row from stash.property p where id=${saved.id}`;
-                assert.deepEqual(propertyAsset(record.row).property, property);
+                const syncDefaults = {
+                    countryCode: null,
+                    automaticValuation: false,
+                    valuationSync: {
+                        lastCheckedAt: null,
+                        nextCheckAt: null,
+                        lastErrorCode: null,
+                        estimate: null,
+                    },
+                };
+                assert.deepEqual(propertyAsset(record.row).property, {
+                    ...property,
+                    ...syncDefaults,
+                });
                 await assert.rejects(
                     () =>
                         run({
@@ -200,6 +213,8 @@ async function main() {
                 >`select to_jsonb(p) as row from stash.property p where id=${saved.id}`;
                 assert.deepEqual(propertyAsset(changed.row).property, {
                     ...property,
+                    ...syncDefaults,
+                    realestatePropertyId: null,
                     addressLine2: null,
                     moveOutDate: "2024-01-01",
                 });

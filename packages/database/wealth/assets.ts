@@ -12,6 +12,11 @@ import type { Tables } from "../types/supabase";
 import { saveLiability } from "./liabilities";
 import { recordMetalAssetValue, resolveOtherAsset } from "./metals/assets";
 import { lockMetalValuations } from "./metals/repository";
+import {
+    invalidatePropertyValuation,
+    propertyAutomationColumns,
+} from "./property-automation";
+import type { WealthWriteOptions } from "./write";
 
 const vehicleColumns = {
     make: "make",
@@ -40,7 +45,13 @@ const propertyColumns = {
     moveInDate: "move_in_date",
     moveOutDate: "move_out_date",
     realestatePropertyId: "au_realestate_property_id",
-} satisfies Record<keyof PropertyDetails, keyof Tables<"property">>;
+} satisfies Record<
+    keyof Omit<
+        PropertyDetails,
+        "countryCode" | "automaticValuation" | "valuationSync"
+    >,
+    keyof Tables<"property">
+>;
 
 /** Keep omitted fields intact for older callers; only explicit null clears a stored value. */
 function detailColumns<T extends object>(
@@ -68,6 +79,7 @@ export async function writeAsset(
     sql: Transaction,
     user: string,
     command: AssetCommand,
+    options: WealthWriteOptions = {},
 ) {
     const kind = "asset" in command ? command.asset.kind : command.kind;
     if (kind === "other") await lockMetalValuations(sql);
@@ -89,13 +101,23 @@ export async function writeAsset(
                 }[]
             >`select currency,${kind === "other" ? sql`current_value` : sql`coalesce(wealth_current_value,current_value::numeric)`} as value,valuation_date from ${sql(table)} where id=${command.id} and "user"=${user} and deleted_at is null for update`,
         );
-    if (command.action === "asset.archive")
+    if (command.action === "asset.archive") {
+        if (kind === "property")
+            await invalidatePropertyValuation(sql, user, command.id);
         return requireRow(
             await sql<
                 { id: string }[]
             >`update ${sql(table)} set deleted_at=now() where id=${command.id} and "user"=${user} returning id`,
         ).id;
+    }
     if (command.action === "asset.value") {
+        if (kind === "property")
+            await invalidatePropertyValuation(
+                sql,
+                user,
+                command.id,
+                command.date,
+            );
         if (kind === "other") {
             const [tracked] =
                 await sql`select id from stash.other_asset where id=${command.id} and "user"=${user} and metal_price_id is not null`;
@@ -118,6 +140,10 @@ export async function writeAsset(
         return row.id;
     }
     const data = command.asset;
+    const automationColumns =
+        kind === "property"
+            ? await propertyAutomationColumns(sql, user, command, options)
+            : {};
     const other =
         kind === "other"
             ? await resolveOtherAsset(
@@ -213,8 +239,14 @@ export async function writeAsset(
         ...(kind === "vehicle"
             ? detailColumns(data.vehicle, vehicleColumns)
             : kind === "property"
-              ? detailColumns(data.property, propertyColumns)
+              ? detailColumns<
+                    Omit<
+                        PropertyDetails,
+                        "countryCode" | "automaticValuation" | "valuationSync"
+                    >
+                >(data.property, propertyColumns)
               : {}),
+        ...automationColumns,
     };
     const values =
         kind === "other"

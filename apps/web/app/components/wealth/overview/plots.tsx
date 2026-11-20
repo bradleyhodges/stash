@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { cn } from "@repo/design-system/lib/utils";
+import { memo, useId } from "react";
 import {
     Area,
     AreaChart,
@@ -12,14 +13,12 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-
 import { dateLabel, money } from "@/lib/wealth/format";
 import type {
     NetWorthPoint,
     NetWorthRange,
     PacePoint,
 } from "@/lib/wealth/overview";
-
 import { SERIES_VARIABLES } from "./palette";
 
 const AXIS_TICK = { fontSize: 12, fill: "var(--text-color-kumo-subtle)" };
@@ -38,7 +37,7 @@ const compactCurrency = (currency: string) => {
         maximumFractionDigits: 1,
     });
 
-    return (value: number) => formatter.format(value);
+    return (value: number) => formatter.format(value)?.toLowerCase();
 };
 
 const dayMonthFormatter = new Intl.DateTimeFormat("en-AU", {
@@ -89,13 +88,14 @@ const EndMarker = ({
  * Draws recorded net worth over time as a single line with a light wash.
  *
  * The x-axis is a true time scale, so uneven gaps between snapshots stay
- * visible instead of being spaced evenly.
+ * visible instead of being spaced evenly. Memoization keeps unrelated parent
+ * updates from replacing Recharts' axis settings during the entrance animation.
  *
- * @param props.points - Complete snapshots in date order.
+ * @param props.points - Saved snapshots in date order, including quality flags.
  * @param props.currency - The reporting currency.
  * @param props.range - The selected period, which sets the tick format.
  */
-export const NetWorthPlot = ({
+const NetWorthPlotContent = ({
     points,
     currency,
     range,
@@ -108,8 +108,18 @@ export const NetWorthPlot = ({
     const short = range === "1m" || range === "3m";
 
     return (
-        <div className={`h-56 w-full min-w-0 sm:h-64 ${SERIES_VARIABLES}`}>
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <div
+            className={cn(
+                "h-56 w-full min-w-0 sm:h-64 outline-0!",
+                SERIES_VARIABLES,
+            )}
+        >
+            <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                className="outline-0!"
+            >
                 <AreaChart
                     data={points}
                     accessibilityLayer
@@ -136,10 +146,7 @@ export const NetWorthPlot = ({
                         </linearGradient>
                     </defs>
 
-                    <CartesianGrid
-                        vertical={false}
-                        stroke="var(--color-kumo-line)"
-                    />
+                    <CartesianGrid vertical={false} stroke="#f4f4f5" />
 
                     <XAxis
                         dataKey="timestamp"
@@ -164,7 +171,9 @@ export const NetWorthPlot = ({
                         tickLine={false}
                         width={64}
                         domain={["auto", "auto"]}
-                        tick={AXIS_TICK}
+                        tick={{ ...AXIS_TICK }}
+                        dx={10}
+                        orientation="right"
                         tickFormatter={compactCurrency(currency)}
                     />
 
@@ -189,21 +198,30 @@ export const NetWorthPlot = ({
                                     <p className="mt-0.5 text-kumo-subtle">
                                         {dateLabel(point.date)}
                                     </p>
+                                    {point.incomplete && (
+                                        <p className="mt-1 text-kumo-subtle">
+                                            Includes missing or older values
+                                        </p>
+                                    )}
                                 </div>
                             );
                         }}
                     />
 
                     <Area
-                        type="linear"
+                        type="monotone"
+                        //type="linear"
                         dataKey="value"
                         name="Net worth"
                         stroke="var(--series-accent)"
-                        strokeWidth={2}
+                        strokeWidth={2.5}
                         strokeLinejoin="round"
                         strokeLinecap="round"
                         fill={`url(#${gradient})`}
-                        isAnimationActive={false}
+                        isAnimationActive="auto"
+                        animationDuration={1300}
+                        animationEasing="ease-in-out"
+                        animationBegin={200}
                         dot={({ cx, cy, index }) => (
                             <EndMarker
                                 key={`net-worth-${index}`}
@@ -214,10 +232,10 @@ export const NetWorthPlot = ({
                             />
                         )}
                         activeDot={{
-                            r: 4.5,
-                            fill: "var(--series-accent)",
-                            stroke: "var(--color-background)",
-                            strokeWidth: 2,
+                            r: 6,
+                            fill: "var(--color-background)",
+                            stroke: "var(--series-accent)",
+                            strokeWidth: 2.5,
                         }}
                     />
                 </AreaChart>
@@ -225,6 +243,9 @@ export const NetWorthPlot = ({
         </div>
     );
 };
+
+/** Keep unchanged chart settings stable while the surrounding overview updates. */
+export const NetWorthPlot = memo(NetWorthPlotContent);
 
 /**
  * Compares cumulative spending this month with last month, day by day.

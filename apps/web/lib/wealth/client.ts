@@ -53,7 +53,13 @@ export function useWealthCommand() {
             throw new Error(
                 "Your session needs to be refreshed. Reload the page and try again.",
             );
-        const response = await fetch("/api/wealth", {
+        const endpoint =
+            (command.action === "asset.create" ||
+                command.action === "asset.update") &&
+            command.asset.kind === "property"
+                ? "/_core/properties/command"
+                : "/api/wealth";
+        const response = await fetch(endpoint, {
             method: "POST",
             cache: "no-store",
             headers: {

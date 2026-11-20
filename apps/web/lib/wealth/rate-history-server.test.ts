@@ -9,9 +9,12 @@ vi.mock("server-only", () => ({}));
 vi.mock("@repo/network", () => ({
     configuredFetch: (...args: Parameters<typeof fetch>) => fetch(...args),
 }));
-const mocks = vi.hoisted(() => ({ report: vi.fn() }));
+const mocks = vi.hoisted(() => ({ report: vi.fn(), warn: vi.fn() }));
 vi.mock("@repo/observability/error", () => ({
     captureSentryException: mocks.report,
+}));
+vi.mock("@repo/observability/server", () => ({
+    applicationLogger: () => ({ warn: mocks.warn }),
 }));
 const { loadRateHistory } = await import("./rate-history-server");
 
@@ -108,12 +111,25 @@ describe("RBA server benchmark loader", () => {
         const result = await loadRateHistory();
         expect(result).toEqual({ source: "bundled", data: bundledRateHistory });
         expect(mocks.report).toHaveBeenCalledOnce();
-        expect(mocks.report.mock.calls[0]?.[0]?.message).toContain(
-            "using bundled history",
+        expect(mocks.report.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+        expect(mocks.warn).toHaveBeenCalledWith(
+            "wealth.failed",
+            expect.objectContaining({
+                operation: "load_rate_history",
+                error: expect.objectContaining({
+                    message: expect.any(String),
+                    stack: expect.any(String),
+                }),
+                context: expect.objectContaining({
+                    source: "RBA",
+                    fallback: "bundled",
+                }),
+            }),
         );
-        expect(JSON.stringify(mocks.report.mock.calls)).not.toContain(
-            "private upstream payload",
-        );
+        if (failure === "network" || failure === "timeout")
+            expect(mocks.warn.mock.calls[0]?.[1]?.error?.message).toBe(
+                "private upstream payload",
+            );
     });
 
     it("falls back when the deadline expires after headers but before the body finishes", async () => {

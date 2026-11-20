@@ -105,15 +105,29 @@ test("only claimed metals fetch after their reservation commits", async () => {
 test("a failed provider response is recorded while remaining metals continue", async () => {
     const state = setup();
     const calls = [];
+    const reports = [];
+    const failure = new Error("Fixture provider failure");
     const result = await syncMetalPrices({
         signal: new AbortController().signal,
         readPrice: async (metal, currency) => {
             calls.push(metal);
-            if (metal === "XAU") throw new Error("Fixture provider failure");
+            if (metal === "XAU") throw failure;
 
             return { metal, currency };
         },
+        reportFailure: (error, context) => reports.push({ error, context }),
     });
+    assert.deepEqual(reports, [
+        {
+            error: failure,
+            context: {
+                metal: "XAU",
+                currency: "AUD",
+                requestId: "request-XAU",
+                stage: "fetch",
+            },
+        },
+    ]);
     assert.deepEqual(calls, ["XAU", "XAG", "XPT"]);
     assert.deepEqual(state.failures, ["request-XAU"]);
     assert.deepEqual(
@@ -130,9 +144,18 @@ test("a failed provider response is recorded while remaining metals continue", a
 
 test("failed persistence does not count as an update or block remaining metals", async () => {
     const state = setup({ persistenceFailure: "XAU" });
+    const reports = [];
     const result = await syncMetalPrices({
         signal: new AbortController().signal,
         readPrice: async (metal, currency) => ({ metal, currency }),
+        reportFailure: (error, context) => reports.push({ error, context }),
+    });
+    assert.equal(reports[0].error.message, "Fixture persistence failure");
+    assert.deepEqual(reports[0].context, {
+        metal: "XAU",
+        currency: "AUD",
+        requestId: "request-XAU",
+        stage: "save",
     });
     assert.deepEqual(state.failures, ["request-XAU"]);
     assert.deepEqual(
@@ -150,6 +173,10 @@ test("an aborted run cannot reserve or fetch another metal", async () => {
     await assert.rejects(
         syncMetalPrices({
             signal: controller.signal,
+            reportFailure: () =>
+                assert.fail(
+                    "Expected cancellation must not report a provider failure",
+                ),
             readPrice: async () => {
                 controller.abort();
                 throw new Error("Fixture cancellation");

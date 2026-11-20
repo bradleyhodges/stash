@@ -44,8 +44,8 @@ export interface PageCommit {
 }
 export class ConsumerError extends Error {
     readonly code: string;
-    constructor(code: string) {
-        super(`Redbark consumer: ${code}`);
+    constructor(code: string, options?: ErrorOptions) {
+        super(`Redbark consumer: ${code}`, options);
         this.code = code;
     }
 }

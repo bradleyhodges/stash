@@ -7,6 +7,10 @@ import { z } from "zod/v4";
 
 import { emailProps, type Payload } from "./message";
 import {
+    type NotificationFailureReporter,
+    reportNotificationFailure,
+} from "./reporting";
+import {
     type ApplicationSettings,
     type Channel,
     discordUrl,
@@ -48,6 +52,7 @@ export function responseResult(
 }
 export interface DeliveryInput {
     id: string;
+    attempt?: number;
     channel: Channel;
     app: ApplicationSettings;
     payload: Payload;
@@ -58,6 +63,7 @@ export interface DeliveryInput {
 export interface TransportDependencies {
     request: typeof fetch;
     push: typeof webpush.sendNotification;
+    reportFailure?: NotificationFailureReporter;
 }
 /** Only fixed provider hosts are contacted; redirects are never followed. */
 export async function deliver(
@@ -74,6 +80,39 @@ export async function deliver(
     const combined = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
     const request = deps?.request ?? configuredFetch;
     const { app, payload } = input;
+    /** Provider errors must not carry destinations, message content or credentials into logs. */
+    const reportFailure = (
+        error: unknown,
+        result: DeliveryResult,
+        providerStatus?: number,
+    ): void => {
+        reportNotificationFailure(
+            error,
+            {
+                stage: "transport",
+                deliveryId: input.id,
+                channel: input.channel,
+                attempt: input.attempt ?? 1,
+                outcome: result.status,
+                retrySeconds: result.retrySeconds,
+                retryScheduled:
+                    result.status === "pending" && (input.attempt ?? 1) < 4,
+                providerStatus,
+            },
+            [
+                input.recipient,
+                input.credential,
+                input.pushPrivateKey ?? "",
+                payload.title,
+                payload.body,
+                payload.path,
+                ...Object.values(app).filter(
+                    (value): value is string => typeof value === "string",
+                ),
+            ],
+            deps?.reportFailure,
+        );
+    };
     let response: Response;
     try {
         if (input.channel === "push") {
@@ -181,13 +220,22 @@ export async function deliver(
             response.status,
             response.headers.get("retry-after"),
         );
+        if (result.status !== "accepted")
+            reportFailure(new Error(result.code), result, response.status);
         // Provider response bodies can contain addresses, message contents or secrets. Do not log them.
         await response.body?.cancel();
 
         return result;
     } catch (error) {
-        if (error instanceof z.ZodError || error instanceof SyntaxError)
-            return { status: "failed", code: "destination_invalid" };
+        if (error instanceof z.ZodError || error instanceof SyntaxError) {
+            const result: DeliveryResult = {
+                status: "failed",
+                code: "destination_invalid",
+            };
+            reportFailure(error, result);
+
+            return result;
+        }
         if (
             input.channel === "push" &&
             typeof error === "object" &&
@@ -202,10 +250,20 @@ export async function deliver(
                     expiredDevice: true,
                 };
 
-            return responseResult(error.statusCode);
+            const result = responseResult(error.statusCode);
+            // Web Push's error message may contain its entire provider response body.
+            reportFailure(new Error(result.code), result, error.statusCode);
+
+            return result;
         }
 
         // The request may have reached the provider. Blind retries could duplicate paid SMS.
-        return { status: "uncertain", code: "delivery_response_missing" };
+        const result: DeliveryResult = {
+            status: "uncertain",
+            code: "delivery_response_missing",
+        };
+        reportFailure(error, result);
+
+        return result;
     }
 }

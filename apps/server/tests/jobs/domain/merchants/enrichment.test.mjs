@@ -10,6 +10,7 @@ import {
     parseIdentification,
     validAbn,
 } from "../../../../src/jobs/merchants/providers.ts";
+import { createStore } from "../../../../src/jobs/merchants/store.ts";
 import { enrich } from "../../../../src/jobs/merchants/worker.ts";
 
 const config = {
@@ -596,17 +597,37 @@ test("catalogue identities are never researched and can use only the missing-log
 });
 test("provider errors never trigger Brandfetch fallback", async () => {
     const store = storeFor([{ ...candidate }]);
+    const reports = [];
+    const failure = new Error("Provider connection closed", {
+        cause: Object.assign(new Error("socket reset"), { code: "ECONNRESET" }),
+    });
     const result = await enrich(
         store,
         {
             identify: async () => {
-                throw new Error("private upstream body");
+                throw failure;
             },
             fallback: async () => assert.fail(),
             logo: async () => assert.fail(),
         },
         signal,
+        60,
+        3,
+        (error, context) => reports.push({ error, context }),
     );
+    assert.deepEqual(reports, [
+        {
+            error: failure,
+            context: {
+                merchantId: "fixture",
+                stage: "identify",
+                attempt: 1,
+                code: "enrichment_failed",
+                action: "retry",
+                stopped: false,
+            },
+        },
+    ]);
     assert.ok(
         store.actions.some(
             ([action, data]) =>
@@ -616,6 +637,71 @@ test("provider errors never trigger Brandfetch fallback", async () => {
     assert.ok(!store.actions.some(([action]) => action === "fallback"));
     assert.equal(result.failed, 1);
     assert.equal(result.status, "failed");
+});
+
+test("merchant database failures preserve the original cause and stop without a provider retry", async () => {
+    const failure = Object.assign(
+        new Error("Connection closed after merchant commit"),
+        { code: "ECONNRESET" },
+    );
+    const store = storeFor([{ ...candidate }]);
+    const wrapped = createStore("owner", async (_owner, action, data) => {
+        if (action === "identified") throw failure;
+        return store.call(action, data);
+    });
+    const reports = [];
+    await assert.rejects(
+        enrich(
+            wrapped,
+            {
+                identify: async () => identity,
+                fallback: async () => assert.fail(),
+                logo: async () => assert.fail(),
+            },
+            signal,
+            60,
+            1,
+            (error, context) => reports.push({ error, context }),
+        ),
+        (error) => {
+            assert.equal(error.message, "database_operation_failed");
+            assert.equal(error.cause, failure);
+            assert.equal(
+                JSON.stringify(error).includes(failure.message),
+                false,
+            );
+            return true;
+        },
+    );
+    assert.equal(
+        store.actions.some(([action]) => action === "retry"),
+        false,
+    );
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].error.cause, failure);
+    assert.deepEqual(reports[0].context, {
+        merchantId: "fixture",
+        stage: "identify",
+        attempt: 1,
+        action: "stop",
+        reason: "database_result_uncertain",
+    });
+});
+
+test("malformed merchant provider JSON retains its parser cause behind a fixed code", async () => {
+    const providers = createProviders(
+        config,
+        async () => new Response("private response body"),
+    );
+    await assert.rejects(providers.identify(candidate, signal), (error) => {
+        assert.equal(error.message, "provider_invalid_json");
+        assert.ok(error.cause instanceof SyntaxError);
+        assert.equal(
+            JSON.stringify(error).includes("private response body"),
+            false,
+        );
+        return true;
+    });
 });
 
 test("inconclusive identification gets one deeper research pass before fallback", async () => {

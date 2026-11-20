@@ -30,6 +30,66 @@ const messages = {
 } as const;
 
 export type ProErrorCode = keyof typeof messages;
+
+export const propertyFailureOperations = [
+    "property_search",
+    "property_value",
+] as const;
+export const propertyFailureStages = [
+    "browser_launch",
+    "browser_setup",
+    "provider_navigation",
+    "estimate_extraction",
+    "provider_request",
+    "provider_timeout",
+    "provider_status",
+    "provider_body",
+    "provider_schema",
+    "response_schema",
+    "cache_read",
+    "cache_write",
+] as const;
+export const propertyFailureReasons = [
+    "browser_unavailable",
+    "browser_setup_failed",
+    "provider_blocked",
+    "provider_rate_limited",
+    "provider_unavailable",
+    "property_not_found",
+    "provider_redirect_invalid",
+    "provider_navigation_failed",
+    "provider_navigation_timeout",
+    "estimate_unavailable",
+    "estimate_invalid",
+    "estimate_timeout",
+    "estimate_extraction_failed",
+    "operation_timeout",
+    "provider_request_failed",
+    "provider_response_invalid",
+    "cache_read_failed",
+    "cache_write_failed",
+] as const;
+
+export type PropertyFailureOperation =
+    (typeof propertyFailureOperations)[number];
+export type PropertyFailureStage = (typeof propertyFailureStages)[number];
+export type PropertyFailureReason = (typeof propertyFailureReasons)[number];
+
+/** Allowlisted hosted evidence; raw provider content never crosses this boundary. */
+export interface PropertyFailureDiagnostics {
+    providerOperation: PropertyFailureOperation;
+    providerStage: PropertyFailureStage;
+    providerReason: PropertyFailureReason;
+    providerStatus?: number;
+}
+
+/** Safe transport evidence for operators; excludes URLs and response bodies. */
+export interface ProFailureDiagnostics {
+    stage: "transport" | "response" | "validation";
+    status?: number;
+    requestId?: string;
+    property?: PropertyFailureDiagnostics;
+}
 export const proErrorCodes = Object.keys(messages) as [
     ProErrorCode,
     ...ProErrorCode[],
@@ -45,25 +105,34 @@ const transient = new Set<ProErrorCode>([
     "retry_deferred",
 ]);
 
-/** Only allowlisted codes and static text cross logging or UI boundaries. */
+/** Public messages stay static; local causes are retained for sanitized administrator diagnostics. */
 export class ProError extends Error {
     readonly retryable: boolean;
     constructor(
         readonly code: ProErrorCode,
         readonly retryAfterMs = 30_000,
+        readonly diagnostics?: ProFailureDiagnostics,
+        options?: ErrorOptions,
     ) {
-        super(messages[code]);
+        super(messages[code], options);
         this.name = "ProError";
         this.retryable = transient.has(code);
     }
 }
 
-export function cancelled(signal?: AbortSignal): void {
+/** Preserve deliberate cancellation without generating infrastructure failures. */
+export const cancelled = (signal?: AbortSignal): void => {
     if (signal?.aborted) throw new ProError("cancelled");
-}
+};
 
-export function safeError(error: unknown): ProError {
+/** Keep public messages static while retaining a local exception for administrator diagnostics. */
+export const safeError = (error: unknown): ProError => {
     return error instanceof ProError
         ? error
-        : new ProError("service_unavailable");
-}
+        : new ProError(
+              "service_unavailable",
+              30_000,
+              undefined,
+              error instanceof Error ? { cause: error } : undefined,
+          );
+};

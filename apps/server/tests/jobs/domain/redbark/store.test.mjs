@@ -5,14 +5,17 @@ import { createStore } from "../../../../src/jobs/redbark/store.ts";
 
 test("ambiguous database transport failures are never retried as upstream failures", async () => {
     let calls = 0;
+    const failure = new Error("sensitive transport details");
     await assert.rejects(
         createStore("owner", async () => {
             calls++;
-            throw new Error("sensitive transport details");
+            throw failure;
         }).call("commit"),
         (error) => {
             assert.equal(error.code, "database_operation_failed");
             assert.doesNotMatch(error.message, /sensitive/);
+            assert.equal(error.cause, failure);
+            assert.equal(JSON.stringify(error).includes("sensitive"), false);
 
             return true;
         },

@@ -18,6 +18,7 @@ import {
     trustProxyFromEnv,
 } from "./lib/cors.js";
 import { createLifecycle, type RuntimeDependencies } from "./lifecycle.js";
+import { reportCoreFailure, reportCoreRequestFailure } from "./logging.js";
 import {
     createMaintenance,
     MaintenanceError,
@@ -143,20 +144,28 @@ export async function buildServer({
             },
         },
         config,
-        (phase, diagnostic) =>
-            server.log.warn(
-                { event: "core_dependency_unavailable", phase, ...diagnostic },
-                "Core is unavailable",
-            ),
+        (phase, diagnostic, error, retryAfterMs) =>
+            reportCoreFailure("service.failed", "core_dependency", error, {
+                context: {
+                    phase,
+                    ...diagnostic,
+                    retryAfterMs,
+                    action: "Core remains unavailable and will retry after the reported delay.",
+                },
+            }),
     );
     const proxy = createNextProxy(
         config.nextOrigin,
         config.proxyIdleTimeoutMs,
-        () =>
-            server.log.warn(
-                { event: "next_proxy_failed" },
-                "Web service unavailable",
-            ),
+        (error, context) =>
+            reportCoreFailure("service.failed", "next_proxy", error, {
+                method: context?.method,
+                status: 502,
+                context: {
+                    stage: context?.stage,
+                    action: "Check the web process health and the connection from core to the web service.",
+                },
+            }),
     );
     const maintenance = createMaintenance({
         isReady: () => lifecycle.state.ready,
@@ -173,11 +182,11 @@ export async function buildServer({
         quiesceDatabase: (signal) =>
             dependencies.quiesceWeb?.(signal) ??
             Promise.reject(new MaintenanceError("unsupported")),
-        report: (code) =>
-            server.log.warn(
-                { event: "snapshot_failed", code },
-                "Application snapshot unavailable",
-            ),
+        report: (code, error, context) =>
+            reportCoreFailure("service.failed", "snapshot", error, {
+                code,
+                context,
+            }),
     });
     const ready = () => lifecycle.state.ready && !maintenance.state.active;
     server.addHook("onRoute", (route) => {
@@ -296,9 +305,13 @@ export async function buildServer({
                         const diagnostic = safeDiagnostic(error);
                         if (diagnostic.category !== "admission_busy")
                             lifecycle.markUnavailable();
-                        server.log.warn(
-                            { event: "setup_status_failed", ...diagnostic },
-                            "Setup status unavailable",
+                        reportCoreFailure(
+                            "service.failed",
+                            "setup_status",
+                            error,
+                            {
+                                context: { ...diagnostic },
+                            },
                         );
                         throw error;
                     })
@@ -326,10 +339,8 @@ export async function buildServer({
             error.statusCode < 500
                 ? error.statusCode
                 : 500;
-        request.log.warn(
-            { event: "core_request_failed", status },
-            "Core request failed",
-        );
+        if (status >= 500)
+            reportCoreRequestFailure("core_request", error, request, status);
 
         return reply.code(status).send({
             error: status < 500 ? "Invalid request" : "Internal server error",

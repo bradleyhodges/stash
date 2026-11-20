@@ -1,7 +1,12 @@
 import "server-only";
 
 import type { saveMarketObservation } from "@repo/database/market/store";
+import {
+    type LogDetails,
+    safeErrorDetails,
+} from "@repo/observability/log-record";
 
+import { reportCoreFailure } from "../../logging.js";
 import type {
     FxResponse,
     QuoteResponse,
@@ -22,6 +27,7 @@ interface MarketClient {
 }
 interface Context {
     signal: AbortSignal;
+    runId?: string;
 }
 type Result = Record<string, unknown>;
 interface Options {
@@ -29,6 +35,7 @@ interface Options {
     now?: () => Date;
     save?: typeof saveMarketObservation;
     manualMetals?: (context: Context) => Promise<Result>;
+    report?: (details: LogDetails) => void;
 }
 interface MarketRunners {
     metals(context: Context): Promise<Result>;
@@ -64,6 +71,15 @@ export const createMarketRunners = (
                 ...args,
             ));
     let retryAt = 0;
+    const report =
+        options.report ??
+        ((details: LogDetails) =>
+            reportCoreFailure(
+                "jobs.failed",
+                "market_refresh",
+                undefined,
+                details,
+            ));
 
     return {
         async metals(context: Context): Promise<Result> {
@@ -77,7 +93,7 @@ export const createMarketRunners = (
                 ? options.manualMetals(context)
                 : (await import("../metals/adapter.js")).runMetals(context);
         },
-        async market({ signal }: Context): Promise<Result> {
+        async market({ signal, runId }: Context): Promise<Result> {
             signal.throwIfAborted();
             const status = await pro.getStatus();
             signal.throwIfAborted();
@@ -94,20 +110,27 @@ export const createMarketRunners = (
                 signal,
                 now: date,
             };
-            const reads: (() => Promise<FxResponse | QuoteResponse>)[] = [
-                () => pro.fx(from, to, signal),
-            ];
+            const reads: {
+                asset: string;
+                read: () => Promise<FxResponse | QuoteResponse>;
+            }[] = [{ asset: "FX", read: () => pro.fx(from, to, signal) }];
             if (settings.crypto)
                 for (const symbol of ["BTC", "ETH"] as const)
-                    reads.push(() => pro.crypto(symbol, signal));
+                    reads.push({
+                        asset: symbol,
+                        read: () => pro.crypto(symbol, signal),
+                    });
             if (settings.metals)
                 for (const symbol of ["XAU", "XAG", "XPT", "XPD"] as const)
-                    reads.push(() => pro.metal(symbol, signal));
+                    reads.push({
+                        asset: symbol,
+                        read: () => pro.metal(symbol, signal),
+                    });
             let updated = 0,
                 failed = 0,
                 deferred = 0;
             // Seven bounded calls per run at most. No automatic paid-provider fallback.
-            for (const read of reads) {
+            for (const { asset, read } of reads) {
                 signal.throwIfAborted();
                 // Reuse the same factory for scheduled and administrator runs so neither bypasses backoff.
                 if (retryAt > now().getTime()) {
@@ -115,9 +138,11 @@ export const createMarketRunners = (
                     break;
                 }
 
+                let stage = "fetch";
                 try {
                     const observation = await read();
                     signal.throwIfAborted();
+                    stage = "save";
                     await save(observation, settings);
                     updated++;
                 } catch (error) {
@@ -125,6 +150,30 @@ export const createMarketRunners = (
                     failed++;
                     if (error instanceof ProError && error.retryable)
                         retryAt = now().getTime() + error.retryAfterMs;
+                    report({
+                        ...safeErrorDetails(error),
+                        operation: "market_refresh",
+                        context: {
+                            jobId: "market",
+                            runId,
+                            asset,
+                            stage,
+                            ...(error instanceof ProError
+                                ? {
+                                      retryable: error.retryable,
+                                      upstream: error.diagnostics,
+                                      ...(error.retryable
+                                          ? {
+                                                retryAt: new Date(
+                                                    retryAt,
+                                                ).toISOString(),
+                                            }
+                                          : {}),
+                                  }
+                                : {}),
+                            action: "The previous saved observation remains available; a later run will refresh it.",
+                        },
+                    });
                 }
             }
 

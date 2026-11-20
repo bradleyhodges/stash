@@ -2,6 +2,11 @@ export const logEvents = {
     "application.started": "Application server started",
     "request.failed": "A server request failed",
     "wealth.failed": "A financial data operation failed",
+    "property.failed": "A property valuation operation failed",
+    "jobs.failed": "A background job operation failed",
+    "service.failed": "An application service operation failed",
+    "backup.failed": "A backup operation needs attention",
+    "notification.failed": "A notification operation needs attention",
     "settings.updated": "Application settings updated",
     "settings.failed": "A settings operation failed",
     "logs.unavailable": "Application log storage is unavailable",
@@ -16,6 +21,9 @@ export interface SerializedError {
     message: string;
     code?: string;
     status?: number;
+    exitCode?: number;
+    syscall?: string;
+    errno?: string;
     digest?: string;
     stack?: string;
     severity?: string;
@@ -84,8 +92,8 @@ const limits = {
     keys: 50,
     depth: 4,
     errorDepth: 3,
-    /** Keeps every record well inside one reader chunk. */
-    record: 48 * 1024,
+    /** Reserve one KiB for the logger's timestamp/event envelope within the 48 KiB UTF-8 record cap. */
+    record: 47 * 1024,
 };
 
 function truncate(value: string, max: number) {
@@ -95,11 +103,32 @@ function truncate(value: string, max: number) {
 }
 
 /** Strips credentials embedded in connection strings, auth headers and JWTs. */
-export function redactText(value: string, max: number = limits.text) {
+export function redactText(
+    value: string,
+    max: number = limits.text,
+    credentials: readonly string[] = [],
+) {
+    // Remove exact configured secrets before truncation can expose a partial credential.
+    let sanitized = value;
+    for (const credential of credentials)
+        if (credential) sanitized = sanitized.replaceAll(credential, redacted);
+
     return truncate(
-        value
+        sanitized
             .replace(/(\w+:\/\/)[^/\s:@]+:[^/\s@]+@/g, `$1${redacted}@`)
             .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, `$1 ${redacted}`)
+            .replace(
+                /([?&](?:access[-_]?token|api[-_]?key|token|secret|password|signature)=)[^&#\s]+/gi,
+                `$1${redacted}`,
+            )
+            .replace(
+                /(\b(?:password|passwd|secret|api[-_]?key|(?:access[-_]?)?token)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&#]+)/gi,
+                `$1${redacted}`,
+            )
+            .replace(
+                /(https:\/\/(?:[\w-]+\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/)[^/?#\s]+/gi,
+                `$1${redacted}`,
+            )
             .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, redacted),
         max,
     );
@@ -110,11 +139,12 @@ export function sanitizeValue(
     value: unknown,
     depth = 0,
     seen = new WeakSet<object>(),
+    credentials: readonly string[] = [],
 ): unknown {
     if (value === null || value === undefined) return null;
     switch (typeof value) {
         case "string":
-            return redactText(value);
+            return redactText(value, limits.text, credentials);
         case "number":
             return Number.isFinite(value) ? value : String(value);
         case "boolean":
@@ -133,16 +163,16 @@ export function sanitizeValue(
     if (ArrayBuffer.isView(object))
         return `[binary ${object.byteLength} bytes]`;
     if (object instanceof Error)
-        return serializeError(object, limits.errorDepth);
+        return serializeError(object, limits.errorDepth, credentials);
     if (seen.has(object)) return "[circular]";
     if (depth >= limits.depth) return "[truncated]";
     seen.add(object);
     if (object instanceof Map || object instanceof Set)
-        return sanitizeValue([...object], depth, seen);
+        return sanitizeValue([...object], depth, seen, credentials);
     if (Array.isArray(object)) {
         const items = object
             .slice(0, limits.items)
-            .map((item) => sanitizeValue(item, depth + 1, seen));
+            .map((item) => sanitizeValue(item, depth + 1, seen, credentials));
         if (object.length > limits.items)
             items.push(`[${object.length - limits.items} more items]`);
 
@@ -153,7 +183,7 @@ export function sanitizeValue(
     for (const [key, item] of entries.slice(0, limits.keys))
         output[key] = sensitiveKey.test(key)
             ? redacted
-            : sanitizeValue(item, depth + 1, seen);
+            : sanitizeValue(item, depth + 1, seen, credentials);
     if (entries.length > limits.keys)
         output["…"] = `${entries.length - limits.keys} more keys`;
 
@@ -185,7 +215,27 @@ const errorFields = {
     dataType: "data_type_name",
     constraint: "constraint_name",
     routine: "routine",
+    syscall: "syscall",
+    errno: "errno",
 } as const;
+
+/** Native JSON parse errors may embed a response excerpt; retain the failure and location without that body. */
+const redactErrorText = (
+    value: string,
+    name: string,
+    max = limits.text,
+    credentials: readonly string[] = [],
+): string =>
+    redactText(
+        name === "SyntaxError"
+            ? value.replace(
+                  /(,\s*)[\s\S]*(\s+is not valid JSON)/g,
+                  "$1[response excerpt omitted]$2",
+              )
+            : value,
+        max,
+        credentials,
+    );
 
 /**
  * Captures what is needed to debug a failure: message, stack, cause chain and,
@@ -193,63 +243,116 @@ const errorFields = {
  * server diagnostics. Postgres.js stores `query` and `parameters` as
  * non-enumerable properties, so they are read explicitly.
  */
-export function serializeError(error: unknown, depth = 0): SerializedError {
+export function serializeError(
+    error: unknown,
+    depth = 0,
+    credentials: readonly string[] = [],
+): SerializedError {
     if (!error || typeof error !== "object")
-        return { name: typeof error, message: redactText(String(error)) };
+        return {
+            name: typeof error,
+            message: redactText(String(error), limits.text, credentials),
+        };
     const source = error as Record<string, unknown>;
     const constructorName = error.constructor?.name;
+    const name = redactText(
+        field(source, "name") ??
+            (constructorName && constructorName !== "Object"
+                ? constructorName
+                : "Error"),
+        100,
+        credentials,
+    );
     const result: SerializedError = {
-        name: truncate(
-            field(source, "name") ??
-                (constructorName && constructorName !== "Object"
-                    ? constructorName
-                    : "Error"),
-            100,
+        name,
+        message: redactErrorText(
+            field(source, "message") ?? String(error),
+            name,
+            limits.text,
+            credentials,
         ),
-        message: redactText(field(source, "message") ?? String(error)),
     };
     for (const [key, sourceKey] of Object.entries(errorFields)) {
         // Accept both driver names and the serialised names read back from disk.
         const value = field(source, sourceKey, key);
-        if (value) result[key as keyof typeof errorFields] = redactText(value);
+        if (value)
+            result[key as keyof typeof errorFields] = redactText(
+                value,
+                limits.text,
+                credentials,
+            );
     }
     const status = source.status ?? source.statusCode;
     if (typeof status === "number" && Number.isInteger(status))
         result.status = status;
+    if (
+        typeof source.exitCode === "number" &&
+        Number.isInteger(source.exitCode)
+    )
+        result.exitCode = source.exitCode;
     const query = field(source, "query", "sql");
-    if (query) result.query = redactText(query, limits.long);
+    if (query) result.query = redactText(query, limits.long, credentials);
     const parameters = source.parameters ?? source.params;
     if (Array.isArray(parameters))
-        result.parameters = sanitizeValue(parameters, 1) as unknown[];
+        result.parameters = sanitizeValue(
+            parameters,
+            1,
+            new WeakSet(),
+            credentials,
+        ) as unknown[];
     if (Array.isArray(source.issues))
-        result.issues = sanitizeValue(source.issues, 1);
+        result.issues = sanitizeValue(
+            source.issues,
+            1,
+            new WeakSet(),
+            credentials,
+        );
     if (typeof source.stack === "string")
-        result.stack = redactText(source.stack, limits.long);
+        result.stack = redactErrorText(
+            source.stack,
+            result.name,
+            limits.long,
+            credentials,
+        );
     if (depth < limits.errorDepth) {
         if (source.cause !== undefined && source.cause !== null)
             result.cause =
                 typeof source.cause === "object"
-                    ? serializeError(source.cause, depth + 1)
-                    : redactText(String(source.cause));
+                    ? serializeError(source.cause, depth + 1, credentials)
+                    : redactText(
+                          String(source.cause),
+                          limits.text,
+                          credentials,
+                      );
         if (Array.isArray(source.errors) && source.errors.length)
             result.errors = source.errors
                 .slice(0, 10)
-                .map((item) => serializeError(item, depth + 1));
+                .map((item) => serializeError(item, depth + 1, credentials));
     }
 
     return result;
 }
 
-function boundedText(value: unknown, max = limits.text) {
+function boundedText(
+    value: unknown,
+    max = limits.text,
+    credentials: readonly string[] = [],
+) {
     return typeof value === "string" && value
-        ? redactText(value, max)
+        ? redactText(value, max, credentials)
         : undefined;
 }
 
-const size = (value: unknown) => JSON.stringify(value).length;
+const encoder = new TextEncoder();
+const size = (value: unknown) =>
+    encoder.encode(JSON.stringify(value)).byteLength;
 
 /** Drops the least useful fields first so a record always fits one reader chunk. */
 function bound(details: LogDetails): LogDetails {
+    if (size(details) <= limits.record) return details;
+    // A large context must not displace the exception that explains the failure.
+    if (details.context)
+        details.context = { omitted: "context exceeded the record limit" };
     if (size(details) <= limits.record) return details;
     if (details.error) {
         const { cause: _cause, errors: _errors, ...error } = details.error;
@@ -259,8 +362,6 @@ function bound(details: LogDetails): LogDetails {
             stack: error.stack && truncate(error.stack, limits.text),
         };
     }
-    if (size(details) > limits.record && details.context)
-        details.context = { omitted: "context exceeded the record limit" };
     if (size(details) > limits.record && details.error)
         details.error = {
             name: details.error.name,
@@ -269,12 +370,35 @@ function bound(details: LogDetails): LogDetails {
             query: details.error.query,
             stack: details.error.stack,
         };
+    if (size(details) > limits.record && details.error) {
+        delete details.error.query;
+        delete details.error.stack;
+    }
+    // Even escaped lone surrogates must remain bounded; keep the diagnostic identity if text still exceeds the byte cap.
+    if (size(details) > limits.record)
+        return {
+            operation: details.operation,
+            code: details.code,
+            errorType: details.errorType,
+            method: details.method,
+            status: details.status,
+            source: details.source && truncate(details.source, 256),
+            error: details.error && {
+                name: details.error.name,
+                message: truncate(details.error.message, 512),
+                code: details.error.code,
+            },
+            context: { omitted: "diagnostics exceeded the UTF-8 record limit" },
+        };
 
     return details;
 }
 
 /** Normalises details for the administrator log: bounded, JSON-safe and credential-free. */
-export function safeLogDetails(input: unknown): LogDetails {
+export function safeLogDetails(
+    input: unknown,
+    credentials: readonly string[] = [],
+): LogDetails {
     if (!input || typeof input !== "object") return {};
     const source = input as Record<string, unknown>;
     const details: LogDetails = {};
@@ -283,9 +407,9 @@ export function safeLogDetails(input: unknown): LogDetails {
         /^[A-Za-z0-9_.:/-]{1,100}$/.test(source.operation)
     )
         details.operation = source.operation;
-    const code = boundedText(source.code, 100);
+    const code = boundedText(source.code, 100, credentials);
     if (code) details.code = code;
-    const errorType = boundedText(source.errorType, 100);
+    const errorType = boundedText(source.errorType, 100, credentials);
     if (errorType) details.errorType = errorType;
     if (typeof source.method === "string" && methods.has(source.method))
         details.method = source.method;
@@ -297,13 +421,18 @@ export function safeLogDetails(input: unknown): LogDetails {
     )
         details.status = source.status;
     for (const key of ["path", "route", "routeType", "source"] as const) {
-        const value = boundedText(source[key]);
+        const value = boundedText(source[key], limits.text, credentials);
         if (value) details[key] = value;
     }
     if (source.error && typeof source.error === "object")
-        details.error = serializeError(source.error);
+        details.error = serializeError(source.error, 0, credentials);
     if (source.context && typeof source.context === "object") {
-        const context = sanitizeValue(source.context, 1);
+        const context = sanitizeValue(
+            source.context,
+            1,
+            new WeakSet(),
+            credentials,
+        );
         if (context && typeof context === "object" && !Array.isArray(context))
             details.context = context as Record<string, unknown>;
     }
@@ -312,9 +441,12 @@ export function safeLogDetails(input: unknown): LogDetails {
 }
 
 /** Summary fields plus the full serialised error under `error`. */
-export function safeErrorDetails(error: unknown): LogDetails {
+export function safeErrorDetails(
+    error: unknown,
+    credentials: readonly string[] = [],
+): LogDetails {
     if (error === undefined || error === null) return {};
-    const serialized = serializeError(error);
+    const serialized = serializeError(error, 0, credentials);
 
     return {
         errorType: serialized.name,

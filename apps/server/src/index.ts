@@ -23,6 +23,7 @@ import { readConfig } from "./config.js";
 import { createDatabaseDependencies } from "./database.js";
 import { createDomainJobs } from "./jobs/domain.js";
 import { createMarketRunners } from "./jobs/market/adapter.js";
+import { createPropertyRunner } from "./jobs/properties/adapter.js";
 import { jobRoutes } from "./jobs/routes.js";
 import { nextOccurrence } from "./jobs/schedule.js";
 import { createJobRuntime } from "./jobs/scheduler.js";
@@ -30,6 +31,7 @@ import {
     createAdministratorBoundary,
     createSessionBoundary,
 } from "./lib/admin.js";
+import { reportCoreFailure } from "./logging.js";
 import { buildServer } from "./server.js";
 import { createBackgroundServices } from "./services/background.js";
 import { assertBackupCommandReady } from "./services/backups/jobs.js";
@@ -39,6 +41,7 @@ import { webHealthy } from "./services/health.js";
 import { logoRoutes } from "./services/logos/routes.js";
 import { createProIssueReporter } from "./services/notifications/pro-issues.js";
 import { entitlementRoutes } from "./services/pro/entitlement-routes.js";
+import { propertyRoutes } from "./services/properties/routes.js";
 import { reconcileRecoveryFiles } from "./services/recovery/reconcile.js";
 import { createRecoveryBackgroundBarrier } from "./services/recovery/startup-background.js";
 import { serviceRoutes } from "./services/routes.js";
@@ -61,12 +64,19 @@ export async function start() {
         reportIssue: createProIssueReporter(),
         snapshot: (operation, signal, context) =>
             snapshot(operation, signal, context),
-        report: (event) =>
-            console.error(JSON.stringify({ level: "warn", event })),
+        report: (event, details) =>
+            reportCoreFailure(
+                "service.failed",
+                event,
+                undefined,
+                details,
+                event === "recovery_failed" ? "error" : "warn",
+            ),
     });
     const definitions = [
         ...createDomainJobs({
             ...createMarketRunners(services.pro),
+            properties: createPropertyRunner(services.pro),
             merchants: async (context) =>
                 (await import("./jobs/merchants/adapter.js")).runMerchants(
                     context,
@@ -84,8 +94,6 @@ export async function start() {
         store,
         definitions,
         isReady: () => ready(),
-        report: (event, jobId) =>
-            console.error(JSON.stringify({ level: "warn", event, jobId })),
     });
     const background = createRecoveryBackgroundBarrier(
         createBackgroundServices(jobs, services.monitor, services.pro),
@@ -151,6 +159,11 @@ export async function start() {
                     }),
                 );
                 await scope.register(entitlementRoutes(services.pro));
+                await scope.register(
+                    propertyRoutes(services.pro, {
+                        actor: sessionBoundary.actor,
+                    }),
+                );
             },
         },
         admin: {
@@ -193,7 +206,8 @@ export async function start() {
         deadline.unref();
         void app.server
             .close()
-            .catch(() => {
+            .catch((error: unknown) => {
+                reportCoreFailure("service.failed", "core_shutdown", error);
                 process.exitCode = 1;
             })
             .finally(() => {
@@ -212,14 +226,8 @@ if (
     process.argv[1] &&
     import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-    start().catch(() => {
-        console.error(
-            JSON.stringify({
-                level: "error",
-                event: "core_start_failed",
-                message: "Core failed to start; check server configuration",
-            }),
-        );
+    start().catch((error: unknown) => {
+        reportCoreFailure("service.failed", "core_start", error);
         process.exitCode = 1;
     });
 }

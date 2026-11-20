@@ -1,7 +1,8 @@
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconArrowUpRight } from "@tabler/icons-react";
+import { IconArrowRight, IconArrowUpRight } from "@tabler/icons-react";
 import Link from "next/link";
-
 import { money } from "@/lib/wealth/format";
 import {
     type CategoryRow,
@@ -11,7 +12,6 @@ import {
     type SpendingPace,
     transactionsHref,
 } from "@/lib/wealth/overview";
-
 import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
 import {
@@ -57,11 +57,11 @@ const CategoryMeter = ({
     // Explain the comparison in words so the meter never relies on colour.
     const caption =
         row.typical === null
-            ? "No typical month yet"
+            ? undefined
             : typical === 0
               ? "Not usually part of your spending"
               : row.current === 0
-                ? `None yet; typically ${amount(typical)} a month`
+                ? `Typically ~${amount(typical)} a month`
                 : level
                   ? `In line with a typical ${amount(typical)}`
                   : over
@@ -87,6 +87,7 @@ const CategoryMeter = ({
                     {amount(row.current)}
                 </span>
             </div>
+
             <div
                 aria-hidden="true"
                 className="relative mt-2 h-2 rounded-full bg-kumo-tint"
@@ -105,9 +106,10 @@ const CategoryMeter = ({
                     />
                 )}
             </div>
+
             <p
                 className={cn(
-                    "mt-1.5 flex items-center gap-1 text-xs",
+                    "mt-1.5 flex items-center gap-1 text-xs w-auto",
                     over
                         ? "text-amber-800 dark:text-amber-300"
                         : "text-kumo-subtle",
@@ -185,11 +187,11 @@ export const SpendingPanel = ({
             description={`Posted ${currency} spending from your connected accounts appears here, compared with last month and a typical month. Transfers between your own accounts are left out.`}
         />
     ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <div className="min-w-0">
-                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="grid gap-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] bg-accent rounded-2xl p-1 place-items-stretch">
+            <div className="min-w-0 flex flex-col h-full">
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 p-4">
                     <div>
-                        <p className="text-2xl font-semibold tracking-tight">
+                        <p className="text-2xl font-bold tracking-tight">
                             {amount(spent)}
                         </p>
                         <p className="mt-1 text-sm text-kumo-subtle">
@@ -200,36 +202,46 @@ export const SpendingPanel = ({
                                 : ""}
                         </p>
                     </div>
-                    {pace && (
-                        <ul className="flex gap-4 text-xs text-kumo-subtle">
-                            <li className="flex items-center gap-1.5">
-                                <span
-                                    aria-hidden="true"
-                                    className="h-0.5 w-4 rounded-full bg-primary dark:bg-[#6b93ff]"
-                                />
-                                {thisMonth}
-                            </li>
-                            <li className="flex items-center gap-1.5">
-                                <span
-                                    aria-hidden="true"
-                                    className="h-0.5 w-4 rounded-full bg-neutral-400 dark:bg-neutral-500"
-                                />
-                                {lastMonth}
-                            </li>
-                        </ul>
-                    )}
                 </div>
+
                 {pace ? (
-                    <div className="mt-4">
-                        <PacePlot
-                            points={pace.points}
-                            day={pace.day}
-                            currency={currency}
-                            previousLabel={lastMonth}
-                        />
+                    <div className="bg-white rounded-xl p-5 grow flex-1">
+                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mb-2">
+                            <div />
+
+                            {pace && (
+                                <ul className="flex gap-4 text-xs text-kumo-subtle">
+                                    <li className="flex items-center gap-1.5">
+                                        <span
+                                            aria-hidden="true"
+                                            className="h-0.5 w-4 rounded-full bg-primary dark:bg-[#6b93ff]"
+                                        />
+                                        {thisMonth}
+                                    </li>
+                                    <li className="flex items-center gap-1.5">
+                                        <span
+                                            aria-hidden="true"
+                                            className="h-0.5 w-4 rounded-full bg-neutral-400 dark:bg-neutral-500"
+                                        />
+                                        {lastMonth}
+                                    </li>
+                                </ul>
+                            )}
+                        </div>
+
+                        <div className="w-[calc(100%+12px)] h-auto -ml-3">
+                            <PacePlot
+                                points={pace.points}
+                                day={pace.day}
+                                currency={currency}
+                                previousLabel={lastMonth}
+                            />
+                        </div>
+
                         <p className="sr-only">
                             {`By day ${pace.day} you have spent ${amount(pace.spent)} this month, compared with ${amount(pace.previousToDate)} by the same day in ${lastMonth}, which finished at ${amount(pace.previousTotal)}.`}
                         </p>
+
                         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-kumo-line pt-4">
                             <div>
                                 <dt className="text-sm text-kumo-subtle">
@@ -239,6 +251,7 @@ export const SpendingPanel = ({
                                     {amount(pace.previousTotal)}
                                 </dd>
                             </div>
+
                             <div>
                                 <dt className="flex items-center gap-0.5 text-sm text-kumo-subtle">
                                     Month-end estimate
@@ -264,9 +277,10 @@ export const SpendingPanel = ({
                 )}
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 bg-white rounded-xl p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm! font-medium">By category</h3>
+                    <h3 className="text-lg! font-bold">By category</h3>
+
                     {hasTypical && (
                         <p className="flex items-center gap-1.5 text-xs text-kumo-subtle">
                             <span
@@ -277,7 +291,10 @@ export const SpendingPanel = ({
                         </p>
                     )}
                 </div>
-                <ul className="space-y-4">
+
+                <Separator className="my-4 opacity-60" />
+
+                <ul className="space-y-2 divide-y divide-kumo-line/50 *:pb-2">
                     {categories.map((row) => (
                         <CategoryMeter
                             key={row.name}
@@ -292,29 +309,39 @@ export const SpendingPanel = ({
     );
 
     return (
-        <Section className="h-full [&>[data-slot=frame]]:h-full">
-            <SectionHeader>
-                <div>
-                    <div className="flex items-center gap-0.5">
-                        <SectionTitle>Spending this month</SectionTitle>
-                        <InfoPopover title="Spending this month">
-                            Posted bank transactions in {currency} using Perth
-                            calendar dates. Transfers between your accounts and
-                            receipts marked Ignore are excluded. A typical month
-                            averages the last three complete months that have
-                            bank activity.
-                        </InfoPopover>
-                    </div>
-                    <SectionDescription>
-                        {thisMonth} so far, against {lastMonth} and a typical
-                        month
-                    </SectionDescription>
-                </div>
-                <TextLink href={transactionsHref(periods.current)}>
-                    View transactions
-                </TextLink>
-            </SectionHeader>
-            <SectionContent className="flex-1">{body}</SectionContent>
-        </Section>
+        <section className="w-full">
+            <div className="flex flex-row items-center gap-2 justify-between mb-4">
+                <h2 className="text-[18px]! font-bold flex flex-row items-center gap-2">
+                    Spending this month
+                    <InfoPopover title="Spending this month">
+                        This chart shows your spending this month compared to
+                        last month and a typical month. Transfers between your
+                        accounts and receipts marked Ignore are excluded. A
+                        typical month averages the last three complete months
+                        that have bank activity.
+                    </InfoPopover>
+                </h2>
+
+                <p className="text-[15px]! font-normal">
+                    <Link
+                        href={transactionsHref(periods.current)}
+                        className="w-full hover:no-underline!"
+                    >
+                        <Button
+                            variant="ghost"
+                            className="h-8! min-h-0! py-0.5! hover:bg-primary/10! hover:text-primary! w-full text-center items-center justify-center gap-1 group/button"
+                        >
+                            View transactions
+                            <IconArrowRight
+                                stroke={3}
+                                className="opacity-30 size-4 group-hover/button:opacity-100 transition-all duration-200 group-hover/button:translate-x-0.5"
+                            />
+                        </Button>
+                    </Link>
+                </p>
+            </div>
+
+            <div className="flex-1">{body}</div>
+        </section>
     );
 };

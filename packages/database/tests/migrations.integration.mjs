@@ -74,7 +74,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 16);
+    assert.equal(manifest.length, 18);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -162,6 +162,8 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0014-recovery-commit.sql",
                 "0015-auth-restore-epoch.sql",
                 "0016-plan-currencies.sql",
+                "0017-pro-property-valuations.sql",
+                "0018-financial-calendar.sql",
             ],
         );
         assert.deepEqual(
@@ -334,6 +336,64 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
         await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
         await admin.end();
     }
+});
+
+test("financial calendar migration preserves preferences and constrains annual dates", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, {
+            through: "0017-pro-property-valuations.sql",
+        });
+        const owner = randomUUID();
+        await database.query(
+            'INSERT INTO stash."user" (id,email,username) VALUES ($1,$2,$1)',
+            [owner, `${owner}@example.invalid`],
+        );
+        await database.query(
+            'INSERT INTO stash.user_preferences ("user",start_of_week) VALUES ($1,1) ON CONFLICT ("user") DO UPDATE SET start_of_week=1',
+            [owner],
+        );
+
+        await migrateDatabase(database);
+        const read = async () =>
+            (
+                await database.query(
+                    'SELECT financial_year_start_month,financial_year_start_day,financial_calendar_timezone,start_of_week FROM stash.user_preferences WHERE "user"=$1',
+                    [owner],
+                )
+            ).rows[0];
+        assert.deepEqual(await read(), {
+            financial_year_start_month: 7,
+            financial_year_start_day: 1,
+            financial_calendar_timezone: null,
+            start_of_week: 1,
+        });
+        for (const [month, day] of [
+            [0, 1],
+            [13, 1],
+            [2, 29],
+            [4, 31],
+            [7, 0],
+        ]) {
+            await assert.rejects(
+                database.query(
+                    'UPDATE stash.user_preferences SET financial_year_start_month=$2,financial_year_start_day=$3 WHERE "user"=$1',
+                    [owner, month, day],
+                ),
+                { code: "23514" },
+            );
+        }
+        await database.query(
+            'UPDATE stash.user_preferences SET financial_year_start_month=4,financial_year_start_day=6,financial_calendar_timezone=$2 WHERE "user"=$1',
+            [owner, "Europe/London"],
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(await read(), {
+            financial_year_start_month: 4,
+            financial_year_start_day: 6,
+            financial_calendar_timezone: "Europe/London",
+            start_of_week: 1,
+        });
+    });
 });
 
 async function isolatedDatabase(run) {

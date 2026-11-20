@@ -1,5 +1,10 @@
-import type { ReactNode } from "react";
-
+import { cn } from "@repo/design-system/lib/utils";
+import {
+    IconPigMoney,
+    IconSpacingHorizontal,
+    IconTrendingUp,
+} from "@tabler/icons-react";
+import type { ComponentProps, ReactNode } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import {
     type CashBuffer,
@@ -10,8 +15,9 @@ import {
     type SpendingPace,
     type UpcomingPayments,
 } from "@/lib/wealth/overview";
-
-import { Metrics } from "../shared/metrics";
+import { InfoPopover } from "../shared/info-popover";
+import { Metrics, type MetricsItemProps } from "../shared/metrics";
+import styles from "../shared/workspace-motion.module.css";
 import { relativePhrase } from "./dates";
 
 /** A source that may still be loading or may have failed. */
@@ -101,13 +107,15 @@ export const OverviewPulse = ({
     const amount = (value: number) => money(value, currency, true);
     const lastMonth = monthName(periods.previous.from);
     const span = monthSpan(periods.baseline);
+    const emergencyFundTargetConfigured = 6; // TODO: Get this from the user's settings
 
     return (
-        <Metrics
+        <OverviewMetrics
             items={[
                 {
                     label: "Spent this month",
                     value: tileValue(spent, (value) => amount(value.outflow)),
+                    icon: IconTrendingUp,
                     detail: tileDetail(
                         spent,
                         "Bank activity could not be loaded",
@@ -125,18 +133,47 @@ export const OverviewPulse = ({
                             if (Math.abs(pace.difference) < 1)
                                 return `Level with this point in ${lastMonth}`;
 
-                            return `${amount(Math.abs(pace.difference))} ${pace.difference > 0 ? "more" : "less"} than by this day in ${lastMonth}`;
+                            // +/- XX.X% vs. last month
+                            const difference = pace?.previousToDate
+                                ? pace.spent / pace.previousToDate
+                                : 0;
+
+                            // If the difference is more than 50% or the total amount spent is less than $300, show the difference in dollars
+                            if (
+                                Math.abs(difference) > 0.5 ||
+                                pace?.spent < 300
+                            ) {
+                                return `${amount(Math.abs(pace.difference))} ${pace.difference > 0 ? "more" : "less"} this month`;
+                            }
+
+                            return `${pace.difference > 0 ? "+" : "-"}${(difference * 100).toFixed(2)}% this month`;
                         },
                     ),
-                    help: `Posted ${currency} spending since the first of the month, excluding transfers between your accounts, compared with the same number of days last month.`,
+                    trendDirection: !spent?.value?.pace
+                        ? "neutral"
+                        : // Handle no spending or no previous month's data
+                          spent?.value?.pace?.spent === 0 ||
+                            spent?.value?.pace?.previousToDate === 0
+                          ? "neutral"
+                          : // Handle more spending than last month (leeway of 5%)
+                            spent?.value?.pace?.spent >
+                              spent?.value?.pace?.previousToDate * 1.05
+                            ? "bad"
+                            : // Handle less spending than last month (leeway of 5%)
+                              spent?.value?.pace?.spent <
+                                spent?.value?.pace?.previousToDate * 0.95
+                              ? "good"
+                              : "neutral",
+                    // help: `Posted ${currency} spending since the first of the month, excluding transfers between your accounts, compared with the same number of days last month.`,
                 },
                 {
                     label: "Savings rate",
                     value: tileValue(savings, (value) =>
                         value.rate === null
                             ? "Not available"
-                            : percent(value.rate * 100, 0),
+                            : percent(value.rate * 100, 1),
                     ),
+                    icon: IconPigMoney,
                     detail: tileDetail(
                         savings,
                         "Bank activity could not be loaded",
@@ -144,11 +181,24 @@ export const OverviewPulse = ({
                             if (!value) return "Needs a month of bank history";
 
                             return value.kept >= 0
-                                ? `${amount(value.kept)} left after spending in ${span}`
-                                : `${amount(-value.kept)} more spent than received in ${span}`;
+                                ? `${amount(value.kept)} left after expenses in ${span}`
+                                : `${amount(-value.kept)} over-spent in ${span}`;
                         },
                     ),
-                    help: "The share of incoming money that was not spent across the last three complete months. Income paid into accounts that are not connected is not counted.",
+
+                    trendDirection: !spent?.value?.pace
+                        ? "neutral"
+                        : // Handle no previous month's data
+                          !savings?.value
+                          ? "neutral"
+                          : // Handle more spending than came in
+                            savings?.value?.kept <= 0
+                            ? "bad"
+                            : // Handle less spending than came in
+                              savings?.value?.kept > 0
+                              ? "good"
+                              : "neutral",
+                    help: `This is the total share of income you received in ${span ? span : "the last three complete months"} versus the amount you spent in that same period. Income paid into accounts that are not connected is not counted.`,
                 },
                 {
                     label: "Cash buffer",
@@ -157,39 +207,102 @@ export const OverviewPulse = ({
                             ? amount(cash)
                             : `${value.months.toFixed(1)} months`,
                     ),
+                    icon: IconSpacingHorizontal,
                     detail: tileDetail(
                         buffer,
                         "Bank activity could not be loaded",
                         (value) =>
-                            value?.monthlySpending == null
-                                ? `${amount(cash)} in cash; typical spending not known yet`
-                                : `${amount(cash)} against ${amount(value.monthlySpending)} in a typical month`,
+                            `Your current target is ${emergencyFundTargetConfigured} months`,
                     ),
-                    help: "Positive balances in bank accounts that are not linked to a loan, divided by average monthly spending across the last three complete months.",
-                },
-                {
-                    label: "Due in the next 14 days",
-                    value: tileValue(upcoming, (value) =>
-                        amount(value.outgoing),
-                    ),
-                    detail: tileDetail(
-                        upcoming,
-                        "Your plan could not be loaded",
-                        (value) => {
-                            const outgoing =
-                                value?.occurrences.filter(
-                                    (row) => row.entry.direction === "expense",
-                                ) ?? [];
-                            const next = outgoing[0];
-
-                            if (!value || !next) return "No scheduled payments";
-
-                            return `${outgoing.length} ${outgoing.length === 1 ? "payment" : "payments"}; next is ${next.entry.name} ${relativePhrase(next.date, value.range.from)}`;
-                        },
-                    ),
-                    help: `Bills, repayments and other scheduled outgoings from Budget, totalled in ${currency}. Planned dates are not payment confirmations.`,
+                    trendDirection: "neutral",
+                    help: `This is ${
+                        buffer?.value?.monthlySpending == null
+                            ? "the amount of cash you have in your bank accounts that are not linked to a loan, divided by your average monthly spending in the last three complete months."
+                            : `worked out by considering the ${amount(cash)} left in your bank accounts after your spending of ~${amount(buffer?.value?.monthlySpending)} in a typical month.`
+                    }`,
                 },
             ]}
         />
+    );
+};
+
+const OverviewMetrics = ({
+    items,
+    className,
+    ...props
+}: ComponentProps<"dl"> & {
+    items?: (MetricsItemProps & {
+        icon: typeof IconTrendingUp;
+        trendDirection: "good" | "bad" | "neutral";
+    })[];
+}) => {
+    return (
+        <dl
+            className={cn(
+                styles.metrics,
+                "flex flex-row items-stretch gap-3",
+                className,
+            )}
+            {...props}
+        >
+            {items?.map((item) => (
+                <div
+                    className={cn(
+                        "min-w-0 flex-1 flex flex-row items-center gap-4 rounded-xl bg-accent p-4 lg:p-5",
+                        className,
+                    )}
+                    key={item.label}
+                >
+                    {item?.icon && (
+                        <div className="size-12 bg-white rounded-xl flex items-center justify-center">
+                            <item.icon stroke={2} className="size-6" />
+                        </div>
+                    )}
+
+                    <div className="flex flex-col gap-0">
+                        {item?.label && (
+                            <dt className="flex flex-row items-center min-h-[unset]! shrink-0 grow-0 gap-0 h-full max-h-3 relative overflow-visible text-sm font-normal text-kumo-subtle">
+                                {item?.label}
+                                {item?.help && (
+                                    <InfoPopover
+                                        title={item?.label}
+                                        className="text-gray-400"
+                                    >
+                                        {item?.help}
+                                    </InfoPopover>
+                                )}
+                            </dt>
+                        )}
+
+                        {item?.value && (
+                            <dd
+                                className={cn(
+                                    item?.valueClassName,
+                                    "mt-2.25 text-xl font-bold tracking-tight tabular-nums leading-none truncate text-ellipsis",
+                                )}
+                            >
+                                {item?.value}
+                            </dd>
+                        )}
+
+                        {item?.detail && (
+                            <p
+                                className={cn(
+                                    "text-xs mt-1 leading-5 text-pretty text-kumo-subtle truncate text-ellipsis font-medium",
+                                    item?.trendDirection === "good" &&
+                                        "text-green-800",
+                                    item?.trendDirection === "bad" &&
+                                        "text-red-800",
+                                    item?.trendDirection === "neutral" &&
+                                        "text-gray-600 font-normal!",
+                                )}
+                            >
+                                {item?.detail}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            ))}
+        </dl>
     );
 };

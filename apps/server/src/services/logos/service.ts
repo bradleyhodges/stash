@@ -18,7 +18,16 @@ export interface LogoServiceOptions {
     /** Use confirmed local entitlement state, including when its latest check has an issue. */
     isPro(): Promise<boolean>;
     fetch: typeof fetch;
-    report?(code: LogoIssue): void;
+    report?(
+        code: LogoIssue,
+        error?: unknown,
+        context?: {
+            operation?: "lookup" | "contribute";
+            stage?: string;
+            status?: number;
+            retryAfterMs?: number;
+        },
+    ): void;
     timeoutMs?: number;
     clock?: () => number;
 }
@@ -171,15 +180,19 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         reads = 0,
         contributions = 0,
         dailyContributions = 0;
-    /** Retain safe diagnostics and throttle repeated outage messages without including identities. */
-    const report = (code: LogoIssue): void => {
+    /** Retain failure evidence while throttling repeated outage reports. */
+    const report: NonNullable<LogoServiceOptions["report"]> = (
+        code,
+        error,
+        context,
+    ): void => {
         const previous = lastIssue;
         lastIssue = code;
         lastIssueAt = new Date(clock()).toISOString();
         // Repeated missing services must be visible without flooding the log with identities.
         if (previous !== code || clock() - lastReportedAt >= 60_000) {
             lastReportedAt = clock();
-            options.report?.(code);
+            options.report?.(code, error, context);
         }
     };
     /** Reserve bounded process-wide provider capacity before any network call. */
@@ -196,7 +209,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             dailyContributions = 0;
         }
         if (pending.size >= 8) {
-            report("busy");
+            report("busy", undefined, {
+                operation: write ? "contribute" : "lookup",
+                stage: "admission",
+            });
 
             return false;
         }
@@ -205,7 +221,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 ? contributions >= 10 || dailyContributions >= 100
                 : reads >= 120
         ) {
-            report("rate_limited");
+            report("rate_limited", undefined, {
+                operation: write ? "contribute" : "lookup",
+                stage: "admission",
+            });
 
             return false;
         }
@@ -222,8 +241,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         if (shutdown.signal.aborted || signal.aborted) return false;
         try {
             return await options.enabled();
-        } catch {
-            report("configuration_unavailable");
+        } catch (error) {
+            report("configuration_unavailable", error, {
+                stage: "configuration",
+            });
 
             return false;
         }
@@ -267,6 +288,11 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                             error.message === "invalid_response"
                             ? "invalid_response"
                             : "unavailable",
+                        error,
+                        {
+                            operation: write ? "contribute" : "lookup",
+                            stage: "request",
+                        },
                     );
 
                 return fallback;
@@ -324,6 +350,13 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                             response.status === 429
                                 ? "rate_limited"
                                 : "unavailable",
+                            undefined,
+                            {
+                                operation: "lookup",
+                                stage: "response",
+                                status: response.status,
+                                retryAfterMs: 60_000,
+                            },
                         );
 
                     return null;
@@ -395,8 +428,11 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         if (!domain || !(await enabled(signal))) return false;
         try {
             if (await options.isPro()) return false;
-        } catch {
-            report("configuration_unavailable");
+        } catch (error) {
+            report("configuration_unavailable", error, {
+                operation: "contribute",
+                stage: "entitlement",
+            });
 
             return false;
         }
@@ -450,6 +486,13 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                             response.status === 429
                                 ? "rate_limited"
                                 : "unavailable",
+                            undefined,
+                            {
+                                operation: "contribute",
+                                stage: "response",
+                                status: response.status,
+                                retryAfterMs: retryDelay(response),
+                            },
                         );
 
                     return false;

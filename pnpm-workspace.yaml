@@ -146,9 +146,6 @@ trustPolicyExclude:
   - 'reselect@5.1.1'
   - 'react-redux@9.2.0'
   - 'jose@4.15.9'
-patchedDependencies:
-  next-auth@4.24.15: packages/auth/patches/next-auth@4.24.15.patch
-  postgres@3.4.9: pnpm-patches/postgres.patch
 permissions:
   drizzle-kit:
     skills: true

@@ -1916,6 +1916,16 @@ export interface Database {
             };
             property: {
                 Row: {
+                    country_code?: string | null;
+                    automatic_valuation?: boolean;
+                    valuation_revision?: number;
+                    valuation_lease_token?: string | null;
+                    valuation_lease_expires_at?: string | null;
+                    valuation_last_checked_at?: string | null;
+                    valuation_next_check_at?: string | null;
+                    valuation_last_error_code?: string | null;
+                    valuation_estimate?: Json | null;
+                    valuation_manual_date?: string | null;
                     address_city: string | null;
                     address_line_1: string | null;
                     address_line_2: string | null;
@@ -1945,6 +1955,16 @@ export interface Database {
                     wealth_purchase_value: number | null;
                 };
                 Insert: {
+                    country_code?: string | null;
+                    automatic_valuation?: boolean;
+                    valuation_revision?: number;
+                    valuation_lease_token?: string | null;
+                    valuation_lease_expires_at?: string | null;
+                    valuation_last_checked_at?: string | null;
+                    valuation_next_check_at?: string | null;
+                    valuation_last_error_code?: string | null;
+                    valuation_estimate?: Json | null;
+                    valuation_manual_date?: string | null;
                     address_city?: string | null;
                     address_line_1?: string | null;
                     address_line_2?: string | null;
@@ -1974,6 +1994,16 @@ export interface Database {
                     wealth_purchase_value?: number | null;
                 };
                 Update: {
+                    country_code?: string | null;
+                    automatic_valuation?: boolean;
+                    valuation_revision?: number;
+                    valuation_lease_token?: string | null;
+                    valuation_lease_expires_at?: string | null;
+                    valuation_last_checked_at?: string | null;
+                    valuation_next_check_at?: string | null;
+                    valuation_last_error_code?: string | null;
+                    valuation_estimate?: Json | null;
+                    valuation_manual_date?: string | null;
                     address_city?: string | null;
                     address_line_1?: string | null;
                     address_line_2?: string | null;
@@ -3603,6 +3633,9 @@ export interface Database {
             };
             user_preferences: {
                 Row: {
+                    financial_year_start_month: number;
+                    financial_year_start_day: number;
+                    financial_calendar_timezone: string | null;
                     whats_new_last_seen_version: string | null;
                     asset_alloc_cash: number;
                     asset_alloc_crypto: number;
@@ -3635,6 +3668,9 @@ export interface Database {
                 };
                 Insert: {
                     whats_new_last_seen_version?: string | null;
+                    financial_year_start_month?: number;
+                    financial_year_start_day?: number;
+                    financial_calendar_timezone?: string | null;
                     asset_alloc_cash?: number;
                     asset_alloc_crypto?: number;
                     asset_alloc_etf?: number;
@@ -3666,6 +3702,9 @@ export interface Database {
                 };
                 Update: {
                     whats_new_last_seen_version?: string | null;
+                    financial_year_start_month?: number;
+                    financial_year_start_day?: number;
+                    financial_calendar_timezone?: string | null;
                     asset_alloc_cash?: number;
                     asset_alloc_crypto?: number;
                     asset_alloc_etf?: number;

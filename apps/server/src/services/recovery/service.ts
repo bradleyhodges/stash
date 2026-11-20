@@ -75,7 +75,16 @@ interface Options {
     firstRun?: typeof isSetupAvailable;
     restore?: typeof restoreArchive;
     timeoutMs?: number;
-    report?(code: RecoveryErrorCode): void;
+    report?(
+        code: RecoveryErrorCode,
+        error?: unknown,
+        context?: {
+            operationId: string;
+            stage: string;
+            source: RecoveryStatus["source"];
+            commitStarted: boolean;
+        },
+    ): void;
 }
 
 const deferred = <T>() => {
@@ -289,9 +298,23 @@ export const createRecoveryService = (
             let accepted = false;
             let published = false;
             let inputValue: RecoveryInput | undefined = input.data;
+            /** Diagnostic context identifies the recovery without copying its ownership token or keys. */
+            const report = (
+                code: RecoveryErrorCode,
+                error?: unknown,
+                stage: string = record.status.phase,
+            ): void => {
+                options.report?.(code, error, {
+                    operationId: record.status.id,
+                    source: record.status.source,
+                    stage,
+                    commitStarted: record.commitStarted,
+                });
+            };
             const fail = (error: unknown): void => {
+                const failedPhase = record.status.phase;
                 if (record.status.phase === "completed") {
-                    options.report?.("storage_unavailable");
+                    report("storage_unavailable", error);
                     return;
                 }
                 let code = failureCode(error);
@@ -307,7 +330,7 @@ export const createRecoveryService = (
                 operation.upload?.reject(new RecoveryServiceError(code));
                 operation.upload = undefined;
                 if (!accepted) admitted.reject(new RecoveryServiceError(code));
-                options.report?.(code);
+                if (code !== "cancelled") report(code, error, failedPhase);
             };
             operation.work = (async () => {
                 try {
@@ -448,7 +471,11 @@ export const createRecoveryService = (
                                     },
                                 });
                                 if (restored?.cleanupRequired)
-                                    options.report?.("storage_unavailable");
+                                    report(
+                                        "storage_unavailable",
+                                        undefined,
+                                        "cleanup",
+                                    );
                                 record.status.phase = "completed";
                                 delete record.status.errorCode;
                                 await save();
@@ -463,8 +490,12 @@ export const createRecoveryService = (
                                             workDirectory,
                                             env,
                                         );
-                                    } catch {
-                                        options.report?.("storage_unavailable");
+                                    } catch (error) {
+                                        report(
+                                            "storage_unavailable",
+                                            error,
+                                            "cleanup",
+                                        );
                                         // Keep resource journals for the next admission or startup to retry.
                                     }
                                 }
@@ -482,8 +513,8 @@ export const createRecoveryService = (
                     clearTimeout(timer);
                     current = undefined;
                 }
-            })().catch(() => {
-                options.report?.("storage_unavailable");
+            })().catch((error: unknown) => {
+                report("storage_unavailable", error);
                 initialized = false;
                 if (accepted) saved = record;
                 current = undefined;

@@ -12,6 +12,12 @@ import {
     unlink,
 } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
+import {
+    type LogDetails,
+    safeErrorDetails,
+    safeLogDetails,
+} from "@repo/observability/log-record";
+import { coreApplicationLogger } from "@repo/observability/server";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import {
@@ -76,6 +82,8 @@ export interface BackupServiceOptions {
     maxArchiveBytes?: number;
     /** Environment-managed values remain authoritative, including false. */
     overrides?: Partial<Pick<BackupSettings, "encryption" | "remote">>;
+    /** Receives bounded administrator diagnostics without changing backup results. */
+    reportFailure?: (details: LogDetails) => void;
 }
 
 const defaultSettings: BackupSettings = {
@@ -133,6 +141,33 @@ export function createBackupService(options: BackupServiceOptions) {
         if (!isAbsolute(path)) throw new Error("Backup paths must be absolute");
     }
     const clock = options.clock ?? Date.now;
+    /** Retain failures locally while public results contain only fixed warning codes. */
+    const reportFailure = (
+        error: unknown,
+        stage: string,
+        backupId: string,
+        runId: string | undefined,
+        localAvailable: boolean,
+    ): void => {
+        const details = safeLogDetails({
+            ...safeErrorDetails(error),
+            operation: `backup.${stage}`,
+            source: "core.backups",
+            context: {
+                backupId,
+                runId,
+                stage,
+                attempt: 1,
+                retryScheduled: false,
+                localAvailable,
+                fallback: localAvailable ? "local_backup" : "previous_backups",
+            },
+        });
+        if (options.reportFailure) options.reportFailure(details);
+        else if (localAvailable)
+            coreApplicationLogger().warn("backup.failed", details);
+        else coreApplicationLogger().error("backup.failed", details);
+    };
     const maxArchiveBytes =
         options.maxArchiveBytes ?? MAX_RECOVERY_UPLOAD_BYTES;
     if (
@@ -355,6 +390,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                 join(work, "create-"),
                             );
                             let backup: BackupRecord;
+                            let stage = "manifest";
                             try {
                                 const dump = join(temporary, "database.dump"),
                                     archive = join(temporary, "backup.tar.gz");
@@ -367,6 +403,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                     temporary,
                                     "instance.json",
                                 );
+                                stage = "instance_metadata";
                                 await writePrivateJson(
                                     instanceMetadata,
                                     instanceSecretsSchema.parse({
@@ -374,13 +411,16 @@ export function createBackupService(options: BackupServiceOptions) {
                                         encryptionKey: options.encryptionKey(),
                                     }),
                                 );
+                                stage = "snapshot";
                                 await options.snapshot(
                                     async (captureSignal) => {
+                                        stage = "database_dump";
                                         await options.dump(
                                             dump,
                                             temporary,
                                             captureSignal,
                                         );
+                                        stage = "archive";
                                         await createArchive({
                                             destination: archive,
                                             databaseDump: dump,
@@ -406,6 +446,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                     temporary,
                                     "archive.stash",
                                 );
+                                stage = "encryption";
                                 if (recovery) {
                                     await encryptArchive(
                                         archive,
@@ -415,6 +456,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                     );
                                     await unlink(archive);
                                 } else await rename(archive, payload);
+                                stage = "publish";
                                 await unlink(dump);
                                 await unlink(instanceMetadata);
                                 // Count the complete encrypted envelope before publishing, uploading or rotating good backups.
@@ -446,6 +488,13 @@ export function createBackupService(options: BackupServiceOptions) {
                                 await rename(temporary, join(archives, id));
                                 await syncDirectory(archives);
                             } catch (error) {
+                                reportFailure(
+                                    error,
+                                    stage,
+                                    id,
+                                    context.runId,
+                                    false,
+                                );
                                 await removeWorking(temporary, error);
                                 throw error;
                             }
@@ -467,9 +516,16 @@ export function createBackupService(options: BackupServiceOptions) {
                                         locked,
                                     );
                                     remote = "uploaded";
-                                } catch {
+                                } catch (error) {
                                     remote = "failed";
                                     warnings.push("remote_failed");
+                                    reportFailure(
+                                        error,
+                                        "upload",
+                                        id,
+                                        context.runId,
+                                        true,
+                                    );
                                 }
                             }
                             try {
@@ -481,8 +537,15 @@ export function createBackupService(options: BackupServiceOptions) {
                                     });
                                 }
                                 await syncDirectory(archives);
-                            } catch {
+                            } catch (error) {
                                 warnings.push("retention_failed");
+                                reportFailure(
+                                    error,
+                                    "retention",
+                                    id,
+                                    context.runId,
+                                    true,
+                                );
                             }
 
                             return {

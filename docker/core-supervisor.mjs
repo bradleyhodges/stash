@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { connect } from "node:net";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -24,7 +25,14 @@ export function runtimeCommands(env = process.env) {
         throw new Error("Core and Next must use different ports");
     const identity = randomUUID(),
         webTag = `stash-web-${identity}`;
-    const common = { ...env, NODE_ENV: env.NODE_ENV ?? "production" };
+    const common = {
+        ...env,
+        NODE_ENV: env.NODE_ENV ?? "production",
+        STASH_LOG_DIR: resolve(
+            env.STASH_LOG_DIR ||
+                (process.platform === "win32" ? ".cache/logs" : "/logs"),
+        ),
+    };
     const webEnvironment = {
         ...common,
         PORT: nextPort,

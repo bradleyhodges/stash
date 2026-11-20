@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import fsPromises, {
+    mkdtemp,
+    readFile,
+    rm,
+    stat,
+    writeFile,
+} from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { test } from "node:test";
+import { safeErrorDetails } from "@repo/observability/log-record";
 
 import {
     BackupProcessError,
@@ -46,11 +55,17 @@ test("failed processes discard partial dump and return safe diagnostic codes", a
             output,
             timeoutMs: 5000,
         }),
-        (error: unknown) =>
-            error instanceof BackupProcessError &&
-            error.code === "command_failed" &&
-            error.exitCode === 7 &&
-            !String(error).includes("secret"),
+        (error: unknown) => {
+            assert.ok(error instanceof BackupProcessError);
+            assert.equal(error.code, "command_failed");
+            assert.equal(safeErrorDetails(error).error?.exitCode, 7);
+            assert.doesNotMatch(
+                JSON.stringify(safeErrorDetails(error)),
+                /secret|partial/,
+            );
+
+            return true;
+        },
     );
     await assert.rejects(stat(output), { code: "ENOENT" });
 });
@@ -100,9 +115,14 @@ test("missing tools and an existing output are safe failures", async (t) => {
             output,
             timeoutMs: 1000,
         }),
-        (error: unknown) =>
-            error instanceof BackupProcessError &&
-            error.code === "command_not_found",
+        (error: unknown) => {
+            assert.ok(error instanceof BackupProcessError);
+            assert.equal(error.code, "command_not_found");
+            assert.ok(error.cause instanceof Error);
+            assert.equal((error.cause as NodeJS.ErrnoException).code, "ENOENT");
+
+            return true;
+        },
     );
     await assert.rejects(stat(output), { code: "ENOENT" });
     await writeFile(output, "keep");
@@ -114,6 +134,67 @@ test("missing tools and an existing output are safe failures", async (t) => {
             output,
             timeoutMs: 1000,
         }),
+        (error: unknown) => {
+            assert.ok(error instanceof BackupProcessError);
+            assert.equal(error.code, "output_failed");
+            assert.equal((error.cause as NodeJS.ErrnoException).code, "EEXIST");
+
+            return true;
+        },
     );
     assert.equal(await readFile(output, "utf8"), "keep");
+});
+
+test("output stream failures retain the filesystem cause and remove partial dumps", async (t) => {
+    const output = await fixture(t);
+    const cause = Object.assign(new Error("database dump disk is full"), {
+        code: "ENOSPC",
+    });
+    const original = fsPromises.open;
+    t.mock.method(
+        fsPromises,
+        "open",
+        async (...args: Parameters<typeof original>) => {
+            const file = await original(...args);
+            t.mock.method(
+                file,
+                "createWriteStream",
+                () =>
+                    new Writable({
+                        write(_chunk, _encoding, done) {
+                            done(cause);
+                        },
+                    }),
+            );
+
+            return file;
+        },
+    );
+    syncBuiltinESMExports();
+    try {
+        await assert.rejects(
+            runBackupProcess({
+                executable: process.execPath,
+                args: ["-e", 'process.stdout.write("private-dump");'],
+                env: {},
+                output,
+                timeoutMs: 5000,
+            }),
+            (error: unknown) => {
+                assert.ok(error instanceof BackupProcessError);
+                assert.equal(error.code, "output_failed");
+                assert.equal(error.cause, cause);
+                assert.doesNotMatch(
+                    JSON.stringify(safeErrorDetails(error)),
+                    /private-dump/,
+                );
+
+                return true;
+            },
+        );
+        await assert.rejects(stat(output), { code: "ENOENT" });
+    } finally {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    }
 });

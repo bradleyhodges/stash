@@ -15,6 +15,8 @@ import { JobAccessError } from "@repo/database/jobs/types";
 import { inTransaction } from "@repo/database/transaction";
 import type { FastifyRequest, onRequestHookHandler } from "fastify";
 
+import { reportCoreRequestFailure } from "../logging.js";
+
 interface BoundaryOptions {
     readRestoreEpoch?: ReadRestoreEpoch;
     secret?(): string | undefined;
@@ -133,11 +135,14 @@ export function createSessionBoundary(options: SessionBoundaryOptions = {}): {
                         (await sessions.decode({ token, secret }))?.sub,
                     );
                 } catch (error) {
-                    if (error instanceof RestoreEpochUnavailableError)
-                        throw new JobAccessError(
+                    if (error instanceof RestoreEpochUnavailableError) {
+                        const failure = new JobAccessError(
                             "Authentication is temporarily unavailable",
                             503,
                         );
+                        failure.cause = error;
+                        throw failure;
+                    }
                     actor = null;
                 }
                 if (!actor)
@@ -166,6 +171,14 @@ export function createSessionBoundary(options: SessionBoundaryOptions = {}): {
             } catch (error) {
                 const status =
                     error instanceof JobAccessError ? error.status : 503;
+
+                if (status >= 500)
+                    reportCoreRequestFailure(
+                        "session_authorization",
+                        error,
+                        request,
+                        status,
+                    );
 
                 return reply.code(status).send({
                     ...(csrfInvalid ? { code: "csrf_invalid" } : {}),

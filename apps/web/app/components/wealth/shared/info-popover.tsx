@@ -13,14 +13,19 @@ import {
 /** Compatibility convenience for help with one title and explanation. */
 export function InfoPopover({
     title,
+    className,
     children,
 }: {
     title: string;
+    className?: string;
     children: ReactNode;
 }) {
     return (
         <HelpCallout>
-            <HelpCalloutTrigger aria-label={`About ${title.toLowerCase()}`} />
+            <HelpCalloutTrigger
+                className={className}
+                aria-label={`About ${title.toLowerCase()}`}
+            />
 
             <HelpCalloutContent>
                 <HelpCalloutHeader>

@@ -293,10 +293,11 @@ export class RedbarkTransport {
                 );
             try {
                 serialized = JSON.stringify(body);
-            } catch {
+            } catch (error) {
                 throw new RedbarkClientError(
                     "validation",
                     "Request body must be JSON serializable.",
+                    { cause: error },
                 );
             }
             if (serialized === undefined)
@@ -347,18 +348,20 @@ export class RedbarkTransport {
                         }),
                         controller.signal,
                     );
-                } catch {
+                } catch (error) {
                     controller.signal.throwIfAborted();
                     if (!safeToRetry || attempt >= this.#retries)
                         throw new RedbarkClientError(
                             "network",
                             "Redbark request failed before a response was received.",
+                            { cause: error },
                         );
                     await delay(this.#backoff(attempt), controller.signal);
                     continue;
                 }
                 const info = metadata(response);
                 let payload: unknown;
+                let responseFailure: unknown;
                 try {
                     payload = await readJson(
                         response,
@@ -372,9 +375,11 @@ export class RedbarkTransport {
                         throw new RedbarkClientError(
                             "network",
                             "Redbark response could not be read.",
+                            { cause: error },
                         );
                     }
                     payload = null;
+                    responseFailure = error;
                 }
                 if (response.ok) {
                     if (!isRecord(payload))
@@ -385,7 +390,13 @@ export class RedbarkTransport {
 
                     return { data: payload as Output<K>, metadata: info };
                 }
-                const apiError = new RedbarkApiError(info, parseError(payload));
+                const apiError = new RedbarkApiError(
+                    info,
+                    parseError(payload),
+                    responseFailure === undefined
+                        ? undefined
+                        : { cause: responseFailure },
+                );
                 const retryable =
                     [429, 500, 502, 503, 504].includes(response.status) ||
                     (response.status === 409 &&

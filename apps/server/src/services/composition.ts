@@ -1,4 +1,8 @@
 import { configuredFetch } from "@repo/network";
+import {
+    type LogDetails,
+    safeErrorDetails,
+} from "@repo/observability/log-record";
 
 import type { Environment } from "../config.js";
 import { dumpDatabase, validateDatabaseDump } from "./backups/database.js";
@@ -26,6 +30,7 @@ interface Options {
     reportIssue?: ProServiceOptions["reportIssue"];
     report?(
         event: "backup_dump_warning" | `logo_${LogoIssue}` | "recovery_failed",
+        details?: LogDetails,
     ): void;
 }
 
@@ -157,7 +162,12 @@ export function createInstanceServices(options: Options) {
                 context,
             );
         },
-        report: () => options.report?.("recovery_failed"),
+        report: (code, error, context) =>
+            options.report?.("recovery_failed", {
+                ...safeErrorDetails(error),
+                code,
+                context,
+            }),
     });
     const logos = createLogoService({
         enabled: async () => {
@@ -170,7 +180,12 @@ export function createInstanceServices(options: Options) {
         // A temporary entitlement-check failure must not opt a paying instance into contributions.
         isPro: async () => Boolean((await pro.getStatus()).instanceId),
         fetch: configuredFetch,
-        report: (code) => options.report?.(`logo_${code}`),
+        report: (code, error, context) =>
+            options.report?.(`logo_${code}`, {
+                ...safeErrorDetails(error),
+                code,
+                context,
+            }),
     });
 
     return {

@@ -9,6 +9,7 @@ import { TextLink } from "../../wealth/shared/text-link";
 import { Workspace } from "../../wealth/shared/workspace";
 import { AccountDetails } from "./account-details";
 import { BudgetPreferences } from "./budget-preferences";
+import { CalendarPreferences } from "./calendar-preferences";
 import { LoanProjectionPreferences } from "./loan-projection-preferences";
 import { ThemePreference } from "./theme-preference";
 import { WeekPreference } from "./week-preference";
@@ -39,12 +40,16 @@ export function PreferencesPage() {
                             Calendar
                             <InfoPopover title="Calendar">
                                 Choose the first day shown in your bills
-                                calendar.
+                                calendar and the financial calendar used by your
+                                quarter countdown.
                             </InfoPopover>
                         </SectionTitle>
                     </SectionHeader>
                     <SectionContent>
-                        <WeekPreference />
+                        <div className="grid gap-6">
+                            <WeekPreference />
+                            <CalendarPreferences />
+                        </div>
                     </SectionContent>
                 </Section>
                 <Section>

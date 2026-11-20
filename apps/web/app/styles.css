@@ -625,6 +625,23 @@ html {
     }
 }
 
+@keyframes rotateCircle {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.animate-rotate-circle {
+    animation: rotateCircle 5s linear infinite;
+}
+
 .animate-stretch-bounce {
     animation: stretchBounce 1.4s cubic-bezier(0.5, 1, 0.89, 1) infinite 0.4s;
+}
+
+.recharts-responsive-container * {
+    outline: none !important;
 }

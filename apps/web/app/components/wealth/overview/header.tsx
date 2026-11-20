@@ -1,0 +1,49 @@
+"use client";
+
+import { cn } from "@repo/design-system/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
+import dayjs from "dayjs";
+import { useUser } from "@/app/context/user/useUser";
+import { OverviewActions } from "./actions";
+
+export const OverviewHeader = () => {
+    const { user } = useUser();
+    const queryClient = useQueryClient();
+    const queryState = queryClient.getQueryState(["wealth"]);
+
+    const recentlyUpdated = !dayjs(queryState?.dataUpdatedAt).isBefore(
+        dayjs().subtract(1, "day"),
+    );
+
+    return (
+        <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-1">
+                <h1 className="text-[1.67rem] font-semibold">
+                    {dayjs().greet()}, {user?.name ?? "friend"}
+                </h1>
+
+                <p className="flex flex-row items-center gap-2 text-xs text-gray-500">
+                    <span className="relative flex size-1.75">
+                        <span
+                            className={cn(
+                                "animate-ping absolute inline-flex size-full rounded-full opacity-75",
+                                recentlyUpdated ? "bg-green-500" : "bg-red-500",
+                            )}
+                        />
+                        <span
+                            className={cn(
+                                "relative inline-flex rounded-full size-full",
+                                recentlyUpdated ? "bg-green-600" : "bg-red-500",
+                            )}
+                        />
+                    </span>
+                    <span>
+                        Dashboard refreshed{" "}
+                        {dayjs(queryState?.dataUpdatedAt).fromNow()}
+                    </span>
+                </p>
+            </div>
+            <OverviewActions />
+        </div>
+    );
+};

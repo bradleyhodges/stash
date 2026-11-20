@@ -329,6 +329,30 @@ export function createProService(options: ProServiceOptions) {
                     }, operationSignal),
                 signal,
             ),
+        /** Every property request is authorized afresh by the hosted service. */
+        propertySearch: (query: string, signal?: AbortSignal) =>
+            run(async (operationSignal) => {
+                const state = await store.read();
+                if (!state?.active) throw new ProError("not_activated");
+
+                return client.propertySearch(
+                    auth(state, state.active),
+                    query,
+                    operationSignal,
+                );
+            }, signal),
+        /** Credentials and browser-rendering work remain outside the web process. */
+        propertyValue: (addressId: string, signal?: AbortSignal) =>
+            run(async (operationSignal) => {
+                const state = await store.read();
+                if (!state?.active) throw new ProError("not_activated");
+
+                return client.propertyValue(
+                    auth(state, state.active),
+                    addressId,
+                    operationSignal,
+                );
+            }, signal),
         market: (query: MarketQuery, signal?: AbortSignal) =>
             run(async (operationSignal) => {
                 const state = await store.read();

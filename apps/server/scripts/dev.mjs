@@ -9,6 +9,7 @@ import {
     runtimeCommands,
     superviseCore,
 } from "../../../docker/core-supervisor.mjs";
+import { buildStartup } from "./build-startup.mjs";
 
 const serverDirectory = fileURLToPath(new URL("../", import.meta.url));
 const webDirectory = fileURLToPath(new URL("../../web/", import.meta.url));
@@ -50,6 +51,10 @@ export const developmentCommands = (env, nextPort) => {
         STASH_INSTANCE_URL: origin,
         STASH_PUBLIC_ORIGIN: origin,
         NEXTAUTH_URL: origin,
+        STASH_LOG_DIR: resolve(
+            webDirectory,
+            env.STASH_LOG_DIR || ".cache/logs",
+        ),
         STASH_DATA_DIR: resolve(serverDirectory, env.STASH_DATA_DIR ?? ".data"),
         STASH_STORAGE_DIR: resolve(
             webDirectory,
@@ -98,6 +103,7 @@ if (
     import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
     try {
+        await buildStartup();
         loadDevelopmentEnvironment();
         const commands = developmentCommands(
             process.env,

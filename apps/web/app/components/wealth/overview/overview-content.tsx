@@ -1,5 +1,6 @@
 "use client";
 
+import { Separator } from "@repo/design-system/components/separator";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import {
     balanceSheet,
@@ -16,21 +17,21 @@ import {
     staleAccountCount,
     upcomingPayments,
 } from "@/lib/wealth/overview";
-
 import { LoadState, RefreshNotice } from "../shared/load-state";
-import { SectionTitle } from "../shared/section";
-import { TextLink } from "../shared/text-link";
-import { AccountsGlance } from "./accounts-glance";
 import { OverviewNotice } from "./data-notice";
+import { DaysInQuarter } from "./days-in-quarter";
 import { DebtsPanel } from "./debts-panel";
 import { GoalsPanel } from "./goals-panel";
-import { InsightsPanel } from "./insights-panel";
+import { OverviewHeader } from "./header";
+import { InsightsPanel } from "./insights";
 import { NetWorthHero } from "./net-worth-hero";
 import { useOverview } from "./overview-provider";
 import { OverviewPulse } from "./pulse";
+import { OverviewRecentTransactions } from "./recent-transactions";
 import { SpendingPanel } from "./spending-panel";
 import { UpcomingPanel } from "./upcoming-panel";
 import { useOverviewFlows } from "./use-overview-flows";
+import { WealthDistribution } from "./wealth-distribution";
 
 /** Two-column rows on wide screens, with the narrower column fixed at a readable width. */
 const ROW =
@@ -146,94 +147,112 @@ export const OverviewContent = () => {
         ]);
 
     return (
-        <>
+        <div className="w-full z-5 relative">
             <RefreshNotice
                 error={query.error}
                 isFetching={query.isFetching}
                 retry={() => void query.refetch()}
             />
-            <OverviewNotice summary={data.summary} currency={currency} />
+            <div className="flex flex-col gap-5 w-full 2xl:flex-row 2xl:gap-10">
+                {/* Left column */}
+                <div className="2xl:w-9/12 space-y-10 2xl:pl-7 2xl:py-12 2xl:pb-32">
+                    <div className="w-full space-y-6">
+                        <OverviewHeader />
 
-            <div className={ROW}>
-                <NetWorthHero
-                    netWorth={data.summary.netWorth}
-                    incomplete={data.summary.incomplete}
-                    snapshots={data.snapshots}
-                    partial={data.pagination.snapshots.hasMore}
-                    sheet={sheet}
-                    currency={currency}
-                />
-                <InsightsPanel insights={insights} />
+                        <OverviewPulse
+                            periods={periods}
+                            currency={currency}
+                            cash={sheet.cash}
+                            spent={{
+                                value: current
+                                    ? { outflow: current.outflow, pace }
+                                    : null,
+                                loading: !current && !flows.current.error,
+                                failed: !current && !!flows.current.error,
+                            }}
+                            savings={{
+                                value: savings,
+                                loading: !baseline && !flows.baseline.error,
+                                failed: !baseline && !!flows.baseline.error,
+                            }}
+                            buffer={{
+                                value: buffer,
+                                loading: !baseline && !flows.baseline.error,
+                                failed: !baseline && !!flows.baseline.error,
+                            }}
+                            upcoming={{
+                                value: upcoming,
+                                loading: !planData && !plan.error,
+                                failed: !planData && !!plan.error,
+                            }}
+                        />
+                    </div>
+
+                    <Separator className="my-6" />
+
+                    <NetWorthHero
+                        netWorth={data.summary.netWorth}
+                        incomplete={data.summary.incomplete}
+                        snapshots={data.snapshots}
+                        partial={data.pagination.snapshots.hasMore}
+                        sheet={sheet}
+                        currency={currency}
+                    />
+
+                    <Separator className="mt-10 mb-9" />
+
+                    <OverviewRecentTransactions />
+
+                    <Separator className="my-9" />
+
+                    <SpendingPanel
+                        periods={periods}
+                        currency={currency}
+                        pace={pace}
+                        spent={current?.outflow ?? 0}
+                        categories={categories}
+                        loading={!current && !flows.current.error}
+                        error={current ? null : flows.current.error}
+                        retry={retryFlows}
+                        retrying={flows.current.isFetching}
+                    />
+
+                    <Separator className="my-9" />
+
+                    <div className="grid items-stretch gap-5 lg:grid-cols-2">
+                        <GoalsPanel
+                            goals={goals}
+                            error={plan.error}
+                            retry={() => void plan.refetch()}
+                            retrying={plan.isFetching}
+                        />
+                        <DebtsPanel debts={debts} currency={currency} />
+                    </div>
+
+                    <OverviewNotice
+                        summary={data.summary}
+                        currency={currency}
+                    />
+                </div>
+
+                <Separator orientation="vertical" className="" />
+
+                {/* Right column */}
+                <div className="2xl:w-3/12 space-y-6 2xl:pr-7 2xl:py-12 2xl:pb-32">
+                    <DaysInQuarter />
+
+                    <InsightsPanel insights={insights} />
+
+                    <WealthDistribution sheet={sheet} currency={currency} />
+
+                    <UpcomingPanel
+                        upcoming={upcoming}
+                        error={plan.error}
+                        retry={() => void plan.refetch()}
+                        retrying={plan.isFetching}
+                    />
+                </div>
             </div>
-
-            <OverviewPulse
-                periods={periods}
-                currency={currency}
-                cash={sheet.cash}
-                spent={{
-                    value: current ? { outflow: current.outflow, pace } : null,
-                    loading: !current && !flows.current.error,
-                    failed: !current && !!flows.current.error,
-                }}
-                savings={{
-                    value: savings,
-                    loading: !baseline && !flows.baseline.error,
-                    failed: !baseline && !!flows.baseline.error,
-                }}
-                buffer={{
-                    value: buffer,
-                    loading: !baseline && !flows.baseline.error,
-                    failed: !baseline && !!flows.baseline.error,
-                }}
-                upcoming={{
-                    value: upcoming,
-                    loading: !planData && !plan.error,
-                    failed: !planData && !!plan.error,
-                }}
-            />
-
-            <div className={ROW}>
-                <SpendingPanel
-                    periods={periods}
-                    currency={currency}
-                    pace={pace}
-                    spent={current?.outflow ?? 0}
-                    categories={categories}
-                    loading={!current && !flows.current.error}
-                    error={current ? null : flows.current.error}
-                    retry={retryFlows}
-                    retrying={flows.current.isFetching}
-                />
-                <UpcomingPanel
-                    upcoming={upcoming}
-                    error={plan.error}
-                    retry={() => void plan.refetch()}
-                    retrying={plan.isFetching}
-                />
-            </div>
-
-            <div className="grid items-stretch gap-5 lg:grid-cols-2">
-                <GoalsPanel
-                    goals={goals}
-                    error={plan.error}
-                    retry={() => void plan.refetch()}
-                    retrying={plan.isFetching}
-                />
-                <DebtsPanel debts={debts} currency={currency} />
-            </div>
-
-            <AccountsGlance
-                accounts={data.accounts}
-                total={data.pagination.accounts.total}
-                title={<SectionTitle>Accounts at a glance</SectionTitle>}
-                actions={<TextLink href="/accounts">All accounts</TextLink>}
-            />
-
-            <p className="text-sm leading-5 text-kumo-subtle">
-                Figures use the latest saved values. Refreshing reloads what is
-                saved; bank synchronisation runs separately. Insights describe
-                your records and are not financial advice.
-            </p>
-        </>
+        </div>
     );
 };

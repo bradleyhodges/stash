@@ -13,8 +13,8 @@ export type MerchantLogoAdapter = Pick<
 export class EnrichmentError extends Error {
     code: string;
     stop: boolean;
-    constructor(code: string, stop = false) {
-        super(code);
+    constructor(code: string, stop = false, options?: ErrorOptions) {
+        super(code, options);
         this.code = code;
         this.stop = stop;
     }
@@ -184,11 +184,16 @@ export function parseIdentification(
     let parsed: unknown;
     try {
         parsed = JSON.parse(texts.join(""));
-    } catch {
-        throw new EnrichmentError("openai_invalid_json");
+    } catch (error) {
+        throw new EnrichmentError("openai_invalid_json", false, {
+            cause: error,
+        });
     }
     const result = resultSchema.safeParse(parsed);
-    if (!result.success) throw new EnrichmentError("openai_invalid_result");
+    if (!result.success)
+        throw new EnrichmentError("openai_invalid_result", false, {
+            cause: result.error,
+        });
     const data = result.data;
     if (
         data.result !== "OK" ||
@@ -235,6 +240,7 @@ export function createProviders(
         if (!response.ok) {
             if (response.status === 429) {
                 let quotaExhausted = false;
+                let responseFailure: unknown;
                 try {
                     const value: unknown = JSON.parse(
                         (await bodyBytes(response, 1_048_576)).toString("utf8"),
@@ -246,14 +252,18 @@ export function createProviders(
                         error?.code === "credit_balance_exhausted" ||
                         error?.code === "project_spend_limit_exceeded" ||
                         error?.code === "organization_usage_limit_exceeded";
-                } catch {
+                } catch (error) {
                     /* A malformed rate-limit response must still stop dispatch. */
+                    responseFailure = error;
                 }
                 throw new EnrichmentError(
                     quotaExhausted
                         ? "provider_insufficient_quota"
                         : "provider_http_429",
                     true,
+                    responseFailure === undefined
+                        ? undefined
+                        : { cause: responseFailure },
                 );
             }
             await response.body?.cancel();
@@ -268,7 +278,9 @@ export function createProviders(
             );
         } catch (error) {
             if (error instanceof EnrichmentError) throw error;
-            throw new EnrichmentError("provider_invalid_json");
+            throw new EnrichmentError("provider_invalid_json", false, {
+                cause: error,
+            });
         }
     }
 
@@ -481,8 +493,10 @@ export function createProviders(
             let url: URL;
             try {
                 url = new URL(match.icon);
-            } catch {
-                throw new EnrichmentError("invalid_logo_url");
+            } catch (error) {
+                throw new EnrichmentError("invalid_logo_url", false, {
+                    cause: error,
+                });
             }
             if (
                 url.protocol !== "https:" ||
