@@ -2,7 +2,7 @@
 
 # Must match packageManager in package.json.
 # renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM_VERSION=12.16.0
+ARG PNPM_VERSION=12.21.0
 
 # Stash All-in-One (AIO) image
 FROM node:24-bookworm-slim AS dependencies
@@ -15,7 +15,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm's install script is what puts its native binary in place. corepack never runs it,
 # and npm 12 blocks it unless allowed, so both leave pnpm's shebang-less fallback shim instead.
-ARG PNPM_VERSION=12.16.0
+ARG PNPM_VERSION=12.21.0
 RUN npm install -g --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 
 # Copy source code and install dependencies
@@ -28,7 +28,7 @@ RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
 RUN pnpm turbo run build --filter=@repo/shared
 
 FROM dependencies AS builder
-ARG APP_COMMIT=e34fa0e35a0823f83ef4285d3b0f1c466fa01763
+ARG APP_COMMIT=e34fa0e
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Public URLs are resolved at runtime. Build credentials are inert and never enter the image configuration.
@@ -105,11 +105,11 @@ RUN mkdir -p /data/storage /data/application /data/backups \
     && chown -R node:node /data
 
 # Build arguments for version info
-ARG APP_VERSION=1.0.0
-ARG APP_TAG=v1.0.0
-ARG APP_COMMIT=e34fa0e35a0823f83ef4285d3b0f1c466fa01763
-ARG APP_BUILD_DATE=2026-11-03
-ARG CACHE_BUST=1793686346
+ARG APP_VERSION=0.2.459
+ARG APP_TAG=alpha
+ARG APP_COMMIT=e34fa0e
+ARG APP_BUILD_DATE=2026-11-19
+ARG CACHE_BUST=1795056019
 
 # Write build info to JSON file
 RUN printf '{"version":"%s","tag":"%s","commit":"%s","buildDate":"%s"}\n' \
@@ -130,8 +130,6 @@ ENV NODE_ENV=production \
     STASH_DATA_DIR=/data \
     STASH_STORAGE_DIR=/data/storage \
     STASH_INSTANCE_URL=http://localhost:6350 \
-    DATABASE_URL=postgresql://stash_runtime:${DB_PASSWORD}@postgres:5432/stash \
-    MIGRATION_DATABASE_URL=postgresql://stash_admin:${PG_PASSWORD}@postgres:5432/stash \
     DATABASE_SSL=false \
     APP_VERSION=${APP_VERSION} \
     APP_TAG=${APP_TAG} \

@@ -46,6 +46,7 @@ body {
     width: 104px;
     height: 28px;
     flex-shrink: 0;
+    margin: 0 auto;
 }
 .startup-logo-symbol {
     fill: var(--startup-accent);
@@ -80,7 +81,8 @@ body {
     animation: startup-pulse 2.8s ease-in-out infinite;
 }
 h1 {
-    margin: 16px 0 12px;
+    margin: 0 0 12px;
+    margin-bottom: 16px;
     font-size: clamp(26px, 5vw, 32px);
     font-weight: 650;
     letter-spacing: -1px;

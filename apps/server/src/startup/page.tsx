@@ -7,16 +7,9 @@ export const StartupPage = () => (
         <header className="startup-brand">
             <span className="sr-only">Stash</span>
             <BrandLogo className="startup-logo" />
-            <span className="startup-eyebrow">
-                A little preparation. A fresh start.
-            </span>
         </header>
 
         <main className="startup-card" aria-labelledby="startup-title">
-            <div className="startup-status" aria-hidden="true">
-                <span className="startup-pulse" />
-                Getting ready
-            </div>
             <h1 id="startup-title">{startupContent.title}</h1>
             <p className="startup-description">{startupContent.description}</p>
 
@@ -68,7 +61,5 @@ export const StartupPage = () => (
                 </p>
             </noscript>
         </main>
-
-        <footer className="startup-footer">{startupContent.footer}</footer>
     </div>
 );

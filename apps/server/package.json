@@ -4,7 +4,7 @@
     "portless": "web.stash",
     "type": "module",
     "scripts": {
-        "dev": "portless run tsx watch --include \"src/**/*.ts\" scripts/dev.mjs",
+        "dev": "rimraf ../web/.next && portless run tsx watch --include \"src/**/*.ts\" scripts/dev.mjs",
         "build": "node scripts/build.mjs",
         "build:startup": "node scripts/build-startup.mjs",
         "preview:startup": "node scripts/preview-startup.mjs",
@@ -27,8 +27,8 @@
         "@repo/shared": "workspace:*",
         "@repo/txn-merchant": "workspace:*",
         "cron": "4.4.0",
-        "dotenv": "^18.0.9",
-        "fastify": "^5.12.7",
+        "dotenv": "^18.0.10",
+        "fastify": "^5.12.8",
         "next-auth": "4.24.15",
         "pg": "^8.23.1",
         "proper-lockfile": "4.1.2",
@@ -39,7 +39,7 @@
     "devDependencies": {
         "@repo/crypto": "workspace:*",
         "@repo/typescript-config": "workspace:*",
-        "@types/node": "^26.6.5",
+        "@types/node": "^26.6.6",
         "@types/pg": "^8.23.1",
         "@types/proper-lockfile": "^4.1.4",
         "@types/react": "^19.3.0",
