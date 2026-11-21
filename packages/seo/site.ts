@@ -1,35 +1,24 @@
-const fallbackSiteUrl = "";
-
-const _normalizeSiteUrl = (value?: string) => {
-    if (!value) {
-        return fallbackSiteUrl;
-    }
-
-    const url = value.startsWith("http") ? value : `https://${value}`;
-
-    try {
-        const parsedUrl = new URL(url);
-
-        if (
-            parsedUrl.hostname === "localhost" ||
-            parsedUrl.hostname === "127.0.0.1" ||
-            parsedUrl.hostname.endsWith(".localhost")
-        ) {
-            return fallbackSiteUrl;
-        }
-
-        return parsedUrl.origin;
-    } catch {
-        return fallbackSiteUrl;
-    }
-};
-
 export const site = {
     name: "Stash",
 } as const;
 
-// export const absoluteSiteUrl = (path = "/") => {
-//     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+/**
+ * Resolve page and fragment identifiers against this Stash installation's public origin.
+ *
+ * @param path - A site-relative reference, including optional search and hash components.
+ * @returns The absolute HTTP or HTTPS URL for the reference.
+ */
+export const absoluteSiteUrl = (path: string = "/"): string => {
+    const origin = new URL(
+        process.env.STASH_PUBLIC_ORIGIN ||
+            process.env.NEXTAUTH_URL ||
+            "http://localhost:3000",
+    ).origin;
+    const url = new URL(path, origin);
 
-//     return new URL(normalizedPath, site.url).toString();
-// };
+    // Structured-data identifiers for local pages belong to this installation.
+    if (!["https:", "http:"].includes(url.protocol) || url.origin !== origin)
+        throw new Error("Expected an HTTP or HTTPS URL on the configured site");
+
+    return url.href;
+};

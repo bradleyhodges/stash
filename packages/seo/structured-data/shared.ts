@@ -5,42 +5,12 @@ export const websiteId = absoluteSiteUrl("/#website");
 
 export const organization = {
     "@context": "https://schema.org",
-    "@type": ["Organization", "MedicalOrganization"],
+    "@type": "Organization",
     "@id": organizationId,
     name: site.name,
-    legalName: site.legalName,
-    url: site.url,
+    url: absoluteSiteUrl(),
     logo: absoluteSiteUrl("/opengraph-image.png"),
     image: absoluteSiteUrl("/opengraph-image.png"),
-    description: site.description,
-    email: site.email,
-    telephone: site.telephone,
-    sameAs: site.sameAs,
-    address: {
-        "@type": "PostalAddress",
-        ...site.address,
-    },
-    contactPoint: [
-        {
-            "@type": "ContactPoint",
-            contactType: "customer support",
-            telephone: site.telephone,
-            email: site.email,
-            areaServed: "AU-WA",
-            availableLanguage: "en-AU",
-        },
-    ],
-    areaServed: {
-        "@type": "AdministrativeArea",
-        name: "Western Australia",
-    },
-    knowsAbout: [
-        "Event health services",
-        "Event medical cover",
-        "Pre-hospital healthcare",
-        "Medic registration",
-        "Weather health advisories",
-    ],
 };
 
 export const website = {
@@ -48,8 +18,7 @@ export const website = {
     "@type": "WebSite",
     "@id": websiteId,
     name: site.name,
-    url: site.url,
-    description: site.description,
+    url: absoluteSiteUrl(),
     inLanguage: "en-AU",
     publisher: {
         "@id": organizationId,

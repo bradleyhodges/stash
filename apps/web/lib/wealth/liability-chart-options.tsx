@@ -282,70 +282,63 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
         if (!loan) return "";
         const segments = loanBalanceSegments(loan);
 
-        const Component = () => {
-            return (
-                <div className="flex max-w-97.5 flex-col gap-1 whitespace-normal">
-                    <p className="-m-2 mb-0 truncate rounded-sm bg-kumo-tint px-2.5 py-2 leading-none font-bold">
-                        {loan.name}
-                    </p>
+        return renderToString(
+            <div className="flex max-w-97.5 flex-col gap-1 whitespace-normal">
+                <p className="-m-2 mb-0 truncate rounded-sm bg-kumo-tint px-2.5 py-2 leading-none font-bold">
+                    {loan.name}
+                </p>
 
-                    <div className="flex flex-row justify-between gap-4">
-                        <span>Original balance:</span>
+                <div className="flex flex-row justify-between gap-4">
+                    <span>Original balance:</span>
 
-                        <span>
-                            {money(loan.originalBalance, loan.currency)}
-                        </span>
-                    </div>
-
-                    <Separator />
-
-                    <div className="flex flex-row justify-between gap-4">
-                        <span>
-                            <span
-                                className="me-1 inline-block size-2 rounded-xs bg-green-500 dark:bg-emerald-400"
-                                aria-hidden="true"
-                            />
-                            Paid down:
-                        </span>
-
-                        <span>{money(segments.paidDown, loan.currency)}</span>
-                    </div>
-
-                    <div className="flex flex-row justify-between gap-4">
-                        <span>
-                            <span
-                                className="me-1 inline-block size-2 rounded-xs bg-cyan-500 dark:bg-cyan-400"
-                                aria-hidden="true"
-                            />
-                            Remaining:
-                        </span>
-
-                        <span>{money(loan.currentBalance, loan.currency)}</span>
-                    </div>
-
-                    <div className="flex flex-row justify-between gap-4">
-                        <span>
-                            <span
-                                className="me-1 inline-block size-2 rounded-xs text-cyan-300 dark:text-cyan-200"
-                                style={{
-                                    backgroundImage:
-                                        "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 3px)",
-                                }}
-                                aria-hidden="true"
-                            />
-                            Est. interest &amp; fees:
-                        </span>
-
-                        <span>
-                            {money(segments.interestAndFees, loan.currency)}
-                        </span>
-                    </div>
+                    <span>{money(loan.originalBalance, loan.currency)}</span>
                 </div>
-            );
-        };
 
-        return renderToString(<Component />);
-        // return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(loan.name)}</strong><br/>Original: ${escapeHtml(money(loan.originalBalance, loan.currency))}<br/>Paid down: ${escapeHtml(money(segments.paidDown, loan.currency))}<br/>Remaining: ${escapeHtml(money(loan.currentBalance, loan.currency))}<br/>Est. interest and fees: ${escapeHtml(money(segments.interestAndFees, loan.currency))}<br/>Estimated lifetime payments: ${escapeHtml(money(loan.estimatedLifetimePayments, loan.currency))}</div>`;
+                <Separator />
+
+                <div className="flex flex-row justify-between gap-4">
+                    <span>
+                        <span
+                            className="me-1 inline-block size-2 rounded-xs bg-green-500 dark:bg-emerald-400"
+                            aria-hidden="true"
+                        />
+                        Paid down:
+                    </span>
+
+                    <span>{money(segments.paidDown, loan.currency)}</span>
+                </div>
+
+                <div className="flex flex-row justify-between gap-4">
+                    <span>
+                        <span
+                            className="me-1 inline-block size-2 rounded-xs bg-cyan-500 dark:bg-cyan-400"
+                            aria-hidden="true"
+                        />
+                        Remaining:
+                    </span>
+
+                    <span>{money(loan.currentBalance, loan.currency)}</span>
+                </div>
+
+                <div className="flex flex-row justify-between gap-4">
+                    <span>
+                        <span
+                            className="me-1 inline-block size-2 rounded-xs text-cyan-300 dark:text-cyan-200"
+                            style={{
+                                backgroundImage:
+                                    "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 3px)",
+                            }}
+                            aria-hidden="true"
+                        />
+                        Est. interest &amp; fees:
+                    </span>
+
+                    <span>
+                        {money(segments.interestAndFees, loan.currency)}
+                    </span>
+                </div>
+            </div>,
+        );
     };
 }
 

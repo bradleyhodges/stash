@@ -196,9 +196,11 @@ const HIGHLIGHT_PREVIEW_COLORS: Record<string, string> = {
     ),
 };
 const DOCX_PADDING_WARNING_TEXT = "a style property during rerender";
-const DEFAULT_HEADING_PREVIEW_RUN_STYLES: Record<
-    1 | 2 | 3 | 4 | 5 | 6,
-    NonNullable<ParagraphStyleDefinition["runStyle"]>
+const DEFAULT_HEADING_PREVIEW_RUN_STYLES: Partial<
+    Record<
+        NonNullable<ParagraphStyleDefinition["headingLevel"]>,
+        NonNullable<ParagraphStyleDefinition["runStyle"]>
+    >
 > = {
     1: {
         fontFamily: "Calibri Light",

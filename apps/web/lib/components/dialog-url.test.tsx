@@ -62,6 +62,12 @@ const dialog = (onOpen = vi.fn()) => (
     </EntryDialog>
 );
 
+const GuardedPage = () => {
+    useUnsavedChanges(() => false);
+
+    return dialog();
+};
+
 it("changes the URL on opening and restores the dialog through Back and Forward", async () => {
     const opened = vi.fn();
     await act(async () => root.render(dialog(opened)));
@@ -162,13 +168,8 @@ it("keeps nested actions on the primary URL and blocks dirty Close", async () =>
 });
 
 it("retains the dirty dialog when Back is declined with an existing clean page guard", async () => {
-    function Page() {
-        useUnsavedChanges(() => false);
-
-        return dialog();
-    }
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    await act(async () => root.render(<Page />));
+    await act(async () => root.render(<GuardedPage />));
     await act(async () => button("Edit home").click());
     const input =
         document.querySelector<HTMLInputElement>('input[name="name"]');

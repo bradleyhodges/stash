@@ -62,7 +62,6 @@
         "semantic-release": "^25.0.9",
         "sharp": "^0.35.5",
         "sherif": "^1.13.0",
-        "tsc": "^2.0.4",
         "tsup": "^9.0.0",
         "turbo": "^2.11.11",
         "typed-query-selector": "^2.12.3",

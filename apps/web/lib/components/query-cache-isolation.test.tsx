@@ -52,6 +52,18 @@ afterEach(async () => {
     container.remove();
 });
 
+const ActiveBalance = () => {
+    const client = useQueryClient();
+    clients.set("strict", client);
+    const query = useQuery({
+        queryKey: ["wealth"],
+        queryFn: async () => "Current account balance",
+        staleTime: 30_000,
+    });
+
+    return <output>{query.data ?? "Loading"}</output>;
+};
+
 it("keeps separately mounted account providers isolated", async () => {
     await act(async () => {
         root.render(
@@ -138,18 +150,6 @@ it("clears private query and mutation caches when leaving authenticated routes",
 });
 
 it("keeps active queries usable through Strict Mode effect replay", async () => {
-    function ActiveBalance() {
-        const client = useQueryClient();
-        clients.set("strict", client);
-        const query = useQuery({
-            queryKey: ["wealth"],
-            queryFn: async () => "Current account balance",
-            staleTime: 30_000,
-        });
-
-        return <output>{query.data ?? "Loading"}</output>;
-    }
-
     await act(async () => {
         root.render(
             <StrictMode>

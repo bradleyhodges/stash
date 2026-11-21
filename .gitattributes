@@ -1,7 +1,6 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Keep text files consistent with .editorconfig on every checkout.
+* text=auto eol=lf
 
-# Container entrypoint scripts must remain executable on Windows checkouts.
-docker/*.sh text eol=lf
-packages/database/drizzle/bootstrap/*.sql text eol=lf
-pnpm-patches/*.patch text eol=lf
+# Windows command scripts use native line endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf

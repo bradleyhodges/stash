@@ -17,6 +17,15 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
+const MutationProbe = ({
+    onReady,
+}: {
+    onReady: (mutation: ReturnType<typeof useInstanceConfigMutation>) => void;
+}) => {
+    onReady(useInstanceConfigMutation());
+    return null;
+};
+
 it("refreshes server-rendered display preferences only after a successful versioned save", async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     const state = publicInstanceConfig(
@@ -45,16 +54,15 @@ it("refreshes server-rendered display preferences only after a successful versio
     document.body.append(container);
     const root = createRoot(container);
     let mutation: ReturnType<typeof useInstanceConfigMutation> | undefined;
-    function Probe() {
-        mutation = useInstanceConfigMutation();
-
-        return null;
-    }
     try {
         await act(async () =>
             root.render(
                 <QueryClientProvider client={client}>
-                    <Probe />
+                    <MutationProbe
+                        onReady={(current) => {
+                            mutation = current;
+                        }}
+                    />
                 </QueryClientProvider>,
             ),
         );
@@ -128,15 +136,15 @@ it("cancels old financial reads and marks each currency stale before refreshing 
     document.body.append(container);
     const root = createRoot(container);
     let mutation: ReturnType<typeof useInstanceConfigMutation> | undefined;
-    const Probe = () => {
-        mutation = useInstanceConfigMutation();
-        return null;
-    };
     try {
         await act(async () =>
             root.render(
                 <QueryClientProvider client={client}>
-                    <Probe />
+                    <MutationProbe
+                        onReady={(current) => {
+                            mutation = current;
+                        }}
+                    />
                 </QueryClientProvider>,
             ),
         );

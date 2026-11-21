@@ -1,6 +1,7 @@
 import type { PdfDocumentObject, PdfEngine } from "@embedpdf/models";
 
-const PDFIUM_VERSION = "2.15.0";
+// The worker and its WebAssembly binary must use the same PDFium release.
+const PDFIUM_VERSION = "2.15.1";
 const PDFIUM_WASM_URL = `https://cdn.jsdelivr.net/npm/@embedpdf/pdfium@${PDFIUM_VERSION}/dist/pdfium.wasm`;
 
 let sharedEnginePromise: Promise<PdfEngine> | null = null;

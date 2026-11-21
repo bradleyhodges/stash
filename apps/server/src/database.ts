@@ -48,7 +48,7 @@ export function createDatabaseDependencies(
                     ? settings.options.ssl
                     : false,
             connectionTimeoutMillis: Math.min(
-                (settings.options.connect_timeout ?? 10) * 1000,
+                settings.options.connect_timeout * 1000,
                 10_000,
             ),
             query_timeout: migration

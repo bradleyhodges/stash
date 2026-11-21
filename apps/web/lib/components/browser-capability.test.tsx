@@ -4,18 +4,19 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
+const Capability = ({ snapshots }: { snapshots: boolean[] }) => {
+    const supported = useBrowserCapability(() => true);
+    snapshots.push(supported);
+
+    return supported ? (
+        <button type="button">Use browser feature</button>
+    ) : null;
+};
+
 it("hydrates browser-only controls from the same initial HTML", async () => {
     const snapshots: boolean[] = [];
-    function Capability() {
-        const supported = useBrowserCapability(() => true);
-        snapshots.push(supported);
-
-        return supported ? (
-            <button type="button">Use browser feature</button>
-        ) : null;
-    }
     const container = document.createElement("div");
-    container.innerHTML = renderToString(<Capability />);
+    container.innerHTML = renderToString(<Capability snapshots={snapshots} />);
     expect(container.innerHTML).toBe("");
     expect(snapshots).toEqual([false]);
     snapshots.length = 0;
@@ -24,9 +25,13 @@ it("hydrates browser-only controls from the same initial HTML", async () => {
     let root: Root | undefined;
     try {
         await act(async () => {
-            root = hydrateRoot(container, <Capability />, {
-                onRecoverableError,
-            });
+            root = hydrateRoot(
+                container,
+                <Capability snapshots={snapshots} />,
+                {
+                    onRecoverableError,
+                },
+            );
         });
         expect(snapshots[0]).toBe(false);
         expect(snapshots).toContain(true);

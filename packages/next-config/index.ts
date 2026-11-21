@@ -1,4 +1,3 @@
-import withBundleAnalyzer from "@next/bundle-analyzer";
 import type { NextConfig } from "next";
 
 const enableTurbopack = process.env.NEXT_TURBOPACK === "true";
@@ -50,6 +49,3 @@ export const config: NextConfig = {
     // Disable production source maps
     productionBrowserSourceMaps: false,
 };
-
-const _withAnalyzer = (sourceConfig: NextConfig): NextConfig =>
-    withBundleAnalyzer()(sourceConfig);

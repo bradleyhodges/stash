@@ -10,6 +10,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  image:
+    name: Build production image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg APP_COMMIT="$GITHUB_SHA" --tag stash:ci .
+
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -42,6 +51,14 @@ jobs:
             - recursive: true
             - args: [--frozen-lockfile]
 
+      - name: Build workspace
+        env:
+          AUTH_SECRET: build-only-not-a-deployment-secret-000000
+          DATABASE_URL: postgresql://build:build@127.0.0.1:1/build
+          STASH_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          STASH_SOURCE_COMMIT: ${{ github.sha }}
+        run: pnpm run build
+
       - name: Lint check
         run: pnpm run lint
       - name: Transaction merchant catalogue
@@ -49,11 +66,13 @@ jobs:
           pnpm --filter @repo/txn-merchant check
           pnpm --filter @repo/txn-merchant test
           pnpm --filter @repo/txn-merchant typecheck
-      - name: Transaction merchant persistence
+      - name: Budget and merchant persistence
         env:
-          MERCHANT_TEST_DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/merchant_rules_test
+          DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/merchant_rules_test
         run: |
+          pnpm --filter @repo/database db:migrate
+          pnpm --filter @repo/database test:budget-recurrence
           pnpm --filter @repo/database typecheck:merchants
-          pnpm --filter @repo/database test:merchant-rules
+          MERCHANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @repo/database test:merchant-rules
       - name: Format check
         run: pnpm run format

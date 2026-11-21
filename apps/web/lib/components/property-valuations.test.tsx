@@ -110,6 +110,15 @@ afterEach(async () => {
     vi.unstubAllGlobals();
 });
 
+const WealthCommandProbe = ({
+    onReady,
+}: {
+    onReady: (command: ReturnType<typeof useWealthCommand>) => void;
+}) => {
+    onReady(useWealthCommand());
+    return null;
+};
+
 it("keeps unknown countries unknown and gates address search by AU and confirmed capability", async () => {
     await render();
     expect(container.textContent).toContain("Country");
@@ -375,14 +384,14 @@ it("lets an inactive subscriber disable an existing link while keeping manual fi
 
 it("routes only property create/update through the protected command endpoint with CSRF and cache invalidation", async () => {
     let save: ReturnType<typeof useWealthCommand> | undefined;
-    const Probe = () => {
-        save = useWealthCommand();
-        return null;
-    };
     await act(async () =>
         root.render(
             <QueryClientProvider client={cache}>
-                <Probe />
+                <WealthCommandProbe
+                    onReady={(command) => {
+                        save = command;
+                    }}
+                />
             </QueryClientProvider>,
         ),
     );

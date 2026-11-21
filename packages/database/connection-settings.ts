@@ -89,7 +89,7 @@ export function connectionSettings(env: Environment = process.env) {
         20000,
         300000,
     );
-    const options: postgres.Options<Record<string, postgres.PostgresType>> = {
+    const options = {
         prepare: false,
         max: boundedInteger(env, "DATABASE_POOL_MAX", 5, 100),
         idle_timeout: boundedInteger(
@@ -128,7 +128,7 @@ export function connectionSettings(env: Environment = process.env) {
                 parse: (value: string) => value,
             },
         },
-    };
+    } satisfies postgres.Options<Record<string, postgres.PostgresType>>;
 
     return { url, options, statementTimeout, lockTimeout, transactionTimeout };
 }

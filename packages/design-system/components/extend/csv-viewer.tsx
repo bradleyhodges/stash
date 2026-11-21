@@ -14,6 +14,7 @@ import type {
 import {
     CompactSelection,
     emptyGridSelection,
+    GridCellKind,
 } from "@glideapps/glide-data-grid";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
@@ -683,17 +684,16 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
     const getCellContent = React.useCallback(
         ([col, row]: Item): GridCell => {
             const value = parsed.rows[row]?.[col] ?? "";
-            const textKind = glide?.GridCellKind.Text!;
 
             return {
-                kind: textKind,
+                kind: GridCellKind.Text,
                 data: value,
                 displayData: value,
                 allowOverlay: true,
                 readonly: true,
             };
         },
-        [glide, parsed.rows],
+        [parsed.rows],
     );
     async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];

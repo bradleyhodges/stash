@@ -53,28 +53,31 @@ const loan: LoanPayoffDetails = {
     balanceObservedAt: null,
     lender: null,
 };
+
+/** Keep the payoff tab controlled while the input and slider update the same amount. */
+const PayoffHarness = () => {
+    const [extra, setExtra] = useState(50);
+
+    return (
+        <BudgetPayoffTab
+            loan={loan}
+            asOf="2026-10-18"
+            currency="AUD"
+            savedExtra={0}
+            extra={extra}
+            onChange={setExtra}
+        />
+    );
+};
+
 beforeAll(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 });
 it("retains typed decimal text and immediately follows external payoff changes", async () => {
-    function Harness() {
-        const [extra, setExtra] = useState(50);
-
-        return (
-            <BudgetPayoffTab
-                loan={loan}
-                asOf="2026-10-18"
-                currency="AUD"
-                savedExtra={0}
-                extra={extra}
-                onChange={setExtra}
-            />
-        );
-    }
     const container = document.createElement("div");
     const root = createRoot(container);
     try {
-        await act(async () => root.render(<Harness />));
+        await act(async () => root.render(<PayoffHarness />));
         const input = container.querySelector("input");
         if (!input) throw new Error("Missing extra payment input");
         await act(async () => {
