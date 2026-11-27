@@ -64,7 +64,8 @@ export async function readRentalPaymentStatuses(
     const from = configured.reduce((date, rental) => {
         const start = rental.paymentStartDate ?? rental.nextDue;
 
-        return Math.min(start, date);
+        // biome-ignore lint/complexity/useMathMinMax: The query boundary is an ISO date string.
+        return start < date ? start : date;
     }, today);
     const query: ReceiptQuery = {
         from,
