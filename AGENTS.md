@@ -4,20 +4,51 @@
 
 ## Project layout
 
-- `apps/web`: main web application.
-- `packages/analytics`: analytics utilities.
-- `packages/auth`: authentication utilities.
-- `packages/database`: database schema and query layer.
-- `packages/design-system`: shared design system parts for the repository - components, hooks, utils, etc.
-- `packages/internationalization`: internationalization utilities.
-- `packages/next-config`: shared next.js configuration for all apps.
-- `packages/observability`: observability (Sentry) hooks, utilities, configuration, etc.
-- `packages/security`: security utilities.
-- `packages/seo`: SEO utilities.
-- `packages/storage`: shared storage utilities - mostly Supabase Storage.
-- `packages/typescript-config`: shared TypeScript configuration for the repository.
-- `workers`: source code for Cloudflare workers which support the apps.
-- `scripts`: development and deployment utility scripts for the repository.
+The pnpm workspace includes the applications in `apps/*` and the shared packages in `packages/*`.
+
+### Applications
+
+| Directory | Responsibility |
+| --- | --- |
+| `apps/web` | Next.js App Router application, including the finance UI and its API routes. |
+| `apps/server` | Node.js core service. Proxies web traffic to the separate Next.js process and runs setup, maintenance, backups and scheduled jobs. |
+| `apps/docs` | User-facing Mintlify documentation site, including MDX pages, navigation and site validation. |
+
+### Shared packages
+
+| Directory | Responsibility |
+| --- | --- |
+| `packages/auth` | NextAuth configuration, user identity and session handling. |
+| `packages/crypto` | Server-side encryption and decryption with the instance encryption key. |
+| `packages/database` | PostgreSQL schema, Drizzle migrations and queries for financial records, jobs and instance settings. |
+| `packages/dayjs` | Shared Day.js instance, plugins and locale configuration. |
+| `packages/design-system` | Reusable UI components, hooks, providers, styles, fonts and branding assets. |
+| `packages/email` | React Email templates, message rendering and email delivery through Resend. |
+| `packages/network` | Outbound HTTP clients that apply instance DNS and timeout settings. |
+| `packages/next-config` | Shared Next.js configuration. |
+| `packages/notifications` | Notification preferences, digest scheduling and delivery across channels. |
+| `packages/observability` | Sentry instrumentation and structured application logging for web and core. |
+| `packages/redbark` | Server-side Redbark API client, types and OpenAPI specification. |
+| `packages/security` | Arcjet request protection and Nosecone security header configuration. |
+| `packages/seo` | Page metadata and JSON-LD structured data. |
+| `packages/setup` | Setup and recovery input schemas, database setup SQL and Stash Pro licence helpers. |
+| `packages/shared` | Browser-safe domain types, validation schemas, identifiers and constants shared by web and core. |
+| `packages/txn-merchant` | Merchant catalogue, matching rules and icons used to identify merchants from transactions. |
+| `packages/typescript-config` | TypeScript configuration presets for the base project, Next.js and React libraries. |
+
+### Repository tooling and documentation
+
+| Path | Responsibility |
+| --- | --- |
+| `docker/` | Container entrypoint, process supervisor, database initialisation, health checks and runtime tests. The root `Dockerfile` and `docker-compose.yaml` define the image and Compose services. |
+| `docs/` | Internal engineering documentation, including agent conventions in `docs/agents/` and design specifications and plans in `docs/superpowers/`. |
+| `release-notes/` | Versioned release notes and the catalogue used by the application. |
+| `scripts/` | Repository utilities for Docker builds, lint reporting, asset optimisation, rate history and versioning. |
+| `.github/workflows/` | GitHub Actions workflows for repository checks and Next.js bundle analysis. |
+| `.husky/` | Git hook installation and the pre-commit and commit-message hooks. |
+| `.agents/skills/` | Project-local agent skills. |
+| `.deepsec/` | DeepSec scanner configuration and project-specific matchers. |
+| `.vscode/` | Shared VS Code settings and extension recommendations. |
 
 ## Commands
 
@@ -79,77 +110,14 @@ These instructions apply to all automated coding agents working in this reposito
 
 ## Git Commit Expectations
 
-After each major change, the agent must commit the completed changes to the GitHub repository.
+All commits MUST comply with the conventions defined in `docs/agents/COMMIT_RULES.md`.
 
-A “major change” includes, but is not limited to:
+Before generating or modifying any code, running any commands, making any changes to the repo, or starting work
+on your task, read `docs/agents/COMMIT_RULES.md` and apply its requirements.
 
-- Adding, removing, or materially changing application functionality.
-- Refactoring a meaningful area of the codebase.
-- Updating configuration, build tooling, deployment logic, or package structure.
-- Adding or materially changing tests.
-- Implementing a requested feature, fix, or task milestone.
+Most importantly, after each major change, the agent must commit the completed changes to the GitHub repository.
 
 Minor exploratory edits, temporary debugging changes, or work-in-progress changes do not need to be committed until they form part of a coherent completed change.
-
-## Commit Message Format
-
-All commits must use the Conventional Commits format:
-
-```text
-<type>(<scope>): <brief description>
-```
-
-Examples:
-
-```text
-feat(apps/web): add user invitation flow
-fix(packages/api): correct token refresh handling
-refactor(apps/www): simplify role permission checks
-chore(repo): update dependency lockfile
-test(apps/web): add coverage for login redirects
-docs(repo): update local development instructions
-```
-
-## Scoping Rules
-
-Where a change only affects a particular app, package, service, or logical area, the commit message must include an appropriate scope.
-
-Preferred scope examples:
-
-```text
-apps/web
-packages/ai
-packages/analytics
-packages/auth
-packages/database
-packages/design-system
-packages/next-config
-packages/observability
-packages/security
-packages/payments
-packages/rate-limit
-packages/seo
-packages/storage
-packages/typescript-config
-infra
-repo
-docs
-```
-
-For example:
-
-```text
-feat(apps/web): add dashboard activity feed
-fix(packages/design-system): prevent modal focus trap regression
-chore(infra): update docker compose healthchecks
-```
-
-If a change is repository-wide and no narrower scope is appropriate, use a broad scope such as:
-
-```text
-chore(repo): update workspace configuration
-refactor(repo): standardise linting rules
-```
 
 ## Commit Hygiene
 
