@@ -142,16 +142,18 @@ for (const [path, pathItem] of Object.entries(spec.paths)) {
             fields.push(
                 `body${body.required ? "" : "?"}: ${type(body.content["application/json"].schema)};`,
             );
-        const responses = Object.entries(operation.responses)
-            .filter(([status]) => /^2\d\d$/.test(status))
-            .map(([, response]) =>
-                type(response.content?.["application/json"]?.schema ?? {}),
-            );
-        if (!responses.length) throw new Error(`No success response for ${id}`);
-        types += `${comment(operation.description)}${quote(id)}: { input: ${fields.length ? `{ ${fields.join("\n")} }` : "Record<string, never>"}; output: ${responses.join(" | ")}; };\n`;
-        const responseSchema = Object.entries(operation.responses).find(
+        const successResponses = Object.entries(operation.responses).filter(
             ([status]) => /^2\d\d$/.test(status),
-        )[1].content?.["application/json"]?.schema;
+        );
+        const firstSuccess = successResponses[0];
+        if (!firstSuccess) throw new Error(`No success response for ${id}`);
+
+        const responses = successResponses.map(([, response]) =>
+            type(response.content?.["application/json"]?.schema ?? {}),
+        );
+        types += `${comment(operation.description)}${quote(id)}: { input: ${fields.length ? `{ ${fields.join("\n")} }` : "Record<string, never>"}; output: ${responses.join(" | ")}; };\n`;
+        const responseSchema =
+            firstSuccess[1].content?.["application/json"]?.schema;
         const resolved = responseSchema?.$ref
             ? spec.components.schemas[responseSchema.$ref.split("/").at(-1)]
             : responseSchema;
