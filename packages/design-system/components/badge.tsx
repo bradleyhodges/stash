@@ -14,6 +14,7 @@ export function Badge({
         <BaseBadge
             className={cn(
                 badgeVariants({ variant }),
+                variant === "ghost" && "bg-kumo-line! text-gray-800!",
                 variant === "destructive" && "text-red-700!",
                 variant === "outline" &&
                     "border-kumo-line border bg-white! dark:bg-slate-900!",
