@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createPrompt, useKeypress, useState } from "@inquirer/core";
 import input from "@inquirer/input";
+import chalk from "chalk";
 import dayjs from "dayjs";
 import ora from "ora";
 import semver from "semver";
@@ -251,7 +252,7 @@ const collectMetadata = async ({ version, branch, tag, commit }) => {
  * @param {string[]} args - The executable arguments.
  * @returns {Promise<void>}
  */
-async function runCommand(command, args) {
+export async function runCommand(command, args) {
     await new Promise((resolve, reject) => {
         const child = spawn(command, args, {
             cwd: REPO_ROOT,
@@ -332,7 +333,6 @@ async function main() {
 
         // Build the Docker image.
         console.log("\nBuilding Docker image...\n");
-
         await runCommand("docker", [
             "build",
             "--tag",
@@ -340,9 +340,11 @@ async function main() {
             ".",
         ]);
 
-        console.log(
-            "\nImage built successfully! Push using `docker push ghcr.io/bradleyhodges/stash:latest`.",
-        );
+        ora(
+            chalk.green(
+                ` Image built successfully! Push using ${chalk.bold(`\`pnpm run release:publish\``)}`,
+            ),
+        ).succeed();
     } catch (error) {
         if (spinner.isSpinning) {
             spinner.fail("Docker build preparation failed.");
