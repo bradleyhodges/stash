@@ -304,7 +304,8 @@ function ChartTooltipContent({
 
 const ChartLegend = RechartsPrimitive.Legend;
 
-function ChartLegendContent({
+/** Render each visible legend entry with a stable key, including repeated anonymous labels. */
+const ChartLegendContent = ({
     className,
     hideIcon = false,
     payload,
@@ -313,12 +314,15 @@ function ChartLegendContent({
 }: React.ComponentProps<"div"> & {
     hideIcon?: boolean;
     nameKey?: string;
-} & RechartsPrimitive.DefaultLegendContentProps) {
+} & RechartsPrimitive.DefaultLegendContentProps): React.JSX.Element | null => {
     const { config } = useChart();
 
     if (!payload?.length) {
         return null;
     }
+
+    // Count repeated identities within this legend so unrelated rows retain their keys when reordered.
+    const occurrences = new Map<string, number>();
 
     return (
         <div
@@ -338,13 +342,24 @@ function ChartLegendContent({
                         key,
                     );
 
+                    // A payload ID survives label changes, while anonymous items use their display value.
+                    const id =
+                        typeof item.payload === "object" &&
+                        item.payload !== null &&
+                        "id" in item.payload
+                            ? item.payload.id
+                            : undefined;
+                    const identity = JSON.stringify(
+                        id == null
+                            ? [item.dataKey, "label", item.value]
+                            : [item.dataKey, typeof id, String(id)],
+                    );
+                    const occurrence = occurrences.get(identity) ?? 0;
+                    occurrences.set(identity, occurrence + 1);
+
                     return (
                         <div
-                            key={JSON.stringify([
-                                item.dataKey,
-                                item.value,
-                                getPayloadId(item.payload),
-                            ])}
+                            key={`${identity}:${occurrence}`}
                             className={cn(
                                 "flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground",
                             )}
@@ -365,7 +380,7 @@ function ChartLegendContent({
                 })}
         </div>
     );
-}
+};
 
 function getPayloadConfigFromPayload(
     config: ChartConfig,

@@ -224,6 +224,7 @@ it("keeps falsy legend IDs distinct from repeated labels without IDs", async () 
     const values = [
         { value: "Rent", payload: { id: 0 } },
         { value: "Rent", payload: { id: "" } },
+        { value: "Rent", payload: { id: "0" } },
         { value: "Rent" },
         { value: "Rent" },
     ];
@@ -238,13 +239,14 @@ it("keeps falsy legend IDs distinct from repeated labels without IDs", async () 
         const rows = [...container.querySelectorAll("div")].filter(
             (node) => node.textContent === "Rent",
         );
-        expect(rows).toHaveLength(4);
+        expect(rows).toHaveLength(5);
         await act(async () => root.render(legend([...values].reverse())));
         const reordered = [...container.querySelectorAll("div")].filter(
             (node) => node.textContent === "Rent",
         );
-        expect(reordered[2]).toBe(rows[1]);
-        expect(reordered[3]).toBe(rows[0]);
+        expect(reordered[2]).toBe(rows[2]);
+        expect(reordered[3]).toBe(rows[1]);
+        expect(reordered[4]).toBe(rows[0]);
         expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
     } finally {
         errors.mockRestore();
