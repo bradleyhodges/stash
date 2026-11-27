@@ -1,15 +1,21 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+    createContext,
+    type ReactNode,
+    useContext,
+    useMemo,
+    useState,
+} from "react";
 
-import { useWealth } from "@/lib/wealth/client";
+import { useWealth, type WealthCollectionQuery } from "@/lib/wealth/client";
 import type { AssetKind } from "@/lib/wealth/types";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 
 interface AssetsContextValue {
     kind: AssetKind;
     page: number;
-    query: ReturnType<typeof useWealth>;
+    query: WealthCollectionQuery;
     setPage: (page: number) => void;
     missingRecord: boolean;
 }
@@ -17,33 +23,43 @@ interface AssetsContextValue {
 const AssetsContext = createContext<AssetsContextValue | null>(null);
 
 /** One query owns the add action and the collection, including linked-record pagination. */
-export function AssetsProvider({
+export const AssetsProvider = ({
     kind,
     children,
 }: {
     kind: AssetKind;
     children: ReactNode;
-}) {
+}): React.JSX.Element => {
     const [page, setPage] = useState(1);
-    const query = useWealth(
+    const { data, error, isFetching, refetch } = useWealth(
         page,
         kind === "vehicle" ? "vehicles" : "portfolio",
     );
     const missingRecord = useLinkedRecord({
         prefix: kind,
-        pagination: query.data?.pagination.assets,
-        ready: !query.isFetching && !query.error,
+        pagination: data?.pagination.assets,
+        ready: !isFetching && !error,
         onPage: setPage,
     });
 
+    // Publish changes to the fields the collection reads; the query wrapper itself is transient.
+    const value = useMemo(
+        () => ({
+            query: { data, error, isFetching, refetch },
+            kind,
+            page,
+            missingRecord,
+            setPage,
+        }),
+        [data, error, isFetching, refetch, kind, page, missingRecord],
+    );
+
     return (
-        <AssetsContext.Provider
-            value={{ kind, page, query, setPage, missingRecord }}
-        >
+        <AssetsContext.Provider value={value}>
             {children}
         </AssetsContext.Provider>
     );
-}
+};
 
 export function useAssets() {
     const context = useContext(AssetsContext);

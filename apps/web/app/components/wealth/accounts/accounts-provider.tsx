@@ -1,12 +1,18 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+    createContext,
+    type ReactNode,
+    useContext,
+    useMemo,
+    useState,
+} from "react";
 
-import { useWealth } from "@/lib/wealth/client";
+import { useWealth, type WealthCollectionQuery } from "@/lib/wealth/client";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 
 interface AccountsContextValue {
-    query: ReturnType<typeof useWealth>;
+    query: WealthCollectionQuery;
     setPage: (page: number) => void;
     missingRecord: boolean;
 }
@@ -14,23 +20,37 @@ interface AccountsContextValue {
 const AccountsContext = createContext<AccountsContextValue | null>(null);
 
 /** One query owns both the page actions and the paginated account collection. */
-export function AccountsProvider({ children }: { children: ReactNode }) {
+export const AccountsProvider = ({
+    children,
+}: {
+    children: ReactNode;
+}): React.JSX.Element => {
     const [page, setPage] = useState(1);
-    const query = useWealth(page, "portfolio");
+    const { data, error, isFetching, refetch } = useWealth(page, "portfolio");
     const missingRecord = useLinkedRecord({
         prefix: "account",
-        pagination: query.data?.pagination.accounts,
-        ready: !query.isFetching && !query.error,
+        pagination: data?.pagination.accounts,
+        ready: !isFetching && !error,
         onPage: setPage,
         highlightDurationMs: 500,
     });
 
+    // Publish changes to the fields the collection reads; the query wrapper itself is transient.
+    const value = useMemo(
+        () => ({
+            query: { data, error, isFetching, refetch },
+            missingRecord,
+            setPage,
+        }),
+        [data, error, isFetching, refetch, missingRecord],
+    );
+
     return (
-        <AccountsContext.Provider value={{ query, setPage, missingRecord }}>
+        <AccountsContext.Provider value={value}>
             {children}
         </AccountsContext.Provider>
     );
-}
+};
 
 export function useAccounts() {
     const context = useContext(AccountsContext);

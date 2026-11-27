@@ -1,17 +1,35 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cloneElement, isValidElement, type ReactNode } from "react";
+import {
+    act,
+    cloneElement,
+    isValidElement,
+    type ReactNode,
+    useEffect,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+    AccountsProvider,
+    useAccounts,
+} from "../../app/components/wealth/accounts/accounts-provider";
 import { AssetValueSummary } from "../../app/components/wealth/assets/asset-card-summary";
 import { AssetsPage } from "../../app/components/wealth/assets/assets-page";
+import {
+    AssetsProvider,
+    useAssets,
+} from "../../app/components/wealth/assets/assets-provider";
 import { GoalsPage } from "../../app/components/wealth/goals/goals-page";
 import { HistoryPage } from "../../app/components/wealth/history/history-page";
 import { InvestmentsPage } from "../../app/components/wealth/investments/investments-page";
 import { ArchiveLoan } from "../../app/components/wealth/liabilities/archive-loan";
 import { LiabilitiesPage } from "../../app/components/wealth/liabilities/liabilities-page";
+import {
+    LiabilitiesProvider,
+    useLiabilities,
+} from "../../app/components/wealth/liabilities/liabilities-provider";
 import { LoanDialog } from "../../app/components/wealth/liabilities/loan-dialog";
 import { SuperPage } from "../../app/components/wealth/super/super-page";
 import {
@@ -230,6 +248,65 @@ function button(text: string) {
 
     return found;
 }
+
+const collectionCommit = vi.fn();
+
+/** Count committed collection renders while displaying the latest refresh state. */
+const CollectionStatus = ({
+    useCollection,
+}: {
+    useCollection: () => { query: { isFetching: boolean } };
+}) => {
+    const { query } = useCollection();
+    useEffect(() => {
+        collectionCommit();
+    });
+
+    return <span>{query.isFetching ? "Refreshing" : "Ready"}</span>;
+};
+
+it.each([
+    [
+        "accounts",
+        useAccounts,
+        (child: ReactNode) => <AccountsProvider>{child}</AccountsProvider>,
+    ],
+    [
+        "assets",
+        useAssets,
+        (child: ReactNode) => (
+            <AssetsProvider kind="other">{child}</AssetsProvider>
+        ),
+    ],
+    [
+        "liabilities",
+        useLiabilities,
+        (child: ReactNode) => (
+            <LiabilitiesProvider>{child}</LiabilitiesProvider>
+        ),
+    ],
+] as const)(
+    "keeps %s consumers stable until displayed query state changes",
+    async (_name, useCollection, wrap) => {
+        const records = data();
+        let isFetching = false;
+        mocks.query.mockImplementation(() => ({
+            data: records,
+            error: null,
+            isFetching,
+            refetch: mocks.refetch,
+        }));
+        const reader = <CollectionStatus useCollection={useCollection} />;
+        await render(wrap(reader));
+        await render(wrap(reader));
+        expect(collectionCommit).toHaveBeenCalledTimes(1);
+
+        isFetching = true;
+        await render(wrap(reader));
+        expect(container.textContent).toBe("Refreshing");
+        expect(collectionCommit).toHaveBeenCalledTimes(2);
+    },
+);
 
 describe("Wealth refresh recovery", () => {
     it.each([

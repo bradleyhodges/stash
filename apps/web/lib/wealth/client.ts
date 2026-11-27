@@ -15,6 +15,12 @@ import type {
 
 const QUERY_KEY = ["wealth"] as const;
 
+/** Query fields shared by collection actions, tables and refresh notices. */
+export type WealthCollectionQuery = Pick<
+    ReturnType<typeof useWealth>,
+    "data" | "error" | "isFetching" | "refetch"
+>;
+
 /** Currency, scope and page isolate totals and omitted histories in the cache. */
 export function useWealth(page = 1, scope: WealthReadScope = "all") {
     const { currency } = useInstanceIdentity();
