@@ -16,10 +16,15 @@ import {
     uploadRecovery,
 } from "./recovery-client";
 
-/** One browser-owned recovery; polling never stores keys in global or query state. */
-export const useRecovery = (enabled: boolean) => {
+type StatusObservation = {
+    generation: number;
+    progressVersion: number;
+} & ({ operation: RecoveryStatus | null } | { error: unknown });
+
+/** Observe one browser-owned recovery without persisting credentials or file contents. */
+export const useRecovery = () => {
     const [operation, setOperation] = useState<RecoveryStatus | null>(null);
-    const [checking, setChecking] = useState(enabled);
+    const [checking, setChecking] = useState(true);
     const [working, setWorking] = useState(false);
     const [error, setError] = useState("");
     const [uncertain, setUncertain] = useState(false);
@@ -29,128 +34,138 @@ export const useRecovery = (enabled: boolean) => {
     const inFlight = useRef(false);
     const cancelling = useRef(false);
     const current = useRef<RecoveryStatus | null>(null);
-    const schedulePoll = useRef<(() => void) | null>(null);
     const progressVersion = useRef(0);
-    const statusRead = useRef<Promise<{
-        operation: RecoveryStatus | null;
-        generation: number;
-        progressVersion: number;
-    }> | null>(null);
+    const statusRead = useRef<Promise<StatusObservation> | null>(null);
 
-    /** Polls and manual checks share one request, tagged with the action state it observed. */
-    const read = useCallback((signal: AbortSignal) => {
-        if (statusRead.current) return statusRead.current;
-        const version = generation.current;
-        const progress = progressVersion.current;
-        const pending = readRecoveryStatus(signal)
-            .then((result) => ({
-                ...result,
-                generation: version,
-                progressVersion: progress,
-            }))
-            .finally(() => {
-                if (statusRead.current === pending) statusRead.current = null;
-            });
-        statusRead.current = pending;
-        return pending;
-    }, []);
+    /** Share one pending read and date both success and failure against the last mutation. */
+    const read = useCallback(
+        (signal: AbortSignal): Promise<StatusObservation> => {
+            if (statusRead.current) return statusRead.current;
 
-    /** A completed mutation is newer than any status request that began before it. */
+            const version = {
+                generation: generation.current,
+                progressVersion: progressVersion.current,
+            };
+            const pending = readRecoveryStatus(signal)
+                .then(
+                    (result) => ({ ...version, ...result }),
+                    (error: unknown) => ({ ...version, error }),
+                )
+                .finally(() => {
+                    if (statusRead.current === pending)
+                        statusRead.current = null;
+                });
+            statusRead.current = pending;
+
+            return pending;
+        },
+        [],
+    );
+
+    /** Reject reads that predate a new attempt or its latest confirmed mutation. */
     const isCurrent = useCallback(
-        (result: { generation: number; progressVersion: number }): boolean =>
+        (result: StatusObservation): boolean =>
             result.generation === generation.current &&
             result.progressVersion === progressVersion.current,
         [],
     );
 
-    /** Keep the polling loop's latest snapshot without restarting it on every byte update. */
+    /** Retain known progress if access is lost or an older response reverses a terminal phase. */
     const accept = useCallback(
         (status: RecoveryStatus | null, mutation = false): void => {
-            if (
-                status === null &&
-                current.current &&
-                !recoveryFinished(current.current)
-            )
+            const previous = current.current;
+            if (previous && !status && !recoveryFinished(previous))
                 throw new RecoveryRequestError("access_denied", 403);
             if (
-                status !== null &&
-                status.id === current.current?.id &&
-                current.current &&
-                recoveryFinished(current.current) &&
+                previous &&
+                status &&
+                previous.id === status.id &&
+                recoveryFinished(previous) &&
                 !recoveryFinished(status)
             )
                 return;
+
             if (mutation) progressVersion.current++;
             current.current = status;
             setOperation(status);
         },
         [],
     );
+
+    /** Apply a current status read and resolve uncertain writes only when the caller has sufficient evidence. */
+    const checkStatus = useCallback(
+        async (
+            signal: AbortSignal,
+            reason: "poll" | "refresh" | "reconcile",
+        ): Promise<void> => {
+            const attempt = generation.current;
+            let result = await read(signal);
+
+            // A manual check or lost response needs a fresh observation if a mutation overtook the first read.
+            if (reason === "reconcile" && attempt !== generation.current)
+                return;
+            if (reason !== "poll" && !signal.aborted && !isCurrent(result))
+                result = await read(signal);
+            if (signal.aborted || !isCurrent(result)) return;
+
+            try {
+                if ("error" in result) throw result.error;
+                accept(result.operation);
+                if (reason !== "reconcile") setError("");
+                if (
+                    reason === "refresh" ||
+                    (reason === "reconcile" && result.operation)
+                )
+                    setUncertain(false);
+            } catch (cause) {
+                // Keep the original admission error until the user explicitly checks the service again.
+                if (reason !== "reconcile") setError(recoveryMessage(cause));
+            }
+        },
+        [accept, isCurrent, read],
+    );
+
+    // Each mounted recovery owns its requests. A remount starts with a fresh status check.
     useEffect(() => {
-        if (!enabled) return;
         const controller = new AbortController();
         lifetime.current = controller;
-        let timer: ReturnType<typeof setTimeout>;
-        const schedule = (): void => {
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-                void poll();
-            }, 2000);
-        };
-        const poll = async (): Promise<void> => {
-            const version = generation.current;
-            try {
-                const result = await read(controller.signal);
-                if (controller.signal.aborted || !isCurrent(result)) return;
-                accept(result.operation);
-                setError("");
-            } catch (cause) {
-                if (
-                    !controller.signal.aborted &&
-                    version === generation.current
-                )
-                    setError(recoveryMessage(cause));
-            } finally {
-                if (!controller.signal.aborted) {
-                    setChecking(false);
-                    const status = current.current;
-                    if (status && !recoveryFinished(status)) schedule();
-                }
-            }
-        };
-        schedulePoll.current = schedule;
-        void poll();
+        void checkStatus(controller.signal, "poll").finally(() => {
+            if (!controller.signal.aborted) setChecking(false);
+        });
+
         return () => {
             controller.abort();
-            upload.current?.abort();
-            clearTimeout(timer);
             lifetime.current = null;
-            schedulePoll.current = null;
             statusRead.current = null;
         };
-    }, [accept, enabled, isCurrent, read]);
+    }, [checkStatus]);
+
+    // Each confirmed status restarts the polling delay. A pending manual or automatic check already owns the read.
+    useEffect(() => {
+        const signal = lifetime.current?.signal;
+        if (!operation || recoveryFinished(operation) || !signal) return;
+
+        const timer = setInterval(() => {
+            if (!statusRead.current) void checkStatus(signal, "poll");
+        }, 2000);
+
+        return () => clearInterval(timer);
+    }, [operation, checkStatus]);
 
     /** An explicit refresh resolves uncertain request outcomes before another attempt. */
     const refresh = async (): Promise<void> => {
         const signal = lifetime.current?.signal;
         if (!signal || signal.aborted) return;
+
         setChecking(true);
         try {
-            let result = await read(signal);
-            if (!isCurrent(result)) result = await read(signal);
-            if (signal.aborted || !isCurrent(result)) return;
-            accept(result.operation);
-            setError("");
-            setUncertain(false);
-            if (result.operation && !recoveryFinished(result.operation))
-                schedulePoll.current?.();
-        } catch (cause) {
-            if (!signal.aborted) setError(recoveryMessage(cause));
+            await checkStatus(signal, "refresh");
         } finally {
             if (!signal.aborted) setChecking(false);
         }
     };
 
+    /** Stream the archive with cancellation available both to the user and on unmount. */
     const transfer = async (
         file: File,
         signal: AbortSignal,
@@ -167,7 +182,7 @@ export const useRecovery = (enabled: boolean) => {
         }
     };
 
-    /** Admission returns before long-running work; lost responses are resolved by the cookie-owned status. */
+    /** Admit a recovery once and reconcile lost responses with the cookie-owned operation. */
     const start = async (
         input: RecoveryInput,
         token: string,
@@ -175,14 +190,23 @@ export const useRecovery = (enabled: boolean) => {
         admitted: () => void,
     ): Promise<void> => {
         const signal = lifetime.current?.signal;
-        if (!signal || signal.aborted || inFlight.current) return;
+        if (!signal || signal.aborted || inFlight.current || cancelling.current)
+            return;
+
+        // A status check can discover an existing restore while the form is reading a key file.
+        const previous = current.current;
+        if (
+            previous &&
+            !recoveryFinished(previous) &&
+            previous.phase !== "awaiting_upload"
+        )
+            return;
         inFlight.current = true;
         const attempt = ++generation.current;
         setWorking(true);
         setError("");
         setUncertain(false);
         try {
-            const previous = current.current;
             const status =
                 previous?.phase === "awaiting_upload"
                     ? previous
@@ -190,7 +214,7 @@ export const useRecovery = (enabled: boolean) => {
             if (attempt !== generation.current || signal.aborted) return;
             accept(status, true);
             admitted();
-            schedulePoll.current?.();
+
             if (
                 status.source === "upload" &&
                 status.phase === "awaiting_upload" &&
@@ -203,40 +227,27 @@ export const useRecovery = (enabled: boolean) => {
                     accept(uploaded, true);
             }
         } catch (cause) {
-            if (attempt === generation.current && !signal.aborted) {
-                setError(recoveryMessage(cause));
-                const unknown =
-                    !(cause instanceof RecoveryRequestError) ||
+            if (attempt !== generation.current || signal.aborted) return;
+
+            setError(recoveryMessage(cause));
+            setUncertain(
+                !(cause instanceof RecoveryRequestError) ||
                     cause.status === 0 ||
-                    cause.status >= 500;
-                setUncertain(unknown);
-                try {
-                    let result = await read(signal);
-                    if (!isCurrent(result)) result = await read(signal);
-                    if (signal.aborted || attempt !== generation.current)
-                        return;
-                    if (!isCurrent(result)) return;
-                    const status = result.operation;
-                    accept(status);
-                    if (status) {
-                        setUncertain(false);
-                        if (!recoveryFinished(status)) schedulePoll.current?.();
-                    }
-                } catch {
-                    /* Retain the last confirmed progress until an explicit refresh succeeds. */
-                }
-            }
+                    cause.status >= 500,
+            );
+            await checkStatus(signal, "reconcile");
         } finally {
+            inFlight.current = false;
             if (attempt === generation.current && !signal.aborted)
                 setWorking(false);
-            inFlight.current = false;
         }
     };
 
-    /** Abort an active browser transfer, then display the service's actual cancellation outcome. */
+    /** Abort the browser transfer and display the cancellation outcome confirmed by the service. */
     const cancel = async (): Promise<void> => {
         const signal = lifetime.current?.signal;
         if (!signal || signal.aborted || cancelling.current) return;
+
         cancelling.current = true;
         ++generation.current;
         upload.current?.abort();
@@ -244,8 +255,7 @@ export const useRecovery = (enabled: boolean) => {
         setError("");
         try {
             const result = await cancelRecovery(signal);
-            accept(result, true);
-            if (!recoveryFinished(result)) schedulePoll.current?.();
+            if (!signal.aborted) accept(result, true);
         } catch (cause) {
             if (!signal.aborted) setError(recoveryMessage(cause));
         } finally {
@@ -253,6 +263,7 @@ export const useRecovery = (enabled: boolean) => {
             if (!signal.aborted) setWorking(false);
         }
     };
+
     return {
         operation,
         checking,

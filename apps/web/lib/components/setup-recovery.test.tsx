@@ -361,6 +361,38 @@ it("cancel aborts an in-flight browser upload and displays only the confirmed se
     expect(container.textContent).not.toContain("could not confirm");
 });
 
+it("releases the upload controls after a rejected cancellation", async () => {
+    const pending = deferred<Response>();
+    const operation = {
+        id,
+        source: "upload",
+        phase: "awaiting_upload",
+        totalBytes: 4,
+    };
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+            if (url === "/_core/setup/status") return response(open);
+            if (url.endsWith("/cancel")) return pending.promise;
+            return response({ operation });
+        }),
+    );
+    await render();
+    const upload = [...container.querySelectorAll("button")].find(
+        (button) => button.textContent === "Upload backup",
+    );
+
+    await click("Cancel recovery");
+    expect(upload?.disabled).toBe(true);
+    await act(async () =>
+        pending.resolve(response({ code: "unavailable" }, 503)),
+    );
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "could not confirm",
+    );
+    expect(upload?.disabled).toBe(false);
+});
+
 it("a new attempt after a terminal failure restarts automatic polling", async () => {
     let operation: object = {
         id,
@@ -437,64 +469,120 @@ it("polling and manual checks share one pending status read and one subsequent p
     expect(reads).toBe(4);
 });
 
-it("a delayed pre-upload status cannot overwrite confirmed validation progress", async () => {
-    const pendingUpload = deferred<Response>();
-    const pendingStatus = deferred<Response>();
+it.each(["phase", "error"])(
+    "a delayed pre-upload %s cannot overwrite confirmed validation progress",
+    async (outcome) => {
+        const pendingUpload = deferred<Response>();
+        const pendingStatus = deferred<Response>();
+        let reads = 0;
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (url: string) => {
+                if (url === "/_core/setup/status") return response(open);
+                if (url.endsWith("/begin"))
+                    return response(
+                        {
+                            id,
+                            source: "upload",
+                            phase: "awaiting_upload",
+                            totalBytes: 4,
+                        },
+                        202,
+                    );
+                if (url.endsWith("/upload")) return pendingUpload.promise;
+                reads++;
+                if (reads === 1) return response({ operation: null });
+                if (reads === 2) return pendingStatus.promise;
+                return response({
+                    operation: { id, source: "upload", phase: "restoring" },
+                });
+            }),
+        );
+        await render();
+        vi.useFakeTimers();
+        choose("Stash backup", new File(["data"], "backup.stashbackup"));
+        await click("Restore backup");
+        await act(async () => vi.advanceTimersByTimeAsync(2000));
+        expect(reads).toBe(2);
+        await act(async () =>
+            pendingUpload.resolve(
+                response({ id, source: "upload", phase: "validating" }, 202),
+            ),
+        );
+        await act(async () =>
+            pendingStatus.resolve(
+                outcome === "error"
+                    ? response({ code: "unavailable" }, 503)
+                    : response({
+                          operation: {
+                              id,
+                              source: "upload",
+                              phase: "awaiting_upload",
+                              totalBytes: 4,
+                          },
+                      }),
+            ),
+        );
+        expect(container.textContent).toContain(
+            "Checking the backup and recovery key",
+        );
+        expect(container.textContent).not.toContain(
+            "Choose your backup to finish uploading",
+        );
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+        await act(async () => vi.advanceTimersByTimeAsync(2000));
+        expect(container.textContent).toContain("Restoring your accounts");
+    },
+);
+
+it("retains the selected archive and key while a manual status check is pending", async () => {
+    const pending = deferred<Response>();
     let reads = 0;
     vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) => {
             if (url === "/_core/setup/status") return response(open);
-            if (url.endsWith("/begin"))
-                return response(
-                    {
-                        id,
-                        source: "upload",
-                        phase: "awaiting_upload",
-                        totalBytes: 4,
-                    },
-                    202,
-                );
-            if (url.endsWith("/upload")) return pendingUpload.promise;
-            reads++;
-            if (reads === 1) return response({ operation: null });
-            if (reads === 2) return pendingStatus.promise;
-            return response({
-                operation: { id, source: "upload", phase: "restoring" },
-            });
+            if (++reads === 2) return pending.promise;
+            return response({ operation: null });
         }),
     );
     await render();
+    const archive = new File(["data"], "backup.stashbackup");
+    const key = keyFile();
+    choose("Stash backup", archive);
+    choose("Recovery key file", key);
+
+    await click("Check progress");
+    expect(container.textContent).toContain("Checking recovery progress.");
+    await act(async () => pending.resolve(response({ operation: null })));
+    expect(fileInput("Stash backup").files?.[0]).toBe(archive);
+    expect(fileInput("Recovery key file").files?.[0]).toBe(key);
+});
+
+it("aborts an outstanding poll on unmount and leaves no scheduled reads", async () => {
+    const pending = deferred<Response>();
+    const operation = { id, source: "pro", phase: "restoring" };
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+            if (url === "/_core/setup/status") return response(open);
+            if (init?.signal) signals.push(init.signal);
+            if (signals.length === 2) return pending.promise;
+            return response({ operation });
+        }),
+    );
     vi.useFakeTimers();
-    choose("Stash backup", new File(["data"], "backup.stashbackup"));
-    await click("Restore backup");
+    await render(<RestoreProStep />);
     await act(async () => vi.advanceTimersByTimeAsync(2000));
-    expect(reads).toBe(2);
-    await act(async () =>
-        pendingUpload.resolve(
-            response({ id, source: "upload", phase: "validating" }, 202),
-        ),
-    );
-    await act(async () =>
-        pendingStatus.resolve(
-            response({
-                operation: {
-                    id,
-                    source: "upload",
-                    phase: "awaiting_upload",
-                    totalBytes: 4,
-                },
-            }),
-        ),
-    );
-    expect(container.textContent).toContain(
-        "Checking the backup and recovery key",
-    );
-    expect(container.textContent).not.toContain(
-        "Choose your backup to finish uploading",
-    );
-    await act(async () => vi.advanceTimersByTimeAsync(2000));
-    expect(container.textContent).toContain("Restoring your accounts");
+
+    expect(signals).toHaveLength(2);
+    await act(async () => root?.unmount());
+    root = undefined;
+    expect(signals[1]?.aborted).toBe(true);
+    await act(async () => pending.resolve(response({ operation })));
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(signals).toHaveLength(2);
 });
 
 it("setup access refresh reports safe failures and a successful retry retains the draft", async () => {
@@ -529,5 +617,7 @@ it("setup access refresh reports safe failures and a successful retry retains th
     expect(product.value).toBe("abcdefghijklmnopqrstuvwxy");
     await click("Refresh setup access");
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(product.value).toBe("abcdefghijklmnopqrstuvwxy");
+    expect(fileInput("Stash Pro product key").value).toBe(
+        "abcdefghijklmnopqrstuvwxy",
+    );
 });

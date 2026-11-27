@@ -51,6 +51,17 @@ export const recoveryMessage = (error: unknown): string =>
 export const recoveryFailureMessage = (code?: RecoveryErrorCode): string =>
     messages[code ?? "unavailable"];
 
+/** Decode a response body once, preserving cancellation while treating malformed JSON as invalid input. */
+const readResponseBody = async (
+    response: Response,
+    signal: AbortSignal,
+): Promise<unknown> => {
+    const data: unknown = await response.json().catch(() => null);
+    signal.throwIfAborted();
+
+    return data;
+};
+
 /** Request bodies stay transient and operation access is carried only by HttpOnly cookies. */
 const requestRecovery = async <T>(
     path: string,
@@ -67,9 +78,8 @@ const requestRecovery = async <T>(
             AbortSignal.timeout(path === "upload" ? 2 * 60 * 60_000 : 30_000),
         ]),
     });
-    const data: unknown = await response.json().catch(() => null);
-    signal.throwIfAborted();
     if (!response.ok) {
+        const data = await readResponseBody(response, signal);
         const parsed = z.object({ code: z.string() }).safeParse(data);
         const code =
             parsed.success && Object.hasOwn(messages, parsed.data.code)
@@ -77,7 +87,7 @@ const requestRecovery = async <T>(
                 : "unavailable";
         throw new RecoveryRequestError(code, response.status);
     }
-    const parsed = schema.safeParse(data);
+    const parsed = schema.safeParse(await readResponseBody(response, signal));
     if (!parsed.success) throw new RecoveryRequestError("unavailable");
     return parsed.data;
 };

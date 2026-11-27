@@ -1,158 +1,163 @@
 "use client";
 
-import { Input } from "@repo/design-system/components/input";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
-import {
-    MAX_RECOVERY_UPLOAD_BYTES,
-    type RecoveryStatus,
-    recoveryFinished,
-    recoveryInputSchema,
-} from "@repo/setup/recovery";
+import { type RecoveryStatus, recoveryFinished } from "@repo/setup/recovery";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
 
 import { useSetupStore } from "@/app/state/setup";
-import { setupMessage } from "@/lib/setup/client";
-import {
-    RecoveryRequestError,
-    readRecoveryKey,
-    recoveryFailureMessage,
-    recoveryMessage,
-} from "@/lib/setup/recovery-client";
+import { recoveryFailureMessage } from "@/lib/setup/recovery-client";
 import { useRecovery } from "@/lib/setup/use-recovery";
 
 import { useSetup } from "./context";
-import { FieldLabel } from "./form-fields/common";
 import { SetupHeading, SetupSubHeading } from "./heading";
+import { RestoreFields, useRestoreDraft } from "./restore-fields";
 
 const phaseText: Record<RecoveryStatus["phase"], string> = {
     awaiting_upload: "Choose your backup to finish uploading it.",
-    receiving: "Uploading your backup…",
-    downloading: "Downloading your current Stash Pro backup…",
-    validating: "Checking the backup and recovery key…",
-    restoring: "Restoring your accounts and files…",
-    cancelling: "Cancelling recovery safely…",
+    receiving: "Uploading your backup.",
+    downloading: "Downloading your current Stash Pro backup.",
+    validating: "Checking the backup and recovery key.",
+    restoring: "Restoring your accounts and files.",
+    cancelling: "Cancelling recovery safely.",
     completed: "Your backup has been restored.",
     failed: "The backup could not be restored.",
     cancelled: "Recovery was cancelled.",
 };
 
-/** Restore the existing accounts; never create a replacement administrator or sign in with backup secrets. */
-export const RestoreStep = ({ source }: { source: "upload" | "pro" }) => {
-    const setup = useSetup();
-    const available = setup.status.recoveryAvailable;
-    const recovery = useRecovery(available);
-    const prefix = useId();
-    const archive = useRef<HTMLInputElement>(null);
-    const keyFile = useRef<HTMLInputElement>(null);
-    const product = useRef<HTMLInputElement>(null);
-    const [inputError, setInputError] = useState("");
-    const [readingKey, setReadingKey] = useState(false);
-    const [refreshingAccess, setRefreshingAccess] = useState(false);
-    const accessRefresh = useRef<AbortController | null>(null);
-    useEffect(() => () => accessRefresh.current?.abort(), []);
-    const operation = recovery.operation;
+type RestoreStepProps = { source: RecoveryStatus["source"] };
+type Recovery = ReturnType<typeof useRecovery>;
+
+/** Return to the setup method chooser, which manages its own navigation controls. */
+const goBack = (): void =>
+    useSetupStore.setState({
+        currentStep: 1,
+        transitionDirection: "back",
+        hideFooter: true,
+        hideStepper: true,
+    });
+
+/** Show service-confirmed progress and distinguish the initial request from a pending upload. */
+const RestoreProgress = ({
+    recovery,
+    spinning,
+}: {
+    recovery: Recovery;
+    spinning: boolean;
+}) => {
+    const { operation, checking, working } = recovery;
+    if (!operation && !checking && !working) return null;
+
+    let message = operation ? phaseText[operation.phase] : "Starting recovery.";
+    if (checking) message = "Checking recovery progress.";
+    else if (working && operation?.phase === "awaiting_upload")
+        message = "Uploading your backup.";
+
+    return (
+        <div role="status" className="flex flex-col gap-2 px-4 text-sm">
+            <span className="flex items-center gap-2">
+                {spinning && <Spinner className="size-4" />}
+                {message}
+            </span>
+            {operation?.totalBytes !== undefined &&
+                operation.bytesReceived !== undefined &&
+                (operation.phase === "receiving" ||
+                    operation.phase === "downloading") && (
+                    <progress
+                        aria-label="Backup transfer progress"
+                        value={operation.bytesReceived}
+                        max={operation.totalBytes}
+                        className="h-2 w-full"
+                    />
+                )}
+        </div>
+    );
+};
+
+/** Expose only actions compatible with the service phase and the pending form task. */
+const RestoreActions = ({
+    recovery,
+    draft,
+    active,
+    canStart,
+}: {
+    recovery: Recovery;
+    draft: ReturnType<typeof useRestoreDraft>;
+    active: boolean;
+    canStart: boolean;
+}) => (
+    <div className="flex flex-wrap gap-2 px-4">
+        {canStart && (
+            <Button
+                type="button"
+                variant="primary"
+                disabled={
+                    draft.busy ||
+                    recovery.uncertain ||
+                    recovery.operation?.errorCode === "recovery_required"
+                }
+                onClick={draft.start}
+            >
+                {draft.fields.awaitingUpload
+                    ? "Upload backup"
+                    : "Restore backup"}
+            </Button>
+        )}
+        {active && (
+            <Button
+                type="button"
+                variant="secondary"
+                disabled={recovery.operation?.phase === "cancelling"}
+                onClick={recovery.cancel}
+            >
+                Cancel recovery
+            </Button>
+        )}
+        <Button
+            type="button"
+            variant="secondary"
+            disabled={recovery.checking}
+            onClick={recovery.refresh}
+        >
+            Check progress
+        </Button>
+        {!active && (
+            <Button
+                type="button"
+                variant="ghost"
+                disabled={draft.busy}
+                onClick={goBack}
+            >
+                Go back
+            </Button>
+        )}
+        {!active && recovery.error && (
+            <Button
+                type="button"
+                variant="ghost"
+                disabled={draft.busy}
+                onClick={draft.refreshAccess}
+            >
+                Refresh setup access
+            </Button>
+        )}
+    </div>
+);
+
+/** Render an available recovery and retain the draft DOM while checking the operation. */
+const AvailableRestoreStep = ({ source }: RestoreStepProps) => {
+    const recovery = useRecovery();
+    const draft = useRestoreDraft(source, recovery);
+    const { operation } = recovery;
     const active = !!operation && !recoveryFinished(operation);
-    const awaitingUpload = operation?.phase === "awaiting_upload";
-    const effectiveSource = awaitingUpload ? "upload" : source;
-    const busy =
-        readingKey || refreshingAccess || recovery.working || recovery.checking;
-    const back = (): void =>
-        useSetupStore.setState({
-            currentStep: 1,
-            transitionDirection: "back",
-            hideFooter: true,
-            hideStepper: true,
-        });
+    const canStart = !active || draft.fields.awaitingUpload;
+    const error =
+        draft.error ||
+        recovery.error ||
+        (operation?.phase === "failed"
+            ? recoveryFailureMessage(operation.errorCode)
+            : "");
 
-    /** Clear sensitive DOM values as soon as the service confirms admission. */
-    const clearInputs = (): void => {
-        if (product.current) product.current.value = "";
-        if (keyFile.current) keyFile.current.value = "";
-        if (archive.current) archive.current.value = "";
-    };
-
-    /** Refresh expired setup access without losing the selected files or hiding failures. */
-    const refreshAccess = async (): Promise<void> => {
-        if (accessRefresh.current) return;
-        const controller = new AbortController();
-        accessRefresh.current = controller;
-        setRefreshingAccess(true);
-        setInputError("");
-        try {
-            await setup.refreshStatus(controller.signal);
-            if (!controller.signal.aborted) await recovery.refresh();
-        } catch (cause) {
-            if (!controller.signal.aborted) setInputError(setupMessage(cause));
-        } finally {
-            if (accessRefresh.current === controller)
-                accessRefresh.current = null;
-            if (!controller.signal.aborted) setRefreshingAccess(false);
-        }
-    };
-    const start = async (): Promise<void> => {
-        if (busy || (active && !awaitingUpload)) return;
-        setInputError("");
-        setReadingKey(true);
-        try {
-            const file = archive.current?.files?.[0];
-            if (
-                effectiveSource === "upload" &&
-                (!file ||
-                    file.size < 1 ||
-                    file.size > MAX_RECOVERY_UPLOAD_BYTES)
-            )
-                throw new RecoveryRequestError(
-                    file && file.size > MAX_RECOVERY_UPLOAD_BYTES
-                        ? "too_large"
-                        : "invalid_input",
-                );
-            const encryptionKey = awaitingUpload
-                ? ""
-                : await readRecoveryKey(keyFile.current?.files?.[0]);
-            const input = recoveryInputSchema.safeParse(
-                effectiveSource === "upload"
-                    ? {
-                          source: "upload",
-                          encryptionKey,
-                          archiveSize: file?.size,
-                      }
-                    : {
-                          source: "pro",
-                          encryptionKey,
-                          productKey: product.current?.value ?? "",
-                      },
-            );
-            if (!input.success) throw new RecoveryRequestError("invalid_input");
-            await recovery.start(
-                input.data,
-                setup.status.csrfToken,
-                file,
-                clearInputs,
-            );
-        } catch (cause) {
-            setInputError(recoveryMessage(cause));
-        } finally {
-            setReadingKey(false);
-        }
-    };
-
-    if (!available)
-        return (
-            <div className="flex flex-col gap-4 px-8 py-6 pb-10">
-                <div className="flex flex-col px-4 pt-3 pb-6">
-                    <SetupHeading>Restore a backup</SetupHeading>
-                    <SetupSubHeading>
-                        Backup restoration is not available on this instance
-                        yet. Your instance has not been changed.
-                    </SetupSubHeading>
-                </div>
-                <Button type="button" variant="secondary" onClick={back}>
-                    Go back
-                </Button>
-            </div>
-        );
     if (operation?.phase === "completed")
         return (
             <div className="flex flex-col gap-4 px-8 py-6 pb-10">
@@ -182,168 +187,50 @@ export const RestoreStep = ({ source }: { source: "upload" | "pro" }) => {
                         : "Choose a Stash backup to restore your existing accounts and files."}
                 </SetupSubHeading>
             </div>
-            {(!active || awaitingUpload) && !recovery.checking && (
-                <div className="flex flex-col gap-4 px-4">
-                    {effectiveSource === "upload" ? (
-                        <div className="flex flex-col gap-1">
-                            <FieldLabel
-                                id={`${prefix}-archive`}
-                                label="Stash backup"
-                            />
-                            <Input
-                                ref={archive}
-                                id={`${prefix}-archive`}
-                                type="file"
-                                accept=".stashbackup,.gz,.tar.gz,application/octet-stream,application/gzip"
-                                disabled={busy}
-                            />
-                            <p className="text-xs text-gray-500">
-                                Maximum size: 16 GB.
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col gap-1">
-                            <FieldLabel
-                                id={`${prefix}-product`}
-                                label="Stash Pro product key"
-                            />
-                            <Input
-                                ref={product}
-                                id={`${prefix}-product`}
-                                type="password"
-                                autoComplete="off"
-                                spellCheck={false}
-                                disabled={busy}
-                            />
-                            <p className="text-xs text-gray-500">
-                                Moving to a different instance? Revoke the
-                                previous instance and use a new, unused product
-                                key from the same Stash Pro account.
-                            </p>
-                        </div>
-                    )}
-                    {!awaitingUpload && (
-                        <div className="flex flex-col gap-1">
-                            <FieldLabel
-                                id={`${prefix}-key`}
-                                label="Recovery key file"
-                                optional
-                            />
-                            <Input
-                                ref={keyFile}
-                                id={`${prefix}-key`}
-                                type="file"
-                                accept=".json,application/json"
-                                disabled={busy}
-                            />
-                            <p className="text-xs text-gray-500">
-                                Choose the key file downloaded when encryption
-                                was enabled. Leave this blank for an unencrypted
-                                backup.
-                            </p>
-                        </div>
-                    )}
+            {canStart && (
+                <div hidden={recovery.checking}>
+                    <RestoreFields {...draft.fields} />
                 </div>
             )}
-            {(operation || recovery.checking || recovery.working) && (
-                <div role="status" className="flex flex-col gap-2 px-4 text-sm">
-                    <span className="flex items-center gap-2">
-                        {(active || busy) && <Spinner className="size-4" />}
-                        {recovery.checking
-                            ? "Checking recovery progress…"
-                            : recovery.working && awaitingUpload
-                              ? "Uploading your backup…"
-                              : operation
-                                ? phaseText[operation.phase]
-                                : "Starting recovery…"}
-                    </span>
-                    {operation?.totalBytes !== undefined &&
-                        operation.bytesReceived !== undefined &&
-                        ["receiving", "downloading"].includes(
-                            operation.phase,
-                        ) && (
-                            <progress
-                                aria-label="Backup transfer progress"
-                                value={operation.bytesReceived}
-                                max={operation.totalBytes}
-                                className="h-2 w-full"
-                            />
-                        )}
-                </div>
-            )}
-            {(inputError ||
-                recovery.error ||
-                operation?.phase === "failed") && (
+            <RestoreProgress
+                recovery={recovery}
+                spinning={active || draft.busy}
+            />
+            {error && (
                 <p role="alert" className="px-4 text-sm text-red-700">
-                    {inputError ||
-                        recovery.error ||
-                        recoveryFailureMessage(operation?.errorCode)}
+                    {error}
                 </p>
             )}
-            <div className="flex flex-wrap gap-2 px-4">
-                {(!active || awaitingUpload) && (
-                    <Button
-                        type="button"
-                        variant="primary"
-                        disabled={
-                            busy ||
-                            recovery.uncertain ||
-                            operation?.errorCode === "recovery_required"
-                        }
-                        onClick={() => {
-                            void start();
-                        }}
-                    >
-                        {awaitingUpload ? "Upload backup" : "Restore backup"}
-                    </Button>
-                )}
-                {active && (
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={operation.phase === "cancelling"}
-                        onClick={() => {
-                            void recovery.cancel();
-                        }}
-                    >
-                        Cancel recovery
-                    </Button>
-                )}
-                <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={recovery.checking}
-                    onClick={() => {
-                        void recovery.refresh();
-                    }}
-                >
-                    Check progress
-                </Button>
-                {!active && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={back}
-                    >
-                        Go back
-                    </Button>
-                )}
-                {!active && recovery.error && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => {
-                            void refreshAccess();
-                        }}
-                    >
-                        Refresh setup access
-                    </Button>
-                )}
-            </div>
+            <RestoreActions
+                recovery={recovery}
+                draft={draft}
+                active={active}
+                canStart={canStart}
+            />
         </div>
     );
+};
+
+/** Offer recovery only when the instance advertises it, starting fresh if availability changes. */
+export const RestoreStep = ({ source }: RestoreStepProps) => {
+    const setup = useSetup();
+    if (!setup.status.recoveryAvailable)
+        return (
+            <div className="flex flex-col gap-4 px-8 py-6 pb-10">
+                <div className="flex flex-col px-4 pt-3 pb-6">
+                    <SetupHeading>Restore a backup</SetupHeading>
+                    <SetupSubHeading>
+                        Backup restoration is not available on this instance
+                        yet. Your instance has not been changed.
+                    </SetupSubHeading>
+                </div>
+                <Button type="button" variant="secondary" onClick={goBack}>
+                    Go back
+                </Button>
+            </div>
+        );
+
+    return <AvailableRestoreStep source={source} />;
 };
 
 export const RestoreUploadStep = () => <RestoreStep source="upload" />;
