@@ -28,7 +28,7 @@ RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
 RUN pnpm turbo run build --filter=@repo/shared
 
 FROM dependencies AS builder
-ARG APP_COMMIT=926b80d
+ARG APP_COMMIT=d5fe584
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Public URLs are resolved at runtime. Build credentials are inert and never enter the image configuration.
@@ -106,10 +106,10 @@ RUN mkdir -p /data/storage /data/application /data/backups \
 
 # Build arguments for version info
 ARG APP_VERSION=0.2.460
-ARG APP_TAG=beta
-ARG APP_COMMIT=926b80d
-ARG APP_BUILD_DATE=2026-11-20
-ARG CACHE_BUST=1795184527
+ARG APP_TAG=alpha
+ARG APP_COMMIT=d5fe584
+ARG APP_BUILD_DATE=2026-11-21
+ARG CACHE_BUST=1795241360
 
 # Write build info to JSON file
 RUN printf '{"version":"%s","tag":"%s","commit":"%s","buildDate":"%s"}\n' \
