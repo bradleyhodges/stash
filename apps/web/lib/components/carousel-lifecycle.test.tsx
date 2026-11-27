@@ -55,3 +55,22 @@ it("releases every carousel subscription after StrictMode remount and unmount", 
     expect(listeners.get("select")?.size).toBe(0);
     expect(listeners.get("reInit")?.size).toBe(0);
 });
+
+it("releases the exposed engine when its owner changes or the carousel unmounts", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const firstOwner = vi.fn();
+    const secondOwner = vi.fn();
+    try {
+        await act(async () => root.render(<Carousel setApi={firstOwner} />));
+        expect(firstOwner).toHaveBeenLastCalledWith(api);
+        await act(async () => root.render(<Carousel setApi={secondOwner} />));
+        expect(firstOwner).toHaveBeenLastCalledWith(undefined);
+        expect(secondOwner).toHaveBeenLastCalledWith(api);
+    } finally {
+        await act(async () => root.unmount());
+        container.remove();
+    }
+    expect(secondOwner).toHaveBeenLastCalledWith(undefined);
+});

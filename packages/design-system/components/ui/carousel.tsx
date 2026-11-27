@@ -17,6 +17,7 @@ type CarouselProps = {
     opts?: CarouselOptions;
     plugins?: CarouselPlugin;
     orientation?: "horizontal" | "vertical";
+    /** Receives the active engine, then undefined when this owner is detached. */
     setApi?: (api: CarouselApi) => void;
 };
 
@@ -87,10 +88,16 @@ function Carousel({
         [scrollPrev, scrollNext],
     );
 
-    React.useEffect(() => {
-        if (!api || !setApi) return;
-        setApi(api);
-    }, [api, setApi]);
+    // Expose the engine as an imperative handle. Preserve the public undefined sentinel on detach.
+    const publishApi = React.useCallback(
+        (instance: CarouselApi | null): void => {
+            setApi?.(instance ?? undefined);
+        },
+        [setApi],
+    );
+    React.useImperativeHandle(api && setApi ? publishApi : null, () => api, [
+        api,
+    ]);
 
     React.useEffect(() => {
         if (!api) return;
