@@ -55,7 +55,9 @@
             "types",
             "nsTypes"
         ],
-        "packages/design-system/{components,fonts,hooks,lib,providers,styles}/**": ["files"],
+        "packages/design-system/{components,fonts,hooks,lib,providers,styles}/**": [
+            "files"
+        ],
         "**/prettier.config.cjs": ["exports", "nsExports"],
         "**/scripts/**/*.{js,cjs,mjs,ts,cts,mts}": ["exports", "nsExports"],
         "**/*/tests/**/*.{js,cjs,mjs,ts,cts,mts}": [
