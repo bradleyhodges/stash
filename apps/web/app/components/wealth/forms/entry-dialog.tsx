@@ -292,8 +292,12 @@ export function EntryDialog({
                         onChange={(event) => readCurrency(event.currentTarget)}
                         aria-busy={pending}
                         onSubmit={(event) => {
-                            event.preventDefault();
                             // React events cross portal boundaries; nested dialogs save independently.
+                            if (
+                                event.target !== event.currentTarget ||
+                                event.defaultPrevented
+                            )
+                                return;
                             event.stopPropagation();
                             void submit(event);
                         }}

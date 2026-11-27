@@ -1,4 +1,5 @@
 import { act, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import {
@@ -25,6 +26,7 @@ import {
     ListSelectField,
     SelectField,
 } from "../../app/components/wealth/forms/select-field";
+import { ValidatedForm } from "../../app/components/wealth/forms/validated-form";
 import { fieldNumber } from "../../app/components/wealth/forms/values";
 import { PlanningNumber } from "../../app/components/wealth/planning/fields/number";
 import type { Liability } from "../wealth/types";
@@ -81,6 +83,43 @@ function element<T extends HTMLElement>(selector: string): T {
 
     return node;
 }
+
+it.each(["page", "dialog"] as const)(
+    "submitting an independent form in a portal leaves the surrounding %s draft alone",
+    async (surface) => {
+        const saveOuter = vi.fn().mockResolvedValue(undefined);
+        const saveInner = vi.fn();
+        const inner = createPortal(
+            <ValidatedForm id="inner-form" onSubmit={saveInner}>
+                <input name="name" defaultValue="inner" />
+            </ValidatedForm>,
+            document.body,
+        );
+        await act(async () => {
+            root.render(
+                surface === "page" ? (
+                    <ValidatedForm onSubmit={saveOuter}>{inner}</ValidatedForm>
+                ) : (
+                    <EntryDialog
+                        initiallyOpen
+                        title="Outer draft"
+                        onSubmit={saveOuter}
+                    >
+                        {inner}
+                    </EntryDialog>
+                ),
+            );
+        });
+        const event = new Event("submit", { bubbles: true, cancelable: true });
+        await act(async () => {
+            element<HTMLFormElement>("#inner-form").dispatchEvent(event);
+        });
+        expect(event.defaultPrevented).toBe(true);
+        expect(saveInner).toHaveBeenCalledOnce();
+        expect(saveInner.mock.calls[0]?.[0].get("name")).toBe("inner");
+        expect(saveOuter).not.toHaveBeenCalled();
+    },
+);
 
 const ControlledDialog = () => {
     const [dirty, setDirty] = useState(false);

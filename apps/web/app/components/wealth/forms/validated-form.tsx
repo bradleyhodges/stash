@@ -27,7 +27,12 @@ export function ValidatedForm({
                 {...props}
                 noValidate
                 onSubmit={(event) => {
-                    event.preventDefault();
+                    // A form rendered in a portal can submit through the same React tree.
+                    if (
+                        event.target !== event.currentTarget ||
+                        event.defaultPrevented
+                    )
+                        return;
                     const node = event.currentTarget;
                     void form.methods.handleSubmit(
                         () => onSubmit(new FormData(node)),
