@@ -47,12 +47,12 @@ jobs:
         with:
           node-version: "${{ env.node_version }}"
 
-      - uses: pnpm/action-setup@v2
-        name: Install pnpm and dependencies
-        id: pnpm-install
+      - name: "Install pnpm & dependencies"
+        uses: pnpm/action-setup@v4
         with:
-          version: 12
-          run_install: true
+          run_install: |
+            - recursive: true
+            - args: [--frozen-lockfile]
 
       - name: Build workspace
         env:
