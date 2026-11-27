@@ -194,7 +194,7 @@ export const proxy: NextProxy = async (request, event) => {
 export const config = {
     matcher: [
         // Skip Next.js internals and all static files, unless found in search params
-        "/((?!_next|health|monitoring(?:/.*)?$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+        "/((?!_next|health|manifest\\.json$|monitoring(?:/.*)?$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
         // Skip the error pages
         "/error-pages(.*)",
         // Skip the not found page

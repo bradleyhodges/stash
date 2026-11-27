@@ -15,6 +15,14 @@ const mocks = vi.hoisted(() => ({
     read: vi.fn(),
     write: vi.fn(),
     report: vi.fn(),
+    query: vi.fn(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@repo/database/server", () => ({
+    createDatabaseClient: () => ({ $client: { unsafe: mocks.query } }),
+}));
+vi.mock("@repo/database/budget-matching/read", () => ({
+    readBillMatchingProjection: () => ({ statuses: new Map() }),
 }));
 vi.mock("@/lib/wealth/server", () => ({
     requireWealthUser: mocks.user,
@@ -72,6 +80,48 @@ describe("budget plan API", () => {
             "budget_plan",
             expect.anything(),
         );
+    });
+
+    it("returns the calculated monthly repayment for a credit card in the plan", async () => {
+        // Exercise the production plan reader and JSON response with a stored credit-card rule.
+        const { readBudgetPlan } = await vi.importActual<
+            typeof import("@repo/database/budget/read")
+        >("@repo/database/budget/read");
+        mocks.read.mockImplementationOnce(readBudgetPlan);
+        mocks.query.mockImplementation((statement: string) => {
+            if (statement.includes("from stash.instance_config"))
+                return [{ currency: "AUD" }];
+            if (statement.includes('from stash."liability"'))
+                return [
+                    {
+                        data: [
+                            {
+                                id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                                name: "Fixture card",
+                                type: "credit_card",
+                                balance_source: "manual",
+                                currency: "AUD",
+                                start_balance: 2000,
+                                current_balance: 1500.2,
+                                credit_minimum_percentage: 2.5,
+                                credit_minimum_floor: 30,
+                                wealth_frequency: "month",
+                                linked_account: null,
+                            },
+                        ],
+                    },
+                ];
+
+            return [];
+        });
+
+        const response = await GET(request("asOf=2026-11-27"));
+
+        expect(mocks.report).not.toHaveBeenCalled();
+        expect(response.status).toBe(200);
+        expect((await response.json()).entries).toMatchObject([
+            { source: "liability", amount: 37.51, frequency: "month" },
+        ]);
     });
 });
 

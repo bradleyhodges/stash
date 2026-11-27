@@ -112,8 +112,10 @@ export const aggregateCashFlow = (
     ) {
         const end = addFlowDays(nextBucket(day, interval), -1);
         buckets.set(day, {
-            date: Math.max(day, q.from),
-            end: Math.min(end, q.to),
+            // biome-ignore-start lint/complexity/useMathMinMax: ISO calendar dates compare lexically; numeric coercion produces NaN.
+            date: day < q.from ? q.from : day,
+            end: end > q.to ? q.to : end,
+            // biome-ignore-end lint/complexity/useMathMinMax: End date comparisons.
             inflow: 0n,
             outflow: 0n,
         });

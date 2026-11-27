@@ -1,4 +1,4 @@
-/** Rollback-only coverage of recurrence arrays through both budget write paths. */
+/** Rollback-only coverage of nonempty recurrence arrays through both budget write paths. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";

@@ -5,6 +5,7 @@ import {
     IconTrendingUp,
 } from "@tabler/icons-react";
 import type { ComponentProps, ReactNode } from "react";
+import { Skeleton } from "skullet/react";
 import { money, percent } from "@/lib/wealth/format";
 import {
     type CashBuffer,
@@ -26,30 +27,28 @@ export interface PulseSource<T> {
     failed: boolean;
 }
 
-/** A value-sized placeholder that keeps each tile's height while loading. */
-const Pending = () => (
-    <span
-        aria-hidden="true"
-        className="inline-block h-7 w-24 rounded bg-kumo-tint align-middle motion-safe:animate-pulse"
-    />
-);
-
 /**
  * Chooses a tile's value for a source's loading, failed and ready states.
  *
  * @param source - The source state.
+ * @param sample - A formatted example in the unit used by this tile.
  * @param ready - Renders the value once it is available.
  * @returns The tile value.
  */
 const tileValue = <T,>(
     source: PulseSource<T>,
+    sample: string,
     ready: (value: T) => ReactNode,
 ): ReactNode => {
-    if (source.loading) return <Pending />;
-
-    if (source.failed || source.value === null) return "Not available";
-
-    return ready(source.value);
+    const value =
+        source.failed || source.value === null
+            ? "Not available"
+            : ready(source.value);
+    return (
+        <Skeleton loading={source.loading} label="Loading value">
+            {source.loading ? sample : value}
+        </Skeleton>
+    );
 };
 
 /**
@@ -93,7 +92,6 @@ export const OverviewPulse = ({
     savings,
     buffer,
     cash,
-    upcoming,
 }: {
     periods: OverviewPeriods;
     currency: string;
@@ -113,7 +111,9 @@ export const OverviewPulse = ({
             items={[
                 {
                     label: "Spent this month",
-                    value: tileValue(spent, (value) => amount(value.outflow)),
+                    value: tileValue(spent, amount(1234), (value) =>
+                        amount(value.outflow),
+                    ),
                     icon: IconTrendingUp,
                     detail: tileDetail(
                         spent,
@@ -167,7 +167,7 @@ export const OverviewPulse = ({
                 },
                 {
                     label: "Savings rate",
-                    value: tileValue(savings, (value) =>
+                    value: tileValue(savings, percent(12.3, 1), (value) =>
                         value.rate === null
                             ? "Not available"
                             : percent(value.rate * 100, 1),
@@ -201,7 +201,7 @@ export const OverviewPulse = ({
                 },
                 {
                     label: "Cash buffer",
-                    value: tileValue(buffer, (value) =>
+                    value: tileValue(buffer, "3.0 months", (value) =>
                         value.months === null
                             ? amount(cash)
                             : `${value.months.toFixed(1)} months`,

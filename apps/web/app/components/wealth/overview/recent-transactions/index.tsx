@@ -2,22 +2,52 @@
 
 import dayjs from "@repo/dayjs";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import type { ReactElement } from "react";
+import { Skeleton } from "skullet/react";
 import { useTransactions } from "@/lib/transactions/client";
+import type { Transaction } from "@/lib/transactions/types";
 import { EmptyState } from "../../shared/empty-state";
-import { LoadState } from "../../shared/load-state";
+import { LoadState, RefreshNotice } from "../../shared/load-state";
 import { OverviewRecentTransactionsTable } from "./table";
 
-export const OverviewRecentTransactions = () => {
+// Synthetic records measure the real table on the first visit without loading artwork.
+const sampleRows: Transaction[] = [
+    "Groceries",
+    "Utility payment",
+    "Salary deposit",
+].map((description) => ({
+    id: description,
+    connectionId: "sample",
+    accountId: "sample",
+    accountName: "Everyday account",
+    date: "2000-01-15",
+    description,
+    merchant: "",
+    merchantId: null,
+    amount: 123.45,
+    currency: "AUD",
+    status: "posted",
+    category: "",
+    categoryColour: null,
+    categoryIcon: null,
+    note: "",
+    isTransfer: false,
+    categorisedBy: "bank",
+}));
+
+/** Reveal the last fortnight's activity and retain the table during background updates. */
+export const OverviewRecentTransactions = (): ReactElement => {
     const filters = {
         from: dayjs().subtract(14, "day").format("YYYY-MM-DD"),
         to: dayjs().format("YYYY-MM-DD"),
     };
     const query = useTransactions(filters);
-    const data = useMemo(() => query.data, [query.data]);
+    const rows = query.data?.transactions
+        .filter((row) => row.amount !== 0)
+        .slice(0, 15);
+    const retry = () => void query.refetch();
 
     return (
         <section>
@@ -40,34 +70,37 @@ export const OverviewRecentTransactions = () => {
                 </p>
             </div>
 
-            <div
-                className={cn(
-                    "transition-all duration-150",
-                    query.isFetching &&
-                        "pointer-events-none animate-pulse opacity-50",
-                )}
-            >
-                {data && query.error && (
-                    <LoadState
-                        error={query.error}
-                        retry={() => void query.refetch()}
-                    />
-                )}
-
-                {!data ? (
-                    <LoadState
-                        error={query.error}
-                        retry={() => void query.refetch()}
-                    />
-                ) : data.transactions.length ? (
-                    <OverviewRecentTransactionsTable data={data} />
-                ) : (
+            {rows && query.error && (
+                <RefreshNotice
+                    error={query.error}
+                    retry={retry}
+                    isFetching={query.isFetching}
+                />
+            )}
+            <Skeleton
+                data={rows}
+                sample={sampleRows}
+                label="Loading recent transactions"
+                error={
+                    !rows &&
+                    query.error && (
+                        <LoadState error={query.error} retry={retry} />
+                    )
+                }
+                empty={rows?.length === 0}
+                emptyMessage={
                     <EmptyState
                         title="No transactions match"
                         description="Try a different account or date range. New bank records appear after your next successful sync."
                     />
+                }
+            >
+                {(transactions) => (
+                    <OverviewRecentTransactionsTable
+                        transactions={transactions}
+                    />
                 )}
-            </div>
+            </Skeleton>
         </section>
     );
 };

@@ -7,6 +7,7 @@ import {
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { SkulletProvider } from "skullet/react";
 
 import { AuthenticatedLayout } from "@/app/components/layout";
 import { UserProvider } from "@/app/context/user/provider";
@@ -44,7 +45,9 @@ const AuthenticatedSubroutesLayout = async ({
         <TanstackProvider accountId={user.id}>
             <UserProvider session={session} user={user}>
                 <TimeZoneProvider initialZone={zoneHint}>
-                    <AuthenticatedLayout>{children}</AuthenticatedLayout>
+                    <SkulletProvider>
+                        <AuthenticatedLayout>{children}</AuthenticatedLayout>
+                    </SkulletProvider>
                 </TimeZoneProvider>
             </UserProvider>
         </TanstackProvider>

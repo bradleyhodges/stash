@@ -18,6 +18,7 @@ describe("credit card minimum repayments", () => {
         [0, 3, 40, 0],
         [1000, 3, null, 30],
         [123.45, 2.5, null, 3.09],
+        [40.2, 2.5, null, 1.01],
     ])(
         "calculates the monthly minimum for %s owing",
         (balance, percentage, floor, expected) => {

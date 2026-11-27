@@ -1,12 +1,13 @@
-import type { CSSProperties } from "react";
-import type { TransactionState } from "@/lib/transactions/types";
+import type { CSSProperties, ReactElement } from "react";
+import type { Transaction } from "@/lib/transactions/types";
 import { OverviewRecentTransactionsRow } from "./row";
 
-export function OverviewRecentTransactionsTable({
-    data,
+/** Render both the measured sample and the loaded records using the same responsive columns. */
+export const OverviewRecentTransactionsTable = ({
+    transactions,
 }: {
-    data: TransactionState;
-}) {
+    transactions: Transaction[];
+}): ReactElement => {
     return (
         <div
             data-slot="table"
@@ -28,22 +29,17 @@ export function OverviewRecentTransactionsTable({
             </div>
 
             <div className="w-full bg-kumo-base">
-                {data.transactions
-                    // Ignore zero-dollar transactions
-                    ?.filter((row) => row.amount !== 0)
-                    // Show a maximum of 15 transactions
-                    ?.slice(0, 15)
-                    ?.map((row) => (
-                        <OverviewRecentTransactionsRow
-                            key={JSON.stringify([
-                                row.connectionId,
-                                row.accountId,
-                                row.id,
-                            ])}
-                            transaction={row}
-                        />
-                    ))}
+                {transactions.map((row) => (
+                    <OverviewRecentTransactionsRow
+                        key={JSON.stringify([
+                            row.connectionId,
+                            row.accountId,
+                            row.id,
+                        ])}
+                        transaction={row}
+                    />
+                ))}
             </div>
         </div>
     );
-}
+};

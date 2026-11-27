@@ -1,7 +1,8 @@
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { type NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { proxy } from "../../proxy";
+import { config, proxy } from "../../proxy";
 
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("@repo/auth", () => ({ middleware: auth }));
@@ -17,6 +18,17 @@ const event = {} as NextFetchEvent;
 beforeEach(() => auth.mockReset());
 
 describe("proxy authentication responses", () => {
+    it("serves the static app manifest anonymously while protecting other JSON routes", () => {
+        for (const [url, matches] of [
+            ["/manifest.json", false],
+            ["/manifest.json?v=1", false],
+            ["/manifest.json/private", true],
+            ["/api/manifest.json", true],
+            ["/settings/private.json", true],
+        ] as const)
+            expect(unstable_doesMiddlewareMatch({ config, url })).toBe(matches);
+    });
+
     it("admits anonymous first-run setup without dropping security or CSRF headers", async () => {
         auth.mockResolvedValue(
             NextResponse.redirect("https://stash.test/auth"),

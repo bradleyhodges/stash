@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { cn } from "@repo/design-system/lib/utils";
 import { IconRefresh } from "@tabler/icons-react";
+import { Skeleton } from "skullet/react";
 
 /** Stable keys for placeholder rows, which have no identity of their own. */
 const ROW_KEYS = ["first", "second", "third", "fourth", "fifth", "sixth"];
@@ -26,14 +26,19 @@ export const PanelSkeleton = ({
     rows?: number;
     className?: string;
 }) => (
-    <div role="status" className={cn("space-y-4", className)}>
-        <span className="sr-only">{label}</span>
-        {ROW_KEYS.slice(0, rows).map((key) => (
-            <div key={key} aria-hidden="true" className="space-y-2">
-                <div className="h-3.5 w-2/5 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                <div className="h-3 w-4/5 rounded bg-kumo-tint motion-safe:animate-pulse" />
+    <div role="status" className={className}>
+        <Skeleton loading label={label}>
+            <div className="space-y-4">
+                {ROW_KEYS.slice(0, rows).map((key) => (
+                    <div key={key} className="space-y-1">
+                        <p className="text-sm font-medium">Monthly activity</p>
+                        <p className="text-xs">
+                            Activity for this reporting period
+                        </p>
+                    </div>
+                ))}
             </div>
-        ))}
+        </Skeleton>
     </div>
 );
 

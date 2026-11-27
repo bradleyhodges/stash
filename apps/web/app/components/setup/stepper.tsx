@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { SETUP_STEPS } from "@/app/components/setup/step-config";
 import { useSetupStore } from "@/app/state/setup";
 
-const MotionStepper = motion(Stepper);
+const MotionStepper = motion.create(Stepper);
 const VISIBLE_SETUP_STEPS = SETUP_STEPS.slice(1).filter(
     (step) => step.position <= 10,
 );

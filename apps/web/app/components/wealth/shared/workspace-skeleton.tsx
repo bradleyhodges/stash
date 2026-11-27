@@ -1,49 +1,64 @@
-/** Match the summary strip and record panel while announcing one loading state. */
-export function WorkspaceSkeleton() {
-    return (
-        <div
-            role="status"
-            aria-label="Loading financial information"
-            className="space-y-6"
+import type { ReactElement } from "react";
+import { Skeleton } from "skullet/react";
+
+import { Metrics } from "./metrics";
+import { RecordList, RecordListItem } from "./record-list";
+
+const sampleMetrics = [
+    {
+        label: "Current balance",
+        value: "$12,345",
+        detail: "Across all accounts",
+    },
+    { label: "This month", value: "$1,234", detail: "Month to date" },
+    {
+        label: "Last updated",
+        value: "Today",
+        detail: "Latest available records",
+    },
+];
+
+const sampleRows = [
+    "Everyday account",
+    "Household expenses",
+    "Savings account",
+    "Scheduled payment",
+];
+
+/** Lay out the same metric strip and responsive records used by financial workspaces. */
+export const WorkspaceSample = ({
+    compact = false,
+}: {
+    compact?: boolean;
+}): ReactElement => (
+    <div className={compact ? "space-y-4" : "space-y-6"}>
+        <Metrics items={sampleMetrics} />
+        <RecordList
+            label="Records"
+            headings={["Record", "Balance"]}
+            columns="1fr auto"
+            actions={false}
         >
-            <div
-                aria-hidden="true"
-                className="grid grid-cols-2 overflow-hidden rounded-lg border border-kumo-line bg-background lg:grid-cols-3"
-            >
-                {[0, 1, 2].map((item) => (
-                    <div
-                        key={item}
-                        className="space-y-3 border-kumo-line p-4 last:col-span-2 last:border-t even:border-l lg:p-5 lg:last:col-span-1 lg:last:border-t-0 lg:last:border-l"
-                    >
-                        <div className="h-3 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                        <div className="h-7 w-32 max-w-full rounded bg-kumo-tint motion-safe:animate-pulse" />
-                        <div className="h-3 w-36 max-w-full rounded bg-kumo-tint motion-safe:animate-pulse" />
+            {sampleRows.map((name) => (
+                <RecordListItem key={name}>
+                    <div>
+                        <p className="font-medium">{name}</p>
+                        <p className="text-sm text-kumo-subtle">
+                            Latest activity
+                        </p>
                     </div>
-                ))}
-            </div>
-            <div
-                aria-hidden="true"
-                className="overflow-hidden rounded-lg border border-kumo-line"
-            >
-                <div className="border-b border-kumo-line bg-kumo-tint/40 px-4 py-4 sm:px-5">
-                    <div className="h-4 w-40 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                </div>
-                <div className="divide-y divide-kumo-line px-4 sm:px-5">
-                    {[0, 1, 2, 3].map((item) => (
-                        <div
-                            key={item}
-                            className="flex items-center justify-between gap-6 py-5"
-                        >
-                            <div className="min-w-0 flex-1 space-y-2">
-                                <div className="h-4 w-40 max-w-full rounded bg-kumo-tint motion-safe:animate-pulse" />
-                                <div className="h-3 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                            </div>
-                            <div className="h-4 w-20 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                        </div>
-                    ))}
-                </div>
-            </div>
-            <span className="sr-only">Loading your financial information…</span>
-        </div>
-    );
-}
+                    <span className="tabular-nums">$1,234.56</span>
+                </RecordListItem>
+            ))}
+        </RecordList>
+    </div>
+);
+
+/** Announce one loading state while Skullet measures the inert sample at the current viewport. */
+export const WorkspaceSkeleton = (): ReactElement => (
+    <div role="status" aria-label="Loading financial information">
+        <Skeleton loading label="Loading your financial information…">
+            <WorkspaceSample />
+        </Skeleton>
+    </div>
+);

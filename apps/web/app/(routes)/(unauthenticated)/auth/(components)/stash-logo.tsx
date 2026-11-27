@@ -6,7 +6,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 
-const MotionImage = motion(Image);
+const MotionImage = motion.create(Image);
 
 export const StashLogo = ({ className }: { className?: string }) => {
     return (
