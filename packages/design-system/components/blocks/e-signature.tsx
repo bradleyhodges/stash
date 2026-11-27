@@ -92,6 +92,43 @@ function getSignatureGuideSize({
 function getSignatureDataUrl(canvas: HTMLCanvasElement): string {
     return canvas.toDataURL("image/png");
 }
+
+/**
+ * Matches the backing bitmap to the guide and scales any existing strokes into it.
+ * CSS controls the visible dimensions so resizing the bitmap cannot pin the layout.
+ */
+const resizeSignatureCanvas = (
+    canvas: HTMLCanvasElement,
+    preserveInk: boolean,
+): void => {
+    const width = canvas.offsetWidth;
+    const height = canvas.offsetHeight;
+    if (width < 1 || height < 1) return;
+
+    const ratio = Math.max(window.devicePixelRatio || 1, 1);
+    const bitmapWidth = Math.floor(width * ratio);
+    const bitmapHeight = Math.floor(height * ratio);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    if (canvas.width !== bitmapWidth || canvas.height !== bitmapHeight) {
+        // Changing either bitmap dimension clears the canvas, including unconfirmed ink.
+        const copy = preserveInk ? document.createElement("canvas") : null;
+        if (copy) {
+            copy.width = canvas.width;
+            copy.height = canvas.height;
+            copy.getContext("2d")?.drawImage(canvas, 0, 0);
+        }
+
+        canvas.width = bitmapWidth;
+        canvas.height = bitmapHeight;
+        if (copy) context.drawImage(copy, 0, 0, bitmapWidth, bitmapHeight);
+    }
+
+    // SignaturePad expresses its pointer coordinates in CSS pixels.
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+};
+
 function SignatureDialog({
     open,
     fieldBbox,
@@ -105,11 +142,13 @@ function SignatureDialog({
     onOpenChange: (open: boolean) => void;
     onConfirm: (value: string) => void;
 }) {
-    const canvasContainerRef = React.useRef<HTMLDivElement>(null);
+    const [canvasContainer, setCanvasContainer] =
+        React.useState<HTMLDivElement | null>(null);
     const canvasRef = React.useRef<HTMLCanvasElement>(null);
     const signaturePadRef = React.useRef<SignaturePad | null>(null);
     const [isReady, setIsReady] = React.useState(false);
     const [hasSignature, setHasSignature] = React.useState(false);
+    const [padError, setPadError] = React.useState(false);
     const [guideSize, setGuideSize] = React.useState<{
         width: number;
         height: number;
@@ -125,6 +164,7 @@ function SignatureDialog({
             setGuideSize(null);
             setIsReady(false);
             setHasSignature(false);
+            setPadError(false);
         }
     }
     const canInitialize = Boolean(
@@ -132,21 +172,15 @@ function SignatureDialog({
     );
     if (!canInitialize && isReady) setIsReady(false);
     React.useEffect(() => {
-        if (!open) return;
-        let frameId = 0;
-        let resizeObserver: ResizeObserver | null = null;
-        const updateGuideSize = (container?: HTMLDivElement | null) => {
-            const currentContainer = container ?? canvasContainerRef.current;
-            if (
-                !currentContainer ||
-                currentContainer.clientWidth <= 0 ||
-                currentContainer.clientHeight <= 0
-            ) {
-                return false;
-            }
+        if (!open || !canvasContainer) return;
+
+        const updateGuideSize = () => {
+            const { clientWidth, clientHeight } = canvasContainer;
+            if (clientWidth <= 0 || clientHeight <= 0) return;
+
             const nextSize = getSignatureGuideSize({
-                containerWidth: currentContainer.clientWidth,
-                containerHeight: currentContainer.clientHeight,
+                containerWidth: clientWidth,
+                containerHeight: clientHeight,
                 aspectRatio: signatureAspectRatio,
             });
             setGuideSize((previousSize) => {
@@ -160,112 +194,77 @@ function SignatureDialog({
 
                 return nextSize;
             });
-
-            return true;
         };
-        const connect = () => {
-            const container = canvasContainerRef.current;
-            if (!updateGuideSize(container)) {
-                frameId = window.requestAnimationFrame(connect);
 
-                return;
-            }
-            if (container) {
-                resizeObserver = new ResizeObserver(() => {
-                    updateGuideSize(container);
-                });
-                resizeObserver.observe(container);
-            }
-        };
-        connect();
+        // The portal may mount after the dialog opens or initially have zero size.
+        const observer = new ResizeObserver(updateGuideSize);
+        observer.observe(canvasContainer);
+        updateGuideSize();
 
-        return () => {
-            window.cancelAnimationFrame(frameId);
-            resizeObserver?.disconnect();
-        };
-    }, [open, signatureAspectRatio]);
+        return () => observer.disconnect();
+    }, [canvasContainer, open, signatureAspectRatio]);
+
+    React.useLayoutEffect(() => {
+        const canvas = canvasRef.current;
+        if (guideSize && canvas)
+            resizeSignatureCanvas(canvas, signaturePadRef.current !== null);
+    }, [guideSize]);
+
     React.useEffect(() => {
-        if (
-            !open ||
-            !guideSize ||
-            guideSize.width <= 1 ||
-            guideSize.height <= 1
-        ) {
-            signaturePadRef.current?.off();
-            signaturePadRef.current = null;
+        const canvas = canvasRef.current;
+        if (!canInitialize || !canvas) return;
 
-            return;
-        }
         let cancelled = false;
-        let resizeObserver: ResizeObserver | null = null;
-        const syncCanvasSize = (canvas: HTMLCanvasElement) => {
-            const width = Math.max(canvas.offsetWidth, 1);
-            const height = Math.max(canvas.offsetHeight, 1);
-            const ratio = Math.max(window.devicePixelRatio || 1, 1);
-            canvas.style.width = `${width}px`;
-            canvas.style.height = `${height}px`;
-            canvas.width = Math.floor(width * ratio);
-            canvas.height = Math.floor(height * ratio);
-            const context = canvas.getContext("2d");
-            context?.setTransform(1, 0, 0, 1, 0, 0);
-            context?.scale(ratio, ratio);
+        let pad: SignaturePad | null = null;
+        const handleEndStroke = () => setHasSignature(true);
 
-            return { width, height, ratio };
-        };
-        const initialize = async () => {
-            const canvas = canvasRef.current;
-            if (!canvas) return;
+        /** Decode saved ink before touching the active canvas so a closed dialog cannot repaint it. */
+        const initialize = async (): Promise<void> => {
             const { default: SignaturePadConstructor } = await import(
                 "signature_pad"
             );
             if (cancelled) return;
-            const signaturePad = new SignaturePadConstructor(canvas, {
+
+            const savedInk = initialValue ? new window.Image() : null;
+            if (savedInk && initialValue) {
+                savedInk.src = initialValue;
+                await savedInk.decode();
+                if (cancelled) return;
+            }
+
+            pad = new SignaturePadConstructor(canvas, {
                 minWidth: 1,
                 maxWidth: 2,
                 penColor: SIGNATURE_PAD_PEN_COLOR,
             });
-            signaturePadRef.current = signaturePad;
-            const loadSignature = async (dataUrl?: string) => {
-                const size = syncCanvasSize(canvas);
-                if (dataUrl) {
-                    await signaturePad.fromDataURL(dataUrl, size);
-                    setHasSignature(true);
+            if (savedInk)
+                canvas
+                    .getContext("2d")
+                    ?.drawImage(
+                        savedInk,
+                        0,
+                        0,
+                        canvas.offsetWidth,
+                        canvas.offsetHeight,
+                    );
 
-                    return;
-                }
-                signaturePad.clear();
-                setHasSignature(false);
-            };
-            await loadSignature(initialValue);
-            if (cancelled) return;
-            signaturePad.addEventListener("endStroke", () => {
-                setHasSignature(true);
-            });
-            resizeObserver = new ResizeObserver(() => {
-                const currentCanvas = canvasRef.current;
-                const currentSignaturePad = signaturePadRef.current;
-                if (!currentCanvas || !currentSignaturePad) return;
-                const previousSignature = currentSignaturePad.isEmpty()
-                    ? undefined
-                    : currentSignaturePad.toDataURL("image/png");
-                void loadSignature(previousSignature);
-            });
-            resizeObserver.observe(canvas);
+            signaturePadRef.current = pad;
+            pad.addEventListener("endStroke", handleEndStroke);
+            setHasSignature(Boolean(savedInk));
             setIsReady(true);
         };
-        const animationFrame = window.requestAnimationFrame(() => {
-            void initialize();
+        void initialize().catch(() => {
+            if (!cancelled) setPadError(true);
         });
 
         return () => {
             cancelled = true;
-            window.cancelAnimationFrame(animationFrame);
-            resizeObserver?.disconnect();
-            signaturePadRef.current?.off();
+            pad?.removeEventListener("endStroke", handleEndStroke);
+            pad?.off();
             signaturePadRef.current = null;
             setIsReady(false);
         };
-    }, [open, guideSize, initialValue]);
+    }, [canInitialize, initialValue]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -280,7 +279,7 @@ function SignatureDialog({
                 <InlineDialogPanel>
                     <div className="rounded-xl border bg-white p-3 text-slate-950 shadow-xs dark:bg-white dark:text-slate-950">
                         <div
-                            ref={canvasContainerRef}
+                            ref={setCanvasContainer}
                             className="flex h-56 w-full items-center justify-center overflow-hidden rounded-lg bg-white p-2 dark:bg-white"
                         >
                             <div
@@ -318,6 +317,12 @@ function SignatureDialog({
                         </div>
                     </div>
                 </InlineDialogPanel>
+                {padError && (
+                    <p role="alert">
+                        The signature could not be loaded. Close this dialog and
+                        try again.
+                    </p>
+                )}
                 <DialogFooter className="sm:justify-between">
                     <Button
                         type="button"
