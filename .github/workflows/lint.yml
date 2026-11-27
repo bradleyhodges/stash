@@ -1,0 +1,35 @@
+name: Lint and check dependencies
+on:
+  pull_request:
+jobs:
+  check:
+    name: Run linters
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "node_version=$(cat .github/nodejs.version)" >> $GITHUB_ENV
+      - name: "use node ${{ env.node_version }}"
+        uses: actions/setup-node@v3
+        with:
+          node-version: "${{ env.node_version }}"
+
+      - name: "Install pnpm & dependencies"
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: |
+            - recursive: true
+            - args: [--frozen-lockfile]
+
+      - name: Lint check (knip)
+        env:
+          AUTH_SECRET: build-only-not-a-deployment-secret-000000
+          DATABASE_URL: postgresql://build:build@127.0.0.1:1/build
+          STASH_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          STASH_SOURCE_COMMIT: ${{ github.sha }}
+        run: pnpm run lint:knip
+
+      - name: Lint check (sherif)
+        run: npx sherif@1.13.0
+
+      - name: Lint check and format (biome & prettier)
+        run: pnpm run format

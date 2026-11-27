@@ -48,13 +48,25 @@
             "types",
             "nsTypes"
         ],
-        "packages/design-system/**": ["dependencies"],
+        "packages/design-system/**": [
+            "dependencies",
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes"
+        ],
         "**/prettier.config.cjs": ["exports", "nsExports"],
         "**/scripts/**/*.{js,cjs,mjs,ts,cts,mts}": ["exports", "nsExports"],
         "**/*/tests/**/*.{js,cjs,mjs,ts,cts,mts}": [
             "exports",
             "nsExports",
             "duplicates"
+        ],
+        "*.{js,json,npmrc,yaml,yml,md,Dockerfile,ts}": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes"
         ]
     },
     "ignoreDependencies": [
@@ -88,22 +100,13 @@
         ".": {
             "entry": [
                 "doctor.config.ts",
-                "scripts/audit-rate-history.mjs",
-                "scripts/update-rate-history.mjs",
                 "scripts/**/*.test.mjs",
                 "scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
-                "scripts/*.{js,cjs,mjs,ts,cts,mts}",
-                "docker/core-supervisor.mjs!",
-                "docker/healthcheck.mjs!",
-                "docker/database-credentials.mjs!",
-                "docker/*.test.mjs",
-                "docker/smoke.mjs"
+                "scripts/*.{js,cjs,mjs,ts,cts,mts}"
             ],
             "project": [
                 "*.{js,cjs,mjs,ts,cts,mts}",
-                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
-                "docker/**/*.mjs!",
-                "turbo/**/*.ts"
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}"
             ],
             "prettier": {
                 "config": ["scripts/format-tailwind/prettier.config.cjs"]

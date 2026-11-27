@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import stringWidth from "string-width";
@@ -50,32 +53,40 @@ test("classic Docker steps report completed work before the current step", () =>
     assert.match(display.panel(terminal, 0), /2\/7 steps done/);
 });
 
-test("a live build includes both output streams and leaves the final error visible", () => {
+test("a live build retains the full log on failure and removes it on success", (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "stash-release-log-test-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
     const moduleUrl = new URL("./build-output.mjs", import.meta.url).href;
     const child = [
+        'console.log("#1 0.1 [ERROR] could not resolve a workspace export");',
+        'for (let line = 0; line < 50; line++) console.log("compiler context " + line);',
         'console.log("#1 [build] compiling");',
         'console.error("#2 CACHED");',
-        'setTimeout(() => { process.stderr.write("compiler failed"); process.exitCode=9; }, 600);',
+        'setTimeout(() => { process.stderr.write("compiler finished"); process.exitCode = Number(process.argv[1]); }, 600);',
     ].join("\n");
     // Give the subprocess a terminal surface even when the test runner is piping its own output.
     const runner = `
         process.stdout.isTTY = true;
         Object.assign(process.stderr, {isTTY: true, columns: 80, rows: 18});
         const {runBuild} = await import(${JSON.stringify(moduleUrl)});
-        try {await runBuild(process.execPath, ["-e", ${JSON.stringify(child)}]);}
+        try {await runBuild(process.execPath, ["-e", ${JSON.stringify(child)}, process.argv[1]]);}
         catch(error){process.exitCode=error.exitCode;}
     `;
-    const env = { ...process.env, TERM: "xterm" };
+    const env = {
+        ...process.env,
+        TERM: "xterm",
+        TMPDIR: directory,
+        TMP: directory,
+        TEMP: directory,
+    };
     delete env.CI;
-    const result = spawnSync(
-        process.execPath,
-        ["--input-type=module", "-e", runner],
-        {
-            encoding: "utf8",
-            env,
-            timeout: 10000,
-        },
-    );
+    const run = (code) =>
+        spawnSync(
+            process.execPath,
+            ["--input-type=module", "-e", runner, String(code)],
+            { encoding: "utf8", env, timeout: 10000 },
+        );
+    const result = run(9);
     assert.ifError(result.error);
     assert.equal(result.status, 9, result.stderr);
     const [frames, tail] = stripVTControlCharacters(result.stderr).split(
@@ -85,8 +96,20 @@ test("a live build includes both output streams and leaves the final error visib
     assert.match(frames, /Docker output/);
     assert.match(frames, /1\/2 observed steps done/);
     assert.match(tail, /#1 \[build\] compiling/);
-    assert.match(tail, /#2 CACHED/);
-    assert.match(tail, /compiler failed/);
+    assert.match(tail, /compiler finished/);
+    assert.doesNotMatch(tail, /could not resolve a workspace export/);
+    const [filename] = readdirSync(directory);
+    const logPath = join(directory, filename);
+    assert.ok(tail.includes(logPath));
+    const log = readFileSync(logPath, "utf8");
+    assert.match(log, /could not resolve a workspace export/);
+    assert.match(log, /compiler context 49/);
+    assert.match(log, /#2 CACHED/);
+    assert.match(log, /compiler finished/);
+
+    const success = run(0);
+    assert.equal(success.status, 0, success.stderr);
+    assert.deepEqual(readdirSync(directory), [filename]);
 });
 
 test("redirected builds keep the full stdout and stderr and preserve the exit code", () => {
