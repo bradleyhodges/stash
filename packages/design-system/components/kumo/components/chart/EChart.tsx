@@ -8,12 +8,13 @@ import {
     type Ref,
     useEffect,
     useImperativeHandle,
+    useLayoutEffect,
     useRef,
     useState,
 } from "react";
 
 import { cn } from "../../utils/cn";
-import { CHART_DARK_COLORS, CHART_LIGHT_COLORS } from "./Color";
+import { CHART_LIGHT_COLORS } from "./Color";
 
 /** Parameters passed to mouse event handlers on chart elements */
 interface EChartsMouseEventParams {
@@ -217,118 +218,94 @@ export const Chart = Object.assign(
     }: ChartProps & { ref?: Ref<echarts.ECharts> }) {
         // Ref to the container DOM node that ECharts renders into
         const elRef = useRef<HTMLDivElement | null>(null);
-        // Ref to the active ECharts instance
-        const chartRef = useRef<echarts.ECharts | null>(null);
         const [chartInstance, setChartInstance] =
             useState<echarts.ECharts | null>(null);
-        // Keeps the latest onEvents object without triggering re-binding on every render
-        const handlersRef = useRef<Partial<ChartEvents>>({});
-        // Stable wrapper functions per event name — avoids creating new closures on re-render
-        const wrappersRef = useRef<Record<string, (params: unknown) => void>>(
-            {},
+        const handlersRef = useRef(onEvents);
+        useLayoutEffect(() => {
+            handlersRef.current = onEvents;
+        }, [onEvents]);
+        const wrappersRef = useRef(
+            new Map<string, (params: unknown) => void>(),
         );
-        useImperativeHandle(ref, () => chartInstance!, [chartInstance]);
+        useImperativeHandle<echarts.ECharts | null, echarts.ECharts | null>(
+            ref,
+            () => chartInstance,
+            [chartInstance],
+        );
 
-        // Init and cleanup
+        // Keep the observer and its painter on the same lifetime across theme changes.
         useEffect(() => {
-            if (!elRef.current) return;
+            const element = elRef.current;
+            if (!element) return;
 
             const chart = echarts.init(
-                elRef.current,
-                isDarkMode
-                    ? "dark"
-                    : {
-                          color: isDarkMode
-                              ? CHART_DARK_COLORS
-                              : CHART_LIGHT_COLORS,
-                      },
+                element,
+                isDarkMode ? "dark" : { color: CHART_LIGHT_COLORS },
             );
-            chartRef.current = chart;
+            const observer = new ResizeObserver(() => {
+                // Preserve the entrance animation on the observer's initial delivery.
+                if (
+                    chart.getWidth() !== element.clientWidth ||
+                    chart.getHeight() !== element.clientHeight
+                )
+                    chart.resize();
+            });
+            observer.observe(element);
             setChartInstance(chart);
 
             return () => {
-                chartRef.current = null;
-                setChartInstance(null);
+                observer.disconnect();
+                // ECharts rejects off() after disposal, including on retained external refs.
+                chart.off();
                 chart.dispose();
             };
         }, [echarts, isDarkMode]);
 
-        // Update options
+        // A replacement painter needs options even when the caller reuses the same object.
         useEffect(() => {
-            const chart = chartRef.current;
-            if (!chart) return;
+            if (!chartInstance || chartInstance.isDisposed()) return;
 
-            chart.setOption(prepareChartOptions(options), {
+            chartInstance.setOption(prepareChartOptions(options), {
                 notMerge: false,
                 lazyUpdate: true,
                 ...optionUpdateBehavior,
             });
-        }, [isDarkMode, optionUpdateBehavior, options]);
+        }, [chartInstance, optionUpdateBehavior, options]);
 
-        // Keep handlersRef in sync so wrapper closures always call the latest handler
-        // without needing to re-bind listeners on every render
-        useEffect(() => {
-            handlersRef.current = onEvents ?? {};
-        }, [onEvents]);
-
-        // Reactively bind and unbind event listeners when onEvents changes.
-        // Uses stable wrapper functions (wrappersRef) so the same function reference
-        // is passed to both chart.on() and chart.off(), which ECharts requires.
+        // Capture each registration so a prop update removes only the handlers we installed.
         useEffect(() => {
             const chart = chartInstance;
-            if (!chart) return;
+            if (!chart || chart.isDisposed() || !onEvents) return;
 
-            const nextBound = new Set<string>();
-
-            for (const [event, handler] of Object.entries(onEvents ?? {})) {
+            const subscriptions = new Map<string, (params: unknown) => void>();
+            for (const [event, handler] of Object.entries(onEvents)) {
                 if (typeof handler !== "function") continue;
-                nextBound.add(event);
 
-                if (!wrappersRef.current[event]) {
-                    wrappersRef.current[event] = (params: unknown) => {
-                        const current = handlersRef.current as Record<
-                            string,
-                            ((p: unknown) => void) | undefined
-                        >;
-                        current[event]?.(params);
+                let wrapper = wrappersRef.current.get(event);
+                if (!wrapper) {
+                    wrapper = (params: unknown) => {
+                        // ECharts types its payload as unknown. The registered event selects its type.
+                        const handlers = handlersRef.current as
+                            | Record<
+                                  string,
+                                  ((payload: unknown) => void) | undefined
+                              >
+                            | undefined;
+                        handlers?.[event]?.(params);
                     };
+                    wrappersRef.current.set(event, wrapper);
                 }
 
-                chart.on(event, wrappersRef.current[event]);
+                chart.on(event, wrapper);
+                subscriptions.set(event, wrapper);
             }
 
             return () => {
-                for (const event of nextBound) {
-                    const wrapper = wrappersRef.current[event];
-                    if (wrapper) {
-                        chart.off(event, wrapper);
-                    }
-                }
+                if (chart.isDisposed()) return;
+                for (const [event, handler] of subscriptions)
+                    chart.off(event, handler);
             };
         }, [chartInstance, onEvents]);
-
-        // Resize handling
-        useEffect(() => {
-            const chart = chartRef.current;
-            const el = elRef.current;
-            if (!chart || !el) return;
-
-            // Flag to skip the very first trigger
-            let isInitial = true;
-
-            const ro = new ResizeObserver(() => {
-                if (isInitial) {
-                    isInitial = false;
-
-                    return; // Skip the first resize to let the animation play
-                }
-                chart.resize();
-            });
-
-            ro.observe(el);
-
-            return () => ro.disconnect();
-        }, []);
 
         return (
             <div
