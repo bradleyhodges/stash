@@ -142,6 +142,51 @@ it("shows and requires DNS lifetimes when caching is enabled", async () => {
     expect(minimum?.required).toBe(true);
 });
 
+it("writes the selected currency code to the settings draft", async () => {
+    const onChange = vi.fn();
+    await act(async () =>
+        root.render(
+            <ConfigField
+                definition={{
+                    key: "currency",
+                    label: "Currency",
+                    kind: "currency",
+                }}
+                state={configState({ currency: "AUD" })}
+                draft={{}}
+                busy={false}
+                encryptionReady
+                onChange={onChange}
+            />,
+        ),
+    );
+
+    const trigger =
+        container.querySelector<HTMLButtonElement>('[role="combobox"]');
+    if (!trigger) throw new Error("Missing currency selector");
+    await act(async () => trigger.click());
+
+    const option = [
+        ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find(
+        (item) =>
+            item.querySelector('[data-slot="currency-code"]')?.textContent ===
+            "USD",
+    );
+    if (!option) throw new Error("Missing USD option");
+    await act(async () => {
+        option.dispatchEvent(
+            new PointerEvent("pointerdown", {
+                bubbles: true,
+                pointerType: "mouse",
+            }),
+        );
+        option.click();
+    });
+
+    expect(onChange).toHaveBeenCalledWith("currency", "USD");
+});
+
 async function toggle(label: string) {
     const element = [...container.querySelectorAll("label")].find((item) =>
         item.textContent?.trim().startsWith(label),
