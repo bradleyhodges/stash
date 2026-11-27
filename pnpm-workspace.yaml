@@ -151,7 +151,12 @@ patchedDependencies:
 permissions:
     '@parcel/watcher':
       build: true
+    '@ui-sdk/core':
+      skills: true
     drizzle-kit:
         skills: true
     unrs-resolver:
         build: true
+skills:
+  dirs:
+    - .agents/skills
