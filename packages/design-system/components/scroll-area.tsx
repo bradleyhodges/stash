@@ -14,6 +14,82 @@ interface Mask {
     right: boolean;
 }
 
+interface ScrollState extends Mask {
+    overflowing: boolean;
+}
+
+/** Measure viewport and content independently so an asynchronous content resize updates keyboard access. */
+const useScrollState = (isTouch: boolean) => {
+    const [showMask, setShowMask] = React.useState<ScrollState>({
+        top: false,
+        bottom: false,
+        left: false,
+        right: false,
+        overflowing: false,
+    });
+    const viewportRef = React.useRef<HTMLDivElement>(null);
+    const contentRef = React.useRef<HTMLDivElement>(null);
+
+    const checkScrollability = React.useCallback(() => {
+        const element = viewportRef.current;
+        if (!element) return;
+
+        const {
+            scrollTop,
+            scrollLeft,
+            scrollWidth,
+            clientWidth,
+            scrollHeight,
+            clientHeight,
+        } = element;
+        const next = {
+            top: scrollTop > 0,
+            bottom: scrollTop + clientHeight < scrollHeight - 1,
+            left: scrollLeft > 0,
+            right: scrollLeft + clientWidth < scrollWidth - 1,
+            overflowing:
+                scrollWidth > clientWidth || scrollHeight > clientHeight,
+        };
+        setShowMask((previous) =>
+            previous.top === next.top &&
+            previous.bottom === next.bottom &&
+            previous.left === next.left &&
+            previous.right === next.right &&
+            previous.overflowing === next.overflowing
+                ? previous
+                : next,
+        );
+    }, []);
+
+    React.useEffect(() => {
+        if (typeof window === "undefined") return;
+
+        const element = viewportRef.current;
+        if (!element) return;
+
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        const resizeObserver = new ResizeObserver(checkScrollability);
+        resizeObserver.observe(element);
+        // Content can grow after loading without changing the viewport's own dimensions.
+        if (contentRef.current) resizeObserver.observe(contentRef.current);
+
+        element.addEventListener("scroll", checkScrollability, { signal });
+        window.addEventListener("resize", checkScrollability, { signal });
+
+        // Run an initial check whenever dependencies change (including pointer mode)
+        checkScrollability();
+
+        return () => {
+            controller.abort();
+            resizeObserver.disconnect();
+        };
+    }, [checkScrollability, isTouch]);
+
+    return { showMask, viewportRef, contentRef };
+};
+
 const ScrollArea = React.forwardRef<
     React.ComponentRef<typeof ScrollAreaPrimitive.Root>,
     React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
@@ -39,82 +115,56 @@ const ScrollArea = React.forwardRef<
         },
         ref,
     ) => {
-        const [showMask, setShowMask] = React.useState<Mask>({
-            top: false,
-            bottom: false,
-            left: false,
-            right: false,
-        });
-        const viewportRef = React.useRef<HTMLDivElement>(null);
         const isTouch = useTouchPrimary();
+        const { showMask, viewportRef, contentRef } = useScrollState(isTouch);
 
-        const checkScrollability = React.useCallback(() => {
-            const element = viewportRef.current;
-            if (!element) return;
-
-            const {
-                scrollTop,
-                scrollLeft,
-                scrollWidth,
-                clientWidth,
-                scrollHeight,
-                clientHeight,
-            } = element;
-            setShowMask((prev) => ({
-                ...prev,
-                top: scrollTop > 0,
-                bottom: scrollTop + clientHeight < scrollHeight - 1,
-                left: scrollLeft > 0,
-                right: scrollLeft + clientWidth < scrollWidth - 1,
-            }));
-        }, []);
-
-        React.useEffect(() => {
-            if (typeof window === "undefined") return;
-
-            const element = viewportRef.current;
-            if (!element) return;
-
-            const controller = new AbortController();
-            const { signal } = controller;
-
-            const resizeObserver = new ResizeObserver(checkScrollability);
-            resizeObserver.observe(element);
-
-            element.addEventListener("scroll", checkScrollability, { signal });
-            window.addEventListener("resize", checkScrollability, { signal });
-
-            // Run an initial check whenever dependencies change (including pointer mode)
-            checkScrollability();
-
-            return () => {
-                controller.abort();
-                resizeObserver.disconnect();
-            };
-        }, [checkScrollability, isTouch]);
+        // Apply the region name to the viewport that accepts keyboard scrolling.
+        const viewAccessibility:
+            | React.HTMLAttributes<HTMLDivElement>
+            | undefined = showMask.overflowing
+            ? {
+                  role: "region",
+                  "aria-label": props["aria-label"] || "Scrollable content",
+                  "aria-labelledby": props["aria-labelledby"],
+                  "aria-describedby": props["aria-describedby"],
+                  tabIndex: 0,
+              }
+            : undefined;
+        const rootNaming =
+            viewAccessibility && !props.role
+                ? {
+                      "aria-label": undefined,
+                      "aria-labelledby": undefined,
+                      "aria-describedby": undefined,
+                  }
+                : undefined;
 
         return (
             <ScrollAreaContext.Provider value={isTouch}>
                 {isTouch ? (
                     <div
                         ref={ref}
-                        role="group"
+                        role={viewAccessibility ? undefined : "group"}
                         data-slot="scroll-area"
-                        aria-roledescription="scroll area"
                         className={cn("relative overflow-hidden", className)}
                         {...props}
+                        {...rootNaming}
                     >
                         <div
                             ref={viewportRef}
                             data-slot="scroll-area-viewport"
                             className={cn(
-                                "size-full overflow-auto rounded-[inherit]",
+                                "size-full overflow-auto rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                                 viewportClassName,
                             )}
-                            // biome-ignore lint/a11y/noNoninteractiveTabindex: we need to focus the viewport for touch support
-                            tabIndex={0}
+                            {...viewAccessibility}
                         >
-                            {children}
+                            <div
+                                ref={contentRef}
+                                className="min-w-fit flow-root"
+                            >
+                                {children}
+                            </div>
                         </div>
 
                         {maskHeight > 0 && (
