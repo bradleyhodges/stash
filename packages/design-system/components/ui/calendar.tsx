@@ -14,6 +14,7 @@ import {
     getDefaultClassNames,
     type Locale,
 } from "react-day-picker";
+import { formatCalendarDay } from "./calendar-day";
 
 function Calendar({
     className,
@@ -34,7 +35,7 @@ function Calendar({
         <DayPicker
             showOutsideDays={showOutsideDays}
             className={cn(
-                "group/calendar bg-background p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
+                "group/calendar bg-background p-3 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
                 String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
                 String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
                 className,
@@ -205,7 +206,7 @@ function CalendarDayButton({
     className,
     day,
     modifiers,
-    locale,
+    locale: _locale,
     ...props
 }: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
     const defaultClassNames = getDefaultClassNames();
@@ -219,7 +220,7 @@ function CalendarDayButton({
         <Button
             variant="ghost"
             size="icon"
-            data-day={day.date.toLocaleDateString(locale?.code)}
+            data-day={formatCalendarDay(day.date)}
             data-selected-single={
                 modifiers.selected &&
                 !modifiers.range_start &&

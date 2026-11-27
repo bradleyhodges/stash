@@ -5,11 +5,11 @@ import { Slot } from "radix-ui";
 import * as React from "react";
 
 // Types
-interface TimelineContextValue {
+type TimelineContextValue = {
     activeStep: number;
     setActiveStep: (step: number) => void;
     highlightNextStep: boolean;
-}
+};
 
 // Context
 const TimelineContext = React.createContext<TimelineContextValue | undefined>(
@@ -21,7 +21,6 @@ const useTimeline = () => {
     if (!context) {
         throw new Error("useTimeline must be used within a Timeline");
     }
-
     return context;
 };
 

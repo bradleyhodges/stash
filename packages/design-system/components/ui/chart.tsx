@@ -11,6 +11,12 @@ const THEMES = { light: "", dark: ".dark" } as const;
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
 type TooltipNameType = number | string;
 
+function getPayloadId(payload: unknown): string | null {
+    return typeof payload === "object" && payload !== null && "id" in payload
+        ? String(payload.id)
+        : null;
+}
+
 export type ChartConfig = Record<
     string,
     {
@@ -58,8 +64,10 @@ function ChartContainer({
     const uniqueId = React.useId();
     const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`;
 
+    const contextValue = React.useMemo(() => ({ config }), [config]);
+
     return (
-        <ChartContext.Provider value={{ config }}>
+        <ChartContext.Provider value={contextValue}>
             <div
                 data-slot="chart"
                 data-chart={chartId}
@@ -145,7 +153,11 @@ function ChartTooltipContent({
     >) {
     const { config } = useChart();
 
-    const tooltipLabel = React.useMemo(() => {
+    if (!active || !payload?.length) {
+        return null;
+    }
+
+    const tooltipLabel = (() => {
         if (hideLabel || !payload?.length) {
             return null;
         }
@@ -171,19 +183,7 @@ function ChartTooltipContent({
         }
 
         return <div className={cn("font-medium", labelClassName)}>{value}</div>;
-    }, [
-        label,
-        labelFormatter,
-        payload,
-        hideLabel,
-        labelClassName,
-        config,
-        labelKey,
-    ]);
-
-    if (!active || !payload?.length) {
-        return null;
-    }
+    })();
 
     const nestLabel = payload.length === 1 && indicator !== "dot";
 
@@ -210,7 +210,11 @@ function ChartTooltipContent({
 
                         return (
                             <div
-                                key={index}
+                                key={JSON.stringify([
+                                    item.dataKey,
+                                    item.name,
+                                    getPayloadId(item.payload),
+                                ])}
                                 className={cn(
                                     "flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground",
                                     indicator === "dot" && "items-center",
@@ -234,7 +238,7 @@ function ChartTooltipContent({
                                             !hideIndicator && (
                                                 <div
                                                     className={cn(
-                                                        "shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)",
+                                                        "shrink-0 rounded-xs border-(--color-border) bg-(--color-bg)",
                                                         {
                                                             "h-2.5 w-2.5":
                                                                 indicator ===
@@ -316,7 +320,6 @@ function ChartLegendContent({
         return null;
     }
 
-    const occurrences = new Map<string, number>();
     return (
         <div
             className={cn(
@@ -334,21 +337,14 @@ function ChartLegendContent({
                         item,
                         key,
                     );
-                    const id =
-                        item.payload && "id" in item.payload
-                            ? item.payload.id
-                            : undefined;
-                    const identity = JSON.stringify([
-                        item.dataKey,
-                        id == null ? "value" : "id",
-                        id == null ? item.value : String(id),
-                    ]);
-                    const occurrence = occurrences.get(identity) ?? 0;
-                    occurrences.set(identity, occurrence + 1);
 
                     return (
                         <div
-                            key={`${identity}:${occurrence}`}
+                            key={JSON.stringify([
+                                item.dataKey,
+                                item.value,
+                                getPayloadId(item.payload),
+                            ])}
                             className={cn(
                                 "flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground",
                             )}
@@ -357,7 +353,7 @@ function ChartLegendContent({
                                 <itemConfig.icon />
                             ) : (
                                 <div
-                                    className="h-2 w-2 shrink-0 rounded-[2px]"
+                                    className="h-2 w-2 shrink-0 rounded-xs"
                                     style={{
                                         backgroundColor: item.color,
                                     }}

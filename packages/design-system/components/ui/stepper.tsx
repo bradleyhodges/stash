@@ -7,18 +7,18 @@ import * as React from "react";
 import { createContext, use } from "react";
 
 // Types
-interface StepperContextValue {
+type StepperContextValue = {
     activeStep: number;
     setActiveStep: (step: number) => void;
     orientation: "horizontal" | "vertical";
-}
+};
 
-interface StepItemContextValue {
+type StepItemContextValue = {
     step: number;
     state: StepState;
     isDisabled: boolean;
     isLoading: boolean;
-}
+};
 
 type StepState = "active" | "completed" | "inactive" | "loading";
 
@@ -35,7 +35,6 @@ const useStepper = () => {
     if (!context) {
         throw new Error("useStepper must be used within a Stepper");
     }
-
     return context;
 };
 
@@ -44,7 +43,6 @@ const useStepItem = () => {
     if (!context) {
         throw new Error("useStepItem must be used within a StepperItem");
     }
-
     return context;
 };
 
@@ -168,7 +166,6 @@ function StepperTrigger({
 
     if (asChild) {
         const Comp = asChild ? Slot : "span";
-
         return (
             <Comp data-slot="stepper-trigger" className={className}>
                 {children}

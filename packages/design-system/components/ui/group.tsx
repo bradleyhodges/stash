@@ -3,7 +3,6 @@ import { useRender } from "@base-ui/react/use-render";
 import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import type * as React from "react";
-
 import { type GroupVariantProps, groupVariants } from "./group.variants";
 
 function Group({
@@ -44,7 +43,6 @@ function GroupText({
         ),
         "data-slot": "group-text",
     };
-
     return useRender({
         defaultTagName: "div",
         props: mergeProps(defaultProps, props),
@@ -72,10 +70,10 @@ function GroupSeparator({
 }
 
 export {
-    Group as ButtonGroup,
     Group,
-    GroupSeparator as ButtonGroupSeparator,
+    Group as ButtonGroup,
     GroupSeparator,
-    GroupText as ButtonGroupText,
+    GroupSeparator as ButtonGroupSeparator,
     GroupText,
+    GroupText as ButtonGroupText,
 };

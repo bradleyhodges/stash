@@ -1,6 +1,7 @@
 "use client";
 
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
+
 import { cn } from "@repo/design-system/lib/utils";
 
 const PreviewCard = PreviewCardPrimitive.Root;
@@ -48,10 +49,10 @@ function PreviewCardPopup({
 }
 
 export {
-    PreviewCard as HoverCard,
     PreviewCard,
-    PreviewCardPopup as HoverCardContent,
+    PreviewCard as HoverCard,
     PreviewCardPopup,
-    PreviewCardTrigger as HoverCardTrigger,
+    PreviewCardPopup as HoverCardContent,
     PreviewCardTrigger,
+    PreviewCardTrigger as HoverCardTrigger,
 };

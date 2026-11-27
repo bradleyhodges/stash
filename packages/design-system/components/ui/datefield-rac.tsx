@@ -3,18 +3,17 @@
 import { cn } from "cnfast";
 import {
     composeRenderProps,
-    type DateFieldProps,
+    DateFieldProps,
     DateField as DateFieldRac,
-    type DateInputProps as DateInputPropsRac,
+    DateInputProps as DateInputPropsRac,
     DateInput as DateInputRac,
-    type DateSegmentProps,
+    DateSegmentProps,
     DateSegment as DateSegmentRac,
-    type DateValue as DateValueRac,
-    type TimeFieldProps,
+    DateValue as DateValueRac,
+    TimeFieldProps,
     TimeField as TimeFieldRac,
-    type TimeValue as TimeValueRac,
+    TimeValue as TimeValueRac,
 } from "react-aria-components";
-
 import { dateInputStyle } from "./datefield-rac.styles";
 
 function DateField<T extends DateValueRac>({

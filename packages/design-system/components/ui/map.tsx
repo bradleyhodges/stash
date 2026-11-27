@@ -1,11 +1,11 @@
 "use client";
 
+import * as MapLibreGL from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { cn } from "cnfast";
 import type * as GeoJSON from "geojson";
 import { Loader2, Locate, Maximize, Minus, Plus, X } from "lucide-react";
-import * as MapLibreGL from "maplibre-gl";
 import {
     createContext,
     forwardRef,
@@ -33,32 +33,6 @@ import { mapStyles as defaultStyles } from "./map-styles";
 
 export { mapStyles } from "./map-styles";
 
-/** Forward asynchronous worker failures through the map's existing error channel. */
-const reportSourceError = (map: MapLibreGL.Map, error: unknown): void => {
-    map.fire(
-        new MapLibreGL.ErrorEvent(
-            error instanceof Error
-                ? error
-                : new Error("Map data could not be updated"),
-        ),
-    );
-};
-
-/** Update only GeoJSON sources and settle the v6 worker promise even during style removal. */
-const updateGeoJSONData = (
-    map: MapLibreGL.Map,
-    sourceId: string,
-    data: GeoJSON.GeoJSON | string,
-): void => {
-    const source = map.getSource(sourceId);
-    if (!(source instanceof MapLibreGL.GeoJSONSource)) return;
-
-    void source.setData(data).catch((error: unknown) => {
-        // Removal supersedes the update; surviving sources must expose their worker failure.
-        if (map.getSource(sourceId) === source) reportSourceError(map, error);
-    });
-};
-
 // A tile-less, dependency-free style with a transparent background. Use it for
 // data visualizations (choropleths, world arcs, dot maps) where you draw your
 // own layers and don't need a street basemap. The easiest way to opt in is the
@@ -80,7 +54,6 @@ const blankMapStyle: MapLibreGL.StyleSpecification = {
 // Prevent equivalent inline style objects from triggering a full map style reload.
 function useStableValue<T>(value: T): T {
     const key = useMemo(() => JSON.stringify(value) ?? "", [value]);
-
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return useMemo(() => value, [key]);
 }
@@ -104,7 +77,6 @@ function mergeHoverPaint<T extends Record<string, unknown>>(
                       baseValue,
                   ];
     }
-
     return merged as T;
 }
 
@@ -119,14 +91,12 @@ function getDocumentTheme(): Theme | null {
     if (root.classList.contains("light")) return "light";
     const dataTheme = root.dataset.theme;
     if (dataTheme === "dark" || dataTheme === "light") return dataTheme;
-
     return null;
 }
 
 // Get system preference
 function getSystemTheme(): Theme {
     if (typeof window === "undefined") return "light";
-
     return window.matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light";
@@ -172,11 +142,11 @@ function useResolvedTheme(themeProp?: "light" | "dark"): Theme {
     return themeProp ?? detectedTheme;
 }
 
-interface MapContextValue {
+type MapContextValue = {
     map: MapLibreGL.Map | null;
     isLoaded: boolean;
     resolvedTheme: Theme;
-}
+};
 
 const MapContext = createContext<MapContextValue | null>(null);
 
@@ -185,12 +155,11 @@ function useMap() {
     if (!context) {
         throw new Error("useMap must be used within a Map component");
     }
-
     return context;
 }
 
 /** Map viewport state */
-interface MapViewport {
+type MapViewport = {
     /** Center coordinates [longitude, latitude] */
     center: [number, number];
     /** Zoom level */
@@ -199,7 +168,7 @@ interface MapViewport {
     bearing: number;
     /** Pitch (tilt) in degrees */
     pitch: number;
-}
+};
 
 type MapStyleOption = string | MapLibreGL.StyleSpecification;
 
@@ -258,7 +227,6 @@ function DefaultLoader() {
 
 function getViewport(map: MapLibreGL.Map): MapViewport {
     const center = map.getCenter();
-
     return {
         center: [center.lng, center.lat],
         zoom: map.getZoom(),
@@ -316,12 +284,13 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         if (blank) {
             return { dark: blankMapStyle, light: blankMapStyle };
         }
-
         return defaultStyles;
     }, [stableStyles, blank]);
 
     // Expose the map instance to the parent component
-    useImperativeHandle(ref, () => mapInstance!, [mapInstance]);
+    useImperativeHandle(ref, () => mapInstance as MapLibreGL.Map, [
+        mapInstance,
+    ]);
 
     // Initialize the map
     useEffect(() => {
@@ -454,10 +423,10 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     );
 });
 
-interface MarkerContextValue {
+type MarkerContextValue = {
     marker: MapLibreGL.Marker;
     map: MapLibreGL.Map | null;
-}
+};
 
 const MarkerContext = createContext<MarkerContextValue | null>(null);
 
@@ -466,7 +435,6 @@ function useMarkerContext() {
     if (!context) {
         throw new Error("Marker components must be used within MapMarker");
     }
-
     return context;
 }
 
@@ -641,12 +609,12 @@ function MapMarker({
     );
 }
 
-interface MarkerContentProps {
+type MarkerContentProps = {
     /** Custom marker content. Defaults to a blue dot if not provided */
     children?: ReactNode;
     /** Additional CSS classes for the marker container */
     className?: string;
-}
+};
 
 function MarkerContent({ children, className }: MarkerContentProps) {
     const { marker } = useMarkerContext();
@@ -822,14 +790,14 @@ function MarkerTooltip({
     );
 }
 
-interface MarkerLabelProps {
+type MarkerLabelProps = {
     /** Label text content */
     children: ReactNode;
     /** Additional CSS classes for the label */
     className?: string;
     /** Position of the label relative to the marker (default: "top") */
     position?: "top" | "bottom";
-}
+};
 
 function MarkerLabel({
     children,
@@ -855,7 +823,7 @@ function MarkerLabel({
     );
 }
 
-interface MapControlsProps {
+type MapControlsProps = {
     /** Position of the controls on the map (default: "bottom-right") */
     position?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
     /** Show zoom in/out buttons (default: true) */
@@ -870,7 +838,7 @@ interface MapControlsProps {
     className?: string;
     /** Callback with user coordinates when located */
     onLocate?: (coords: { longitude: number; latitude: number }) => void;
-}
+};
 
 const positionClasses = {
     "top-left": "top-2 left-2",
@@ -1173,7 +1141,7 @@ function MapPopup({
     );
 }
 
-interface MapRouteProps {
+type MapRouteProps = {
     /** Optional unique identifier for the route layer */
     id?: string;
     /** Array of [longitude, latitude] coordinate pairs defining the route */
@@ -1194,7 +1162,7 @@ interface MapRouteProps {
     onMouseLeave?: () => void;
     /** Whether the route is interactive - shows pointer cursor on hover (default: true) */
     interactive?: boolean;
-}
+};
 
 function MapRoute({
     id: propId,
@@ -1255,15 +1223,18 @@ function MapRoute({
     useEffect(() => {
         if (!isLoaded || !map || coordinates.length < 2) return;
 
-        updateGeoJSONData(map, sourceId, {
-            type: "Feature",
-            properties: {},
-            geometry: { type: "LineString", coordinates },
-        });
+        const source = map.getSource(sourceId) as MapLibreGL.GeoJSONSource;
+        if (source) {
+            source.setData({
+                type: "Feature",
+                properties: {},
+                geometry: { type: "LineString", coordinates },
+            });
+        }
     }, [isLoaded, map, coordinates, sourceId]);
 
     useEffect(() => {
-        if (!isLoaded || !map?.getLayer(layerId)) return;
+        if (!isLoaded || !map || !map.getLayer(layerId)) return;
 
         map.setPaintProperty(layerId, "line-color", color);
         map.setPaintProperty(layerId, "line-width", width);
@@ -1322,9 +1293,9 @@ type MapGeoJSONFeature<
 > = Omit<MapLibreGL.MapGeoJSONFeature, "properties"> & { properties: P };
 
 /** Event payload passed to MapGeoJSON interaction callbacks. */
-interface MapGeoJSONEvent<
+type MapGeoJSONEvent<
     P extends GeoJSON.GeoJsonProperties = GeoJSON.GeoJsonProperties,
-> {
+> = {
     /** The feature under the cursor, with its typed GeoJSON properties. */
     feature: MapGeoJSONFeature<P>;
     /** Longitude of the cursor at the time of the event. */
@@ -1333,11 +1304,11 @@ interface MapGeoJSONEvent<
     latitude: number;
     /** The underlying MapLibre mouse event for advanced use cases. */
     originalEvent: MapLibreGL.MapLayerMouseEvent;
-}
+};
 
-interface MapGeoJSONProps<
+type MapGeoJSONProps<
     P extends GeoJSON.GeoJsonProperties = GeoJSON.GeoJsonProperties,
-> {
+> = {
     /** GeoJSON data (FeatureCollection, Feature, Geometry) or a URL to fetch it from. */
     data: MapGeoJSONData<P>;
     /** Optional unique identifier prefix for the source/layers. Auto-generated if not provided. */
@@ -1373,7 +1344,7 @@ interface MapGeoJSONProps<
     interactive?: boolean;
     /** Optional MapLibre layer id to insert the layers before (z-order control). */
     beforeId?: string;
-}
+};
 
 // Monochrome defaults: a neutral-gray fill (hex of the grayscale chart tokens)
 // with a fixed near-surface line for thin separators. Colors are hardcoded (not
@@ -1462,7 +1433,10 @@ function MapGeoJSON<
     // Sync data when it changes.
     useEffect(() => {
         if (!isLoaded || !map) return;
-        updateGeoJSONData(map, sourceId, data);
+        const source = map.getSource(sourceId) as
+            | MapLibreGL.GeoJSONSource
+            | undefined;
+        source?.setData(data as never);
     }, [isLoaded, map, data, sourceId]);
 
     // Sync layers and paint when visibility or styling changes.
@@ -1505,7 +1479,7 @@ function MapGeoJSON<
                 map.setPaintProperty(
                     fillLayerId,
                     key as keyof MapFillPaint,
-                    value,
+                    value as never,
                 );
             }
         }
@@ -1514,7 +1488,7 @@ function MapGeoJSON<
                 map.setPaintProperty(
                     lineLayerId,
                     key as keyof MapLinePaint,
-                    value,
+                    value as never,
                 );
             }
         }
@@ -1605,17 +1579,17 @@ function MapGeoJSON<
 }
 
 /** A single arc to render inside <MapArc data={...}>. */
-interface MapArcDatum {
+type MapArcDatum = {
     /** Unique identifier for this arc. Required for hover state tracking and event payloads. */
     id: string | number;
     /** Start coordinate as [longitude, latitude]. */
     from: [number, number];
     /** End coordinate as [longitude, latitude]. */
     to: [number, number];
-}
+};
 
 /** Event payload passed to MapArc interaction callbacks. */
-interface MapArcEvent<T extends MapArcDatum = MapArcDatum> {
+type MapArcEvent<T extends MapArcDatum = MapArcDatum> = {
     /** The arc datum that was hovered or clicked. */
     arc: T;
     /** Longitude of the cursor at the time of the event. */
@@ -1624,14 +1598,14 @@ interface MapArcEvent<T extends MapArcDatum = MapArcDatum> {
     latitude: number;
     /** The underlying MapLibre mouse event for advanced use cases. */
     originalEvent: MapLibreGL.MapMouseEvent;
-}
+};
 
 type MapArcLinePaint = NonNullable<MapLibreGL.LineLayerSpecification["paint"]>;
 type MapArcLineLayout = NonNullable<
     MapLibreGL.LineLayerSpecification["layout"]
 >;
 
-interface MapArcProps<T extends MapArcDatum = MapArcDatum> {
+type MapArcProps<T extends MapArcDatum = MapArcDatum> = {
     /** Array of arcs to render. Each arc must have a unique `id`. */
     data: T[];
     /** Optional unique identifier prefix for the arc source/layers. Auto-generated if not provided. */
@@ -1673,7 +1647,7 @@ interface MapArcProps<T extends MapArcDatum = MapArcDatum> {
     interactive?: boolean;
     /** Optional MapLibre layer id to insert the arc layers before (z-order control). */
     beforeId?: string;
-}
+};
 
 const DEFAULT_ARC_CURVATURE = 0.2;
 const DEFAULT_ARC_SAMPLES = 64;
@@ -1729,7 +1703,6 @@ function buildArcCoordinates(
         const y = inv * inv * y0 + 2 * inv * t * cy + t * t * y2;
         points.push([x, y]);
     }
-
     return points;
 }
 
@@ -1765,7 +1738,6 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     const hitWidth = useMemo(() => {
         const w = paint?.["line-width"] ?? DEFAULT_ARC_PAINT["line-width"];
         const base = typeof w === "number" ? w : ARC_HIT_MIN_WIDTH;
-
         return Math.max(base + ARC_HIT_PADDING, ARC_HIT_MIN_WIDTH);
     }, [paint]);
 
@@ -1774,7 +1746,6 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
             type: "FeatureCollection",
             features: data.map((arc) => {
                 const { from, to, ...properties } = arc;
-
                 return {
                     type: "Feature",
                     properties,
@@ -1849,20 +1820,27 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     // Sync features when data / curvature / samples change.
     useEffect(() => {
         if (!isLoaded || !map) return;
-        updateGeoJSONData(map, sourceId, geoJSON);
+        const source = map.getSource(sourceId) as
+            | MapLibreGL.GeoJSONSource
+            | undefined;
+        source?.setData(geoJSON);
     }, [isLoaded, map, geoJSON, sourceId]);
 
     // Sync paint/layout when they change.
     useEffect(() => {
-        if (!isLoaded || !map?.getLayer(layerId)) return;
+        if (!isLoaded || !map || !map.getLayer(layerId)) return;
         for (const [key, value] of Object.entries(mergedPaint)) {
-            map.setPaintProperty(layerId, key as keyof MapArcLinePaint, value);
+            map.setPaintProperty(
+                layerId,
+                key as keyof MapArcLinePaint,
+                value as never,
+            );
         }
         for (const [key, value] of Object.entries(mergedLayout)) {
             map.setLayoutProperty(
                 layerId,
                 key as keyof MapArcLineLayout,
-                value,
+                value as never,
             );
         }
         if (map.getLayer(hitLayerId)) {
@@ -1910,7 +1888,10 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
                   );
 
         const handleMouseMove = (e: MapLibreGL.MapLayerMouseEvent) => {
-            const featureId = e.features?.[0]?.id;
+            const featureId = e.features?.[0]?.id as
+                | string
+                | number
+                | undefined;
             if (featureId == null || featureId === hoveredId) return;
 
             setHover(featureId);
@@ -1919,7 +1900,7 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
             const arc = findArc(featureId);
             if (arc) {
                 latestRef.current.onHover?.({
-                    arc: arc,
+                    arc: arc as T,
                     longitude: e.lngLat.lng,
                     latitude: e.lngLat.lat,
                     originalEvent: e,
@@ -1934,10 +1915,12 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
         };
 
         const handleClick = (e: MapLibreGL.MapLayerMouseEvent) => {
-            const arc = findArc(e.features?.[0]?.id);
+            const arc = findArc(
+                e.features?.[0]?.id as string | number | undefined,
+            );
             if (!arc) return;
             latestRef.current.onClick?.({
-                arc: arc,
+                arc: arc as T,
                 longitude: e.lngLat.lng,
                 latitude: e.lngLat.lat,
                 originalEvent: e,
@@ -1960,9 +1943,9 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     return null;
 }
 
-interface MapClusterLayerProps<
+type MapClusterLayerProps<
     P extends GeoJSON.GeoJsonProperties = GeoJSON.GeoJsonProperties,
-> {
+> = {
     /** GeoJSON FeatureCollection data or URL to fetch GeoJSON from */
     data: string | GeoJSON.FeatureCollection<GeoJSON.Point, P>;
     /** Maximum zoom level to cluster points on (default: 14) */
@@ -1986,7 +1969,7 @@ interface MapClusterLayerProps<
         coordinates: [number, number],
         pointCount: number,
     ) => void;
-}
+};
 
 const DEFAULT_CLUSTER_COLORS: [string, string, string] = [
     "#3b82f6",
@@ -2114,7 +2097,10 @@ function MapClusterLayer<
     useEffect(() => {
         if (!isLoaded || !map || typeof data === "string") return;
 
-        updateGeoJSONData(map, sourceId, data);
+        const source = map.getSource(sourceId) as MapLibreGL.GeoJSONSource;
+        if (source) {
+            source.setData(data);
+        }
     }, [isLoaded, map, data, sourceId]);
 
     // Update layer styles when props change
@@ -2183,7 +2169,6 @@ function MapClusterLayer<
         ) => {
             if (!onClusterClick) return false;
             onClusterClick(clusterId, coordinates, pointCount);
-
             return true;
         },
     );
@@ -2220,19 +2205,14 @@ function MapClusterLayer<
 
             if (!onClusterSelected(clusterId, coordinates, pointCount)) {
                 // Default behavior: zoom to cluster expansion zoom
-                const source = map.getSource(sourceId);
-                if (!(source instanceof MapLibreGL.GeoJSONSource)) return;
-
-                try {
-                    const zoom =
-                        await source.getClusterExpansionZoom(clusterId);
-                    if (map.getSource(sourceId) !== source) return;
-
-                    map.easeTo({ center: coordinates, zoom });
-                } catch (error) {
-                    if (map.getSource(sourceId) === source)
-                        reportSourceError(map, error);
-                }
+                const source = map.getSource(
+                    sourceId,
+                ) as MapLibreGL.GeoJSONSource;
+                const zoom = await source.getClusterExpansionZoom(clusterId);
+                map.easeTo({
+                    center: coordinates,
+                    zoom,
+                });
             }
         };
 

@@ -9,7 +9,7 @@ import {
     CardTitle,
 } from "@repo/design-system/components/card";
 import {
-    type ChartConfig,
+    ChartConfig,
     ChartContainer,
     ChartTooltip,
     ChartTooltipContent,
@@ -23,19 +23,16 @@ type LazyChartComponentProps = Record<string, unknown> & {
 
 const Bar = dynamic(async () => {
     const { Bar } = await import("recharts");
-
     return Bar as React.ComponentType<LazyChartComponentProps>;
 });
 
 const BarChart = dynamic(async () => {
     const { BarChart } = await import("recharts");
-
     return BarChart as React.ComponentType<LazyChartComponentProps>;
 });
 
 const XAxis = dynamic(async () => {
     const { XAxis } = await import("recharts");
-
     return XAxis as React.ComponentType<LazyChartComponentProps>;
 });
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
-import { DocumentScrollArea as ScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import { Input } from "@repo/design-system/components/input";
+import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { ChevronsUpDownIcon, XIcon } from "lucide-react";
 
@@ -22,7 +22,7 @@ function AutocompleteInput({
     size?: "sm" | "default" | "lg" | number;
     ref?: React.Ref<HTMLInputElement>;
 }) {
-    const sizeValue = size ?? "default";
+    const sizeValue = (size ?? "default") as "sm" | "default" | "lg" | number;
 
     return (
         <div className="relative w-full not-has-[>*.w-full]:w-fit">
