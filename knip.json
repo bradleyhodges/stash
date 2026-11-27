@@ -16,7 +16,7 @@
             "exports",
             "nsExports"
         ],
-        "apps/web/app/{components,hooks,state,providers,hooks,context,conf,schemas,actions}/**": [
+        "apps/web/app/{components,hooks,state,providers,context,conf,schemas,actions}/**": [
             "exports",
             "nsExports",
             "types",
@@ -25,7 +25,7 @@
             "namespaceMembers",
             "files"
         ],
-        "apps/web/lib/**": [
+        "apps/web/{app/utils,lib}/**": [
             "exports",
             "nsExports",
             "types",
@@ -55,6 +55,7 @@
             "types",
             "nsTypes"
         ],
+        "packages/design-system/{components,fonts,hooks,lib,providers,styles}/**": ["files"],
         "**/prettier.config.cjs": ["exports", "nsExports"],
         "**/scripts/**/*.{js,cjs,mjs,ts,cts,mts}": ["exports", "nsExports"],
         "**/*/tests/**/*.{js,cjs,mjs,ts,cts,mts}": [
@@ -112,16 +113,22 @@
                 "config": ["scripts/format-tailwind/prettier.config.cjs"]
             }
         },
+        "apps/docs": {
+            "entry": ["scripts/dev.mjs"]
+        },
         "apps/server": {
             "entry": [
                 "src/index.ts!",
+                "src/startup/render.tsx!",
+                "src/startup/startup-client.ts!",
+                "src/startup/styles.css!",
                 "scripts/build.mjs",
                 "scripts/test.mjs",
                 "scripts/enrich-merchants.mjs",
                 "tests/**/*.{test,integration}.{ts,mjs}"
             ],
             "project": [
-                "src/**/*.ts!",
+                "src/**/*.{ts,tsx}!",
                 "scripts/**/*.mjs",
                 "tests/**/*.{ts,mjs}"
             ]
@@ -133,24 +140,46 @@
                 "instrumentation.ts",
                 "next.config.ts",
                 "proxy.ts",
-                "app/{layout,page,not-found,route}.tsx",
+                "{app/utils,lib}/!(*.test|*.spec).{ts,tsx}",
                 "app/styles.css",
-                "app/interaction.css",
-                "app/(routes)/{page,layout,route}.tsx",
-                "app/(routes)/**/{page,layout,route}.tsx"
+                "app/interaction.css"
             ],
             "vitest": {
                 "config": ["vitest*.config.{ts,mts}", "lib/*/vitest.config.ts"]
             }
         },
         "packages/auth": {
-            "entry": ["tests/*.test.cjs"]
+            "entry": ["tests/*.test.{cjs,ts}"]
         },
         "packages/database": {
-            "entry": ["tests/*.{test,integration}.ts"]
+            "drizzle": {
+                "config": [],
+                "entry": ["drizzle.config.ts", "drizzle/schema.ts!"]
+            },
+            "entry": [
+                "budget/{allocation-types,editor-schemas,editor-types,fields,recurrence-schemas,schemas,types}.ts!",
+                "{budget-matching,income,payees,records,wealth}/{schemas,types}.ts!",
+                "jobs/schema.ts!",
+                "{market,transactions,wealth/metals}/types.ts!",
+                "merchants/schemas.ts!",
+                "records/{identifiers,links}.ts!",
+                "transactions/category-limits.ts!",
+                "wealth/{preferences-schema,scopes}.ts!",
+                "scripts/holiday-locations.mjs",
+                "tests/*.{test,integration}.ts"
+            ]
+        },
+        "packages/notifications": {
+            "entry": ["tests/*.test.ts"]
+        },
+        "packages/redbark": {
+            "entry": ["tests/types.ts"]
         },
         "packages/seo": {
             "entry": ["*.{ts,tsx}", "**/*.{ts,tsx}"]
+        },
+        "packages/typescript-config": {
+            "entry": ["preset.test.ts"]
         }
     },
     "ignoreBinaries": ["commit"]
