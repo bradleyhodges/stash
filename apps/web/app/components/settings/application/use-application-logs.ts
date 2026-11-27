@@ -8,6 +8,8 @@ import { useEffect, useReducer, useRef, useState } from "react";
 
 interface State {
     entries: ApplicationLogEntry[];
+    /** Remount the animated rows immediately when their underlying log is invalidated. */
+    generation: number;
     status:
         | "loading"
         | "ready"
@@ -28,12 +30,17 @@ function update(state: State, action: Action): State {
             ...state,
             ...action,
             entries: action.status === "denied" ? [] : state.entries,
+            generation:
+                action.status === "denied"
+                    ? state.generation + 1
+                    : state.generation,
         };
     const page = action.page;
     const existing = page.reset ? [] : state.entries;
     const seen = new Set(existing.map((entry) => entry.id));
 
     return {
+        generation: page.reset ? state.generation + 1 : state.generation,
         entries: [
             ...existing,
             ...page.entries.filter((entry) => !seen.has(entry.id)),
@@ -55,6 +62,7 @@ export function useApplicationLogs() {
     const [attempt, retry] = useReducer((value: number) => value + 1, 0);
     const [state, dispatch] = useReducer(update, {
         entries: [],
+        generation: 0,
         status: "loading",
         message: null,
         rotated: false,

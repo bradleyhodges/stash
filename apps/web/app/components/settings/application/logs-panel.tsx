@@ -153,38 +153,39 @@ export function LogsPanel() {
                     </p>
                 )}
 
-                {logs.entries.length > 0 && (
-                    <ScrollArea>
+                <ScrollArea hidden={logs.entries.length === 0}>
+                    <div
+                        data-slot="table"
+                        className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                        style={
+                            {
+                                "--cols-wide":
+                                    "minmax(220px,1.8fr) 100px minmax(80px,120px) minmax(260px,100%)",
+                                "--row-h": "3rem",
+                                "--cols-narrow": "minmax(0,1fr) auto",
+                            } as React.CSSProperties
+                        }
+                    >
                         <div
-                            data-slot="table"
-                            className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
-                            style={
-                                {
-                                    "--cols-wide":
-                                        "minmax(220px,1.8fr) 100px minmax(80px,120px) minmax(260px,100%)",
-                                    "--row-h": "3rem",
-                                    "--cols-narrow": "minmax(0,1fr) auto",
-                                } as React.CSSProperties
-                            }
+                            data-slot="header"
+                            className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-sm font-semibold text-kumo-subtle xl:gap-6"
                         >
-                            <div
-                                data-slot="header"
-                                className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-sm font-semibold text-kumo-subtle xl:gap-6"
-                            >
-                                <span>Timestamp</span>
-                                <span>Level</span>
-                                <span className="hidden lg:block">
-                                    Operation
-                                </span>
-                                <span>Message</span>
-                            </div>
+                            <span>Timestamp</span>
+                            <span>Level</span>
+                            <span className="hidden lg:block">
+                                Operation
+                            </span>
+                            <span>Message</span>
+                        </div>
 
-                            <ol
-                                aria-label="Application log entries"
-                                className="m-0! w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm"
-                            >
-                                <LazyPresence>
-                                    {logsReady && !logs.paused && (
+                        <ol
+                            aria-label="Application log entries"
+                            className="m-0! w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm"
+                        >
+                            <LazyPresence key={logs.generation}>
+                                {logs.entries.length > 0 &&
+                                    logsReady &&
+                                    !logs.paused && (
                                         <m.li
                                             key="waiting-for-entries"
                                             initial={{ opacity: 0, y: -4 }}
@@ -203,19 +204,18 @@ export function LogsPanel() {
                                         </m.li>
                                     )}
 
-                                    {[...logs.entries]
-                                        .reverse()
-                                        .map((entry) => (
-                                            <LogEntryRow
-                                                key={entry.id}
-                                                entry={entry}
-                                            />
-                                        ))}
-                                </LazyPresence>
-                            </ol>
-                        </div>
-                    </ScrollArea>
-                )}
+                                {[...logs.entries]
+                                    .reverse()
+                                    .map((entry) => (
+                                        <LogEntryRow
+                                            key={entry.id}
+                                            entry={entry}
+                                        />
+                                    ))}
+                            </LazyPresence>
+                        </ol>
+                    </div>
+                </ScrollArea>
             </ConfigSectionContent>
         </div>
     );
