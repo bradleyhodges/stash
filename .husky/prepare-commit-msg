@@ -1,2 +1,0 @@
-# A failed signing attempt can leave a pending bump. Clear it even for --no-verify.
-rm -f "$(git rev-parse --git-path stash-version-bump.json)"
