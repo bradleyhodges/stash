@@ -16,7 +16,57 @@ import { readLoan } from "../forms/loan-values";
 import { SelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
 
-/** Preserve an edited loan's currency and capture the default for each new session. */
+type LoanSessionOptions = {
+    loan?: Liability;
+    accounts: BankAccount[];
+    currency?: WealthState["reportingCurrency"];
+};
+
+/** Restore saved account tracking when the dialog opens and capture the current currency default. */
+const useLoanAccountSession = ({
+    loan,
+    accounts,
+    currency,
+}: LoanSessionOptions) => {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const initialCurrency = currency ?? defaultCurrency;
+    const initialAccountId = loan?.linkedAccountId ?? "";
+    const initialBalanceSource = loan?.balanceSource ?? "manual";
+    const [sessionCurrency, setSessionCurrency] = useState(initialCurrency);
+    const [accountId, setAccountId] = useState(initialAccountId);
+    const [balanceSource, setBalanceSource] = useState(initialBalanceSource);
+
+    // Retain the saved terms only while the form still refers to the original linked account.
+    const selectedAccount = accounts.find(
+        (account) => account.id === accountId,
+    );
+    const bankTerms =
+        selectedAccount?.loanTerms ??
+        (accountId === loan?.linkedAccountId
+            ? (loan.bankLoanTerms ?? null)
+            : null);
+
+    const reset = () => {
+        setSessionCurrency(initialCurrency);
+        setAccountId(initialAccountId);
+        setBalanceSource(initialBalanceSource);
+    };
+
+    return {
+        accountId,
+        balanceSource,
+        bankTerms,
+        loanCurrency:
+            loan?.currency ?? selectedAccount?.currency ?? sessionCurrency,
+        reset,
+        selectedAccount,
+        setAccountId,
+        setBalanceSource: (value: string) =>
+            setBalanceSource(value === "bank" ? "bank" : "manual"),
+    };
+};
+
+/** Edit the loan and submit its account link, balance source and saved currency together. */
 export const LoanDialog = ({
     loan,
     accounts,
@@ -24,32 +74,21 @@ export const LoanDialog = ({
     noTriggerIcon = false,
     customTrigger,
     ...control
-}: {
-    loan?: Liability;
-    accounts: BankAccount[];
-    currency?: WealthState["reportingCurrency"];
+}: LoanSessionOptions & {
     noTriggerIcon?: boolean;
     customTrigger?: React.ReactElement;
-} & EntryDialogControl) => {
+} & EntryDialogControl): React.JSX.Element => {
     const save = useWealthCommand();
-    const { currency: defaultCurrency } = useInstanceIdentity();
-    const [sessionCurrency, setSessionCurrency] = useState(
-        currency ?? defaultCurrency,
-    );
-    const [accountId, setAccountId] = useState(loan?.linkedAccountId ?? "");
-    const [balanceSource, setBalanceSource] = useState(
-        loan?.balanceSource ?? "manual",
-    );
-    const selectedAccount = accounts.find(
-        (account) => account.id === accountId,
-    );
-    const loanCurrency =
-        loan?.currency ?? selectedAccount?.currency ?? sessionCurrency;
-    const reset = () => {
-        setSessionCurrency(currency ?? defaultCurrency);
-        setAccountId(loan?.linkedAccountId ?? "");
-        setBalanceSource(loan?.balanceSource ?? "manual");
-    };
+    const {
+        accountId,
+        balanceSource,
+        bankTerms,
+        loanCurrency,
+        reset,
+        selectedAccount,
+        setAccountId,
+        setBalanceSource,
+    } = useLoanAccountSession({ loan, accounts, currency });
 
     return (
         <EntryDialog
@@ -105,12 +144,7 @@ export const LoanDialog = ({
                 name={selectedAccount?.name}
                 type={linkedAccountLoanType(selectedAccount)}
                 linkedAccountId={accountId || null}
-                bankTerms={
-                    selectedAccount?.loanTerms ??
-                    (accountId === loan?.linkedAccountId
-                        ? (loan.bankLoanTerms ?? null)
-                        : null)
-                }
+                bankTerms={bankTerms}
                 bankBalance={selectedAccount?.balance}
                 bankTracking={balanceSource === "bank"}
                 accounts={accounts}
@@ -118,9 +152,7 @@ export const LoanDialog = ({
                 reset={reset}
                 accountId={accountId}
                 setAccountId={setAccountId}
-                setBalanceSource={(value) =>
-                    setBalanceSource(value as "manual" | "bank")
-                }
+                setBalanceSource={setBalanceSource}
                 selectedAccount={selectedAccount ?? null}
             />
 
@@ -143,9 +175,7 @@ export const LoanDialog = ({
                     name="balanceSource"
                     label="Balance tracking"
                     value={balanceSource}
-                    onValueChange={(value) =>
-                        setBalanceSource(value === "bank" ? "bank" : "manual")
-                    }
+                    onValueChange={setBalanceSource}
                     help="Bank tracking uses the latest cached balance. Payments appear in account activity; Stash does not guess their principal and interest split."
                     disabled={!selectedAccount || !accountId}
                 >
