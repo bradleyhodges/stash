@@ -26,16 +26,20 @@ export const BusinessLogo = ({
 }): ReactElement => {
     const host = merchantDomain(domain);
     const { brandfetchClientId: client } = useInstanceIdentity();
-    const supplied = sources.filter((source): source is string =>
-        Boolean(source),
-    );
-    const local = supplied.filter(
-        (source) =>
-            !source.startsWith("https://") &&
-            !source.startsWith("http://") &&
-            !source.startsWith("//"),
-    );
-    const remote = supplied.filter((source) => !local.includes(source));
+    const local: string[] = [];
+    const remote: string[] = [];
+
+    // Classify each supplied logo once, retaining the caller's order within each group.
+    for (const source of sources) {
+        if (!source) continue;
+        if (
+            source.startsWith("https://") ||
+            source.startsWith("http://") ||
+            source.startsWith("//")
+        )
+            remote.push(source);
+        else local.push(source);
+    }
 
     // Keep private and bundled artwork first, then check the shared cache before any external image.
     const candidates = [
