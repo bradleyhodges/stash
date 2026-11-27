@@ -2,7 +2,7 @@
 
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useFormContext } from "react-hook-form";
 
 import ICantBelieveWeActuallyHaveToDoThisShit from "@/app/assets/img/reallybruh.png";
@@ -25,42 +25,45 @@ export const FinancialAdviceStep = () => {
         setHasReadFinancialAdvice,
         hasReadFinancialAdvice,
     } = useSetupStore();
-    const [hasReadToBottom, setHasReadToBottom] = useState(
-        hasReadFinancialAdvice,
+    const adviceErrorType = errors.acceptFinancialAdvice?.type;
+
+    /** Unlock acceptance when the end is visible, including when the terms fit without scrolling. */
+    const observeEndOfTerms = useCallback(
+        (marker: HTMLDivElement | null) => {
+            if (!marker || hasReadFinancialAdvice) return;
+
+            const observer = new IntersectionObserver(
+                ([entry]) => {
+                    if (!entry?.isIntersecting || entry.intersectionRatio < 1)
+                        return;
+
+                    setHasReadFinancialAdvice(true);
+                    observer.disconnect();
+                },
+                { threshold: 1 },
+            );
+
+            observer.observe(marker);
+            return () => observer.disconnect();
+        },
+        [hasReadFinancialAdvice, setHasReadFinancialAdvice],
     );
 
-    const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
-        const target = event.target as HTMLDivElement;
-        const { scrollTop, scrollHeight, clientHeight } = target;
-        const scrollPosition = scrollTop + clientHeight;
-        const percent =
-            scrollHeight > 0 ? (scrollPosition / scrollHeight) * 100 : 0;
-        if (percent >= 0.9 && !hasReadToBottom) {
-            setHasReadToBottom(true);
-            setHasReadFinancialAdvice(true);
-        }
-    };
-
     useEffect(() => {
-        if (validationAttempt === 0) return;
+        if (!validationAttempt) return;
 
-        if (!hasReadFinancialAdvice) {
-            if (!hasReadToBottom && !errors.acceptFinancialAdvice?.message) {
-                setError("acceptFinancialAdvice", {
-                    message: "Read all terms before accepting",
-                });
-            } else if (
-                hasReadToBottom &&
-                errors.acceptFinancialAdvice?.message
-            ) {
-                clearErrors("acceptFinancialAdvice");
-                setHasReadFinancialAdvice(true);
-            }
-        }
+        if (!hasReadFinancialAdvice && adviceErrorType !== "unread")
+            setError("acceptFinancialAdvice", {
+                type: "unread",
+                message: "Read all terms before accepting",
+            });
+        else if (hasReadFinancialAdvice && adviceErrorType === "unread")
+            clearErrors("acceptFinancialAdvice");
     }, [
-        hasReadToBottom,
-        errors.acceptFinancialAdvice?.message,
+        adviceErrorType,
         clearErrors,
+        hasReadFinancialAdvice,
+        setError,
         validationAttempt,
     ]);
 
@@ -107,18 +110,23 @@ export const FinancialAdviceStep = () => {
                 </div>
 
                 <div className="relative rounded-xl border border-kumo-line bg-accent/20">
-                    <ScrollArea onScrollCapture={handleScroll} className="h-64">
+                    <ScrollArea className="h-64">
                         <TermsContent />
+                        <div
+                            ref={observeEndOfTerms}
+                            aria-hidden="true"
+                            className="h-px"
+                        />
                     </ScrollArea>
                 </div>
 
                 <div className="px-2 sm:items-center">
                     <CheckboxField
                         name="acceptFinancialAdvice"
-                        label={`I have read and accepted the terms of use${!hasReadToBottom ? " (read all terms before accepting)" : ""}`}
+                        label={`I have read and accepted the terms of use${!hasReadFinancialAdvice ? " (read all terms before accepting)" : ""}`}
                         control={control}
                         clearErrors={clearErrors}
-                        disabled={!hasReadToBottom}
+                        disabled={!hasReadFinancialAdvice}
                     />
                 </div>
             </div>

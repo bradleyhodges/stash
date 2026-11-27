@@ -17,7 +17,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconBook, IconConfetti } from "@tabler/icons-react";
 import { m } from "framer-motion";
 import Image, { type StaticImageData } from "next/image";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import ReactDOM from "react-dom";
 
 import { LazyPresence } from "@/app/components/lazy-presence";
@@ -129,14 +129,7 @@ export const RedBarkSteps = ({
         currentStep < totalSteps && setCurrentStep(currentStep + 1);
     const handleBack = () => currentStep > 1 && setCurrentStep(currentStep - 1);
 
-    const step = useMemo(() => {
-        return {
-            image: STEP_CONTENT[currentStep - 1]?.image,
-            title: STEP_CONTENT[currentStep - 1]?.title,
-            description: STEP_CONTENT[currentStep - 1]?.description,
-            imageClass: STEP_CONTENT[currentStep - 1]?.imageClass,
-        };
-    }, [currentStep, STEP_CONTENT]);
+    const step = STEP_CONTENT[currentStep - 1];
 
     ReactDOM.preload(WalkthroughImage1.src, { as: "image" });
     ReactDOM.preload(WalkthroughImage2.src, { as: "image" });
@@ -164,7 +157,7 @@ export const RedBarkSteps = ({
                 <div className="space-y-6 overflow-hidden">
                     <LazyPresence initial={false} mode="wait">
                         <StepContent
-                            key={step.image?.src}
+                            key={currentStep}
                             step={currentStep}
                             {...step}
                         />

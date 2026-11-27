@@ -3,9 +3,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { FinancialAdviceStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/financial-advice";
 import { UserStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/user";
 import { SearchableSelectField } from "@/app/components/setup/form-fields/select";
 import type { FormSchema } from "@/app/schemas/setup/form";
+import { useSetupStore } from "@/app/state/setup";
+
+// Next supplies dimensions for static image imports during its build.
+vi.mock("@/app/assets/img/reallybruh.png", () => ({
+    default: { src: "/terms.png", width: 100, height: 100 },
+}));
 
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -45,6 +52,77 @@ afterEach(async () => {
             scrollDescriptor,
         );
     else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
+
+/** Mount the read gate with the same form controller used by the setup wizard. */
+const TermsForm = () => {
+    const form = useForm<FormSchema>({
+        defaultValues: { acceptFinancialAdvice: false },
+    });
+
+    return (
+        <FormProvider {...form}>
+            <FinancialAdviceStep />
+        </FormProvider>
+    );
+};
+
+it("only unlocks acceptance when the end of the terms is visible and leaves consent unchecked", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+    }));
+    let updateVisibility: ((ratio: number) => void) | undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+            constructor(
+                callback: (
+                    entries: {
+                        isIntersecting: boolean;
+                        intersectionRatio: number;
+                    }[],
+                ) => void,
+            ) {
+                updateVisibility = (ratio) =>
+                    callback([
+                        { isIntersecting: ratio > 0, intersectionRatio: ratio },
+                    ]);
+            }
+            observe() {}
+            disconnect = disconnect;
+        },
+    );
+    useSetupStore.setState({
+        hasReadFinancialAdvice: false,
+        validationAttempt: 1,
+    });
+    try {
+        await act(async () => root?.render(<TermsForm />));
+        const checkbox =
+            container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+        expect(checkbox?.disabled).toBe(true);
+        expect(container.textContent).toContain(
+            "Read all terms before accepting",
+        );
+        await act(async () => updateVisibility?.(0.5));
+        expect(checkbox?.disabled).toBe(true);
+        await act(async () => updateVisibility?.(1));
+        expect(checkbox?.disabled).toBe(false);
+        expect(checkbox?.checked).toBe(false);
+        expect(container.textContent).not.toContain(
+            "Read all terms before accepting",
+        );
+        expect(disconnect).toHaveBeenCalled();
+    } finally {
+        await act(async () => root?.render(null));
+        useSetupStore.setState({
+            hasReadFinancialAdvice: false,
+            validationAttempt: 0,
+        });
+    }
 });
 
 /** Exercise the real menu and form controller rather than a mocked selection callback. */

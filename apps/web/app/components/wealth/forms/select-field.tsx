@@ -267,41 +267,38 @@ export function TimezoneSelectField({
     });
     useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
 
-    const timezones = useMemo(
-        () =>
-            ["UTC", ...Intl.supportedValuesOf("timeZone")].map((timezone) => ({
-                timezone,
-                formatter: new Intl.DateTimeFormat("en", {
+    const formattedTimezones = useMemo(() => {
+        if (!open) return [];
+
+        // Take one snapshot on opening so every offset reflects the same instant.
+        const now = new Date();
+        return ["UTC", ...Intl.supportedValuesOf("timeZone")]
+            .map((timezone) => {
+                const formatter = new Intl.DateTimeFormat("en", {
                     timeZone: timezone,
                     timeZoneName: "shortOffset",
-                }),
-            })),
-        [],
-    );
-    const now = new Date();
-    const formattedTimezones = useMemo(
-        () =>
-            timezones
-                .map(({ timezone, formatter }) => {
-                    const parts = formatter.formatToParts(now);
-                    const offset =
-                        parts.find((part) => part.type === "timeZoneName")
-                            ?.value || "";
-                    const modifiedOffset = offset === "GMT" ? "GMT+0" : offset;
+                });
+                const offset =
+                    formatter
+                        .formatToParts(now)
+                        .find((part) => part.type === "timeZoneName")?.value ??
+                    "GMT";
+                const [hours, minutes = 0] = offset
+                    .slice(3)
+                    .split(":")
+                    .map(Number);
 
-                    return {
-                        label: timezone.replace(/_/g, " "),
-                        numericOffset: Number.parseInt(
-                            offset.replace("GMT", "").replace("+", "") || "0",
-                            10,
-                        ),
-                        offset: modifiedOffset,
-                        value: timezone,
-                    };
-                })
-                .sort((a, b) => a.numericOffset - b.numericOffset),
-        [],
-    );
+                return {
+                    label: timezone.replace(/_/g, " "),
+                    numericOffset:
+                        hours * 60 +
+                        (offset.startsWith("GMT-") ? -minutes : minutes),
+                    offset: offset === "GMT" ? "GMT+0" : offset,
+                    value: timezone,
+                };
+            })
+            .sort((a, b) => a.numericOffset - b.numericOffset);
+    }, [open]);
 
     return (
         <FieldLayout
@@ -351,9 +348,7 @@ export function TimezoneSelectField({
                             )}
                         >
                             {value
-                                ? (formattedTimezones.find(
-                                      (timezone) => timezone.value === value,
-                                  )?.label ?? value.replace(/_/g, " "))
+                                ? value.replace(/_/g, " ")
                                 : "Select timezone"}
                         </span>
 

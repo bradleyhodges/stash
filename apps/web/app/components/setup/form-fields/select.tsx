@@ -24,7 +24,7 @@ import {
 import { font } from "@repo/design-system/fonts";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "cn";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useController } from "react-hook-form";
 
 import type { FormSchema } from "@/app/schemas/setup/form";
@@ -231,10 +231,6 @@ export const SearchableSelectField = ({
         setOpen(false);
     };
 
-    useEffect(() => {
-        if (open) clearErrors(name);
-    }, [open]);
-
     return (
         <Field
             data-invalid={fieldState.invalid}
@@ -250,7 +246,13 @@ export const SearchableSelectField = ({
                 helpLabel={helpLabel}
             />
 
-            <Popover onOpenChange={setOpen} open={open}>
+            <Popover
+                onOpenChange={(nextOpen) => {
+                    if (nextOpen) clearErrors(name);
+                    setOpen(nextOpen);
+                }}
+                open={open}
+            >
                 <div
                     ref={errorAnimationRef}
                     className="animate__animated relative"
