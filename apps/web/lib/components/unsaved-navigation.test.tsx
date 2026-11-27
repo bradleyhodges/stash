@@ -466,6 +466,28 @@ describe("shared unsaved navigation", () => {
         expect(navigate("/accounts").defaultPrevented).toBe(true);
     });
 
+    it("carries approval for a current-address POST through the browser unload", async () => {
+        await act(async () => root.render(<Participant dirty />));
+        confirm.mockReturnValue(true);
+        const form = document.createElement("form");
+        form.action = location.href;
+        form.method = "post";
+        form.dataset.documentNavigation = "";
+        container.append(form);
+
+        const submit = new SubmitEvent("submit", {
+            bubbles: true,
+            cancelable: true,
+        });
+        expect(form.dispatchEvent(submit)).toBe(true);
+        expect(
+            navigate(form.action, { type: "push", sameDocument: false })
+                .defaultPrevented,
+        ).toBe(false);
+        expect(unload().defaultPrevented).toBe(false);
+        expect(confirm).toHaveBeenCalledOnce();
+    });
+
     it("uses beforeunload for uncancelable document traversals and protects reloads", async () => {
         await act(async () => root.render(<Participant dirty />));
         expect(

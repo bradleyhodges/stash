@@ -149,22 +149,30 @@ it("submits the token once through the named logout item without prefetch", asyn
     expect(nextLinks.has("/signout")).toBe(false);
 });
 
-it("protects an unsaved draft before the logout form submits", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    try {
-        await act(async () =>
-            root.render(<AccountMenu dirty token={"a".repeat(128)} />),
-        );
-        const { signout, form } = await openLogoutItem();
-        const submitted = vi.fn((event: SubmitEvent) => event.preventDefault());
-        form.addEventListener("submit", submitted);
-        await act(async () => signout.click());
-        expect(confirm).toHaveBeenCalledOnce();
-        expect(submitted).not.toHaveBeenCalled();
-    } finally {
-        confirm.mockRestore();
-    }
-});
+it.each(["logout", "current document"])(
+    "protects an unsaved draft before a native submission to %s",
+    async (destination) => {
+        const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+        try {
+            await act(async () =>
+                root.render(<AccountMenu dirty token={"a".repeat(128)} />),
+            );
+            const { signout, form } = await openLogoutItem();
+            // A POST to the current document can replace it just as a cross-page submission can.
+            if (destination === "current document")
+                form.action = window.location.href;
+            const submitted = vi.fn((event: SubmitEvent) =>
+                event.preventDefault(),
+            );
+            form.addEventListener("submit", submitted);
+            await act(async () => signout.click());
+            expect(confirm).toHaveBeenCalledOnce();
+            expect(submitted).not.toHaveBeenCalled();
+        } finally {
+            confirm.mockRestore();
+        }
+    },
+);
 
 it("opens the read-only confirmation when the portal token is unavailable", async () => {
     await act(async () => root.render(<AccountMenu token={null} />));

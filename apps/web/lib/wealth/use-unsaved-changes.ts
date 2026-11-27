@@ -102,7 +102,7 @@ function listen() {
 
             return;
         }
-        if (samePage(destination)) {
+        if (event.type === "click" && samePage(destination)) {
             if (!allowSamePage(destination)) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -117,12 +117,12 @@ function listen() {
             event.stopImmediatePropagation();
             clearApproval();
         } else {
-            // Next handles links after capture. Match its eventual navigation once.
+            // Match the resulting native or client-side navigation to this single approval.
             approvedUrl = destination.href;
             approvedUnload = !navigation;
             if (!navigation) {
                 queueMicrotask(() => {
-                    // A client router consumed this click; a later document exit is new.
+                    // A cancelled default action must not approve a later document exit.
                     if (event.defaultPrevented) approvedUnload = false;
                 });
             }
@@ -188,7 +188,11 @@ function listen() {
             return;
         }
         const destination = new URL(event.destination.url, location.href);
-        if (event.navigationType !== "reload" && samePage(destination)) {
+        if (
+            event.destination.sameDocument &&
+            event.navigationType !== "reload" &&
+            samePage(destination)
+        ) {
             if (approvedUrl !== destination.href && !allowSamePage(destination))
                 event.preventDefault();
             approvedUrl = null;

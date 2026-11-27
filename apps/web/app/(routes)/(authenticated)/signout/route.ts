@@ -39,9 +39,12 @@ export const HEAD = GET;
 export const POST = async (request: NextRequest): Promise<NextResponse> => {
     const cookie = readPortalCsrfToken(request.cookies.get(CSRF_COOKIE_NAME));
     const deny = () =>
-        new NextResponse("Reload the page and try signing out again.", {
-            status: 403,
-        });
+        new NextResponse(
+            "Return to Stash and reload the page before signing out.",
+            {
+                status: 403,
+            },
+        );
     if (!cookie) return deny();
 
     const type = request.headers
