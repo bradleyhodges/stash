@@ -5,19 +5,57 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import * as React from "react";
 
-function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
+/** Give each grouped item a list row while preserving links, buttons and separator roles. */
+const listRows = (children: React.ReactNode): React.ReactNode =>
+    React.Children.map(children, (child) => {
+        if (child == null) return null;
+
+        if (React.isValidElement<{ children?: React.ReactNode }>(child)) {
+            if (child.type === React.Fragment)
+                return listRows(child.props.children);
+            if (child.type === "li") return child;
+            if (child.type === ItemSeparator)
+                return (
+                    <li role="presentation" className="flow-root">
+                        {child}
+                    </li>
+                );
+        }
+
+        return <li>{child}</li>;
+    });
+
+/** Keep the public div ref and event target while providing native list ownership. */
+const ItemGroup = ({
+    className,
+    children,
+    role = "list",
+    "aria-label": label,
+    "aria-labelledby": labelledBy,
+    "aria-describedby": describedBy,
+    ...props
+}: React.ComponentProps<"div">): React.ReactElement => {
     return (
         <div
-            role="list"
             data-slot="item-group"
             className={cn(
                 "group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2",
                 className,
             )}
             {...props}
-        />
+        >
+            <ul
+                role={role}
+                aria-label={label}
+                aria-labelledby={labelledBy}
+                aria-describedby={describedBy}
+                className="m-0 flex w-full list-none gap-[inherit] p-0 [align-items:inherit] [flex-direction:inherit] [flex-wrap:inherit] [justify-content:inherit]"
+            >
+                {listRows(children)}
+            </ul>
+        </div>
     );
-}
+};
 
 function ItemSeparator({
     className,
