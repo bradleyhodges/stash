@@ -11,13 +11,19 @@
             "namespaceMembers",
             "duplicates"
         ],
+        "apps/web/*.{js,cjs,mjs,ts,cts,mts,tsx}": ["exports", "nsExports"],
+        "apps/web/**/{layout,page,not-found,route}.{js,cjs,mjs,ts,cts,mts,tsx}": [
+            "exports",
+            "nsExports"
+        ],
         "apps/web/app/{components,hooks,state,providers,hooks,context,conf,schemas,actions}/**": [
             "exports",
             "nsExports",
             "types",
             "nsTypes",
             "enumMembers",
-            "namespaceMembers"
+            "namespaceMembers",
+            "files"
         ],
         "apps/web/lib/**": [
             "exports",
@@ -36,29 +42,48 @@
             "namespaceMembers"
         ],
         "apps/server/src/{serverState.ts,index.ts}": ["exports", "nsExports"],
-        "packages/design-system/**": ["dependencies"]
+        "apps/server/src/**/*.{ts,tsx}": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes"
+        ],
+        "packages/design-system/**": ["dependencies"],
+        "**/prettier.config.cjs": ["exports", "nsExports"],
+        "**/scripts/**/*.{js,cjs,mjs,ts,cts,mts}": ["exports", "nsExports"],
+        "**/*/tests/**/*.{js,cjs,mjs,ts,cts,mts}": [
+            "exports",
+            "nsExports",
+            "duplicates"
+        ]
     },
     "ignoreDependencies": [
-        "@heroui/styles",
         "tw-animate-css",
         "@tailwindcss/typography",
-        "sonner",
         "typescript",
         "tailwindcss",
         "shadcn",
         "@tailwindcss/postcss",
-
         "@repo/setup",
-        "date-fns",
-        "date-holidays",
-        "driver.js",
-        "highcharts",
-        "react-day-picker",
+        "semver",
         "react-router",
-        "rrule",
-        "semver"
+        "@ui-sdk/core",
+        "@ui-sdk/react",
+        "@uidotdev/usehooks"
     ],
-    "ignoreWorkspaces": ["apps/pro", "apps/docs!", "scripts"],
+    "ignoreWorkspaces": [
+        "apps/pro",
+        "apps/docs!",
+        "docker",
+        "release-notes",
+        "docs",
+        ".deepsec",
+        ".agents",
+        ".husky",
+        ".vscode",
+        ".turbo",
+        ".cache"
+    ],
     "workspaces": {
         ".": {
             "entry": [
@@ -66,6 +91,8 @@
                 "scripts/audit-rate-history.mjs",
                 "scripts/update-rate-history.mjs",
                 "scripts/**/*.test.mjs",
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "scripts/*.{js,cjs,mjs,ts,cts,mts}",
                 "docker/core-supervisor.mjs!",
                 "docker/healthcheck.mjs!",
                 "docker/database-credentials.mjs!",
@@ -97,7 +124,18 @@
             ]
         },
         "apps/web": {
-            "entry": ["public/notification-sw.js!"],
+            "entry": [
+                "public/notification-sw.js!",
+                "env.ts",
+                "instrumentation.ts",
+                "next.config.ts",
+                "proxy.ts",
+                "app/{layout,page,not-found,route}.tsx",
+                "app/styles.css",
+                "app/interaction.css",
+                "app/(routes)/{page,layout,route}.tsx",
+                "app/(routes)/**/{page,layout,route}.tsx"
+            ],
             "vitest": {
                 "config": ["vitest*.config.{ts,mts}", "lib/*/vitest.config.ts"]
             }
@@ -107,6 +145,10 @@
         },
         "packages/database": {
             "entry": ["tests/*.{test,integration}.ts"]
+        },
+        "packages/seo": {
+            "entry": ["*.{ts,tsx}", "**/*.{ts,tsx}"]
         }
-    }
+    },
+    "ignoreBinaries": ["commit"]
 }

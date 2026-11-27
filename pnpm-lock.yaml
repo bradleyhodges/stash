@@ -327,9 +327,6 @@ importers:
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@repo/txn-merchant':
-        specifier: workspace:*
-        version: link:../../packages/txn-merchant
       cron:
         specifier: 4.4.0
         version: 4.4.0
@@ -391,6 +388,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      rimraf:
+        specifier: ^6.1.4
+        version: 6.1.4
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -400,9 +400,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@base-ui/react':
-        specifier: ^1.9.0
-        version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.18)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@bradleyhodges/jsonapi':
         specifier: ^7.2.5
         version: 7.2.5(@babel/core@7.29.13(supports-color@7.2.0))(@opentelemetry/api@1.10.0)
@@ -433,9 +430,6 @@ importers:
       '@maskito/react':
         specifier: ^5.6.1
         version: 5.6.1(@maskito/core@5.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@number-flow/react':
-        specifier: ^0.6.2
-        version: 0.6.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@repo/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -475,9 +469,6 @@ importers:
       '@sentry/nextjs':
         specifier: ^11.15.0
         version: 11.15.0(next@16.4.6(@babel/core@7.29.13(supports-color@7.2.0))(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-router@8.5.2(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@sentry/profiling-node':
-        specifier: ^11.15.0
-        version: 11.15.0(rollup@4.68.7)
       '@t3-oss/env-nextjs':
         specifier: ^0.13.11
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -499,9 +490,6 @@ importers:
       animate.css:
         specifier: ^4.1.1
         version: 4.1.1
-      clsx:
-        specifier: ^2.1.1
-        version: 2.1.1
       cn:
         specifier: ^0.5.2
         version: 0.5.2
@@ -511,48 +499,18 @@ importers:
       currency-codes-ts:
         specifier: ^3.0.0
         version: 3.0.0
-      d3-array:
-        specifier: ^3.2.5
-        version: 3.2.5
-      d3-geo:
-        specifier: ^3.1.2
-        version: 3.1.2
-      d3-sankey:
-        specifier: ^0.12.3
-        version: 0.12.3
-      d3-scale:
-        specifier: ^4.0.3
-        version: 4.0.3
-      d3-shape:
-        specifier: ^3.2.1
-        version: 3.2.1
-      date-fns:
-        specifier: ^4.4.0
-        version: 4.4.0
-      date-holidays:
-        specifier: ^3.39.2
-        version: 3.39.2
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
-      driver.js:
-        specifier: ^1.14.0
-        version: 1.14.0
       framer-motion:
         specifier: ^14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      highcharts:
-        specifier: ^13.1.1
-        version: 13.1.1
       js-md5:
         specifier: ^0.11.0
         version: 0.11.0
       lucide-react:
         specifier: ^1.76.0
         version: 1.76.0(@types/react@19.2.18)(react@19.3.1)
-      motion:
-        specifier: ^14.14.0
-        version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nanoid:
         specifier: ^6.0.2
         version: 6.0.2
@@ -571,9 +529,6 @@ importers:
       react:
         specifier: ^19.3.1
         version: 19.3.1
-      react-day-picker:
-        specifier: ^10.0.2
-        version: 10.0.2(@types/react@19.2.18)(react@19.3.1)
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
@@ -586,9 +541,6 @@ importers:
       react-router:
         specifier: ^8.5.2
         version: 8.5.2(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react-svg:
-        specifier: ^19.2.7
-        version: 19.2.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       recharts:
         specifier: 3.11.0
         version: 3.11.0(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
@@ -613,15 +565,9 @@ importers:
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      tailwind-merge:
-        specifier: ^3.7.1
-        version: 3.7.1
       text-truncate-scroll:
         specifier: ^1.3.5
         version: 1.3.5
-      topojson-client:
-        specifier: ^3.1.0
-        version: 3.1.0
       torph:
         specifier: ^0.1.4
         version: 0.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -647,9 +593,6 @@ importers:
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
-      '@types/geojson':
-        specifier: ^7946.0.16
-        version: 7946.0.16
       '@types/google.maps':
         specifier: 3.67.0
         version: 3.67.0
@@ -1276,7 +1219,7 @@ importers:
         version: 11.15.0(next@16.4.6(@babel/core@7.29.13(supports-color@7.2.0))(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-router@8.5.2(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@sentry/profiling-node':
         specifier: ^11.15.0
-        version: 11.15.0(rollup@4.68.7)
+        version: 11.15.0
       '@t3-oss/env-nextjs':
         specifier: ^0.13.11
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -6437,9 +6380,6 @@ packages:
     peerDependencies:
       tailwindcss: '>=3.0.0 || >=4.0.0 || insiders'
 
-  '@tanem/svg-injector@12.2.8':
-    resolution: {integrity: sha512-esNQN4afj6E7MCB+ZZceNp1+oOeyQGzTXqDGuVK6LNOS4zmNQsHlPJJhpC2cyd53xadgs2GYtatDr4OrV4TqpQ==}
-
   '@tanstack/query-core@5.108.1':
     resolution: {integrity: sha512-GBX6Xsc9E+9eVLLxuM7orQNbssQjpruOCbocBYwT78MjxOWT5I+CWdvEo0N+UM6+oCZEKxuSud1oFLvE3OEmIg==}
 
@@ -7868,9 +7808,6 @@ packages:
     engines: {node: '>=12'}
     hasBin: true
 
-  driver.js@1.14.0:
-    resolution: {integrity: sha512-BnCFuNU8QO2rrYiDra43Ortx6D6chqMvEMF1q3fWQfsC3xNyCX4T1P1vZDTXTxGdtcXh2v5r11hxSpNLF3DJVw==}
-
   drizzle-kit@1.0.0-rc.4:
     resolution: {integrity: sha512-KZCpjRyu+oYHLj/UJogfFlOkWhHVkaEI2EOT1U3NDVXUzLoTyPjqwFxwOrlQxsY6jzRyxcz4EacqboGfhEeYrA==}
     hasBin: true
@@ -8641,17 +8578,6 @@ packages:
 
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
-
-  highcharts@13.1.1:
-    resolution: {integrity: sha512-k/smhxCgaqHDsuy9ZCWs8FJNTPrbzc8BmMA4M/8f9JMwv9HgmNZjulyWwZ9q9ly6AzHpskL9mhlW8vgsSqnstg==}
-    peerDependencies:
-      jspdf: ^4.1.0
-      svg2pdf.js: ^2.7.0
-    peerDependenciesMeta:
-      jspdf:
-        optional: true
-      svg2pdf.js:
-        optional: true
 
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
@@ -10000,6 +9926,9 @@ packages:
     resolution: {integrity: sha512-R4nPAVTAU0B9D35/Gk3uJf/7XYbQcyohSKdvAxIRSNghFl4e71hVoGnBNQz9cWaXxO2I10KTC+3jMdvvoKw6dQ==}
     engines: {node: '>=6'}
 
+  package-json-from-dist@1.0.1:
+    resolution: {integrity: sha512-UEZIS3/by4OC8vL3P2dTXRETpebLI2NiI5vIrjaD/5UtrkFX/tNbwjTSRAGC/+7CAo2pIcBaRgWmcBBHcsaCIw==}
+
   package-manager-detector@1.9.0:
     resolution: {integrity: sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==}
 
@@ -10677,12 +10606,6 @@ packages:
       '@types/react':
         optional: true
 
-  react-svg@19.2.7:
-    resolution: {integrity: sha512-8D8I/8SRgNcCsHDp1l/SRuULyCC8DPmEBI7F+auxUe1bKI8RQGVeiI5vUiZDmvScEy5ThOCYQCRTTRy/6pslEA==}
-    peerDependencies:
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
   react@19.1.1:
     resolution: {integrity: sha512-w8nqGImo45dmMIfljjMwOGtbmC/mk4CMYhWIicdSflH91J9TyCyczcPFXJzrZ/ZXcgGRFeP6BU0BEJTw6tZdfQ==}
     engines: {node: '>=0.10.0'}
@@ -10827,6 +10750,11 @@ packages:
 
   rfdc@1.4.1:
     resolution: {integrity: sha512-q1b3N5QkRUWUl7iyylaaj3kOpIT0N2i9MqIEQXP73GVsN9cw3fdx8X63cEmWhJGi2PPCF23Ijp7ktmd39rawIA==}
+
+  rimraf@6.1.4:
+    resolution: {integrity: sha512-Fk3reQDVPZUMbEm7Zwxz03BWQMW3V5buSk9aU8OckTrO8A1nQtbqvYsAantGNermwsIsXcuOBqcoJ3HuMELctw==}
+    engines: {node: 20 || >=22}
+    hasBin: true
 
   rolldown@1.2.19:
     resolution: {integrity: sha512-QIiV1J9d0pzN4jeeTH4sjPy0AZ6cAy2cG0ExeoE1+U8Rvj+hR3gYkokx0YbeUNGlZqiQJJ2utcETe0oKXwzsuA==}
@@ -16660,7 +16588,7 @@ snapshots:
       '@sentry/conventions': 0.33.0
       '@sentry/core': 11.15.0
 
-  '@sentry/profiling-node@11.15.0(rollup@4.68.7)':
+  '@sentry/profiling-node@11.15.0':
     dependencies:
       '@sentry/conventions': 0.33.0
       '@sentry/core': 11.15.0
@@ -16983,8 +16911,6 @@ snapshots:
     dependencies:
       postcss-selector-parser: 6.0.10
       tailwindcss: 4.3.5
-
-  '@tanem/svg-injector@12.2.8': {}
 
   '@tanstack/query-core@5.108.1': {}
 
@@ -18295,8 +18221,6 @@ snapshots:
 
   dotenv@18.0.10: {}
 
-  driver.js@1.14.0: {}
-
   drizzle-kit@1.0.0-rc.4:
     dependencies:
       '@drizzle-team/brocli': 0.12.1
@@ -19067,8 +18991,6 @@ snapshots:
   hermes-parser@0.25.1:
     dependencies:
       hermes-estree: 0.25.1
-
-  highcharts@13.1.1: {}
 
   highlight.js@10.7.3: {}
 
@@ -20405,6 +20327,8 @@ snapshots:
 
   p-try@2.2.0: {}
 
+  package-json-from-dist@1.0.1: {}
+
   package-manager-detector@1.9.0: {}
 
   pako@1.0.11: {}
@@ -21095,12 +21019,6 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.18
 
-  react-svg@19.2.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      '@tanem/svg-injector': 12.2.8
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
   react@19.1.1: {}
 
   react@19.3.1: {}
@@ -21256,6 +21174,11 @@ snapshots:
   reusify@1.1.0: {}
 
   rfdc@1.4.1: {}
+
+  rimraf@6.1.4:
+    dependencies:
+      glob: 14.0.6
+      package-json-from-dist: 1.0.1
 
   rolldown@1.2.19:
     dependencies:

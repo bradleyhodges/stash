@@ -25,7 +25,6 @@
         "@repo/redbark": "workspace:*",
         "@repo/setup": "workspace:*",
         "@repo/shared": "workspace:*",
-        "@repo/txn-merchant": "workspace:*",
         "cron": "4.4.0",
         "dotenv": "^18.0.10",
         "fastify": "^5.12.8",
@@ -48,6 +47,7 @@
         "esbuild": "^0.28.2",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
+        "rimraf": "^6.1.4",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }
