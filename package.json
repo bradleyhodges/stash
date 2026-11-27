@@ -1,7 +1,7 @@
 {
     "name": "stash",
     "license": "AGPL-3.0-only",
-    "version": "0.2.461",
+    "version": "0.7.0",
     "apps": {
         "apps/www": {
             "name": "stash"
@@ -45,6 +45,8 @@
         "@biomejs/biome": "2.6.7",
         "@commitlint/cli": "^21.2.4",
         "@commitlint/config-conventional": "^21.2.4",
+        "@inquirer/core": "^10.3.2",
+        "@inquirer/input": "^4.3.1",
         "@semantic-release/changelog": "^7.0.0",
         "@semantic-release/git": "^11.0.1",
         "@total-typescript/ts-reset": "^0.6.1",
@@ -66,9 +68,9 @@
         "prettier": "^3.10.1",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "prettier-plugin-tailwindcss-canonical-classes": "^0.1.6",
-        "prompt-sync": "^4.2.0",
         "react-doctor": "^0.9.23",
         "semantic-release": "^26.0.1",
+        "semver": "^7.8.6",
         "sharp": "^0.35.5",
         "sherif": "^1.13.0",
         "tsup": "^9.0.0",
