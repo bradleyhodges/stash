@@ -1,6 +1,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
+    afterAll,
     afterEach,
     beforeAll,
     beforeEach,
@@ -68,9 +69,17 @@ async function type(input: HTMLInputElement, value: string) {
 describe("payee input", () => {
     beforeAll(() => {
         Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+        // Exercise desktop keyboard selection in jsdom's layout-free environment.
+        vi.stubGlobal("matchMedia", (media: string) => ({
+            media,
+            matches: false,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }));
         HTMLElement.prototype.scrollIntoView = vi.fn();
         HTMLElement.prototype.getAnimations = () => [];
     });
+    afterAll(() => vi.unstubAllGlobals());
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.query.mockReturnValue({

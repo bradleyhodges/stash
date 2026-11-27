@@ -50,8 +50,10 @@ describe("overview saved net-worth history", () => {
         expect(html).toContain('data-testid="net-worth-plot"');
         expect(html).toContain("2026-11-04");
         expect(html).toContain("2026-11-05");
-        expect(html).toContain("Saved totals include missing or older values");
-        expect(html).toContain("Change is unavailable for this period");
+        expect(html).toContain(
+            "Saved totals run from 4 Nov 2026 to 5 Nov 2026 and include missing or older values.",
+        );
+        expect(html).not.toContain("Net worth moved from");
         expect(html).not.toContain("Your history is starting");
         expect(html).not.toContain("No change");
     });
@@ -60,7 +62,11 @@ describe("overview saved net-worth history", () => {
         const html = renderHistory([snapshot("2026-11-05")]);
 
         expect(html).toContain("Your first saved total");
-        expect(html).toContain("Saved totals include missing or older values");
+        expect(html).toContain(
+            "A chart appears once there are two saved dates.",
+        );
+        expect(html).not.toContain('data-testid="net-worth-plot"');
+        expect(html).not.toContain("No change");
         expect(html).not.toContain("Your history is starting");
     });
 
@@ -73,8 +79,9 @@ describe("overview saved net-worth history", () => {
         ]);
 
         expect(html).toContain("No change");
-        expect(html).not.toContain(
-            "Saved totals include missing or older values",
+        expect(html).toContain(
+            "Net worth moved from $130 on 4 Nov 2026 to $130 on 5 Nov 2026.",
         );
+        expect(html).not.toContain("and include missing or older values.");
     });
 });
