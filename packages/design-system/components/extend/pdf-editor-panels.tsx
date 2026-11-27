@@ -1028,23 +1028,20 @@ function CommentCard({
 
     return (
         <div
-            role="button"
-            tabIndex={0}
-            onClick={onSelect}
-            onKeyDown={(event) => {
-                if (event.target !== event.currentTarget) return;
-                if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    onSelect();
-                }
-            }}
             className={cn(
-                "rounded-lg border bg-background p-3 text-left shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative isolate rounded-lg border bg-background p-3 text-left shadow-xs transition-colors",
                 isSelected
                     ? "border-primary ring-1 ring-primary/40"
                     : "hover:bg-accent/40",
             )}
         >
+            <button
+                type="button"
+                aria-label={`Select comment by ${annotation.object.author || "Guest"} on page ${annotation.object.pageIndex + 1}`}
+                aria-pressed={isSelected}
+                onClick={onSelect}
+                className="absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
             <div className="flex items-start gap-2">
                 <span
                     className="grid size-7 shrink-0 place-items-center rounded-full bg-muted"
@@ -1067,21 +1064,7 @@ function CommentCard({
                         </blockquote>
                     ) : null}
                     {isEditing ? (
-                        <div
-                            className="mt-2"
-                            onClick={(event) => event.stopPropagation()}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(event) => {
-                                if (
-                                    event.key === "Enter" ||
-                                    event.key === " "
-                                ) {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                }
-                            }}
-                        >
+                        <div className="relative mt-2">
                             <CommentComposer
                                 placeholder="Write a comment…"
                                 initialValue={contents}
@@ -1122,6 +1105,7 @@ function CommentCard({
                                     <PdfEditorToolButton
                                         label="Delete reply"
                                         size="icon-xs"
+                                        className="relative"
                                         onClick={(event) => {
                                             event.stopPropagation();
                                             onDelete(reply);
@@ -1139,18 +1123,7 @@ function CommentCard({
                 </div>
             ) : null}
             {!readOnly ? (
-                <div
-                    className="mt-2"
-                    onClick={(event) => event.stopPropagation()}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            event.stopPropagation();
-                        }
-                    }}
-                >
+                <div className={cn("mt-2", isReplying && "relative")}>
                     {isReplying ? (
                         <CommentComposer
                             placeholder="Reply…"
@@ -1167,7 +1140,7 @@ function CommentCard({
                             type="button"
                             size="xs"
                             variant="ghost"
-                            className="text-muted-foreground"
+                            className="relative text-muted-foreground"
                             onClick={() => setIsReplying(true)}
                         >
                             Reply
@@ -2457,7 +2430,7 @@ function PdfCommentHeading({
                 </div>
             </div>
             {!readOnly ? (
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="relative flex shrink-0 items-center gap-0.5">
                     <PdfEditorToolButton
                         label={contents ? "Edit comment" : "Add comment"}
                         size="icon-xs"

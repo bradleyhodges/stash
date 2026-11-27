@@ -124,44 +124,50 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
 });
-for (const kind of ["redaction", "comment"] as const) {
-    it(`activates ${kind} cards with Enter and Space without taking keys from nested controls`, async () => {
-        await act(async () =>
-            root.render(
-                kind === "redaction" ? (
-                    <PdfEditorRedactionsPanel documentId="doc" />
-                ) : (
-                    <PdfEditorCommentsPanel documentId="doc" />
-                ),
-            ),
-        );
-        const card = container.querySelector('[role="button"]');
-        if (!card) throw new Error("Missing card");
-        const select = kind === "redaction" ? sdk.select : sdk.selectComment;
-        for (const key of ["Enter", " "]) {
-            const event = new KeyboardEvent("keydown", {
-                key,
+it("activates redaction cards with Enter and Space without taking keys from nested controls", async () => {
+    await act(async () =>
+        root.render(<PdfEditorRedactionsPanel documentId="doc" />),
+    );
+    const card = container.querySelector('[role="button"]');
+    if (!card) throw new Error("Missing card");
+    const select = sdk.select;
+    for (const key of ["Enter", " "]) {
+        const event = new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+        });
+        await act(async () => card.dispatchEvent(event));
+        expect(event.defaultPrevented).toBe(true);
+    }
+    expect(select).toHaveBeenCalledTimes(2);
+    const nested = card.querySelector("button");
+    if (!nested) throw new Error("Missing nested action");
+    await act(async () =>
+        nested.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: " ",
                 bubbles: true,
                 cancelable: true,
-            });
-            await act(async () => card.dispatchEvent(event));
-            expect(event.defaultPrevented).toBe(true);
-        }
-        expect(select).toHaveBeenCalledTimes(2);
-        const nested = card.querySelector("button");
-        if (!nested) throw new Error("Missing nested action");
-        await act(async () =>
-            nested.dispatchEvent(
-                new KeyboardEvent("keydown", {
-                    key: " ",
-                    bubbles: true,
-                    cancelable: true,
-                }),
-            ),
-        );
-        expect(select).toHaveBeenCalledTimes(2);
-    });
-}
+            }),
+        ),
+    );
+    expect(select).toHaveBeenCalledTimes(2);
+});
+
+it("exposes comment selection as a native button separate from editing actions", async () => {
+    await act(async () =>
+        root.render(<PdfEditorCommentsPanel documentId="doc" />),
+    );
+    const select = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Select comment by Alex on page 1"]',
+    );
+    expect(select?.type).toBe("button");
+    expect(select?.getAttribute("aria-pressed")).toBe("false");
+    expect(select?.querySelector("button, textarea")).toBeNull();
+    await act(async () => select?.click());
+    expect(sdk.selectComment).toHaveBeenCalledOnce();
+});
 
 it.each(["Edit comment", "Reply"])(
     "focuses the composer opened with %s and keeps its clicks inside the editor",
@@ -179,6 +185,15 @@ it.each(["Edit comment", "Reply"])(
         const textarea = container.querySelector("textarea");
         expect(textarea).not.toBeNull();
         expect(document.activeElement).toBe(textarea);
+        for (const key of [" ", "Enter"]) {
+            const event = new KeyboardEvent("keydown", {
+                key,
+                bubbles: true,
+                cancelable: true,
+            });
+            await act(async () => textarea?.dispatchEvent(event));
+            expect(event.defaultPrevented).toBe(false);
+        }
         await act(async () => textarea?.click());
         expect(sdk.selectComment).not.toHaveBeenCalled();
         await act(async () =>
