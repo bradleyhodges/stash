@@ -42,27 +42,27 @@ export const ServicesModeStep = () => {
                 <div className="w-full px-6">
                     <button
                         type="button"
-                        className="group transiton-all relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-primary bg-primary/5 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
+                        className="group transition-[background-color,box-shadow,scale] relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-primary bg-primary/5 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
                         onClick={() => {
                             setValue("servicesMode", "stash-pro");
                             setCurrentStep(97);
                             setPreviousStep(6);
                         }}
                     >
-                        <div className="relative flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border border-primary-300/30 bg-white/40 transition-all duration-200 group-hover:border-primary group-hover:bg-primary">
+                        <div className="relative flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border border-primary-300/30 bg-white/40 transition-colors duration-200 group-hover:border-primary group-hover:bg-primary">
                             <Image
                                 src={StashIconColour}
                                 alt="Stash icon"
                                 width={100}
                                 height={100}
-                                className="absolute inset-0 size-6 translate-x-[calc(50%+1px)] translate-y-[calc(50%+1px)] transition-all duration-200 group-hover:opacity-0"
+                                className="absolute inset-0 size-6 translate-x-[calc(50%+1px)] translate-y-[calc(50%+1px)] transition-opacity duration-200 group-hover:opacity-0"
                             />
                             <Image
                                 src={StashIconWhite}
                                 alt="Stash icon"
                                 width={100}
                                 height={100}
-                                className="absolute inset-0 size-6 translate-x-[calc(50%+1px)] translate-y-[calc(50%+1px)] opacity-0 transition-all group-hover:opacity-100"
+                                className="absolute inset-0 size-6 translate-x-[calc(50%+1px)] translate-y-[calc(50%+1px)] opacity-0 transition-opacity group-hover:opacity-100"
                             />
                         </div>
 
@@ -93,17 +93,17 @@ export const ServicesModeStep = () => {
                 <div className="w-full px-6">
                     <button
                         type="button"
-                        className="group relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-gray-200 bg-white px-4.5 py-4 text-left transition-all outline-none hover:scale-101 hover:bg-white hover:shadow-xl hover:shadow-gray-700/5"
+                        className="group relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-gray-200 bg-white px-4.5 py-4 text-left transition-[background-color,box-shadow,scale] outline-none hover:scale-101 hover:bg-white hover:shadow-xl hover:shadow-gray-700/5"
                         onClick={() => {
                             setValue("servicesMode", "manual");
                             setCurrentStep(98);
                             setPreviousStep(6);
                         }}
                     >
-                        <div className="flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border border-gray-100 bg-gray-100 transition-all duration-200 group-hover:border-gray-200/80 group-hover:bg-gray-200/80">
+                        <div className="flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border border-gray-100 bg-gray-100 transition-colors duration-200 group-hover:border-gray-200/80 group-hover:bg-gray-200/80">
                             <IconSettings
                                 stroke={2}
-                                className="group-hover:text-text-gray-700 size-7 text-gray-500 transition-all duration-200"
+                                className="group-hover:text-gray-700 size-7 text-gray-500 transition-colors duration-200"
                             />
                         </div>
 

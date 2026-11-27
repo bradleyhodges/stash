@@ -64,7 +64,7 @@ export const InitialStep = () => {
                     className="group mt-6 h-11 w-full items-center justify-center gap-0 rounded-full"
                 >
                     Set up your Stash instance
-                    <div className="flex size-4 w-0 items-center justify-center opacity-0 transition-all duration-150 group-hover:ml-2 group-hover:w-4 group-hover:opacity-100">
+                    <div className="flex size-4 items-center justify-center opacity-0 transition-[opacity,translate] duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
                         <IconArrowRight stroke={3} className="size-4" />
                     </div>
                 </Button>

@@ -139,7 +139,7 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
                                     {insight.action}
                                     <IconArrowRight
                                         stroke={3}
-                                        className="size-4 opacity-30 transition-all duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
+                                        className="size-4 opacity-30 transition-[opacity,translate] duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
                                     />
                                 </Button>
                             </Link>

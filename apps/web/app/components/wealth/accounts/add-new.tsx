@@ -29,7 +29,7 @@ export const AddNewAccount = () => {
                     className="mr-2 size-4"
                 />
                 <span>Connect more</span>
-                <div className="flex h-4 w-0 items-center justify-center overflow-hidden opacity-0 transition-all duration-150 group-hover:ml-1 group-hover:w-4 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:translate-x-0.5 group-focus-visible:opacity-100">
+                <div className="flex ml-1 size-4 items-center justify-center overflow-hidden opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:translate-x-0.5 group-focus-visible:opacity-100">
                     <IconExternalLink
                         className="size-4! shrink-0 grow-0"
                         stroke={3}

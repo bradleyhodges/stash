@@ -60,14 +60,14 @@ export const SetupStepper = () => {
                                         : isCurrentStep
                                           ? "bg-white ring-primary"
                                           : "bg-gray-300 ring-gray-300",
-                                    "transition-width shrink-0 grow-0 overflow-hidden rounded-full ring-2 duration-200 ease-out",
+                                    "transition-[width,background-color] shrink-0 grow-0 overflow-hidden rounded-full ring-2 duration-200 ease-out",
                                 )}
                                 key={step.id}
                                 step={step.position}
                             >
                                 <StepperIndicator
                                     asChild
-                                    className="h-1.25 w-[inherit] rounded-full bg-inherit! transition-all duration-500 ease-out"
+                                    className="h-1.25 w-[inherit] rounded-full bg-inherit!"
                                 >
                                     <span className="sr-only">{step.id}</span>
                                 </StepperIndicator>
