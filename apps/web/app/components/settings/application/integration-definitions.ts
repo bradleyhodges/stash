@@ -140,10 +140,10 @@ export const integrations: readonly IntegrationDefinition[] = [
     },
 ];
 
-export function integrationFields(integration: IntegrationDefinition) {
+/** Select the integration's credentials in their configured form order. */
+export const integrationFields = (integration: IntegrationDefinition) => {
+    const keys = new Set(integration.fieldKeys);
     return configSections.integrations.flatMap((section) =>
-        section.fields.filter((field) =>
-            integration.fieldKeys.includes(field.key),
-        ),
+        section.fields.filter((field) => keys.has(field.key)),
     );
-}
+};

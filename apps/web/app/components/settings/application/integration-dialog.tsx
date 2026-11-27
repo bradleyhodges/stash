@@ -15,7 +15,7 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
     SettingsRequestError,
@@ -56,7 +56,8 @@ export function IntegrationDialog({
     const [error, setError] = useState("");
     const [conflict, setConflict] = useState(false);
     const [reloading, setReloading] = useState(false);
-    const fields = integrationFields(integration);
+    // The catalogue stays fixed while the user edits credentials or reloads their saved values.
+    const fields = useMemo(() => integrationFields(integration), [integration]);
     const submissionDraft = configDraftForSubmission(fields, snapshot, draft);
     const stale = conflict || snapshot.version !== state.version;
     const disabled = busy || reloading;
