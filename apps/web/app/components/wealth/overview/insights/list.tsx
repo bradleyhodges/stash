@@ -15,7 +15,7 @@ import {
     IconTrendingUp,
     type TablerIcon,
 } from "@tabler/icons-react";
-import { m } from "framer-motion";
+import { domMax, m } from "framer-motion";
 import Link from "next/link";
 import { useState } from "react";
 import type { Insight, InsightKind, InsightTone } from "@/lib/wealth/overview";
@@ -51,27 +51,19 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
             onFocus={() => setIsHovered(true)}
             onBlur={() => setIsHovered(false)}
         >
-            <LazyPresence>
+            <LazyPresence features={domMax}>
                 {insights.map((insight, index) => {
                     const Icon = insightIcon(insight);
 
                     return (
                         <m.li
                             key={insight.id}
+                            layout="position"
                             animate={{
-                                height: isHovered ? "auto" : 76,
-                                marginTop: isHovered
-                                    ? index > 0
-                                        ? 6
-                                        : 0
-                                    : index > 0
-                                      ? -(76 - (insights.length - index) * 12)
-                                      : 0,
-                                transform: isHovered
-                                    ? "scale(1)"
-                                    : index > 0
-                                      ? `scale(${1 - (index + 1) * 0.02})`
-                                      : "scale(1)",
+                                scale:
+                                    isHovered || index === 0
+                                        ? 1
+                                        : 1 - (index + 1) * 0.02,
                                 opacity: isHovered
                                     ? 1
                                     : index > 0
@@ -91,6 +83,13 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
                                     : "shadow-gray-300/20",
                             )}
                             style={{
+                                height: isHovered ? "auto" : 76,
+                                marginTop:
+                                    index === 0
+                                        ? 0
+                                        : isHovered
+                                          ? 6
+                                          : (insights.length - index) * 12 - 76,
                                 zIndex:
                                     index === 0 ? 20 : insights.length - index,
                             }}

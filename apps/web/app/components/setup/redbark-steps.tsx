@@ -283,7 +283,7 @@ const StepContent = ({
                         <span>{title}</span>
                     </DialogTitle>
 
-                    <DialogDescription className="mt-4 w-full space-y-2 text-center text-[14px] leading-[1.186rem] text-pretty will-change-transform">
+                    <DialogDescription className="mt-4 w-full space-y-2 text-center text-[14px] leading-[1.186rem] text-pretty">
                         {description}
                     </DialogDescription>
                 </div>

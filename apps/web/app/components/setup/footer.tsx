@@ -35,21 +35,18 @@ export const SetupFooter = () => {
                         y: 61,
                         scale: 0.95,
                         borderTopColor: "transparent",
-                        height: 0,
                     }}
                     animate={{
                         opacity: 1,
                         y: 0,
                         scale: 1,
                         borderTopColor: "var(--color-kumo-line)",
-                        height: "85px",
                     }}
                     exit={{
                         opacity: 0,
                         y: 61,
                         scale: 0.95,
                         borderTopColor: "transparent",
-                        height: 0,
                     }}
                     transition={{
                         duration: 0.2,

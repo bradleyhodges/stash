@@ -187,17 +187,14 @@ export function LogsPanel() {
                                     {logsReady && !logs.paused && (
                                         <m.li
                                             key="waiting-for-entries"
-                                            initial={{ opacity: 0, height: 0 }}
-                                            animate={{
-                                                opacity: 1,
-                                                height: "2.5rem",
-                                            }}
-                                            exit={{ opacity: 0, height: 0 }}
+                                            initial={{ opacity: 0, y: -4 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, y: -4 }}
                                             transition={{
                                                 duration: 0.2,
                                                 ease: "easeInOut",
                                             }}
-                                            className="flex flex-row items-center justify-center gap-2 space-y-1 bg-accent/10 px-4 py-3 text-xs"
+                                            className="flex min-h-10 flex-row items-center justify-center gap-2 space-y-1 bg-accent/10 px-4 py-3 text-xs"
                                         >
                                             <Spinner className="size-4 text-gray-400" />
                                             <span className="leading-none text-gray-600">
@@ -231,9 +228,9 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
     return (
         <m.li
             data-slot="log-entry"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
             className="w-full bg-white dark:bg-slate-900"
             transition={{
                 duration: 0.2,
@@ -282,9 +279,9 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                 <AnimatePresence>
                     <CollapsibleContent className="p-1">
                         <m.div
-                            initial={{ opacity: 0, scale: 0.95, height: 0 }}
-                            animate={{ opacity: 1, scale: 1, height: "auto" }}
-                            exit={{ opacity: 0, scale: 0.95, height: 0 }}
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
                             transition={{
                                 duration: 0.2,
                                 ease: "easeInOut",
