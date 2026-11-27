@@ -5,7 +5,7 @@ name: 'Next.js Bundle Analysis'
 
 env:
   HUSKY: 0
-  
+
 on:
   pull_request:
   push:
@@ -23,21 +23,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-
-      - name: Install Node.js
+      - run: echo "node_version=$(cat .github/nodejs.version)" >> $GITHUB_ENV
+      - name: "Install Node.js ${{ env.node_version }}"
         uses: actions/setup-node@v3
         with:
-          node-version: 26
+          node-version: "${{ env.node_version }}"
 
       - uses: pnpm/action-setup@v2
-        name: Install pnpm
+        name: Install pnpm and dependencies
         id: pnpm-install
         with:
-          version: 9
+          version: 12
           run_install: true
 
       - name: Restore next build
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         id: restore-build-cache
         env:
           cache-name: cache-next-build
@@ -45,11 +45,21 @@ jobs:
           # if you use a custom build directory, replace all instances of `.next` in this file with your build directory
           # ex: if your app builds to `dist`, replace `.next` with `dist`
           path: ./apps/web/.next/cache
-          key: ${{ runner.os }}-build-${{ env.cache-name }}
+            # Generate a new cache whenever packages or source files change.
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
+          # If source files changed but packages didn't, rebuild from a prior cache.
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
 
-      - name: Build next.js app
+      - name: Build Next.js app
         run: ./node_modules/.bin/next build
         working-directory: ./apps/web
+        env:
+          AUTH_SECRET: build-only-not-a-deployment-secret-000000
+          DATABASE_URL: postgresql://build:build@127.0.0.1:1/build
+          STASH_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          STASH_SOURCE_COMMIT: ${{ github.sha }}
+          CI: "true"
 
       # Here's the first place where next-bundle-analysis' own script is used
       # This step pulls the raw bundle stats for the current bundle
