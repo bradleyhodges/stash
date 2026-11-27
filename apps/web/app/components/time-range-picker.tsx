@@ -1,3 +1,5 @@
+"use client";
+
 import { Calendar } from "@repo/design-system/components/calendar";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
@@ -35,62 +37,89 @@ interface TimeRangePickerProps {
     className?: string;
 }
 
-const PRESETS: { value: TimeRangePeriod; label: string }[] = [
+const PRESETS = [
     { value: "week", label: "7d" },
     { value: "month", label: "30d" },
     { value: "year", label: "1y" },
     { value: "all", label: "All" },
-];
+] as const;
 
-export function TimeRangePicker({
+/** Keep edits local until Apply and discard them when the popover closes. */
+const CustomRangeEditor = ({
+    value,
+    today,
+    onApply,
+    onClose,
+}: {
+    value: TimeRangeValue;
+    today: Date;
+    onApply: (value: TimeRangeValue) => void;
+    onClose: () => void;
+}) => {
+    const [range, setRange] = React.useState<DateRange | undefined>(() =>
+        value.startDate || value.endDate
+            ? { from: value.startDate, to: value.endDate }
+            : undefined,
+    );
+
+    return (
+        <div className="p-3">
+            <Calendar
+                mode="range"
+                defaultMonth={range?.from}
+                selected={range}
+                onSelect={setRange}
+                numberOfMonths={2}
+                disabled={{ after: today }}
+            />
+            <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3">
+                <Button variant="outline" size="sm" onClick={onClose}>
+                    Cancel
+                </Button>
+                <Button
+                    size="sm"
+                    disabled={!range?.from || !range.to}
+                    onClick={() => {
+                        if (!range?.from || !range.to) return;
+                        onApply({
+                            period: "custom",
+                            startDate: range.from,
+                            endDate: range.to,
+                        });
+                        onClose();
+                    }}
+                >
+                    Apply
+                </Button>
+            </div>
+        </div>
+    );
+};
+
+/** Select a preset or edit a custom range using the calendar date at opening time. */
+export const TimeRangePicker = ({
     value,
     onChange,
     className,
-}: TimeRangePickerProps) {
-    const [isOpen, setIsOpen] = React.useState(false);
-    const [tempRange, setTempRange] = React.useState<DateRange | undefined>(
-        undefined,
-    );
-
-    // Sync tempRange when popover opens or value changes
-    React.useEffect(() => {
-        if (isOpen && value.startDate && value.endDate) {
-            setTempRange({ from: value.startDate, to: value.endDate });
-        } else if (isOpen && !value.startDate && !value.endDate) {
-            setTempRange(undefined);
-        }
-    }, [isOpen, value.startDate, value.endDate]);
-
-    const handlePresetClick = (period: TimeRangePeriod) => {
-        onChange({ period, startDate: undefined, endDate: undefined });
-    };
-
-    const handleCustomApply = () => {
-        if (tempRange?.from && tempRange?.to) {
-            onChange({
-                period: "custom",
-                startDate: tempRange.from,
-                endDate: tempRange.to,
-            });
-            setIsOpen(false);
-        }
-    };
-
-    const formatDateRange = () => {
-        if (value.startDate && value.endDate) {
-            return formatCustomRange(value.startDate, value.endDate);
-        }
-
-        return "Custom";
-    };
+}: TimeRangePickerProps) => {
+    const [openedAt, setOpenedAt] = React.useState<Date | null>(null);
+    const customLabel =
+        value.period === "custom" && value.startDate && value.endDate
+            ? formatCustomRange(value.startDate, value.endDate)
+            : "Custom";
 
     return (
         <ToggleGroup
             variant="outline"
             value={[value.period]}
             onValueChange={(next) => {
-                if (next && next[0] !== "custom")
-                    handlePresetClick(next as unknown as TimeRangePeriod);
+                const preset = PRESETS.find((item) => item.value === next[0]);
+                if (preset)
+                    onChange({
+                        period: preset.value,
+                        startDate: undefined,
+                        endDate: undefined,
+                    });
             }}
             className={className}
         >
@@ -100,48 +129,26 @@ export function TimeRangePicker({
                 </ToggleGroupItem>
             ))}
 
-            <Popover open={isOpen} onOpenChange={setIsOpen}>
-                <PopoverTrigger>
-                    <ToggleGroupItem value="custom">
-                        <CalendarIcon />
-                        {value.period === "custom"
-                            ? formatDateRange()
-                            : "Custom"}
-                    </ToggleGroupItem>
+            <Popover
+                open={openedAt !== null}
+                onOpenChange={(open) => setOpenedAt(open ? new Date() : null)}
+            >
+                <PopoverTrigger render={<ToggleGroupItem value="custom" />}>
+                    <CalendarIcon />
+                    {customLabel}
                 </PopoverTrigger>
-
                 <PopoverContent className="z-1100 w-auto p-0" align="end">
-                    <div className="p-3">
-                        <Calendar
-                            mode="range"
-                            defaultMonth={tempRange?.from}
-                            selected={tempRange}
-                            onSelect={setTempRange}
-                            numberOfMonths={2}
-                            disabled={{ after: new Date() }}
+                    {openedAt && (
+                        <CustomRangeEditor
+                            key={`${value.startDate?.getTime()}:${value.endDate?.getTime()}`}
+                            value={value}
+                            today={openedAt}
+                            onApply={onChange}
+                            onClose={() => setOpenedAt(null)}
                         />
-                        <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    setTempRange(undefined);
-                                    setIsOpen(false);
-                                }}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                size="sm"
-                                onClick={handleCustomApply}
-                                disabled={!tempRange?.from || !tempRange?.to}
-                            >
-                                Apply
-                            </Button>
-                        </div>
-                    </div>
+                    )}
                 </PopoverContent>
             </Popover>
         </ToggleGroup>
     );
-}
+};
