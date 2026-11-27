@@ -1,18 +1,35 @@
 "use client";
 
 import { SidebarFooter as BaseSidebarFooter } from "@repo/design-system/components/kumo/components/sidebar";
-import { capitalFirstChar } from "@repo/design-system/lib/utils";
+import { Spinner } from "@repo/design-system/components/spinner";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import type { BuildInfo } from "@/app/api/build-info/route";
+import { version as installedVersion } from "../../../../../../../package.json";
+import { WhatsNewReopen } from "../../../settings/application/whats-new/reopen";
 
-import { version as installedVersion } from "../../../../../../package.json";
-import { WhatsNewReopen } from "../../settings/application/whats-new/reopen";
+async function load<T>(url: string, signal: AbortSignal): Promise<T> {
+    const response = await fetch(url, { signal, cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok)
+        throw new Error(body.error || "Unable to load build info");
 
-const VERSION_BRANCH = capitalFirstChar(
-    installedVersion.split("-")[1] ?? "stable",
-);
+    return body as T;
+}
 
 export const SidebarFooter = () => {
+    const {
+        data: buildInfo,
+        isLoading,
+        error,
+    } = useQuery<BuildInfo>({
+        queryKey: ["build-info"],
+        queryFn: ({ signal }) => load<BuildInfo>(`/api/build-info`, signal),
+        staleTime: 30_000,
+        placeholderData: (previous) => previous,
+        retry: false,
+    });
     const [whatsNewOpen, setWhatsNewOpen] = useState(false);
 
     return (
@@ -48,7 +65,7 @@ export const SidebarFooter = () => {
 
                     <div className="flex min-w-0 flex-1 flex-col truncate px-2 last:pr-0">
                         <span className="font-bold">
-                            Stash {VERSION_BRANCH}
+                            Stash {isLoading ? <Spinner /> : buildInfo?.tag}
                         </span>
                         <span className="truncate">
                             <code className="bg-transparent p-0">
