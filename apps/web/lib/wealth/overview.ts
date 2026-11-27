@@ -356,9 +356,6 @@ export const balanceSheet = (
     currency: string,
 ): BalanceSheet => {
     // Restrict every collection to the reporting currency.
-    const accounts = portfolio.accounts.filter(
-        (account) => account.currency === currency,
-    );
     const liabilities = portfolio.liabilities.filter(
         (liability) => liability.currency === currency,
     );
@@ -369,7 +366,7 @@ export const balanceSheet = (
             liability.linkedAccountId ? [liability.linkedAccountId] : [],
         ),
     );
-    const standalone = accounts.filter((account) => !linked.has(account.id));
+    const linkedBalances = new Map<string, number>();
 
     const own: Record<OwnKey, number> = {
         cash: 0,
@@ -387,9 +384,16 @@ export const balanceSheet = (
         other: 0,
     };
 
-    // Positive standalone balances are cash; overdrawn ones are a debt.
-    for (const account of standalone) {
+    // Index linked balances as we account for standalone cash and overdrafts.
+    for (const account of portfolio.accounts) {
+        if (account.currency !== currency) continue;
         const balance = account.balance ?? 0;
+
+        if (linked.has(account.id)) {
+            if (!linkedBalances.has(account.id))
+                linkedBalances.set(account.id, balance);
+            continue;
+        }
 
         if (balance >= 0) own.cash += balance;
         else owe[/credit/i.test(account.type) ? "credit" : "other"] -= balance;
@@ -397,13 +401,11 @@ export const balanceSheet = (
 
     // A bank-linked liability in credit holds cash; otherwise it contributes its balance.
     for (const liability of liabilities) {
-        if (liability.balanceSource === "bank") {
-            const account = accounts.find(
-                (row) => row.id === liability.linkedAccountId,
+        if (liability.balanceSource === "bank" && liability.linkedAccountId)
+            own.cash += Math.max(
+                linkedBalances.get(liability.linkedAccountId) ?? 0,
+                0,
             );
-
-            own.cash += Math.max(account?.balance ?? 0, 0);
-        }
 
         owe[liability.type] += Math.max(liability.effectiveBalance ?? 0, 0);
     }
