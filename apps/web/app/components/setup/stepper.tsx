@@ -6,12 +6,14 @@ import {
     StepperItem,
 } from "@repo/design-system/components/stepper";
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { m } from "framer-motion";
+
+import { LazyPresence } from "@/app/components/lazy-presence";
 
 import { SETUP_STEPS } from "@/app/components/setup/step-config";
 import { useSetupStore } from "@/app/state/setup";
 
-const MotionStepper = motion.create(Stepper);
+const MotionStepper = m.create(Stepper);
 const VISIBLE_SETUP_STEPS = SETUP_STEPS.slice(1).filter(
     (step) => step.position <= 10,
 );
@@ -22,7 +24,7 @@ export const SetupStepper = () => {
         currentStep === 97 || currentStep === 98 ? 6 : currentStep;
 
     return (
-        <AnimatePresence initial={false}>
+        <LazyPresence initial={false}>
             {!hideStepper && (
                 <MotionStepper
                     initial={{
@@ -74,6 +76,6 @@ export const SetupStepper = () => {
                     })}
                 </MotionStepper>
             )}
-        </AnimatePresence>
+        </LazyPresence>
     );
 };

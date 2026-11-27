@@ -15,10 +15,12 @@ import { ConfettiButton } from "@repo/design-system/components/magic/confetti";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconBook, IconConfetti } from "@tabler/icons-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { m } from "framer-motion";
 import Image, { type StaticImageData } from "next/image";
 import { useMemo, useState } from "react";
 import ReactDOM from "react-dom";
+
+import { LazyPresence } from "@/app/components/lazy-presence";
 
 import WalkthroughImage1 from "@/app/assets/img/setup/redbark-walkthrough/step1.png";
 import WalkthroughImage2 from "@/app/assets/img/setup/redbark-walkthrough/step2.gif";
@@ -160,13 +162,13 @@ export const RedBarkSteps = ({
 
             <DialogContent className="gap-0 p-0 [&>button:last-child]:text-white">
                 <div className="space-y-6 overflow-hidden">
-                    <AnimatePresence initial={false} mode="wait">
+                    <LazyPresence initial={false} mode="wait">
                         <StepContent
                             key={step.image?.src}
                             step={currentStep}
                             {...step}
                         />
-                    </AnimatePresence>
+                    </LazyPresence>
 
                     <div className="flex flex-col justify-between gap-4 px-6 pt-3 pb-6 sm:flex-row sm:items-center">
                         <div className="flex justify-center space-x-1.5 max-sm:order-1">
@@ -238,7 +240,7 @@ const StepContent = ({
     description: React.ReactNode;
 }) => {
     return (
-        <motion.div
+        <m.div
             key={step}
             initial={{
                 opacity: 0,
@@ -293,6 +295,6 @@ const StepContent = ({
                     </DialogDescription>
                 </div>
             </DialogHeader>
-        </motion.div>
+        </m.div>
     );
 };

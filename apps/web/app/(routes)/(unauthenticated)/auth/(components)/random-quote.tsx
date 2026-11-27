@@ -2,8 +2,10 @@
 
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useEffect, useState } from "react";
+
+import { LazyPresence } from "@/app/components/lazy-presence";
 
 import { MONEY_QUOTES } from "../quotes";
 
@@ -17,8 +19,8 @@ export const RandomQuote = ({ className }: { className?: string }) => {
     if (!quote) return null;
 
     return (
-        <AnimatePresence>
-            <motion.p
+        <LazyPresence>
+            <m.p
                 initial={{ opacity: 0, filter: "blur(10px)", y: 2 }}
                 animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
                 exit={{ opacity: 0, filter: "blur(10px)", y: -2 }}
@@ -30,7 +32,7 @@ export const RandomQuote = ({ className }: { className?: string }) => {
                 )}
             >
                 {quote}
-            </motion.p>
-        </AnimatePresence>
+            </m.p>
+        </LazyPresence>
     );
 };

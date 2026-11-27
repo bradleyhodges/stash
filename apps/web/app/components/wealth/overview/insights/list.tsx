@@ -15,11 +15,13 @@ import {
     IconTrendingUp,
     type TablerIcon,
 } from "@tabler/icons-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { m } from "framer-motion";
 import Link from "next/link";
 import { useState } from "react";
 import type { Insight, InsightKind, InsightTone } from "@/lib/wealth/overview";
 import { toneStyles } from "../../shared/visual-tones";
+
+import { LazyPresence } from "@/app/components/lazy-presence";
 
 const TONE_BADGE: Record<InsightTone, string> = {
     attention: toneStyles.amber.badge,
@@ -49,12 +51,12 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
             onFocus={() => setIsHovered(true)}
             onBlur={() => setIsHovered(false)}
         >
-            <AnimatePresence>
+            <LazyPresence>
                 {insights.map((insight, index) => {
                     const Icon = insightIcon(insight);
 
                     return (
-                        <motion.li
+                        <m.li
                             key={insight.id}
                             animate={{
                                 height: isHovered ? "auto" : 76,
@@ -141,10 +143,10 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
                                     />
                                 </Button>
                             </Link>
-                        </motion.li>
+                        </m.li>
                     );
                 })}
-            </AnimatePresence>
+            </LazyPresence>
         </ul>
     );
 };

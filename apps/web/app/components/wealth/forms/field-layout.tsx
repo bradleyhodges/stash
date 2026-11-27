@@ -1,6 +1,6 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, domMax, LazyMotion, m } from "framer-motion";
 import { Fragment, type ReactNode } from "react";
 
 import { InfoPopover } from "../shared/info-popover";
@@ -35,7 +35,7 @@ export function FieldLayout({
     const horizontal = orientation === "horizontal";
     const Comp = horizontal ? "li" : "div";
     const description = hint && (
-        <motion.p
+        <m.p
             layout="position"
             key="hint"
             id={`${id}-hint`}
@@ -46,7 +46,7 @@ export function FieldLayout({
             transition={{ duration: 0.2, ease: "easeInOut" }}
         >
             {hint}
-        </motion.p>
+        </m.p>
     );
 
     return (
@@ -61,66 +61,68 @@ export function FieldLayout({
             data-orientation={orientation}
             key={`${id}-${label}-component`}
         >
-            <AnimatePresence key={`${id}-${label}-animate`}>
-                <motion.div
-                    layout
-                    className={cn(
-                        "flex gap-1",
-                        showLabel ? "min-h-5" : "sr-only",
-                        horizontal
-                            ? "min-w-0 flex-col items-start gap-0.5 sm:w-64 sm:shrink-0 md:w-86"
-                            : "items-center",
-                    )}
-                    data-slot="field-layout"
-                    key={`${id}-${label}-field-layout`}
-                >
-                    <div className="flex items-center gap-1" key="label">
-                        <label
-                            htmlFor={id}
-                            className="flex items-center gap-0.5 text-sm font-semibold text-[#32373d] dark:text-foreground"
-                            data-slot="field-label"
-                        >
-                            {label}
-                            {optional && (
-                                <Badge
-                                    variant="secondary"
-                                    className="text-gray-500"
-                                >
-                                    Optional
-                                </Badge>
-                            )}
-                            {advanced && (
-                                <Badge variant="destructive">Advanced</Badge>
-                            )}
-                        </label>
-
-                        {showLabel && help && (
-                            <Fragment key="help">
-                                <InfoPopover title={label}>{help}</InfoPopover>
-                            </Fragment>
+            <LazyMotion features={domMax}>
+                <AnimatePresence key={`${id}-${label}-animate`}>
+                    <m.div
+                        layout
+                        className={cn(
+                            "flex gap-1",
+                            showLabel ? "min-h-5" : "sr-only",
+                            horizontal
+                                ? "min-w-0 flex-col items-start gap-0.5 sm:w-64 sm:shrink-0 md:w-86"
+                                : "items-center",
                         )}
-                    </div>
-
-                    {horizontal && description}
-                </motion.div>
-
-                {horizontal ? (
-                    <motion.div
-                        className="w-full min-w-0 space-y-1 sm:max-w-lg"
-                        layout="position"
-                        data-slot="field-children"
-                        key={`${id}-${label}-field-children`}
+                        data-slot="field-layout"
+                        key={`${id}-${label}-field-layout`}
                     >
-                        {children}
-                    </motion.div>
-                ) : (
-                    <Fragment key={`${id}-${label}-field-children`}>
-                        {children}
-                    </Fragment>
-                )}
+                        <div className="flex items-center gap-1" key="label">
+                            <label
+                                htmlFor={id}
+                                className="flex items-center gap-0.5 text-sm font-semibold text-[#32373d] dark:text-foreground"
+                                data-slot="field-label"
+                            >
+                                {label}
+                                {optional && (
+                                    <Badge
+                                        variant="secondary"
+                                        className="text-gray-500"
+                                    >
+                                        Optional
+                                    </Badge>
+                                )}
+                                {advanced && (
+                                    <Badge variant="destructive">Advanced</Badge>
+                                )}
+                            </label>
 
-                {!horizontal && description}
-            </AnimatePresence>
+                            {showLabel && help && (
+                                <Fragment key="help">
+                                    <InfoPopover title={label}>{help}</InfoPopover>
+                                </Fragment>
+                            )}
+                        </div>
+
+                        {horizontal && description}
+                    </m.div>
+
+                    {horizontal ? (
+                        <m.div
+                            className="w-full min-w-0 space-y-1 sm:max-w-lg"
+                            layout="position"
+                            data-slot="field-children"
+                            key={`${id}-${label}-field-children`}
+                        >
+                            {children}
+                        </m.div>
+                    ) : (
+                        <Fragment key={`${id}-${label}-field-children`}>
+                            {children}
+                        </Fragment>
+                    )}
+
+                    {!horizontal && description}
+                </AnimatePresence>
+            </LazyMotion>
         </Comp>
     );
 }

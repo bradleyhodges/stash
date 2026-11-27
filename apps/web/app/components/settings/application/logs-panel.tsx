@@ -28,8 +28,10 @@ import {
     IconPlayerPlayFilled,
     IconRefresh,
 } from "@tabler/icons-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { useMemo } from "react";
+
+import { LazyPresence } from "@/app/components/lazy-presence";
 
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import { ConfigSectionContent, ConfigSubsectionHeader } from "./config-section";
@@ -181,9 +183,9 @@ export function LogsPanel() {
                                 aria-label="Application log entries"
                                 className="m-0! w-full divide-y divide-kumo-line rounded-lg border-t border-kumo-line bg-accent text-sm"
                             >
-                                <AnimatePresence>
+                                <LazyPresence>
                                     {logsReady && !logs.paused && (
-                                        <motion.li
+                                        <m.li
                                             key="waiting-for-entries"
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{
@@ -201,7 +203,7 @@ export function LogsPanel() {
                                             <span className="leading-none text-gray-600">
                                                 Waiting for new log entries…
                                             </span>
-                                        </motion.li>
+                                        </m.li>
                                     )}
 
                                     {[...logs.entries]
@@ -212,7 +214,7 @@ export function LogsPanel() {
                                                 entry={entry}
                                             />
                                         ))}
-                                </AnimatePresence>
+                                </LazyPresence>
                             </ol>
                         </div>
                     </ScrollArea>
@@ -227,7 +229,7 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
     const output = useMemo(() => JSON.stringify(entry, null, 4), [entry]);
 
     return (
-        <motion.li
+        <m.li
             data-slot="log-entry"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -279,7 +281,7 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
 
                 <AnimatePresence>
                     <CollapsibleContent className="p-1">
-                        <motion.div
+                        <m.div
                             initial={{ opacity: 0, scale: 0.95, height: 0 }}
                             animate={{ opacity: 1, scale: 1, height: "auto" }}
                             exit={{ opacity: 0, scale: 0.95, height: 0 }}
@@ -308,11 +310,11 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                                     ))}
                                 </CodeBlockContent>
                             </CodeBlock>
-                        </motion.div>
+                        </m.div>
                     </CollapsibleContent>
                 </AnimatePresence>
             </Collapsible>
-        </motion.li>
+        </m.li>
     );
 }
 

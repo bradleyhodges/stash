@@ -3,14 +3,16 @@
 import StashLogoColour from "@repo/design-system/branding/stash/logo@colour.svg";
 import StashLogoWhite from "@repo/design-system/branding/stash/logo@white.svg";
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { m } from "framer-motion";
 import Image from "next/image";
 
-const MotionImage = motion.create(Image);
+import { LazyPresence } from "@/app/components/lazy-presence";
+
+const MotionImage = m.create(Image);
 
 export const StashLogo = ({ className }: { className?: string }) => {
     return (
-        <AnimatePresence>
+        <LazyPresence>
             <MotionImage
                 src={StashLogoWhite}
                 alt="Stash"
@@ -25,13 +27,13 @@ export const StashLogo = ({ className }: { className?: string }) => {
                 exit={{ opacity: 0, filter: "blur(10px) scale(0.9)" }}
                 transition={{ duration: 0.4, ease: "easeInOut", delay: 0.2 }}
             />
-        </AnimatePresence>
+        </LazyPresence>
     );
 };
 
 export const StashLogoMobile = ({ className }: { className?: string }) => {
     return (
-        <AnimatePresence>
+        <LazyPresence>
             <MotionImage
                 src={StashLogoColour}
                 alt="Stash"
@@ -43,6 +45,6 @@ export const StashLogoMobile = ({ className }: { className?: string }) => {
                 exit={{ opacity: 0, filter: "blur(10px) scale(0.9)" }}
                 transition={{ duration: 0.4, ease: "easeInOut", delay: 0.2 }}
             />
-        </AnimatePresence>
+        </LazyPresence>
     );
 };

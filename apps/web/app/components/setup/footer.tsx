@@ -3,9 +3,11 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight } from "@tabler/icons-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useRef } from "react";
 import { type UseFormTrigger, useFormContext } from "react-hook-form";
+
+import { LazyPresence } from "@/app/components/lazy-presence";
 
 import {
     nextSetupPosition,
@@ -25,9 +27,9 @@ export const SetupFooter = () => {
     } = useFormContext<FormSchema>();
 
     return (
-        <AnimatePresence initial={false}>
+        <LazyPresence initial={false}>
             {!hideFooter && (
-                <motion.div
+                <m.div
                     initial={{
                         opacity: 0,
                         y: 61,
@@ -75,9 +77,9 @@ export const SetupFooter = () => {
                         isSubmitting={isSubmitting}
                         isLoading={isLoading}
                     />
-                </motion.div>
+                </m.div>
             )}
-        </AnimatePresence>
+        </LazyPresence>
     );
 };
 
