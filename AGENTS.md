@@ -45,7 +45,7 @@ The pnpm workspace includes the applications in `apps/*` and the shared packages
 | `release-notes/` | Versioned release notes and the catalogue used by the application. |
 | `scripts/` | Repository utilities for Docker builds, lint reporting, asset optimisation, rate history and versioning. |
 | `.github/workflows/` | GitHub Actions workflows for repository checks and Next.js bundle analysis. |
-| `.husky/` | Git hook installation and the pre-commit and commit-message hooks. |
+| `.husky/` | Git hook installation, staged-file linting, commit-message validation and automatic version bumps. |
 | `.agents/skills/` | Project-local agent skills. |
 | `.deepsec/` | DeepSec scanner configuration and project-specific matchers. |
 | `.vscode/` | Shared VS Code settings and extension recommendations. |

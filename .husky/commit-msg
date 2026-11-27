@@ -1,7 +1,1 @@
-node scripts/bump-version.mjs "$1"
-
-if [ "$OS" = "Windows_NT" ]; then
-  npx.cmd --no -- commitlint --edit "$1"
-else
-  npx --no -- commitlint --edit "$1"
-fi
+pnpm exec commitlint --edit "$1" && node scripts/bump-version.mjs "$1"

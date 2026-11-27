@@ -89,6 +89,7 @@ Must be one of the following:
 * **chore**: Commits that cover maintenance and routine tasks that do not change application 
              behaviour, add features, or fix bugs (initial commit, configuration and ignore files, 
              dependency and tooling updates, etc.)
+* **release**: Commits which accompany application releases
 
 #### When to use `chore` over something else
 `chore` should be used for changes made to dependencies and tooling, configuration and ignore files, repo/project 
@@ -109,7 +110,6 @@ Examples of when `chore` is applicable:
 ```text
 chore: update dependencies
 chore(deps): bump eslint to v9
-chore(release): prepare v1.4.0
 ```
 
 ##### Configuration & ignore files
@@ -145,6 +145,7 @@ The following scopes are supported:
 * **web** (the `apps/web` app)
 * **core** (the `apps/server` app)
 * **release-notes**
+* **major** - can only be used with scope `release` (eg. `release(major)`)
 
 The following Stash application-functionality specific scope themes are also supported and should be used 
 where the commit targets broad fixes, features, performance, functionality, and other changes to that 
