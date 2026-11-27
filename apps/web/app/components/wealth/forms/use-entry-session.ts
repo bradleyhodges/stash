@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+} from "react";
 import { toast } from "sonner";
 
 import { useInstanceIdentity } from "@/app/context/instance-config";
@@ -15,8 +21,12 @@ import {
 } from "./discard-feedback";
 import { type FormValidation, focusFormError, useAppForm } from "./form-state";
 
+type SaveState =
+    | { status: "idle" | "saving" }
+    | { status: "failed"; message: string };
+
 /** Own one editing session, including retries, navigation protection, and draft reset. */
-export function useEntrySession({
+export const useEntrySession = ({
     dirty,
     trackFormChanges,
     initiallyOpen,
@@ -40,11 +50,12 @@ export function useEntrySession({
     validate?: FormValidation;
     url?: string | false;
     returnUrl?: string;
-}) {
+}) => {
     const { currency: defaultCurrency } = useInstanceIdentity();
-    const [open, setOpen] = useState(false);
-    const [pending, setPending] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+
+    // Parent-owned drafts must initialise before their uncontrolled fields first mount.
+    const [open, setOpen] = useState(initiallyOpen && !onOpen);
+    const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
     const [session, setSession] = useState(0);
     const [currency, setCurrency] = useState(defaultCurrency);
     const sessionCurrency = useRef(defaultCurrency);
@@ -71,23 +82,41 @@ export function useEntrySession({
                         (form.current &&
                             formChanged.current?.(appForm.fields)))),
         );
-    const begin = useCallback(() => {
+
+    /** Claim the session once when its trigger, initial props and URL coincide. */
+    const activate = useCallback(() => {
+        if (requestId.current) return false;
+
         dismissed.current = false;
         sessionCurrency.current = defaultCurrency;
-        setCurrency(defaultCurrency);
         requestId.current = crypto.randomUUID();
         submittedSnapshot.current = null;
+        onOpen?.();
+
+        return true;
+    }, [defaultCurrency, onOpen]);
+
+    const begin = useCallback(() => {
+        if (!activate()) return;
+
+        setCurrency(defaultCurrency);
         reset();
         setSession((value) => value + 1);
-        setError(null);
-        onOpen?.();
+        setSaveState({ status: "idle" });
         setOpen(true);
-    }, [defaultCurrency, onOpen, reset]);
+    }, [activate, defaultCurrency, reset]);
+
+    const openInitialSession = useEffectEvent(() => {
+        // An initially visible form already has fresh fields and its opening currency.
+        if (open) activate();
+        else begin();
+    });
+
     useEffect(() => {
         if (!initiallyOpen || openedInitially.current) return;
         openedInitially.current = true;
-        begin();
-    }, [initiallyOpen, begin]);
+        openInitialSession();
+    }, [initiallyOpen]);
     useUnsavedChanges(isDirty, open, undefined, {
         isBlocked: () => saving.current,
         onBlocked: () => {
@@ -117,6 +146,9 @@ export function useEntrySession({
     const closeDialog = () => {
         feedback.stop();
         dismissed.current = true;
+        requestId.current = "";
+        saving.current = false;
+        setSaveState({ status: "idle" });
         setOpen(false);
         onClose?.();
     };
@@ -141,21 +173,34 @@ export function useEntrySession({
     };
     const submit = appForm.methods.handleSubmit(
         async () => {
-            if (saving.current || submitDisabled || !form.current) return;
-            const data = new FormData(form.current);
-            const snapshot = formSnapshot(form.current);
             if (
-                submittedSnapshot.current !== null &&
-                submittedSnapshot.current !== snapshot
+                dismissed.current ||
+                saving.current ||
+                submitDisabled ||
+                !form.current
+            )
+                return;
+            const submittedForm = form.current;
+            const data = new FormData(submittedForm);
+            const snapshot = formSnapshot(submittedForm);
+            if (
+                !requestId.current ||
+                (submittedSnapshot.current !== null &&
+                    submittedSnapshot.current !== snapshot)
             )
                 requestId.current = crypto.randomUUID();
             submittedSnapshot.current = snapshot;
+            const submissionId = requestId.current;
+            const ownsSubmission = () =>
+                requestId.current === submissionId &&
+                form.current === submittedForm;
+            let outcome: SaveState = { status: "idle" };
+
             saving.current = true;
-            setPending(true);
-            setError(null);
+            setSaveState({ status: "saving" });
             try {
                 const promise = Promise.resolve().then(() =>
-                    onSubmit(data, requestId.current),
+                    onSubmit(data, submissionId),
                 );
                 toast.promise(promise, {
                     loading: "Saving…",
@@ -164,17 +209,18 @@ export function useEntrySession({
                     error: saveError,
                 });
                 const result = await promise;
-                if (result !== false) {
-                    saving.current = false;
-                    dismissed.current = true;
+                if (result !== false && ownsSubmission()) {
                     reset();
                     close();
                 }
             } catch (failure) {
-                setError(saveError(failure));
+                outcome = { status: "failed", message: saveError(failure) };
             } finally {
-                saving.current = false;
-                setPending(false);
+                // A completed save can outlive the route or a replacement form.
+                if (ownsSubmission()) {
+                    saving.current = false;
+                    setSaveState(outcome);
+                }
             }
         },
         () => focusFormError(appForm),
@@ -183,8 +229,8 @@ export function useEntrySession({
     return {
         appForm,
         open,
-        pending,
-        error,
+        pending: saveState.status === "saving",
+        error: saveState.status === "failed" ? saveState.message : null,
         session,
         currency,
         feedback,
@@ -197,7 +243,7 @@ export function useEntrySession({
         readCurrency,
         submit,
     };
-}
+};
 
 function saveError(failure: unknown) {
     return failure instanceof Error

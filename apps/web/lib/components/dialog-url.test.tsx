@@ -1,4 +1,4 @@
-import { act, StrictMode } from "react";
+import { act, StrictMode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -68,6 +68,22 @@ const GuardedPage = () => {
     return dialog();
 };
 
+/** Initialise the parent draft before the uncontrolled field reads its default. */
+const InitialDraftDialog = () => {
+    const [name, setName] = useState("");
+
+    return (
+        <EntryDialog
+            initiallyOpen
+            title="Edit home"
+            onOpen={() => setName("Saved home")}
+            onSubmit={async () => {}}
+        >
+            <input name="name" defaultValue={name} />
+        </EntryDialog>
+    );
+};
+
 it("changes the URL on opening and restores the dialog through Back and Forward", async () => {
     const opened = vi.fn();
     await act(async () => root.render(dialog(opened)));
@@ -124,6 +140,67 @@ it("opens only one copy on a direct new URL, including Strict Mode", async () =>
     await act(async () => button("Cancel").click());
     expect(location.pathname).toBe("/property");
     expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
+});
+
+it("starts one session when an initially open dialog also matches the URL", async () => {
+    history.replaceState({}, "", "/property/home");
+    const opened = vi.fn();
+    await act(async () =>
+        root.render(
+            <StrictMode>
+                <EntryDialog
+                    initiallyOpen
+                    title="Edit home"
+                    url="/property/home"
+                    onOpen={opened}
+                    onSubmit={async () => {}}
+                >
+                    <Field name="name" label="Name" defaultValue="Home" />
+                </EntryDialog>
+            </StrictMode>,
+        ),
+    );
+    expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull();
+    expect(opened).toHaveBeenCalledTimes(1);
+});
+
+it("mounts uncontrolled fields with the initial draft supplied by the parent", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await act(async () => root.render(<InitialDraftDialog />));
+    expect(
+        document.querySelector<HTMLInputElement>('input[name="name"]')?.value,
+    ).toBe("Saved home");
+    await act(async () => button("Cancel").click());
+    expect(confirm).not.toHaveBeenCalled();
+});
+
+it("leaves the current route alone when a submitted dialog unmounts before completion", async () => {
+    let finish!: () => void;
+    const submit = vi.fn(
+        () =>
+            new Promise<void>((resolve) => {
+                finish = resolve;
+            }),
+    );
+    const close = vi.fn();
+    await act(async () =>
+        root.render(
+            <EntryDialog
+                initiallyOpen
+                title="Edit home"
+                onClose={close}
+                onSubmit={submit}
+            >
+                <Field name="name" label="Name" defaultValue="Home" />
+            </EntryDialog>,
+        ),
+    );
+    await act(async () => button("Save").click());
+    expect(submit).toHaveBeenCalledTimes(1);
+
+    await act(async () => root.render(null));
+    await act(async () => finish());
+    expect(close).not.toHaveBeenCalled();
 });
 
 it("keeps nested actions on the primary URL and blocks dirty Close", async () => {

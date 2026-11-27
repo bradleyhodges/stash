@@ -80,6 +80,28 @@ it("reports removed records at the end of the collection without repeating reque
     expect(container.textContent).toContain("Missing record");
     expect(onPage).not.toHaveBeenCalled();
 });
+it("searches earlier pages once when navigation starts at the end of the collection", async () => {
+    await act(async () => root.render(<Collection page={3} />));
+    await act(async () => root.render(<Collection page={3} />));
+    expect(onPage.mock.calls).toEqual([[1]]);
+    expect(container.textContent).not.toContain("Missing record");
+
+    await act(async () => root.render(<Collection page={1} hasMore />));
+    expect(onPage.mock.calls).toEqual([[1], [2]]);
+    await act(async () => root.render(<Collection page={2} hasMore />));
+    expect(onPage.mock.calls).toEqual([[1], [2]]);
+    expect(container.textContent).toContain("Missing record");
+});
+it("focuses an earlier page's record after navigating from a later page", async () => {
+    await act(async () => root.render(<Collection page={2} />));
+    expect(onPage.mock.calls).toEqual([[1]]);
+    await act(async () =>
+        root.render(<Collection page={1} hasMore id="account-saver" />),
+    );
+    expect(document.activeElement?.id).toBe("account-saver");
+    expect(container.textContent).not.toContain("Missing record");
+    expect(onPage.mock.calls).toEqual([[1]]);
+});
 it("decodes the record id without treating reserved characters as selectors", async () => {
     window.history.replaceState(
         null,
