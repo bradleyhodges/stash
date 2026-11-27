@@ -34,10 +34,14 @@
         "deepsec-scan": "cd .deepsec && pnpm deepsec scan",
         "doctor": "npx react-doctor@latest",
         "knip:production": "knip --production",
-        "knip:strict": "knip --production --strict"
+        "knip:strict": "knip --production --strict",
+        "prepare": "node .husky/install.mjs",
+        "commit": "commit"
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.7",
+        "@commitlint/cli": "^21.2.4",
+        "@commitlint/config-conventional": "^21.2.4",
         "@semantic-release/changelog": "^7.0.0",
         "@semantic-release/git": "^11.0.1",
         "@total-typescript/ts-reset": "^0.6.1",
@@ -47,8 +51,10 @@
         "dayjs": "^1.11.23",
         "deepsec": "^2.3.16",
         "gzip-size": "^7.0.0",
+        "husky": "^9.1.7",
         "ignore": "^7.0.16",
         "knip": "^6.46.1",
+        "lint-staged": "16.4.0",
         "mkdirp": "^3.0.1",
         "next": "16.4.6",
         "ora": "^10.0.0",

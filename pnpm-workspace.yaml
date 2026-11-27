@@ -149,14 +149,14 @@ trustPolicyExclude:
 patchedDependencies:
     next-auth@4.24.15: packages/auth/patches/next-auth@4.24.15.patch
 permissions:
-    '@parcel/watcher':
-      build: true
-    '@ui-sdk/core':
-      skills: true
+    "@parcel/watcher":
+        build: true
+    "@ui-sdk/core":
+        skills: true
     drizzle-kit:
         skills: true
     unrs-resolver:
         build: true
 skills:
-  dirs:
-    - .agents/skills
+    dirs:
+        - .agents/skills

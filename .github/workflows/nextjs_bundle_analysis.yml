@@ -1,5 +1,8 @@
 name: "Next.js Bundle Analysis"
 
+env:
+  HUSKY: 0
+
 on:
   push:
     branches:
@@ -14,7 +17,7 @@ on:
 defaults:
   run:
     # change this if your nextjs app does not live at the root of the repo
-    working-directory: ./apps/portal
+    working-directory: ./apps/www
 
 jobs:
   analyze:

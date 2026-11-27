@@ -1,5 +1,8 @@
 name: Check
 
+env:
+  HUSKY: 0
+  
 on:
   push:
     branches:
