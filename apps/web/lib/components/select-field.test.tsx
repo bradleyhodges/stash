@@ -3,7 +3,10 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { ListSelectField } from "../../app/components/wealth/forms/select-field";
+import {
+    ListSelectField,
+    TimezoneSelectField,
+} from "../../app/components/wealth/forms/select-field";
 
 type ChangeHandler = NonNullable<
     SelectRootProps<string | null>["onValueChange"]
@@ -135,6 +138,61 @@ it.each([
         ).toContain(values[1]);
     },
 );
+
+it("reuses zone formatters and refreshes seasonal offsets when reopened", async () => {
+    // jsdom omits the scrolling API used to reveal the highlighted command.
+    const scroll = Object.getOwnPropertyDescriptor(
+        HTMLElement.prototype,
+        "scrollIntoView",
+    );
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+        configurable: true,
+        value: vi.fn(),
+    });
+    const supported = vi
+        .spyOn(Intl, "supportedValuesOf")
+        .mockReturnValue(["Australia/Lord_Howe"]);
+    const format = vi.spyOn(Intl, "DateTimeFormat");
+    try {
+        vi.setSystemTime(new Date("2026-01-15T10:00:00Z"));
+        await act(async () =>
+            root.render(<TimezoneSelectField label="Time zone" value="UTC" />),
+        );
+        const trigger =
+            container.querySelector<HTMLButtonElement>('[role="combobox"]');
+        if (!trigger) throw new Error("Missing time zone picker");
+        const constructions = () =>
+            format.mock.calls.filter(
+                ([, options]) => options?.timeZoneName === "shortOffset",
+            ).length;
+
+        expect(constructions()).toBe(0);
+        await act(async () => trigger.click());
+        expect(document.body.textContent).toContain(
+            "GMT+11Australia/Lord Howe",
+        );
+        expect(constructions()).toBe(2);
+
+        await act(async () => trigger.click());
+        vi.setSystemTime(new Date("2026-07-15T10:00:00Z"));
+        await act(async () => trigger.click());
+        expect(document.body.textContent).toContain(
+            "GMT+10:30Australia/Lord Howe",
+        );
+        expect(constructions()).toBe(2);
+    } finally {
+        if (scroll)
+            Object.defineProperty(
+                HTMLElement.prototype,
+                "scrollIntoView",
+                scroll,
+            );
+        else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+        supported.mockRestore();
+        format.mockRestore();
+        vi.useRealTimers();
+    }
+});
 
 it("allows choosing and clearing an optional account", async () => {
     const changed = vi.fn<ChangeHandler>();

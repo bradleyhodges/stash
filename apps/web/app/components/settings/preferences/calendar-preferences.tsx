@@ -18,12 +18,14 @@ import {
 } from "../../wealth/forms/select-field";
 import { LoadState, RefreshNotice } from "../../wealth/shared/load-state";
 
+const monthFormatter = new Intl.DateTimeFormat("en", {
+    month: "long",
+    timeZone: "UTC",
+});
+
 const months = Array.from({ length: 12 }, (_, index) => ({
     value: index + 1,
-    label: new Intl.DateTimeFormat("en", {
-        month: "long",
-        timeZone: "UTC",
-    }).format(new Date(Date.UTC(2001, index, 1))),
+    label: monthFormatter.format(Date.UTC(2001, index, 1)),
 }));
 
 /** Edit a complete calendar atomically, preserving unsaved choices on network failure. */

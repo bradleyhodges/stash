@@ -33,7 +33,7 @@ import {
     type ReactElement,
     type ReactNode,
     useId,
-    useMemo,
+    useRef,
     useState,
 } from "react";
 
@@ -233,6 +233,56 @@ function selectValue(value: string | number | null) {
     return value === null || value === "" ? null : String(value);
 }
 
+interface TimezoneChoice {
+    value: string;
+    label: string;
+    offset: string;
+    numericOffset: number;
+}
+
+/** Retain one offset formatter for each supported zone requested by this picker. */
+const offsetFormatter = (
+    formatters: Map<string, Intl.DateTimeFormat>,
+    timeZone: string,
+): Intl.DateTimeFormat => {
+    const cached = formatters.get(timeZone);
+    if (cached) return cached;
+
+    const formatter = new Intl.DateTimeFormat("en", {
+        timeZone,
+        timeZoneName: "shortOffset",
+    });
+    formatters.set(timeZone, formatter);
+    return formatter;
+};
+
+/** Recalculate and order the offsets for one instant, including fractional hours and summer time. */
+const timezoneChoices = (
+    formatters: Map<string, Intl.DateTimeFormat>,
+): TimezoneChoice[] => {
+    const now = new Date();
+
+    return ["UTC", ...Intl.supportedValuesOf("timeZone")]
+        .map((timezone) => {
+            const offset =
+                offsetFormatter(formatters, timezone)
+                    .formatToParts(now)
+                    .find((part) => part.type === "timeZoneName")?.value ??
+                "GMT";
+            const [hours, minutes = 0] = offset.slice(3).split(":").map(Number);
+
+            return {
+                label: timezone.replace(/_/g, " "),
+                numericOffset:
+                    hours * 60 +
+                    (offset.startsWith("GMT-") ? -minutes : minutes),
+                offset: offset === "GMT" ? "GMT+0" : offset,
+                value: timezone,
+            };
+        })
+        .sort((a, b) => a.numericOffset - b.numericOffset);
+};
+
 export function TimezoneSelectField({
     defaultValue,
     value,
@@ -254,7 +304,13 @@ export function TimezoneSelectField({
     value?: string | null;
 }) {
     const id = useId();
-    const [open, setOpen] = useState<boolean>(false);
+    const timezoneFormatters = useRef<Map<string, Intl.DateTimeFormat> | null>(
+        null,
+    );
+    const [formattedTimezones, setFormattedTimezones] = useState<
+        TimezoneChoice[] | null
+    >(null);
+    const open = formattedTimezones !== null;
     const [_selectedValue, setSelectedValue] = useState<string | null>(
         value ?? null,
     );
@@ -267,38 +323,16 @@ export function TimezoneSelectField({
     });
     useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
 
-    const formattedTimezones = useMemo(() => {
-        if (!open) return [];
+    /** Allocate formatters on first use and take a fresh offset snapshot on each opening. */
+    const changeOpen = (nextOpen: boolean): void => {
+        if (!nextOpen) {
+            setFormattedTimezones(null);
+            return;
+        }
 
-        // Take one snapshot on opening so every offset reflects the same instant.
-        const now = new Date();
-        return ["UTC", ...Intl.supportedValuesOf("timeZone")]
-            .map((timezone) => {
-                const formatter = new Intl.DateTimeFormat("en", {
-                    timeZone: timezone,
-                    timeZoneName: "shortOffset",
-                });
-                const offset =
-                    formatter
-                        .formatToParts(now)
-                        .find((part) => part.type === "timeZoneName")?.value ??
-                    "GMT";
-                const [hours, minutes = 0] = offset
-                    .slice(3)
-                    .split(":")
-                    .map(Number);
-
-                return {
-                    label: timezone.replace(/_/g, " "),
-                    numericOffset:
-                        hours * 60 +
-                        (offset.startsWith("GMT-") ? -minutes : minutes),
-                    offset: offset === "GMT" ? "GMT+0" : offset,
-                    value: timezone,
-                };
-            })
-            .sort((a, b) => a.numericOffset - b.numericOffset);
-    }, [open]);
+        timezoneFormatters.current ??= new Map();
+        setFormattedTimezones(timezoneChoices(timezoneFormatters.current));
+    };
 
     return (
         <FieldLayout
@@ -311,7 +345,7 @@ export function TimezoneSelectField({
             containerClassName={containerClassName}
             hintClassName={hintClassName}
         >
-            <Popover onOpenChange={setOpen} open={open}>
+            <Popover onOpenChange={changeOpen} open={open}>
                 <div
                     data-slot="input-container"
                     className={cn(
@@ -392,7 +426,7 @@ export function TimezoneSelectField({
                             <CommandEmpty>No timezone found.</CommandEmpty>
 
                             <CommandGroup>
-                                {formattedTimezones.map(
+                                {formattedTimezones?.map(
                                     ({ value: itemValue, label, offset }) => (
                                         <CommandItem
                                             key={itemValue}
@@ -404,7 +438,7 @@ export function TimezoneSelectField({
                                                 onValueChange?.(newValue);
                                                 setSelectedValue(newValue);
                                                 binding.change(newValue);
-                                                setOpen(false);
+                                                changeOpen(false);
                                             }}
                                             value={itemValue}
                                             className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"

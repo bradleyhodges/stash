@@ -114,13 +114,39 @@ export function setWeekStartPref(pref: WeekStartPref): void {
 
 export const browserTimeZone = getClientTimezone;
 
+// Locale previews and named-zone labels share a bounded set of native ICU formatters.
+const MAX_DATE_FORMATTERS = 128;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Reuse a formatter for equivalent locale and options, evicting the oldest on overflow. */
+const dateFormatter = (
+    locale: string,
+    options?: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat => {
+    const key = `${locale}|${JSON.stringify(options)}`;
+    const cached = formatters.get(key);
+    if (cached) return cached;
+
+    const formatter = new Intl.DateTimeFormat(locale, options);
+    if (formatters.size >= MAX_DATE_FORMATTERS) {
+        const oldest = formatters.keys().next();
+        if (!oldest.done) formatters.delete(oldest.value);
+    }
+
+    formatters.set(key, formatter);
+    return formatter;
+};
+
 /** The language-country pair, when CLDR has data for it rather than resolving to the bare language. */
-function pairedLocale(language: string, country: string): string | undefined {
+const pairedLocale = (
+    language: string,
+    country: string,
+): string | undefined => {
     const pair = `${language}-${country}`;
-    const resolved = new Intl.DateTimeFormat(pair).resolvedOptions().locale;
+    const resolved = dateFormatter(pair).resolvedOptions().locale;
 
     return new Intl.Locale(resolved).region === country ? pair : undefined;
-}
+};
 
 function regionOf(locale: string): string | undefined {
     try {
@@ -167,27 +193,24 @@ export function localeFirstDay(locale: string): Weekday {
     return (firstDay === undefined ? 0 : firstDay % 7) as Weekday;
 }
 
-const resolvedLocales = new Map<string, string>();
+let lastLocale: { key: string; locale: string } | undefined;
 
-export function getFormatLocale(): string {
+/** Reuse the active preference until the saved region or browser language list changes. */
+export const getFormatLocale = (): string => {
     const region = getDateRegion();
     const key = ["en", region, ...navigator.languages].join("|");
-    let locale = resolvedLocales.get(key);
-    if (!locale) {
-        locale = resolveFormatLocale("en", region, navigator.languages);
-        resolvedLocales.set(key, locale);
-    }
+    if (lastLocale?.key === key) return lastLocale.locale;
 
+    const locale = resolveFormatLocale("en", region, navigator.languages);
+    lastLocale = { key, locale };
     return locale;
-}
+};
 
 export function getWeekStart(): Weekday {
     const pref = getWeekStartPref();
 
     return pref === "auto" ? localeFirstDay(getFormatLocale()) : pref;
 }
-
-const formatters = new Map<string, Intl.DateTimeFormat>();
 
 export function formatDate(
     date: Date | number,
@@ -198,15 +221,11 @@ export function formatDate(
         options.hour !== undefined || options.timeStyle !== undefined
             ? { ...options, hour12: getHour12() }
             : options;
-    const key = `${locale}|${JSON.stringify(withHour12)}`;
-    let formatter = formatters.get(key);
-    if (!formatter) {
-        formatter = new Intl.DateTimeFormat(locale, withHour12);
-        formatters.set(key, formatter);
-    }
 
     // ICU 72+ puts a narrow no-break space before AM; plain spaces keep text matching working.
-    return formatter.format(date).replace(/\u202f/g, " ");
+    return dateFormatter(locale, withHour12)
+        .format(date)
+        .replace(/\u202f/g, " ");
 }
 
 /** Day name for 0 = Sunday through 6 = Saturday. */
@@ -300,7 +319,7 @@ export function dateLabel(iso: string): string {
 
 /** The calendar year an instant falls in inside the given zone, which is not always the browser's. */
 const yearIn = (date: Date, timeZone: string): string =>
-    new Intl.DateTimeFormat("en", { timeZone, year: "numeric" }).format(date);
+    dateFormatter("en", { timeZone, year: "numeric" }).format(date);
 
 /** dateLabel in a named zone instead of the browser's: the newsletter's schedule is stored in its own zone. */
 export function zonedDateLabel(iso: string, timeZone: string): string {
@@ -437,7 +456,7 @@ const SAMPLE_DATE = Date.UTC(2026, 4, 17, 12);
 
 /** A fixed short date as another region choice would print it, for that choice's label. */
 export function sampleDate(language: string, region: DateRegion): string {
-    return new Intl.DateTimeFormat(
+    return dateFormatter(
         resolveFormatLocale(language, region, navigator.languages),
         {
             dateStyle: "short",
