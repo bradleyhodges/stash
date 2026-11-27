@@ -1,6 +1,11 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { open, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { finished } from "node:stream/promises";
 import { stripVTControlCharacters } from "node:util";
 import { chalkStderr as color } from "chalk";
 import ora from "ora";
@@ -109,12 +114,29 @@ export const runBuild = async (command, args, { cwd } = {}) => {
         color: "cyan",
         discardStdin: false,
     });
-    const live =
+    const interactive =
         spinner.isEnabled &&
         process.stdout.isTTY &&
         stream.columns >= 28 &&
         stream.rows >= 6;
-    if (live) {
+    // The terminal only has room for a tail. Spool both streams so a later Docker summary
+    // or a cancelled parallel stage cannot displace the compiler's original diagnostic.
+    let log;
+    let logClosed;
+    const logPath = join(tmpdir(), `stash-docker-build-${randomUUID()}.log`);
+    if (interactive) {
+        try {
+            const file = await open(logPath, "wx", 0o600);
+            log = file.createWriteStream();
+            logClosed = finished(log).catch((error) => error);
+        } catch (error) {
+            stream.write(
+                `Could not open build log (${error.message}). Streaming Docker output below.\n`,
+            );
+        }
+    }
+
+    if (log) {
         spinner.suffixText = () =>
             display.panel(stream, performance.now() - started);
         spinner.start();
@@ -134,13 +156,14 @@ export const runBuild = async (command, args, { cwd } = {}) => {
         child = spawn(command, args, {
             cwd,
             env: { ...process.env, BUILDKIT_PROGRESS: "plain" },
-            stdio: live ? ["inherit", "pipe", "pipe"] : "inherit",
+            stdio: log ? ["inherit", "pipe", "pipe"] : "inherit",
             windowsHide: true,
         });
         process.once("SIGINT", interrupt);
         process.once("SIGTERM", interrupt);
-        if (live) {
+        if (log) {
             for (const input of [child.stdout, child.stderr]) {
+                input.pipe(log, { end: false });
                 const reader = createInterface({
                     input,
                     crlfDelay: Infinity,
@@ -169,10 +192,24 @@ export const runBuild = async (command, args, { cwd } = {}) => {
         process.off("SIGTERM", interrupt);
         for (const reader of readers) reader.close();
         spinner.stop();
-        if (live && failed && display.tail())
-            stream.write(
-                `${color.bold.yellow("Last Docker output")}\n${display.tail()}\n`,
-            );
+        if (log) {
+            log.end();
+            const writeError = await logClosed;
+            if (writeError)
+                stream.write(`Build log incomplete: ${writeError.message}\n`);
+            if (failed && log.bytesWritten > 0) {
+                stream.write(
+                    `${color.bold.yellow("Last Docker output")}\n${display.tail()}\n`,
+                );
+                stream.write(`Docker build log: ${logPath}\n`);
+            } else {
+                await unlink(logPath).catch((error) =>
+                    stream.write(
+                        `Could not remove build log: ${error.message}\n`,
+                    ),
+                );
+            }
+        }
     }
     return formatDuration(performance.now() - started);
 };
