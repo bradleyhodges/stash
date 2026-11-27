@@ -53,6 +53,7 @@ The pnpm workspace includes the applications in `apps/*` and the shared packages
 ## Commands
 
 - Install dependencies with `pnpm install`.
+- Prepare a patch, minor or major release and build its Docker image with `pnpm release`.
 - Run formatting with `pnpm format`.
 
 ## Working through Biome findings

@@ -1,7 +1,7 @@
 {
     "name": "stash",
     "license": "AGPL-3.0-only",
-    "version": "0.7.1",
+    "version": "0.7.2",
     "apps": {
         "apps/www": {
             "name": "stash"
@@ -12,7 +12,7 @@
     },
     "scripts": {
         "build": "pnpm run images:optimize && turbo build",
-        "docker:build": "node scripts/docker-build/index.mjs",
+        "release": "node scripts/release/index.mjs",
         "dev": "pnpm --filter server dev",
         "images:optimize": "node scripts/optimize-images/index.mjs",
         "images:check": "node scripts/optimize-images/index.mjs --check",

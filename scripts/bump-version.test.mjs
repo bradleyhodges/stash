@@ -62,19 +62,19 @@ test("ordinary Git commits record one bump and preserve partial staging", (t) =>
 
     write("record", "edited");
     git("commit", "-am", "fix(core): correct record");
-    assert.equal(versionAt("HEAD"), "1.3.0");
+    assert.equal(versionAt("HEAD"), "1.2.4");
     assert.equal(git("status", "--porcelain"), "");
 
     // A path-limited commit must leave unrelated staged and unstaged fields where they were.
-    write("package.json", manifest("1.3.0", { staged: true }));
+    write("package.json", manifest("1.2.4", { staged: true }));
     git("add", "package.json");
-    write("package.json", manifest("1.3.0", { staged: true, working: true }));
+    write("package.json", manifest("1.2.4", { staged: true, working: true }));
     write("record", "updated");
     git(
         "commit",
         "--only",
         "-m",
-        "release(major): publish release",
+        "fix(core)!: replace the record format",
         "--",
         "record",
     );

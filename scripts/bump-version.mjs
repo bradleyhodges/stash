@@ -19,7 +19,8 @@ import {
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const FILE = "package.json";
 // const MINOR = new Set(["release", "fix"]);
@@ -186,7 +187,7 @@ const patchSide = (text, prefix) => {
 };
 
 /** Replace only the top-level version, retaining independently staged or unstaged edits. */
-const replaceVersion = (source, previous, next) => {
+export const replaceVersion = (source, previous, next) => {
     const { version, start, end } = locateVersion(source);
     return version === previous
         ? source.slice(0, start) + JSON.stringify(next) + source.slice(end)
@@ -195,6 +196,7 @@ const replaceVersion = (source, previous, next) => {
 
 /** An ordinary commit has one parent. Historical operations retain their original versions. */
 const planBump = (message) => {
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: Git runs this hook outside Turborepo.
     if (process.env.SKIP_VERSION_BUMP === "1") return;
     const markers = [
         "MERGE_HEAD",
@@ -448,9 +450,14 @@ const main = () => {
     process.exitCode = result.status ?? 1;
 };
 
-try {
-    main();
-} catch (error) {
-    console.error(`[bump-version] ${error.message}`);
-    process.exitCode = 1;
+if (
+    process.argv[1] &&
+    import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+    try {
+        main();
+    } catch (error) {
+        console.error(`[bump-version] ${error.message}`);
+        process.exitCode = 1;
+    }
 }
