@@ -1,14 +1,15 @@
 "use client";
 
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
-import { type ReactNode, useMemo, useState } from "react";
-import { Cell, Pie, PieChart } from "recharts";
+import dynamic from "next/dynamic";
+import { type ReactElement, type ReactNode, useMemo, useState } from "react";
 
 import { money } from "@/lib/wealth/format";
 
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
+import type { BreakdownRow } from "./breakdown-ring";
 
 const colours = [
     "#114df7",
@@ -19,13 +20,19 @@ const colours = [
     "#1e40af",
     "#94a3b8",
 ];
-export function BudgetBreakdown({
+// The fixed-size chart frame and legend render while a funded budget loads the plotting code.
+const BudgetBreakdownRing = dynamic(() => import("./breakdown-ring"), {
+    loading: () => null,
+});
+
+/** Groups the plan's expenses and savings by category or account for the monthly breakdown. */
+export const BudgetBreakdown = ({
     plan,
     heading,
 }: {
     plan: AllocationPlan;
     heading: ReactNode;
-}) {
+}): ReactElement => {
     const [group, setGroup] = useState("category");
     const compactFormatter = useMemo(
         () =>
@@ -37,10 +44,7 @@ export function BudgetBreakdown({
             }),
         [plan.currency],
     );
-    const totals = new Map<
-        string,
-        { id: string; name: string; amount: number }
-    >();
+    const totals = new Map<string, BreakdownRow>();
     const add = (
         category: string,
         accountId: string | null,
@@ -111,29 +115,10 @@ export function BudgetBreakdown({
                             className="relative size-44 shrink-0"
                             aria-hidden="true"
                         >
-                            <PieChart
-                                width={176}
-                                height={176}
-                                accessibilityLayer={false}
-                            >
-                                <Pie
-                                    data={rows}
-                                    dataKey="amount"
-                                    nameKey="name"
-                                    innerRadius={61}
-                                    outerRadius={82}
-                                    paddingAngle={rows.length > 1 ? 2 : 0}
-                                    stroke="none"
-                                    isAnimationActive={false}
-                                >
-                                    {rows.map((row, i) => (
-                                        <Cell
-                                            key={row.id}
-                                            fill={colours[i % colours.length]}
-                                        />
-                                    ))}
-                                </Pie>
-                            </PieChart>
+                            <BudgetBreakdownRing
+                                rows={rows}
+                                colours={colours}
+                            />
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                 <span className="text-xs text-kumo-subtle">
                                     Allocated / month
@@ -201,4 +186,4 @@ export function BudgetBreakdown({
             </SectionContent>
         </Section>
     );
-}
+};
