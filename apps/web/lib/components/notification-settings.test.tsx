@@ -1087,6 +1087,28 @@ describe.each(["notifications", "application"] as const)(
 );
 
 describe("digest preview", () => {
+    it("follows the latest completed month until a reader chooses a historical month", async () => {
+        const preview = (latest: string) => (
+            <DigestPreview latest={latest} heading={<h2>Preview</h2>} />
+        );
+        await render(preview("2026-09"));
+        await render(preview("2026-10"));
+        expect(container.querySelector("iframe")?.title).toBe(
+            "Monthly digest for 2026-10",
+        );
+
+        await choose("Month", "August");
+        await render(preview("2026-11"));
+        expect(container.querySelector("iframe")?.title).toBe(
+            "Monthly digest for 2026-08",
+        );
+
+        await render(preview("2026-07"));
+        expect(container.querySelector("iframe")?.title).toBe(
+            "Monthly digest for 2026-07",
+        );
+    });
+
     it("changes the sandboxed iframe month and clamps a future selection to the latest completed month", async () => {
         await render(
             <DigestPreview latest="2026-09" heading={<h2>Preview</h2>} />,

@@ -11,14 +11,19 @@ const monthFormatter = new Intl.DateTimeFormat("en-AU", {
     timeZone: "UTC",
 });
 
-export function DigestPreview({
+/** Follow the latest completed reporting period until the reader chooses a specific month. */
+export const DigestPreview = ({
     latest,
     heading,
 }: {
     latest: string;
     heading: ReactNode;
-}) {
-    const [month, setMonth] = useState(latest);
+}) => {
+    const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+    const month =
+        selectedMonth !== null && selectedMonth <= latest
+            ? selectedMonth
+            : latest;
 
     return (
         <>
@@ -31,7 +36,9 @@ export function DigestPreview({
                                 label="Month"
                                 value={month.slice(5)}
                                 onValueChange={(value) =>
-                                    setMonth(`${month.slice(0, 4)}-${value}`)
+                                    setSelectedMonth(
+                                        `${month.slice(0, 4)}-${value}`,
+                                    )
                                 }
                             >
                                 {Array.from({ length: 12 }, (_, index) => {
@@ -63,7 +70,9 @@ export function DigestPreview({
                                 value={month.slice(0, 4)}
                                 onValueChange={(value) => {
                                     const next = `${value}-${month.slice(5)}`;
-                                    setMonth(next > latest ? latest : next);
+                                    setSelectedMonth(
+                                        next > latest ? latest : next,
+                                    );
                                 }}
                             >
                                 {Array.from(
@@ -91,4 +100,4 @@ export function DigestPreview({
             />
         </>
     );
-}
+};
