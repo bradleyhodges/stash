@@ -4,7 +4,7 @@ import {
     IconSpacingHorizontal,
     IconTrendingUp,
 } from "@tabler/icons-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Skeleton } from "skullet/react";
 import { money, percent } from "@/lib/wealth/format";
 import {
@@ -71,20 +71,139 @@ const tileDetail = <T,>(
     return ready(source.value);
 };
 
-/**
- * The month's vital signs: spending pace, savings rate, cash buffer and bills due.
- *
- * Every figure carries its comparison, because a number without a reference
- * point says little about whether things are going well.
- *
- * @param props.periods - The comparison windows.
- * @param props.currency - The reporting currency.
- * @param props.spent - Spending this month and its pace against last month.
- * @param props.savings - The baseline savings summary.
- * @param props.buffer - Cash measured against typical monthly spending.
- * @param props.cash - Cash in standalone bank accounts.
- * @param props.upcoming - Scheduled payments over the next fortnight.
- */
+type PulseMetric = MetricsItemProps & {
+    icon: typeof IconTrendingUp;
+    trendDirection: "good" | "bad" | "neutral";
+};
+
+type SpendingSource = PulseSource<{
+    outflow: number;
+    pace: SpendingPace | null;
+}>;
+
+type FormatAmount = (value: number) => string;
+
+/** Describes month-to-date spending using the dashboard's existing comparison thresholds. */
+const describeSpendingPace = (
+    pace: SpendingPace | null | undefined,
+    periods: OverviewPeriods,
+    amount: FormatAmount,
+): string => {
+    if (!pace) return `Since 1 ${monthName(periods.current.from)}`;
+
+    // Two months without spending have no useful comparison yet.
+    if (pace.spent === 0 && pace.previousToDate === 0)
+        return "No spending recorded yet";
+
+    if (Math.abs(pace.difference) < 1)
+        return `Level with this point in ${monthName(periods.previous.from)}`;
+
+    // Use the previous month's spending to decide between a dollar and percentage comparison.
+    const ratio = pace.previousToDate ? pace.spent / pace.previousToDate : 0;
+    if (Math.abs(ratio) > 0.5 || pace.spent < 300)
+        return `${amount(Math.abs(pace.difference))} ${pace.difference > 0 ? "more" : "less"} this month`;
+
+    return `${pace.difference > 0 ? "+" : "-"}${(ratio * 100).toFixed(2)}% this month`;
+};
+
+/** Classifies spending outside the five-percent tolerance for months with comparable activity. */
+const spendingDirection = (
+    pace: SpendingPace | null | undefined,
+): PulseMetric["trendDirection"] => {
+    if (!pace || pace.spent === 0 || pace.previousToDate === 0)
+        return "neutral";
+    if (pace.spent > pace.previousToDate * 1.05) return "bad";
+    if (pace.spent < pace.previousToDate * 0.95) return "good";
+
+    return "neutral";
+};
+
+/** Combines posted spending and the prior month's pace for the spending tile. */
+const spendingMetric = (
+    spent: SpendingSource,
+    periods: OverviewPeriods,
+    amount: FormatAmount,
+): PulseMetric => ({
+    label: "Spent this month",
+    value: tileValue(spent, amount(1234), (value) => amount(value.outflow)),
+    icon: IconTrendingUp,
+    detail: tileDetail(spent, "Bank activity could not be loaded", (value) =>
+        describeSpendingPace(value?.pace, periods, amount),
+    ),
+    trendDirection: spendingDirection(spent.value?.pace),
+});
+
+/** Shows baseline savings and colours the comparison once the spending pace is available. */
+const savingsMetric = (
+    savings: PulseSource<SavingsSummary>,
+    span: string,
+    hasPace: boolean,
+    amount: FormatAmount,
+): PulseMetric => {
+    const kept = savings.value?.kept;
+    let trendDirection: PulseMetric["trendDirection"] = "neutral";
+
+    if (hasPace && kept !== undefined) {
+        if (kept <= 0) trendDirection = "bad";
+        else if (kept > 0) trendDirection = "good";
+    }
+
+    return {
+        label: "Savings rate",
+        value: tileValue(savings, percent(12.3, 1), (value) =>
+            value.rate === null
+                ? "Not available"
+                : percent(value.rate * 100, 1),
+        ),
+        icon: IconPigMoney,
+        detail: tileDetail(
+            savings,
+            "Bank activity could not be loaded",
+            (value) => {
+                if (!value) return "Needs a month of bank history";
+
+                return value.kept >= 0
+                    ? `${amount(value.kept)} left after expenses in ${span}`
+                    : `${amount(-value.kept)} over-spent in ${span}`;
+            },
+        ),
+        trendDirection,
+        help: `This is the total share of income you received in ${span || "the last three complete months"} versus the amount you spent in that same period. Income paid into accounts that are not connected is not counted.`,
+    };
+};
+
+/** Shows months of cover, falling back to available cash when spending history is insufficient. */
+const cashBufferMetric = (
+    buffer: PulseSource<CashBuffer>,
+    cash: number,
+    amount: FormatAmount,
+): PulseMetric => {
+    const emergencyFundTargetConfigured = 6; // TODO: Get this from the user's settings
+    const monthlySpending = buffer.value?.monthlySpending;
+
+    return {
+        label: "Cash buffer",
+        value: tileValue(buffer, "3.0 months", (value) =>
+            value.months === null
+                ? amount(cash)
+                : `${value.months.toFixed(1)} months`,
+        ),
+        icon: IconSpacingHorizontal,
+        detail: tileDetail(
+            buffer,
+            "Bank activity could not be loaded",
+            () =>
+                `Your current target is ${emergencyFundTargetConfigured} months`,
+        ),
+        trendDirection: "neutral",
+        help:
+            monthlySpending == null
+                ? "This is the amount of cash you have in your bank accounts that are not linked to a loan, divided by your average monthly spending in the last three complete months."
+                : `This is worked out by considering the ${amount(cash)} left in your bank accounts after your spending of ~${amount(monthlySpending)} in a typical month.`,
+    };
+};
+
+/** Renders the overview's three pulse metrics from their independent bank activity sources. */
 export const OverviewPulse = ({
     periods,
     currency,
@@ -95,131 +214,25 @@ export const OverviewPulse = ({
 }: {
     periods: OverviewPeriods;
     currency: string;
-    spent: PulseSource<{ outflow: number; pace: SpendingPace | null }>;
+    spent: SpendingSource;
     savings: PulseSource<SavingsSummary>;
     buffer: PulseSource<CashBuffer>;
     cash: number;
     upcoming: PulseSource<UpcomingPayments>;
-}) => {
+}): ReactElement => {
     const amount = (value: number) => money(value, currency, true);
-    const lastMonth = monthName(periods.previous.from);
-    const span = monthSpan(periods.baseline);
-    const emergencyFundTargetConfigured = 6; // TODO: Get this from the user's settings
 
     return (
         <OverviewMetrics
             items={[
-                {
-                    label: "Spent this month",
-                    value: tileValue(spent, amount(1234), (value) =>
-                        amount(value.outflow),
-                    ),
-                    icon: IconTrendingUp,
-                    detail: tileDetail(
-                        spent,
-                        "Bank activity could not be loaded",
-                        (value) => {
-                            const pace = value?.pace;
-
-                            // Without last month's daily series, describe the period only.
-                            if (!pace)
-                                return `Since 1 ${monthName(periods.current.from)}`;
-
-                            // Two empty months are not "level"; there is simply nothing yet.
-                            if (pace.spent === 0 && pace.previousToDate === 0)
-                                return "No spending recorded yet";
-
-                            if (Math.abs(pace.difference) < 1)
-                                return `Level with this point in ${lastMonth}`;
-
-                            // +/- XX.X% vs. last month
-                            const difference = pace?.previousToDate
-                                ? pace.spent / pace.previousToDate
-                                : 0;
-
-                            // If the difference is more than 50% or the total amount spent is less than $300, show the difference in dollars
-                            if (
-                                Math.abs(difference) > 0.5 ||
-                                pace?.spent < 300
-                            ) {
-                                return `${amount(Math.abs(pace.difference))} ${pace.difference > 0 ? "more" : "less"} this month`;
-                            }
-
-                            return `${pace.difference > 0 ? "+" : "-"}${(difference * 100).toFixed(2)}% this month`;
-                        },
-                    ),
-                    trendDirection: !spent?.value?.pace
-                        ? "neutral"
-                        : // Handle no spending or no previous month's data
-                          spent?.value?.pace?.spent === 0 ||
-                            spent?.value?.pace?.previousToDate === 0
-                          ? "neutral"
-                          : // Handle more spending than last month (leeway of 5%)
-                            spent?.value?.pace?.spent >
-                              spent?.value?.pace?.previousToDate * 1.05
-                            ? "bad"
-                            : // Handle less spending than last month (leeway of 5%)
-                              spent?.value?.pace?.spent <
-                                spent?.value?.pace?.previousToDate * 0.95
-                              ? "good"
-                              : "neutral",
-                    // help: `Posted ${currency} spending since the first of the month, excluding transfers between your accounts, compared with the same number of days last month.`,
-                },
-                {
-                    label: "Savings rate",
-                    value: tileValue(savings, percent(12.3, 1), (value) =>
-                        value.rate === null
-                            ? "Not available"
-                            : percent(value.rate * 100, 1),
-                    ),
-                    icon: IconPigMoney,
-                    detail: tileDetail(
-                        savings,
-                        "Bank activity could not be loaded",
-                        (value) => {
-                            if (!value) return "Needs a month of bank history";
-
-                            return value.kept >= 0
-                                ? `${amount(value.kept)} left after expenses in ${span}`
-                                : `${amount(-value.kept)} over-spent in ${span}`;
-                        },
-                    ),
-
-                    trendDirection: !spent?.value?.pace
-                        ? "neutral"
-                        : // Handle no previous month's data
-                          !savings?.value
-                          ? "neutral"
-                          : // Handle more spending than came in
-                            savings?.value?.kept <= 0
-                            ? "bad"
-                            : // Handle less spending than came in
-                              savings?.value?.kept > 0
-                              ? "good"
-                              : "neutral",
-                    help: `This is the total share of income you received in ${span ? span : "the last three complete months"} versus the amount you spent in that same period. Income paid into accounts that are not connected is not counted.`,
-                },
-                {
-                    label: "Cash buffer",
-                    value: tileValue(buffer, "3.0 months", (value) =>
-                        value.months === null
-                            ? amount(cash)
-                            : `${value.months.toFixed(1)} months`,
-                    ),
-                    icon: IconSpacingHorizontal,
-                    detail: tileDetail(
-                        buffer,
-                        "Bank activity could not be loaded",
-                        (_value) =>
-                            `Your current target is ${emergencyFundTargetConfigured} months`,
-                    ),
-                    trendDirection: "neutral",
-                    help: `This is ${
-                        buffer?.value?.monthlySpending == null
-                            ? "the amount of cash you have in your bank accounts that are not linked to a loan, divided by your average monthly spending in the last three complete months."
-                            : `worked out by considering the ${amount(cash)} left in your bank accounts after your spending of ~${amount(buffer?.value?.monthlySpending)} in a typical month.`
-                    }`,
-                },
+                spendingMetric(spent, periods, amount),
+                savingsMetric(
+                    savings,
+                    monthSpan(periods.baseline),
+                    !!spent.value?.pace,
+                    amount,
+                ),
+                cashBufferMetric(buffer, cash, amount),
             ]}
         />
     );
@@ -230,10 +243,7 @@ const OverviewMetrics = ({
     className,
     ...props
 }: ComponentProps<"dl"> & {
-    items?: (MetricsItemProps & {
-        icon: typeof IconTrendingUp;
-        trendDirection: "good" | "bad" | "neutral";
-    })[];
+    items?: PulseMetric[];
 }) => {
     return (
         <dl

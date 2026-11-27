@@ -7,13 +7,15 @@ import {
     IconTrendingDown,
     IconTrendingUp,
 } from "@tabler/icons-react";
-import { useId, useMemo, useState } from "react";
+import { type ReactElement, useId, useMemo, useState } from "react";
 import { TextMorph } from "torph/react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import {
     type BalanceSheet,
     NET_WORTH_RANGES,
+    type NetWorthChange,
     type NetWorthRange,
+    type NetWorthTrend,
     netWorthTrend,
 } from "@/lib/wealth/overview";
 import type { Snapshot } from "@/lib/wealth/types";
@@ -69,6 +71,97 @@ const RangeToggle = ({
     </div>
 );
 
+/** Shows the signed movement and its starting date for a comparable period. */
+const NetWorthMovement = ({
+    change,
+    currency,
+}: {
+    change: NetWorthChange;
+    currency: string;
+}): ReactElement => {
+    const falling = change.amount < 0;
+    const Icon = falling ? IconTrendingDown : IconTrendingUp;
+    const amount = money(Math.abs(change.amount), currency, true);
+
+    // A zero starting balance has no meaningful percentage comparison.
+    const percentage =
+        change.percent === null
+            ? ""
+            : ` (${percent(Math.abs(change.percent))})`;
+
+    return (
+        <>
+            <ToneBadge tone={falling ? "amber" : "green"}>
+                <Icon className="size-3.5" aria-hidden="true" />
+                {change.amount === 0
+                    ? "No change"
+                    : `${falling ? "−" : "+"}${amount}${percentage}`}
+            </ToneBadge>
+            <span className="text-kumo-subtle">
+                since {dateLabel(change.from)}
+            </span>
+        </>
+    );
+};
+
+/** Displays the selected history or explains why it has too few points to chart. */
+const NetWorthHistory = ({
+    trend,
+    range,
+    currency,
+    snapshots,
+}: {
+    trend: NetWorthTrend;
+    range: NetWorthRange;
+    currency: string;
+    snapshots: Snapshot[];
+}): ReactElement => {
+    const { points, change } = trend;
+
+    // Incomplete series still have a chart, with a factual date range for screen readers.
+    if (points.length > 1)
+        return (
+            <>
+                <NetWorthPlot
+                    points={points}
+                    currency={currency}
+                    range={range}
+                />
+                <p className="sr-only">
+                    {change
+                        ? `Net worth moved from ${money(points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`
+                        : `Saved totals run from ${dateLabel(points[0]?.date)} to ${dateLabel(points.at(-1)?.date)} and include missing or older values.`}
+                </p>
+            </>
+        );
+
+    // Offer a longer period only when all-history data can fill an empty selection.
+    const outsideRange =
+        points.length === 0 &&
+        range !== "all" &&
+        netWorthTrend(snapshots, "all", currency).points.length > 0;
+    const title =
+        points.length === 1
+            ? "Your first saved total"
+            : outsideRange
+              ? "No snapshots in this period"
+              : "Your history is starting";
+
+    return (
+        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-kumo-line bg-kumo-tint/20 px-6 text-center sm:min-h-64">
+            <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
+                <IconChartLine className="size-6" aria-hidden="true" />
+            </span>
+            <p className="text-sm font-medium">{title}</p>
+            <p className="max-w-sm text-sm leading-5 text-kumo-subtle">
+                {outsideRange
+                    ? "Choose a longer period to see more of your recorded history."
+                    : "Stash saves your net worth each day. A chart appears once there are two saved dates."}
+            </p>
+        </div>
+    );
+};
+
 /**
  * The overview's lead section: net worth, its trend and what makes it up.
  *
@@ -84,10 +177,7 @@ const RangeToggle = ({
  */
 export const NetWorthHero = ({
     netWorth,
-    incomplete,
     snapshots,
-    partial,
-    sheet,
     currency,
 }: {
     netWorth: number;
@@ -96,7 +186,7 @@ export const NetWorthHero = ({
     partial: boolean;
     sheet: BalanceSheet;
     currency: string;
-}) => {
+}): ReactElement => {
     const [range, setRange] = useState<NetWorthRange>("all");
     const netWorthValue = money(netWorth, currency);
     const [whole, fraction] = netWorthValue.split(".");
@@ -107,11 +197,6 @@ export const NetWorthHero = ({
         () => netWorthTrend(snapshots, range, currency),
         [snapshots, range, currency],
     );
-    const hasHistory =
-        range === "all" ||
-        netWorthTrend(snapshots, "all", currency).points.length > 0;
-    const change = trend.change;
-    const falling = (change?.amount ?? 0) < 0;
 
     return (
         <section className="w-full space-y-5">
@@ -160,30 +245,11 @@ export const NetWorthHero = ({
                         </p>
 
                         <div className="flex flex-wrap items-center gap-2 text-sm">
-                            {change && (
-                                <>
-                                    <ToneBadge
-                                        tone={falling ? "amber" : "green"}
-                                    >
-                                        {falling ? (
-                                            <IconTrendingDown
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                        ) : (
-                                            <IconTrendingUp
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                        )}
-                                        {change.amount === 0
-                                            ? "No change"
-                                            : `${falling ? "−" : "+"}${money(Math.abs(change.amount), currency, true)}${change.percent === null ? "" : ` (${percent(Math.abs(change.percent))})`}`}
-                                    </ToneBadge>
-                                    <span className="text-kumo-subtle">
-                                        since {dateLabel(change.from)}
-                                    </span>
-                                </>
+                            {trend.change && (
+                                <NetWorthMovement
+                                    change={trend.change}
+                                    currency={currency}
+                                />
                             )}
                         </div>
                     </div>
@@ -198,46 +264,12 @@ export const NetWorthHero = ({
 
             <div className="flex-1 space-y-5">
                 <div id={chart}>
-                    {trend.points.length > 1 ? (
-                        <>
-                            <NetWorthPlot
-                                points={trend.points}
-                                currency={currency}
-                                range={range}
-                            />
-
-                            <p className="sr-only">
-                                {change
-                                    ? `Net worth moved from ${money(trend.points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(trend.points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`
-                                    : `Saved totals run from ${dateLabel(trend.points[0]?.date)} to ${dateLabel(trend.points.at(-1)?.date)} and include missing or older values.`}
-                            </p>
-                        </>
-                    ) : (
-                        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-kumo-line bg-kumo-tint/20 px-6 text-center sm:min-h-64">
-                            <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-                                <IconChartLine
-                                    className="size-6"
-                                    aria-hidden="true"
-                                />
-                            </span>
-
-                            <p className="text-sm font-medium">
-                                {trend.points.length
-                                    ? "Your first saved total"
-                                    : hasHistory && range !== "all"
-                                      ? "No snapshots in this period"
-                                      : "Your history is starting"}
-                            </p>
-
-                            <p className="max-w-sm text-sm leading-5 text-kumo-subtle">
-                                {hasHistory &&
-                                range !== "all" &&
-                                !trend.points.length
-                                    ? "Choose a longer period to see more of your recorded history."
-                                    : "Stash saves your net worth each day. A chart appears once there are two saved dates."}
-                            </p>
-                        </div>
-                    )}
+                    <NetWorthHistory
+                        trend={trend}
+                        range={range}
+                        currency={currency}
+                        snapshots={snapshots}
+                    />
 
                     {/* {trend.incomplete && (
                         <p className="mt-3 text-sm leading-5 text-kumo-subtle">

@@ -64,12 +64,12 @@ vi.mock("recharts", () => {
         data: { value: number }[];
         children: ReactNode;
     }) => (
-        <div>
-            <output data-testid="series">
+        <svg role="img" aria-label="Net worth chart">
+            <text data-testid="series">
                 {data.map((point) => point.value).join(",")}
-            </output>
+            </text>
             {children}
-        </div>
+        </svg>
     );
 
     return {
@@ -87,7 +87,7 @@ vi.mock("recharts", () => {
             tickFormatter,
         }: {
             tickFormatter: (value: number) => string;
-        }) => <output data-testid="axis">{tickFormatter(1000)}</output>,
+        }) => <text data-testid="axis">{tickFormatter(1000)}</text>,
     };
 });
 
@@ -226,7 +226,39 @@ it.each(currencies)(
     },
 );
 
-it("switches snapshot series, current values and chart axes together without connecting different currencies", async () => {
+it("switches snapshot series, current values and chart axes together without connecting different currencies", async ({
+    onTestFinished,
+}) => {
+    // Use a reduced-motion viewport so the real headline settles as each report currency changes.
+    vi.stubGlobal("matchMedia", (media: string) => ({
+        media,
+        matches: media === "(prefers-reduced-motion: reduce)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    onTestFinished(() => {
+        vi.unstubAllGlobals();
+    });
+
+    // The text renderer releases any active Web Animations when it unmounts.
+    if (!HTMLElement.prototype.getAnimations) {
+        Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+            configurable: true,
+            value: () => [],
+        });
+        onTestFinished(() => {
+            Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+        });
+    }
+
     for (const currency of currencies) {
         const index = currencies.indexOf(currency) + 1;
         await act(async () =>
@@ -267,7 +299,9 @@ it("switches snapshot series, current values and chart axes together without con
                 currency,
                 notation: "compact",
                 maximumFractionDigits: 1,
-            }).format(1000),
+            })
+                .format(1000)
+                .toLowerCase(),
         );
     }
 });

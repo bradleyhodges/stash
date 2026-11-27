@@ -1,6 +1,7 @@
 "use client";
 
 import { Separator } from "@repo/design-system/components/separator";
+import type { ReactElement } from "react";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import {
     balanceSheet,
@@ -47,19 +48,72 @@ const settled = (query: { data?: unknown; error?: Error | null }) =>
     query.data !== undefined || !!query.error;
 
 /**
- * Keeps a report only when it is in the reporting currency.
+ * Reads the report for the active currency, keeping cached data usable during a failed refresh.
  *
- * Figures in different currencies are never compared, so a report captured
- * before a currency change is ignored until its replacement arrives.
- *
- * @param report - The report, if loaded.
- * @param currency - The reporting currency.
- * @returns The report, or undefined when absent or in another currency.
+ * @param query - The report and any query error.
+ * @param currency - The currency required for dashboard comparisons.
  */
-const inCurrency = <T extends { currency: string }>(
-    report: T | undefined,
+const readReport = <T extends { currency: string }>(
+    query: { data: T | undefined; error: Error | null },
     currency: string,
-): T | undefined => (report?.currency === currency ? report : undefined);
+) => {
+    const data = query.data?.currency === currency ? query.data : undefined;
+    const error = data ? null : query.error;
+
+    return {
+        data,
+        error,
+        status: { loading: !data && !error, failed: !!error },
+    };
+};
+
+/** Compares available bank activity and attaches the originating query's state to each pulse value. */
+const overviewActivity = (
+    flows: ReturnType<typeof useOverviewFlows>,
+    currency: string,
+    cash: number,
+) => {
+    const { periods } = flows;
+    const current = readReport(flows.current, currency);
+    const { data: previous } = readReport(flows.previous, currency);
+    const baseline = readReport(flows.baseline, currency);
+
+    // Missing months contribute neither a spending baseline nor a savings comparison.
+    const months = baseline.data
+        ? coveredMonths(baseline.data, periods.baseline.months)
+        : 0;
+    const pace =
+        current.data && previous
+            ? spendingPace(current.data, previous, periods.today)
+            : null;
+    const categories = current.data
+        ? categoryComparison(
+              current.data,
+              baseline.data,
+              months,
+              periods.current,
+          )
+        : [];
+    const savings =
+        baseline.data && months >= 1 ? savingsSummary(baseline.data) : null;
+    const buffer = baseline.data
+        ? cashBuffer(cash, baseline.data, months)
+        : null;
+
+    return {
+        current,
+        pace,
+        categories,
+        spent: {
+            value: current.data
+                ? { outflow: current.data.outflow, pace }
+                : null,
+            ...current.status,
+        },
+        savings: { value: savings, ...baseline.status },
+        buffer: { value: buffer, ...baseline.status },
+    };
+};
 
 /**
  * Composes the overview from saved wealth, bank activity and the budget plan.
@@ -68,7 +122,7 @@ const inCurrency = <T extends { currency: string }>(
  * alongside it and fail independently, so one unavailable source only affects
  * the panels that depend on it.
  */
-export const OverviewContent = () => {
+export const OverviewContent = (): ReactElement => {
     const query = useOverview();
     const flows = useOverviewFlows();
     const plan = useBudgetPlan();
@@ -83,29 +137,11 @@ export const OverviewContent = () => {
     const currency = data.reportingCurrency;
     const { periods } = flows;
 
-    // Discard any report that is not in the reporting currency.
-    const current = inCurrency(flows.current.data, currency);
-    const previous = inCurrency(flows.previous.data, currency);
-    const baseline = inCurrency(flows.baseline.data, currency);
-    const planData = inCurrency(plan.data, currency);
-
-    // Derive the balance sheet and debt ranking from saved records.
+    // Resolve saved balances before comparing cash against bank activity.
     const sheet = balanceSheet(data, currency);
     const debts = debtSummary(data.liabilities, currency);
-
-    // Compare this month's activity with last month and a typical month.
-    const months = baseline
-        ? coveredMonths(baseline, periods.baseline.months)
-        : 0;
-    const pace =
-        current && previous
-            ? spendingPace(current, previous, periods.today)
-            : null;
-    const categories = current
-        ? categoryComparison(current, baseline, months, periods.current)
-        : [];
-    const savings = baseline && months >= 1 ? savingsSummary(baseline) : null;
-    const buffer = baseline ? cashBuffer(sheet.cash, baseline, months) : null;
+    const activity = overviewActivity(flows, currency, sheet.cash);
+    const { data: planData, status: planStatus } = readReport(plan, currency);
 
     // Project the plan's next fortnight and each goal's outlook.
     const upcoming = planData
@@ -130,9 +166,9 @@ export const OverviewContent = () => {
               cash: sheet.cash,
               staleAccounts: staleAccountCount(data.accounts),
               trend: netWorthTrend(data.snapshots, "all", currency),
-              pace,
-              categories,
-              savings,
+              pace: activity.pace,
+              categories: activity.categories,
+              savings: activity.savings.value,
               upcoming,
               goals: goals ?? [],
               debts,
@@ -163,28 +199,10 @@ export const OverviewContent = () => {
                             periods={periods}
                             currency={currency}
                             cash={sheet.cash}
-                            spent={{
-                                value: current
-                                    ? { outflow: current.outflow, pace }
-                                    : null,
-                                loading: !current && !flows.current.error,
-                                failed: !current && !!flows.current.error,
-                            }}
-                            savings={{
-                                value: savings,
-                                loading: !baseline && !flows.baseline.error,
-                                failed: !baseline && !!flows.baseline.error,
-                            }}
-                            buffer={{
-                                value: buffer,
-                                loading: !baseline && !flows.baseline.error,
-                                failed: !baseline && !!flows.baseline.error,
-                            }}
-                            upcoming={{
-                                value: upcoming,
-                                loading: !planData && !plan.error,
-                                failed: !planData && !!plan.error,
-                            }}
+                            spent={activity.spent}
+                            savings={activity.savings}
+                            buffer={activity.buffer}
+                            upcoming={{ value: upcoming, ...planStatus }}
                         />
                     </div>
 
@@ -208,11 +226,11 @@ export const OverviewContent = () => {
                     <SpendingPanel
                         periods={periods}
                         currency={currency}
-                        pace={pace}
-                        spent={current?.outflow ?? 0}
-                        categories={categories}
-                        loading={!current && !flows.current.error}
-                        error={current ? null : flows.current.error}
+                        pace={activity.pace}
+                        spent={activity.current.data?.outflow ?? 0}
+                        categories={activity.categories}
+                        loading={activity.current.status.loading}
+                        error={activity.current.error}
                         retry={retryFlows}
                         retrying={flows.current.isFetching}
                     />

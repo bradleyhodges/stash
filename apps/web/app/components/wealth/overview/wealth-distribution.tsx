@@ -5,8 +5,6 @@ import { useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { BalanceSheet, OwnKey, SheetPart } from "@/lib/wealth/overview";
 
-import { OWN_FILLS } from "./palette";
-
 const fillColours = [
     "bg-primary-500",
     "bg-primary-200",
@@ -114,7 +112,6 @@ const allocateSegments = (amounts: number[], count: number): number[] => {
  * @param props.parts - The non-zero parts in display order.
  * @param props.total - The sum of the parts.
  * @param props.scale - The larger of the two sides, used as full width.
- * @param props.fill - Resolves the fill class for a part.
  * @param props.currency - The reporting currency.
  */
 const SegmentedBar = <K extends string>({
@@ -125,7 +122,6 @@ const SegmentedBar = <K extends string>({
     parts,
     total,
     scale,
-    fill,
     currency,
 }: {
     label: string;
@@ -135,7 +131,6 @@ const SegmentedBar = <K extends string>({
     parts: SheetPart<K>[];
     total: number;
     scale: number;
-    fill: (key: K) => string;
     currency: string;
 }) => {
     // Describe every part in the accessible name, since the bar itself is visual.
@@ -206,7 +201,9 @@ export const WealthDistribution = ({
 }) => {
     const [hoveredPart, setHoveredPart] = useState<OwnKey | null>(null);
     const scale = Math.max(sheet.ownTotal, sheet.oweTotal);
-    const ownParts = sheet.own?.sort((a, b) => b.amount - a.amount);
+
+    // The legend and bar share one display order without reordering the source balance sheet.
+    const ownParts = [...sheet.own].sort((a, b) => b.amount - a.amount);
 
     return (
         <section className="rounded-xl border-2 border-accent bg-accent">
@@ -230,10 +227,9 @@ export const WealthDistribution = ({
                                     current === part ? null : current,
                                 )
                             }
-                            parts={sheet.own}
+                            parts={ownParts}
                             total={sheet.ownTotal}
                             scale={scale}
-                            fill={(key) => OWN_FILLS[key]}
                             currency={currency}
                         />
                     ) : (

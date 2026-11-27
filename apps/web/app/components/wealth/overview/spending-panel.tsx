@@ -3,6 +3,7 @@ import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconArrowUpRight } from "@tabler/icons-react";
 import Link from "next/link";
+import type { ReactElement } from "react";
 import { money } from "@/lib/wealth/format";
 import {
     type CategoryRow,
@@ -16,6 +17,33 @@ import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
 import { PacePlot } from "./charts";
 import { PanelError, PanelSkeleton } from "./panel-state";
+
+/**
+ * Describes a category against its baseline and signals when the meter should use its warning colour.
+ * Differences below one dollar or two percent of typical spending are treated as level.
+ */
+const compareCategory = (row: CategoryRow, currency: string) => {
+    const { typical, current } = row;
+    if (typical === null) return { over: false, caption: undefined };
+    if (typical === 0)
+        return { over: false, caption: "Not usually part of your spending" };
+
+    const baseline = money(typical, currency, true);
+    const gap = current - typical;
+    const level = Math.abs(gap) < Math.max(1, typical * 0.02);
+    const over = typical > 0 && gap > 0 && !level;
+
+    if (current === 0)
+        return { over, caption: `Typically ~${baseline} a month` };
+    if (level) return { over, caption: `In line with a typical ${baseline}` };
+
+    // Keep the spoken comparison consistent with the warning fill and direction icon.
+    const caption = over
+        ? `${money(gap, currency, true)} above a typical ${baseline}`
+        : `${money(-gap, currency, true)} below a typical ${baseline}`;
+
+    return { over, caption };
+};
 
 /**
  * One category's spending this month against a typical month.
@@ -41,24 +69,7 @@ const CategoryMeter = ({
     const width = scale > 0 ? Math.min(100, (row.current / scale) * 100) : 0;
     const marker = scale > 0 ? Math.min(100, (typical / scale) * 100) : 0;
 
-    // Treat differences within 2% (or a dollar) as level, so rounding never reads as a change.
-    const gap = row.current - typical;
-    const level = Math.abs(gap) < Math.max(1, typical * 0.02);
-    const over = typical > 0 && gap > 0 && !level;
-
-    // Explain the comparison in words so the meter never relies on colour.
-    const caption =
-        row.typical === null
-            ? undefined
-            : typical === 0
-              ? "Not usually part of your spending"
-              : row.current === 0
-                ? `Typically ~${amount(typical)} a month`
-                : level
-                  ? `In line with a typical ${amount(typical)}`
-                  : over
-                    ? `${amount(gap)} above a typical ${amount(typical)}`
-                    : `${amount(-gap)} below a typical ${amount(typical)}`;
+    const { over, caption } = compareCategory(row, currency);
 
     const name = row.href ? (
         <Link
@@ -119,6 +130,169 @@ const CategoryMeter = ({
     );
 };
 
+interface SpendingPanelProps {
+    periods: OverviewPeriods;
+    currency: string;
+    pace: SpendingPace | null;
+    spent: number;
+    categories: CategoryRow[];
+    loading: boolean;
+    error: Error | null;
+    retry: () => void;
+    retrying: boolean;
+}
+
+/** Displays the amount spent to date and the chart and estimate when a comparison month exists. */
+const SpendingPacePanel = ({
+    periods,
+    currency,
+    pace,
+    spent,
+}: Pick<
+    SpendingPanelProps,
+    "periods" | "currency" | "pace" | "spent"
+>): ReactElement => {
+    const amount = (value: number) => money(value, currency, true);
+    const thisMonth = monthName(periods.current.from);
+    const lastMonth = monthName(periods.previous.from);
+
+    return (
+        <div className="flex h-full min-w-0 flex-col">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 p-4">
+                <div>
+                    <p className="text-2xl font-bold tracking-tight">
+                        {amount(spent)}
+                    </p>
+                    <p className="mt-1 text-sm text-kumo-subtle">
+                        spent by day{" "}
+                        {pace?.day ?? Number(periods.today.slice(8, 10))}
+                        {pace && pace.previousToDate > 0
+                            ? `, against ${amount(pace.previousToDate)} by this day in ${lastMonth}`
+                            : ""}
+                    </p>
+                </div>
+            </div>
+
+            {pace ? (
+                <div className="flex-1 grow rounded-xl bg-white p-5">
+                    <div className="mb-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                        <div />
+
+                        <ul className="flex gap-4 text-xs text-kumo-subtle">
+                            <li className="flex items-center gap-1.5">
+                                <span
+                                    aria-hidden="true"
+                                    className="h-0.5 w-4 rounded-full bg-primary dark:bg-[#6b93ff]"
+                                />
+                                {thisMonth}
+                            </li>
+                            <li className="flex items-center gap-1.5">
+                                <span
+                                    aria-hidden="true"
+                                    className="h-0.5 w-4 rounded-full bg-neutral-400 dark:bg-neutral-500"
+                                />
+                                {lastMonth}
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div className="-ml-3 h-auto w-[calc(100%+12px)]">
+                        <PacePlot
+                            points={pace.points}
+                            day={pace.day}
+                            currency={currency}
+                            previousLabel={lastMonth}
+                        />
+                    </div>
+
+                    <p className="sr-only">
+                        {`By day ${pace.day} you have spent ${amount(pace.spent)} this month, compared with ${amount(pace.previousToDate)} by the same day in ${lastMonth}, which finished at ${amount(pace.previousTotal)}.`}
+                    </p>
+
+                    <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-kumo-line pt-4">
+                        <div>
+                            <dt className="text-sm text-kumo-subtle">
+                                {lastMonth} in total
+                            </dt>
+                            <dd className="mt-0.5 text-lg font-semibold">
+                                {amount(pace.previousTotal)}
+                            </dd>
+                        </div>
+
+                        <div>
+                            <dt className="flex items-center gap-0.5 text-sm text-kumo-subtle">
+                                Month-end estimate
+                                <InfoPopover title="Month-end estimate">
+                                    Spending so far plus what you spent in{" "}
+                                    {lastMonth} after day {pace.day}. It assumes
+                                    the rest of {thisMonth} follows last month’s
+                                    pattern; it is a guide, not a forecast.
+                                </InfoPopover>
+                            </dt>
+                            <dd className="mt-0.5 text-lg font-semibold">
+                                {amount(pace.projected)}
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            ) : (
+                <p className="mt-4 text-sm text-kumo-subtle">
+                    The day-by-day comparison appears once {lastMonth}’s
+                    activity has loaded.
+                </p>
+            )}
+        </div>
+    );
+};
+
+/** Places every category meter on a shared scale, including its typical-month marker when available. */
+const CategoryBreakdown = ({
+    periods,
+    currency,
+    categories,
+}: Pick<
+    SpendingPanelProps,
+    "periods" | "currency" | "categories"
+>): ReactElement => {
+    const scale =
+        Math.max(
+            0,
+            ...categories.map((row) => Math.max(row.current, row.typical ?? 0)),
+        ) * 1.08;
+    const hasTypical = categories.some((row) => (row.typical ?? 0) > 0);
+
+    return (
+        <div className="min-w-0 rounded-xl bg-white p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg! font-bold">By category</h3>
+
+                {hasTypical && (
+                    <p className="flex items-center gap-1.5 text-xs text-kumo-subtle">
+                        <span
+                            aria-hidden="true"
+                            className="h-3 w-0.5 rounded-full bg-foreground/60"
+                        />
+                        Typical month, {monthSpan(periods.baseline)}
+                    </p>
+                )}
+            </div>
+
+            <Separator className="my-4 opacity-60" />
+
+            <ul className="space-y-2 divide-y divide-kumo-line/50 *:pb-2">
+                {categories.map((row) => (
+                    <CategoryMeter
+                        key={row.name}
+                        row={row}
+                        scale={scale}
+                        currency={currency}
+                    />
+                ))}
+            </ul>
+        </div>
+    );
+};
+
 /**
  * This month's spending: its pace against last month and each category against a typical month.
  *
@@ -142,27 +316,7 @@ export const SpendingPanel = ({
     error,
     retry,
     retrying,
-}: {
-    periods: OverviewPeriods;
-    currency: string;
-    pace: SpendingPace | null;
-    spent: number;
-    categories: CategoryRow[];
-    loading: boolean;
-    error: Error | null;
-    retry: () => void;
-    retrying: boolean;
-}) => {
-    const amount = (value: number) => money(value, currency, true);
-    const thisMonth = monthName(periods.current.from);
-    const lastMonth = monthName(periods.previous.from);
-    const scale =
-        Math.max(
-            0,
-            ...categories.map((row) => Math.max(row.current, row.typical ?? 0)),
-        ) * 1.08;
-    const hasTypical = categories.some((row) => (row.typical ?? 0) > 0);
-
+}: SpendingPanelProps): ReactElement => {
     // Choose the body for the loading, failed, empty and ready states.
     const body = loading ? (
         <PanelSkeleton label="Loading this month’s spending" rows={4} />
@@ -180,123 +334,17 @@ export const SpendingPanel = ({
         />
     ) : (
         <div className="grid place-items-stretch gap-1 rounded-2xl bg-accent p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <div className="flex h-full min-w-0 flex-col">
-                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 p-4">
-                    <div>
-                        <p className="text-2xl font-bold tracking-tight">
-                            {amount(spent)}
-                        </p>
-                        <p className="mt-1 text-sm text-kumo-subtle">
-                            spent by day{" "}
-                            {pace?.day ?? Number(periods.today.slice(8, 10))}
-                            {pace && pace.previousToDate > 0
-                                ? `, against ${amount(pace.previousToDate)} by this day in ${lastMonth}`
-                                : ""}
-                        </p>
-                    </div>
-                </div>
-
-                {pace ? (
-                    <div className="flex-1 grow rounded-xl bg-white p-5">
-                        <div className="mb-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                            <div />
-
-                            {pace && (
-                                <ul className="flex gap-4 text-xs text-kumo-subtle">
-                                    <li className="flex items-center gap-1.5">
-                                        <span
-                                            aria-hidden="true"
-                                            className="h-0.5 w-4 rounded-full bg-primary dark:bg-[#6b93ff]"
-                                        />
-                                        {thisMonth}
-                                    </li>
-                                    <li className="flex items-center gap-1.5">
-                                        <span
-                                            aria-hidden="true"
-                                            className="h-0.5 w-4 rounded-full bg-neutral-400 dark:bg-neutral-500"
-                                        />
-                                        {lastMonth}
-                                    </li>
-                                </ul>
-                            )}
-                        </div>
-
-                        <div className="-ml-3 h-auto w-[calc(100%+12px)]">
-                            <PacePlot
-                                points={pace.points}
-                                day={pace.day}
-                                currency={currency}
-                                previousLabel={lastMonth}
-                            />
-                        </div>
-
-                        <p className="sr-only">
-                            {`By day ${pace.day} you have spent ${amount(pace.spent)} this month, compared with ${amount(pace.previousToDate)} by the same day in ${lastMonth}, which finished at ${amount(pace.previousTotal)}.`}
-                        </p>
-
-                        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-kumo-line pt-4">
-                            <div>
-                                <dt className="text-sm text-kumo-subtle">
-                                    {lastMonth} in total
-                                </dt>
-                                <dd className="mt-0.5 text-lg font-semibold">
-                                    {amount(pace.previousTotal)}
-                                </dd>
-                            </div>
-
-                            <div>
-                                <dt className="flex items-center gap-0.5 text-sm text-kumo-subtle">
-                                    Month-end estimate
-                                    <InfoPopover title="Month-end estimate">
-                                        Spending so far plus what you spent in{" "}
-                                        {lastMonth} after day {pace.day}. It
-                                        assumes the rest of {thisMonth} follows
-                                        last month’s pattern; it is a guide, not
-                                        a forecast.
-                                    </InfoPopover>
-                                </dt>
-                                <dd className="mt-0.5 text-lg font-semibold">
-                                    {amount(pace.projected)}
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-                ) : (
-                    <p className="mt-4 text-sm text-kumo-subtle">
-                        The day-by-day comparison appears once {lastMonth}’s
-                        activity has loaded.
-                    </p>
-                )}
-            </div>
-
-            <div className="min-w-0 rounded-xl bg-white p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-lg! font-bold">By category</h3>
-
-                    {hasTypical && (
-                        <p className="flex items-center gap-1.5 text-xs text-kumo-subtle">
-                            <span
-                                aria-hidden="true"
-                                className="h-3 w-0.5 rounded-full bg-foreground/60"
-                            />
-                            Typical month, {monthSpan(periods.baseline)}
-                        </p>
-                    )}
-                </div>
-
-                <Separator className="my-4 opacity-60" />
-
-                <ul className="space-y-2 divide-y divide-kumo-line/50 *:pb-2">
-                    {categories.map((row) => (
-                        <CategoryMeter
-                            key={row.name}
-                            row={row}
-                            scale={scale}
-                            currency={currency}
-                        />
-                    ))}
-                </ul>
-            </div>
+            <SpendingPacePanel
+                periods={periods}
+                currency={currency}
+                pace={pace}
+                spent={spent}
+            />
+            <CategoryBreakdown
+                periods={periods}
+                currency={currency}
+                categories={categories}
+            />
         </div>
     );
 

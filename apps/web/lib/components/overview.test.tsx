@@ -6,7 +6,7 @@ import {
 } from "@repo/database/transactions/cash-flow";
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
     afterEach,
@@ -23,7 +23,9 @@ import { OverviewActions } from "../../app/components/wealth/overview/actions";
 import { OverviewNotice } from "../../app/components/wealth/overview/data-notice";
 import { OverviewContent } from "../../app/components/wealth/overview/overview-content";
 import { OverviewProvider } from "../../app/components/wealth/overview/overview-provider";
+import { WealthDistribution } from "../../app/components/wealth/overview/wealth-distribution";
 import { money } from "../wealth/format";
+import type { BalanceSheet } from "../wealth/overview";
 import type { WealthState, WealthSummary } from "../wealth/types";
 
 const mocks = vi.hoisted(() => ({
@@ -37,7 +39,18 @@ vi.mock("@/lib/wealth/client", () => ({
     useWealth: mocks.wealth,
     useWealthCommand: () => mocks.save,
 }));
-vi.mock("@/lib/transactions/client", () => ({ useCashFlow: mocks.flow }));
+vi.mock("@/app/context/user/useUser", () => ({
+    useUser: () => ({ user: { name: "Test user" } }),
+}));
+vi.mock("@/lib/transactions/client", () => ({
+    useCashFlow: mocks.flow,
+    useTransactions: () => ({
+        data: { transactions: [] },
+        error: null,
+        isFetching: false,
+        refetch: mocks.refetch,
+    }),
+}));
 vi.mock("@/lib/wealth/budget-plan", () => ({ useBudgetPlan: mocks.plan }));
 vi.mock("@/lib/wealth/calendar-preferences", () => ({
     useCalendarPreferences: () => ({
@@ -46,6 +59,12 @@ vi.mock("@/lib/wealth/calendar-preferences", () => ({
         isFetching: false,
         refetch: mocks.refetch,
     }),
+}));
+// Text morphing requires browser layout. The dedicated net-worth animation suite covers motion.
+vi.mock("torph/react", () => ({
+    TextMorph: ({ children }: { children: ReactNode }) => (
+        <span>{children}</span>
+    ),
 }));
 vi.mock("next/dynamic", () => ({
     default: () => () => <div data-chart="true" />,
@@ -304,7 +323,7 @@ const plan: AllocationPlan = {
 let root: Root, container: HTMLDivElement, cache: QueryClient;
 beforeAll(() => {
     vi.stubGlobal(
-        "ResizeObserver",
+        "IntersectionObserver",
         class {
             observe() {}
             unobserve() {}
@@ -378,24 +397,63 @@ const button = (label: string): HTMLButtonElement => {
  * Finds the section whose heading matches a title.
  *
  * @param title - The section heading text.
- * @returns The section's text content.
+ * @returns The section containing that heading.
+ * @throws When the dashboard has no section with that heading.
  */
-const section = (title: string): string =>
-    [...container.querySelectorAll("section")].find(
-        (node) => node.querySelector("h2")?.textContent === title,
-    )?.textContent ?? "";
+const section = (title: string): HTMLElement => {
+    const heading = [...container.querySelectorAll("h2")].find(
+        (node) => node.textContent === title,
+    );
+    const panel = heading?.closest("section");
+    if (!panel) throw new Error(`Missing dashboard section: ${title}`);
+
+    return panel;
+};
 
 /** Renders the dashboard with the configured hook mocks. */
 const renderOverview = async () =>
     act(async () =>
         root.render(
-            <OverviewProvider>
-                <OverviewContent />
-            </OverviewProvider>,
+            <QueryClientProvider client={cache}>
+                <OverviewProvider>
+                    <OverviewContent />
+                </OverviewProvider>
+            </QueryClientProvider>,
         ),
     );
 
 describe("overview totals", () => {
+    it("ranks the bar and legend together without reordering the shared balance sheet", async () => {
+        const sheet: BalanceSheet = {
+            own: [
+                { key: "cash", label: "Cash", amount: 100 },
+                { key: "property", label: "Property", amount: 400 },
+            ],
+            owe: [],
+            ownTotal: 500,
+            oweTotal: 0,
+            cash: 100,
+        };
+        Object.freeze(sheet.own);
+
+        await act(async () =>
+            root.render(<WealthDistribution sheet={sheet} currency="AUD" />),
+        );
+
+        expect(
+            [...container.querySelectorAll("dt")].map(
+                (term) => term.textContent,
+            ),
+        ).toEqual(["Property", "Cash"]);
+        expect(
+            container.querySelector('[role="img"]')?.getAttribute("aria-label"),
+        ).toBe("What you own: Property $400 (80%), Cash $100 (20%)");
+        expect(
+            container.querySelector("[data-group]")?.getAttribute("data-group"),
+        ).toBe("property");
+        expect(sheet.own.map((part) => part.key)).toEqual(["cash", "property"]);
+    });
+
     it("keeps unavailable balances distinct from zero and labels incomplete totals", async () => {
         await act(async () =>
             root.render(
@@ -482,27 +540,27 @@ describe("overview dashboard", () => {
         ]);
     });
 
-    it("leads with net worth, its change and the balance sheet", async () => {
+    it("shows net worth and its change alongside assets and debts", async () => {
         await renderOverview();
-        const hero = section("Net worth");
+        const hero = section("Your net worth").textContent;
 
         expect(hero).toContain("-$400,500");
         expect(hero).toContain("+$500 (83.3%)");
-        expect(hero).toContain("What you own$1,500");
-        expect(hero).toContain("What you owe$402,000");
+        expect(section("Wealth distribution").textContent).toContain("$1,500");
+        expect(section("Debts").textContent).toContain("Owed$402,000");
         expect(
-            container.querySelector('[role="img"]')?.getAttribute("aria-label"),
+            section("Wealth distribution")
+                .querySelector('[role="img"]')
+                ?.getAttribute("aria-label"),
         ).toBe("What you own: Cash $1,500 (100%)");
     });
 
     it("compares spending with last month and a typical month", async () => {
         await renderOverview();
-        const spending = section("Spending this month");
+        const spending = section("Spending this month").textContent;
 
         // $1,200 by day 12 against $400 by 12 October.
-        expect(container.textContent).toContain(
-            "$800 more than by this day in October",
-        );
+        expect(container.textContent).toContain("$800 more this month");
         expect(spending).toContain("$1,200spent by day 12");
         expect(spending).toContain("$700 above a typical $200");
         expect(
@@ -515,18 +573,22 @@ describe("overview dashboard", () => {
 
         expect(container.textContent).toContain("Savings rate80%");
         expect(container.textContent).toContain(
-            "$12,000 left after spending in Aug–Oct",
+            "$12,000 left after expenses in Aug–Oct",
         );
         expect(container.textContent).toContain("1.5 months");
-        expect(section("Coming up")).toContain("Rent");
-        expect(container.textContent).toContain(
-            "1 payment; next is Rent on Sat, 14 Nov",
+        const payments = section("Upcoming payments").querySelectorAll(
+            "section[aria-label] li",
         );
+        expect(payments).toHaveLength(1);
+        expect(payments[0]?.textContent).toContain("Rent");
+        expect(
+            payments[0]?.closest("section")?.getAttribute("aria-label"),
+        ).toBe("Sat, 14 Nov");
     });
 
     it("prioritises attention-worthy insights with links to act on them", async () => {
         await renderOverview();
-        const insights = section("Worth a look");
+        const insights = section("Worth a look").textContent;
 
         expect(insights).toContain("Upcoming payments exceed your cash");
         expect(insights).toContain("Spending is ahead of last month");
@@ -538,11 +600,11 @@ describe("overview dashboard", () => {
 
     it("orders debts by interest rate and projects goals", async () => {
         await renderOverview();
-        const debts = section("Debts");
+        const debts = section("Debts").textContent ?? "";
 
         expect(debts.indexOf("Visa")).toBeLessThan(debts.indexOf("Home loan"));
         expect(debts).toContain("20.99%");
-        expect(section("Goals")).toContain("Behind");
+        expect(section("Goals").textContent).toContain("Behind");
     });
 
     it.each(["AUD", "NZD", "USD"])(
@@ -591,19 +653,27 @@ describe("overview dashboard", () => {
                 isFetching: false,
             });
             await renderOverview();
-            const hero = section("Known net worth");
+            const hero = section("Your net worth").textContent;
 
             expect(hero).toContain(money(-400_500, currency, true));
-            expect(hero).toContain(`Latest saved values in ${currency}`);
-            expect(hero).toContain(money(402_000, currency, true));
+            expect(section("Wealth distribution").textContent).toContain(
+                money(1500, currency, true),
+            );
+            expect(section("Debts").textContent).toContain(
+                money(402_000, currency, true),
+            );
             expect(container.textContent).toContain(
                 `Balances in EUR are excluded from ${currency} totals`,
             );
-            expect(section("Spending this month")).toContain(
+            expect(section("Spending this month").textContent).toContain(
                 money(1200, currency, true),
             );
-            expect(section("Coming up")).toContain(money(2600, currency, true));
-            expect(section("Debts")).toContain(money(2000, currency, true));
+            expect(section("Upcoming payments").textContent).toContain(
+                money(2600, currency, true),
+            );
+            expect(section("Debts").textContent).toContain(
+                money(2000, currency, true),
+            );
         },
     );
 
@@ -616,8 +686,12 @@ describe("overview dashboard", () => {
         }));
         await renderOverview();
 
-        expect(section("Spending this month")).not.toContain("$1,200");
-        expect(section("Worth a look")).not.toContain("Spending is ahead");
+        expect(section("Spending this month").textContent).not.toContain(
+            "$1,200",
+        );
+        expect(section("Worth a look").textContent).not.toContain(
+            "Spending is ahead",
+        );
     });
 
     it("keeps the rest of the page usable when the plan cannot load", async () => {
@@ -629,10 +703,14 @@ describe("overview dashboard", () => {
         });
         await renderOverview();
 
-        expect(section("Coming up")).toContain("Your plan could not be loaded");
-        expect(section("Goals")).toContain("Your goals could not be loaded");
-        expect(section("Spending this month")).toContain("$1,200");
-        expect(section("Worth a look")).not.toContain(
+        expect(section("Upcoming payments").textContent).toContain(
+            "Your plan could not be loaded",
+        );
+        expect(section("Goals").textContent).toContain(
+            "Your goals could not be loaded",
+        );
+        expect(section("Spending this month").textContent).toContain("$1,200");
+        expect(section("Worth a look").textContent).not.toContain(
             "Upcoming payments exceed your cash",
         );
         await act(async () =>
@@ -653,8 +731,9 @@ describe("overview dashboard", () => {
         await renderOverview();
 
         expect(
-            container.querySelector('[role="status"]')?.textContent,
+            section("Worth a look").querySelector('[role="status"]')
+                ?.textContent,
         ).toContain("Looking for insights");
-        expect(section("Net worth")).toContain("-$400,500");
+        expect(section("Your net worth").textContent).toContain("-$400,500");
     });
 });
