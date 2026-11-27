@@ -6,7 +6,6 @@
 
 import { getClientTimezone, type TrendBucket } from "@repo/shared";
 import { formatDistanceToNow } from "date-fns";
-import type Highcharts from "highcharts";
 
 const TIME_FORMAT_STORAGE_KEY = "stash_time_format";
 const DATE_REGION_STORAGE_KEY = "stash_date_region";
@@ -504,14 +503,20 @@ export function formatBucketDate(
     return formatDate(x, { month: "short", day: "numeric", hour: "numeric" });
 }
 
-/** Datetime axis tick labels in the person's formatting locale; hours only for charts with hourly buckets. */
-export function axisDateTimeLabelFormats(
-    withHours = false,
-): Highcharts.AxisDateTimeLabelFormatsOptions {
-    const dayLabel: { main: Intl.DateTimeFormatOptions } = {
+type AxisDateLabel = { main: Intl.DateTimeFormatOptions };
+type AxisDateLabels = Record<
+    "day" | "week" | "month" | "year",
+    AxisDateLabel
+> & {
+    hour?: AxisDateLabel;
+};
+
+/** Build locale-aware date labels, including hours for charts with hourly buckets. */
+export const axisDateTimeLabelFormats = (withHours = false): AxisDateLabels => {
+    const dayLabel: AxisDateLabel = {
         main: { month: "short", day: "numeric" },
     };
-    const formats = {
+    return {
         day: dayLabel,
         week: dayLabel,
         month: { main: { month: "short", year: "numeric" } },
@@ -523,11 +528,8 @@ export function axisDateTimeLabelFormats(
                     : { hour: "numeric", minute: "2-digit", hour12: false },
             },
         }),
-    } satisfies Record<string, { main: Intl.DateTimeFormatOptions }>;
-
-    // Highcharts 13 formats an Intl options object given as `main`, but its d.ts types `main` as a strftime string.
-    return formats as unknown as Highcharts.AxisDateTimeLabelFormatsOptions;
-}
+    };
+};
 
 /**
  * Format duration in milliseconds to human-readable string.
