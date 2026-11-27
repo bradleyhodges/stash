@@ -35,7 +35,7 @@ import {
     createDocxTrackedChangeCardRenderer,
 } from "@repo/design-system/components/extend/docx-annotation-card";
 import { FileThumbnail } from "@repo/design-system/components/extend/file-thumbnail";
-import { useDocumentFile } from "@repo/design-system/components/extend/use-document-source";
+import { useDocxDocumentImport } from "@repo/design-system/components/extend/use-docx-document-import";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     DropdownMenu,
@@ -995,10 +995,6 @@ function DocxEditorContent({
     const [zoomScale, setZoomScale] = React.useState<number>(
         resolvedDefaultZoomScale,
     );
-    const [loadError, setLoadError] = React.useState<string>();
-    const [isLoadingDocument, setIsLoadingDocument] = React.useState(
-        Boolean(url),
-    );
     const [isReadOnly, setIsReadOnly] = React.useState(false);
     const [linkEditorOpen, setLinkEditorOpen] = React.useState(false);
     const [linkDraft, setLinkDraft] = React.useState("");
@@ -1024,8 +1020,17 @@ function DocxEditorContent({
     );
     const editor = useDocxEditor(editorOptions);
     const { layout: pageLayout } = useDocxPageLayout(editor);
-    const { importDocxFile, setDocumentTheme, status } = editor;
+    const { setDocumentTheme } = editor;
     const [reportedPageCount, setReportedPageCount] = React.useState(0);
+    const { isLoadingDocument, loadError } = useDocxDocumentImport({
+        editor,
+        file: uploadedDocxFile?.file,
+        url,
+        name: displayFileName,
+        setActivePage,
+        setReportedPageCount,
+        viewportRef,
+    });
     const thumbnailEditor = React.useMemo<DocxEditorController>(
         () => ({
             ...editor,
@@ -1110,27 +1115,6 @@ function DocxEditorContent({
     React.useEffect(() => {
         setDocumentTheme(effectiveIsDark ? "dark" : "light");
     }, [effectiveIsDark, setDocumentTheme]);
-    const [previousStatus, setPreviousStatus] = React.useState(status);
-    if (previousStatus !== status) {
-        setPreviousStatus(status);
-        if (
-            status.startsWith("Failed to load file") ||
-            status === "Only .docx files are supported"
-        ) {
-            setLoadError(status);
-            setIsLoadingDocument(false);
-        }
-    }
-    useDocxEditorDocumentImport({
-        uploadedDocxFile,
-        url,
-        displayFileName,
-        setIsLoadingDocument,
-        setLoadError,
-        importDocxFile,
-        setActivePage,
-        viewportRef,
-    });
     const { scrollToPage } = useDocxEditorViewportNavigation({
         viewportRef,
         pageCount,
@@ -1145,8 +1129,6 @@ function DocxEditorContent({
         setZoomScale(resolvedDefaultZoomScale);
         setActivePage(1);
         setReportedPageCount(0);
-        setIsLoadingDocument(true);
-        setLoadError(undefined);
         setUploadedDocxFile({
             file,
             identity: `${file.name}-${file.size}-${file.lastModified}`,
@@ -2340,83 +2322,6 @@ function DocxFontFamilyPicker({
             </SelectContent>
         </Select>
     );
-}
-
-interface useDocxEditorDocumentImportProps {
-    uploadedDocxFile: UploadedDocxFile | null;
-    url: string | undefined;
-    displayFileName: string;
-    setIsLoadingDocument: React.Dispatch<React.SetStateAction<boolean>>;
-    setLoadError: React.Dispatch<React.SetStateAction<string | undefined>>;
-    importDocxFile: (file: File) => Promise<void>;
-    setActivePage: React.Dispatch<React.SetStateAction<number>>;
-    viewportRef: React.RefObject<HTMLDivElement | null>;
-}
-function useDocxEditorDocumentImport({
-    uploadedDocxFile,
-    url,
-    displayFileName,
-    setIsLoadingDocument,
-    setLoadError,
-    importDocxFile,
-    setActivePage,
-    viewportRef,
-}: useDocxEditorDocumentImportProps) {
-    const remoteDocument = useDocumentFile(
-        uploadedDocxFile ? undefined : url,
-        displayFileName,
-        DOCX_MIME_TYPE,
-    );
-    const sourceFile = uploadedDocxFile?.file ?? remoteDocument.file;
-    const importQueueRef = React.useRef<Promise<void> | null>(null);
-    React.useEffect(() => {
-        let isCurrent = true;
-        if (!sourceFile) {
-            setIsLoadingDocument(remoteDocument.isLoading);
-            setLoadError(remoteDocument.error?.message);
-
-            return;
-        }
-        async function importCurrentDocument() {
-            if (!isCurrent || !sourceFile) return;
-            setIsLoadingDocument(true);
-            setLoadError(undefined);
-            try {
-                await importDocxFile(sourceFile);
-                if (isCurrent) {
-                    setActivePage(1);
-                    viewportRef.current?.scrollTo({ top: 0, left: 0 });
-                }
-            } catch (error) {
-                if (isCurrent)
-                    setLoadError(
-                        error instanceof Error
-                            ? error.message
-                            : "Unknown DOCX load error",
-                    );
-            } finally {
-                if (isCurrent) setIsLoadingDocument(false);
-            }
-        }
-        importQueueRef.current = (
-            importQueueRef.current ?? Promise.resolve()
-        ).then(importCurrentDocument, importCurrentDocument);
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [
-        sourceFile,
-        remoteDocument.isLoading,
-        remoteDocument.error,
-        setIsLoadingDocument,
-        setLoadError,
-        viewportRef,
-        importDocxFile,
-        setActivePage,
-    ]);
-
-    return {};
 }
 
 interface useDocxFontCommandsProps {

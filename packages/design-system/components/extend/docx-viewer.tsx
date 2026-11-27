@@ -24,7 +24,7 @@ import {
     createDocxTrackedChangeCardRenderer,
 } from "@repo/design-system/components/extend/docx-annotation-card";
 import { FileThumbnail } from "@repo/design-system/components/extend/file-thumbnail";
-import { useDocumentFile } from "@repo/design-system/components/extend/use-document-source";
+import { useDocxDocumentImport } from "@repo/design-system/components/extend/use-docx-document-import";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     DropdownMenu,
@@ -1146,15 +1146,22 @@ function DocxViewerContent({
     );
     const editor = useDocxEditor(editorOptions);
     const { layout: pageLayout } = useDocxPageLayout(editor);
-    const { importDocxFile, setDocumentTheme, status } = editor;
+    const { setDocumentTheme } = editor;
     const { showComments, setShowComments } = useDocxComments(editor);
     const { showTrackedChanges, setShowTrackedChanges } =
         useDocxTrackChanges(editor);
     const [reportedPageCount, setReportedPageCount] = React.useState(0);
+    const { isLoadingDocument, loadError } = useDocxDocumentImport({
+        editor,
+        file: activeUploadedDocxFile?.file,
+        url,
+        name: displayFileName,
+        setActivePage,
+        setReportedPageCount,
+        viewportRef,
+    });
     const { setZoomLevel, activeZoomState, handleZoomChange } =
         useDocxViewerZoom({ resolvedDefaultZoomLevel, documentKey });
-    const [loadError, setLoadError] = React.useState<string>();
-    const [isLoadingDocument, setIsLoadingDocument] = React.useState(true);
     const [isPreparingDownload, setIsPreparingDownload] = React.useState(false);
     const shouldShowDocumentSpinner = useDelayedLoadingIndicator(
         isLoadingDocument,
@@ -1218,33 +1225,6 @@ function DocxViewerContent({
     React.useEffect(() => {
         setDocumentTheme(effectiveIsDark ? "dark" : "light");
     }, [effectiveIsDark, setDocumentTheme]);
-    React.useEffect(() => {
-        if (
-            status.startsWith("Failed to load file") ||
-            status === "Only .docx files are supported"
-        ) {
-            const frame = window.requestAnimationFrame(() => {
-                setLoadError(status);
-                setIsLoadingDocument(false);
-            });
-
-            return () => window.cancelAnimationFrame(frame);
-        }
-    }, [status]);
-    // Imports mutate the shared editor instance; concurrent calls (effect
-    // re-runs, StrictMode double-invoke) race inside the parser and surface as
-    // bogus "Invalid DOCX ZIP" errors, so every import is chained through here.
-    useDocxViewerDocumentImport({
-        activeUploadedDocxFile,
-        url,
-        displayFileName,
-        setIsLoadingDocument,
-        setLoadError,
-        setReportedPageCount,
-        importDocxFile,
-        setActivePage,
-        viewportRef,
-    });
     const { scrollToPage } = useDocxViewerViewportNavigation({
         viewportRef,
         pageCount,
@@ -1613,88 +1593,6 @@ function useDocxViewerViewportNavigation({
     );
 
     return { scrollToPage };
-}
-
-interface useDocxViewerDocumentImportProps {
-    activeUploadedDocxFile: UploadedDocxFile | null;
-    url: string | undefined;
-    displayFileName: string;
-    setIsLoadingDocument: React.Dispatch<React.SetStateAction<boolean>>;
-    setLoadError: React.Dispatch<React.SetStateAction<string | undefined>>;
-    setReportedPageCount: React.Dispatch<React.SetStateAction<number>>;
-    importDocxFile: (file: File) => Promise<void>;
-    setActivePage: React.Dispatch<React.SetStateAction<number>>;
-    viewportRef: React.RefObject<HTMLDivElement | null>;
-}
-function useDocxViewerDocumentImport({
-    activeUploadedDocxFile,
-    url,
-    displayFileName,
-    setIsLoadingDocument,
-    setLoadError,
-    setReportedPageCount,
-    importDocxFile,
-    setActivePage,
-    viewportRef,
-}: useDocxViewerDocumentImportProps) {
-    const importQueueRef = React.useRef<Promise<void> | null>(null);
-    const remoteDocument = useDocumentFile(
-        activeUploadedDocxFile ? undefined : url,
-        displayFileName,
-        DOCX_MIME_TYPE,
-    );
-    const sourceFile = activeUploadedDocxFile?.file ?? remoteDocument.file;
-    React.useEffect(() => {
-        let isCurrent = true;
-        if (!sourceFile) {
-            setIsLoadingDocument(remoteDocument.isLoading);
-            setLoadError(remoteDocument.error?.message);
-            setReportedPageCount(0);
-
-            return;
-        }
-        async function importCurrentDocument() {
-            if (!isCurrent || !sourceFile) return;
-            setIsLoadingDocument(true);
-            setLoadError(undefined);
-            setReportedPageCount(0);
-            try {
-                await importDocxFile(sourceFile);
-                if (isCurrent) {
-                    setActivePage(1);
-                    viewportRef.current?.scrollTo({ top: 0, left: 0 });
-                }
-            } catch (error) {
-                if (isCurrent)
-                    setLoadError(
-                        error instanceof Error
-                            ? error.message
-                            : "Unknown DOCX load error",
-                    );
-            } finally {
-                if (isCurrent) setIsLoadingDocument(false);
-            }
-        }
-        importQueueRef.current = (
-            importQueueRef.current ?? Promise.resolve()
-        ).then(importCurrentDocument, importCurrentDocument);
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [
-        sourceFile,
-        remoteDocument.isLoading,
-        remoteDocument.error,
-        setReportedPageCount,
-        setIsLoadingDocument,
-        setLoadError,
-        viewportRef,
-        importDocxFile,
-        setActivePage,
-    ]);
-
-    return {};
 }
 
 interface useDocxViewerZoomProps {
