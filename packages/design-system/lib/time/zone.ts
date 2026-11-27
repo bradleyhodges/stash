@@ -289,3 +289,21 @@ export const resolveViewerZone = (): string => {
         return CANONICAL_ZONE;
     }
 };
+
+/** Return the zone’s current numeric offset for filters that accept an ISO timestamp offset. */
+export const getTimeZoneOffset = (timeZone: string): string => {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        timeZoneName: "longOffset",
+    });
+
+    const offsetPart = formatter
+        .formatToParts(new Date())
+        .find((part) => part.type === "timeZoneName");
+
+    if (!offsetPart) return "Z";
+
+    const offset = offsetPart.value.replace("GMT", "");
+
+    return offset || "Z";
+};
