@@ -2,7 +2,7 @@
 
 # Must match packageManager in package.json.
 # renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM_VERSION=12.21.0
+ARG PNPM_VERSION=12.23.0
 
 # Stash All-in-One (AIO) image
 FROM node:24-bookworm-slim AS dependencies
@@ -15,7 +15,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm's install script is what puts its native binary in place. corepack never runs it,
 # and npm 12 blocks it unless allowed, so both leave pnpm's shebang-less fallback shim instead.
-ARG PNPM_VERSION=12.21.0
+ARG PNPM_VERSION=12.23.0
 RUN npm install -g --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 
 # Copy source code and install dependencies
@@ -28,7 +28,7 @@ RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
 RUN pnpm turbo run build --filter=@repo/shared
 
 FROM dependencies AS builder
-ARG APP_COMMIT=d5fe584
+ARG APP_COMMIT=6f2f5edf
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Public URLs are resolved at runtime. Build credentials are inert and never enter the image configuration.
@@ -105,11 +105,11 @@ RUN mkdir -p /data/storage /data/application /data/backups \
     && chown -R node:node /data
 
 # Build arguments for version info
-ARG APP_VERSION=0.2.460
+ARG APP_VERSION=0.7.5
 ARG APP_TAG=alpha
-ARG APP_COMMIT=d5fe584
-ARG APP_BUILD_DATE=2026-11-21
-ARG CACHE_BUST=1795241360
+ARG APP_COMMIT=6f2f5edf
+ARG APP_BUILD_DATE=2026-11-27
+ARG CACHE_BUST=1795768285
 
 # Write build info to JSON file
 RUN printf '{"version":"%s","tag":"%s","commit":"%s","buildDate":"%s"}\n' \
