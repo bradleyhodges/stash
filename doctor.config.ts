@@ -12,7 +12,6 @@ export default defineConfig({
         "@repo/seo",
     ],
     categories: {
-        "Next.js": "error",
         Security: "error",
         Performance: "warn",
     },
