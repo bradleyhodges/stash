@@ -50,7 +50,7 @@
       "height": 256,
       "strategy": "png-lossless",
       "profile": "default",
-      "optimizedAt": "2026-11-20T14:25:17.859Z"
+      "optimizedAt": "2026-11-27T11:40:11.118Z"
     },
     "apps/web/app/assets/img/icon/-426.png": {
       "hash": "39294aef19c49d43be466b77c5198372cb283d362b356542575a5201fe0e89d9",
@@ -70,7 +70,7 @@
       "height": 1024,
       "strategy": "png-lossless",
       "profile": "default",
-      "optimizedAt": "2026-11-20T14:25:18.615Z"
+      "optimizedAt": "2026-11-27T11:40:11.835Z"
     },
     "apps/web/app/assets/img/setup/redbark-walkthrough/step1.png": {
       "hash": "2bb06cee0abb50221d30968ce6879865a1d4bc726d271eff1940984d2c7bdc98",
@@ -80,7 +80,7 @@
       "height": 834,
       "strategy": "png-lossless",
       "profile": "default",
-      "optimizedAt": "2026-11-20T14:25:18.412Z"
+      "optimizedAt": "2026-11-27T11:40:11.633Z"
     },
     "apps/web/app/assets/img/setup/redbark-walkthrough/step2.png": {
       "hash": "6d2111d43db4a20ce4ce40a21870a3924b1592b7bb34a4e86d0ec277f060cfaf",
@@ -223,5 +223,5 @@
       "optimizedAt": "2026-10-18T04:27:23.071Z"
     }
   },
-  "updatedAt": "2026-11-20T14:25:18.617Z"
+  "updatedAt": "2026-11-27T11:40:11.836Z"
 }

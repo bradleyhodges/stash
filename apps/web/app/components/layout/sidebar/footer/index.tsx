@@ -19,11 +19,7 @@ async function load<T>(url: string, signal: AbortSignal): Promise<T> {
 }
 
 export const SidebarFooter = () => {
-    const {
-        data: buildInfo,
-        isLoading,
-        error,
-    } = useQuery<BuildInfo>({
+    const { data: buildInfo, isLoading } = useQuery<BuildInfo>({
         queryKey: ["build-info"],
         queryFn: ({ signal }) => load<BuildInfo>(`/api/build-info`, signal),
         staleTime: 30_000,

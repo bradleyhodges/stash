@@ -475,7 +475,8 @@ function performanceForLoan(
         let from = first.date;
         while (from < last.date) {
             const nextMonth = loanMonthDate(`${from.slice(0, 7)}-01`, 1);
-            const to = Math.min(nextMonth, last.date);
+            // biome-ignore lint/complexity/useMathMinMax: ISO dates sort lexically and coerce to NaN in Math.min.
+            const to = nextMonth < last.date ? nextMonth : last.date;
             const opening = interpolateBalance(first, last, from, averageRate);
             const closing = interpolateBalance(first, last, to, averageRate);
             const amount =

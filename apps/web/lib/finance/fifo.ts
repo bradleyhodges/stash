@@ -153,12 +153,14 @@ export function calculateFifo(
                 `Trade ${trade.id} sells more units than the recorded acquisitions.`,
             );
         const netProceeds = trade.units * trade.price - trade.fees;
-        let required = Math.min(quantity, available);
+        // biome-ignore lint/complexity/useMathMinMax: Math.min cannot compare bigint quantities.
+        let required = quantity < available ? quantity : available;
         let allocatedProceeds = 0;
         const lots: FifoLot[] = [];
         for (const lot of open) {
             if (required === 0n) break;
-            const matched = Math.min(required, lot.units);
+            // biome-ignore lint/complexity/useMathMinMax: Lot matching must retain bigint precision.
+            const matched = required < lot.units ? required : lot.units;
             if (matched === 0n) continue;
             const units = toUnits(matched);
             const costBase = units * lot.unitCost;

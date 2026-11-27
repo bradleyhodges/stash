@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
@@ -8,7 +7,6 @@ import { build } from "esbuild";
 import { buildStartup } from "./build-startup.mjs";
 
 const root = new URL("../", import.meta.url);
-const require = createRequire(new URL("package.json", root));
 const manifest = JSON.parse(
     await readFile(new URL("package.json", root), "utf8"),
 );
@@ -113,45 +111,6 @@ await build({
                         external: true,
                     }),
                 );
-                builder.onResolve({ filter: /^@repo\// }, async ({ path }) => {
-                    try {
-                        return { path: require.resolve(path) };
-                    } catch {
-                        /* Legacy packages omit source extensions. */
-                    }
-                    const [scope, name, ...rest] = path.split("/");
-                    if (scope !== "@repo" || !name) return;
-                    const directory = new URL(`../../packages/${name}/`, root);
-                    let target = rest.join("/");
-                    if (!target) {
-                        const pkg = JSON.parse(
-                            await readFile(
-                                new URL("package.json", directory),
-                                "utf8",
-                            ),
-                        );
-                        target = pkg.main ?? "index.ts";
-                    }
-                    for (const suffix of [
-                        "",
-                        ".ts",
-                        ".tsx",
-                        "/index.ts",
-                        "/index.tsx",
-                    ]) {
-                        const candidate = new URL(target + suffix, directory);
-                        if (
-                            await stat(candidate).then(
-                                (entry) => entry.isFile(),
-                                () => false,
-                            )
-                        )
-                            return { path: fileURLToPath(candidate) };
-                    }
-                    throw new Error(
-                        `Workspace module could not be compiled: ${path}`,
-                    );
-                });
             },
         },
     ],
