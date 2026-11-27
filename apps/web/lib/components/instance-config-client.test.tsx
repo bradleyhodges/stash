@@ -1,7 +1,7 @@
 import { publicInstanceConfig } from "@repo/database/instance-config/resolve";
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -17,12 +17,17 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
+/** Publish the committed mutation handle before the test drives a save. */
 const MutationProbe = ({
     onReady,
 }: {
     onReady: (mutation: ReturnType<typeof useInstanceConfigMutation>) => void;
 }) => {
-    onReady(useInstanceConfigMutation());
+    const mutation = useInstanceConfigMutation();
+    useEffect(() => {
+        onReady(mutation);
+    }, [mutation, onReady]);
+
     return null;
 };
 

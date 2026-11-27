@@ -1,7 +1,7 @@
 import { TimeZoneProvider } from "@repo/design-system/components/time";
 import type { PropertyDetails, WealthCommand } from "@repo/shared/wealth/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -110,12 +110,17 @@ afterEach(async () => {
     vi.unstubAllGlobals();
 });
 
+/** Give the test the wealth command from the most recent committed render. */
 const WealthCommandProbe = ({
     onReady,
 }: {
     onReady: (command: ReturnType<typeof useWealthCommand>) => void;
 }) => {
-    onReady(useWealthCommand());
+    const command = useWealthCommand();
+    useEffect(() => {
+        onReady(command);
+    }, [command, onReady]);
+
     return null;
 };
 

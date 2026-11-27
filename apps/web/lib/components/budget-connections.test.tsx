@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +23,7 @@ const actions = [
     "nickname",
 ] as const;
 
+/** Expose the selected action once its command hooks have committed. */
 const CommandProbe = ({
     action,
     onReady,
@@ -30,47 +31,31 @@ const CommandProbe = ({
     action: (typeof actions)[number];
     onReady: (run: () => Promise<unknown>) => void;
 }) => {
-    const income = useIncomeCommand(),
-        wealth = useWealthCommand(),
-        allocation = useBudgetPlanCommand(),
-        transactions = useTransactionCommand();
-    onReady(() =>
-        action === "nickname"
-            ? wealth({
-                  action: "account.nickname",
-                  id: "fixture",
-                  nickname: "Credit Card",
-                  requestId: "fixture",
-              })
-            : action === "allocation"
-              ? allocation({
-                    action: "allocation.archive",
-                    id: "fixture",
-                    requestId: "fixture",
-                })
-              : action === "goal"
-                ? wealth({
-                      action: "goal.archive",
-                      id: "fixture",
-                      requestId: "fixture",
-                  })
-                : action === "employment"
-                  ? income({
-                        action: "employment.archive",
-                        id: "fixture",
-                        requestId: "fixture",
-                    })
-                  : action === "loan"
-                    ? wealth({
-                          action: "liability.archive",
-                          id: "fixture",
-                          requestId: "fixture",
-                      })
-                    : transactions({
-                          action: "recurring.accept",
-                          key: "fixture",
-                      }),
-    );
+    const income = useIncomeCommand();
+    const wealth = useWealthCommand();
+    const allocation = useBudgetPlanCommand();
+    const transactions = useTransactionCommand();
+
+    useEffect(() => {
+        const record = { id: "fixture", requestId: "fixture" };
+        const commands = {
+            nickname: () =>
+                wealth({
+                    action: "account.nickname",
+                    ...record,
+                    nickname: "Credit Card",
+                }),
+            allocation: () =>
+                allocation({ action: "allocation.archive", ...record }),
+            goal: () => wealth({ action: "goal.archive", ...record }),
+            employment: () =>
+                income({ action: "employment.archive", ...record }),
+            loan: () => wealth({ action: "liability.archive", ...record }),
+            recurring: () =>
+                transactions({ action: "recurring.accept", key: "fixture" }),
+        };
+        onReady(commands[action]);
+    }, [action, allocation, income, onReady, transactions, wealth]);
 
     return null;
 };
