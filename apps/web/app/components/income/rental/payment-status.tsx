@@ -33,13 +33,25 @@ export function useRentalPayments(ids: string[]) {
     });
 }
 
-export function RentalPaymentDetails({
+/** Choose the agreement summary in the same order that a payment needs attention. */
+const rentalPaymentSummary = (status: RentalPaymentStatus): string => {
+    if (status.status === "review") return "Matched payments need review";
+    if (status.status === "overdue")
+        return `${money(status.overdue, status.currency)} overdue`;
+    if (status.outstanding > 0)
+        return `${money(status.outstanding, status.currency)} due today`;
+
+    return status.dueCount ? "Scheduled rent covered" : "No rent due yet";
+};
+
+/** Show how the matched receipts cover this agreement's scheduled rent. */
+export const RentalPaymentDetails = ({
     status,
     timezone,
 }: {
     status: RentalPaymentStatus;
     timezone: string;
-}) {
+}): React.JSX.Element => {
     if (status.status === "setup_required")
         return (
             <p className="mt-2 text-xs text-kumo-subtle">
@@ -51,15 +63,7 @@ export function RentalPaymentDetails({
     return (
         <details className="mt-2 text-xs">
             <summary className="cursor-pointer rounded-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
-                {status.status === "review"
-                    ? "Matched payments need review"
-                    : status.status === "overdue"
-                      ? `${money(status.overdue, status.currency)} overdue`
-                      : status.outstanding > 0
-                        ? `${money(status.outstanding, status.currency)} due today`
-                        : status.dueCount
-                          ? "Scheduled rent covered"
-                          : "No rent due yet"}
+                {rentalPaymentSummary(status)}
             </summary>
             <div className="mt-2 space-y-2 text-kumo-subtle">
                 {status.reviewReason && (
@@ -159,7 +163,7 @@ export function RentalPaymentDetails({
             </div>
         </details>
     );
-}
+};
 
 export function RentalPaymentLoadState({
     error,

@@ -106,7 +106,59 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
     );
 }
 
-function OtherAssetValueFields({
+type MetalPriceQuery = ReturnType<typeof useQuery<MetalPrices>>;
+
+/** Explain the cached quote, or how to value the asset while a quote is unavailable. */
+const MetalPriceNotice = ({
+    type,
+    priceDate,
+    query,
+}: {
+    type: OtherAssetType;
+    priceDate: string | undefined;
+    query: MetalPriceQuery;
+}): React.JSX.Element => {
+    // A cached observation remains usable if a background refresh fails.
+    if (priceDate !== undefined)
+        return (
+            <div className="space-y-1 text-sm text-kumo-subtle">
+                <p>{metalPriceDateLabel(priceDate)}</p>
+                <p>
+                    Updated daily from the metal price. This estimate excludes
+                    dealer fees and any collectible value.
+                </p>
+            </div>
+        );
+
+    if (query.isLoading)
+        return (
+            <p role="status" className="text-sm text-kumo-subtle">
+                Loading the latest daily metal price…
+            </p>
+        );
+
+    return (
+        <div className="space-y-2 text-sm text-kumo-subtle">
+            <p>
+                {query.isError
+                    ? "Metal prices could not be loaded. Use a dated estimate for now; the latest available price will be checked when you save."
+                    : `A daily ${OTHER_ASSET_LABELS[type].toLowerCase()} price is not available yet. Use a dated estimate for now.`}
+            </p>
+            {query.isError && (
+                <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void query.refetch()}
+                >
+                    Retry loading prices
+                </Button>
+            )}
+        </div>
+    );
+};
+
+/** Render the value, date and currency fields for the selected valuation source. */
+const OtherAssetValueFields = ({
     asset,
     type,
     quantity,
@@ -117,10 +169,10 @@ function OtherAssetValueFields({
     asset?: Asset;
     type: OtherAssetType;
     quantity: string;
-    query: ReturnType<typeof useQuery<MetalPrices>>;
+    query: MetalPriceQuery;
     defaultCurrency: string;
     onCurrencyChange: (currency: string) => void;
-}) {
+}): React.JSX.Element => {
     const {
         isMetal,
         price,
@@ -165,37 +217,13 @@ function OtherAssetValueFields({
                     />
                 )}
             </FormGrid>
-            {isMetal &&
-                (price ? (
-                    <div className="space-y-1 text-sm text-kumo-subtle">
-                        <p>{metalPriceDateLabel(priceDate ?? null)}</p>
-                        <p>
-                            Updated daily from the metal price. This estimate
-                            excludes dealer fees and any collectible value.
-                        </p>
-                    </div>
-                ) : query.isLoading ? (
-                    <p role="status" className="text-sm text-kumo-subtle">
-                        Loading the latest daily metal price…
-                    </p>
-                ) : (
-                    <div className="space-y-2 text-sm text-kumo-subtle">
-                        <p>
-                            {query.isError
-                                ? "Metal prices could not be loaded. Use a dated estimate for now; the latest available price will be checked when you save."
-                                : `A daily ${OTHER_ASSET_LABELS[type].toLowerCase()} price is not available yet. Use a dated estimate for now.`}
-                        </p>
-                        {query.isError && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() => void query.refetch()}
-                            >
-                                Retry loading prices
-                            </Button>
-                        )}
-                    </div>
-                ))}
+            {isMetal && (
+                <MetalPriceNotice
+                    type={type}
+                    priceDate={priceDate}
+                    query={query}
+                />
+            )}
             <FormGrid>
                 {price ? (
                     <Field
@@ -235,4 +263,4 @@ function OtherAssetValueFields({
             </FormGrid>
         </FormSection>
     );
-}
+};
