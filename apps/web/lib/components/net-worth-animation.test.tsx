@@ -115,6 +115,77 @@ afterEach(async () => {
 });
 
 describe("net worth chart animation", () => {
+    it("animates the real cents ticker to a two-digit amount", async () => {
+        vi.useRealTimers();
+        const { NumberTicker } = await vi.importActual<
+            typeof import("@repo/design-system/components/magic/number-ticker")
+        >("@repo/design-system/components/magic/number-ticker");
+        vi.stubGlobal(
+            "IntersectionObserver",
+            class {
+                constructor(
+                    private readonly notify: IntersectionObserverCallback,
+                ) {}
+                observe(target: Element) {
+                    this.notify(
+                        [
+                            {
+                                target,
+                                isIntersecting: true,
+                            } as IntersectionObserverEntry,
+                        ],
+                        this as unknown as IntersectionObserver,
+                    );
+                }
+                unobserve() {}
+                disconnect() {}
+            },
+        );
+        await act(async () =>
+            root.render(
+                <NumberTicker
+                    startValue="00"
+                    value="05"
+                    minimumIntegerDigits={2}
+                />,
+            ),
+        );
+        await vi.waitFor(() => expect(container.textContent).toBe("05"), {
+            timeout: 4000,
+        });
+    });
+
+    it.each([
+        [-210.05, "AUD", "-$210.05"],
+        [210, "JPY", "JPY 210"],
+        [0.005, "KWD", "KWD 0.005"],
+    ] as const)(
+        "preserves the displayed amount and currency for %s %s",
+        async (netWorth, currency, expected) => {
+            await act(async () =>
+                root.render(
+                    <NetWorthHero
+                        {...props}
+                        netWorth={netWorth}
+                        currency={currency}
+                    />,
+                ),
+            );
+            const headline = container.querySelector("p.text-4xl");
+            const normalize = (value?: string | null) =>
+                value?.replace(/\s/g, "");
+            expect(
+                normalize(headline?.querySelector(".sr-only")?.textContent),
+            ).toBe(normalize(expected));
+            expect(
+                normalize(
+                    headline?.querySelector('[aria-hidden="true"]')
+                        ?.textContent,
+                ),
+            ).toBe(normalize(expected));
+        },
+    );
+
     it("continues revealing through headline and parent updates, then settles", async () => {
         const commits = vi.fn();
         const render = async (netWorth = props.netWorth) => {
@@ -133,7 +204,7 @@ describe("net worth chart animation", () => {
         expect(early).not.toBeNull();
         expect(early).toBeGreaterThan(0);
 
-        // The headline changes at 400ms; it must not finish or restart the chart.
+        // The reveal should keep advancing between frames until its duration elapses.
         await advance(240);
         const middle = revealWidth();
         expect(middle).not.toBeNull();

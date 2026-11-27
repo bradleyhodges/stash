@@ -7,7 +7,7 @@ import {
     IconTrendingDown,
     IconTrendingUp,
 } from "@tabler/icons-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { TextMorph } from "torph/react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import {
@@ -98,14 +98,8 @@ export const NetWorthHero = ({
     currency: string;
 }) => {
     const [range, setRange] = useState<NetWorthRange>("all");
-    const [netWorthParts, setNetWorthParts] = useState<string[]>([
-        money(netWorth, currency, true)
-            ?.replace(/[^0-9,]/g, "")
-            ?.split(".")[0]
-            // Replace the numbers with zeros
-            .replace(/[0-9]/g, "0"),
-        "00",
-    ]);
+    const netWorthValue = money(netWorth, currency);
+    const [whole, fraction] = netWorthValue.split(".");
     const chart = useId();
 
     // Headline and query updates must not restart an unchanged chart's reveal.
@@ -118,18 +112,6 @@ export const NetWorthHero = ({
         netWorthTrend(snapshots, "all", currency).points.length > 0;
     const change = trend.change;
     const falling = (change?.amount ?? 0) < 0;
-    const netWorthValue = money(netWorth, currency, false)
-        // Strip any non-numeric characters
-        ?.replace(/[^0-9.,]/g, "");
-
-    // Depend on the formatted value, not a fresh array that schedules itself again.
-    useEffect(() => {
-        const timeout = setTimeout(() => {
-            setNetWorthParts(netWorthValue.split("."));
-        }, 400);
-
-        return () => clearTimeout(timeout);
-    }, [netWorthValue]);
 
     return (
         <section className="w-full space-y-5">
@@ -156,17 +138,24 @@ export const NetWorthHero = ({
 
                     <div className="flex flex-row items-center gap-4">
                         <p className="text-4xl leading-none font-semibold tracking-[-0.055em] sm:text-5xl">
-                            $
-                            <TextMorph className="leading-inherit tracking-[-0.055em] text-inherit">
-                                {netWorthParts[0]}
-                            </TextMorph>
-                            <span className="text-2xl tracking-[-0.035em] text-kumo-subtle">
-                                .
-                                <NumberTicker
-                                    value={Number(netWorthParts[1])?.toFixed(2)}
-                                    startValue="00"
-                                    className="leading-inherit tracking-[-0.035em] text-inherit"
-                                />
+                            <span className="sr-only">{netWorthValue}</span>
+                            <span aria-hidden="true">
+                                <TextMorph className="leading-inherit tracking-[-0.055em] text-inherit">
+                                    {whole}
+                                </TextMorph>
+                                {fraction && (
+                                    <span className="text-2xl tracking-[-0.035em] text-kumo-subtle">
+                                        .
+                                        <NumberTicker
+                                            value={fraction}
+                                            startValue={fraction}
+                                            minimumIntegerDigits={
+                                                fraction.length
+                                            }
+                                            className="leading-inherit tracking-[-0.035em] text-inherit"
+                                        />
+                                    </span>
+                                )}
                             </span>
                         </p>
 
