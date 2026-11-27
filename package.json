@@ -1,7 +1,7 @@
 {
     "name": "stash",
     "license": "AGPL-3.0-only",
-    "version": "0.7.4",
+    "version": "0.7.5",
     "apps": {
         "apps/www": {
             "name": "stash"
@@ -74,6 +74,7 @@
         "semver": "^7.8.6",
         "sharp": "^0.35.5",
         "sherif": "^1.13.0",
+        "string-width": "8.3.0",
         "tsup": "^9.0.0",
         "turbo": "^2.11.13",
         "typed-query-selector": "^2.12.4",
