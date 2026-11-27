@@ -276,9 +276,7 @@ packages/database/generated
 .sentryclirc
 .env*
 
-source/php
 **/.next-*/
-.image-optimizer-cache.json
 /docs/biome/
 
 # Stash Pro proprietary source

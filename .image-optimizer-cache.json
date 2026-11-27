@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "policyVersion": 1,
+  "files": {
+    "apps/api/app/apple-icon.png": {
+      "hash": "9d2875a8df649a6f8ddb04db30b9121b8d86806016c5a2c10e7836a485f67c71",
+      "policyVersion": 1,
+      "size": 216,
+      "width": 192,
+      "height": 192,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:38.688Z"
+    },
+    "apps/api/app/icon.png": {
+      "hash": "31ddebbe8ec134a07e9fd3c964d01160658c662124f6c7bfc797d32212ceed82",
+      "policyVersion": 1,
+      "size": 96,
+      "width": 32,
+      "height": 32,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:38.687Z"
+    },
+    "apps/api/app/opengraph-image.png": {
+      "hash": "3290e7052534fd152b69459bdb024d8106d56a021eb50023cc8b852422f304bb",
+      "policyVersion": 1,
+      "size": 58106,
+      "width": 1200,
+      "height": 630,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:38.725Z"
+    },
+    "apps/web/app/apple-icon.png": {
+      "hash": "3a94c6ddc53adcc2ad32218c5f661931769a782f716cdaede6fb26be36cdfa6c",
+      "policyVersion": 1,
+      "size": 1657,
+      "width": 180,
+      "height": 180,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:49.513Z"
+    },
+    "apps/web/app/assets/img/fluent_wave.png": {
+      "hash": "ea34aaba9d854076f0092dd9518931a0491bd7610187df544d4bb3638ba5b35c",
+      "policyVersion": 1,
+      "size": 31514,
+      "width": 256,
+      "height": 256,
+      "strategy": "png-lossless",
+      "profile": "default",
+      "optimizedAt": "2026-11-20T14:25:17.859Z"
+    },
+    "apps/web/app/assets/img/icon/-426.png": {
+      "hash": "39294aef19c49d43be466b77c5198372cb283d362b356542575a5201fe0e89d9",
+      "policyVersion": 1,
+      "size": 16185,
+      "width": 744,
+      "height": 1052,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:49.561Z"
+    },
+    "apps/web/app/assets/img/reallybruh.png": {
+      "hash": "9635e9f65adab049faafcca57e4350862f4da2f64e3bcdc84452b7ea6b55c732",
+      "policyVersion": 1,
+      "size": 1990459,
+      "width": 1536,
+      "height": 1024,
+      "strategy": "png-lossless",
+      "profile": "default",
+      "optimizedAt": "2026-11-20T14:25:18.615Z"
+    },
+    "apps/web/app/assets/img/setup/redbark-walkthrough/step1.png": {
+      "hash": "2bb06cee0abb50221d30968ce6879865a1d4bc726d271eff1940984d2c7bdc98",
+      "policyVersion": 1,
+      "size": 1427083,
+      "width": 1375,
+      "height": 834,
+      "strategy": "png-lossless",
+      "profile": "default",
+      "optimizedAt": "2026-11-20T14:25:18.412Z"
+    },
+    "apps/web/app/assets/img/setup/redbark-walkthrough/step2.png": {
+      "hash": "6d2111d43db4a20ce4ce40a21870a3924b1592b7bb34a4e86d0ec277f060cfaf",
+      "policyVersion": 1,
+      "size": 68365,
+      "width": 1424,
+      "height": 981,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-11-20T14:25:17.926Z"
+    },
+    "apps/web/app/assets/img/setup/redbark-walkthrough/step4.png": {
+      "hash": "831c544bf14e15489cb1f46092bf1f7f2be83d65d326e3c2108c5f44d99ee159",
+      "policyVersion": 1,
+      "size": 48118,
+      "width": 1343,
+      "height": 856,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-11-20T14:25:17.930Z"
+    },
+    "apps/web/app/opengraph-image.png": {
+      "hash": "db0e1a2222aecbc0cb41b2c3734458c206185c1caeb3f5f65e1a5729bc32afe8",
+      "policyVersion": 1,
+      "size": 738942,
+      "width": 1200,
+      "height": 630,
+      "strategy": "png-lossless",
+      "profile": "default",
+      "optimizedAt": "2026-10-18T14:02:49.926Z"
+    },
+    "apps/web/public/apple-touch-icon.png": {
+      "hash": "3a94c6ddc53adcc2ad32218c5f661931769a782f716cdaede6fb26be36cdfa6c",
+      "policyVersion": 1,
+      "size": 1657,
+      "width": 180,
+      "height": 180,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:49.514Z"
+    },
+    "apps/web/public/favicon-96x96.png": {
+      "hash": "decb633446a9230c07e180adf92e2827ceab2a8946469fef76498dee91860134",
+      "policyVersion": 1,
+      "size": 806,
+      "width": 96,
+      "height": 96,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:49.519Z"
+    },
+    "apps/web/public/web-app-manifest-192x192.png": {
+      "hash": "9167a1fb4b586c331558867fe19fdd716d9c1c7c406589be87758fcdee4141ea",
+      "policyVersion": 1,
+      "size": 1836,
+      "width": 192,
+      "height": 192,
+      "strategy": "already-optimal",
+      "profile": "default",
+      "checkedAt": "2026-10-18T14:02:49.521Z"
+    },
+    "apps/web/public/web-app-manifest-512x512.png": {
+      "hash": "e7beecade6e9f7c388f527230ed6b59b117c016476f34d34a33ac684274d3f4b",
+      "policyVersion": 1,
+      "size": 4568,
+      "width": 512,
+      "height": 512,
+      "strategy": "png-lossless",
+      "profile": "default",
+      "optimizedAt": "2026-10-18T14:02:49.540Z"
+    },
+    "packages/txn-merchant/icons/amazon-au.jpeg": {
+      "hash": "f653412b1cd68c07836fbb181672cae112353c5afa054494d771f8485043d61c",
+      "policyVersion": 1,
+      "size": 1701,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+mozjpeg",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.035Z"
+    },
+    "packages/txn-merchant/icons/paypal-anti-acne-anti.jpeg": {
+      "hash": "2b69bf0d7adda8fbe224b6f8da2789e7e3389fcbec4fe1b5b96f200e6bcb55e0",
+      "policyVersion": 1,
+      "size": 2290,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+mozjpeg",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.037Z"
+    },
+    "packages/txn-merchant/icons/paypal-apple-bill.png": {
+      "hash": "d94161b1c8b2636c8e1c62c4b09fb5924bf17b2736a9b83b47d4323ca5bd5836",
+      "policyVersion": 1,
+      "size": 4817,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+png-lossless",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.050Z"
+    },
+    "packages/txn-merchant/icons/paypal-medshop.jpg": {
+      "hash": "c21b58118a00988890a98e3f66e193b9492669e6992e4340c5a5d503a9b0d2c4",
+      "policyVersion": 1,
+      "size": 6671,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+mozjpeg",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.042Z"
+    },
+    "packages/txn-merchant/icons/paypal-miatrix.png": {
+      "hash": "b56b4ad8bb25debce4cb9941ee24015e551089f5723b474cbeb1aa81860c8db7",
+      "policyVersion": 1,
+      "size": 24449,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+png-lossless",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.062Z"
+    },
+    "packages/txn-merchant/icons/paypal-payin4.png": {
+      "hash": "0511020c1181397457008b9136d5961446e21e1222510990ee4528e3baca7c15",
+      "policyVersion": 1,
+      "size": 5736,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+png-lossless",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.077Z"
+    },
+    "packages/txn-merchant/icons/paypal-usenetblock.png": {
+      "hash": "5a67c94c0b1a6832fa5e8d1c3538d7b10028accd1ef579c3f6002e01d213ad49",
+      "policyVersion": 1,
+      "size": 41774,
+      "width": 180,
+      "height": 180,
+      "strategy": "apple-icon-180x180+strip-metadata+png-lossless",
+      "profile": "apple-icon",
+      "optimizedAt": "2026-10-18T04:27:23.071Z"
+    }
+  },
+  "updatedAt": "2026-11-20T14:25:18.617Z"
+}
