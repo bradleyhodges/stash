@@ -56,6 +56,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
 } from "react";
@@ -1627,9 +1628,9 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         brushOverlay: null,
         brushHover: { inside: false, left: false, right: false },
         handlers: {
-            onBrushChange: undefined, // set per-render from the <Brush> child's onChange
+            onBrushChange: undefined, // published when the <Brush> child commits
             clickableKeys: new Set<string>(),
-            brushFormatLabel: undefined, // set per-render from the <Brush> child's formatLabel
+            brushFormatLabel: undefined, // published with the committed brush callback
             seriesKeys: [],
             hasStripped: false,
             hasBlocks: false,
@@ -1741,8 +1742,22 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
     const hasStrippedBars =
         !isLoading && bars.some((bar) => bar.variant === "stripped");
 
-    // Refresh the handlers' snapshot of the latest callbacks/flags every render.
-    live.handlers = getBarHandlers({
+    // The visible painter must keep its committed callbacks and indices during a suspended render.
+    useLayoutEffect(() => {
+        live.handlers = getBarHandlers({
+            brushSlot,
+            hasStrippedBars,
+            bars,
+            stackType,
+            stackSegmentGap,
+            clickableKeys,
+            seriesKeys,
+            barCategoryGap,
+            isHorizontal,
+        });
+        live.dataLength = data.length;
+    }, [
+        live,
         brushSlot,
         hasStrippedBars,
         bars,
@@ -1752,8 +1767,8 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         seriesKeys,
         barCategoryGap,
         isHorizontal,
-    });
-    live.dataLength = data.length;
+        data.length,
+    ]);
 
     // The brush is meaningful only when the category axis is on x (vertical layout).
     const brushEnabled = showBrush && !isHorizontal;

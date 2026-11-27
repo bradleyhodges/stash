@@ -9,7 +9,13 @@ import {
     type ChartProps,
 } from "@repo/design-system/components/kumo/components/chart/EChart";
 import { formatCalendarDay } from "@repo/design-system/components/ui/calendar-day";
-import { act, type ReactNode, StrictMode } from "react";
+import {
+    act,
+    type ReactNode,
+    StrictMode,
+    Suspense,
+    startTransition,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
@@ -21,6 +27,10 @@ const painter = vi.hoisted(() => {
         getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 255]) }),
     } as unknown as CanvasRenderingContext2D);
     const instances: {
+        on: ReturnType<typeof vi.fn>;
+        getOption: () => object;
+        getWidth: () => number;
+        resize: ReturnType<typeof vi.fn>;
         dispose: ReturnType<typeof vi.fn>;
         setOption: ReturnType<typeof vi.fn>;
     }[] = [];
@@ -38,7 +48,12 @@ const painter = vi.hoisted(() => {
                 getHeight: () => 0,
                 getOption: () => ({}),
                 dispatchAction: vi.fn(),
-                getZr: () => ({ on: vi.fn(), off: vi.fn() }),
+                getZr: () => ({
+                    on: vi.fn(),
+                    off: vi.fn(),
+                    add: vi.fn(),
+                    remove: vi.fn(),
+                }),
             };
             instances.push(chart);
 
@@ -158,6 +173,123 @@ it.each(renderers)(
             expect(instance.dispose).toHaveBeenCalledTimes(1);
     },
 );
+
+it("uses the committed brush callback and data length while a new bar chart render is suspended", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const original = vi.fn();
+    const replacement = vi.fn();
+    const pending = new Promise<never>(() => {});
+    const Pending = vi.fn((): never => {
+        throw pending;
+    });
+    const rows = [{ name: "A" }, { name: "B" }, { name: "C" }];
+    const view = (
+        data: typeof rows,
+        onChange: (range: { startIndex: number; endIndex: number }) => void,
+        suspend = false,
+    ) => (
+        <Suspense>
+            <EChartsBarChart data={data} config={{}} animation={false}>
+                <EChartsBarChart.Brush onChange={onChange} />
+            </EChartsBarChart>
+            {suspend && <Pending />}
+        </Suspense>
+    );
+
+    try {
+        await act(async () => root.render(view(rows.slice(0, 2), original)));
+        const chart = painter.instances.at(-1);
+        const onZoom = chart?.on.mock.calls.find(
+            ([event]) => event === "datazoom",
+        )?.[1];
+        if (!chart || typeof onZoom !== "function")
+            throw new Error("Missing brush subscription");
+        vi.spyOn(chart, "getOption").mockReturnValue({
+            dataZoom: [{ start: 0, end: 100 }],
+        });
+
+        await act(async () =>
+            startTransition(() => root.render(view(rows, replacement, true))),
+        );
+        expect(Pending).toHaveBeenCalled();
+        onZoom();
+        expect(original).toHaveBeenCalledExactlyOnceWith({
+            startIndex: 0,
+            endIndex: 1,
+        });
+        expect(replacement).not.toHaveBeenCalled();
+
+        await act(async () => root.render(view(rows, replacement)));
+        onZoom();
+        expect(replacement).toHaveBeenCalledExactlyOnceWith({
+            startIndex: 0,
+            endIndex: 2,
+        });
+    } finally {
+        await act(async () => root.unmount());
+        container.remove();
+    }
+});
+
+it("moves bar chart resize observation and loading frames to the replacement painter", async () => {
+    const listeners = new Set<() => void>();
+    vi.useFakeTimers();
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            constructor(private readonly notify: () => void) {}
+            observe() {
+                listeners.add(this.notify);
+            }
+            disconnect() {
+                listeners.delete(this.notify);
+            }
+        },
+    );
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const show = (renderer: "canvas" | "svg") =>
+        act(async () =>
+            root.render(
+                <EChartsBarChart
+                    data={[]}
+                    config={{}}
+                    isLoading
+                    animation={false}
+                    renderer={renderer}
+                />,
+            ),
+        );
+
+    try {
+        await show("canvas");
+        const retired = painter.instances.at(-1);
+        if (!retired) throw new Error("Missing initial painter");
+        const retiredWidth = vi.spyOn(retired, "getWidth").mockReturnValue(1);
+        await show("svg");
+        const current = painter.instances.at(-1);
+        if (!current || current === retired)
+            throw new Error("Missing replacement painter");
+        const currentWidth = vi.spyOn(current, "getWidth").mockReturnValue(1);
+        retiredWidth.mockClear();
+
+        // A resize notification and successive animation frames must reach the live instance only.
+        for (const notify of listeners) notify();
+        expect(current.resize).toHaveBeenCalledOnce();
+        expect(retired.resize).not.toHaveBeenCalled();
+        currentWidth.mockClear();
+        await act(async () => vi.advanceTimersByTime(48));
+        expect(currentWidth).toHaveBeenCalled();
+        expect(retiredWidth).not.toHaveBeenCalled();
+    } finally {
+        await act(async () => root.unmount());
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    }
+    expect(listeners.size).toBe(0);
+});
 
 it("keeps the calendar's civil date at local midnight instead of shifting it through UTC", () => {
     expect(formatCalendarDay(new Date(2026, 9, 18))).toBe("2026-10-18");
