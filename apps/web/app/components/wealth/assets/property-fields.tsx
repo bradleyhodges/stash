@@ -279,7 +279,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                                                 : undefined
                                         }
                                         tabIndex={-1}
-                                        className="block min-h-11 w-full px-3 py-2 text-left text-sm text-kumo-default hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-kumo-focus aria-selected:bg-kumo-tint wrap-break-word"
+                                        className="block min-h-11 w-full px-3 py-2 text-left text-sm wrap-break-word text-kumo-default hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-kumo-focus aria-selected:bg-kumo-tint"
                                         onMouseDown={(event) =>
                                             event.preventDefault()
                                         }

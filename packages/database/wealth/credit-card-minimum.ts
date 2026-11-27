@@ -13,7 +13,7 @@ export function creditCardMinimum(
     const percentageAmount =
         (owing * decimalUnits(percentage, 4) + 500000n) / 1000000n;
     const baseline = decimalUnits(floor ?? 0, 2);
-    const minimum = percentageAmount > baseline ? percentageAmount : baseline;
+    const minimum = Math.max(percentageAmount, baseline);
 
-    return fromDecimalUnits(minimum > owing ? owing : minimum, 2);
+    return fromDecimalUnits(Math.min(minimum, owing), 2);
 }

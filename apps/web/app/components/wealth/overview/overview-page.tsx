@@ -1,5 +1,4 @@
 import { Workspace } from "../shared/workspace";
-import { OverviewActions } from "./actions";
 import { OverviewContent } from "./overview-content";
 import { OverviewProvider } from "./overview-provider";
 

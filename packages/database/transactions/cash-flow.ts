@@ -112,8 +112,8 @@ export const aggregateCashFlow = (
     ) {
         const end = addFlowDays(nextBucket(day, interval), -1);
         buckets.set(day, {
-            date: day < q.from ? q.from : day,
-            end: end < q.to ? end : q.to,
+            date: Math.max(day, q.from),
+            end: Math.min(end, q.to),
             inflow: 0n,
             outflow: 0n,
         });

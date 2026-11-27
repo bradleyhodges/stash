@@ -135,7 +135,7 @@ export function reconcileRentalPayments(
     let overdueCount = 0;
     let oldestUnpaidDue: string | null = null;
     for (const date of dates) {
-        const paid = available < amount ? available : amount;
+        const paid = Math.min(available, amount);
         available -= paid;
         const remaining = amount - paid;
         outstanding += remaining;

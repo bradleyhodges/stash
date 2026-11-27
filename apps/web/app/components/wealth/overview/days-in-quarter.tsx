@@ -41,8 +41,8 @@ export const DaysInQuarter = () => {
     const current = calendar?.signature === signature ? calendar : null;
 
     return (
-        <div className="min-w-0 w-full flex flex-col rounded-xl bg-accent/80 py-5 px-6 pb-4">
-            <h2 className="flex flex-row items-center gap-2 justify-between text-[15px]! font-bold">
+        <div className="flex w-full min-w-0 flex-col rounded-xl bg-accent/80 px-6 py-5 pb-4">
+            <h2 className="flex flex-row items-center justify-between gap-2 text-[15px]! font-bold">
                 <span>
                     {current ? (
                         <>
@@ -95,7 +95,7 @@ export const DaysInQuarter = () => {
 
             {current && (
                 <>
-                    <div className="flex flex-row items-baseline gap-2 mt-3">
+                    <div className="mt-3 flex flex-row items-baseline gap-2">
                         <p className="text-2xl font-bold">
                             {current.daysRemaining}
                         </p>
@@ -110,7 +110,7 @@ export const DaysInQuarter = () => {
                         max={current.daysInQuarter}
                         aria-label="Financial quarter elapsed"
                         aria-valuetext={`${current.elapsedDays} of ${current.daysInQuarter} days elapsed; ${current.daysRemaining} ${current.daysRemaining === 1 ? "day" : "days"} remaining, including today`}
-                        className="w-full h-1.75 mt-2 mb-1.5 **:data-[slot='progress-track']:bg-gray-300/60 **:data-[slot='progress-indicator']:transition-transform **:data-[slot='progress-indicator']:motion-reduce:transition-none **:data-[slot='progress-indicator']:rounded-full"
+                        className="mt-2 mb-1.5 h-1.75 w-full **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:transition-transform **:data-[slot='progress-track']:bg-gray-300/60 **:data-[slot='progress-indicator']:motion-reduce:transition-none"
                     />
                     <div className="flex flex-row items-center justify-between gap-2 text-[11px] text-kumo-subtle">
                         <time dateTime={current.startDate}>

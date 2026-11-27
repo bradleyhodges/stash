@@ -71,26 +71,26 @@ export const UpcomingPanel = ({
             <>
                 <dl className="grid grid-cols-2 gap-4 px-3 py-3 text-center">
                     <div>
-                        <dt className="flex flex-row items-center gap-1 justify-center text-sm text-kumo-subtle">
+                        <dt className="flex flex-row items-center justify-center gap-1 text-sm text-kumo-subtle">
                             Going out{" "}
                         </dt>
 
-                        <dd className="mt-0.5 text-lg font-semibold text-red-800 flex flex-row items-center gap-1 justify-center">
+                        <dd className="mt-0.5 flex flex-row items-center justify-center gap-1 text-lg font-semibold text-red-800">
                             -{money(upcoming.outgoing, upcoming.currency, true)}
                         </dd>
                     </div>
 
                     <div className="border-l-2 border-kumo-line">
-                        <dt className="flex flex-row items-center gap-1 justify-center text-sm text-kumo-subtle">
+                        <dt className="flex flex-row items-center justify-center gap-1 text-sm text-kumo-subtle">
                             Coming in
                         </dt>
-                        <dd className="mt-0.5 text-lg font-semibold text-emerald-700 flex flex-row items-center gap-1 justify-center">
+                        <dd className="mt-0.5 flex flex-row items-center justify-center gap-1 text-lg font-semibold text-emerald-700">
                             +{money(upcoming.incoming, upcoming.currency, true)}
                         </dd>
                     </div>
                 </dl>
 
-                <div className="-mx-3 space-y-3 mt-4 px-3">
+                <div className="-mx-3 mt-4 space-y-3 px-3">
                     {byDate(visible).map(([date, rows]) => (
                         <Fragment key={date}>
                             <section
@@ -101,12 +101,12 @@ export const UpcomingPanel = ({
                                 className="flex flex-row gap-3 px-3"
                             >
                                 <div className="flex flex-row items-start gap-2">
-                                    <div className="flex flex-col gap-0.5 items-center justify-center size-11 rounded-lg bg-accent text-center shrink-0 grow-0">
+                                    <div className="flex size-11 shrink-0 grow-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-accent text-center">
                                         {/* {relativeDay(date, upcoming.range.from)} */}
                                         <span className="text-base leading-none font-bold">
                                             {dayjs(date).format("D")}
                                         </span>
-                                        <span className="text-[11px] leading-none text-kumo-subtle font-medium">
+                                        <span className="text-[11px] leading-none font-medium text-kumo-subtle">
                                             {dayjs(date).format("MMM")}
                                         </span>
                                     </div>
@@ -123,8 +123,8 @@ export const UpcomingPanel = ({
                                                     href={row.entry.href}
                                                     className={`${styles.rowLink} flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-primary`}
                                                 >
-                                                    <span className="min-w-0 max-w-[80%]">
-                                                        <span className="block truncate text-sm font-medium w-full">
+                                                    <span className="max-w-[80%] min-w-0">
+                                                        <span className="block w-full truncate text-sm font-medium">
                                                             {row.entry.name}
                                                         </span>
 
@@ -158,7 +158,7 @@ export const UpcomingPanel = ({
                                 </ul>
                             </section>
 
-                            <Separator className="last-of-type:hidden bg-accent" />
+                            <Separator className="bg-accent last-of-type:hidden" />
                         </Fragment>
                     ))}
                 </div>
@@ -171,12 +171,12 @@ export const UpcomingPanel = ({
                         >
                             <Button
                                 variant="secondary"
-                                className="h-10! hover:bg-primary/10! hover:text-primary! w-full text-center items-center justify-center gap-1 group/button"
+                                className="group/button h-10! w-full items-center justify-center gap-1 text-center hover:bg-primary/10! hover:text-primary!"
                             >
                                 See {hidden} more in the bills calendar{" "}
                                 <IconArrowRight
                                     stroke={3}
-                                    className="opacity-30 size-4 group-hover/button:opacity-100 transition-all duration-200 group-hover/button:translate-x-0.5"
+                                    className="size-4 opacity-30 transition-all duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
                                 />
                             </Button>
                         </Link>
@@ -195,14 +195,14 @@ export const UpcomingPanel = ({
     );
 
     return (
-        <section className="border-2 border-accent bg-accent rounded-xl">
+        <section className="rounded-xl border-2 border-accent bg-accent">
             <div className="px-5 py-2.5">
-                <div className="flex flex-row items-center gap-2 justify-between">
+                <div className="flex flex-row items-center justify-between gap-2">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-[15px]! font-bold">
                             Upcoming payments
                         </h2>
-                        <p className="text-xs text-kumo-subtle font-normal">
+                        <p className="text-xs font-normal text-kumo-subtle">
                             Next 14 days
                         </p>
                     </div>

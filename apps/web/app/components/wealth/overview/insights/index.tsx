@@ -11,8 +11,8 @@ import { InsightsList } from "./list";
  */
 export const InsightsPanel = ({ insights }: { insights: Insight[] | null }) => {
     return (
-        <section className="border-2 border-accent bg-accent rounded-xl w-full">
-            <div className="flex items-center gap-0.5 px-5 py-2.5 flex-row justify-between">
+        <section className="w-full rounded-xl border-2 border-accent bg-accent">
+            <div className="flex flex-row items-center justify-between gap-0.5 px-5 py-2.5">
                 <h2 className="text-[15px]! font-bold">Worth a look</h2>
                 <InfoPopover title="Worth a look">
                     Observations drawn from your saved balances, bank activity,
@@ -30,10 +30,10 @@ export const InsightsPanel = ({ insights }: { insights: Insight[] | null }) => {
                         className="p-4 sm:p-5"
                     />
                 ) : insights.length === 0 ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-1.5 py-7 px-8 text-center">
+                    <div className="flex h-full flex-col items-center justify-center gap-1.5 px-8 py-7 text-center">
                         <IconRadar className="size-8" aria-hidden="true" />
 
-                        <p className="font-medium text-base mt-1.5">
+                        <p className="mt-1.5 text-base font-medium">
                             Nothing stands out right now
                         </p>
 

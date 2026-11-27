@@ -26,13 +26,13 @@ export const OverviewHeader = () => {
                     <span className="relative flex size-1.75">
                         <span
                             className={cn(
-                                "animate-ping absolute inline-flex size-full rounded-full opacity-75",
+                                "absolute inline-flex size-full animate-ping rounded-full opacity-75",
                                 recentlyUpdated ? "bg-green-500" : "bg-red-500",
                             )}
                         />
                         <span
                             className={cn(
-                                "relative inline-flex rounded-full size-full",
+                                "relative inline-flex size-full rounded-full",
                                 recentlyUpdated ? "bg-green-600" : "bg-red-500",
                             )}
                         />

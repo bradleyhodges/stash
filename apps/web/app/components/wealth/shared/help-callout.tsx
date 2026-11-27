@@ -30,8 +30,8 @@ export function HelpCalloutTrigger({
         <PopoverTrigger
             type="button"
             className={cn(
-                "relative -my-3.5 ml-0 flex size-7.5! p-0! min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-primary",
-                "after:absolute after:-inset-2 after:shrink-0 after:min-w-0 after:content-[''] hover:bg-gray-300/50 hover:text-kumo-default",
+                "relative -my-3.5 ml-0 flex size-7.5! min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full p-0! text-kumo-subtle transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-primary",
+                "after:absolute after:-inset-2 after:min-w-0 after:shrink-0 after:content-[''] hover:bg-gray-300/50 hover:text-kumo-default",
                 className,
             )}
             {...props}

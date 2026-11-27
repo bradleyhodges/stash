@@ -475,7 +475,7 @@ function performanceForLoan(
         let from = first.date;
         while (from < last.date) {
             const nextMonth = loanMonthDate(`${from.slice(0, 7)}-01`, 1);
-            const to = nextMonth < last.date ? nextMonth : last.date;
+            const to = Math.min(nextMonth, last.date);
             const opening = interpolateBalance(first, last, from, averageRate);
             const closing = interpolateBalance(first, last, to, averageRate);
             const amount =

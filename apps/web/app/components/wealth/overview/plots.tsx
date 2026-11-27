@@ -110,7 +110,7 @@ const NetWorthPlotContent = ({
     return (
         <div
             className={cn(
-                "h-56 w-full min-w-0 sm:h-64 outline-0!",
+                "h-56 w-full min-w-0 outline-0! sm:h-64",
                 SERIES_VARIABLES,
             )}
         >

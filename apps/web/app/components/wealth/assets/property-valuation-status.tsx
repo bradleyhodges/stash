@@ -88,7 +88,7 @@ export const PropertyValuationStatus = ({ asset }: { asset: Asset }) => {
                     </p>
                 </>
             )}
-            <p className="text-kumo-subtle text-pretty">{status}</p>
+            <p className="text-pretty text-kumo-subtle">{status}</p>
             {sync?.lastCheckedAt && (
                 <p className="text-xs text-kumo-subtle">
                     Last checked{" "}

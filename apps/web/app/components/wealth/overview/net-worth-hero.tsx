@@ -19,7 +19,6 @@ import {
 import type { Snapshot } from "@/lib/wealth/types";
 import { InfoPopover } from "../shared/info-popover";
 import { SectionTitle } from "../shared/section";
-import { TextLink } from "../shared/text-link";
 import { ToneBadge } from "../shared/visuals";
 import { NetWorthPlot } from "./charts";
 
@@ -57,10 +56,10 @@ const RangeToggle = ({
                 aria-controls={controls}
                 onClick={() => onChange(range.value)}
                 className={cn(
-                    "h-7.5 font-sans! min-h-[unset]! 2xl:min-w-12.5 min-w-11 rounded-md px-2.5 text-xs font-semibold transition-[color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-primary",
+                    "h-7.5 min-h-[unset]! min-w-11 rounded-md px-2.5 font-sans! text-xs font-semibold transition-[color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-primary 2xl:min-w-12.5",
                     value === range.value
                         ? "bg-white text-black"
-                        : "text-kumo-subtle hover:text-foreground hover:bg-gray-300/30",
+                        : "text-kumo-subtle hover:bg-gray-300/30 hover:text-foreground",
                 )}
             >
                 {range.label}
@@ -134,7 +133,7 @@ export const NetWorthHero = ({
 
     return (
         <section className="w-full space-y-5">
-            <div className="flex flex-col 2xl:flex-row 2xl:gap-2 gap-4 2xl:justify-between 2xl:items-center">
+            <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2">
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-1">
                         <SectionTitle className="font-medium text-kumo-subtle">
@@ -155,18 +154,18 @@ export const NetWorthHero = ({
                         </InfoPopover>
                     </div>
 
-                    <div className="flex flex-row gap-4 items-center">
+                    <div className="flex flex-row items-center gap-4">
                         <p className="text-4xl leading-none font-semibold tracking-[-0.055em] sm:text-5xl">
                             $
-                            <TextMorph className="text-inherit leading-inherit tracking-[-0.055em]">
+                            <TextMorph className="leading-inherit tracking-[-0.055em] text-inherit">
                                 {netWorthParts[0]}
                             </TextMorph>
-                            <span className="text-kumo-subtle text-2xl tracking-[-0.035em]">
+                            <span className="text-2xl tracking-[-0.035em] text-kumo-subtle">
                                 .
                                 <NumberTicker
                                     value={Number(netWorthParts[1])?.toFixed(2)}
                                     startValue="00"
-                                    className="text-inherit leading-inherit tracking-[-0.035em]"
+                                    className="leading-inherit tracking-[-0.035em] text-inherit"
                                 />
                             </span>
                         </p>

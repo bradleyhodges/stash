@@ -39,14 +39,14 @@ export const PropertyAutomationControl = ({
                         onCheckedChange={onAutomaticChange}
                     />
                 </div>
-                <p className="text-sm text-kumo-subtle text-pretty">
+                <p className="text-sm text-pretty text-kumo-subtle">
                     After saving, Stash uses the realestate.com.au midpoint
                     estimate to replace the current value each month. Stash
                     converts AUD estimates into the property's currency when
                     needed.
                 </p>
                 {reference ? (
-                    <p className="text-sm text-kumo-subtle wrap-break-word">
+                    <p className="text-sm wrap-break-word text-kumo-subtle">
                         Linked reference: {reference}.{" "}
                         {automatic
                             ? "Monthly updates are on."

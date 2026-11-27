@@ -16,9 +16,8 @@ import {
     type UpcomingPayments,
 } from "@/lib/wealth/overview";
 import { InfoPopover } from "../shared/info-popover";
-import { Metrics, type MetricsItemProps } from "../shared/metrics";
+import type { MetricsItemProps } from "../shared/metrics";
 import styles from "../shared/workspace-motion.module.css";
-import { relativePhrase } from "./dates";
 
 /** A source that may still be loading or may have failed. */
 export interface PulseSource<T> {
@@ -211,7 +210,7 @@ export const OverviewPulse = ({
                     detail: tileDetail(
                         buffer,
                         "Bank activity could not be loaded",
-                        (value) =>
+                        (_value) =>
                             `Your current target is ${emergencyFundTargetConfigured} months`,
                     ),
                     trendDirection: "neutral",
@@ -248,20 +247,20 @@ const OverviewMetrics = ({
             {items?.map((item) => (
                 <div
                     className={cn(
-                        "min-w-0 flex-1 flex flex-row items-center gap-4 rounded-xl bg-accent p-4 lg:p-5",
+                        "flex min-w-0 flex-1 flex-row items-center gap-4 rounded-xl bg-accent p-4 lg:p-5",
                         className,
                     )}
                     key={item.label}
                 >
                     {item?.icon && (
-                        <div className="size-12 bg-white rounded-xl flex items-center justify-center">
+                        <div className="flex size-12 items-center justify-center rounded-xl bg-white">
                             <item.icon stroke={2} className="size-6" />
                         </div>
                     )}
 
                     <div className="flex flex-col gap-0">
                         {item?.label && (
-                            <dt className="flex flex-row items-center min-h-[unset]! shrink-0 grow-0 gap-0 h-full max-h-3 relative overflow-visible text-sm font-normal text-kumo-subtle">
+                            <dt className="relative flex h-full max-h-3 min-h-[unset]! shrink-0 grow-0 flex-row items-center gap-0 overflow-visible text-sm font-normal text-kumo-subtle">
                                 {item?.label}
                                 {item?.help && (
                                     <InfoPopover
@@ -278,7 +277,7 @@ const OverviewMetrics = ({
                             <dd
                                 className={cn(
                                     item?.valueClassName,
-                                    "mt-2.25 text-xl font-bold tracking-tight tabular-nums leading-none truncate text-ellipsis",
+                                    "mt-2.25 truncate text-xl leading-none font-bold tracking-tight text-ellipsis tabular-nums",
                                 )}
                             >
                                 {item?.value}
@@ -288,13 +287,13 @@ const OverviewMetrics = ({
                         {item?.detail && (
                             <p
                                 className={cn(
-                                    "text-xs mt-1 leading-5 text-pretty text-kumo-subtle truncate text-ellipsis font-medium",
+                                    "mt-1 truncate text-xs leading-5 font-medium text-pretty text-ellipsis text-kumo-subtle",
                                     item?.trendDirection === "good" &&
                                         "text-green-800",
                                     item?.trendDirection === "bad" &&
                                         "text-red-800",
                                     item?.trendDirection === "neutral" &&
-                                        "text-gray-600 font-normal!",
+                                        "font-normal! text-gray-600",
                                 )}
                             >
                                 {item?.detail}

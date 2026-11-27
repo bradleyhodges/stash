@@ -465,7 +465,7 @@ function introDuration(depths: Record<string, number>): number {
     );
 }
 
-const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value);
+const clamp01 = (value: number) => (value < 0 ? 0 : Math.min(value, 1));
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 // 0 → 1 for one node's grow, and for one link's draw. Both key off the source

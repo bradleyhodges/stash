@@ -1,15 +1,11 @@
 "use client";
 
-import {
-    type ChartConfig,
-    EChartsPieChart,
-} from "@repo/design-system/components/evilcharts/charts/echarts-pie-chart";
 import { cn } from "@repo/design-system/lib/utils";
 import { useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { BalanceSheet, OwnKey, SheetPart } from "@/lib/wealth/overview";
 
-import { OWE_FILL, OWN_FILLS } from "./palette";
+import { OWN_FILLS } from "./palette";
 
 const fillColours = [
     "bg-primary-500",
@@ -173,7 +169,7 @@ const SegmentedBar = <K extends string>({
         <div
             role="img"
             aria-label={`${label}: ${description}`}
-            className="flex h-18 gap-0 cursor-pointer"
+            className="flex h-18 cursor-pointer gap-0"
             style={{ width: `${scale > 0 ? (total / scale) * 100 : 0}%` }}
         >
             {segments.map((segment, index) => (
@@ -183,7 +179,7 @@ const SegmentedBar = <K extends string>({
                     // biome-ignore lint/suspicious/noArrayIndexKey: see above
                     key={index}
                     className={cn(
-                        "min-w-1 flex-1 relative rounded-full transition-opacity mx-px after:content-[''] after:absolute after:-left-px after:w-[calc(100%+2px)] after:h-full",
+                        "relative mx-px min-w-1 flex-1 rounded-full transition-opacity after:absolute after:-left-px after:h-full after:w-[calc(100%+2px)] after:content-['']",
                         segment.colour,
                         hoveredPart !== null &&
                             (hoveredPart !== segment.key
@@ -213,8 +209,8 @@ export const WealthDistribution = ({
     const ownParts = sheet.own?.sort((a, b) => b.amount - a.amount);
 
     return (
-        <section className="border-2 border-accent bg-accent rounded-xl">
-            <div className="flex flex-row items-center gap-2 justify-between px-5 py-2.5">
+        <section className="rounded-xl border-2 border-accent bg-accent">
+            <div className="flex flex-row items-center justify-between gap-2 px-5 py-2.5">
                 <h2 className="text-[15px]! font-bold">Wealth distribution</h2>
 
                 <p className="text-[15px]! font-normal">
@@ -222,7 +218,7 @@ export const WealthDistribution = ({
                 </p>
             </div>
 
-            <div className="rounded-xl p-5 bg-white">
+            <div className="rounded-xl bg-white p-5">
                 <div className="w-full py-1">
                     {sheet.own.length ? (
                         <SegmentedBar
@@ -248,12 +244,12 @@ export const WealthDistribution = ({
                 </div>
 
                 {sheet.own.length > 0 && (
-                    <dl className="flex flex-col gap-2 mt-2 px-2">
+                    <dl className="mt-2 flex flex-col gap-2 px-2">
                         {ownParts.map((part, index) => (
                             <div
                                 key={part.key}
                                 className={cn(
-                                    "min-w-0 flex flex-row justify-between items-center transition-all",
+                                    "flex min-w-0 flex-row items-center justify-between transition-all",
                                     hoveredPart &&
                                         hoveredPart !== part.key &&
                                         "opacity-30",
@@ -275,11 +271,11 @@ export const WealthDistribution = ({
                                     {part.label}
                                 </dt>
 
-                                <dd className="mt-0.5 pl-4.5 text-sm flex flex-row items-center gap-2">
+                                <dd className="mt-0.5 flex flex-row items-center gap-2 pl-4.5 text-sm">
                                     <span className="font-medium tabular-nums">
                                         {money(part.amount, currency, true)}
                                     </span>{" "}
-                                    <span className="text-kumo-subtle tabular-nums w-10 shrink-0 text-right">
+                                    <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
                                         {share(part.amount, sheet.ownTotal)}
                                     </span>
                                 </dd>

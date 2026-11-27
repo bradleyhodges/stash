@@ -14,14 +14,6 @@ import {
 } from "@/lib/wealth/overview";
 import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
-import {
-    Section,
-    SectionContent,
-    SectionDescription,
-    SectionHeader,
-    SectionTitle,
-} from "../shared/section";
-import { TextLink } from "../shared/text-link";
 import { PacePlot } from "./charts";
 import { PanelError, PanelSkeleton } from "./panel-state";
 
@@ -109,7 +101,7 @@ const CategoryMeter = ({
 
             <p
                 className={cn(
-                    "mt-1.5 flex items-center gap-1 text-xs w-auto",
+                    "mt-1.5 flex w-auto items-center gap-1 text-xs",
                     over
                         ? "text-amber-800 dark:text-amber-300"
                         : "text-kumo-subtle",
@@ -187,8 +179,8 @@ export const SpendingPanel = ({
             description={`Posted ${currency} spending from your connected accounts appears here, compared with last month and a typical month. Transfers between your own accounts are left out.`}
         />
     ) : (
-        <div className="grid gap-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] bg-accent rounded-2xl p-1 place-items-stretch">
-            <div className="min-w-0 flex flex-col h-full">
+        <div className="grid place-items-stretch gap-1 rounded-2xl bg-accent p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="flex h-full min-w-0 flex-col">
                 <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 p-4">
                     <div>
                         <p className="text-2xl font-bold tracking-tight">
@@ -205,8 +197,8 @@ export const SpendingPanel = ({
                 </div>
 
                 {pace ? (
-                    <div className="bg-white rounded-xl p-5 grow flex-1">
-                        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mb-2">
+                    <div className="flex-1 grow rounded-xl bg-white p-5">
+                        <div className="mb-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                             <div />
 
                             {pace && (
@@ -229,7 +221,7 @@ export const SpendingPanel = ({
                             )}
                         </div>
 
-                        <div className="w-[calc(100%+12px)] h-auto -ml-3">
+                        <div className="-ml-3 h-auto w-[calc(100%+12px)]">
                             <PacePlot
                                 points={pace.points}
                                 day={pace.day}
@@ -277,7 +269,7 @@ export const SpendingPanel = ({
                 )}
             </div>
 
-            <div className="min-w-0 bg-white rounded-xl p-5">
+            <div className="min-w-0 rounded-xl bg-white p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-lg! font-bold">By category</h3>
 
@@ -310,8 +302,8 @@ export const SpendingPanel = ({
 
     return (
         <section className="w-full">
-            <div className="flex flex-row items-center gap-2 justify-between mb-4">
-                <h2 className="text-[18px]! font-bold flex flex-row items-center gap-2">
+            <div className="mb-4 flex flex-row items-center justify-between gap-2">
+                <h2 className="flex flex-row items-center gap-2 text-[18px]! font-bold">
                     Spending this month
                     <InfoPopover title="Spending this month">
                         This chart shows your spending this month compared to
@@ -329,12 +321,12 @@ export const SpendingPanel = ({
                     >
                         <Button
                             variant="ghost"
-                            className="h-8! min-h-0! py-0.5! hover:bg-primary/10! hover:text-primary! w-full text-center items-center justify-center gap-1 group/button"
+                            className="group/button h-8! min-h-0! w-full items-center justify-center gap-1 py-0.5! text-center hover:bg-primary/10! hover:text-primary!"
                         >
                             View transactions
                             <IconArrowRight
                                 stroke={3}
-                                className="opacity-30 size-4 group-hover/button:opacity-100 transition-all duration-200 group-hover/button:translate-x-0.5"
+                                className="size-4 opacity-30 transition-all duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
                             />
                         </Button>
                     </Link>

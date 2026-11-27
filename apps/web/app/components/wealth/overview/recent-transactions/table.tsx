@@ -10,7 +10,7 @@ export function OverviewRecentTransactionsTable({
     return (
         <div
             data-slot="table"
-            className="w-full [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)] space-y-1 bg-transparent!"
+            className="w-full space-y-1 bg-transparent! [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
             style={
                 {
                     "--cols-wide":
@@ -20,7 +20,7 @@ export function OverviewRecentTransactionsTable({
                 } as CSSProperties
             }
         >
-            <div className="hidden w-full grid-cols-(--cols) items-center gap-3 px-4 py-2 text-base font-semibold bg-accent border-kumo-line border rounded-xl text-kumo-subtle xl:grid xl:gap-6">
+            <div className="hidden w-full grid-cols-(--cols) items-center gap-3 rounded-xl border border-kumo-line bg-accent px-4 py-2 text-base font-semibold text-kumo-subtle xl:grid xl:gap-6">
                 <span>Date</span>
                 <span>Description</span>
                 <span>Account</span>

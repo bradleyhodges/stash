@@ -64,7 +64,7 @@ export async function readRentalPaymentStatuses(
     const from = configured.reduce((date, rental) => {
         const start = rental.paymentStartDate ?? rental.nextDue;
 
-        return start < date ? start : date;
+        return Math.min(start, date);
     }, today);
     const query: ReceiptQuery = {
         from,

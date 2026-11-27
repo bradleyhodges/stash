@@ -34,7 +34,7 @@ import { useOverviewFlows } from "./use-overview-flows";
 import { WealthDistribution } from "./wealth-distribution";
 
 /** Two-column rows on wide screens, with the narrower column fixed at a readable width. */
-const ROW =
+const _ROW =
     "grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]";
 
 /**
@@ -147,15 +147,15 @@ export const OverviewContent = () => {
         ]);
 
     return (
-        <div className="w-full z-5 relative">
+        <div className="relative z-5 w-full">
             <RefreshNotice
                 error={query.error}
                 isFetching={query.isFetching}
                 retry={() => void query.refetch()}
             />
-            <div className="flex flex-col gap-5 w-full 2xl:flex-row 2xl:gap-10">
+            <div className="flex w-full flex-col gap-5 2xl:flex-row 2xl:gap-10">
                 {/* Left column */}
-                <div className="2xl:w-9/12 space-y-10 2xl:pl-7 2xl:py-12 2xl:pb-32">
+                <div className="space-y-10 2xl:w-9/12 2xl:py-12 2xl:pb-32 2xl:pl-7">
                     <div className="w-full space-y-6">
                         <OverviewHeader />
 
@@ -238,7 +238,7 @@ export const OverviewContent = () => {
                 <Separator orientation="vertical" className="" />
 
                 {/* Right column */}
-                <div className="2xl:w-3/12 space-y-6 2xl:pr-7 2xl:py-12 2xl:pb-32">
+                <div className="space-y-6 2xl:w-3/12 2xl:py-12 2xl:pr-7 2xl:pb-32">
                     <DaysInQuarter />
 
                     <InsightsPanel insights={insights} />

@@ -21,19 +21,19 @@ export const OverviewRecentTransactions = () => {
 
     return (
         <section>
-            <div className="flex flex-row items-center gap-2 justify-between mb-4">
+            <div className="mb-4 flex flex-row items-center justify-between gap-2">
                 <h2 className="text-[18px]! font-bold">Recent transactions</h2>
 
                 <p className="text-[15px]! font-normal">
                     <Link href="/bills" className="w-full hover:no-underline!">
                         <Button
                             variant="ghost"
-                            className="h-8! min-h-0! py-0.5! hover:bg-primary/10! hover:text-primary! w-full text-center items-center justify-center gap-1 group/button"
+                            className="group/button h-8! min-h-0! w-full items-center justify-center gap-1 py-0.5! text-center hover:bg-primary/10! hover:text-primary!"
                         >
                             View all
                             <IconArrowRight
                                 stroke={3}
-                                className="opacity-30 size-4 group-hover/button:opacity-100 transition-all duration-200 group-hover/button:translate-x-0.5"
+                                className="size-4 opacity-30 transition-all duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
                             />
                         </Button>
                     </Link>
