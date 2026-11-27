@@ -65,20 +65,11 @@ export class WealthAccessError extends Error {
     }
 }
 
-/** Count actual stream bytes; bulk endpoints may explicitly raise the 16 KiB default. */
-export async function readWealthJson(
+/** Read a bounded mutation body and release its stream on completion, cancellation or timeout. */
+export const readBoundedBody = async (
     request: Request,
-    maximumBytes = 16_384,
-): Promise<unknown> {
-    if (
-        request.headers
-            .get("content-type")
-            ?.split(";")[0]
-            ?.trim()
-            .toLowerCase() !== "application/json"
-    ) {
-        throw new WealthAccessError("Send JSON data", 415);
-    }
+    maximumBytes: number,
+): Promise<string> => {
     const reader = request.body?.getReader();
     if (!reader) throw new WealthAccessError("Request body is required");
     const chunks: Uint8Array[] = [];
@@ -113,9 +104,27 @@ export async function readWealthJson(
         request.signal.removeEventListener("abort", interrupt);
         reader.releaseLock();
     }
+    return Buffer.concat(chunks).toString("utf8");
+};
+
+/** Count actual stream bytes; bulk endpoints may explicitly raise the 16 KiB default. */
+export const readWealthJson = async (
+    request: Request,
+    maximumBytes = 16_384,
+): Promise<unknown> => {
+    if (
+        request.headers
+            .get("content-type")
+            ?.split(";")[0]
+            ?.trim()
+            .toLowerCase() !== "application/json"
+    )
+        throw new WealthAccessError("Send JSON data", 415);
+
+    const body = await readBoundedBody(request, maximumBytes);
     try {
-        return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        return JSON.parse(body);
     } catch {
         throw new WealthAccessError("Request must contain valid JSON");
     }
-}
+};

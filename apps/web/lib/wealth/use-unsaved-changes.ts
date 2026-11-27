@@ -93,27 +93,8 @@ function listen() {
         clearApproval();
         sync();
     };
-    const click = (event: MouseEvent) => {
-        if (
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-        )
-            return;
-        const anchor =
-            event.target instanceof Element
-                ? event.target.closest<HTMLAnchorElement>("a[href]")
-                : null;
-        if (
-            !anchor ||
-            anchor.hasAttribute("download") ||
-            (anchor.target && anchor.target !== "_self")
-        )
-            return;
-        const destination = new URL(anchor.href, location.href);
+    /** Resolve an explicit document departure before a link navigates or a form sends its body. */
+    const guardDeparture = (event: Event, destination: URL) => {
         if (!/^https?:$/.test(destination.protocol)) return;
         if (blockNavigation()) {
             event.preventDefault();
@@ -146,6 +127,57 @@ function listen() {
                 });
             }
         }
+    };
+
+    const click = (event: MouseEvent) => {
+        if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+        )
+            return;
+        const anchor =
+            event.target instanceof Element
+                ? event.target.closest<HTMLAnchorElement>("a[href]")
+                : null;
+        if (
+            !anchor ||
+            anchor.hasAttribute("download") ||
+            (anchor.target && anchor.target !== "_self")
+        )
+            return;
+        const destination = new URL(anchor.href, location.href);
+
+        // The skip link moves focus inside the current document, including during a save.
+        if (
+            anchor.hasAttribute("data-skip-to-main") &&
+            destination.origin === location.origin &&
+            destination.pathname === location.pathname &&
+            destination.hash === "#main-content"
+        ) {
+            const main = document.getElementById("main-content");
+            if (
+                main?.matches("main[tabindex]") &&
+                !main.closest("[hidden], [inert]")
+            )
+                return;
+        }
+
+        guardDeparture(event, destination);
+    };
+
+    const submit = (event: SubmitEvent) => {
+        const form = event.target;
+        if (
+            event.defaultPrevented ||
+            !(form instanceof HTMLFormElement) ||
+            !form.hasAttribute("data-document-navigation")
+        )
+            return;
+        guardDeparture(event, new URL(form.action, location.href));
     };
     const navigate = (raw: Event) => {
         const event = raw as NavigationEvent;
@@ -238,6 +270,7 @@ function listen() {
     window.addEventListener("beforeunload", unload);
     window.addEventListener(beforeLocationChange, local);
     document.addEventListener("click", click, true);
+    document.addEventListener("submit", submit, true);
     for (const type of ["input", "change", "pointerdown", "keydown"]) {
         document.addEventListener(type, interaction, true);
     }
@@ -252,6 +285,7 @@ function listen() {
 
     return () => {
         document.removeEventListener("click", click, true);
+        document.removeEventListener("submit", submit, true);
         for (const type of ["input", "change", "pointerdown", "keydown"]) {
             document.removeEventListener(type, interaction, true);
         }

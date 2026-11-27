@@ -13,7 +13,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { HeaderUser } from "@/app/components/layout/header/user";
 import { SidebarNavigation } from "@/app/components/layout/sidebar/navigation";
+import { CsrfProvider } from "@/app/context/csrf-provider";
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
+import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
 
 const nextLinks = vi.hoisted(
     () => new Map<string, { prefetch?: boolean; to?: string }>(),
@@ -99,20 +101,77 @@ afterEach(async () => {
     vi.unstubAllGlobals();
 });
 
-it("opens account settings without registering the signout action for prefetch", async () => {
-    await act(async () => root.render(<HeaderUser />));
+/** Register a page draft alongside the native sign-out form's portal submitter. */
+const AccountMenu = ({
+    dirty = false,
+    token,
+}: {
+    dirty?: boolean;
+    token: string | null;
+}) => {
+    useUnsavedChanges(() => dirty);
+    return (
+        <CsrfProvider csrfToken={token}>
+            <HeaderUser />
+        </CsrfProvider>
+    );
+};
+
+/** Open the account menu and find the actionable logout item inside its portal. */
+const openLogoutItem = async () => {
     const trigger = container.querySelector<HTMLButtonElement>(
         'button[aria-label="Open account menu"]',
     );
     if (!trigger) throw new Error("Missing account-menu trigger");
     await act(async () => trigger.click());
-    const signout =
-        document.querySelector<HTMLAnchorElement>('a[href="/signout"]');
+    const signout = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'),
+    ).find((item) => item.textContent?.trim() === "Logout");
+    if (!signout?.form)
+        throw new Error("Missing logout submitter or its associated form");
+    return { signout, form: signout.form };
+};
 
-    expect(signout?.textContent).toContain("Logout");
-    expect(signout?.getAttribute("role")).toBe("menuitem");
+it("submits the token once through the named logout item without prefetch", async () => {
+    const token = "a".repeat(128);
+    await act(async () => root.render(<AccountMenu token={token} />));
+    const { signout, form } = await openLogoutItem();
+    expect(signout.type).toBe("submit");
+    expect(form.contains(signout)).toBe(false);
+    expect(form.method).toBe("post");
+    expect(form.getAttribute("action")).toBe("/signout");
+    expect(new FormData(form).get("csrfToken")).toBe(token);
+    const submitted = vi.fn((event: SubmitEvent) => event.preventDefault());
+    form.addEventListener("submit", submitted);
+    await act(async () => signout.click());
+    expect(submitted).toHaveBeenCalledTimes(1);
     expect(nextLinks.has("/settings/application")).toBe(true);
     expect(nextLinks.has("/signout")).toBe(false);
+});
+
+it("protects an unsaved draft before the logout form submits", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+        await act(async () =>
+            root.render(<AccountMenu dirty token={"a".repeat(128)} />),
+        );
+        const { signout, form } = await openLogoutItem();
+        const submitted = vi.fn((event: SubmitEvent) => event.preventDefault());
+        form.addEventListener("submit", submitted);
+        await act(async () => signout.click());
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(submitted).not.toHaveBeenCalled();
+    } finally {
+        confirm.mockRestore();
+    }
+});
+
+it("opens the read-only confirmation when the portal token is unavailable", async () => {
+    await act(async () => root.render(<AccountMenu token={null} />));
+    const { form } = await openLogoutItem();
+    expect(form.method).toBe("get");
+    expect(form.getAttribute("action")).toBe("/signout");
+    expect(new FormData(form).has("csrfToken")).toBe(false);
 });
 
 it("routes sidebar navigation through Next without prefetching every finance page", async () => {

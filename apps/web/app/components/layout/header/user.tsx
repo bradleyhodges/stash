@@ -24,11 +24,15 @@ import {
     IconShield,
 } from "@tabler/icons-react";
 import Link from "next/link";
+import { useId } from "react";
 
+import { useCsrf } from "@/app/context/csrf-provider";
 import { useUser } from "@/app/context/user/useUser";
 
 export const HeaderUser = () => {
     const user = useUser();
+    const { csrfToken } = useCsrf();
+    const signoutFormId = useId();
 
     if (!user) return null;
 
@@ -36,6 +40,17 @@ export const HeaderUser = () => {
 
     return (
         <div className="flex flex-row items-center gap-2">
+            <form
+                id={signoutFormId}
+                action="/signout"
+                method={csrfToken ? "post" : "get"}
+                data-document-navigation=""
+                hidden
+            >
+                {csrfToken && (
+                    <input type="hidden" name="csrfToken" value={csrfToken} />
+                )}
+            </form>
             <DropdownMenu>
                 <DropdownMenuTrigger
                     render={
@@ -107,9 +122,11 @@ export const HeaderUser = () => {
                     <DropdownMenuSeparator />
 
                     <DropdownMenuGroup>
-                        {/* Signout changes cookies, so it must never be prefetched. */}
                         <DropdownMenuItem
-                            render={<a href="/signout" />}
+                            nativeButton
+                            render={
+                                <button type="submit" form={signoutFormId} />
+                            }
                             className="font-medium hover:bg-red-600/5 hover:text-red-700"
                             variant="destructive"
                         >
