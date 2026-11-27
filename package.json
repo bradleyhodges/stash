@@ -38,6 +38,9 @@
         "prepare": "node .husky/install.mjs",
         "commit": "commit"
     },
+    "lint-staged": {
+        "**/*.{css,js,jsx,ts,tsx}": "node scripts/format-tailwind/index.mjs --files --quiet"
+    },
     "devDependencies": {
         "@biomejs/biome": "2.6.7",
         "@commitlint/cli": "^21.2.4",

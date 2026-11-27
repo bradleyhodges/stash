@@ -820,6 +820,8 @@ export const formatFile = async ({
  * @param {PrettierEngine} input.engine
  * @param {PrettierCache} input.cache
  * @param {readonly Target[]} input.targets
+ * @param {ReadonlyMap<Target, readonly string[]>} [input.filesByTarget]
+ *        Explicit files for each target; skips directory discovery.
  * @param {boolean} input.check
  * @param {number} input.concurrency
  * @param {boolean} input.bail
@@ -833,6 +835,7 @@ export const runPrettierPhase = async ({
     engine,
     cache,
     targets,
+    filesByTarget,
     check,
     concurrency,
     bail,
@@ -859,6 +862,16 @@ export const runPrettierPhase = async ({
                     files: [],
                     warnings: [],
                     error: target.problem,
+                };
+
+            const explicitFiles = filesByTarget?.get(target);
+
+            if (explicitFiles)
+                return {
+                    target,
+                    files: [...explicitFiles].sort(),
+                    warnings: [],
+                    error: undefined,
                 };
 
             try {
@@ -1085,7 +1098,7 @@ export const runPrettierPhase = async ({
 
         // Forget entries for files that no longer exist, but only when the
         // listing was complete; a partial walk would prune live entries.
-        if (result.completed && !entry.warnings.length)
+        if (!filesByTarget && result.completed && !entry.warnings.length)
             cache.prune(
                 entry.target.relative,
                 new Set(entry.files.map((file) => relativePosix(root, file))),

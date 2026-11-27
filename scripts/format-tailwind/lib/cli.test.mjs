@@ -13,6 +13,7 @@ describe("parseCliArguments", () => {
         const options = parseCliArguments([]);
 
         assert.deepEqual(options.selectors, []);
+        assert.deepEqual(options.filePaths, []);
         assert.equal(options.check, false);
         assert.equal(options.prettier, true);
         assert.equal(options.biome, true);
@@ -35,6 +36,20 @@ describe("parseCliArguments", () => {
         ]);
 
         assert.deepEqual(options.selectors, ["apps", "workers", "packages"]);
+    });
+
+    it("preserves explicit file paths without treating commas as separators", () => {
+        const options = parseCliArguments([
+            "--files",
+            "apps/web/page.tsx",
+            "packages/example,legacy/index.ts",
+        ]);
+
+        assert.deepEqual(options.selectors, []);
+        assert.deepEqual(options.filePaths, [
+            "apps/web/page.tsx",
+            "packages/example,legacy/index.ts",
+        ]);
     });
 
     it("rejects an unknown --scope with a suggestion", () => {
@@ -78,6 +93,17 @@ describe("parseCliArguments", () => {
 
     it("rejects contradictory options", () => {
         assert.throws(() => parseCliArguments(["-q", "-v"]), UsageError);
+        assert.throws(() => parseCliArguments(["--files"]), UsageError);
+        assert.throws(
+            () =>
+                parseCliArguments([
+                    "--files",
+                    "--scope",
+                    "apps",
+                    "apps/web/page.tsx",
+                ]),
+            UsageError,
+        );
         assert.throws(
             () => parseCliArguments(["--no-prettier", "--no-biome"]),
             UsageError,

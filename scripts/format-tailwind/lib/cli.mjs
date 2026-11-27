@@ -11,6 +11,7 @@ import { suggest, UsageError } from "./utils.mjs";
 /**
  * @typedef {object} CliOptions
  * @property {string[]} selectors  Scopes and/or targets to format.
+ * @property {string[]} filePaths  Explicit files to format instead of targets.
  * @property {boolean} check       Report changes without writing files.
  * @property {boolean} prettier    Run the Prettier phase.
  * @property {boolean} biome       Run the Biome phase.
@@ -27,6 +28,7 @@ import { suggest, UsageError } from "./utils.mjs";
 /** Option schema for `util.parseArgs`. */
 const OPTION_SCHEMA = /** @type {const} */ ({
     scope: { type: "string", short: "s", multiple: true },
+    files: { type: "boolean" },
     check: { type: "boolean" },
     prettier: { type: "boolean" },
     biome: { type: "boolean" },
@@ -43,6 +45,7 @@ const OPTION_SCHEMA = /** @type {const} */ ({
 /** Every spelling accepted for long options, used for typo suggestions. */
 const KNOWN_FLAGS = [
     "--scope",
+    "--files",
     "--check",
     "--no-prettier",
     "--no-biome",
@@ -191,14 +194,21 @@ export const parseCliArguments = (argv) => {
         });
     }
 
-    const selectors = [...positionals.flatMap((value) => value.split(","))]
-        .map(normaliseSelector)
-        .filter(Boolean)
-        .concat(scopeSelectors);
+    const fileMode = values.files ?? false;
+    const selectors = fileMode
+        ? []
+        : [...positionals.flatMap((value) => value.split(","))]
+              .map(normaliseSelector)
+              .filter(Boolean)
+              .concat(scopeSelectors);
+    const filePaths = fileMode
+        ? positionals.map((value) => value.trim()).filter(Boolean)
+        : [];
 
     /** @type {CliOptions} */
     const options = {
         selectors: [...new Set(selectors)],
+        filePaths: [...new Set(filePaths)],
         check: values.check ?? false,
         prettier: values.prettier ?? true,
         biome: values.biome ?? true,
@@ -213,6 +223,14 @@ export const parseCliArguments = (argv) => {
     };
 
     if (options.help || options.list) return options;
+
+    if (fileMode && scopeSelectors.length)
+        throw new UsageError("--files cannot be combined with --scope.", {
+            hint: "Pass each file as a positional argument.",
+        });
+
+    if (fileMode && !options.filePaths.length)
+        throw new UsageError("--files needs at least one file path.");
 
     if (options.quiet && options.verbose)
         throw new UsageError("--quiet and --verbose cannot be combined.");
@@ -255,6 +273,7 @@ export const renderHelp = (c) => {
         "",
         `  ${c.bold("Options")}`,
         `    ${c.cyan("-s, --scope <list>")}      Comma-separated scopes; may be repeated.`,
+        `    ${c.cyan("    --files <path...>")}   Format only the explicit files (for lint-staged).`,
         `    ${c.cyan("    --check")}             Report what would change; write nothing.`,
         `    ${c.cyan("    --no-prettier")}       Skip the Prettier (Tailwind) phase.`,
         `    ${c.cyan("    --no-biome")}          Skip the Biome phase.`,
@@ -271,6 +290,7 @@ export const renderHelp = (c) => {
         `    ${c.green("pnpm format")}                     Format everything.`,
         `    ${c.green("pnpm format apps workers")}        Only apps and workers.`,
         `    ${c.green("pnpm format apps/web")}            Only the web app.`,
+        `    ${c.green("pnpm format --files <path...>")}   Only the listed files.`,
         `    ${c.green("pnpm format packages --check")}    Preview changes in packages.`,
         "",
         `  ${c.bold("Exit codes")}`,

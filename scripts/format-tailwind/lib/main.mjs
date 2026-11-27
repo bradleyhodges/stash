@@ -14,12 +14,17 @@ import { createDisabledCache, loadCache } from "./cache.mjs";
 import { parseCliArguments, renderHelp } from "./cli.mjs";
 import { createPrettierEngine, runPrettierPhase } from "./prettier.mjs";
 import { createReporter } from "./reporter.mjs";
-import { resolveCatalog, resolveSelection } from "./targets.mjs";
+import {
+    resolveCatalog,
+    resolveFileSelection,
+    resolveSelection,
+} from "./targets.mjs";
 import {
     formatCount,
     formatDuration,
     InterruptError,
     plural,
+    relativePosix,
     ToolError,
     UsageError,
 } from "./utils.mjs";
@@ -443,7 +448,12 @@ const run = async (options, reporter, signal) => {
     process.chdir(root);
 
     const catalog = await resolveCatalog(root);
-    const selection = resolveSelection(catalog, options.selectors);
+    const fileSelection = options.filePaths.length
+        ? resolveFileSelection(catalog, options.filePaths)
+        : undefined;
+    const selection =
+        fileSelection?.selection ??
+        resolveSelection(catalog, options.selectors);
 
     if (options.list) {
         printList(reporter, catalog, selection);
@@ -486,6 +496,7 @@ const run = async (options, reporter, signal) => {
             engine,
             cache,
             targets: selection.targets,
+            filesByTarget: fileSelection?.filesByTarget,
             check: options.check,
             concurrency: options.concurrency,
             bail: options.bail,
@@ -512,9 +523,11 @@ const run = async (options, reporter, signal) => {
     const skipBiome = signal.aborted || (options.bail && prettierProblems > 0);
 
     if (biome && !skipBiome) {
-        const paths = selection.narrowed
-            ? selection.targets.map((target) => target.relative)
-            : ["."];
+        const paths = fileSelection
+            ? fileSelection.files.map((file) => relativePosix(root, file))
+            : selection.narrowed
+              ? selection.targets.map((target) => target.relative)
+              : ["."];
 
         if (paths.length) {
             reporter.gap();

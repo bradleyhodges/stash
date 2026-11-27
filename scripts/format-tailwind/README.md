@@ -36,6 +36,7 @@ pnpm format [scope | target ...] [options]
 | `pnpm format` | Format every scope, then run Biome repository-wide. |
 | `pnpm format apps workers` | Only the apps and workers scopes. |
 | `pnpm format apps/web` | Only one target (`web` also works when unique). |
+| `pnpm format --files <path...>` | Format only explicit files (used by lint-staged). |
 | `pnpm format packages --check` | Preview changes in packages; write nothing. |
 | `pnpm format --list` | Show every scope and target and whether it exists. |
 | `pnpm format --no-biome -v` | Prettier only, listing every changed file. |
@@ -48,6 +49,7 @@ Aliases: `app`, `package`/`pkg`, `worker`.
 | Option | Description |
 | --- | --- |
 | `-s, --scope <list>` | Comma-separated scopes; may be repeated. |
+| `--files <path...>` | Format only the listed files; files outside Tailwind targets still receive Biome fixes. |
 | `--check` | Report what would change; write nothing. |
 | `--no-prettier` | Skip the Prettier (Tailwind) phase. |
 | `--no-biome` | Skip the Biome phase. |

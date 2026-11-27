@@ -8,7 +8,11 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 
-import { resolveCatalog, resolveSelection } from "./targets.mjs";
+import {
+    resolveCatalog,
+    resolveFileSelection,
+    resolveSelection,
+} from "./targets.mjs";
 import { UsageError } from "./utils.mjs";
 
 /** @type {string} */
@@ -204,6 +208,45 @@ describe("resolveSelection", () => {
             (error) =>
                 error instanceof UsageError &&
                 /apps\/web/.test(error.hint ?? ""),
+        );
+    });
+});
+
+describe("resolveFileSelection", () => {
+    it("maps explicit files to targets while retaining unowned files for Biome", () => {
+        const webFile = path.join(root, "apps", "web", "page.tsx");
+        const templateFile = path.join(
+            root,
+            "packages",
+            "email",
+            "templates",
+            "welcome.tsx",
+        );
+        const unownedFile = path.join(root, "packages", "auth", "index.ts");
+        const result = resolveFileSelection(catalog, [
+            webFile,
+            templateFile,
+            unownedFile,
+        ]);
+
+        assert.deepEqual(result.files, [webFile, templateFile, unownedFile]);
+        assert.deepEqual(
+            result.selection.targets.map((target) => target.id),
+            ["apps/web", "packages/email/templates"],
+        );
+        assert.deepEqual(
+            [...result.filesByTarget.values()],
+            [[webFile], [templateFile]],
+        );
+    });
+
+    it("rejects files outside the repository", () => {
+        assert.throws(
+            () =>
+                resolveFileSelection(catalog, [
+                    path.resolve(root, "..", "outside.ts"),
+                ]),
+            UsageError,
         );
     });
 });

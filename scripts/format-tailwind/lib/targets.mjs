@@ -12,6 +12,7 @@ import { SCOPES } from "../config.mjs";
 import {
     isDirectory,
     isFile,
+    isInside,
     relativePosix,
     suggest,
     UsageError,
@@ -54,6 +55,13 @@ import {
  * @property {string[]} scopes      Scope keys involved in the selection.
  * @property {boolean} narrowed     `true` when the developer limited scope.
  * @property {string[]} notices     Informational messages for the header.
+ */
+
+/**
+ * @typedef {object} FileSelection
+ * @property {Selection} selection
+ * @property {string[]} files
+ * @property {Map<Target, string[]>} filesByTarget
  */
 
 /**
@@ -218,6 +226,60 @@ export const resolveCatalog = async (root, scopes = SCOPES) => {
         scopes: entries,
         targets: entries.flatMap((entry) => entry.targets),
     };
+};
+
+/**
+ * Resolve explicit files and associate each one with its most specific
+ * configured Tailwind target. Files outside those targets are still returned
+ * so the Biome phase can format them.
+ *
+ * @param {Catalog} catalog - Resolved target catalog.
+ * @param {readonly string[]} filePaths - Absolute or root-relative paths.
+ * @returns {FileSelection} Selected targets and their explicit files.
+ * @throws {UsageError} When a path escapes the repository.
+ */
+export const resolveFileSelection = (catalog, filePaths) => {
+    const files = [
+        ...new Set(filePaths.map((file) => path.resolve(catalog.root, file))),
+    ];
+    const outside = files.find((file) => !isInside(catalog.root, file));
+
+    if (outside)
+        throw new UsageError(`File "${outside}" is outside the repository.`, {
+            hint: "Pass files from the current workspace only.",
+        });
+
+    /** @type {Map<Target, string[]>} */
+    const filesByTarget = new Map();
+
+    for (const file of files) {
+        const target = catalog.targets
+            .filter(
+                (candidate) =>
+                    candidate.present && isInside(candidate.directory, file),
+            )
+            .sort(
+                (left, right) => right.directory.length - left.directory.length,
+            )[0];
+
+        if (!target) continue;
+
+        filesByTarget.set(target, [...(filesByTarget.get(target) ?? []), file]);
+    }
+
+    const targets = catalog.targets.filter((target) =>
+        filesByTarget.has(target),
+    );
+    const scopes = [...new Set(targets.map((target) => target.scope))];
+    const selection = {
+        targets,
+        absent: [],
+        scopes,
+        narrowed: true,
+        notices: [],
+    };
+
+    return { selection, files, filesByTarget };
 };
 
 /**
