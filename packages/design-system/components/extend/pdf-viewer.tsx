@@ -121,6 +121,10 @@ import { flushSync } from "react-dom";
 
 import { startPdfViewerDocumentLoad } from "./pdf-viewer-document-load";
 import { usePdfPageChange } from "./use-pdf-page-change";
+import {
+    type ThumbnailSelectionMode,
+    usePdfThumbnailSelection,
+} from "./use-pdf-thumbnail-selection";
 
 export interface PDFViewerPageOverlayProps {
     pageNumber: number;
@@ -232,25 +236,6 @@ const PDFViewerScrollAreaResolverContext =
         resolveDefaultScrollAreaViewport,
     );
 type PageRotationDeltas = Map<number, Rotation>;
-type ThumbnailSelectionMode = "replace" | "toggle" | "range";
-function getPageIndexRange(from: number, to: number): Set<number> {
-    const start = Math.min(from, to);
-    const end = Math.max(from, to);
-    const range = new Set<number>();
-    for (let pageIndex = start; pageIndex <= end; pageIndex += 1) {
-        range.add(pageIndex);
-    }
-
-    return range;
-}
-function arePageIndexSetsEqual(left: Set<number>, right: Set<number>) {
-    if (left.size !== right.size) return false;
-    for (const value of left) {
-        if (!right.has(value)) return false;
-    }
-
-    return true;
-}
 function normalizeRotation(rotation: number): Rotation {
     return ((rotation % 4) + 4) % 4;
 }
@@ -2151,9 +2136,6 @@ function PDFViewerInner({
     const [isPreparingDownload, setIsPreparingDownload] = React.useState(false);
     const [pageRotationDeltas, setPageRotationDeltas] =
         React.useState<PageRotationDeltas>(() => new Map());
-    const [selectedPageIndexes, setSelectedPageIndexes] = React.useState<
-        Set<number>
-    >(() => new Set());
     const basePageRotations = React.useMemo(
         () =>
             pdfDocument?.pages.map((page) =>
@@ -2166,12 +2148,6 @@ function PDFViewerInner({
     const sidebarInline = useInlineThumbnailSidebar(viewerShellWidth);
     const viewportElementRef = React.useRef<HTMLDivElement | null>(null);
     const pageRotationDeltasRef = React.useRef(pageRotationDeltas);
-    const selectedPageIndexesRef = React.useRef(selectedPageIndexes);
-    const selectionAnchorPageIndexRef = React.useRef<number | null>(null);
-    const suppressActivePageSelectionSyncRef = React.useRef<number | null>(
-        null,
-    );
-    const initializedSelectionDocumentRef = React.useRef<string | null>(null);
     const activePage = scrollState.currentPage;
     const numPages = pdfDocument?.pageCount ?? 0;
     const isLoading = !pdfDocument;
@@ -2185,42 +2161,7 @@ function PDFViewerInner({
     React.useEffect(() => {
         pageRotationDeltasRef.current = pageRotationDeltas;
     }, [pageRotationDeltas]);
-    React.useEffect(() => {
-        selectedPageIndexesRef.current = selectedPageIndexes;
-    }, [selectedPageIndexes]);
     usePdfPageChange(documentId, activePage, onActivePageChange);
-    React.useEffect(() => {
-        if (activePage < 1 || numPages < 1) return;
-        const activePageIndex = activePage - 1;
-        const suppressedPageIndex = suppressActivePageSelectionSyncRef.current;
-        suppressActivePageSelectionSyncRef.current = null;
-        if (suppressedPageIndex === activePageIndex) return;
-        const nextSelection = new Set([activePageIndex]);
-        selectionAnchorPageIndexRef.current = activePageIndex;
-        selectedPageIndexesRef.current = nextSelection;
-        setSelectedPageIndexes((previousSelection) =>
-            arePageIndexSetsEqual(previousSelection, nextSelection)
-                ? previousSelection
-                : nextSelection,
-        );
-    }, [activePage, numPages]);
-    React.useEffect(() => {
-        if (
-            numPages < 1 ||
-            initializedSelectionDocumentRef.current === documentId
-        ) {
-            return;
-        }
-        const initialPageIndex = Math.max(
-            0,
-            (activePage > 0 ? activePage : 1) - 1,
-        );
-        const initialSelection = new Set([initialPageIndex]);
-        initializedSelectionDocumentRef.current = documentId;
-        selectionAnchorPageIndexRef.current = initialPageIndex;
-        selectedPageIndexesRef.current = initialSelection;
-        setSelectedPageIndexes(initialSelection);
-    }, [activePage, documentId, numPages]);
     React.useEffect(() => {
         if (!thumbnailSidebarVisible) {
             alignedThumbnailSidebarDocumentRef.current = null;
@@ -2260,35 +2201,13 @@ function PDFViewerInner({
         },
         [scroll],
     );
-    const selectThumbnailPage = React.useCallback(
-        (pageNumber: number, mode: ThumbnailSelectionMode) => {
-            const pageIndex = pageNumber - 1;
-            if (pageIndex < 0 || pageIndex >= numPages) return;
-            suppressActivePageSelectionSyncRef.current = pageIndex;
-            let nextSelection: Set<number>;
-            if (mode === "range") {
-                const anchorPageIndex =
-                    selectionAnchorPageIndexRef.current ??
-                    (activePage > 0 ? activePage - 1 : pageIndex);
-                nextSelection = getPageIndexRange(anchorPageIndex, pageIndex);
-            } else if (mode === "toggle") {
-                nextSelection = new Set(selectedPageIndexesRef.current);
-                if (nextSelection.has(pageIndex)) {
-                    nextSelection.delete(pageIndex);
-                } else {
-                    nextSelection.add(pageIndex);
-                }
-                selectionAnchorPageIndexRef.current = pageIndex;
-            } else {
-                nextSelection = new Set([pageIndex]);
-                selectionAnchorPageIndexRef.current = pageIndex;
-            }
-            selectedPageIndexesRef.current = nextSelection;
-            setSelectedPageIndexes(nextSelection);
-            scrollToPage(pageNumber);
-        },
-        [activePage, numPages, scrollToPage],
-    );
+    const { selectedPageIndexes, selectedPageIndexesRef, selectThumbnailPage } =
+        usePdfThumbnailSelection(
+            documentId,
+            activePage,
+            numPages,
+            scrollToPage,
+        );
     React.useImperativeHandle(
         viewerRef,
         () => ({

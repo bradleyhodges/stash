@@ -104,6 +104,8 @@ import { IconLoader2 } from "@tabler/icons-react";
 import Image from "next/image";
 import type { degrees, ParseSpeeds, PDFDocument } from "pdf-lib";
 import * as React from "react";
+import { usePdfDocumentOwnership } from "./pdf-document-ownership";
+import { mutatePdfPages } from "./pdf-page-mutation";
 
 /* -------------------------------------------------------------------------- */
 /* Thumbnails                                                                 */
@@ -2498,6 +2500,7 @@ function usePdfPageOperations({
     hasSelection,
     activePage,
 }: usePdfPageOperationsProps) {
+    const isCurrent = usePdfDocumentOwnership();
     const runOperation = async (
         label: string,
         mutate: (doc: PDFDocument, lib: PdfLibModule) => Promise<void> | void,
@@ -2505,24 +2508,29 @@ function usePdfPageOperations({
             replace?: boolean;
         } = { replace: true },
     ) => {
+        if (!isCurrent()) return;
         setBusy(label);
         try {
             const [buffer, lib] = await Promise.all([
                 getDocumentBuffer(),
                 loadPdfLib(),
             ]);
+            if (!isCurrent()) return;
             const doc = await lib.PDFDocument.load(buffer, {
                 ignoreEncryption: true,
                 parseSpeed: lib.ParseSpeeds.Fastest,
                 updateMetadata: false,
             });
+            if (!isCurrent()) return;
             await mutate(doc, lib);
-            if (options.replace !== false) {
+            if (isCurrent() && options.replace !== false) {
                 const bytes = await doc.save({ objectsPerTick: 500 });
+                if (!isCurrent()) return;
                 replaceDocument(toArrayBuffer(bytes), fileName);
                 notify(`${label} applied.`, "success");
             }
         } catch (error) {
+            if (!isCurrent()) return;
             console.error(error);
             notify(`${label} failed.`, "error");
         } finally {
@@ -2557,18 +2565,22 @@ function usePdfPageOperations({
                     if (!registry || !document) {
                         throw new Error("The document is not ready.");
                     }
-                    if (annotation && annotationState.hasPendingChanges) {
-                        await annotation.commit().toPromise();
-                    }
                     const engine = registry.getEngine();
-                    for (const index of [...selectedIndices].reverse()) {
-                        await engine.deletePage(document, index).toPromise();
-                    }
-                    const buffer = await engine
-                        .saveAsCopy(document)
-                        .toPromise();
-                    replaceDocument(buffer, fileName);
-                    notify("Delete pages applied.", "success");
+                    await mutatePdfPages({
+                        isCurrent,
+                        pages: [...selectedIndices].reverse(),
+                        commit:
+                            annotation && annotationState.hasPendingChanges
+                                ? () => annotation.commit().toPromise()
+                                : undefined,
+                        mutate: (index) =>
+                            engine.deletePage(document, index).toPromise(),
+                        save: () => engine.saveAsCopy(document).toPromise(),
+                        replace: (buffer) => {
+                            replaceDocument(buffer, fileName);
+                            notify("Delete pages applied.", "success");
+                        },
+                    });
                 } catch (error) {
                     console.error(error);
                     notify("Delete pages failed.", "error");
@@ -2617,6 +2629,7 @@ function usePdfPageOperations({
                     output.addPage(page);
                 });
                 const bytes = await output.save();
+                if (!isCurrent()) return;
                 downloadArrayBuffer(
                     bytes,
                     withFileNameSuffix(fileName, "-pages"),

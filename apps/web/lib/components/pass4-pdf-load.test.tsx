@@ -1,5 +1,6 @@
 import { startPdfViewerDocumentLoad } from "@repo/design-system/components/extend/pdf-viewer-document-load";
 import { usePdfPageChange } from "@repo/design-system/components/extend/use-pdf-page-change";
+import { usePdfThumbnailSelection } from "@repo/design-system/components/extend/use-pdf-thumbnail-selection";
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -20,6 +21,72 @@ const PageObserver = ({
     });
     return null;
 };
+
+const ThumbnailViewer = ({
+    id,
+    page,
+    scroll,
+}: {
+    id: string;
+    page: number;
+    scroll: (page: number) => void;
+}) => {
+    const selection = usePdfThumbnailSelection(id, page, 6, scroll);
+    return (
+        <>
+            <output>{[...selection.selectedPageIndexes].join(",")}</output>
+            <button
+                type="button"
+                onClick={() => selection.selectThumbnailPage(4, "range")}
+            >
+                Range
+            </button>
+            <button
+                type="button"
+                onClick={() => selection.selectThumbnailPage(2, "toggle")}
+            >
+                Toggle
+            </button>
+        </>
+    );
+};
+
+it("preserves thumbnail ranges across their own navigation and resets on ordinary scrolling and replacement", async () => {
+    const scroll = vi.fn();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const render = (id: string, page: number) =>
+        act(async () =>
+            root.render(
+                <StrictMode>
+                    <ThumbnailViewer
+                        key={id}
+                        id={id}
+                        page={page}
+                        scroll={scroll}
+                    />
+                </StrictMode>,
+            ),
+        );
+    const selected = () => container.querySelector("output")?.textContent;
+    try {
+        await render("first", 1);
+        expect(selected()).toBe("0");
+        await act(async () => container.querySelectorAll("button")[0].click());
+        expect(scroll).toHaveBeenLastCalledWith(4);
+        await render("first", 4);
+        expect(selected()).toBe("0,1,2,3");
+        await act(async () => container.querySelectorAll("button")[1].click());
+        await render("first", 2);
+        expect(selected()).toBe("0,2,3");
+        await render("first", 3);
+        expect(selected()).toBe("2");
+        await render("replacement", 1);
+        expect(selected()).toBe("0");
+    } finally {
+        await act(async () => root.unmount());
+    }
+});
 
 it("reports each document and page once while using the latest inline parent callback", async () => {
     const report = vi.fn();
