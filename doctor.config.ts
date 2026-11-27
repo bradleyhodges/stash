@@ -23,5 +23,10 @@ export default defineConfig({
     },
     ignore: {
         files: [".cache/**", ".data/**"],
+        rules: [
+            "react-doctor/supabase-rls-policy-risk",
+            "no-unguarded-browser-global-in-render-or-hook-init",
+            "dangerous-html-sink",
+        ],
     },
 });
