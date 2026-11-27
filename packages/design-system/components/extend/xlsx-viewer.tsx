@@ -230,6 +230,7 @@ function cellAddressToA1({ col, row }: XlsxCellAddress) {
 async function findXlsxSearchResults(
     controller: XlsxViewerController,
     rawQuery: string,
+    isCurrent: () => boolean,
 ) {
     const query = rawQuery.trim().toLowerCase();
     if (!query) return [];
@@ -275,6 +276,8 @@ async function findXlsxSearchResults(
                       includeFormulas: true,
                       useFormattedValues: true,
                   });
+            // The workbook shares one worker. Discard stale replies before scanning cells or scheduling another batch.
+            if (!isCurrent()) return [];
             if (rows) {
                 for (const rowEntry of getBatchRows(rows)) {
                     const row = Number(rowEntry.index);
@@ -614,7 +617,11 @@ function WorkbookSearchPopover({
             return;
         }
         setIsSearching(true);
-        void findXlsxSearchResults(controllerRef.current, nextQuery)
+        void findXlsxSearchResults(
+            controllerRef.current,
+            nextQuery,
+            () => searchRequestIdRef.current === requestId,
+        )
             .then((nextResults) => {
                 if (searchRequestIdRef.current !== requestId) return;
                 setSearchResults(nextResults);

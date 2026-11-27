@@ -327,11 +327,7 @@ function CsvSearchPopover({
     const [activeResultIndex, setActiveResultIndex] = React.useState(0);
     const [isSearching, setIsSearching] = React.useState(false);
     const searchRequestIdRef = React.useRef(0);
-    const appliedResultKeyRef = React.useRef("");
     const activeResult = searchResults[activeResultIndex] ?? null;
-    const activeResultKey = activeResult
-        ? `${activeResult.row}:${activeResult.col}`
-        : "";
     const hasActiveQuery = Boolean(searchQuery.trim());
     const resultLabel = isSearching
         ? "Searching"
@@ -345,10 +341,9 @@ function CsvSearchPopover({
             const nextQuery = rawQuery.trim();
             const requestId = searchRequestIdRef.current + 1;
             searchRequestIdRef.current = requestId;
-            appliedResultKeyRef.current = "";
             setSearchQuery(nextQuery);
-            setActiveResultIndex(0);
             if (!nextQuery) {
+                setActiveResultIndex(0);
                 setSearchResults([]);
                 setIsSearching(false);
 
@@ -358,7 +353,14 @@ function CsvSearchPopover({
             void findCsvSearchResults(headers, rows, nextQuery)
                 .then((nextResults) => {
                     if (searchRequestIdRef.current !== requestId) return;
+                    // Commit the first match and its grid selection together, after stale searches have been excluded.
                     setSearchResults(nextResults);
+                    setActiveResultIndex(0);
+                    const first = nextResults[0];
+                    if (first)
+                        onGridSelectionChange(
+                            createSingleCellSelection([first.col, first.row]),
+                        );
                 })
                 .catch(() => {
                     if (searchRequestIdRef.current !== requestId) return;
@@ -369,7 +371,7 @@ function CsvSearchPopover({
                     setIsSearching(false);
                 });
         },
-        [headers, rows],
+        [headers, rows, onGridSelectionChange],
     );
     React.useEffect(() => {
         if (!searchDraft.trim()) return;
@@ -396,20 +398,23 @@ function CsvSearchPopover({
         setSearchResults([]);
         setActiveResultIndex(0);
         setIsSearching(false);
-        appliedResultKeyRef.current = "";
         onGridSelectionChange(emptyGridSelection);
     }, [onGridSelectionChange]);
     const goToRelativeResult = React.useCallback(
         (direction: 1 | -1) => {
             if (!searchResults.length) return;
-            setActiveResultIndex((currentIndex) => {
-                return (
-                    (currentIndex + direction + searchResults.length) %
-                    searchResults.length
-                );
-            });
+            const nextIndex =
+                (activeResultIndex + direction + searchResults.length) %
+                searchResults.length;
+            const next = searchResults[nextIndex];
+            if (!next || nextIndex === activeResultIndex) return;
+
+            setActiveResultIndex(nextIndex);
+            onGridSelectionChange(
+                createSingleCellSelection([next.col, next.row]),
+            );
         },
-        [searchResults.length],
+        [activeResultIndex, searchResults, onGridSelectionChange],
     );
     React.useEffect(() => {
         return () => {
@@ -418,10 +423,7 @@ function CsvSearchPopover({
     }, []);
     React.useEffect(() => {
         if (!activeResult) return;
-        if (appliedResultKeyRef.current === activeResultKey) return;
-        appliedResultKeyRef.current = activeResultKey;
-        const cell: Item = [activeResult.col, activeResult.row];
-        onGridSelectionChange(createSingleCellSelection(cell));
+        // Defer the imperative scroll until the grid has committed the new selection.
         const frame = window.requestAnimationFrame(() => {
             gridRef.current?.scrollTo(
                 activeResult.col,
@@ -437,7 +439,7 @@ function CsvSearchPopover({
         });
 
         return () => window.cancelAnimationFrame(frame);
-    }, [activeResult, activeResultKey, gridRef, onGridSelectionChange]);
+    }, [activeResult, gridRef]);
 
     return (
         <Popover>
