@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { config } from "dotenv";
 import { sql } from "drizzle-orm";
-import { jsonb, pgSchema } from "drizzle-orm/pg-core";
+import { date, jsonb, numeric, pgSchema } from "drizzle-orm/pg-core";
 
 import { getDatabase } from "../drizzle/client";
 import { queryOne } from "../drizzle/query";
@@ -14,8 +14,10 @@ import {
 } from "../transaction";
 
 config({ path: ".env", quiet: true });
-const jsonProbe = pgSchema("pg_temp").table("stash_json_probe", {
+const codecProbe = pgSchema("pg_temp").table("stash_codec_probe", {
     value: jsonb(),
+    dates: date({ mode: "string" }).array(),
+    amounts: numeric().array(),
 });
 test("shared database preserves decimals and dates, bounds queries, and rolls failed work back", async () => {
     try {
@@ -45,11 +47,17 @@ test("shared database preserves decimals and dates, bounds queries, and rolls fa
         assert.deepEqual(native?.value, jsonValue);
         await db.transaction(async (transaction) => {
             await transaction.execute(
-                sql`create temporary table stash_json_probe (value jsonb) on commit drop`,
+                sql`create temporary table stash_codec_probe (value jsonb, dates date[], amounts numeric[]) on commit drop`,
             );
-            await transaction.insert(jsonProbe).values({ value: jsonValue });
-            const stored = await transaction.select().from(jsonProbe);
-            assert.deepEqual(stored[0]?.value, jsonValue);
+            // Drizzle formats typed arrays before handing them to the same pool used by budget writes.
+            const record = {
+                value: jsonValue,
+                dates: ["2028-02-29", "2028-03-01"],
+                amounts: ["18.18", "0.10"],
+            };
+            await transaction.insert(codecProbe).values(record);
+            const stored = await transaction.select().from(codecProbe);
+            assert.deepEqual(stored[0], record);
         });
         await assert.rejects(
             inTransaction(async (tx) => {

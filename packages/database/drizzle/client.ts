@@ -12,24 +12,27 @@ export type DatabaseClient = ReturnType<typeof getDatabase>;
  */
 export const getDatabase = () => {
     const client = transactionClient();
-    const json = client.options.serializers[114];
-    const jsonb = client.options.serializers[3802];
-    const database = drizzle({
-        client,
-        codecs: {
-            ...postgresJsCodecs,
-            json: {
-                ...postgresJsCodecs.json,
-                normalizeParam: (value) => value,
+    const serializers = client.options.serializers;
+
+    // Drizzle installs pass-through serializers during synchronous construction. Keep those
+    // writes off the live registry that Postgres.js uses to encode arrays and JSON on the wire.
+    client.options.serializers = { ...serializers };
+    try {
+        return drizzle({
+            client,
+            codecs: {
+                ...postgresJsCodecs,
+                json: {
+                    ...postgresJsCodecs.json,
+                    normalizeParam: (value) => value,
+                },
+                jsonb: {
+                    ...postgresJsCodecs.jsonb,
+                    normalizeParam: (value) => value,
+                },
             },
-            jsonb: {
-                ...postgresJsCodecs.jsonb,
-                normalizeParam: (value) => value,
-            },
-        },
-    });
-    // Drizzle replaces these with identity serializers; tagged sql.json() writes share this pool.
-    client.options.serializers[114] = json;
-    client.options.serializers[3802] = jsonb;
-    return database;
+        });
+    } finally {
+        client.options.serializers = serializers;
+    }
 };
