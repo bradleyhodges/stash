@@ -1,5 +1,4 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import { DomainError } from "@repo/database/query";
 import { normalizeVersion } from "@repo/shared/release-version";
 import { NextResponse } from "next/server";
@@ -33,56 +32,73 @@ export interface BuildInfo {
     buildDate: string;
 }
 
-export async function GET() {
-    let buildInfo: BuildInfo;
+let manifest: Promise<BuildInfo> | undefined;
 
+/** Share the immutable image manifest across requests, allowing a failed read to be retried. */
+const readImageManifest = (): Promise<BuildInfo> => {
+    manifest ??= fs
+        .readFile("/app/.build-info.json", "utf8")
+        .then((content): BuildInfo => JSON.parse(content))
+        .catch((error: unknown) => {
+            manifest = undefined;
+            throw error;
+        });
+
+    return manifest;
+};
+
+/** Check access on every request before returning process-wide build metadata. */
+export const GET = async () => {
     try {
         await requireWealthUser();
 
-        // Check to see if we're running in a Docker container
-        if (process.env.DOCKER === "true") {
-            const filePath = path.join(
-                process.cwd(),
-                "../../../../../",
-                ".build-info.json",
+        const env = process.env;
+        if (
+            env.APP_VERSION &&
+            env.APP_TAG &&
+            env.APP_COMMIT &&
+            env.APP_BUILD_DATE
+        )
+            return NextResponse.json(
+                {
+                    version: env.APP_VERSION,
+                    tag: env.APP_TAG,
+                    commit: env.APP_COMMIT,
+                    buildDate: env.APP_BUILD_DATE,
+                } satisfies BuildInfo,
+                { headers },
             );
-            const content = await fs.readFile(filePath, "utf-8");
-            buildInfo = JSON.parse(content);
-        } else {
-            // Are we running in a CI environment?
-            const isCI = process.env.CI === "true";
-            if (isCI) {
-                // We're running in a CI environment, so we can use the CI environment variables
-                buildInfo = {
-                    version: process.env.VERSION ?? runningVersion,
-                    tag: process.env.TAG ?? "ci",
-                    commit: process.env.COMMIT ?? process.env.GITHUB_SHA ?? "?",
-                    buildDate:
-                        process.env.BUILD_DATE ?? new Date().toISOString(),
-                };
-            } else {
-                // Are we running in a local development environment?
-                const isLocal = process.env.NODE_ENV === "development";
-                if (isLocal) {
-                    // We're running in a local development environment, so we can use the package.json version
-                    buildInfo = {
-                        version: runningVersion,
-                        tag: "alpha",
-                        commit: "?",
-                        buildDate: new Date().toISOString(),
-                    };
-                } else {
-                    // Return a 500 error
-                    return NextResponse.json(
-                        { error: "Internal server error" },
-                        { status: 500, headers },
-                    );
-                }
-            }
-        }
 
-        return NextResponse.json(buildInfo satisfies BuildInfo, { headers });
+        if (env.DOCKER === "true")
+            return NextResponse.json(await readImageManifest(), { headers });
+
+        if (env.CI === "true")
+            return NextResponse.json(
+                {
+                    version: env.VERSION ?? runningVersion,
+                    tag: env.TAG ?? "ci",
+                    commit: env.COMMIT ?? env.GITHUB_SHA ?? "?",
+                    buildDate: env.BUILD_DATE ?? new Date().toISOString(),
+                } satisfies BuildInfo,
+                { headers },
+            );
+
+        if (env.NODE_ENV === "development")
+            return NextResponse.json(
+                {
+                    version: runningVersion,
+                    tag: "alpha",
+                    commit: "?",
+                    buildDate: new Date().toISOString(),
+                } satisfies BuildInfo,
+                { headers },
+            );
+
+        return NextResponse.json(
+            { error: "Internal server error" },
+            { status: 500, headers },
+        );
     } catch (error) {
         return failure(error);
     }
-}
+};
