@@ -208,6 +208,25 @@ describe("application log viewer", () => {
         );
         expect(button("Refresh")).toBeDefined();
     });
+    it("ignores a cancelled denial after a newer poll has resumed", async () => {
+        let deny!: (response: Response) => void;
+        fetchLogs
+            .mockReturnValueOnce(
+                new Promise<Response>((resolve) => {
+                    deny = resolve;
+                }),
+            )
+            .mockResolvedValue(respond());
+        await render();
+        await act(async () => button("Pause updates").click());
+        await act(async () => button("Follow live").click());
+        expect(container.textContent).toContain("Application server started");
+
+        deny(new Response(null, { status: 403 }));
+        await flush();
+        expect(container.textContent).toContain("Streaming logs live");
+        expect(container.textContent).toContain("Application server started");
+    });
     it("cancels on unmount and never overlaps a slow request", async () => {
         fetchLogs.mockImplementation(() => new Promise(() => {}));
         await render();

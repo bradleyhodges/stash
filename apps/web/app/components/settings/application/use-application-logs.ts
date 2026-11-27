@@ -96,6 +96,9 @@ export function useApplicationLogs() {
                         AbortSignal.timeout(15_000),
                     ]),
                 });
+
+                // A paused or replaced poll must not clear the resumed cursor or deny access.
+                if (controller.signal.aborted) return;
                 if (response.status === 401 || response.status === 403) {
                     stopped = true;
                     dispatch({
