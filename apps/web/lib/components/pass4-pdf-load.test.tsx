@@ -1,5 +1,59 @@
 import { startPdfViewerDocumentLoad } from "@repo/design-system/components/extend/pdf-viewer-document-load";
+import { usePdfPageChange } from "@repo/design-system/components/extend/use-pdf-page-change";
+import { act, StrictMode, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+
+const PageObserver = ({
+    id,
+    page,
+    onChange,
+}: {
+    id: string;
+    page: number;
+    onChange: (page: number) => boolean;
+}) => {
+    const [, setPageSummary] = useState({ page: 0 });
+    usePdfPageChange(id, page, (currentPage) => {
+        // The parent creates a new object and a new callback when it handles a notification.
+        if (onChange(currentPage)) setPageSummary({ page: currentPage });
+    });
+    return null;
+};
+
+it("reports each document and page once while using the latest inline parent callback", async () => {
+    const report = vi.fn();
+    const root = createRoot(document.createElement("div"));
+    const render = (id: string, page: number, version: number) =>
+        act(async () =>
+            root.render(
+                <StrictMode>
+                    <PageObserver
+                        id={id}
+                        page={page}
+                        onChange={(value) => {
+                            report(version, value);
+                            return report.mock.calls.length < 5;
+                        }}
+                    />
+                </StrictMode>,
+            ),
+        );
+
+    try {
+        await render("first", 1, 1);
+        await render("first", 1, 2);
+        await render("first", 2, 2);
+        await render("second", 2, 3);
+        expect(report.mock.calls).toEqual([
+            [1, 1],
+            [2, 2],
+            [3, 2],
+        ]);
+    } finally {
+        await act(async () => root.unmount());
+    }
+});
 
 function deferred<T>() {
     let success: ((value: T) => void) | undefined;

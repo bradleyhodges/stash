@@ -1,3 +1,13 @@
+import type { KeyboardEvent } from "react";
+
+/** Leave handled keys and events from portalled controls with their originating widget. */
+export const ownsPdfEditorShortcut = (
+    event: KeyboardEvent<HTMLElement>,
+): boolean =>
+    !event.defaultPrevented &&
+    event.target instanceof Node &&
+    event.currentTarget.contains(event.target);
+
 export const PDF_EDITOR_SHORTCUTS: {
     group: string;
     items: {

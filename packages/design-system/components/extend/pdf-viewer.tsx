@@ -120,6 +120,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 
 import { startPdfViewerDocumentLoad } from "./pdf-viewer-document-load";
+import { usePdfPageChange } from "./use-pdf-page-change";
 
 export interface PDFViewerPageOverlayProps {
     pageNumber: number;
@@ -2187,9 +2188,7 @@ function PDFViewerInner({
     React.useEffect(() => {
         selectedPageIndexesRef.current = selectedPageIndexes;
     }, [selectedPageIndexes]);
-    React.useEffect(() => {
-        if (activePage > 0) onActivePageChange?.(activePage);
-    }, [activePage, onActivePageChange]);
+    usePdfPageChange(documentId, activePage, onActivePageChange);
     React.useEffect(() => {
         if (activePage < 1 || numPages < 1) return;
         const activePageIndex = activePage - 1;
@@ -2235,9 +2234,9 @@ function PDFViewerInner({
         ) {
             return;
         }
-        alignedThumbnailSidebarDocumentRef.current = documentId;
         const frame = window.requestAnimationFrame(() => {
             thumbnails.forDocument(documentId).scrollToThumb(activePage - 1);
+            alignedThumbnailSidebarDocumentRef.current = documentId;
         });
 
         return () => window.cancelAnimationFrame(frame);

@@ -7,6 +7,9 @@ import {
     serializeAnnotationItems,
 } from "./pdf-editor-annotations";
 import { createPdfEditorDocumentSession } from "./pdf-editor-document-session";
+import { ownsPdfEditorShortcut } from "./pdf-editor-shortcuts";
+import { usePdfAnnotationEvents } from "./use-pdf-annotation-events";
+import { usePdfPageChange } from "./use-pdf-page-change";
 
 export {
     deserializeAnnotationItems,
@@ -2026,15 +2029,20 @@ function PdfEditorInner({
         return historyScope.onHistoryChange(sync);
     }, [historyScope]);
     /* ---- callbacks: page, annotations, forms, redactions ------------------ */
-    usePdfEditorEvents({
-        controlsDisabled,
+    usePdfPageChange(
+        controlsDisabled ? null : documentId,
         activePage,
         onActivePageChange,
+    );
+    usePdfAnnotationEvents(
+        annotationCapability,
+        documentId,
         onAnnotationEvent,
         onAnnotationsChange,
+    );
+    usePdfEditorEvents({
         onFormValuesChange,
         onRedactionsApplied,
-        annotation,
         formScope,
         redaction,
         notify,
@@ -3203,7 +3211,7 @@ function usePdfEditorKeyboard({
 }: usePdfEditorKeyboardProps) {
     const handleKeyDown = React.useCallback(
         (event: React.KeyboardEvent<HTMLDivElement>) => {
-            if (controlsDisabled) return;
+            if (controlsDisabled || !ownsPdfEditorShortcut(event)) return;
             const key = event.key;
             const mod = event.metaKey || event.ctrlKey;
             if (isTypingTarget(event.target)) {
@@ -3595,72 +3603,25 @@ function usePdfEditorDocumentFiles({
 }
 
 interface usePdfEditorEventsProps {
-    controlsDisabled: boolean;
-    activePage: number;
-    onActivePageChange: ((pageNumber: number) => void) | undefined;
-    onAnnotationEvent: ((event: AnnotationEvent) => void) | undefined;
-    onAnnotationsChange:
-        | ((items: AnnotationTransferItem[]) => void)
-        | undefined;
     onFormValuesChange: ((values: Record<string, string>) => void) | undefined;
     onRedactionsApplied: (() => void) | undefined;
-    annotation:
-        | import("@embedpdf/plugin-annotation").AnnotationScope<
-              import("@embedpdf/plugin-annotation").AnnotationToolMap
-          >
-        | null;
     formScope: import("@embedpdf/plugin-form").FormScope | null;
     redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
     notify: (message: string, tone?: PdfEditorNoticeTone) => void;
 }
 function usePdfEditorEvents({
-    controlsDisabled,
-    activePage,
-    onActivePageChange,
-    onAnnotationEvent,
-    onAnnotationsChange,
     onFormValuesChange,
     onRedactionsApplied,
-    annotation,
     formScope,
     redaction,
     notify,
 }: usePdfEditorEventsProps) {
-    React.useEffect(() => {
-        if (!controlsDisabled && activePage > 0)
-            onActivePageChange?.(activePage);
-    }, [activePage, controlsDisabled, onActivePageChange]);
-    const onAnnotationEventRef = React.useRef(onAnnotationEvent);
-    const onAnnotationsChangeRef = React.useRef(onAnnotationsChange);
     const onFormValuesChangeRef = React.useRef(onFormValuesChange);
     const onRedactionsAppliedRef = React.useRef(onRedactionsApplied);
     React.useEffect(() => {
-        onAnnotationEventRef.current = onAnnotationEvent;
-        onAnnotationsChangeRef.current = onAnnotationsChange;
         onFormValuesChangeRef.current = onFormValuesChange;
         onRedactionsAppliedRef.current = onRedactionsApplied;
     });
-    React.useEffect(() => {
-        if (!annotation) return;
-        let timeout: number | null = null;
-        const unsubscribe = annotation.onAnnotationEvent((event) => {
-            onAnnotationEventRef.current?.(event);
-            if (!onAnnotationsChangeRef.current) return;
-            if (event.type === "loaded" || !event.committed) return;
-            if (timeout !== null) window.clearTimeout(timeout);
-            timeout = window.setTimeout(() => {
-                timeout = null;
-                annotation.exportAnnotations().wait((items) => {
-                    onAnnotationsChangeRef.current?.(items);
-                }, noop);
-            }, 400);
-        });
-
-        return () => {
-            if (timeout !== null) window.clearTimeout(timeout);
-            unsubscribe();
-        };
-    }, [annotation]);
     React.useEffect(() => {
         if (!formScope) return;
 

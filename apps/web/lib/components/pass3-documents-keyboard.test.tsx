@@ -2,7 +2,9 @@ import {
     PdfEditorCommentsPanel,
     PdfEditorRedactionsPanel,
 } from "@repo/design-system/components/extend/pdf-editor-panels";
+import { ownsPdfEditorShortcut } from "@repo/design-system/components/extend/pdf-editor-shortcuts";
 import { act, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -123,6 +125,54 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+});
+
+it("keeps portal and child-handled shortcuts out of the PDF editor", async () => {
+    const shortcut = vi.fn();
+    const portal = document.createElement("div");
+    document.body.append(portal);
+    try {
+        await act(async () =>
+            root.render(
+                <div
+                    role="toolbar"
+                    aria-label="PDF tools"
+                    onKeyDown={(event) => {
+                        if (ownsPdfEditorShortcut(event)) shortcut(event.key);
+                    }}
+                >
+                    <button type="button">Document</button>
+                    <button
+                        type="button"
+                        onKeyDown={(event) => event.preventDefault()}
+                    >
+                        Child control
+                    </button>
+                    {createPortal(
+                        <button type="button">Dialog</button>,
+                        portal,
+                    )}
+                </div>,
+            ),
+        );
+        for (const control of [
+            ...container.querySelectorAll("button"),
+            ...portal.querySelectorAll("button"),
+        ])
+            await act(async () =>
+                control.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key: "Delete",
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+            );
+
+        expect(shortcut).toHaveBeenCalledExactlyOnceWith("Delete");
+    } finally {
+        portal.remove();
+    }
 });
 it("activates redaction cards with Enter and Space without taking keys from nested controls", async () => {
     await act(async () =>
