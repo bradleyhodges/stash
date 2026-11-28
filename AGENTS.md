@@ -53,7 +53,8 @@ The pnpm workspace includes the applications in `apps/*` and the shared packages
 ## Commands
 
 - Install dependencies with `pnpm install`.
-- Prepare a patch, minor or major release and build its Docker image with `pnpm release`.
+- Build a local Docker image with `pnpm build`. Preview and publish stable releases
+  using the **Release Stash** GitHub Actions workflow. See `docs/agents/RELEASING.md`.
 - Run formatting with `pnpm format`.
 
 ## Working through Biome findings

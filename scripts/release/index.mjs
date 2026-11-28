@@ -1,14 +1,10 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
     createPrompt,
     ExitPromptError,
-    isDownKey,
-    isEnterKey,
-    isNumberKey,
-    isUpKey,
     useKeypress,
     useState,
 } from "@inquirer/core";
@@ -17,12 +13,11 @@ import chalk from "chalk";
 import dayjs from "dayjs";
 import ora from "ora";
 import semver from "semver";
-import { replaceVersion } from "../bump-version.mjs";
 import { runBuild } from "./build-output.mjs";
+import { STASH_IMAGE } from "./docker.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DOCKERFILE_PATH = path.join(REPO_ROOT, "Dockerfile");
-export const IMAGE = "ghcr.io/bradleyhodges/stash:latest";
 const DOCKERFILE_FIXTURE_PATH = path.join(
     REPO_ROOT,
     "docker",
@@ -47,107 +42,15 @@ const releaseTag = (branch, version) => {
             `Invalid application version: ${JSON.stringify(version)}.`,
         );
 
-    if (semver.lt(version, "1.0.0") || branch === "nightly") return "alpha";
+    if (semver.lt(version, "1.0.0")) return "alpha";
     if (branch === "master") return "stable";
     if (branch === "develop") return "beta";
 
-    throw new Error(
-        `Cannot determine the app tag for ${version} on ${branch || "detached HEAD"}. Use master, develop or nightly.`,
-    );
+    return "alpha";
 };
 
-const releaseChoices = [
-    {
-        key: "1",
-        type: "patch",
-        label: "Patch",
-        description:
-            "Backward-compatible bug fixes and minor internal improvements. Keep the current version.",
-    },
-    {
-        key: "2",
-        type: "minor",
-        label: "Minor",
-        description:
-            "New functionality added in a backward-compatible way. Bump and commit the minor version.",
-    },
-    {
-        key: "3",
-        type: "major",
-        label: "Major",
-        description:
-            "Backward-incompatible changes to the public API or core behavior. Bump and commit the major version.",
-    },
-];
-
-/** Require an explicit release choice before creating a version commit. */
-const chooseReleaseType = createPrompt((_, done) => {
-    const [selected, setSelected] = useState("");
-    const [highlighted, setHighlighted] = useState(0);
-
-    useKeypress((key) => {
-        // Wrap navigation so every highlighted index remains valid.
-        if (isUpKey(key)) {
-            setHighlighted(
-                (highlighted - 1 + releaseChoices.length) %
-                    releaseChoices.length,
-            );
-            return;
-        }
-
-        if (isDownKey(key)) {
-            setHighlighted((highlighted + 1) % releaseChoices.length);
-            return;
-        }
-
-        // Confirm the currently highlighted choice with Enter.
-        if (isEnterKey(key)) {
-            const choice = releaseChoices[highlighted];
-
-            setSelected(choice.label);
-            done(choice.type);
-            return;
-        }
-
-        // Preserve the direct number shortcuts shown beside each choice.
-        if (!isNumberKey(key)) return;
-
-        const choiceIndex = releaseChoices.findIndex(
-            ({ key: shortcut }) => shortcut === key.name,
-        );
-
-        if (choiceIndex < 0) return;
-
-        const choice = releaseChoices[choiceIndex];
-
-        setHighlighted(choiceIndex);
-        setSelected(choice.label);
-        done(choice.type);
-    });
-
-    if (selected) return `Release type: ${selected}`;
-
-    return [
-        chalk.bold.yellow("\nChoose a release type:"),
-        "",
-        ...releaseChoices.map(
-            ({ key, label, description }, index) =>
-                `  ${highlighted === index ? chalk.bold.cyanBright(">") : " "} ${chalk.bold(
-                    highlighted === index
-                        ? chalk.cyanBright(`[${key}] ${label}`)
-                        : `[${key}] ${label}`,
-                )} — ${chalk.dim(description)}`,
-        ),
-        "",
-        chalk.dim("Use ↑/↓ and Enter, or press 1–3."),
-    ].join("\n");
-});
-
-/** Prepare the chosen version and capture the source revision used for the image. */
-export const prepareRelease = async (type, cwd = REPO_ROOT) => {
-    if (!releaseChoices.some((choice) => choice.type === type))
-        throw new Error(`Unknown release type: ${type}`);
-
+/** Read local build metadata from the current checkout. */
+const readBuildMetadata = async (cwd = REPO_ROOT) => {
     const file = path.join(cwd, "package.json");
     const source = await fs.readFile(file, "utf8");
     const manifest = JSON.parse(source.replace(/^\uFEFF/, ""));
@@ -156,10 +59,7 @@ export const prepareRelease = async (type, cwd = REPO_ROOT) => {
             `Invalid package.json version: ${JSON.stringify(manifest.version)}`,
         );
 
-    const version =
-        type === "patch"
-            ? manifest.version
-            : semver.inc(manifest.version, type);
+    const { version } = manifest;
     const branch = readGit(cwd, "branch", "--show-current");
     const tag = releaseTag(branch, version);
     const pnpmVersion =
@@ -170,55 +70,7 @@ export const prepareRelease = async (type, cwd = REPO_ROOT) => {
             "Unable to determine the pnpm version from package.json.",
         );
 
-    if (type !== "patch") {
-        // A path-limited commit leaves other staged files alone. Protect any edits to the manifest itself.
-        if (readGit(cwd, "status", "--porcelain", "--", "package.json"))
-            throw new Error(
-                "package.json has uncommitted changes. Commit or stash those changes before preparing a version bump.",
-            );
-
-        const originalHead = readGit(cwd, "rev-parse", "HEAD");
-        const updated = replaceVersion(source, manifest.version, version);
-        const prefix = type === "major" ? "release(major)" : "release";
-        await fs.writeFile(file, updated, "utf8");
-        try {
-            execFileSync(
-                "git",
-                [
-                    "commit",
-                    "--only",
-                    "-m",
-                    `${prefix}: prepare v${version}`,
-                    "--",
-                    "package.json",
-                ],
-                {
-                    cwd,
-                    env: { ...process.env, SKIP_VERSION_BUMP: "1" },
-                    stdio: "inherit",
-                },
-            );
-        } catch (error) {
-            // A rejected hook or signing failure must not leave a pending bump or overwrite a later edit.
-            if (
-                readGit(cwd, "rev-parse", "HEAD") === originalHead &&
-                (await fs.readFile(file, "utf8")) === updated
-            )
-                await fs.writeFile(file, source, "utf8");
-            throw error;
-        }
-    }
-
     const head = readGit(cwd, "rev-parse", "--verify", "HEAD");
-    if (type !== "patch") {
-        const committed = JSON.parse(
-            readGit(cwd, "show", `${head}:package.json`).replace(/^\uFEFF/, ""),
-        );
-        if (committed.version !== version)
-            throw new Error(
-                `The release commit contains v${committed.version}, expected v${version}.`,
-            );
-    }
     return { version, branch, tag, commit: head.slice(0, 8), pnpmVersion };
 };
 
@@ -324,38 +176,6 @@ const collectMetadata = async ({ version, branch, tag, commit }) => {
 };
 
 /**
- * Executes a process and streams its output to the terminal.
- *
- * @param {string} command - The executable to run.
- * @param {string[]} args - The executable arguments.
- * @returns {Promise<void>}
- */
-export async function runCommand(command, args) {
-    await new Promise((resolve, reject) => {
-        const child = spawn(command, args, {
-            cwd: REPO_ROOT,
-            stdio: "inherit",
-            windowsHide: true,
-        });
-
-        child.once("error", reject);
-
-        child.once("close", (code, signal) => {
-            if (code === 0) {
-                resolve();
-                return;
-            }
-
-            reject(
-                new Error(
-                    `${command} failed (${signal ? `signal ${signal}` : `exit code ${code}`}).`,
-                ),
-            );
-        });
-    });
-}
-
-/**
  * Applies Dockerfile argument replacements.
  *
  * @param {string} content - The original Dockerfile contents.
@@ -381,8 +201,7 @@ function updateDockerfile(content, values) {
  * @returns {Promise<void>}
  */
 async function main() {
-    const type = await chooseReleaseType({});
-    const release = await prepareRelease(type);
+    const release = await readBuildMetadata();
     const { version, tag, commit, date } = await collectMetadata(release);
 
     const spinner = ora({
@@ -418,11 +237,12 @@ async function main() {
         throw error;
     }
 
-    const duration = await runBuild("docker", ["build", "--tag", IMAGE, "."], {
+    const image = `${STASH_IMAGE}:latest`;
+    const duration = await runBuild("docker", ["build", "--tag", image, "."], {
         cwd: REPO_ROOT,
     });
     ora().succeed(
-        `${chalk.green("Image built")}  ${chalk.bold.cyanBright(IMAGE)}  ${chalk.dim(duration)}`,
+        `${chalk.green("Image built")}  ${chalk.bold.cyanBright(image)}  ${chalk.dim(duration)}`,
     );
 }
 

@@ -1,0 +1,31 @@
+{
+    "branches": ["master"],
+    "tagFormat": "v${version}",
+    "plugins": [
+        [
+            "@semantic-release/commit-analyzer",
+            { "preset": "conventionalcommits" }
+        ],
+        [
+            "@semantic-release/release-notes-generator",
+            { "preset": "conventionalcommits" }
+        ],
+        ["@semantic-release/npm", { "npmPublish": false }],
+        [
+            "@semantic-release/git",
+            {
+                "assets": ["package.json"],
+                "message": "release: prepare v${nextRelease.version} [skip ci]"
+            }
+        ],
+        "./scripts/release/docker.mjs",
+        [
+            "@semantic-release/github",
+            {
+                "successCommentCondition": false,
+                "failCommentCondition": false,
+                "releasedLabels": false
+            }
+        ]
+    ]
+}

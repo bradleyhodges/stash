@@ -1,0 +1,50 @@
+name: Release Stash
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview the next version and release notes
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stash-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master' && github.repository == 'bradleyhodges/stash'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: |
+            - args: [--frozen-lockfile]
+
+      - name: Sign in to GitHub Container Registry
+        if: '!inputs.preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Run semantic-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm release --dry-run=${{ inputs.preview }}

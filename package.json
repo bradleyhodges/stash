@@ -18,9 +18,8 @@
     },
     "scripts": {
         "build": "pnpm run release:build",
-        "release": "pnpm run release:build && pnpm run release:publish",
+        "release": "semantic-release",
         "release:build": "node scripts/release/index.mjs",
-        "release:publish": "node scripts/release/publish/index.mjs",
         "dev": "pnpm --filter server dev",
         "images:optimize": "node scripts/optimize-images/index.mjs",
         "images:check": "node scripts/optimize-images/index.mjs --check",
@@ -55,7 +54,6 @@
         "@commitlint/config-conventional": "^21.2.4",
         "@inquirer/core": "^10.3.2",
         "@inquirer/input": "^4.3.1",
-        "@semantic-release/changelog": "^7.0.0",
         "@semantic-release/git": "^11.0.1",
         "@total-typescript/ts-reset": "^0.6.1",
         "@types/node": "^26.6.6",
