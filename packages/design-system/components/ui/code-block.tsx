@@ -129,6 +129,28 @@ function CodeBlockCopyButton({
     );
 }
 
+/** Keep line identity stable when earlier lines change, including repeated blank lines. */
+const renderCodeLines = (
+    code: string,
+    highlightedLines?: readonly React.ReactNode[],
+): React.ReactElement[] => {
+    const occurrences = new Map<string, number>();
+
+    return code
+        .replace(/\n$/, "")
+        .split("\n")
+        .map((line, lineNumber) => {
+            const occurrence = (occurrences.get(line) ?? 0) + 1;
+            occurrences.set(line, occurrence);
+
+            return (
+                <CodeBlockLine key={`${occurrence}:${line}`}>
+                    {highlightedLines?.[lineNumber] ?? line}
+                </CodeBlockLine>
+            );
+        });
+};
+
 function CodeBlockContent({
     className,
     children,
@@ -136,11 +158,13 @@ function CodeBlockContent({
     wrap = false,
     lineNumbers = false,
     startLine = 1,
+    highlightedLines,
     ...props
 }: React.ComponentProps<"pre"> & {
     wrap?: boolean;
     lineNumbers?: boolean;
     startLine?: number;
+    highlightedLines?: readonly React.ReactNode[];
 }) {
     return (
         <pre
@@ -161,12 +185,7 @@ function CodeBlockContent({
                 className="grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
             >
                 {lineNumbers && typeof children === "string"
-                    ? children
-                          .replace(/\n$/, "")
-                          .split("\n")
-                          .map((line, index) => (
-                              <CodeBlockLine key={index}>{line}</CodeBlockLine>
-                          ))
+                    ? renderCodeLines(children, highlightedLines)
                     : children}
             </code>
         </pre>

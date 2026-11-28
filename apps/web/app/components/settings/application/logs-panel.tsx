@@ -7,7 +7,6 @@ import {
     CodeBlockContent,
     CodeBlockCopyButton,
     CodeBlockDownloadButton,
-    CodeBlockLine,
 } from "@repo/design-system/components/code-block";
 import {
     Collapsible,
@@ -256,7 +255,8 @@ export const LogsPanel = (): ReactElement => {
 };
 
 function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
-    const lines = useHighlightedCode(JSON.stringify(entry, null, 2), "json");
+    const code = JSON.stringify(entry, null, 2);
+    const lines = useHighlightedCode(code, "json");
     const output = useMemo(() => JSON.stringify(entry, null, 4), [entry]);
 
     return (
@@ -328,17 +328,11 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                                     <CodeBlockCopyButton value={output} />
                                 </CodeBlockActions>
 
-                                <CodeBlockContent lineNumbers>
-                                    {lines.map((line, index) => (
-                                        <CodeBlockLine
-                                            key={
-                                                // biome-ignore lint/suspicious/noArrayIndexKey: The index is the line number, so this is a safe and reliable key
-                                                index
-                                            }
-                                        >
-                                            {line}
-                                        </CodeBlockLine>
-                                    ))}
+                                <CodeBlockContent
+                                    lineNumbers
+                                    highlightedLines={lines}
+                                >
+                                    {code}
                                 </CodeBlockContent>
                             </CodeBlock>
                         </m.div>

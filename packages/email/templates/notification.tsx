@@ -288,8 +288,14 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                         The bigger purchases
                     </Heading>
                     {digest.purchases.map((item, i) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: Static email rows may contain identical purchases and never hold client state.
-                        <Row key={`${item.name}-${i}`}>
+                        // The email renderer emits one HTML snapshot, so identical purchases never reconcile across renders.
+                        // react-doctor-disable-next-line no-array-index-as-key
+                        <Row
+                            key={
+                                // biome-ignore lint/suspicious/noArrayIndexKey: The email is rendered once to HTML.
+                                `${item.name}-${i}`
+                            }
+                        >
                             <Column
                                 style={{
                                     fontSize: "14px",
