@@ -123,6 +123,8 @@ export function authMiddlewareRedirect(
     origin: string,
 ): string {
     const target = new URL(location, requestUrl);
+    // Middleware validates the callback against the request and public origins before returning a redirect.
+    // react-doctor-disable-next-line url-prefilled-privileged-action
     const callback = target.searchParams.get("callbackUrl");
     if (callback) {
         try {
