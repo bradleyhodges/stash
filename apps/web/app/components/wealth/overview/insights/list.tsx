@@ -18,10 +18,9 @@ import {
 import { domMax, m } from "framer-motion";
 import Link from "next/link";
 import { useState } from "react";
+import { LazyPresence } from "@/app/components/lazy-presence";
 import type { Insight, InsightKind, InsightTone } from "@/lib/wealth/overview";
 import { toneStyles } from "../../shared/visual-tones";
-
-import { LazyPresence } from "@/app/components/lazy-presence";
 
 const TONE_BADGE: Record<InsightTone, string> = {
     attention: toneStyles.amber.badge,

@@ -158,7 +158,7 @@ export const SecretConfigField = (
                 "peer/input relative",
                 overridden &&
                     "pointer-not-allowed border-gray-400/80 bg-gray-200 placeholder:text-xs placeholder:text-gray-700!",
-                canRemove && "placeholder:text-gray-400! pr-15",
+                canRemove && "pr-15 placeholder:text-gray-400!",
                 canRemove &&
                     !removing &&
                     "not-placeholder-shown:pr-3.5! [&:not(:placeholder-shown)+div]:pointer-events-none! [&:not(:placeholder-shown)+div]:opacity-0!",

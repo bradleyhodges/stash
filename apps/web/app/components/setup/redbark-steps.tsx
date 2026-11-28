@@ -19,13 +19,11 @@ import { m } from "framer-motion";
 import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
 import ReactDOM from "react-dom";
-
-import { LazyPresence } from "@/app/components/lazy-presence";
-
 import WalkthroughImage1 from "@/app/assets/img/setup/redbark-walkthrough/step1.png";
 import WalkthroughImage2 from "@/app/assets/img/setup/redbark-walkthrough/step2.gif";
 import WalkthroughImage3 from "@/app/assets/img/setup/redbark-walkthrough/step3.gif";
 import WalkthroughImage4 from "@/app/assets/img/setup/redbark-walkthrough/step4.png";
+import { LazyPresence } from "@/app/components/lazy-presence";
 import Link from "@/lib/link";
 
 const STEP_CONTENT = [

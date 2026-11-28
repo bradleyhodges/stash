@@ -6,7 +6,6 @@ env:
 on:
   push:
     branches:
-      - main
       - stable
       - preview
   pull_request:
