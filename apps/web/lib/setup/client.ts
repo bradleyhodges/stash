@@ -73,9 +73,9 @@ export async function setupRequest<T>(
                   body: JSON.stringify(body),
               }),
     });
-    const data: unknown = await response.json().catch(() => null);
-    signal.throwIfAborted();
     if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        signal.throwIfAborted();
         const code = z.object({ code: z.string() }).safeParse(data);
         const known =
             code.success && Object.hasOwn(messages, code.data.code)
@@ -83,6 +83,8 @@ export async function setupRequest<T>(
                 : "unavailable";
         throw new SetupRequestError(known, response.status);
     }
+    const data: unknown = await response.json().catch(() => null);
+    signal.throwIfAborted();
     const result = schema.safeParse(data);
     if (!result.success) throw new SetupRequestError("unavailable");
 

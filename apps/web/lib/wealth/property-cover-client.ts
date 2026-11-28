@@ -22,12 +22,14 @@ export function usePropertyCover() {
                 signal: AbortSignal.timeout(60_000),
             },
         );
-        const result = await response.json().catch(() => null);
-        if (!response.ok)
+        if (!response.ok) {
+            const result = await response.json().catch(() => null);
             throw new Error(
-                result?.error ??
-                    "Unable to save the cover photo. Please try again.",
+                typeof result?.error === "string"
+                    ? result.error
+                    : "Unable to save the cover photo. Please try again.",
             );
+        }
         await cache.invalidateQueries({ queryKey: ["wealth"] });
     };
 }

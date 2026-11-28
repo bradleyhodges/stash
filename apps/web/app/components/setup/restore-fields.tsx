@@ -189,6 +189,8 @@ export const useRestoreDraft = (
                 );
         } finally {
             action.current = null;
+            // An unmounted draft has no pending state to clear.
+            // react-doctor-disable-next-line no-loading-flag-reset-outside-finally
             if (!signal.aborted) setPending(false);
         }
     };

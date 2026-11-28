@@ -238,7 +238,9 @@ export const useRecovery = () => {
             await checkStatus(signal, "reconcile");
         } finally {
             inFlight.current = false;
+            // A newer cancellation owns the working indicator once it changes the generation.
             if (attempt === generation.current && !signal.aborted)
+                // react-doctor-disable-next-line no-loading-flag-reset-outside-finally
                 setWorking(false);
         }
     };
@@ -260,6 +262,8 @@ export const useRecovery = () => {
             if (!signal.aborted) setError(recoveryMessage(cause));
         } finally {
             cancelling.current = false;
+            // The operation's lifetime may have ended while the request was pending.
+            // react-doctor-disable-next-line no-loading-flag-reset-outside-finally
             if (!signal.aborted) setWorking(false);
         }
     };
