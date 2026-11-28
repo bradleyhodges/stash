@@ -28,6 +28,8 @@ export default defineConfig({
             "no-unguarded-browser-global-in-render-or-hook-init",
             "dangerous-html-sink",
             "react-doctor/only-export-components",
+            "no-prevent-default",
+            "nextjs-no-client-side-redirect",
         ],
     },
 });
