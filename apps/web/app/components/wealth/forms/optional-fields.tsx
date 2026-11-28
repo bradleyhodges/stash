@@ -8,6 +8,8 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
+// Native constraint validation may focus the invalid control before the event returns.
+// react-doctor-disable-next-line no-flush-sync
 import { flushSync } from "react-dom";
 
 import motionStyles from "./form-motion.module.css";
@@ -34,7 +36,9 @@ export function OptionalFields({
         <Collapsible
             open={open}
             onOpenChange={setOpen}
-            onInvalidCapture={() => flushSync(() => setOpen(true))}
+            onInvalidCapture={() => {
+                if (!open) flushSync(() => setOpen(true));
+            }}
             className={cn(
                 motionStyles.disclosure,
                 "group rounded-lg border border-kumo-line",

@@ -1082,12 +1082,12 @@ describe("guided wealth forms", () => {
             expect(element<HTMLFormElement>("form").checkValidity()).toBe(
                 false,
             );
+            expect(
+                element<HTMLButtonElement>(
+                    '[data-slot="collapsible-trigger"]',
+                ).getAttribute("aria-expanded"),
+            ).toBe("true");
         });
-        expect(
-            element<HTMLButtonElement>(
-                '[data-slot="collapsible-trigger"]',
-            ).getAttribute("aria-expanded"),
-        ).toBe("true");
         expect(save).not.toHaveBeenCalled();
     });
 });

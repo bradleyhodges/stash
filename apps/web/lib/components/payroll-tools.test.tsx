@@ -118,6 +118,17 @@ describe("payroll, actual YTD and salary target tools", () => {
         await render();
         expect(field("Payroll payment date").value).toBe("21/10/2026");
     });
+
+    it("keeps the actuals cutoff independent from the estimated payroll date", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 9, 21, 0, 30));
+        await render();
+        await enter("Actual taxable pay to date", "12000");
+        await enter("Payroll payment date", "18/11/2026");
+
+        expect(field("Payroll payment date").value).toBe("18/11/2026");
+        expect(field("Year-to-date figures through").value).toBe("21/10/2026");
+    });
     it("retains payroll actuals while annual inputs are temporarily invalid", async () => {
         await act(async () =>
             root.render(

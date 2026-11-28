@@ -404,6 +404,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         if (currentStyleRef.current === newStyle) return;
 
         currentStyleRef.current = newStyle;
+        // This is a MapLibre readiness gate. Only the external style.load event reopens it.
+        // react-doctor-disable-next-line no-adjust-state-on-prop-change
         setIsStyleLoaded(false);
         setPendingStyle(newStyle);
     }, [mapInstance, resolvedTheme, mapStyles]);

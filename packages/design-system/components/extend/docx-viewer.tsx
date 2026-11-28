@@ -796,6 +796,8 @@ function DocxThumbnailSidebarList({
                 prefetchPageIndexes.push(pageIndex);
             }
         }
+        // The sidebar's mounted virtualizer measures this window for the thumbnail renderer.
+        // react-doctor-disable-next-line no-pass-data-to-parent
         onThumbnailRenderWindowChange({
             prefetchPageIndexes,
             visiblePageIndexes,

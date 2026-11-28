@@ -13,6 +13,8 @@ import { scenarioResult } from "../scenario-result";
 
 export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
     const { start, end } = payrollYearDates(payroll.year);
+    // The date of the actuals belongs to this draft. The payroll date only supplies its starting value.
+    // react-doctor-disable-next-line no-derived-useState
     const [asOfDate, setAsOfDate] = useState(payroll.paymentDate);
     const [nextPayDate, setNextPayDate] = useState("");
     const [actualGross, setActualGross] = useState(Number.NaN);

@@ -39,6 +39,8 @@ export function PreferencesForm({
     setTab: (tab: string) => void;
     sections: NotificationSections;
 }) {
+    // Refetches keep the user's draft. The parent remounts it when the saved preference version changes.
+    // react-doctor-disable-next-line no-derived-useState
     const [prefs, setPrefs] = useState(state.preferences);
     const [webhook, setWebhook] = useState("");
     const [clearWebhook, setClearWebhook] = useState(false);
