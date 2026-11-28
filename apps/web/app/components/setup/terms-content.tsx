@@ -113,7 +113,7 @@ export const TermsContent = () => {
                             <p>
                                 Stash is an open-source project licensed to you
                                 under the{" "}
-                                <Link href="https://github.com/bradleyhodges/stash/blob/master/LICENSE">
+                                <Link href="https://github.com/bradleyhodges/stash/blob/stable/LICENSE">
                                     AGPL-3.0 license
                                 </Link>
                                 . You are free to use, modify, and distribute
@@ -157,7 +157,7 @@ export const TermsContent = () => {
                             exploit any content without explicit written
                             permission from the Stash maintainers, except where
                             otherwise permitted by the{" "}
-                            <Link href="https://github.com/bradleyhodges/stash/blob/master/LICENSE">
+                            <Link href="https://github.com/bradleyhodges/stash/blob/stable/LICENSE">
                                 AGPL-3.0 license
                             </Link>{" "}
                             and by applicable law.

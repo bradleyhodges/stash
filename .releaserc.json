@@ -1,5 +1,5 @@
 {
-    "branches": ["master"],
+    "branches": ["stable"],
     "tagFormat": "v${version}",
     "plugins": [
         [

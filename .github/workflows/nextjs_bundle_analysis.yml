@@ -10,7 +10,7 @@ on:
   pull_request:
   push:
     branches:
-      - master
+      - stable
       - preview
       - develop
   workflow_dispatch:

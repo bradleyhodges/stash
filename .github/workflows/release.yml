@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/master' && github.repository == 'bradleyhodges/stash'
+    if: github.ref == 'refs/heads/stable' && github.repository == 'bradleyhodges/stash'
     runs-on: ubuntu-latest
     permissions:
       contents: write
