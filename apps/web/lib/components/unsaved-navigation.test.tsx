@@ -1,4 +1,4 @@
-import { act, StrictMode, Suspense, startTransition } from "react";
+import { act, StrictMode, Suspense, startTransition, use } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import {
@@ -149,13 +149,13 @@ afterEach(async () => {
 
 const Draft = ({
     dirty,
-    suspend,
+    pending,
 }: {
     dirty: boolean;
-    suspend?: () => never;
+    pending?: Promise<never>;
 }) => {
     useUnsavedChanges(() => dirty);
-    suspend?.();
+    if (pending) use(pending);
 
     return <span>Committed draft</span>;
 };
@@ -169,9 +169,7 @@ const SilentParticipant = ({ isDirty }: { isDirty: () => boolean }) => {
 describe("shared unsaved navigation", () => {
     it("keeps protecting the committed draft while a new render is suspended", async () => {
         const pending = new Promise<never>(() => {});
-        const suspend = vi.fn((): never => {
-            throw pending;
-        });
+        const observed = vi.spyOn(pending, "then");
         await act(async () =>
             root.render(
                 <Suspense>
@@ -183,13 +181,13 @@ describe("shared unsaved navigation", () => {
             startTransition(() =>
                 root.render(
                     <Suspense>
-                        <Draft dirty={false} suspend={suspend} />
+                        <Draft dirty={false} pending={pending} />
                     </Suspense>,
                 ),
             );
         });
 
-        expect(suspend).toHaveBeenCalled();
+        expect(observed).toHaveBeenCalled();
         expect(container.textContent).toBe("Committed draft");
         expect(unload().defaultPrevented).toBe(true);
     });

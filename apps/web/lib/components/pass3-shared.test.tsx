@@ -12,6 +12,7 @@ import {
     StrictMode,
     Suspense,
     startTransition,
+    use,
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -40,13 +41,13 @@ let root: Root;
 /** Exercise selection notifications both before and during an uncommitted render. */
 const Selection = ({
     notify,
-    suspend,
+    pending,
 }: {
     notify: (key: string | null) => void;
-    suspend?: () => never;
+    pending?: Promise<never>;
 }) => {
     const [key, toggle] = useChartSelection(null, notify);
-    suspend?.();
+    if (pending) use(pending);
 
     return (
         <button type="button" onClick={() => toggle("salary")}>
@@ -98,9 +99,7 @@ it("keeps the committed selection callback during a suspended update", async () 
     const original = vi.fn();
     const uncommitted = vi.fn();
     const pending = new Promise<never>(() => {});
-    const suspend = vi.fn(() => {
-        throw pending;
-    });
+    const observed = vi.spyOn(pending, "then");
     await act(async () =>
         root.render(
             <Suspense>
@@ -112,12 +111,12 @@ it("keeps the committed selection callback during a suspended update", async () 
         startTransition(() =>
             root.render(
                 <Suspense>
-                    <Selection notify={uncommitted} suspend={suspend} />
+                    <Selection notify={uncommitted} pending={pending} />
                 </Suspense>,
             ),
         ),
     );
-    expect(suspend).toHaveBeenCalled();
+    expect(observed).toHaveBeenCalled();
     await act(async () => button().click());
     expect(original).toHaveBeenCalledExactlyOnceWith("salary");
     expect(uncommitted).not.toHaveBeenCalled();
