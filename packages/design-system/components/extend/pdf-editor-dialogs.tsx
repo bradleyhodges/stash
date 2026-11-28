@@ -304,6 +304,8 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
         return capture.onCaptureArea((event) => {
             onCaptureRef.current?.(event);
             releaseResult();
+            // The dialog owns this URL until close, replacement, or unmount.
+            // react-doctor-disable-next-line no-create-object-url-without-revoke
             const url = URL.createObjectURL(event.blob);
             resultUrlRef.current = url;
             setResult({

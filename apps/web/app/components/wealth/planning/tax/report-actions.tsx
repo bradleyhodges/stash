@@ -99,6 +99,8 @@ export function TaxReportActions({
                     onClick={() => {
                         if (downloadUrl.current)
                             URL.revokeObjectURL(downloadUrl.current);
+                        // The download ref is revoked on replacement and in the unmount cleanup.
+                        // react-doctor-disable-next-line no-create-object-url-without-revoke
                         const url = URL.createObjectURL(
                             new Blob(["\uFEFF", taxReportCsv(rows())], {
                                 type: "text/csv;charset=utf-8",

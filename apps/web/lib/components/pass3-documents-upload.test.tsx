@@ -140,4 +140,37 @@ describe("file upload ownership", () => {
         expect(revoke.mock.calls.flat()).toEqual(created);
         root = createRoot(container);
     });
+
+    it("releases the allocated previews when the rest of the selection fails", async () => {
+        const onFilesChange = vi.fn();
+        await act(async () =>
+            root.render(
+                <FileUpload
+                    showBorderBeam={false}
+                    onFilesChange={onFilesChange}
+                />,
+            ),
+        );
+        const input = container.querySelector("input");
+        if (!input) throw new Error("Missing upload input");
+
+        vi.mocked(URL.createObjectURL)
+            .mockReturnValueOnce("blob:partial")
+            .mockImplementationOnce(() => {
+                throw new Error("preview allocation failed");
+            });
+        Object.defineProperty(input, "files", {
+            configurable: true,
+            value: [pdf("first.pdf"), pdf("second.pdf")],
+        });
+        await act(async () =>
+            input.dispatchEvent(new Event("change", { bubbles: true })),
+        );
+
+        expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:partial");
+        expect(onFilesChange).not.toHaveBeenCalled();
+        expect(container.textContent).toContain(
+            "File previews are unavailable",
+        );
+    });
 });

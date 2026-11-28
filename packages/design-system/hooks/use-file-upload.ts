@@ -150,6 +150,8 @@ export const useFileUpload = (
     const createPreview = useCallback(
         (file: File | FileMetadata): string | undefined => {
             if (file instanceof File) {
+                // The preview registry revokes owned URLs when files leave the list or the hook unmounts.
+                // react-doctor-disable-next-line no-create-object-url-without-revoke
                 const preview = URL.createObjectURL(file);
                 previewUrlsRef.current.add(preview);
 

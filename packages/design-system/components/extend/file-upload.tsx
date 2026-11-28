@@ -108,15 +108,30 @@ function matchesAccept(file: File, accept?: string) {
         return file.type.toLowerCase() === token;
     });
 }
-function toUploadItems(files: FileList | File[]): FileUploadItem[] {
-    return Array.from(files).map((file) => ({
-        id: `${file.name}-${file.size}-${file.lastModified}`,
-        name: file.name,
-        type: file.type || "Unknown type",
-        size: file.size,
-        url: URL.createObjectURL(file),
-    }));
-}
+/** Create a batch of previews, releasing any earlier URLs if allocation fails partway through. */
+const toUploadItems = (files: File[]): FileUploadItem[] => {
+    const items: FileUploadItem[] = [];
+
+    try {
+        for (const file of files) {
+            // The caller takes ownership of the completed batch and revokes it on replacement or unmount.
+            // react-doctor-disable-next-line no-create-object-url-without-revoke
+            const url = URL.createObjectURL(file);
+            items.push({
+                id: `${file.name}-${file.size}-${file.lastModified}`,
+                name: file.name,
+                type: file.type || "Unknown type",
+                size: file.size,
+                url,
+            });
+        }
+    } catch (cause) {
+        for (const { url } of items) URL.revokeObjectURL(url);
+        throw cause;
+    }
+
+    return items;
+};
 function UploadIconCluster({
     acceptedFileTypes,
     isDragging,
@@ -187,7 +202,15 @@ export function FileUpload({
             }
             setRejectionMessage(null);
             onFilesAccepted?.(acceptedFiles);
-            const items = toUploadItems(acceptedFiles);
+            let items: FileUploadItem[];
+            try {
+                items = toUploadItems(acceptedFiles);
+            } catch {
+                setRejectionMessage(
+                    "File previews are unavailable. Try selecting the files again.",
+                );
+                return;
+            }
             for (const file of ownedFilesRef.current)
                 URL.revokeObjectURL(file.url);
             ownedFilesRef.current = items;

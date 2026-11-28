@@ -17,8 +17,10 @@ export function useRecoveryDownload() {
     return (blob: Blob) => {
         clearTimeout(timer.current);
         if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
-        downloadUrl.current = URL.createObjectURL(blob);
-        const url = downloadUrl.current;
+        // The timer releases this URL, with immediate cleanup on failure or unmount.
+        // react-doctor-disable-next-line no-create-object-url-without-revoke
+        const url = URL.createObjectURL(blob);
+        downloadUrl.current = url;
         timer.current = setTimeout(() => {
             URL.revokeObjectURL(url);
             if (downloadUrl.current === url) downloadUrl.current = null;
