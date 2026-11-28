@@ -44,6 +44,7 @@ const releaseTag = (branch, version) => {
 
     if (semver.lt(version, "1.0.0")) return "alpha";
     if (branch === "master") return "stable";
+    if (branch === "preview") return "preview";
     if (branch === "develop") return "beta";
 
     return "alpha";

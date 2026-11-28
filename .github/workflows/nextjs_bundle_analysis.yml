@@ -11,6 +11,8 @@ on:
   push:
     branches:
       - master
+      - preview
+      - develop
   workflow_dispatch:
 
 permissions:
