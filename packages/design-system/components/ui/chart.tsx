@@ -2,8 +2,22 @@
 
 import { cn } from "cn";
 import * as React from "react";
+import type * as RechartsPrimitive from "recharts";
 import type { TooltipValueType } from "recharts";
-import * as RechartsPrimitive from "recharts";
+
+import { loadRecharts } from "../evilcharts/ui/recharts-loader";
+
+const ResponsiveContainer = React.lazy(() =>
+    loadRecharts().then((module) => ({ default: module.ResponsiveContainer })),
+);
+
+const LazyChartTooltip = React.lazy(() =>
+    loadRecharts().then((module) => ({ default: module.Tooltip })),
+);
+
+const LazyChartLegend = React.lazy(() =>
+    loadRecharts().then((module) => ({ default: module.Legend })),
+);
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -78,11 +92,11 @@ function ChartContainer({
                 {...props}
             >
                 <ChartStyle id={chartId} config={config} />
-                <RechartsPrimitive.ResponsiveContainer
-                    initialDimension={initialDimension}
-                >
-                    {children}
-                </RechartsPrimitive.ResponsiveContainer>
+                <React.Suspense fallback={null}>
+                    <ResponsiveContainer initialDimension={initialDimension}>
+                        {children}
+                    </ResponsiveContainer>
+                </React.Suspense>
             </div>
         </ChartContext.Provider>
     );
@@ -121,7 +135,14 @@ ${colorConfig
     );
 };
 
-const ChartTooltip = RechartsPrimitive.Tooltip;
+/** Render the Recharts tooltip with its own boundary for standalone compositions. */
+const ChartTooltip = (
+    props: React.ComponentProps<typeof RechartsPrimitive.Tooltip>,
+): React.ReactElement => (
+    <React.Suspense fallback={null}>
+        <LazyChartTooltip {...props} />
+    </React.Suspense>
+);
 
 function ChartTooltipContent({
     active,
@@ -302,7 +323,14 @@ function ChartTooltipContent({
     );
 }
 
-const ChartLegend = RechartsPrimitive.Legend;
+/** Render the Recharts legend with its own boundary for standalone compositions. */
+const ChartLegend = (
+    props: React.ComponentPropsWithRef<typeof RechartsPrimitive.Legend>,
+): React.ReactElement => (
+    <React.Suspense fallback={null}>
+        <LazyChartLegend {...props} />
+    </React.Suspense>
+);
 
 /** Render each visible legend entry with a stable key, including repeated anonymous labels. */
 const ChartLegendContent = ({

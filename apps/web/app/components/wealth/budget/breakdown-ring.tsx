@@ -1,4 +1,6 @@
 import type { ReactElement } from "react";
+// The budget breakdown loads this ring through its existing next/dynamic boundary.
+// react-doctor-disable-next-line prefer-dynamic-import
 import { Cell, Pie, PieChart } from "recharts";
 
 export interface BreakdownRow {

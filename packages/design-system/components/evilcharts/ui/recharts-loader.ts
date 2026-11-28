@@ -4,7 +4,8 @@ import { use } from "react";
 
 let rechartsPromise: Promise<typeof import("recharts")> | null = null;
 
-function loadRecharts() {
+/** Share the first lazy Recharts import across the chart adapters. */
+export function loadRecharts(): Promise<typeof import("recharts")> {
     rechartsPromise ??= import("recharts");
 
     return rechartsPromise;

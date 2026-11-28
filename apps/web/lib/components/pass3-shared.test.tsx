@@ -1,4 +1,5 @@
 import { LegendOverlay } from "@repo/design-system/components/evilcharts/ui/echarts-legend";
+import { loadRecharts } from "@repo/design-system/components/evilcharts/ui/recharts-loader";
 import { useChartSelection } from "@repo/design-system/components/evilcharts/ui/use-chart-selection";
 import {
     ChartContainer,
@@ -201,7 +202,10 @@ it("preserves distinct pie legend rows sharing a data key when reordered", async
     );
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-        await act(async () => root.render(legend(payload)));
+        await act(async () => {
+            root.render(legend(payload));
+            await loadRecharts();
+        });
         const rent = [...container.querySelectorAll("div")].find(
             (node) => node.textContent === "Rent",
         );
@@ -234,7 +238,10 @@ it("keeps falsy legend IDs distinct from repeated labels without IDs", async () 
     );
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-        await act(async () => root.render(legend(values)));
+        await act(async () => {
+            root.render(legend(values));
+            await loadRecharts();
+        });
         const rows = [...container.querySelectorAll("div")].filter(
             (node) => node.textContent === "Rent",
         );

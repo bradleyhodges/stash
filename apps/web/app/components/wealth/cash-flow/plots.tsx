@@ -5,6 +5,8 @@ import {
     leadingCategories,
 } from "@repo/database/transactions/cash-flow";
 import { useMemo } from "react";
+// The cash-flow chart wrappers load this plotting module through next/dynamic.
+// react-doctor-disable-next-line prefer-dynamic-import
 import {
     Bar,
     BarChart,

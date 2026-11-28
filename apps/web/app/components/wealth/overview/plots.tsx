@@ -2,6 +2,8 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { memo, useId } from "react";
+// The overview chart wrappers load this plotting module through next/dynamic.
+// react-doctor-disable-next-line prefer-dynamic-import
 import {
     Area,
     AreaChart,
