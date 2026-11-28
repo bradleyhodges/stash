@@ -771,6 +771,7 @@ function MarkerTooltip({
     useEffect(() => {
         if (!map) return;
 
+        const element = marker.getElement();
         tooltip.setDOMContent(container);
 
         const handleMouseEnter = () => {
@@ -778,20 +779,15 @@ function MarkerTooltip({
         };
         const handleMouseLeave = () => tooltip.remove();
 
-        marker.getElement()?.addEventListener("mouseenter", handleMouseEnter);
-        marker.getElement()?.addEventListener("mouseleave", handleMouseLeave);
+        element.addEventListener("mouseenter", handleMouseEnter);
+        element.addEventListener("mouseleave", handleMouseLeave);
 
         return () => {
-            marker
-                .getElement()
-                ?.removeEventListener("mouseenter", handleMouseEnter);
-            marker
-                .getElement()
-                ?.removeEventListener("mouseleave", handleMouseLeave);
+            element.removeEventListener("mouseenter", handleMouseEnter);
+            element.removeEventListener("mouseleave", handleMouseLeave);
             tooltip.remove();
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [map]);
+    }, [container, map, marker, tooltip]);
 
     // Sync tooltip options when they change.
     useEffect(() => {

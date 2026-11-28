@@ -273,6 +273,7 @@ export const Chart = Object.assign(
         }, [chartInstance, optionUpdateBehavior, options]);
 
         // Capture each registration so a prop update removes only the handlers we installed.
+        // react-doctor-disable-next-line effect-needs-cleanup
         useEffect(() => {
             const chart = chartInstance;
             if (!chart || chart.isDisposed() || !onEvents) return;

@@ -1992,6 +1992,8 @@ function useBarChartRenderer({
     loadingBars: number;
     loadingData: () => number[];
 }) {
+    // Teardown disconnects the observers and disposes the chart and its ZRender listeners.
+    // react-doctor-disable-next-line effect-needs-cleanup
     useEffect(() => {
         const mount = mountRef.current;
         const container = containerRef.current;

@@ -210,6 +210,8 @@ function SignatureDialog({
             resizeSignatureCanvas(canvas, signaturePadRef.current !== null);
     }, [guideSize]);
 
+    // Teardown cancels asynchronous setup and removes the stroke listener from the same pad.
+    // react-doctor-disable-next-line effect-needs-cleanup
     React.useEffect(() => {
         const canvas = canvasRef.current;
         if (!canInitialize || !canvas) return;

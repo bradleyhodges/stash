@@ -47,6 +47,8 @@ export const useTickingLabel = <T extends TickingLabel>(
 
     const [label, setLabel] = useState<T | null>(null);
 
+    // Teardown clears the timer assigned by tick and removes the visibility listener.
+    // react-doctor-disable-next-line effect-needs-cleanup
     useEffect(() => {
         if (!enabled) {
             return;
