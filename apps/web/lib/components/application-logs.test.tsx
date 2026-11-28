@@ -1,4 +1,5 @@
 import type { ApplicationLogPage } from "@repo/observability/log-record";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import { LogsPanel } from "../../app/components/settings/application/logs-panel"
 const fetchLogs = vi.fn();
 let root: Root;
 let container: HTMLDivElement;
+let cache: QueryClient;
 const page = (
     changes: Partial<ApplicationLogPage> = {},
 ): ApplicationLogPage => ({
@@ -33,9 +35,12 @@ const respond = (value = page()) => ({
     json: async () => value,
 });
 const flush = async () => {
-    await act(async () => {
-        await Promise.resolve();
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+};
+
+const advancePolling = async (delay: number) => {
+    await act(async () => vi.advanceTimersByTimeAsync(delay));
+    await flush();
 };
 const button = (label: string) => {
     const control = [...container.querySelectorAll("button")].find(
@@ -65,6 +70,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     fetchLogs.mockReset();
     vi.stubGlobal("fetch", fetchLogs);
+    cache = new QueryClient();
     Object.defineProperty(document, "hidden", {
         configurable: true,
         value: false,
@@ -75,12 +81,20 @@ beforeEach(() => {
 });
 afterEach(async () => {
     await act(async () => root.unmount());
+    cache.clear();
     container.remove();
     vi.useRealTimers();
     vi.unstubAllGlobals();
 });
 const render = async () => {
-    await act(async () => root.render(<LogsPanel />));
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <LogsPanel />
+            </QueryClientProvider>,
+        ),
+    );
+    await flush();
 };
 
 describe("application log viewer", () => {
@@ -149,7 +163,7 @@ describe("application log viewer", () => {
                 ),
             );
         await render();
-        await act(async () => vi.advanceTimersByTime(250));
+        await advancePolling(250);
         const entries = [
             ...container.querySelectorAll('[data-slot="log-entry"]'),
         ];
@@ -202,7 +216,7 @@ describe("application log viewer", () => {
         fetchLogs.mockResolvedValue(
             respond(page({ state: "unavailable", entries: [] })),
         );
-        await act(async () => vi.advanceTimersByTime(2000));
+        await advancePolling(2000);
         expect(container.textContent).toContain(
             "mounted log folder is writable",
         );
@@ -220,6 +234,7 @@ describe("application log viewer", () => {
         await render();
         await act(async () => button("Pause updates").click());
         await act(async () => button("Follow live").click());
+        await flush();
         expect(container.textContent).toContain("Application server started");
 
         deny(new Response(null, { status: 403 }));
@@ -245,7 +260,7 @@ describe("application log viewer", () => {
         expect(container.textContent).toContain(
             "Connection lost. Reconnecting",
         );
-        await act(async () => vi.advanceTimersByTime(4000));
+        await advancePolling(4000);
         expect(fetchLogs).toHaveBeenCalledTimes(2);
         expect(container.textContent).toContain("Streaming logs live");
     });
@@ -254,7 +269,7 @@ describe("application log viewer", () => {
             .mockResolvedValueOnce(respond())
             .mockResolvedValue({ ok: false, status: 403 });
         await render();
-        await act(async () => vi.advanceTimersByTime(2000));
+        await advancePolling(2000);
         expect(container.textContent).toContain(
             "Administrator access is required",
         );
@@ -283,6 +298,7 @@ describe("application log viewer", () => {
         await act(async () =>
             document.dispatchEvent(new Event("visibilitychange")),
         );
+        await flush();
         expect(fetchLogs).toHaveBeenCalledTimes(2);
         expect(container.textContent).toContain("Older entries have expired");
         expect(container.querySelectorAll("li")).toHaveLength(0);

@@ -4,7 +4,8 @@ import {
     type PropertySearchResponse,
     propertySearchResponseSchema,
 } from "@repo/shared/wealth/property-valuations";
-import { useEffect, useState } from "react";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 
 type SearchState = {
     query: string;
@@ -12,69 +13,62 @@ type SearchState = {
     suggestions: PropertySearchResponse["suggestions"];
 };
 
-/** Debounce paid address lookups and discard replies from superseded or cancelled searches. */
+/** Validate the address suggestions before putting them in the query result. */
+const fetchPropertySuggestions = async (
+    query: string,
+    signal: AbortSignal,
+): Promise<PropertySearchResponse["suggestions"]> => {
+    const response = await fetch(
+        `/_core/properties/search?query=${encodeURIComponent(query)}`,
+        {
+            cache: "no-store",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+        },
+    );
+    if (!response.ok) throw new Error("Property search unavailable");
+    return propertySearchResponseSchema.parse(await response.json())
+        .suggestions;
+};
+
+/** Debounce paid lookups and cancel the previous query as soon as the address changes. */
 export const usePropertySearch = (
     query: string,
     enabled: boolean,
 ): SearchState => {
     const trimmed = query.trim();
     const searchable = enabled && trimmed.length >= 3 && trimmed.length <= 160;
-    const [state, setState] = useState<SearchState>({
-        query: "",
-        status: "idle",
-        suggestions: [],
-    });
+    // Returning to the same text still starts a new debounce window.
+    const request = useMemo(
+        () => (searchable ? { query: trimmed } : null),
+        [searchable, trimmed],
+    );
+    const [settled, setSettled] = useState<typeof request>(null);
 
     useEffect(() => {
-        if (!searchable) return;
-        const controller = new AbortController();
-        let active = true;
+        if (!request) return;
+        const timer = window.setTimeout(() => setSettled(request), 300);
+        return () => window.clearTimeout(timer);
+    }, [request]);
 
-        // Do not start a network request until the user has paused typing.
-        const timer = window.setTimeout(async () => {
-            setState({ query: trimmed, status: "loading", suggestions: [] });
-            try {
-                const response = await fetch(
-                    `/_core/properties/search?query=${encodeURIComponent(trimmed)}`,
-                    {
-                        cache: "no-store",
-                        signal: AbortSignal.any([
-                            controller.signal,
-                            AbortSignal.timeout(10_000),
-                        ]),
-                    },
-                );
-                if (!response.ok)
-                    throw new Error("Property search unavailable");
-                const result = propertySearchResponseSchema.parse(
-                    await response.json(),
-                );
-                if (active)
-                    setState({
-                        query: trimmed,
-                        status: "ready",
-                        suggestions: result.suggestions,
-                    });
-            } catch {
-                if (active)
-                    setState({
-                        query: trimmed,
-                        status: "error",
-                        suggestions: [],
-                    });
-            }
-        }, 300);
+    // Use the current input as the query key so a pending prior result cannot replace it.
+    const ready = request !== null && request === settled;
+    const search = useQuery({
+        queryKey: ["property-suggestions", request?.query ?? null],
+        queryFn: request
+            ? ({ signal }) => fetchPropertySuggestions(request.query, signal)
+            : skipToken,
+        enabled: ready,
+        retry: false,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        networkMode: "always",
+        gcTime: 0,
+    });
 
-        return () => {
-            active = false;
-            controller.abort();
-            window.clearTimeout(timer);
-        };
-    }, [searchable, trimmed]);
-
-    // Never display results for an address that is no longer in the input.
-    if (!searchable || state.query !== trimmed)
-        return { query: trimmed, status: "idle", suggestions: [] };
-
-    return state;
+    if (!ready) return { query: trimmed, status: "idle", suggestions: [] };
+    if (search.isFetching || search.isPending)
+        return { query: trimmed, status: "loading", suggestions: [] };
+    if (search.isError)
+        return { query: trimmed, status: "error", suggestions: [] };
+    return { query: trimmed, status: "ready", suggestions: search.data };
 };

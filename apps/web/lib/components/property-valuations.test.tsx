@@ -59,9 +59,11 @@ const result = (suggestions = [suggestion]) =>
 const render = async (value?: PropertyDetails) => {
     await act(async () =>
         root.render(
-            <form>
-                <PropertyAddressFields value={value} />
-            </form>,
+            <QueryClientProvider client={cache}>
+                <form>
+                    <PropertyAddressFields value={value} />
+                </form>
+            </QueryClientProvider>,
         ),
     );
 };
@@ -88,7 +90,10 @@ const typeAddress = async (value: string) => {
         );
     });
 };
-const debounce = async () => act(async () => vi.advanceTimersByTimeAsync(350));
+const debounce = async () => {
+    await act(async () => vi.advanceTimersByTimeAsync(350));
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+};
 
 beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
