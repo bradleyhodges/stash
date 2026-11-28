@@ -20,6 +20,7 @@ export const mutatePdfPages = async <T>({
         // Each mutation changes the same native document. Page deletions additionally depend on descending indices.
         for (const page of pages) {
             if (!isCurrent()) return;
+            // react-doctor-disable-next-line async-await-in-loop
             await mutate(page);
         }
         if (!isCurrent()) return;

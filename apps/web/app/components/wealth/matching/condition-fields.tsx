@@ -28,7 +28,10 @@ export function MatchingConditionFields({
             ...value.merchantNames,
         ]),
     ];
-    const changeMerchantNames = (names: string[]) =>
+    const changeMerchantNames = (names: string[]) => {
+        const keepMerchantName = value.merchantNames.includes(
+            value.merchantLabel,
+        );
         onChange({
             ...value,
             rule: {
@@ -42,9 +45,10 @@ export function MatchingConditionFields({
                 (name) =>
                     !value.rule.merchantId ||
                     name !== value.merchantLabel ||
-                    value.merchantNames.includes(name),
+                    keepMerchantName,
             ),
         });
+    };
     const choices = [
         {
             key: "merchant" as const,

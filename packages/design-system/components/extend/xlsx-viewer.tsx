@@ -266,8 +266,10 @@ async function findXlsxSearchResults(
                 XLSX_SEARCH_BATCH_ROW_COUNT,
                 endRow - batchStartRow + 1,
             );
+            // Keep one worker batch in flight so a superseded search does not queue more reads.
             const rows = controller.getRowsBatchAsync
-                ? await controller.getRowsBatchAsync(
+                ? // react-doctor-disable-next-line async-await-in-loop
+                  await controller.getRowsBatchAsync(
                       sheet.workbookSheetIndex,
                       batchStartRow,
                       rowCount,
@@ -276,7 +278,7 @@ async function findXlsxSearchResults(
                       includeFormulas: true,
                       useFormattedValues: true,
                   });
-            // The workbook shares one worker. Discard stale replies before scanning cells or scheduling another batch.
+            // Discard stale replies before scanning cells.
             if (!isCurrent()) return [];
             if (rows) {
                 for (const rowEntry of getBatchRows(rows)) {

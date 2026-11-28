@@ -164,17 +164,22 @@ export const ChannelPanel = ({
                                     channel === "email" ||
                                     channel === "push",
                             )
-                            .map((event) => (
-                                <ToggleRow
-                                    key={event}
-                                    label={eventLabels[event]}
-                                    description={descriptions[event]}
-                                    checked={prefs[channel].includes(event)}
-                                    onChange={(value) =>
-                                        toggle(channel, event, value)
-                                    }
-                                />
-                            ))}
+                            .map((event) => {
+                                // There are five supported events per channel.
+                                // react-doctor-disable-next-line js-set-map-lookups
+                                const checked = prefs[channel].includes(event);
+                                return (
+                                    <ToggleRow
+                                        key={event}
+                                        label={eventLabels[event]}
+                                        description={descriptions[event]}
+                                        checked={checked}
+                                        onChange={(value) =>
+                                            toggle(channel, event, value)
+                                        }
+                                    />
+                                );
+                            })}
                     </div>
                     <div className="flex flex-wrap items-center gap-3 pt-2">
                         <Button

@@ -113,6 +113,8 @@ export async function savePropertyCover(
 ) {
     const db = getDatabase();
     const property = await ownedProperty(db, user, id);
+    // Ownership must be established before reading the upload or starting image decoding.
+    // react-doctor-disable-next-line server-sequential-independent-await
     const bytes = await readPropertyPhoto(request);
     const owner = scope(user, id);
     const path = `${owner}/${randomUUID()}.webp`;

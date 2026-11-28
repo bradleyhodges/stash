@@ -2357,8 +2357,11 @@ function useDocxFontCommands({
     );
     const applyFontToggleValues = React.useCallback(
         (nextValues: DocxFontToggleValue[]) => {
+            // The toolbar has six formatting values and normally changes just one.
             const changedValue =
+                // react-doctor-disable-next-line js-set-map-lookups
                 nextValues.find((value) => !fontToggleValues.includes(value)) ??
+                // react-doctor-disable-next-line js-set-map-lookups
                 fontToggleValues.find((value) => !nextValues.includes(value));
             if (changedValue === "bold") {
                 editor.toggleBold();

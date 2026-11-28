@@ -1917,6 +1917,8 @@ function PdfAnnotationBehaviorSettings({
             <div className="space-y-0.5">
                 {FLAG_OPTIONS.map((option) => {
                     const checked = selected.every((item) =>
+                        // Each annotation has its own short flag list, and every stops at the first mismatch.
+                        // react-doctor-disable-next-line js-set-map-lookups
                         (item.object.flags ?? []).includes(option.flag),
                     );
 

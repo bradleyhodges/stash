@@ -83,6 +83,8 @@ function type(schema) {
         case "object": {
             const fields = Object.entries(schema.properties ?? {}).map(
                 ([key, value]) =>
+                    // Indexing the short required lists was slower across the checked-in spec.
+                    // react-doctor-disable-next-line js-set-map-lookups
                     `${comment(value.description)}${quote(key)}${schema.required?.includes(key) ? "" : "?"}: ${type(value)};`,
             );
             const extra = schema.additionalProperties;

@@ -308,17 +308,13 @@ describe("application file logs", () => {
         });
         expect(details.error?.stack).toContain("application-logs.test.ts");
         // Records read back from disk keep every diagnostic field.
-        expect(
-            parseLogEntry(
-                {
-                    ...JSON.parse(record()),
-                    details: JSON.parse(
-                        JSON.stringify(safeLogDetails(details)),
-                    ),
-                },
-                "row",
-            )?.details,
-        ).toEqual(safeLogDetails(details));
+        const serialized = JSON.stringify({
+            ...JSON.parse(record()),
+            details: safeLogDetails(details),
+        });
+        expect(parseLogEntry(JSON.parse(serialized), "row")?.details).toEqual(
+            safeLogDetails(details),
+        );
     });
     it("bounds oversized records to fit a single reader chunk", () => {
         const details = safeLogDetails({

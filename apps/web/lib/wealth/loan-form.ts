@@ -89,6 +89,8 @@ export function loanFormValues(state: LoanFormState): LoanFormValues {
     for (const field of availableLoanFields(state.terms)) {
         if (values.loanType === "credit" && field === "minimumPayment")
             continue;
+        // Loan providers expose at most seven synchronised fields.
+        // react-doctor-disable-next-line js-set-map-lookups
         if (!state.syncedFields.includes(field)) continue;
         values[field] = String(state.terms?.[field] ?? values[field]);
         if (field === "minimumPayment")
@@ -112,6 +114,8 @@ export function linkLoanForm(
         const empty = createLoanForm(undefined, defaults).values;
         for (const field of Object.keys(values) as (keyof LoanFormValues)[]) {
             if (
+                // The manual-field list is bounded by the form schema.
+                // react-doctor-disable-next-line js-set-map-lookups
                 !state.manualFields.includes(
                     field === "frequency" ? "minimumPayment" : field,
                 )
@@ -144,11 +148,15 @@ export function linkLoanForm(
                     ...new Set([
                         ...state.syncedFields,
                         ...fields.filter(
+                            // react-doctor-disable-next-line js-set-map-lookups
                             (field) => !state.manualFields.includes(field),
                         ),
                     ]),
                 ]
-              : fields.filter((field) => !state.manualFields.includes(field)),
+              : fields.filter(
+                    // react-doctor-disable-next-line js-set-map-lookups
+                    (field) => !state.manualFields.includes(field),
+                ),
     };
 }
 
