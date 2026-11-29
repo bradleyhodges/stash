@@ -1,7 +1,7 @@
 # Releasing Stash
 
-`stable` is the stable release branch. When development moves to `develop`,
-merge features there and promote to `stable` when ready to ship. Use a merge
+`stable` is the stable release branch. Active development occurs on `develop`.
+Merge features there and promote to `stable` when ready to ship. Use a merge
 that preserves the Conventional Commit history between the two branches. Once
 a release is complete, merge `stable` back into `develop` to pick up the
 release version and tag history.
