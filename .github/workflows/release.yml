@@ -3,7 +3,13 @@ name: Release Stash
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]*'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview the next version and release notes
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -13,64 +19,58 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGISTRY: ghcr.io
-  # github.repository must be lowercased for Docker registry compatibility
-  IMAGE_NAME: ${{ github.repository_owner }}/stash
-  GH_TOKEN: ${{ github.token }}
   HUSKY: 0
+  RELEASE_NODE_VERSION: '26.13.1'
 
 jobs:
-  # Run the same checks as CI
   lint-and-typecheck:
     name: Lint & Typecheck
+    if: >-
+      github.repository == 'bradleyhodges/stash' &&
+      ((github.ref_type == 'tag' && !github.event.deleted) ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/stable'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 26
-          cache: 'pnpm'
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - name: Restore nextjs cache
-        uses: actions/cache@v4
-        id: restore-build-cache
-        env:
-          cache-name: cache-next-build
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          # if you use a custom build directory, replace all instances of `.next` in this file with your build directory
-          # ex: if your app builds to `dist`, replace `.next` with `dist`
-          path: ./apps/web/.next/cache
-            # Generate a new cache whenever packages or source files change.
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
-          # If source files changed but packages didn't, rebuild from a prior cache.
-          restore-keys: |
-            ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
+          node-version: ${{ env.RELEASE_NODE_VERSION }}
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --recursive
 
       - name: Lint
-        run: pnpm lint
+        run: pnpm lint:biome --check
 
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Typecheck web and server
+        run: pnpm --filter web --filter server run typecheck
 
   release-notes:
     name: Release Notes
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      !github.event.deleted &&
+      github.repository == 'bradleyhodges/stash'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -78,14 +78,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 26
-          cache: 'pnpm'
+          node-version: ${{ env.RELEASE_NODE_VERSION }}
+          cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter @repo/shared
-
-      - name: Build shared
-        run: pnpm --filter @repo/shared build
+        run: pnpm --filter @repo/shared install --frozen-lockfile
 
       - name: Validate and render release notes
         run: node .github/scripts/render-release-notes.mjs
@@ -103,63 +100,54 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.ref == 'refs/heads/stable' && github.repository == 'bradleyhodges/stash'
+    name: Run semantic-release
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/stable' &&
+      github.repository == 'bradleyhodges/stash'
+    needs: lint-and-typecheck
     runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.13.1'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          run_install: |
-            - args: [--frozen-lockfile]
+          node-version: ${{ env.RELEASE_NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Sign in to GitHub Container Registry
+        if: ${{ !inputs.preview }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ github.token }}
 
       - name: Run semantic-release
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: pnpm release --dry-run=${{ inputs.preview }}
+          RELEASE_PREVIEW: ${{ inputs.preview }}
+        run: pnpm release --dry-run="$RELEASE_PREVIEW"
 
   create-release:
     name: Create GitHub Release
+    if: github.event_name == 'push' && github.repository == 'bradleyhodges/stash'
     runs-on: ubuntu-latest
-    needs: [release-notes]
+    needs: [lint-and-typecheck, release-notes]
     permissions:
       contents: write
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 26
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter @repo/server...
-
-      - name: Build shared
-        run: pnpm --filter @repo/shared build
-
       - name: Download release notes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -170,8 +158,10 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
           name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          target_commitish: ${{ github.sha }}
           body_path: release-notes-out/release_notes.md
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: false
           fail_on_unmatched_files: true
           files: |

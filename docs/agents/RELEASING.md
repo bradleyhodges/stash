@@ -7,13 +7,18 @@ a release is complete, merge `stable` back into `develop` to pick up the
 release version and tag history.
 
 1. In GitHub Actions, run **Release Stash** on `stable` with **Preview the next
-   version and release notes** enabled. Review the proposed version and notes
-   alongside the production image checks for the commit you are releasing.
+   version and release notes** enabled. Review the proposed version, then add
+   and register its approved JSON notes in the `release-notes/` catalogue. Run
+   the preview again to review the rendered notes before publishing.
 2. When ready to ship, dispatch the same workflow on `stable` with preview
-   disabled. It updates the root version, builds the image from the release
-   commit, pushes the `vX.Y.Z` and `latest` image tags to GHCR, and publishes the
-   matching Git tag and GitHub Release. The app's curated release notes are
-   maintained in the `release-notes/` catalogue.
+   disabled. After lint, type checks, and release-note validation, it updates
+   the root version, builds the image from the release commit, pushes the
+   `vX.Y.Z` and `latest` image tags to GHCR, and publishes the matching Git tag
+   and GitHub Release with the rendered notes and their JSON source.
+
+Pushing a version tag directly runs lint, type checks, and release-note
+validation, then creates or updates its GitHub Release. Use the `stable`
+dispatch for a release that also builds and ships the GHCR image.
 
 `fix` and `perf` generate patch releases, `feat` generates minor releases, and
 `!` or a `BREAKING CHANGE` footer generates a major release. Without a previous
@@ -23,8 +28,9 @@ shipped version, tag its exact source commit before the first run.
 The workflow token needs write access to `stable`, release tags and the
 existing Stash GHCR package. If the Docker build or push fails after the
 version commit, dispatch the workflow again from the current `stable`. If
-GitHub Release creation fails after the Git tag has been pushed, create the
-release for the existing tag using the notes from the preview.
+GitHub Release creation fails after the Git tag has been pushed, render the
+notes for that tag with `.github/scripts/render-release-notes.mjs` and create
+the release for the existing tag with those notes and their JSON source.
 
 For local builds, use `pnpm build`. `pnpm release --dry-run` previews the
 version and notes locally with Node.js 26.13 or later and GitHub credentials.
