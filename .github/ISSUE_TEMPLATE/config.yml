@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+- name: Feature Requests
+  url: https://github.com/bradleyhodges/stash/discussions/categories/feature-requests
+  about: Suggest new features or enhancements in Discussions
+- name: Documentation
+  url: https://docs.usestash.net
+  about: Check the docs for setup guides and common questions
+- name: Discord Community
+  url: https://discord.gg/uuqfJCVfzq
+  about: Get help from the community or discuss ideas
