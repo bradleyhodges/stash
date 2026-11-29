@@ -11,8 +11,8 @@ import {
     releaseNotesFileSchema,
     releaseTagIssues,
     renderReleaseNotesMarkdown,
-} from "../../packages/shared/src/release-notes.ts";
-import { getBaseVersion } from "../../packages/shared/src/release-version.ts";
+} from '../../packages/shared/dist/index.js';
+import { getBaseVersion } from '../../packages/shared/dist/index.js';
 
 const { RELEASE_TAG: tag, RELEASE_NOTES_OUT_DIR: outDir } = process.env;
 if (!tag) {
