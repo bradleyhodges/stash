@@ -1,0 +1,65 @@
+name: Sync trusted Vouch lists
+
+on:
+  schedule:
+    # 00:17 Perth time (UTC+8), away from GitHub's top-of-hour load.
+    - cron: '17 16 * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview changes without pushing to stable
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vouch-manage
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'bradleyhodges/stash' && github.ref == 'refs/heads/stable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: stable
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/VOUCHED.td
+            /.github/VOUCHED.local-conflicts.td
+            /.github/nodejs.version
+            /.github/actions/sync-vouched/
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .github/nodejs.version
+          package-manager-cache: false
+
+      - uses: ./.github/actions/sync-vouched
+        id: sync
+
+      - name: Create Vouch app token
+        if: steps.sync.outputs.changed == 'true' && (github.event_name == 'schedule' || !inputs.preview)
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.VOUCH_ID }}
+          private-key: ${{ secrets.VOUCH_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Commit and push to stable
+        if: steps.app-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore(vouch): sync vouched and denounced users' -m '[skip ci]' -- \
+            .github/VOUCHED.td .github/VOUCHED.local-conflicts.td
+          git push origin HEAD:refs/heads/stable

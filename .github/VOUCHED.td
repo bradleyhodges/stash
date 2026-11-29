@@ -21,6 +21,10 @@
 # the reason. Maintainers edit this by commenting "!vouch", "!denounce" or
 # "!unvouch" on an issue or discussion, which opens and merges a PR here.
 #
+# Nightly imports start their details with [owner/repo]. Inherited entries
+# follow their sources, so "!unvouch" alone only removes an import temporarily.
+# Conflicting decisions have no active entry until the disagreement clears.
+#
 # Format: https://github.com/mitchellh/vouch
 bradleyhodges
 -adkeyz low quality bug report, bad additude
