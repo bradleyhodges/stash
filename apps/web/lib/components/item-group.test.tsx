@@ -12,11 +12,10 @@ it("gives grouped controls list semantics and excludes separators from the item 
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(
         <ItemGroup aria-label="Actions">
-            <>
-                <Item>First</Item>
-                <ItemSeparator />
-                <Item render={<button type="button" />}>Second</Item>
-            </>
+            <Item>First</Item>
+            <ItemSeparator />
+            <Item render={<button type="button" />}>Second</Item>
+
             <li>Third</li>
         </ItemGroup>,
     );

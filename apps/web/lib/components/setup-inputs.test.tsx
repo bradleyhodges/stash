@@ -101,8 +101,9 @@ it("only unlocks acceptance when the end of the terms is visible and leaves cons
     });
     try {
         await act(async () => root?.render(<TermsForm />));
-        const checkbox =
-            container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+        const checkbox = container.querySelector<HTMLInputElement>(
+            'input[type="checkbox"]',
+        );
         expect(checkbox?.disabled).toBe(true);
         expect(container.textContent).toContain(
             "Read all terms before accepting",

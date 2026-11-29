@@ -278,6 +278,7 @@ packages/database/generated
 
 **/.next-*/
 /docs/biome/
+/release-notes-out/
 
 # Stash Pro proprietary source
 apps/pro/

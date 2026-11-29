@@ -161,7 +161,7 @@ const ScrollArea = React.forwardRef<
                         >
                             <div
                                 ref={contentRef}
-                                className="min-w-fit flow-root"
+                                className="flow-root min-w-fit"
                             >
                                 {children}
                             </div>

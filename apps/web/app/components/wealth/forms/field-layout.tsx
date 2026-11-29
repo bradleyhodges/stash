@@ -91,13 +91,17 @@ export function FieldLayout({
                                     </Badge>
                                 )}
                                 {advanced && (
-                                    <Badge variant="destructive">Advanced</Badge>
+                                    <Badge variant="destructive">
+                                        Advanced
+                                    </Badge>
                                 )}
                             </label>
 
                             {showLabel && help && (
                                 <Fragment key="help">
-                                    <InfoPopover title={label}>{help}</InfoPopover>
+                                    <InfoPopover title={label}>
+                                        {help}
+                                    </InfoPopover>
                                 </Fragment>
                             )}
                         </div>

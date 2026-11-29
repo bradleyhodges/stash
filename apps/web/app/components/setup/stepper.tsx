@@ -60,7 +60,7 @@ export const SetupStepper = () => {
                                         : isCurrentStep
                                           ? "bg-white ring-primary"
                                           : "bg-gray-300 ring-gray-300",
-                                    "transition-[width,background-color] shrink-0 grow-0 overflow-hidden rounded-full ring-2 duration-200 ease-out",
+                                    "shrink-0 grow-0 overflow-hidden rounded-full ring-2 transition-[width,background-color] duration-200 ease-out",
                                 )}
                                 key={step.id}
                                 step={step.position}

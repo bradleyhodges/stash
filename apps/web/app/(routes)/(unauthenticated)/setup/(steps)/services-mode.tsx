@@ -42,7 +42,7 @@ export const ServicesModeStep = () => {
                 <div className="w-full px-6">
                     <button
                         type="button"
-                        className="group transition-[background-color,box-shadow,scale] relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-primary bg-primary/5 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
+                        className="group relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-primary bg-primary/5 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] transition-[background-color,box-shadow,scale] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
                         onClick={() => {
                             setValue("servicesMode", "stash-pro");
                             setCurrentStep(97);
@@ -103,7 +103,7 @@ export const ServicesModeStep = () => {
                         <div className="flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border border-gray-100 bg-gray-100 transition-colors duration-200 group-hover:border-gray-200/80 group-hover:bg-gray-200/80">
                             <IconSettings
                                 stroke={2}
-                                className="group-hover:text-gray-700 size-7 text-gray-500 transition-colors duration-200"
+                                className="size-7 text-gray-500 transition-colors duration-200 group-hover:text-gray-700"
                             />
                         </div>
 

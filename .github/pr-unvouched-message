@@ -1,0 +1,14 @@
+Hey @{author}, thanks for raising a PR.
+
+Stash is maintained by small group of maintainers, so it's super important that time spent on code reviews is spent carefully. 
+
+To keep this project running, Stash only accepts pull requests from [vouched contributors](https://github.com/mitchellh/vouch#why). Your account isn't vouched yet, so <ins>this PR is being closed automatically</ins>.
+
+Importantly, **this does NOT mean that you can't contribute to Stash**. Getting vouched takes one conversation:
+
+- **Fixing a bug?** [Create an issue with the bug report template](https://github.com/bradleyhodges/stash/issues/new?type=Bug&labels=bug,needs-triage&template=bug-report.yml) (or find the existing issue) and say you'd like to fix it. If a maintainer confirms the bug they'll comment `!vouch` and label the issue, which will automatically vouch your account.
+- **Adding or changing a feature?** [Open a discussion in Feature Requests](https://github.com/bradleyhodges/stash/discussions/new?category=feature-requests) describing what and why, in your own words. A maintainer will scope it and comment `!vouch` if it's a fit.
+
+Once vouched, you can reopen this PR or open a new one that links the issue/discussion.
+
+The full policy, including what we expect around AI-assisted code, is in https://github.com/{owner}/{repo}/blob/{default_branch}/CONTRIBUTING.md
