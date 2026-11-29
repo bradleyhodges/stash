@@ -1,0 +1,13 @@
+name: Sync trusted Vouch lists
+description: Refresh inherited Stash vouches and denouncements from trusted repositories
+outputs:
+  changed:
+    description: Whether the active list or held local entries changed
+    value: ${{ steps.sync.outputs.changed }}
+runs:
+  using: composite
+  steps:
+    - name: Refresh trusted Vouch lists
+      id: sync
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/sync.mjs"

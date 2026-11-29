@@ -10,6 +10,7 @@
 **/*.tsbuildinfo
 .git
 .github
+release-notes-out
 .codex
 .superpowers
 .codex*

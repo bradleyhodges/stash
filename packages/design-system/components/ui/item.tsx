@@ -49,7 +49,7 @@ const ItemGroup = ({
                 aria-label={label}
                 aria-labelledby={labelledBy}
                 aria-describedby={describedBy}
-                className="m-0 flex w-full list-none gap-[inherit] p-0 [align-items:inherit] [flex-direction:inherit] [flex-wrap:inherit] [justify-content:inherit]"
+                className="m-0 flex w-full list-none [flex-direction:inherit] [flex-wrap:inherit] [align-items:inherit] [justify-content:inherit] gap-[inherit] p-0"
             >
                 {listRows(children)}
             </ul>

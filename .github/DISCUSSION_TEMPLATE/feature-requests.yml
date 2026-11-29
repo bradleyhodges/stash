@@ -1,0 +1,53 @@
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a feature! Please keep it to one idea per request.
+
+        **Before submitting:** Search [existing requests](https://github.com/bradleyhodges/stash/discussions/categories/feature-requests) to avoid duplicates.
+
+        This is where features get discussed before anyone writes code. A pull request
+        needs a request here that a maintainer labelled `planned`.
+        Agreement on Discord doesn't count, because only GitHub carries the label.
+        PRs without it get closed, so starting here is the fast path, not the slow one.
+
+        Write it yourself. Requests that paste AI-generated specs get closed.
+
+  - type: textarea
+    id: feature
+    attributes:
+      label: Describe the feature
+      description: What do you want, and why? Be as specific as you'd like.
+      placeholder: |
+        What would it do?
+
+        What problem does it solve?
+
+        How would it work from a user's perspective?
+    validations:
+      required: true
+
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples or references
+      description: Screenshots, mockups, or links to similar features in other apps (Actual Budget, Firefly III, YNAB, etc.)
+      placeholder: "Similar to how YNAB does..."
+
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Platform
+      options:
+        - label: Web Dashboard
+        - label: Server / API
+
+  - type: checkboxes
+    id: own_words
+    attributes:
+      label: 'I confirm that:'
+      options:
+        - label: I wrote this request myself, in my own words.
+          required: true

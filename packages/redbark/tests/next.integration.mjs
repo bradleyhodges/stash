@@ -81,7 +81,8 @@ function build() {
             process.stderr.write(data);
         });
         child.on("error", reject);
-        child.on("exit", (code) => resolve({ code, output }));
+        // Wait for both pipes to drain before checking the compiler diagnostic.
+        child.on("close", (code) => resolve({ code, output }));
     });
 }
 

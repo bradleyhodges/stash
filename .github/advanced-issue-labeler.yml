@@ -1,0 +1,28 @@
+policy:
+- template: [ "bug-report.yml" ]
+  section:
+  - id: [ "affected_area" ]
+    block-list: [ "Other" ]
+    label:
+    - name: "web"
+      keys: [ "Web Dashboard" ]
+    - name: "server"
+      keys: [ "Server/Backend", "Installation/Startup", "Notifications (Discord, webhooks, etc.)", "Rules/Violations", "Integrations" ]
+    - name: "database"
+      keys: [ "Database/Performance" ]
+
+  - id: [ "integrations" ]
+    block-list: [ "None configured yet" ]
+    label:
+    - name: "redbark"
+      keys: [ "Redbark" ]
+    - name: "coinmarketcap"
+      keys: [ "CoinMarketCap" ]
+    - name: "brandfetch"
+      keys: [ "Brandfetch" ]
+    - name: "goldapi"
+      keys: [ "GoldAPI" ]
+    - name: "openai"
+      keys: [ "OpenAI" ]
+    - name: "stripe"
+      keys: [ "Stripe" ]

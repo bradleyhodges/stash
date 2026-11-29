@@ -79,7 +79,8 @@ function type(schema) {
         case "number":
             return "number";
         case "array":
-            return `Array<${type(schema.items ?? {})}>`;
+            // Preserve grouping for union items. Biome removes redundant parentheses.
+            return `(${type(schema.items ?? {})})[]`;
         case "object": {
             const fields = Object.entries(schema.properties ?? {}).map(
                 ([key, value]) =>
@@ -88,10 +89,11 @@ function type(schema) {
                     `${comment(value.description)}${quote(key)}${schema.required?.includes(key) ? "" : "?"}: ${type(value)};`,
             );
             const extra = schema.additionalProperties;
-            if (extra)
-                fields.push(
-                    `[key: string]: ${extra === true ? "unknown" : type(extra)};`,
-                );
+            if (extra) {
+                const valueType = extra === true ? "unknown" : type(extra);
+                if (!fields.length) return `Record<string, ${valueType}>`;
+                fields.push(`[key: string]: ${valueType};`);
+            }
 
             return fields.length
                 ? `{\n${fields.join("\n")}\n}`
