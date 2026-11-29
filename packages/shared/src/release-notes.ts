@@ -5,7 +5,7 @@ import {
     isPrerelease,
     normalizeVersion,
     parseVersion,
-} from "./release-version";
+} from "./release-version.ts";
 
 export const RELEASE_CHANGE_TYPES = [
     "new",
