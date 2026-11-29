@@ -24,21 +24,18 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: echo "node_version=$(cat .github/nodejs.version)" >> $GITHUB_ENV
-      - name: "Install Node.js ${{ env.node_version }}"
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "${{ env.node_version }}"
 
-      - uses: pnpm/action-setup@v2
-        name: Install pnpm and dependencies
-        id: pnpm-install
-        with:
-          version: 12
-          run_install: true
-
-      - name: Restore next build
+      - name: Restore nextjs cache
         uses: actions/cache@v4
         id: restore-build-cache
         env:
