@@ -151,7 +151,7 @@ export const GoalsPanel = ({
     );
 
     return (
-        <Section className="h-full [&>[data-slot=frame]]:h-full">
+        <Section className="h-full *:data-[slot=frame]:h-full">
             <SectionHeader>
                 <div>
                     <div className="flex items-center gap-0.5">

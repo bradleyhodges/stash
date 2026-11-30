@@ -17,7 +17,7 @@ export const metadata: Metadata = createMetadata({
 
 export const Page = () => {
     return (
-        <div className="relative z-1 flex min-h-svh bg-[#fafafa] dark:bg-gray-900">
+        <div className="relative z-1 flex min-h-svh bg-surface-secondary dark:bg-gray-900">
             <SetupBackground />
 
             <div className="relative z-10 flex h-screen w-full flex-col items-center justify-center gap-7 p-2 sm:pb-12">

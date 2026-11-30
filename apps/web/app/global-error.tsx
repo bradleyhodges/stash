@@ -30,7 +30,7 @@ const GlobalError = ({ error, reset }: GlobalErrorProperties) => {
 
     return (
         <html lang="en" className={fonts}>
-            <body className="min-h-screen bg-[#fafafa] text-gray-950">
+            <body className="min-h-screen bg-surface-secondary text-gray-950">
                 <main className="flex min-h-screen items-center justify-center px-6 py-12">
                     <section className="w-full max-w-lg rounded-lg border border-red-200 bg-white p-8 shadow-sm">
                         <p className="text-sm font-semibold tracking-wide text-red-600 uppercase">

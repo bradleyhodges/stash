@@ -105,7 +105,7 @@ export function BudgetPayoffTab({
                             });
                             if (Number.isFinite(value)) onChange(value);
                         }}
-                        className="w-50 w-full"
+                        className="w-50"
                     />
 
                     <div className="w-full max-w-[80%] min-w-32 pt-4">
