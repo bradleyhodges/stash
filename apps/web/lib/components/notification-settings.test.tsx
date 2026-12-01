@@ -396,7 +396,7 @@ describe("notification preferences", () => {
             expect(button("Save preferences").disabled).toBe(false);
         },
     );
-    it("unsubscribes the current browser before removing the server record and stops if local cleanup fails", async () => {
+    it("removes the server record before cleaning up the current browser", async () => {
         api.currentPushHash.mockResolvedValue("current-device");
         user.devices = [
             {
@@ -409,18 +409,20 @@ describe("notification preferences", () => {
         ];
         await render(<NotificationsPage />);
         await click("Web push (0)");
+        api.mutate.mockRejectedValueOnce(new Error("Could not remove device"));
+        await click("Remove device");
+        expect(api.unsubscribeCurrentPush).not.toHaveBeenCalled();
+
         api.unsubscribeCurrentPush.mockRejectedValueOnce(new Error("Offline"));
         await click("Remove device");
-        expect(api.mutate).not.toHaveBeenCalled();
-        expect(container.textContent).toContain(
-            "Could not unsubscribe this browser",
-        );
-        await click("Remove device");
-        expect(api.mutate).toHaveBeenCalledWith({
+        expect(api.mutate).toHaveBeenLastCalledWith({
             action: "unsubscribe",
             id: "device",
         });
-        expect(api.unsubscribeCurrentPush).toHaveBeenCalledTimes(2);
+        expect(api.unsubscribeCurrentPush).toHaveBeenCalledOnce();
+        expect(container.textContent).toContain(
+            "Stash removed this device, but could not unsubscribe this browser.",
+        );
     });
     it("keeps loading and retry states under the static page heading", async () => {
         api.user.mockReturnValue({ isPending: true });
