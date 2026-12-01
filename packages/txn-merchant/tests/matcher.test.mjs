@@ -114,6 +114,37 @@ test("currency membership and debit combine with amount and text", () => {
     assert.equal(matches({ debit: false }, { debit: false }), true);
 });
 
+test("amount limits preserve valid boundary values and ignore oversized provider fields", () => {
+    const amount = `${"9".repeat(30)}.${"9".repeat(18)}`;
+    assert.equal(
+        matches({ amount: { eq: amount } }, { amount: { value: amount } }),
+        true,
+    );
+    assert.equal(
+        matches({ amount: { gt: "0" } }, { amount: { value: `${amount}9` } }),
+        false,
+    );
+    assert.equal(
+        matches(
+            { amount: { currency: { eq: "AUD" } } },
+            { amount: { currency: "AUDD" } },
+        ),
+        false,
+    );
+    assert.equal(
+        fromRedbark({ amount: `-${"9".repeat(30)}`, currency: "aud" }).debit,
+        true,
+    );
+    assert.deepEqual(
+        fromRedbark({
+            description: "Example",
+            amount: "9".repeat(32),
+            currency: "AUD",
+        }),
+        { description: "Example" },
+    );
+});
+
 test("missing, malformed and oversized required input fails closed", () => {
     for (const currency of [3, {}, false]) {
         assert.equal(

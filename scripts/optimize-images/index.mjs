@@ -4,16 +4,27 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
+    lstat,
     mkdir,
     open,
     readFile,
+    realpath,
     rename,
     rm,
     stat,
     writeFile,
 } from "node:fs/promises";
 import { availableParallelism } from "node:os";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import {
+    basename,
+    dirname,
+    extname,
+    isAbsolute,
+    join,
+    relative,
+    resolve,
+    sep,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import sharp from "sharp";
@@ -465,9 +476,32 @@ function hasMeaningfulSaving(beforeSize, afterSize) {
     );
 }
 
+/** Reject image candidates outside the worktree or reached through a symlink. */
+async function validateImagePath(path) {
+    const fromRoot = relative(repoRoot, path);
+    if (
+        !fromRoot ||
+        isAbsolute(fromRoot) ||
+        fromRoot === ".." ||
+        fromRoot.startsWith(`..${sep}`)
+    )
+        throw new Error("Image must be inside the repository");
+
+    const info = await lstat(path);
+    if (!info.isFile()) throw new Error("Image must be a regular file");
+    const [root, actual] = await Promise.all([
+        realpath(repoRoot),
+        realpath(path),
+    ]);
+    if (relative(resolve(root, fromRoot), actual) !== "")
+        throw new Error("Image must not be reached through a symbolic link");
+
+    return info;
+}
+
 export async function optimizeFile(relativeFilePath, manifest, options) {
     const filePath = resolve(repoRoot, relativeFilePath);
-    const beforeStats = await stat(filePath);
+    const beforeStats = await validateImagePath(filePath);
     const beforeHash = await hashFile(filePath);
     const cached = manifest.files[relativeFilePath];
     const profile = options.appleIcon ? "apple-icon" : "default";
@@ -595,6 +629,15 @@ export async function optimizeFile(relativeFilePath, manifest, options) {
             };
         }
 
+        // Do not replace a file another process changed while Sharp was working.
+        const current = await validateImagePath(filePath);
+        if (
+            current.dev !== beforeStats.dev ||
+            current.ino !== beforeStats.ino ||
+            current.size !== beforeStats.size ||
+            current.mtimeMs !== beforeStats.mtimeMs
+        )
+            throw new Error("Image changed during optimization");
         await rename(tempPath, filePath);
         const afterHash = await hashFile(filePath);
         const afterMetadata = await sharp(filePath, {

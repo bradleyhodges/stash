@@ -47,7 +47,11 @@ function compile(rule: Rule) {
         },
     );
 
-    return (input: TransactionInput) => {
+    return (
+        input: TransactionInput,
+        currency: string | undefined,
+        value: bigint | null,
+    ) => {
         if (rule.match.debit !== undefined && input.debit !== rule.match.debit)
             return false;
         if (d) {
@@ -67,10 +71,6 @@ function compile(rule: Rule) {
                 return false;
         }
         if (a?.currency) {
-            const currency =
-                typeof input.amount?.currency === "string"
-                    ? input.amount.currency.toUpperCase()
-                    : undefined;
             if (
                 !currency ||
                 (a.currency.eq && currency !== a.currency.eq) ||
@@ -79,7 +79,6 @@ function compile(rule: Rule) {
                 return false;
         }
         if (comparisons.length) {
-            const value = decimal(input.amount?.value);
             if (value === null) return false;
             for (const c of comparisons) {
                 if (
@@ -112,11 +111,19 @@ export function createMatcher(
     return (input) => {
         if (!input || typeof input !== "object" || Array.isArray(input))
             return { status: "unmatched" };
+
+        // Normalize only the bounded transaction amount once, even for a large catalogue.
+        const rawCurrency = input.amount?.currency;
+        const currency =
+            typeof rawCurrency === "string" && rawCurrency.length === 3
+                ? rawCurrency.toUpperCase()
+                : undefined;
+        const value = decimal(input.amount?.value);
         let winner: Rule | undefined;
         const ids: string[] = [];
         for (const entry of compiled) {
             if (winner && entry.rule.priority < winner.priority) break;
-            if (!entry.matches(input)) continue;
+            if (!entry.matches(input, currency, value)) continue;
             winner ??= entry.rule;
             ids.push(entry.rule.id);
         }

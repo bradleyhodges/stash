@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import {
+    mkdir,
+    mkdtemp,
+    readFile,
+    rm,
+    symlink,
+    writeFile,
+} from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { test } from "node:test";
 import sharp from "sharp";
@@ -21,6 +28,25 @@ test("--only replaces default scopes and icon mode requires a scope", () => {
         false,
     );
     assert.throws(() => parseArgs(["--apple-icon"]), /requires/);
+});
+
+test("image candidates must name regular files through the worktree", async (t) => {
+    const root = resolve(import.meta.dirname, "../..");
+    const directory = await mkdtemp(resolve(import.meta.dirname, "fixture-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const images = resolve(directory, "images");
+    await mkdir(images);
+    await writeFile(resolve(images, "fixture.png"), "unchanged fixture");
+    const alias = resolve(directory, "alias");
+    await symlink(images, alias, "junction");
+    await assert.rejects(
+        optimizeFile(
+            relative(root, resolve(alias, "fixture.png")),
+            { files: {} },
+            {},
+        ),
+        /must not be reached through a symbolic link/,
+    );
 });
 
 test("icons are resized and stripped even if tiny; check is read-only and repeated runs are stable", async () => {

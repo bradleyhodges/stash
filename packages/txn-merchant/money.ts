@@ -1,6 +1,7 @@
 /** Compare decimal major units exactly, with a bounded 30+18 digit representation. */
-export function decimal(value: unknown): bigint | null {
+export const decimal = (value: unknown): bigint | null => {
     if (typeof value !== "string" && typeof value !== "number") return null;
+    if (typeof value === "string" && value.length > 49) return null;
     if (
         typeof value === "number" &&
         (!Number.isFinite(value) ||
@@ -13,4 +14,4 @@ export function decimal(value: unknown): bigint | null {
     const [whole = "0", fraction = ""] = text.split(".");
 
     return BigInt(whole + fraction.padEnd(18, "0"));
-}
+};
