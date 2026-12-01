@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import type { Database } from "@repo/database";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
@@ -15,8 +17,8 @@ import NextAuth, { getServerSession } from "next-auth";
 import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { cache } from "react";
-import { ZodError } from "zod";
 
+import { createCredentialAttemptLimit } from "./credential-attempts";
 import { verifyPassword } from "./crypto";
 import { authenticatedUserId } from "./identity";
 import { keys as env } from "./keys";
@@ -56,6 +58,8 @@ const authPages = {
     signIn: "/auth",
 } satisfies NonNullable<NextAuthOptions["pages"]>;
 const restoreEpochAuth = createRestoreEpochAuth();
+const limitCredentialAttempts = createCredentialAttemptLimit();
+const dummyPasswordHash = `${randomBytes(16).toString("hex")}:${randomBytes(64).toString("hex")}`;
 
 /**
  * NextAuth configuration
@@ -77,53 +81,32 @@ export const config = {
                 },
                 password: { label: "Password", type: "password" },
             },
-            async authorize(credentials, _req) {
-                try {
-                    if (!credentials?.username || !credentials?.password) {
-                        throw new Error("Invalid credentials.");
-                    }
+            /** Check credentials within the process-wide attempt limits. */
+            authorize: async (credentials, request): Promise<SessionUser> => {
+                const parsed = signInSchema.safeParse(credentials);
+                if (!parsed.success) throw new Error("Invalid credentials.");
 
-                    const { username, password } =
-                        signInSchema.parse(credentials);
+                const { username, password } = parsed.data;
+                const sessionUser = await limitCredentialAttempts(
+                    username,
+                    request.headers?.["x-forwarded-for"],
+                    async () => {
+                        const user = await getUserFromDb(username);
+                        // Missing accounts and accounts without a password still perform scrypt.
+                        const valid = await verifyPassword(
+                            password,
+                            user?.password || dummyPasswordHash,
+                        );
+                        if (!user?.password || !valid) return null;
 
-                    let user = null;
+                        const { password: _storedPassword, ...profile } = user;
 
-                    // logic to verify if the user exists
-                    user = (await getUserFromDb(username)) as Omit<
-                        Awaited<ReturnType<typeof getUserFromDb>>,
-                        "password"
-                    > & {
-                        password?: string | null | undefined;
-                    };
+                        return profile;
+                    },
+                );
+                if (!sessionUser) throw new Error("Invalid credentials.");
 
-                    if (!user) {
-                        // No user found, so this is their first attempt to login
-                        // Optionally, this is also the place you could do a user registration
-                        throw new Error("Invalid credentials.");
-                    }
-
-                    // Verify the user's password
-                    if (
-                        !(await verifyPassword(password, user?.password ?? ""))
-                    ) {
-                        // No user found, so this is their first attempt to login
-                        // Optionally, this is also the place you could do a user registration
-                        throw new Error("Invalid credentials.");
-                    }
-
-                    // Remove the password from the user object
-                    user.password = undefined;
-                    delete user.password;
-
-                    // Return the user object without the password
-                    return user as unknown as SessionUser;
-                } catch (error) {
-                    if (error instanceof ZodError) {
-                        // Return `null` to indicate that the credentials are invalid
-                        throw new Error("Invalid credentials.");
-                    }
-                    throw error;
-                }
+                return sessionUser;
             },
         }),
     ],

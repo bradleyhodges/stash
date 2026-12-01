@@ -40,7 +40,10 @@ export const setupInputSchema = z
             .int()
             .min(1900)
             .refine((value) => value <= new Date().getUTCFullYear() - 18),
-        holidaysCountry: z.string().length(2),
+        holidaysCountry: z
+            .string()
+            .regex(/^[A-Za-z]{2}$/u)
+            .toUpperCase(),
         holidaysState: z.string().max(100).default(""),
         redbarkApiKey: optionalCredential,
         servicesMode: z.enum(["manual", "stash-pro"]),
