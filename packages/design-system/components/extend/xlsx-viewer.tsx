@@ -69,6 +69,8 @@ import {
 import * as React from "react";
 import { createPortal } from "react-dom";
 
+import { documentSizeMessage } from "./document-import-limits";
+
 const XLSX_LOADING_INDICATOR_DELAY_MS = 300;
 const XLSX_DROPDOWN_Z_INDEX_CLASS = "z-40";
 const XLSX_SEARCH_BATCH_ROW_COUNT = 500;
@@ -1439,22 +1441,38 @@ function XlsxViewerContent({
         !workbookBuffer && !loadError && !uploadedWorkbook,
         XLSX_LOADING_INDICATOR_DELAY_MS,
     );
-    async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    /** Validate the file metadata before reading a local workbook into memory. */
+    const handleUpload = async (
+        event: React.ChangeEvent<HTMLInputElement>,
+    ): Promise<void> => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (!file) return;
-        const buffer = await file.arrayBuffer();
-        setLoadError(undefined);
-        setUploadedWorkbook({
-            buffer,
-            fileName: file.name,
-            identity: `${file.name}-${file.size}-${file.lastModified}`,
-        });
-    }
+        if (file.size > XLSX_MAX_FILE_SIZE_BYTES) {
+            setLoadError(
+                documentSizeMessage("The workbook", XLSX_MAX_FILE_SIZE_BYTES),
+            );
+            return;
+        }
+
+        try {
+            const buffer = await file.arrayBuffer();
+            setLoadError(undefined);
+            setUploadedWorkbook({
+                buffer,
+                fileName: file.name,
+                identity: `${file.name}-${file.size}-${file.lastModified}`,
+            });
+        } catch {
+            setLoadError(
+                "The workbook could not be read. Choose another file.",
+            );
+        }
+    };
     const activeBuffer = uploadedWorkbook?.buffer ?? workbookBuffer;
     const activeFileName = uploadedWorkbook?.fileName ?? displayFileName;
     const activeIdentity = workbookIdentity;
-    if (!url && !uploadedWorkbook) {
+    if (!url && !uploadedWorkbook && !loadError) {
         return (
             <div
                 className={cn(
@@ -1568,6 +1586,11 @@ function XlsxViewerContent({
 
     return (
         <div className={cn("overflow-hidden", className)}>
+            {uploadError && (
+                <p role="alert" className="px-3 py-2 text-sm text-destructive">
+                    {uploadError}
+                </p>
+            )}
             <input
                 ref={fileInputRef}
                 type="file"

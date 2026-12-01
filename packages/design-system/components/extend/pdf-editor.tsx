@@ -381,7 +381,7 @@ export interface PDFEditorProps {
     toolbarActions?: React.ReactNode;
     /** Extra actions for the text selection menu. Each receives normalized page coordinates. */
     selectionActions?: PdfEditorSelectionAction[];
-    /** Persist saved signatures in localStorage. Pass a string to use a custom storage key. */
+    /** Opt in to persistent saved signatures. Pass an instance-scoped storage key when available. */
     persistSignatures?: boolean | string;
     /** Additional rubber stamp manifests to load next to the built-in library. */
     stampManifests?: string[];
@@ -2314,7 +2314,7 @@ export const PDFEditor = React.forwardRef<PDFEditorHandle, PDFEditorProps>(
             showDownload = true,
             toolbarActions,
             selectionActions,
-            persistSignatures = true,
+            persistSignatures = false,
             stampManifests,
             signatureFontsStylesheetUrl = PDF_EDITOR_DEFAULT_SIGNATURE_FONTS_URL,
             resolveScrollAreaViewport,
