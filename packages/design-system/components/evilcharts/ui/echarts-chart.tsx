@@ -2,6 +2,8 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import type { ComponentType, ReactNode } from "react";
 
+import { isChartCssColor, isChartCssName } from "../../../lib/chart-css";
+
 export const ECHARTS_RENDERERS = {
     canvas: "canvas",
     svg: "svg",
@@ -76,9 +78,12 @@ export function distributeColors(colors: string[], maxCount: number): string[] {
 
 // Emits the same CSS <ChartStyle> would: `--color-{key}-{n}` scoped to
 // `[data-chart={id}]` (light) and `.dark [data-chart={id}]` (dark).
-export function buildChartCss(id: string, config: ChartConfig): string {
+/** Build the chart's theme declarations from validated names and color values. */
+export const buildChartCss = (id: string, config: ChartConfig): string => {
+    if (!isChartCssName(id)) return "";
+
     const colorConfig = Object.entries(config).filter(
-        ([, item]) => item.colors,
+        ([key, item]) => isChartCssName(key) && item.colors,
     );
     if (!colorConfig.length) return "";
 
@@ -89,7 +94,10 @@ export function buildChartCss(id: string, config: ChartConfig): string {
                 if (!authored || authored.length === 0) return [];
 
                 return distributeColors(authored, getColorsCount(item)).map(
-                    (color, index) => `  --color-${key}-${index}: ${color};`,
+                    (color, index) =>
+                        isChartCssColor(color)
+                            ? `  --color-${key}-${index}: ${color};`
+                            : "",
                 );
             })
             .join("\n");
@@ -97,10 +105,10 @@ export function buildChartCss(id: string, config: ChartConfig): string {
     return Object.entries(THEMES)
         .map(
             ([theme, prefix]) =>
-                `${prefix} [data-chart=${id}] {\n${varsFor(theme as ThemeKey)}\n}`,
+                `${prefix} [data-chart="${id}"] {\n${varsFor(theme as ThemeKey)}\n}`,
         )
         .join("\n");
-}
+};
 
 // A single reusable 1×1 canvas normalizes ANY CSS color (hex, named, oklch, …)
 // to a concrete rgba string by painting it and reading the pixel back.

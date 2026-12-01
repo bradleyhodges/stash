@@ -5,6 +5,7 @@ import * as React from "react";
 import type * as RechartsPrimitive from "recharts";
 import type { TooltipValueType } from "recharts";
 
+import { isChartCssColor, isChartCssName } from "../../lib/chart-css";
 import { loadRecharts } from "../evilcharts/ui/recharts-loader";
 
 const ResponsiveContainer = React.lazy(() =>
@@ -102,9 +103,13 @@ function ChartContainer({
     );
 }
 
+/** Scope validated color declarations to this chart instance. */
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+    if (!isChartCssName(id)) return null;
+
     const colorConfig = Object.entries(config).filter(
-        ([, config]) => config.theme ?? config.color,
+        ([key, config]) =>
+            isChartCssName(key) && (config.theme ?? config.color),
     );
 
     if (!colorConfig.length) {
@@ -117,13 +122,15 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
                 __html: Object.entries(THEMES)
                     .map(
                         ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart="${id}"] {
 ${colorConfig
     .map(([key, itemConfig]) => {
         const color =
             itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ??
             itemConfig.color;
-        return color ? `  --color-${key}: ${color};` : null;
+        return color && isChartCssColor(color)
+            ? `  --color-${key}: ${color};`
+            : null;
     })
     .join("\n")}
 }

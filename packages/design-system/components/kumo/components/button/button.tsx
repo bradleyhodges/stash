@@ -212,8 +212,8 @@ export function LinkButton({
             )}
             href={href}
             to={typeof href === "string" ? href : undefined}
-            {...externalProps}
             {...props}
+            {...externalProps}
         >
             <IconSlot icon={IconComponent} />
             {children}

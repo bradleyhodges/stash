@@ -23,15 +23,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-// Override the worker URL with NEXT_PUBLIC_MAPLIBRE_WORKER_URL
-// to self-host the MapLibre worker. Otherwise, use the CDN worker
-const workerUrl = `https://unpkg.com/maplibre-gl@${MapLibreGL.getVersion()}/dist/maplibre-gl-worker.mjs`;
-
-MapLibreGL.setWorkerUrl(workerUrl);
-
 import { mapStyles as defaultStyles } from "./map-styles";
 
 export { mapStyles } from "./map-styles";
+
+// Serve the worker from the same build as the MapLibre client.
+MapLibreGL.setWorkerUrl(
+    new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
+);
 
 /** Forward asynchronous worker failures through the map's error event channel. */
 const reportSourceError = (map: MapLibreGL.Map, error: unknown): void => {

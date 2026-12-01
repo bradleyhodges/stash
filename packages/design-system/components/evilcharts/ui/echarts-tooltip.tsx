@@ -1,8 +1,7 @@
-import {
-    indicatorBackground,
-    type ResolvedColors,
-} from "@repo/design-system/components/evilcharts/ui/echarts-chart";
 import type { TooltipComponentOption } from "echarts/components";
+
+import { isChartCssName } from "../../../lib/chart-css";
+import { indicatorBackground, type ResolvedColors } from "./echarts-chart";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tooltip — the shared HTML shell/row primitives and the chart-agnostic option
@@ -30,17 +29,30 @@ export const tooltipVariantClass: Record<TooltipVariant, string> = {
     "frosted-glass": "bg-background/50 backdrop-blur-md",
 };
 
-// The standard series indicator swatch — a rounded square filled with the
-// series' solid var or multi-stop gradient (indicatorBackground). A chart drops
-// this into a tooltipRow's `indicatorHtml`.
-export function tooltipIndicatorHtml(key: string, colorsCount: number): string {
-    return `<div class="h-2.5 w-2.5 shrink-0 rounded-xs" style="background:${indicatorBackground(key, colorsCount)}"></div>`;
-}
+/** Escape plain chart text before ECharts inserts a tooltip as HTML. */
+const escapeTooltipText = (value: string): string =>
+    value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+
+/** Render a swatch using only keys that can safely name a CSS custom property. */
+export const tooltipIndicatorHtml = (
+    key: string,
+    colorsCount: number,
+): string => {
+    const background = isChartCssName(key)
+        ? indicatorBackground(key, colorsCount)
+        : "currentColor";
+
+    return `<div class="h-2.5 w-2.5 shrink-0 rounded-xs" style="background:${background}"></div>`;
+};
 
 // One tooltip row: indicator swatch + label/value pair. `dimmed` is a class
 // fragment (e.g. " opacity-30") appended to the row so the selection/hover dim
 // stays byte-identical to the inlined markup.
-export function tooltipRow({
+/** Compose a row from generated indicator markup and plain label and value text. */
+export const tooltipRow = ({
     indicatorHtml,
     labelText,
     valueText,
@@ -50,19 +62,20 @@ export function tooltipRow({
     labelText: string;
     valueText: string;
     dimmed: string;
-}): string {
+}): string => {
     return `<div class="flex w-full flex-wrap items-center gap-2${dimmed}">
           ${indicatorHtml}
           <div class="flex flex-1 items-center justify-between gap-4 leading-none">
-            <span class="text-muted-foreground">${labelText}</span>
-            <span class="text-foreground font-mono font-medium tabular-nums">${valueText}</span>
+            <span class="text-muted-foreground">${escapeTooltipText(labelText)}</span>
+            <span class="text-foreground font-mono font-medium tabular-nums">${escapeTooltipText(valueText)}</span>
           </div>
         </div>`;
-}
+};
 
 // The outer tooltip surface — border, padding, shadow, roundness + variant
 // classes — wrapping the axis label and the composed rows.
-export function tooltipShell({
+/** Compose the outer tooltip with an escaped axis title and generated row markup. */
+export const tooltipShell = ({
     label,
     body,
     roundness,
@@ -72,12 +85,12 @@ export function tooltipShell({
     body: string;
     roundness: TooltipRoundness;
     variant: TooltipVariant;
-}): string {
+}): string => {
     return `<div class="grid min-w-32 items-start gap-1.5 border border-border/50 px-2.5 py-1.5 text-xs shadow-xl ${roundnessClass[roundness]} ${tooltipVariantClass[variant]}">
-      <div class="font-medium text-primary">${label}</div>
+      <div class="font-medium text-primary">${escapeTooltipText(label)}</div>
       <div class="grid gap-1.5">${body}</div>
     </div>`;
-}
+};
 
 // Maps the TooltipPosition prop onto the ECharts tooltip `position` field.
 // "variable" → undefined (default follow-both-axes, current behavior); "fixed" →
