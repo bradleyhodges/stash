@@ -3,20 +3,29 @@ import {
     deserializeAnnotationItems,
     serializeAnnotationItems,
 } from "@repo/design-system/components/extend/pdf-editor-annotations";
+import { savePdfEditorDocumentCopy } from "@repo/design-system/components/extend/pdf-editor-document-session";
 import { serializeSchema } from "@repo/design-system/components/extend/schema-builder-model";
-import { renderPdfThumbnailUrl } from "@repo/design-system/lib/pdf-thumbnail-utils";
-import { afterEach, expect, it, vi } from "vitest";
+import {
+    getPdfPageCount,
+    renderPdfThumbnailUrl,
+} from "@repo/design-system/lib/pdf-thumbnail-utils";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const engine = vi.hoisted(() => ({ renders: vi.fn(), opens: vi.fn() }));
+const engine = vi.hoisted(() => ({
+    closes: vi.fn(),
+    opens: vi.fn(),
+    renders: vi.fn(),
+}));
 vi.mock(
     "../../../../packages/design-system/node_modules/@embedpdf/engines/dist/lib/pdfium/web/worker-engine.js",
     () => ({
         createPdfiumEngine: async () => ({
-            openDocumentUrl: () => ({
+            openDocumentUrl: ({ id, url }: { id: string; url: string }) => ({
                 toPromise: async () => {
-                    engine.opens();
+                    await engine.opens(url);
 
                     return {
+                        id,
                         pageCount: 1,
                         pages: [
                             { size: { width: 600, height: 800 }, index: 0 },
@@ -26,15 +35,53 @@ vi.mock(
             }),
             renderThumbnail: () => ({
                 toPromise: async () => {
-                    engine.renders();
+                    await engine.renders();
 
                     return new Blob(["pixel"], { type: "image/png" });
                 },
             }),
+            closeDocument: ({ id }: { id: string }) => ({
+                toPromise: async () => engine.closes(id),
+            }),
         }),
     }),
 );
+beforeEach(() => vi.clearAllMocks());
 afterEach(() => vi.restoreAllMocks());
+
+it("saves a PDF only when pending annotations have committed", async () => {
+    const bytes = new ArrayBuffer(4);
+    const exporter = {
+        saveAsCopy: vi.fn(() => ({ toPromise: async () => bytes })),
+    };
+    let hasPendingChanges = true;
+    const commit = vi.fn<() => Promise<boolean>>();
+    const annotations = {
+        getState: () => ({ hasPendingChanges }),
+        commit: () => ({ toPromise: commit }),
+    };
+    const failure = new Error("Annotations could not be committed");
+    commit.mockRejectedValueOnce(failure);
+    await expect(savePdfEditorDocumentCopy(exporter, annotations)).rejects.toBe(
+        failure,
+    );
+    commit.mockResolvedValueOnce(true);
+    await expect(
+        savePdfEditorDocumentCopy(exporter, annotations),
+    ).rejects.toThrow("Pending annotations could not be saved");
+    expect(exporter.saveAsCopy).not.toHaveBeenCalled();
+
+    commit.mockImplementationOnce(async () => {
+        hasPendingChanges = false;
+
+        return true;
+    });
+    await expect(
+        savePdfEditorDocumentCopy(exporter, annotations),
+    ).resolves.toBe(bytes);
+    expect(exporter.saveAsCopy).toHaveBeenCalledOnce();
+});
+
 it("returns durable thumbnail data URLs and reuses matching renders without pinning Blob URLs", async () => {
     const createObjectURL = vi.spyOn(URL, "createObjectURL");
     const first = await renderPdfThumbnailUrl({
@@ -52,6 +99,7 @@ it("returns durable thumbnail data URLs and reuses matching renders without pinn
     expect(first).toBe("data:image/png;base64,cGl4ZWw=");
     expect(repeated).toBe(first);
     expect(engine.renders).toHaveBeenCalledOnce();
+    expect(engine.closes).toHaveBeenCalledOnce();
     expect(createObjectURL).not.toHaveBeenCalled();
     for (let width = 101; width < 230; width++)
         await renderPdfThumbnailUrl({
@@ -68,6 +116,27 @@ it("returns durable thumbnail data URLs and reuses matching renders without pinn
         dpr: 1,
     });
     expect(engine.renders).toHaveBeenCalledTimes(131);
+    expect(engine.closes).toHaveBeenCalledTimes(131);
+});
+it("retries failed previews and releases each successfully opened native document", async () => {
+    const url = "blob:retry-preview";
+    const preview = { url, pageIndex: 0, width: 100, dpr: 1 };
+    engine.opens.mockRejectedValueOnce(new Error("Unable to open"));
+    engine.renders.mockRejectedValueOnce(new Error("Unable to render"));
+
+    await expect(renderPdfThumbnailUrl(preview)).rejects.toThrow(
+        "Unable to open",
+    );
+    expect(engine.closes).not.toHaveBeenCalled();
+    await expect(renderPdfThumbnailUrl(preview)).rejects.toThrow(
+        "Unable to render",
+    );
+    expect(engine.closes).toHaveBeenCalledOnce();
+    await expect(renderPdfThumbnailUrl(preview)).resolves.toContain(
+        "data:image/png",
+    );
+    await expect(getPdfPageCount(url)).resolves.toBe(1);
+    expect(engine.closes).toHaveBeenCalledTimes(3);
 });
 it("round-trips annotation binary context and keeps the export wire contract", () => {
     const original = deserializeAnnotationItems({
@@ -94,6 +163,26 @@ it("round-trips annotation binary context and keeps the export wire contract", (
     expect(() => deserializeAnnotationItems({ annotations: [null] })).toThrow(
         "Unrecognized annotation export",
     );
+});
+it("validates annotation collection, schema version, depth and target page before import", () => {
+    const annotation = { id: "annotation", pageIndex: 0, type: 1 };
+    expect(deserializeAnnotationItems([{ annotation }], 1)).toHaveLength(1);
+    const nested = Array.from({ length: 20 }).reduce<unknown>(
+        (value) => ({ child: value }),
+        "leaf",
+    );
+
+    for (const payload of [
+        { version: 2, annotations: [{ annotation }] },
+        [{ annotation: { ...annotation, pageIndex: 1 } }],
+        [{ annotation: { ...annotation, type: "text" } }],
+        [{ annotation: { ...annotation, custom: nested } }],
+        [{ annotation, ctx: { data: 123 } }],
+        Array.from({ length: 5_001 }, () => ({ annotation })),
+    ])
+        expect(() => deserializeAnnotationItems(payload, 1)).toThrow(
+            "Unrecognized annotation export",
+        );
 });
 it("keeps every real document page in exactly one initial split", () => {
     const splits = createInitialSplits(11);

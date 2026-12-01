@@ -3,6 +3,10 @@
 import type { DocxEditorController } from "@extend-ai/react-docx";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+import {
+    documentSizeMessage,
+    MAX_DOCX_IMPORT_BYTES,
+} from "./document-import-limits";
 import { useDocumentFile } from "./use-document-source";
 
 interface DocxDocumentImportOptions {
@@ -37,6 +41,7 @@ export const useDocxDocumentImport = ({
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     );
     const source = file ?? remote.file;
+    const oversized = !!source && source.size > MAX_DOCX_IMPORT_BYTES;
     const queue = useRef<Promise<void> | null>(null);
     const [completed, setCompleted] = useState<{
         source: File;
@@ -45,7 +50,7 @@ export const useDocxDocumentImport = ({
 
     useEffect(() => {
         setCompleted(null);
-        if (!source) return;
+        if (!source || oversized) return;
 
         let current = true;
         // The importer replaces a shared editor model. Finish an in-flight call before starting its successor.
@@ -79,6 +84,7 @@ export const useDocxDocumentImport = ({
         };
     }, [
         source,
+        oversized,
         importDocxFile,
         setActivePage,
         setReportedPageCount,
@@ -86,6 +92,14 @@ export const useDocxDocumentImport = ({
     ]);
 
     // Remote status is already reactive. Never show an earlier import's error or page while its replacement loads.
+    if (oversized)
+        return {
+            isLoadingDocument: false,
+            loadError: documentSizeMessage(
+                "A DOCX document",
+                MAX_DOCX_IMPORT_BYTES,
+            ),
+        };
     if (!source)
         return {
             isLoadingDocument: remote.isLoading,

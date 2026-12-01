@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeDocumentWebLink } from "./document-links";
 import { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
 
 export { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
@@ -1416,6 +1417,7 @@ export function PdfEditorLinkDialog({
     const [tab, setTab] = React.useState<LinkTab>("url");
     const [url, setUrl] = React.useState("");
     const [pageNumber, setPageNumber] = React.useState(1);
+    const urlErrorId = React.useId();
     const totalPages = Math.max(scrollState.totalPages, 1);
     const annotationScope = React.useMemo(
         () => annotationCapability?.forDocument(documentId) ?? null,
@@ -1450,17 +1452,15 @@ export function PdfEditorLinkDialog({
             setPageNumber(existing.pageNumber ?? 1);
         }
     }
+    const normalizedUrl = normalizeDocumentWebLink(url, true);
+    const invalidUrl = url.length > 0 && normalizedUrl === null;
     const buildTarget = (): PdfLinkTarget | null => {
         if (tab === "url") {
-            const trimmed = url.trim();
-            if (!trimmed) return null;
-            const normalized = /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
-                ? trimmed
-                : `https://${trimmed}`;
+            if (!normalizedUrl) return null;
 
             return {
                 type: "action",
-                action: { type: PdfActionType.URI, uri: normalized },
+                action: { type: PdfActionType.URI, uri: normalizedUrl },
             };
         }
 
@@ -1576,7 +1576,7 @@ export function PdfEditorLinkDialog({
             applyLinks([]);
         }
     };
-    const canSubmit = tab === "url" ? url.trim().length > 0 : pageNumber >= 1;
+    const canSubmit = tab === "url" ? normalizedUrl !== null : pageNumber >= 1;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1621,6 +1621,10 @@ export function PdfEditorLinkDialog({
                                 id="pdf-editor-link-url"
                                 autoFocus
                                 placeholder="https://example.com"
+                                aria-invalid={invalidUrl}
+                                aria-describedby={
+                                    invalidUrl ? urlErrorId : undefined
+                                }
                                 value={url}
                                 onChange={(
                                     event: React.ChangeEvent<HTMLInputElement>,
@@ -1632,6 +1636,14 @@ export function PdfEditorLinkDialog({
                                         handleSubmit();
                                 }}
                             />
+                            {invalidUrl ? (
+                                <p
+                                    id={urlErrorId}
+                                    className="text-sm text-destructive"
+                                >
+                                    Enter a valid HTTP or HTTPS address.
+                                </p>
+                            ) : null}
                         </div>
                     ) : (
                         <div className="grid gap-1">

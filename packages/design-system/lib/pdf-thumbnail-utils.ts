@@ -1,13 +1,13 @@
 import type { PdfDocumentObject, PdfEngine } from "@embedpdf/models";
 
-// The worker and its WebAssembly binary must use the same PDFium release.
-const PDFIUM_VERSION = "2.15.1";
-const PDFIUM_WASM_URL = `https://cdn.jsdelivr.net/npm/@embedpdf/pdfium@${PDFIUM_VERSION}/dist/pdfium.wasm`;
+// Resolve the worker's matching, lockfile-pinned binary as an application asset.
+const PDFIUM_WASM_URL = new URL("@embedpdf/pdfium/pdfium.wasm", import.meta.url)
+    .href;
 
 let sharedEnginePromise: Promise<PdfEngine> | null = null;
-const pdfDocumentCache = new Map<string, Promise<PdfDocumentObject>>();
 const thumbnailUrlCache = new Map<string, Promise<string | null>>();
 const MAX_THUMBNAIL_CACHE_ENTRIES = 128;
+let nextPreviewId = 0;
 
 function thumbnailDataUrl(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -25,35 +25,49 @@ function thumbnailDataUrl(blob: Blob): Promise<string> {
     });
 }
 
-export function loadSharedPdfEngine() {
-    sharedEnginePromise ??= import(
-        "@embedpdf/engines/pdfium-worker-engine"
-    ).then(({ createPdfiumEngine }) => createPdfiumEngine(PDFIUM_WASM_URL, {}));
-
-    return sharedEnginePromise;
-}
-
-export async function loadPdfDocument(url: string) {
-    let documentPromise = pdfDocumentCache.get(url);
-
-    if (!documentPromise) {
-        documentPromise = loadSharedPdfEngine().then((engine) =>
-            engine
-                .openDocumentUrl(
-                    { id: url, url },
-                    { mode: url.startsWith("blob:") ? "full-fetch" : "auto" },
-                )
-                .toPromise(),
+/** Share one worker and allow a failed initial module load to be retried. */
+export const loadSharedPdfEngine = (): Promise<PdfEngine> => {
+    if (!sharedEnginePromise) {
+        const loading = import("@embedpdf/engines/pdfium-worker-engine").then(
+            ({ createPdfiumEngine }) => createPdfiumEngine(PDFIUM_WASM_URL, {}),
         );
-        pdfDocumentCache.set(url, documentPromise);
+        sharedEnginePromise = loading;
+        void loading.catch(() => {
+            if (sharedEnginePromise === loading) sharedEnginePromise = null;
+        });
     }
 
-    return documentPromise;
-}
+    return sharedEnginePromise;
+};
 
-export async function getPdfPageCount(url: string) {
-    return (await loadPdfDocument(url)).pageCount;
-}
+/**
+ * Own a temporary PDF document for one preview operation and release it on completion.
+ *
+ * @param url - The source document URL.
+ * @param read - The operation to run while the native document is open.
+ * @returns The operation result.
+ */
+const withPdfDocument = async <Result>(
+    url: string,
+    read: (engine: PdfEngine, document: PdfDocumentObject) => Promise<Result>,
+): Promise<Result> => {
+    const engine = await loadSharedPdfEngine();
+    const document = await engine
+        .openDocumentUrl(
+            { id: `thumbnail-preview-${nextPreviewId++}`, url },
+            { mode: url.startsWith("blob:") ? "full-fetch" : "auto" },
+        )
+        .toPromise();
+    try {
+        return await read(engine, document);
+    } finally {
+        await engine.closeDocument(document).toPromise();
+    }
+};
+
+/** Get the page count without retaining the document in the worker. */
+export const getPdfPageCount = (url: string): Promise<number> =>
+    withPdfDocument(url, async (_engine, document) => document.pageCount);
 
 export function renderPdfThumbnailUrl({
     dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1,
@@ -70,11 +84,7 @@ export function renderPdfThumbnailUrl({
     let thumbnailPromise = thumbnailUrlCache.get(cacheKey);
 
     if (!thumbnailPromise) {
-        thumbnailPromise = (async () => {
-            const [engine, document] = await Promise.all([
-                loadSharedPdfEngine(),
-                loadPdfDocument(url),
-            ]);
+        thumbnailPromise = withPdfDocument(url, async (engine, document) => {
             const page = document.pages[pageIndex];
 
             if (!page) return null;
@@ -90,7 +100,7 @@ export function renderPdfThumbnailUrl({
 
             // A data URL remains valid after cache eviction and pins no Blob resource.
             return thumbnailDataUrl(blob);
-        })();
+        });
         thumbnailUrlCache.set(cacheKey, thumbnailPromise);
         if (thumbnailUrlCache.size > MAX_THUMBNAIL_CACHE_ENTRIES) {
             const oldestKey = thumbnailUrlCache.keys().next().value;

@@ -110,6 +110,13 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import * as React from "react";
+import { toast } from "sonner";
+
+import {
+    documentSizeMessage,
+    MAX_DOCX_IMAGE_BYTES,
+} from "./document-import-limits";
+import { normalizeDocxLink } from "./document-links";
 
 function ArrowExpandDiagonal01Glyph(props: InlineRegistryIconProps) {
     return <IconArrowDownRight {...props} />;
@@ -1140,17 +1147,17 @@ function DocxEditorContent({
         const file = event.target.files?.[0];
         event.target.value = "";
         if (!file) return;
+        if (file.size > MAX_DOCX_IMAGE_BYTES) {
+            toast.error(documentSizeMessage("An image", MAX_DOCX_IMAGE_BYTES));
+
+            return;
+        }
         await editor.insertImageFile(file);
     }
     function openLinkEditor() {
         setLinkDraft(editor.selectedLink ?? "");
         setLinkEditorOpen(true);
     }
-    function applyLink() {
-        editor.setLink(linkDraft.trim() || undefined);
-        setLinkEditorOpen(false);
-    }
-
     return (
         <div
             className={cn(
@@ -1196,7 +1203,6 @@ function DocxEditorContent({
                     <DocxLinkEditor
                         linkDraft={linkDraft}
                         setLinkDraft={setLinkDraft}
-                        applyLink={applyLink}
                         setLinkEditorOpen={setLinkEditorOpen}
                         editor={editor}
                     />
@@ -2455,48 +2461,72 @@ function DocxEditablePages({
 interface DocxLinkEditorProps {
     linkDraft: string;
     setLinkDraft: React.Dispatch<React.SetStateAction<string>>;
-    applyLink: () => void;
     setLinkEditorOpen: React.Dispatch<React.SetStateAction<boolean>>;
     editor: DocxEditorController;
 }
 function DocxLinkEditor({
     linkDraft,
     setLinkDraft,
-    applyLink,
     setLinkEditorOpen,
     editor,
 }: DocxLinkEditorProps) {
+    const errorId = React.useId();
+    const link = normalizeDocxLink(linkDraft);
+    const invalidLink = linkDraft.trim().length > 0 && link === null;
+
+    /** Apply a validated link or clear the selected link for a blank input. */
+    const applyLink = (): void => {
+        if (invalidLink) return;
+
+        editor.setLink(link ?? undefined);
+        setLinkEditorOpen(false);
+    };
+
     return (
-        <div className="absolute top-3 left-1/2 z-50 flex w-[min(420px,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-lg border bg-background p-2 shadow-lg">
-            <Input
-                value={linkDraft}
-                onChange={(event) => setLinkDraft(event.target.value)}
-                onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                        event.preventDefault();
-                        applyLink();
-                    }
-                    if (event.key === "Escape") {
+        <div className="absolute top-3 left-1/2 z-50 w-[min(420px,calc(100%-2rem))] -translate-x-1/2 rounded-lg border bg-background p-2 shadow-lg">
+            <div className="flex items-center gap-2">
+                <Input
+                    value={linkDraft}
+                    onChange={(event) => setLinkDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                            event.preventDefault();
+                            applyLink();
+                        }
+                        if (event.key === "Escape") {
+                            setLinkEditorOpen(false);
+                        }
+                    }}
+                    placeholder="https://example.com"
+                    aria-label="Link URL"
+                    aria-invalid={invalidLink}
+                    aria-describedby={invalidLink ? errorId : undefined}
+                />
+                <Button
+                    type="button"
+                    size="sm"
+                    disabled={invalidLink}
+                    onClick={applyLink}
+                >
+                    Apply
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                        editor.setLink(undefined);
                         setLinkEditorOpen(false);
-                    }
-                }}
-                placeholder="https://example.com"
-                aria-label="Link URL"
-            />
-            <Button type="button" size="sm" onClick={applyLink}>
-                Apply
-            </Button>
-            <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                    editor.setLink(undefined);
-                    setLinkEditorOpen(false);
-                }}
-            >
-                Clear
-            </Button>
+                    }}
+                >
+                    Clear
+                </Button>
+            </div>
+            {invalidLink ? (
+                <p id={errorId} className="mt-2 text-sm text-destructive">
+                    Enter a valid HTTP or HTTPS address or a document bookmark.
+                </p>
+            ) : null}
         </div>
     );
 }
