@@ -289,6 +289,7 @@ export const deliverOne = async (
     if (!row) return null;
     let result: DeliveryResult;
     let stage = "configuration";
+    let currentSubscription: string | null = null;
     const privateValues: string[] = [];
     try {
         const app = await configuration(signal);
@@ -369,8 +370,9 @@ export const deliverOne = async (
                           signal,
                       )
                     : null;
-                recipient = device
-                    ? unseal(device.subscription, `push:${row.user}`)
+                currentSubscription = device?.subscription ?? null;
+                recipient = currentSubscription
+                    ? unseal(currentSubscription, `push:${row.user}`)
                     : "";
             }
             privateValues.push(recipient, credential);
@@ -439,16 +441,20 @@ export const deliverOne = async (
                 result.retrySeconds ?? 60 * Math.max(1, row.attempts) ** 2,
         });
         stage = "persist_device";
-        if (row.device_id) {
-            if (result.expiredDevice)
-                await queryRows(
-                    db,
-                    sql`delete from stash.push_subscription where id=${row.device_id} and "user"=${row.user}`,
+        if (row.device_id && currentSubscription) {
+            if (result.expiredDevice) {
+                const expiry = sql`delete from stash.push_subscription where id=${row.device_id} and "user"=${row.user} and subscription=${currentSubscription}`;
+                const maintenanceSignal = AbortSignal.timeout(5000);
+
+                // Retry cleanup for the subscription used in this delivery, preserving replacements.
+                await queryRows(db, expiry, maintenanceSignal).catch(() =>
+                    queryRows(db, expiry, maintenanceSignal),
                 );
-            else if (result.status === "accepted")
+            } else if (result.status === "accepted")
                 await queryRows(
                     db,
-                    sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user}`,
+                    sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user} and subscription=${currentSubscription}`,
+                    AbortSignal.timeout(5000),
                 );
         }
     } catch (error) {
@@ -465,7 +471,7 @@ export const deliverOne = async (
             },
             privateValues,
         );
-        throw error;
+        if (stage === "persist_delivery") throw error;
     }
 
     return result.status;

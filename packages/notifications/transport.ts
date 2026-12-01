@@ -25,19 +25,29 @@ export interface DeliveryResult {
     retrySeconds?: number;
     expiredDevice?: boolean;
 }
-export function responseResult(
+/** Convert a provider retry hint to seconds within the queue's supported interval. */
+const retryDelay = (header: string | null): number => {
+    const value = header?.trim() ?? "";
+    const seconds = /^\d+(?:\.\d+)?$/.test(value)
+        ? Number(value)
+        : (Date.parse(value) - Date.now()) / 1000;
+
+    return Number.isNaN(seconds)
+        ? 60
+        : Math.max(60, Math.min(86400, Math.ceil(seconds)));
+};
+
+/** Classify provider responses without retrying a request that may have succeeded. */
+export const responseResult = (
     status: number,
     retryAfter: string | null = null,
-): DeliveryResult {
+): DeliveryResult => {
     if (status >= 200 && status < 300) return { status: "accepted" };
     if (status === 429)
         return {
             status: "pending",
             code: "provider_rate_limited",
-            retrySeconds: Math.max(
-                60,
-                Math.min(86400, Math.ceil(Number(retryAfter) || 60)),
-            ),
+            retrySeconds: retryDelay(retryAfter),
         };
     if (status >= 500)
         return { status: "uncertain", code: "provider_response_uncertain" };
@@ -49,7 +59,7 @@ export function responseResult(
                 ? "provider_credentials_rejected"
                 : "provider_request_rejected",
     };
-}
+};
 export interface DeliveryInput {
     id: string;
     attempt?: number;
