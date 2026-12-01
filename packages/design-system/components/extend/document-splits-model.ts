@@ -76,17 +76,20 @@ export const removeDocumentSplit = (
     });
 };
 
-/** Move a page to its hovered split and apply its final index when the drag ends. */
+/** Preview group transfers and resolve the final drop against the drag-start order. */
 export const moveDocumentSplitPage = (
     splits: DocumentSplit[],
     pageId: PageId,
     overId: string,
     finalize: boolean,
+    initialSplits: DocumentSplit[] = splits,
 ): DocumentSplit[] => {
     if (pageId === overId) return splits;
 
-    const source = splits.find((split) => split.pages.includes(pageId));
-    const target = splits.find(
+    // Hover previews may already have inserted the page and shifted the target index.
+    const groups = finalize ? initialSplits : splits;
+    const source = groups.find((split) => split.pages.includes(pageId));
+    const target = groups.find(
         (split) =>
             split.id === overId || split.pages.some((page) => page === overId),
     );
@@ -94,11 +97,11 @@ export const moveDocumentSplitPage = (
 
     const targetPages: readonly string[] = target.pages;
     const overIndex = targetPages.indexOf(overId);
-    if (source === target && (!finalize || overIndex < 0)) return splits;
+    if (source === target && (!finalize || overIndex < 0)) return groups;
 
     // Hover may move a page between groups. Within a group, the drop chooses its final slot.
     const insertIndex = overIndex < 0 ? target.pages.length : overIndex;
-    return splits.map((split) => {
+    return groups.map((split) => {
         if (split !== source && split !== target) return split;
         const pages = split.pages.filter((page) => page !== pageId);
         if (split === target) pages.splice(insertIndex, 0, pageId);

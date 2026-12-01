@@ -445,6 +445,12 @@ export function DocumentSplits({
                 return;
             }
             if (event.active.data.current?.type !== "page" || !event.over) {
+                if (
+                    dragStartSplitsRef.current &&
+                    !areSplitGroupsEqual(splits, dragStartSplitsRef.current)
+                ) {
+                    onSplitsChange(dragStartSplitsRef.current);
+                }
                 dragStartSplitsRef.current = null;
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
@@ -458,8 +464,10 @@ export function DocumentSplits({
                 pageId,
                 String(event.over.id),
                 true,
+                dragStartSplitsRef.current ?? splits,
             );
-            if (nextSplits !== splits) onSplitsChange(nextSplits);
+            if (!areSplitGroupsEqual(splits, nextSplits))
+                onSplitsChange(nextSplits);
             dragStartSplitsRef.current = null;
             setDraggedPageId(null);
             setActiveSplitGroupId(null);

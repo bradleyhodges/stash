@@ -214,9 +214,18 @@ it("uses the final hovered page when dropping into a different split", () => {
         hovered,
     );
 
-    const dropped = moveDocumentSplitPage(hovered, "page-2", "page-6", true);
+    const dropped = moveDocumentSplitPage(
+        hovered,
+        "page-2",
+        "page-6",
+        true,
+        splits,
+    );
     expect(dropped[0].pages).toEqual(["page-1", "page-3"]);
-    expect(dropped[1].pages).toEqual(["page-4", "page-5", "page-6", "page-2"]);
+    expect(dropped[1].pages).toEqual(["page-4", "page-5", "page-2", "page-6"]);
+    expect(dropped).toEqual(
+        moveDocumentSplitPage(splits, "page-2", "page-6", true),
+    );
     expect(dropped.flatMap((split) => split.pages).sort()).toEqual(
         splits.flatMap((split) => split.pages).sort(),
     );
