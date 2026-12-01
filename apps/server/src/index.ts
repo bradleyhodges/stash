@@ -110,6 +110,7 @@ export async function start() {
                 : {}),
             migrate: async (signal, progress) => {
                 progress?.({ phase: "recovery" });
+                await services.backups.initialize(signal);
                 await reconcileRecoveryFiles({ signal });
                 await services.recovery.initialize(signal);
                 background.reconciled(signal);

@@ -1,5 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+    chmod,
+    lstat,
+    mkdir,
+    open,
+    rename,
+    rm,
+    stat,
+    writeFile,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,6 +56,13 @@ function validatePassword(password, label) {
     }
 }
 
+/** Restrict existing secret volumes as well as directories created on first startup. */
+async function secureDirectory(directory) {
+    const entry = await lstat(directory);
+    if (!entry.isDirectory()) throw new Error("Invalid credential directory");
+    await chmod(directory, 0o700);
+}
+
 async function passwordPlan(
     directory,
     supplied,
@@ -55,7 +72,22 @@ async function passwordPlan(
 ) {
     let existing;
     try {
-        existing = await readFile(join(directory, "password"), "utf8");
+        await secureDirectory(directory);
+        const path = join(directory, "password");
+        if (!(await lstat(path)).isFile())
+            throw new Error("Invalid credential file");
+        const file = await open(
+            path,
+            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+        );
+        try {
+            if (!(await file.stat()).isFile())
+                throw new Error("Invalid credential file");
+            await file.chmod(0o600);
+            existing = await file.readFile("utf8");
+        } finally {
+            await file.close();
+        }
     } catch (error) {
         if (error.code !== "ENOENT") {
             throw new DatabaseCredentialsError(
@@ -94,7 +126,7 @@ async function writeConnectionUrl(directory, username, password) {
         `.database-url-${randomBytes(8).toString("hex")}`,
     );
     try {
-        await writeFile(temporary, url.toString(), { flag: "wx", mode: 0o644 });
+        await writeFile(temporary, url.toString(), { flag: "wx", mode: 0o600 });
         await rename(temporary, join(directory, "database-url"));
     } finally {
         await rm(temporary, { force: true });
@@ -127,11 +159,12 @@ export async function provisionDatabaseCredentials(
         ),
     ]);
     for (const plan of plans) {
-        await mkdir(plan.directory, { recursive: true, mode: 0o755 });
+        await mkdir(plan.directory, { recursive: true, mode: 0o700 });
+        await secureDirectory(plan.directory);
         if (plan.create) {
             await writeFile(join(plan.directory, "password"), plan.password, {
                 flag: "wx",
-                mode: 0o644,
+                mode: 0o600,
             });
         }
     }

@@ -595,6 +595,51 @@ test("API failures become durable retries with Retry-After and request IDs", asy
     });
 });
 
+test("a deterministic page-validation failure is recorded without a retry", async () => {
+    const h = harness([roots()[0]], {
+        requestWithResponse: async () => ({ data: {}, metadata: meta }),
+    });
+    await consume(h.options);
+    const failed = h.calls.find((call) => call.action === "fail");
+    assert.ok(failed);
+    assert.equal(failed.data.retry, false);
+    assert.equal(failed.data.skip, false);
+});
+
+test("the lease heartbeat stops a pending request when ownership is lost", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const h = harness([]);
+    const { promise: started, resolve: start } = Promise.withResolvers();
+    h.options.client.getMe = async (_input, { signal }) => {
+        start();
+        return new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), {
+                once: true,
+            });
+        });
+    };
+    const call = h.options.store.call.bind(h.options.store);
+    h.options.store.call = async (action, data) => {
+        if (action === "renew") {
+            h.calls.push({ action });
+            return { owned: false };
+        }
+        return call(action, data);
+    };
+
+    const stopped = assert.rejects(
+        consume(h.options),
+        code("lease_or_revision_lost"),
+    );
+    await started;
+    t.mock.timers.tick(110_000);
+    await stopped;
+    assert.deepEqual(
+        h.calls.map(({ action }) => action),
+        ["acquire", "profile", "renew", "release"],
+    );
+});
+
 test("heavy-tier throttling defers sibling tasks across runs and resumes the saved page", async () => {
     let time = 0;
     const requests = [];

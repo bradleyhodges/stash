@@ -184,7 +184,6 @@ export function createBackupService(options: BackupServiceOptions) {
     const stopping = new AbortController();
     const operations = new Set<Promise<unknown>>();
     const streams = new Set<ReadStream>();
-    const prepared = new Set<string>();
     async function initialize() {
         await privateDirectory(options.directory);
         await privateDirectory(archives);
@@ -279,8 +278,9 @@ export function createBackupService(options: BackupServiceOptions) {
             );
         }
     }
-    async function cleanAbandonedCreations(signal: AbortSignal) {
-        // Every creator holds this same cross-process lock, so no matching directory is live here.
+    /** Remove sensitive staging left by interrupted operations while holding the backup lock. */
+    const cleanAbandonedWork = async (signal: AbortSignal): Promise<void> => {
+        // Backup creation and prepared-restore consumers both keep this lock until cleanup.
         let visited = 0;
         for await (const entry of await opendir(work)) {
             signal.throwIfAborted();
@@ -288,14 +288,28 @@ export function createBackupService(options: BackupServiceOptions) {
                 throw new Error(
                     "Backup work directory contains too many entries",
                 );
-            if (!/^create-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+            if (!/^(?:create|restore)-[A-Za-z0-9]{6}$/.test(entry.name))
+                continue;
             if (!entry.isDirectory() || entry.isSymbolicLink())
                 throw new Error("Invalid backup staging directory");
             await removeWorking(join(work, entry.name));
         }
-    }
+    };
 
     return {
+        initialize: (signal: AbortSignal) =>
+            run(
+                (combined) =>
+                    withBackupLock(
+                        options.directory,
+                        combined,
+                        async (locked) => {
+                            await initialize();
+                            await cleanAbandonedWork(locked);
+                        },
+                    ),
+                signal,
+            ),
         settings: () =>
             run(async () => {
                 const current = await settings();
@@ -376,12 +390,12 @@ export function createBackupService(options: BackupServiceOptions) {
                         combined,
                         async (locked) => {
                             const config = await settings();
+                            await cleanAbandonedWork(locked);
                             const recovery = config.encryption
                                 ? await readKey()
                                 : null;
                             if (config.encryption && !recovery)
                                 throw new BackupError("recovery_key_required");
-                            await cleanAbandonedCreations(locked);
                             const createdAt = new Date(clock()).toISOString();
                             const sequence =
                                 ((await list())[0]?.sequence ?? 0) + 1;
@@ -580,11 +594,19 @@ export function createBackupService(options: BackupServiceOptions) {
                     throw error;
                 }
             }),
-        prepareRestore: (id: string, key?: string, signal?: AbortSignal) =>
-            run(async (combined) => {
-                let ownedStaging: string | undefined;
-                try {
-                    const result = await withBackupLock(
+        /** Use verified local backup contents only while holding the staging lock. */
+        withPreparedRestore: <T>(
+            id: string,
+            key: string | undefined,
+            operation: (
+                archive: { directory: string; manifest: BackupManifest },
+                signal: AbortSignal,
+            ) => Promise<T>,
+            signal?: AbortSignal,
+        ): Promise<T> =>
+            run(
+                (combined) =>
+                    withBackupLock(
                         options.directory,
                         combined,
                         async (locked) => {
@@ -601,63 +623,55 @@ export function createBackupService(options: BackupServiceOptions) {
                             const staging = await mkdtemp(
                                 join(work, "restore-"),
                             );
-                            ownedStaging = staging;
-                            let source = input;
-                            if (metadata.encryption === "aes-256-gcm") {
-                                if (!key || !/^[a-f0-9]{64}$/i.test(key))
-                                    throw new Error(
-                                        "A valid recovery key is required",
+                            let result: T;
+                            try {
+                                let source = input;
+                                if (metadata.encryption === "aes-256-gcm") {
+                                    if (!key || !/^[a-f0-9]{64}$/i.test(key))
+                                        throw new Error(
+                                            "A valid recovery key is required",
+                                        );
+                                    source = join(staging, "decrypted.tar.gz");
+                                    await decryptArchive(
+                                        input,
+                                        source,
+                                        Buffer.from(key, "hex"),
+                                        locked,
                                     );
-                                source = join(staging, "decrypted.tar.gz");
-                                await decryptArchive(
-                                    input,
+                                }
+                                const directory = join(staging, "contents");
+                                const archive = await extractArchive({
                                     source,
-                                    Buffer.from(key, "hex"),
+                                    stagingDirectory: directory,
+                                    signal: locked,
+                                });
+                                await options.validateDump(
+                                    join(directory, "database.dump"),
+                                    staging,
                                     locked,
                                 );
+                                if (source !== input) await unlink(source);
+                                instanceSecretsSchema.parse(
+                                    await readPrivateJson(
+                                        join(directory, "instance.json"),
+                                    ),
+                                );
+
+                                locked.throwIfAborted();
+                                result = await operation(
+                                    { directory, manifest: archive.manifest },
+                                    locked,
+                                );
+                            } catch (error) {
+                                await removeWorking(staging, error);
+                                throw error;
                             }
-                            const directory = join(staging, "contents");
-                            const archive = await extractArchive({
-                                source,
-                                stagingDirectory: directory,
-                                signal: locked,
-                            });
-                            await options.validateDump(
-                                join(directory, "database.dump"),
-                                staging,
-                                locked,
-                            );
-                            if (source !== input) await unlink(source);
-                            instanceSecretsSchema.parse(
-                                await readPrivateJson(
-                                    join(directory, "instance.json"),
-                                ),
-                            );
-
-                            return {
-                                staging,
-                                directory,
-                                manifest: archive.manifest,
-                                dispose: async () => {
-                                    await removeWorking(staging);
-                                    prepared.delete(staging);
-                                },
-                            };
+                            await removeWorking(staging);
+                            return result;
                         },
-                    );
-                    combined.throwIfAborted();
-                    prepared.add(result.staging);
-
-                    return {
-                        directory: result.directory,
-                        manifest: result.manifest,
-                        dispose: result.dispose,
-                    };
-                } catch (error) {
-                    if (ownedStaging) await removeWorking(ownedStaging, error);
-                    throw error;
-                }
-            }, signal),
+                    ),
+                signal,
+            ),
         async close() {
             stopping.abort();
             for (const stream of streams) stream.destroy();
@@ -676,10 +690,6 @@ export function createBackupService(options: BackupServiceOptions) {
                         }),
                 ),
             );
-            for (const staging of prepared) {
-                await removeWorking(staging);
-                prepared.delete(staging);
-            }
         },
     };
 }

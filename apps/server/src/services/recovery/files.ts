@@ -6,11 +6,12 @@ import {
     open,
     opendir,
     readdir,
+    realpath,
     rename,
     rm,
     statfs,
 } from "node:fs/promises";
-import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, parse, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 import { z } from "zod";
@@ -21,6 +22,7 @@ import {
     syncDirectory,
     writePrivateJson,
 } from "../backups/private-files.js";
+import { canonicalServicePath, containsPath } from "../paths.js";
 
 const operationId = z.uuid();
 const identitySchema = z.strictObject({
@@ -174,26 +176,17 @@ const configuration = (options: Options): Options => {
         )
     )
         throw new Error("Invalid recovery file roots");
-    const comparable = paths.map((path) =>
-        process.platform === "win32"
-            ? resolve(path).toLowerCase()
-            : resolve(path),
-    );
-    for (let i = 0; i < comparable.length; i++)
-        for (let j = i + 1; j < comparable.length; j++) {
-            const from = relative(comparable[i], comparable[j]);
-            const reverse = relative(comparable[j], comparable[i]);
-            if (
-                [from, reverse].some(
-                    (value) =>
-                        !value ||
-                        (!isAbsolute(value) &&
-                            value !== ".." &&
-                            !value.startsWith(`..${sep}`)),
+    for (const locations of [
+        paths.map((path) => resolve(path)),
+        paths.map(canonicalServicePath),
+    ])
+        for (let i = 0; i < locations.length; i++)
+            for (let j = i + 1; j < locations.length; j++)
+                if (
+                    containsPath(locations[i], locations[j]) ||
+                    containsPath(locations[j], locations[i])
                 )
-            )
-                throw new Error("Recovery file roots overlap");
-        }
+                    throw new Error("Recovery file roots overlap");
     if (
         options.binding !== undefined &&
         !/^[a-f0-9]{64}$/.test(options.binding)
@@ -546,6 +539,36 @@ export const prepareRecoveryFiles = async (
         input.sources.some((path) => path !== null && !isAbsolute(path))
     )
         throw new Error("Invalid recovery file sources");
+
+    // A restore source must be separate from every live tree and from the transaction journal.
+    const journalRoot = canonicalServicePath(options.journalDirectory);
+    const operationRoot = join(journalRoot, "operations", id);
+    const targets = options.roots.map((root) =>
+        canonicalServicePath(root.target),
+    );
+    const sources = await Promise.all(
+        input.sources.map(async (source) => {
+            if (source === null) return null;
+            if (!(await inspect(source))?.directory)
+                throw new Error("Invalid recovery source directory");
+            const path = await realpath(source);
+            if (
+                targets.some(
+                    (target) =>
+                        containsPath(target, path) ||
+                        containsPath(path, target),
+                ) ||
+                containsPath(path, journalRoot) ||
+                // Production extracts into a private candidate inside this operation's directory.
+                (containsPath(journalRoot, path) &&
+                    (!containsPath(operationRoot, path) ||
+                        containsPath(path, operationRoot)))
+            )
+                throw new Error("Recovery file sources overlap managed paths");
+
+            return path;
+        }),
+    );
     await privateDirectory(options.journalDirectory);
     const path = join(options.journalDirectory, "files.json");
     if ((await readPrivateJson(path)) !== null)
@@ -592,7 +615,7 @@ export const prepareRecoveryFiles = async (
         for (const [index, root] of journal.roots.entries()) {
             input.signal.throwIfAborted();
             const work = workspace(root.target, id);
-            const source = input.sources[index];
+            const source = sources[index];
             if (source !== null) {
                 if (!(await inspect(source))?.directory)
                     throw new Error("Invalid recovery source directory");

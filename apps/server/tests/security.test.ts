@@ -68,9 +68,45 @@ test("core admin seam requires authorization and cross-site cookie writes cannot
             ).statusCode,
             200,
         );
+        for (const [site, expected] of [
+            [undefined, 403],
+            ["same-origin", 200],
+            ["none", 403],
+        ] as const) {
+            const response = await app.server.inject({
+                method: "POST",
+                url: "/_core/admin/settings",
+                headers: {
+                    cookie: "session=x",
+                    authorization: "Bearer valid",
+                    ...(site ? { "sec-fetch-site": site } : {}),
+                },
+            });
+            assert.equal(response.statusCode, expected);
+        }
     } finally {
         await app.server.close();
     }
+});
+
+test("configured origins are canonical and a wildcard never grants cookie access", () => {
+    assert.deepEqual(
+        readConfig({
+            CORS_ORIGIN:
+                "*, https://EXTERNAL.test:443/, http://stash.test:6350",
+        }).corsOrigins,
+        ["https://external.test", "http://stash.test:6350"],
+    );
+    for (const value of [
+        "https://user@external.test",
+        "https://external.test/path",
+        "https://external.test/?q=x",
+        "ftp://external.test",
+    ])
+        assert.throws(
+            () => readConfig({ CORS_ORIGIN: value }),
+            /Invalid CORS_ORIGIN/,
+        );
 });
 
 test("forwarded host is ignored for origin authorization unless the direct peer is trusted", async () => {

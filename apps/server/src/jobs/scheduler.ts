@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { LEASE_SECONDS } from "@repo/database/jobs";
 import { sanitizeJobResult } from "@repo/database/jobs/result";
 import type {
     JobClaim,
@@ -38,6 +39,20 @@ export function createJobRuntime({
             context: { jobId, ...details?.context },
         }),
 }: Options) {
+    // Leave time for at least one more renewal before the store can reassign a lease.
+    if (
+        !Number.isSafeInteger(pollMs) ||
+        pollMs < 1 ||
+        pollMs > 60_000 ||
+        !Number.isSafeInteger(heartbeatMs) ||
+        heartbeatMs < 1 ||
+        heartbeatMs > LEASE_SECONDS * 500 ||
+        !Number.isSafeInteger(maxConcurrent) ||
+        maxConcurrent < 1 ||
+        maxConcurrent > 32
+    )
+        throw new Error("Invalid job runtime options");
+
     const registry = new Map(definitions.map((job) => [job.id, job]));
     if (
         registry.size !== definitions.length ||

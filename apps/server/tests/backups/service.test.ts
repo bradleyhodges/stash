@@ -70,22 +70,32 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
         JSON.stringify(await f.service.list()).includes(key.key),
         false,
     );
-    const prepared = await f.service.prepareRestore(result.backup.id, key.key);
-    assert.equal(
-        await readFile(join(prepared.directory, "storage/logo.webp"), "utf8"),
-        "image",
+    await f.service.withPreparedRestore(
+        result.backup.id,
+        key.key,
+        async (prepared) => {
+            assert.equal(
+                await readFile(
+                    join(prepared.directory, "storage/logo.webp"),
+                    "utf8",
+                ),
+                "image",
+            );
+            assert.equal(
+                (await readdir(prepared.directory)).includes("recovery.json"),
+                false,
+            );
+            assert.deepEqual(
+                JSON.parse(
+                    await readFile(
+                        join(prepared.directory, "instance.json"),
+                        "utf8",
+                    ),
+                ),
+                { version: 1, encryptionKey: "a1".repeat(32) },
+            );
+        },
     );
-    assert.equal(
-        (await readdir(prepared.directory)).includes("recovery.json"),
-        false,
-    );
-    assert.deepEqual(
-        JSON.parse(
-            await readFile(join(prepared.directory, "instance.json"), "utf8"),
-        ),
-        { version: 1, encryptionKey: "a1".repeat(32) },
-    );
-    await prepared.dispose();
     assert.equal(
         JSON.stringify(await f.service.list()).includes("a1".repeat(32)),
         false,
@@ -359,11 +369,27 @@ test("wrong restore keys leave no staging contents and shutdown cancels work", a
     await f.service.recoveryKey();
     const result = await f.service.create();
     await assert.rejects(
-        f.service.prepareRestore(result.backup.id, "0".repeat(64)),
+        f.service.withPreparedRestore(
+            result.backup.id,
+            "0".repeat(64),
+            async () => {},
+        ),
     );
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
     await f.service.close();
     await assert.rejects(f.service.create());
+});
+
+test("startup removes abandoned backup and restore staging", async (t) => {
+    const f = await fixture(t);
+    const work = join(f.directory, "work");
+    for (const name of ["create-Abc123", "restore-Abc123", "unrelated"]) {
+        const directory = join(work, name);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, "temporary.txt"), "test contents");
+    }
+    await f.service.initialize(new AbortController().signal);
+    assert.deepEqual(await readdir(work), ["unrelated"]);
 });
 
 test("shutdown aborts an active dump, waits for cleanup and releases the writer lock", async (t) => {
@@ -452,7 +478,12 @@ test("cancellation at the end of restore validation removes all plaintext stagin
     });
     t.after(() => cancelled.close());
     await assert.rejects(
-        cancelled.prepareRestore(backup.backup.id, key.key, controller.signal),
+        cancelled.withPreparedRestore(
+            backup.backup.id,
+            key.key,
+            async () => {},
+            controller.signal,
+        ),
     );
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
 });

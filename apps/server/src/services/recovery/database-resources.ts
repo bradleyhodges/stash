@@ -27,6 +27,7 @@ export class RecoveryDatabaseError extends Error {
             | "invalid_configuration"
             | "invalid_dump"
             | "incompatible_dump"
+            | "database_size_limit"
             | "restore_failed"
             | "cancelled"
             | "timeout"

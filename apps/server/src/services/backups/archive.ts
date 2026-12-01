@@ -6,6 +6,7 @@ import {
     opendir,
     realpath,
     rm,
+    statfs,
     unlink,
 } from "node:fs/promises";
 import {
@@ -43,6 +44,18 @@ const defaultLimits: ArchiveLimits = {
     maxTotalBytes: 128 * 1024 ** 3,
 };
 const manifestLimit = 16 * 1024;
+const storageReserveBytes = 64 * 1024 ** 2;
+const storageCheckBytes = 8 * 1024 ** 2;
+
+/** Leave room for other services and filesystem metadata before writing staging data. */
+const checkExtractionSpace = async (
+    directory: string,
+    bytes: number,
+): Promise<void> => {
+    const { bavail, bsize } = await statfs(directory, { bigint: true });
+    if (bavail * bsize < BigInt(bytes + storageReserveBytes))
+        throw new Error("Insufficient backup extraction space");
+};
 
 function hasControlCharacters(value: string): boolean {
     return [...value].some(
@@ -344,6 +357,7 @@ export async function extractArchive(options: {
     const counted = counter(limits);
     const staging = resolve(options.stagingDirectory);
     options.signal?.throwIfAborted();
+    await checkExtractionSpace(dirname(staging), 0);
     await mkdir(staging, { mode: 0o700 });
     const archive = extract();
     let expanded = 0;
@@ -393,10 +407,29 @@ export async function extractArchive(options: {
                     JSON.parse(Buffer.concat(chunks).toString("utf8")),
                 );
             } else {
+                // Admit the declared file before creating it, then recheck during long writes.
+                await checkExtractionSpace(staging, size);
                 const target = join(staging, ...name.split("/"));
                 await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+                let pending = 0;
+                const space = new Transform({
+                    transform(chunk: Buffer, _encoding, done) {
+                        pending += chunk.length;
+                        if (pending < storageCheckBytes)
+                            return done(null, chunk);
+                        pending = 0;
+                        void checkExtractionSpace(
+                            staging,
+                            storageCheckBytes,
+                        ).then(
+                            () => done(null, chunk),
+                            (error: Error) => done(error),
+                        );
+                    },
+                });
                 await pipeline(
                     entry,
+                    space,
                     createWriteStream(target, {
                         flags: "wx",
                         mode: 0o600,

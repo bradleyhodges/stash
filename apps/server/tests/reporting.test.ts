@@ -127,10 +127,12 @@ test("core request and domain errors reach Settings with causes while responses 
             (entry) => entry.event === "jobs.failed",
         );
         assert.equal(domain?.details.context?.runId, "run-123");
+        assert.equal(domain?.details.error?.code, "40P01");
         assert.equal(
-            domain?.details.error?.detail,
-            "Process 101 waits for transaction 202",
+            domain?.details.error?.message,
+            "Database operation failed",
         );
+        assert.equal(domain?.details.error?.detail, undefined);
         assert.ok(
             page.entries.some(
                 (entry) => entry.details.operation === "core_request",
@@ -138,7 +140,7 @@ test("core request and domain errors reach Settings with causes while responses 
         );
         assert.doesNotMatch(
             JSON.stringify(page),
-            /database-secret|query-secret|header-secret|second-secret/,
+            /database-secret|query-secret|header-secret|second-secret|Process 101/,
         );
     } finally {
         await app.server.close();

@@ -4,6 +4,7 @@ export interface Store {
     call(
         action:
             | "acquire"
+            | "renew"
             | "release"
             | "profile"
             | "cooldown"

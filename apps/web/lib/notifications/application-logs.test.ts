@@ -295,22 +295,25 @@ describe("application file logs", () => {
             code: "42703",
             error: {
                 name: "PostgresError",
-                message: 'column "nickname" does not exist',
+                message: "Database operation failed",
                 severity: "ERROR",
                 position: "8",
                 routine: "errorMissingColumn",
                 table: "account",
-                hint: 'Perhaps you meant "nick_name".',
-                query: "select nickname from account where id = $1",
-                parameters: ["account-1"],
                 cause: { name: "Error", message: "connection reset" },
             },
         });
         expect(details.error?.stack).toContain("application-logs.test.ts");
-        // Records read back from disk keep every diagnostic field.
+        expect(JSON.stringify(details)).not.toMatch(
+            /nickname|nick_name|account-1/,
+        );
+        // Records read from disk are also sanitized before returning them.
         const serialized = JSON.stringify({
             ...JSON.parse(record()),
-            details: safeLogDetails(details),
+            details: {
+                ...details,
+                error: { ...details.error, parameters: ["old-private-value"] },
+            },
         });
         expect(parseLogEntry(JSON.parse(serialized), "row")?.details).toEqual(
             safeLogDetails(details),

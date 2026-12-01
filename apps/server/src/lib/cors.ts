@@ -88,21 +88,32 @@ export function requestHost(
     return typeof host === "string" ? host : undefined;
 }
 
-function corsEntries(): string[] {
-    return (process.env.CORS_ORIGIN ?? "")
+/** Parse configured credentialed origins using the same serialization as browsers. */
+export const configuredOrigins = (value = process.env.CORS_ORIGIN): string[] =>
+    (value ?? "")
         .split(",")
-        .map((entry) => entry.trim().replace(/\/+$/, ""))
-        .filter(Boolean);
-}
+        .map((entry) => entry.trim())
+        .filter((entry) => entry && entry !== "*")
+        .map((entry) => {
+            const url = URL.parse(entry);
+            if (
+                !url ||
+                (url.protocol !== "http:" && url.protocol !== "https:") ||
+                url.username ||
+                url.password ||
+                url.hostname.includes("*") ||
+                url.href !== `${url.origin}/`
+            )
+                throw new Error("Invalid CORS_ORIGIN");
 
-/** CORS_ORIGIN's explicit origins. A wildcard never grants a cookie, so it is not one of them. */
-export function configuredOrigins(): string[] {
-    return corsEntries().filter((entry) => !entry.includes("*"));
-}
+            return url.origin;
+        });
 
 /** CORS_ORIGIN=* lets any page read responses to requests that carry no cookie. */
 export function corsAllowsAnyOrigin(): boolean {
-    return corsEntries().includes("*");
+    return (process.env.CORS_ORIGIN ?? "")
+        .split(",")
+        .some((entry) => entry.trim() === "*");
 }
 
 export function isTrustedOrigin(
@@ -122,10 +133,11 @@ interface RequestShape {
     headers: Record<string, string | string[] | undefined>;
 }
 
-export function isCrossSiteCookieWrite(
+/** Require a trusted Origin or same-origin browser metadata before accepting a cookie-bearing write. */
+export const isCrossSiteCookieWrite = (
     request: RequestShape,
     origins: readonly string[] = configuredOrigins(),
-): boolean {
+): boolean => {
     if (!UNSAFE_METHODS.has(request.method)) return false;
 
     if (!request.headers.cookie) return false;
@@ -133,9 +145,6 @@ export function isCrossSiteCookieWrite(
     const origin = request.headers.origin;
     if (typeof origin === "string")
         return !isTrustedOrigin(origin, request.host, origins);
-    const site = request.headers["sec-fetch-site"];
-
-    return (
-        typeof site === "string" && site !== "same-origin" && site !== "none"
-    );
-}
+    // Cookies alone give no provenance when a browser or intermediary omits these headers.
+    return request.headers["sec-fetch-site"] !== "same-origin";
+};

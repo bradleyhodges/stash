@@ -826,8 +826,7 @@ export async function updateTransactions(
         if (error instanceof DomainError)
             throw new WealthAccessError(error.message, error.status);
         reportWealthFailure("transactions_update", error, {
-            userId,
-            command,
+            action: command.action,
         });
         throw new WealthAccessError(
             "Your transaction update could not be completed. Please try again",

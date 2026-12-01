@@ -108,7 +108,7 @@ export const getCommonSentryOptions = ({
             app,
             serverRuntime ? resolvedEnv.SENTRY_RELEASE : undefined,
         ),
-        sendDefaultPii: true,
+        sendDefaultPii: false,
         debug: truthy(
             (serverRuntime ? resolvedEnv.SENTRY_DEBUG : undefined) ||
                 resolvedEnv.NEXT_PUBLIC_SENTRY_DEBUG,
