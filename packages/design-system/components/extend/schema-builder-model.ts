@@ -218,18 +218,30 @@ export function serializeProperty(
     };
 }
 
-export function serializeProperties(
+/** Serialize only named sibling properties with unique normalized keys. */
+export const serializeProperties = (
     properties: SchemaBuilderProperty[],
-): Record<string, SerializedSchemaProperty> {
+): Record<string, SerializedSchemaProperty> => {
+    const keys = new Set<string>();
+    const duplicates = new Set<string>();
+    const named = properties.map((property) => ({
+        property,
+        key: property.key.trim(),
+    }));
+    for (const { key } of named) {
+        if (!key) throw new Error("Enter a name for every property.");
+        if (keys.has(key)) duplicates.add(key);
+        keys.add(key);
+    }
+    if (duplicates.size)
+        throw new Error(
+            `Property names must be unique within each object. Duplicates: ${[...duplicates].join(", ")}.`,
+        );
+
     return Object.fromEntries(
-        properties
-            .filter((property) => property.key.trim())
-            .map((property) => [
-                property.key.trim(),
-                serializeProperty(property),
-            ]),
+        named.map(({ key, property }) => [key, serializeProperty(property)]),
     );
-}
+};
 
 export function serializeSchema(schema: SchemaBuilderSchema): SerializedSchema {
     return {

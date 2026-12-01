@@ -1,4 +1,8 @@
-import { createInitialSplits } from "@repo/design-system/components/extend/document-splits-model";
+import {
+    createInitialSplits,
+    moveDocumentSplitPage,
+    removeDocumentSplit,
+} from "@repo/design-system/components/extend/document-splits-model";
 import {
     deserializeAnnotationItems,
     serializeAnnotationItems,
@@ -190,6 +194,61 @@ it("keeps every real document page in exactly one initial split", () => {
         Array.from({ length: 11 }, (_, index) => `page-${index + 1}`),
     );
     expect(new Set(splits.map((split) => split.id)).size).toBe(splits.length);
+});
+
+it("keeps pages in document order after removing any split", () => {
+    const splits = createInitialSplits(11);
+    const pages = splits.flatMap((split) => split.pages);
+    for (const split of splits) {
+        const remaining = removeDocumentSplit(splits, split.id);
+        expect(remaining).toHaveLength(splits.length - 1);
+        expect(remaining.flatMap((group) => group.pages)).toEqual(pages);
+    }
+});
+
+it("uses the final hovered page when dropping into a different split", () => {
+    const splits = createInitialSplits(9);
+    const hovered = moveDocumentSplitPage(splits, "page-2", "page-4", false);
+    expect(hovered[1].pages).toEqual(["page-2", "page-4", "page-5", "page-6"]);
+    expect(moveDocumentSplitPage(hovered, "page-2", "page-6", false)).toBe(
+        hovered,
+    );
+
+    const dropped = moveDocumentSplitPage(hovered, "page-2", "page-6", true);
+    expect(dropped[0].pages).toEqual(["page-1", "page-3"]);
+    expect(dropped[1].pages).toEqual(["page-4", "page-5", "page-6", "page-2"]);
+    expect(dropped.flatMap((split) => split.pages).sort()).toEqual(
+        splits.flatMap((split) => split.pages).sort(),
+    );
+});
+
+it("rejects duplicate normalized property names inside a nested object", () => {
+    expect(() =>
+        serializeSchema({
+            properties: [
+                {
+                    id: "outer",
+                    key: "outer",
+                    type: "object",
+                    description: "",
+                    properties: [
+                        {
+                            id: "first",
+                            key: "account",
+                            type: "string",
+                            description: "",
+                        },
+                        {
+                            id: "second",
+                            key: " account ",
+                            type: "number",
+                            description: "",
+                        },
+                    ],
+                },
+            ],
+        }),
+    ).toThrow("Duplicates: account");
 });
 it("serializes nested schema and enum descriptions through the extracted domain model", () => {
     expect(

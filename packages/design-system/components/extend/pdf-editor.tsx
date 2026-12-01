@@ -20,7 +20,7 @@ import {
     savePdfEditorDocumentCopy,
 } from "./pdf-editor-document-session";
 import { ownsPdfEditorShortcut } from "./pdf-editor-shortcuts";
-import { mutatePdfPages } from "./pdf-page-mutation";
+import { mutatePdfPages, openPdfPageMutationCopy } from "./pdf-page-mutation";
 import { usePdfAnnotationEvents } from "./use-pdf-annotation-events";
 import { usePdfPageChange } from "./use-pdf-page-change";
 
@@ -2037,7 +2037,6 @@ function PdfEditorInner({
     } = usePdfEditorDocumentFiles({
         exportScope,
         annotation,
-        annotationState,
         fileName,
         setIsDownloading,
         onSave,
@@ -3352,7 +3351,6 @@ interface usePdfEditorDocumentFilesProps {
               import("@embedpdf/plugin-annotation").AnnotationToolMap
           >
         | null;
-    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
     fileName: string;
     setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;
     onSave:
@@ -3369,7 +3367,6 @@ interface usePdfEditorDocumentFilesProps {
 function usePdfEditorDocumentFiles({
     exportScope,
     annotation,
-    annotationState,
     fileName,
     setIsDownloading,
     onSave,
@@ -3402,6 +3399,16 @@ function usePdfEditorDocumentFiles({
         [fileName, getDocumentBuffer, notify, onSave, setIsDownloading],
     );
     const flattenDocument = React.useCallback(() => {
+        if (!pdfDocument) return;
+        if (pdfDocument.isEncrypted) {
+            notify(
+                "Remove PDF protection before flattening annotations.",
+                "error",
+            );
+
+            return;
+        }
+
         setDialog({
             type: "confirm",
             title: "Flatten annotations and form fields?",
@@ -3410,23 +3417,26 @@ function usePdfEditorDocumentFiles({
             confirmLabel: "Flatten",
             destructive: true,
             onConfirm: async () => {
-                if (!registry || !pdfDocument) return;
+                if (!registry) return;
                 try {
                     const engine = registry.getEngine();
                     await mutatePdfPages({
                         isCurrent,
-                        pages: pdfDocument.pages,
-                        commit:
-                            annotation && annotationState.hasPendingChanges
-                                ? () => annotation.commit().toPromise()
-                                : undefined,
-                        mutate: (page) =>
+                        pages: pdfDocument.pages.map((page) => page.index),
+                        openCopy: async () =>
+                            openPdfPageMutationCopy(
+                                engine,
+                                await getDocumentBuffer(),
+                            ),
+                        closeCopy: (copy) =>
+                            engine.closeDocument(copy).toPromise(),
+                        mutate: (copy, index) =>
                             engine
-                                .flattenPage(pdfDocument, page, {
+                                .flattenPage(copy, copy.pages[index], {
                                     flag: PdfPageFlattenFlag.Display,
                                 })
                                 .toPromise(),
-                        save: () => engine.saveAsCopy(pdfDocument).toPromise(),
+                        save: (copy) => engine.saveAsCopy(copy).toPromise(),
                         replace: (buffer) => {
                             onReplaceDocument(buffer, fileName);
                             notify(
@@ -3442,9 +3452,8 @@ function usePdfEditorDocumentFiles({
             },
         });
     }, [
-        annotation,
-        annotationState.hasPendingChanges,
         fileName,
+        getDocumentBuffer,
         isCurrent,
         notify,
         onReplaceDocument,

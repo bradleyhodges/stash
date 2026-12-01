@@ -1892,16 +1892,35 @@ export const SchemaJsonView = React.memo(function SchemaJsonView({
     theme?: SchemaBuilderTheme;
 }) {
     const codeThemeType = useResolvedCodeThemeType(theme);
-    const file = React.useMemo(() => {
-        const contents = formatJson(serializeSchema(schema));
+    const preview = React.useMemo(() => {
+        try {
+            const contents = formatJson(serializeSchema(schema));
 
-        return {
-            name: "schema.json",
-            contents,
-            lang: "json" as const,
-            cacheKey: contents,
-        };
+            return {
+                file: {
+                    name: "schema.json",
+                    contents,
+                    lang: "json" as const,
+                    cacheKey: contents,
+                },
+            } as const;
+        } catch (error) {
+            return {
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "The schema could not be generated.",
+            } as const;
+        }
     }, [schema]);
+    if ("error" in preview)
+        return (
+            <p role="alert" className="p-4 text-sm text-destructive">
+                {preview.error}
+            </p>
+        );
+
+    const { file } = preview;
 
     return (
         <div

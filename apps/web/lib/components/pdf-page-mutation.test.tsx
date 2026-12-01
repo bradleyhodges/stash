@@ -44,6 +44,8 @@ const render = (
         ),
     );
 const click = () => act(async () => container.querySelector("button")?.click());
+const openCopy = async () => "disposable-copy";
+const closeCopy = async () => {};
 
 beforeEach(() => {
     root = createRoot(container);
@@ -62,10 +64,15 @@ it("finishes confirmed page deletions in descending order after closing their co
         operation = mutatePdfPages({
             isCurrent,
             pages: [3, 1],
-            commit: async () => {
-                events.push("commit");
+            openCopy: async () => {
+                events.push("open");
+                return openCopy();
             },
-            mutate: async (page) => {
+            closeCopy: async () => {
+                events.push("close");
+            },
+            mutate: async (copy, page) => {
+                expect(copy).toBe("disposable-copy");
                 events.push(`page ${page}`);
                 if (page === 3) await first.promise;
             },
@@ -78,10 +85,10 @@ it("finishes confirmed page deletions in descending order after closing their co
     });
     await click();
     await render("original");
-    expect(events).toEqual(["commit", "page 3"]);
+    expect(events).toEqual(["open", "page 3"]);
     first.resolve();
     await operation;
-    expect(events).toEqual(["commit", "page 3", "page 1", "save"]);
+    expect(events).toEqual(["open", "page 3", "page 1", "save", "close"]);
     expect(replace).toHaveBeenCalledExactlyOnceWith(saved);
 });
 
@@ -97,6 +104,8 @@ it.each(["resolve", "reject"] as const)(
             operation = mutatePdfPages({
                 isCurrent,
                 pages: [0, 1, 2],
+                openCopy,
+                closeCopy,
                 mutate,
                 save,
                 replace,
@@ -109,7 +118,7 @@ it.each(["resolve", "reject"] as const)(
         if (outcome === "reject") page.reject(new Error("Document closed"));
         else page.resolve();
         await operation;
-        expect(mutate).toHaveBeenCalledExactlyOnceWith(0);
+        expect(mutate).toHaveBeenCalledExactlyOnceWith("disposable-copy", 0);
         expect(save).not.toHaveBeenCalled();
         expect(replace).not.toHaveBeenCalled();
     },
@@ -124,6 +133,8 @@ it("discards a late save after closing the editor", async () => {
         operation = mutatePdfPages({
             isCurrent,
             pages: [0],
+            openCopy,
+            closeCopy,
             mutate: async () => {},
             save,
             replace,
@@ -137,19 +148,28 @@ it("discards a late save after closing the editor", async () => {
     expect(replace).not.toHaveBeenCalled();
 });
 
-it("propagates active engine failures without saving or replacing the source", async () => {
+it("discards a partially changed copy without saving or replacing the source", async () => {
     const failure = new Error("Could not remove page");
     const save = vi.fn();
     const replace = vi.fn();
+    const release = vi.fn(closeCopy);
+    const mutate = vi
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(failure);
     await expect(
         mutatePdfPages({
             isCurrent: () => true,
             pages: [4, 1],
-            mutate: vi.fn().mockRejectedValue(failure),
+            openCopy,
+            closeCopy: release,
+            mutate,
             save,
             replace,
         }),
     ).rejects.toBe(failure);
     expect(save).not.toHaveBeenCalled();
+    expect(mutate).toHaveBeenCalledTimes(2);
+    expect(release).toHaveBeenCalledExactlyOnceWith("disposable-copy");
     expect(replace).not.toHaveBeenCalled();
 });

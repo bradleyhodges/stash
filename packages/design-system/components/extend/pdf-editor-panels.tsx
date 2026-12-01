@@ -112,7 +112,7 @@ import {
 } from "./document-import-limits";
 import { openDocumentWebLink } from "./document-links";
 import { usePdfDocumentOwnership } from "./pdf-document-ownership";
-import { mutatePdfPages } from "./pdf-page-mutation";
+import { mutatePdfPages, openPdfPageMutationCopy } from "./pdf-page-mutation";
 
 /* -------------------------------------------------------------------------- */
 /* Thumbnails                                                                 */
@@ -725,8 +725,6 @@ export function PdfEditorPagesPanel({
 }) {
     const { registry } = useRegistry();
     const documentState = useDocumentState(documentId);
-    const { state: annotationState, provides: annotation } =
-        useAnnotation(documentId);
     const {
         fileName,
         getDocumentBuffer,
@@ -829,8 +827,6 @@ export function PdfEditorPagesPanel({
         openDialog,
         registry,
         document,
-        annotation,
-        annotationState,
         canExtract,
         hasSelection,
         activePage,
@@ -1747,12 +1743,18 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                             }}
                                         />
                                     </button>
-                                    {!library.readonly ? (
+                                    {!library.readonly &&
+                                    permissions.canModifyAnnotations ? (
                                         <button
                                             type="button"
                                             aria-label="Remove stamp"
                                             className="absolute top-1 right-1 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
-                                            onClick={() =>
+                                            onClick={() => {
+                                                if (
+                                                    library.readonly ||
+                                                    !permissions.canModifyAnnotations
+                                                )
+                                                    return;
                                                 stampCapability
                                                     ?.removeStampFromLibrary(
                                                         library.id,
@@ -1765,8 +1767,8 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                                                 "The stamp could not be removed.",
                                                                 "error",
                                                             ),
-                                                    )
-                                            }
+                                                    );
+                                            }}
                                         >
                                             <TrashGlyph className="size-3" />
                                         </button>
@@ -1859,9 +1861,11 @@ export function PdfEditorSignaturesPanel({
                                     <PdfEditorToolButton
                                         label="Delete signature"
                                         size="icon-xs"
-                                        onClick={() =>
-                                            provides?.removeEntry(entry.id)
-                                        }
+                                        disabled={!canPlace}
+                                        onClick={() => {
+                                            if (canPlace)
+                                                provides?.removeEntry(entry.id);
+                                        }}
                                     >
                                         <TrashGlyph className="size-3.5" />
                                     </PdfEditorToolButton>
@@ -2516,12 +2520,6 @@ interface usePdfPageOperationsProps {
     ) => void;
     registry: import("@embedpdf/core").PluginRegistry | null;
     document: import("@embedpdf/models").PdfDocumentObject | null;
-    annotation:
-        | import("@embedpdf/plugin-annotation").AnnotationScope<
-              import("@embedpdf/plugin-annotation").AnnotationToolMap
-          >
-        | null;
-    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
     canExtract: boolean;
     hasSelection: boolean;
     activePage: number;
@@ -2537,8 +2535,6 @@ function usePdfPageOperations({
     openDialog,
     registry,
     document,
-    annotation,
-    annotationState,
     canExtract,
     hasSelection,
     activePage,
@@ -2611,13 +2607,16 @@ function usePdfPageOperations({
                     await mutatePdfPages({
                         isCurrent,
                         pages: [...selectedIndices].reverse(),
-                        commit:
-                            annotation && annotationState.hasPendingChanges
-                                ? () => annotation.commit().toPromise()
-                                : undefined,
-                        mutate: (index) =>
-                            engine.deletePage(document, index).toPromise(),
-                        save: () => engine.saveAsCopy(document).toPromise(),
+                        openCopy: async () =>
+                            openPdfPageMutationCopy(
+                                engine,
+                                await getDocumentBuffer(),
+                            ),
+                        closeCopy: (copy) =>
+                            engine.closeDocument(copy).toPromise(),
+                        mutate: (copy, index) =>
+                            engine.deletePage(copy, index).toPromise(),
+                        save: (copy) => engine.saveAsCopy(copy).toPromise(),
                         replace: (buffer) => {
                             replaceDocument(buffer, fileName);
                             notify("Delete pages applied.", "success");
