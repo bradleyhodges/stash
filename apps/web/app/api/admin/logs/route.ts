@@ -1,3 +1,5 @@
+import { getInstanceConfig } from "@repo/database/instance-config";
+import { secretConfigKeys } from "@repo/database/instance-config/schema";
 import { NotificationError, requireAdmin } from "@repo/notifications/store";
 import {
     InvalidLogCursor,
@@ -35,9 +37,17 @@ export async function GET(request: NextRequest) {
             request.nextUrl.searchParams.getAll("cursor").length > 1
         )
             throw new InvalidLogCursor();
+        // Logs remain available during a settings read failure. Environment redaction still applies.
+        const credentials = await getInstanceConfig().then(
+            (config) =>
+                secretConfigKeys.map((key) => config[key]).filter(Boolean),
+            () => [],
+        );
         const page = await readApplicationLogs(
             request.nextUrl.searchParams.get("cursor"),
             request.signal,
+            undefined,
+            credentials,
         );
         if (!applicationLogger().fileAvailable()) page.state = "unavailable";
 

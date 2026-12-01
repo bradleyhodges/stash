@@ -458,10 +458,12 @@ export function safeErrorDetails(
     };
 }
 
-export function parseLogEntry(
+/** Reapply exact-credential redaction when reading records from any writer. */
+export const parseLogEntry = (
     value: unknown,
     id: string,
-): ApplicationLogEntry | null {
+    credentials: readonly string[] = [],
+): ApplicationLogEntry | null => {
     if (!value || typeof value !== "object") return null;
     const record = value as Record<string, unknown>;
     if (
@@ -481,6 +483,6 @@ export function parseLogEntry(
         level: record.level as LogLevel,
         event,
         message: logEvents[event],
-        details: safeLogDetails(record.details),
+        details: safeLogDetails(record.details, credentials),
     };
-}
+};

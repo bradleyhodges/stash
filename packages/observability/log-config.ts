@@ -13,6 +13,37 @@ export interface LogConfiguration {
     level: LogLevel;
 }
 
+/** Collect exact environment credentials for the server-side log writer and reader. */
+export const logEnvironmentCredentials = (
+    env: NodeJS.ProcessEnv = process.env,
+): string[] => {
+    const credentials = new Set<string>();
+    for (const [key, value] of Object.entries(env))
+        if (
+            value &&
+            /(?:^|_)(?:PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ENCRYPTION_KEY|PRODUCT_KEY)$/.test(
+                key,
+            )
+        )
+            credentials.add(value);
+
+    // Database failures may mention only the decoded password and omit the connection URL.
+    for (const value of [env.DATABASE_URL, env.MIGRATION_DATABASE_URL]) {
+        if (!value) continue;
+        credentials.add(value);
+        const password = URL.parse(value)?.password;
+        if (!password) continue;
+        credentials.add(password);
+        try {
+            credentials.add(decodeURIComponent(password));
+        } catch {
+            // The encoded value is still available for redaction.
+        }
+    }
+
+    return [...credentials].sort((left, right) => right.length - left.length);
+};
+
 function bounded(
     value: string | undefined,
     fallback: number,

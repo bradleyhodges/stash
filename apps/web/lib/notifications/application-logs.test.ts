@@ -559,3 +559,19 @@ describe("application file logs", () => {
         }
     });
 });
+it("reapplies exact credentials to records read from older writers", () => {
+    const saved = "sample-private-value-that-does-not-match-log-patterns";
+    const entry = parseLogEntry(
+        {
+            event: "service.failed",
+            level: "error",
+            timestamp: "2026-10-23T00:00:00.000Z",
+            details: { context: { summary: `Details include ${saved}.` } },
+        },
+        "row",
+        [saved],
+    );
+    expect(entry?.details?.context?.summary).toBe(
+        "Details include [redacted].",
+    );
+});

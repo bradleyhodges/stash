@@ -8,6 +8,7 @@ import { join } from "node:path";
 import {
     type LogConfiguration,
     logConfiguration,
+    logEnvironmentCredentials,
     logFilename,
 } from "./log-config";
 import { type ApplicationLogPage, parseLogEntry } from "./log-record";
@@ -137,6 +138,7 @@ const readStream = async (
     available: boolean,
     byteBudget: number,
     rowBudget: number,
+    credentials: readonly string[],
 ): Promise<ApplicationLogPage> => {
     const cursor = decode(cursorValue);
     const empty = (state: ApplicationLogPage["state"]): ApplicationLogPage => ({
@@ -229,6 +231,7 @@ const readStream = async (
                 const entry = parseLogEntry(
                     JSON.parse(buffer.toString("utf8", start, end)),
                     `${stream}:${selected.file}:${offset + start}`,
+                    credentials,
                 );
                 if (entry) entries.push(entry);
             } catch {
@@ -259,6 +262,7 @@ export const readApplicationLogs = async (
     cursorValue: string | null,
     signal: AbortSignal,
     configuration: LogConfiguration = logConfiguration(),
+    suppliedCredentials: readonly string[] = [],
 ): Promise<ApplicationLogPage> => {
     const cursors = decodeStreamCursors(cursorValue);
     signal.throwIfAborted();
@@ -271,6 +275,11 @@ export const readApplicationLogs = async (
             state: "unavailable",
         };
 
+    const credentials = [
+        ...new Set([...logEnvironmentCredentials(), ...suppliedCredentials]),
+    ]
+        .filter(Boolean)
+        .sort((left, right) => right.length - left.length);
     const streams = ["application", "core"] as const;
     const inventories = await Promise.all(
         streams.map((stream) => streamFiles(stream, signal, configuration)),
@@ -306,6 +315,7 @@ export const readApplicationLogs = async (
                       ? 192 * 1024
                       : 64 * 1024,
                 Math.floor(rowLimit / active),
+                credentials,
             );
         }),
     );
