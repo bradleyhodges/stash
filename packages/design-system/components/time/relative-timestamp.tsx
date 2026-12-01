@@ -15,7 +15,11 @@ import {
     type TemporalInput,
     toIsoString,
 } from "../../lib/time/parse";
-import { type CivilDateTime, civilDayNumber } from "../../lib/time/zone";
+import {
+    anchorToZone,
+    type CivilDateTime,
+    civilDayNumber,
+} from "../../lib/time/zone";
 import { ConversionTooltip } from "./conversion-table";
 import { useDisplayFormats } from "./display-format-provider";
 import { useTimeZone } from "./timezone-provider";
@@ -44,11 +48,22 @@ type Label = TickingLabel & {
     tabular: boolean;
 };
 
-const msUntilEndOfDay = (civil: CivilDateTime) =>
-    (24 * 3600 - (civil.hour * 3600 + civil.minute * 60 + civil.second)) *
-        SECOND -
-    civil.millisecond +
-    SECOND;
+/** Schedules the label against the next midnight in the display zone. */
+const msUntilEndOfDay = (civil: CivilDateTime, zone: string, now: number) => {
+    const midnight = anchorToZone(
+        {
+            ...civil,
+            day: civil.day + 1,
+            hour: 0,
+            minute: 0,
+            second: 0,
+            millisecond: 0,
+        },
+        zone,
+    );
+
+    return Math.max(1, midnight - now);
+};
 
 const describeCoarse = (
     epochMs: number,
@@ -97,7 +112,7 @@ const describeFine = (
                 tabular: true,
                 // "Today" stops being true at midnight, so this label has to
                 // outlive the day rather than settling for good.
-                ttl: msUntilEndOfDay(reference),
+                ttl: msUntilEndOfDay(reference, zone, now),
             };
         }
 

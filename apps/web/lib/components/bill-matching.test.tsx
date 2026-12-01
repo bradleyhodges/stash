@@ -388,6 +388,44 @@ it("shows a saved payment only once when it is also on the current search page",
     ).toHaveLength(1);
 });
 
+it("preserves extra initial payments until the user removes one and limits subsequent requests", async () => {
+    const initial = Array.from({ length: 51 }, (_, index) => ({
+        ...earlier,
+        id: `legacy-payment-${index}`,
+    }));
+    savedPayments = initial.slice(1);
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillTransactionPicker
+                    currency="AUD"
+                    initial={initial}
+                    onSelect={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Choose past payments").click());
+    await settle();
+    expect(document.body.textContent).toContain("51 / 50 selected");
+    expect(document.body.textContent).toContain(
+        "Deselect a payment to continue",
+    );
+    expect(button("Use selected payments").disabled).toBe(true);
+    expect(paymentReads).toHaveLength(0);
+
+    await act(async () =>
+        element<HTMLButtonElement>(
+            '[aria-label="Select Telco on 1 Aug 2026"]',
+        ).click(),
+    );
+    await settle();
+    expect(paymentReads).toHaveLength(1);
+    expect(paymentReads[0]).toHaveProperty("transactionIds.length", 50);
+    await act(async () => button("Use selected payments").click());
+    expect(selected.mock.calls[0]?.[2]).toHaveLength(50);
+});
+
 it("shows a retry when saved payment lookup fails and preserves the selection", async () => {
     savedPaymentsError = true;
     await act(async () =>

@@ -4,7 +4,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import type { Variants } from "motion/react";
 import { m, useAnimation } from "motion/react";
 import type { HTMLAttributes, Ref } from "react";
-import { useCallback, useImperativeHandle, useRef } from "react";
+import { useCallback, useImperativeHandle } from "react";
 
 export interface DownloadIconHandle {
     startAnimation: () => void;
@@ -38,37 +38,29 @@ const DownloadIcon = Object.assign(
         ...props
     }: DownloadIconProps & { ref?: Ref<DownloadIconHandle> }) => {
         const controls = useAnimation();
-        const isControlledRef = useRef(false);
-
-        useImperativeHandle(ref, () => {
-            isControlledRef.current = true;
-
-            return {
+        useImperativeHandle(
+            ref,
+            () => ({
                 startAnimation: () => controls.start("animate"),
                 stopAnimation: () => controls.start("normal"),
-            };
-        });
+            }),
+            [controls],
+        );
 
         const handleMouseEnter = useCallback(
             (e: React.MouseEvent<HTMLDivElement>) => {
-                if (isControlledRef.current) {
-                    onMouseEnter?.(e);
-                } else {
-                    controls.start("animate");
-                }
+                if (!ref) void controls.start("animate");
+                onMouseEnter?.(e);
             },
-            [controls, onMouseEnter],
+            [controls, onMouseEnter, ref],
         );
 
         const handleMouseLeave = useCallback(
             (e: React.MouseEvent<HTMLDivElement>) => {
-                if (isControlledRef.current) {
-                    onMouseLeave?.(e);
-                } else {
-                    controls.start("normal");
-                }
+                if (!ref) void controls.start("normal");
+                onMouseLeave?.(e);
             },
-            [controls, onMouseLeave],
+            [controls, onMouseLeave, ref],
         );
 
         return (

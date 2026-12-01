@@ -134,7 +134,9 @@ export function Tooltip({
                 )}
                 render={resolvedRender}
             >
-                {asChild ? undefined : (children as ReactNode)}
+                {asChild && render === undefined
+                    ? undefined
+                    : (children as ReactNode)}
             </TooltipBase.Trigger>
             <TooltipBase.Portal container={container}>
                 <TooltipBase.Positioner

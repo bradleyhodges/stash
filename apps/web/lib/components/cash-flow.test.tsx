@@ -204,7 +204,7 @@ describe("cash-flow chart states", () => {
             ),
         );
         expect(container.textContent).toContain(
-            "Charts are available for selections of up to 365 days",
+            "Charts are available for selections of up to 366 days",
         );
         expect(container.querySelector("[data-chart]")).toBeNull();
     });

@@ -288,6 +288,7 @@ const TableFooter = Object.assign(
 
 const TableResizeHandle = Object.assign(
     ({
+        className,
         ref,
         ...props
     }: React.HTMLAttributes<HTMLButtonElement> & {
@@ -307,6 +308,7 @@ const TableResizeHandle = Object.assign(
                     "absolute top-0 right-0", // Position the handle
                     "bg-kumo-base m-0 p-0", // Override the stratus button styles
                     "focus-visible:ring-kumo-brand focus-visible:ring-2", // Consistent keyboard focus styling
+                    className,
                 )}
             >
                 <span className="bg-kumo-hairline h-5 w-0.5 rounded" />

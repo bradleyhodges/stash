@@ -20,25 +20,53 @@ import {
  * <Label tooltip="We'll use this to send you updates">Email</Label>
  * ```
  */
-export interface LabelProps extends KumoLabelVariantsProps {
+interface LabelContentProps extends KumoLabelVariantsProps {
     /** The label content — can be a string or any React node. */
     children: ReactNode;
     /** When `true`, shows gray "(optional)" text after the label. */
     showOptional?: boolean;
-    /** Tooltip content displayed next to the label via an info icon. */
-    tooltip?: ReactNode;
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
     /** The id of the form element this label is associated with */
     htmlFor?: string;
-    /**
-     * When true, only renders the inline content (indicators, tooltip) without
-     * the outer label element with font styling. Useful when composed inside another
-     * label element that already provides the text styling.
-     * @default false
-     */
-    asContent?: boolean;
 }
+
+/** Use LabelWithTooltip around the outer label when composing its text through asContent. */
+export type LabelProps = LabelContentProps &
+    (
+        | { asContent: true; tooltip?: never }
+        | { asContent?: false; tooltip?: ReactNode }
+    );
+
+/** Place help beside the associated label so its button remains an independent control. */
+export const LabelWithTooltip = ({
+    children,
+    tooltip,
+}: {
+    children: ReactNode;
+    tooltip?: ReactNode;
+}) =>
+    tooltip ? (
+        <span className={labelContentVariants()}>
+            {children}
+            <Tooltip
+                content={tooltip}
+                render={
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        shape="square"
+                        aria-label="More information"
+                    >
+                        <Info className="size-4" />
+                    </Button>
+                }
+            />
+        </span>
+    ) : (
+        children
+    );
 
 /**
  * Label component for form fields.
@@ -79,21 +107,6 @@ export function Label({
             {showOptional && (
                 <span className="text-kumo-subtle font-normal">(optional)</span>
             )}
-            {tooltip && (
-                <Tooltip
-                    content={tooltip}
-                    render={
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            shape="square"
-                            aria-label="More information"
-                        >
-                            <Info className="size-4" />
-                        </Button>
-                    }
-                />
-            )}
         </>
     );
 
@@ -108,12 +121,18 @@ export function Label({
 
     // When used standalone, render as <label> for accessibility
     return (
-        <label
-            htmlFor={htmlFor}
-            className={cn(labelVariants(), labelContentVariants(), className)}
-        >
-            {content}
-        </label>
+        <LabelWithTooltip tooltip={tooltip}>
+            <label
+                htmlFor={htmlFor}
+                className={cn(
+                    labelVariants(),
+                    labelContentVariants(),
+                    className,
+                )}
+            >
+                {content}
+            </label>
+        </LabelWithTooltip>
     );
 }
 

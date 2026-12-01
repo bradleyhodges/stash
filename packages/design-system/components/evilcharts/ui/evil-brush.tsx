@@ -110,12 +110,14 @@ function clampRangeToData(
 type DragType = "left" | "right" | "middle";
 
 interface DragState {
+    pointerId: number;
     type: DragType;
     originX: number;
     originRange: EvilBrushRange;
 }
 
-function useBrushDrag({
+/** Track one captured pointer until it releases or the browser cancels capture. */
+const useBrushDrag = ({
     range,
     totalPoints,
     containerRef,
@@ -127,7 +129,7 @@ function useBrushDrag({
     containerRef: React.RefObject<HTMLDivElement | null>;
     commit: (next: EvilBrushRange, mode?: DragType) => void;
     onDragStart?: (range: EvilBrushRange) => void;
-}) {
+}) => {
     const dragRef = React.useRef<DragState | null>(null);
     const [isDragging, setIsDragging] = React.useState(false);
 
@@ -145,11 +147,13 @@ function useBrushDrag({
 
     const onPointerDown = useCallback(
         (e: React.PointerEvent, type: DragType) => {
+            if (dragRef.current) return;
             e.preventDefault();
-            (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            e.currentTarget.setPointerCapture(e.pointerId);
             const originRange = { ...range };
             onDragStart?.(originRange);
             dragRef.current = {
+                pointerId: e.pointerId,
                 type,
                 originX: e.clientX,
                 originRange,
@@ -162,7 +166,7 @@ function useBrushDrag({
     const onPointerMove = useCallback(
         (e: React.PointerEvent) => {
             const d = dragRef.current;
-            if (!d) return;
+            if (!d || d.pointerId !== e.pointerId) return;
 
             const delta = toIndexDelta(e.clientX - d.originX);
             const { type, originRange: o } = d;
@@ -195,24 +199,29 @@ function useBrushDrag({
         [toIndexDelta, totalPoints, commit],
     );
 
-    const onPointerUp = useCallback((e: React.PointerEvent) => {
-        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+    const endDrag = useCallback((e: React.PointerEvent) => {
+        if (dragRef.current?.pointerId !== e.pointerId) return;
+
         dragRef.current = null;
         setIsDragging(false);
+        if (e.currentTarget.hasPointerCapture(e.pointerId))
+            e.currentTarget.releasePointerCapture(e.pointerId);
     }, []);
 
-    // Helper to bind all three pointer handlers for a given drag type
+    // Either cancellation or loss of capture ends the same drag as pointerup.
     const bind = useCallback(
         (type: DragType) => ({
             onPointerDown: (e: React.PointerEvent) => onPointerDown(e, type),
             onPointerMove,
-            onPointerUp,
+            onPointerUp: endDrag,
+            onPointerCancel: endDrag,
+            onLostPointerCapture: endDrag,
         }),
-        [onPointerDown, onPointerMove, onPointerUp],
+        [onPointerDown, onPointerMove, endDrag],
     );
 
     return { isDragging, bind };
-}
+};
 
 // ─── EvilBrush ────────────────────────────────────────────────────────────
 
@@ -513,11 +522,7 @@ function BrushHandle({
     side: "left" | "right";
     position: MotionValue<string>;
     label?: string;
-    bind: {
-        onPointerDown: (e: React.PointerEvent) => void;
-        onPointerMove: (e: React.PointerEvent) => void;
-        onPointerUp: (e: React.PointerEvent) => void;
-    };
+    bind: ReturnType<ReturnType<typeof useBrushDrag>["bind"]>;
 }) {
     const isLeft = side === "left";
 

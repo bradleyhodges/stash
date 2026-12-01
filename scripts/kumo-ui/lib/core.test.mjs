@@ -20,6 +20,7 @@ import {
     encodeText,
     mapPool,
     resolveInside,
+    runProcess,
     UsageError,
     withRetry,
 } from "./utils.mjs";
@@ -32,6 +33,17 @@ before(async () => {
 });
 
 after(() => fs.rm(scratch, { recursive: true, force: true }));
+
+it("settles a process timeout even when graceful termination does not stop the child", async () => {
+    const child =
+        "process.on('SIGTERM', () => {}); setTimeout(() => {}, 4500);";
+    const started = performance.now();
+    const result = await runProcess(process.execPath, ["-e", child], {
+        timeoutMs: 200,
+    });
+    assert.equal(result.timedOut, true);
+    assert.ok(performance.now() - started < 4000);
+});
 
 describe("parseArguments", () => {
     it("parses values in both forms and repeatable globs", () => {

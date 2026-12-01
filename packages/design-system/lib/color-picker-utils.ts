@@ -709,8 +709,12 @@ function parseWithBrowser(raw: string): ParsedColor | null {
         cssParserContext.fillStyle = sentinel;
         cssParserContext.fillStyle = raw;
         const result = cssParserContext.fillStyle;
-        if (typeof result !== "string" || result === sentinel) return null;
-        normalized = result;
+        if (typeof result !== "string") return null;
+        // If the input happens to equal a sentinel, try the other one.
+        if (result !== sentinel) {
+            normalized = result;
+            break;
+        }
     }
     if (!normalized) return null;
 

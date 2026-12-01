@@ -7,6 +7,7 @@ import {
     useEffect,
     useMemo,
     useRef,
+    useState,
 } from "react";
 
 interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
@@ -17,6 +18,12 @@ interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
     decimalPlaces?: number;
     minimumIntegerDigits?: number;
 }
+
+/** Keeps ticker inputs finite before passing them to Motion and Intl. */
+const finiteNumber = (value: number | string, fallback = 0) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+};
 
 /** Animates a numeric value after it enters view and releases its listener on unmount. */
 export const NumberTicker = ({
@@ -30,10 +37,18 @@ export const NumberTicker = ({
     ...props
 }: NumberTickerProps) => {
     const ref = useRef<HTMLSpanElement>(null);
-    const initial = useRef(
-        Number(direction === "down" ? value : startValue),
-    ).current;
-    const target = Number(direction === "down" ? startValue : value);
+    const [initial] = useState(() =>
+        finiteNumber(direction === "down" ? value : startValue),
+    );
+    const target = finiteNumber(direction === "down" ? startValue : value);
+    const integerDigits = Math.max(
+        1,
+        Math.min(21, Math.trunc(finiteNumber(minimumIntegerDigits, 1))),
+    );
+    const fractionDigits = Math.max(
+        0,
+        Math.min(20, Math.trunc(finiteNumber(decimalPlaces))),
+    );
     const springValue = useSpring(initial, {
         damping: 60,
         stiffness: 100,
@@ -43,11 +58,11 @@ export const NumberTicker = ({
     const formatter = useMemo(
         () =>
             new Intl.NumberFormat("en-US", {
-                minimumIntegerDigits,
-                minimumFractionDigits: decimalPlaces,
-                maximumFractionDigits: decimalPlaces,
+                minimumIntegerDigits: integerDigits,
+                minimumFractionDigits: fractionDigits,
+                maximumFractionDigits: fractionDigits,
             }),
-        [decimalPlaces, minimumIntegerDigits],
+        [fractionDigits, integerDigits],
     );
 
     useMotionValueEvent(springValue, "change", (latest) => {

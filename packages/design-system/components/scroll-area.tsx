@@ -72,8 +72,9 @@ const useScrollState = (isTouch: boolean) => {
 
         const resizeObserver = new ResizeObserver(checkScrollability);
         resizeObserver.observe(element);
-        // Content can grow after loading without changing the viewport's own dimensions.
-        if (contentRef.current) resizeObserver.observe(contentRef.current);
+        // Radix supplies its own content wrapper on desktop.
+        const content = contentRef.current ?? element.firstElementChild;
+        if (content) resizeObserver.observe(content);
 
         element.addEventListener("scroll", checkScrollability, { signal });
         window.addEventListener("resize", checkScrollability, { signal });
@@ -182,14 +183,16 @@ const ScrollArea = React.forwardRef<
                         scrollHideDelay={scrollHideDelay}
                         className={cn("relative overflow-hidden", className)}
                         {...props}
+                        {...rootNaming}
                     >
                         <ScrollAreaPrimitive.Viewport
                             ref={viewportRef}
                             data-slot="scroll-area-viewport"
                             className={cn(
-                                "size-full rounded-[inherit]",
+                                "size-full rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                                 viewportClassName,
                             )}
+                            {...viewAccessibility}
                         >
                             {children}
                         </ScrollAreaPrimitive.Viewport>

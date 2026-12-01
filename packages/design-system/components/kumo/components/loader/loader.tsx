@@ -36,17 +36,21 @@ export interface KumoLoaderVariantsProps {
     size?: KumoLoaderSize | number;
 }
 
-function loaderVariants({
+/** Fall back to the standard spinner for invalid custom dimensions. */
+const loaderVariants = ({
     size = KUMO_LOADER_DEFAULT_VARIANTS.size,
-}: KumoLoaderVariantsProps = {}): number {
-    if (typeof size === "number") return size;
+}: KumoLoaderVariantsProps = {}): number => {
+    if (typeof size === "number")
+        return Number.isFinite(size) && size > 0 && size <= 512
+            ? size
+            : KUMO_LOADER_VARIANTS.size.base.value;
 
     return resolveVariant(
         KUMO_LOADER_VARIANTS.size,
         size,
         KUMO_LOADER_DEFAULT_VARIANTS.size,
     ).value;
-}
+};
 
 /**
  * Loader component props.

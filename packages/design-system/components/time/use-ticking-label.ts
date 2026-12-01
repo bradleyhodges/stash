@@ -66,7 +66,8 @@ export const useTickingLabel = <T extends TickingLabel>(
             );
 
             if (next?.ttl != null && !document.hidden) {
-                timer = setTimeout(tick, Math.max(next.ttl, 250));
+                const delay = Math.min(2_147_483_647, Math.max(next.ttl, 250));
+                timer = setTimeout(tick, delay);
             }
         };
 

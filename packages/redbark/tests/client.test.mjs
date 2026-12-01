@@ -42,11 +42,20 @@ for (const [path, methods] of Object.entries(spec.paths)) {
     for (const [method, operation] of Object.entries(methods)) {
         test(`contract: ${operation.operationId}`, async () => {
             let calls = 0;
+            const input = {};
+            for (const p of operation.parameters ?? []) {
+                if (p.required) {
+                    input[p.in] ??= {};
+                    input[p.in][p.name] = p.schema.pattern
+                        ? "acct_test"
+                        : "resource_test";
+                }
+            }
             const sdk = client(async (url, init) => {
                 calls++;
                 assert.equal(
                     new URL(url).pathname,
-                    `/v2${path.replaceAll(/\{[^}]+\}/g, "resource_test")}`,
+                    `/v2${path.replaceAll(/\{([^}]+)\}/g, (_match, name) => input.path[name])}`,
                 );
                 assert.equal(init.method, method.toUpperCase());
                 assert.equal(
@@ -64,13 +73,6 @@ for (const [path, methods] of Object.entries(spec.paths)) {
 
                 return json({ object: "test" });
             });
-            const input = {};
-            for (const p of operation.parameters ?? []) {
-                if (p.required) {
-                    input[p.in] ??= {};
-                    input[p.in][p.name] = "resource_test";
-                }
-            }
             if (operation.requestBody?.required) input.body = {};
             const name = operation.operationId.replace(/_([a-z])/g, (_, c) =>
                 c.toUpperCase(),
@@ -130,6 +132,22 @@ test("validates required and unknown parameters and bounds before fetch", async 
             sdk.getSync({ path: { id } }),
             isCode("validation"),
         );
+});
+
+test("applies generated path patterns and query length limits before fetch", async () => {
+    const sdk = client(async () => assert.fail("must not fetch"));
+    await assert.rejects(
+        sdk.getAccountBalance({ path: { account: "other_account" } }),
+        isCode("validation"),
+    );
+    await assert.rejects(
+        sdk.listInstitutions({ query: { country: "AUS" } }),
+        isCode("validation"),
+    );
+    await assert.rejects(
+        sdk.listInstitutions({ query: { q: "a".repeat(101) } }),
+        isCode("validation"),
+    );
 });
 
 test("rejects insecure URLs, credentials and invalid configuration", () => {

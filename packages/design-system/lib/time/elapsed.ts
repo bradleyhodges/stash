@@ -45,7 +45,7 @@ const formatterFor = (locale: string) => {
 
 export interface Elapsed {
     text: string;
-    /** Milliseconds until the rounded count would change. */
+    /** Milliseconds until the rounded count or its unit would change. */
     ttl: number;
 }
 
@@ -60,21 +60,27 @@ export const describeElapsed = (
 ): Elapsed => {
     const delta = epochMs - now;
     const magnitude = Math.abs(delta);
-    const format = formatterFor(locale);
+    const index = UNITS.findIndex(
+        ([, size]) => magnitude >= size * SELECTION_MARGIN,
+    );
+    const [unit, size] = UNITS[index] ?? ["second", SECOND];
+    const count = Math.round(delta / size);
 
-    for (const [unit, size] of UNITS) {
-        if (magnitude >= size * SELECTION_MARGIN) {
-            return {
-                text: format.format(Math.round(delta / size), unit),
-                // A rounded count flips at the half unit, so this sleeps exactly
-                // until the label is next due to change.
-                ttl: Math.max(size - ((magnitude + size / 2) % size), SECOND),
-            };
-        }
-    }
+    // The signed delta decreases on both sides of the instant. Rounding changes
+    // just after its lower half-unit boundary.
+    const untilCountChanges = Math.floor(delta - (count - 0.5) * size) + 1;
+    const largerUnit = index === -1 ? UNITS.at(-1) : UNITS[index - 1];
+    const untilUnitChanges =
+        delta > 0
+            ? index === -1
+                ? Infinity
+                : Math.floor(magnitude - size * SELECTION_MARGIN) + 1
+            : largerUnit
+              ? Math.ceil(largerUnit[1] * SELECTION_MARGIN - magnitude)
+              : Infinity;
 
     return {
-        text: format.format(Math.round(delta / SECOND), "second"),
-        ttl: SECOND,
+        text: formatterFor(locale).format(count, unit),
+        ttl: Math.max(1, Math.min(untilCountChanges, untilUnitChanges)),
     };
 };

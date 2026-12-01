@@ -1,5 +1,6 @@
 import {
     MapClusterLayer,
+    MapGeoJSON,
     MapMarker,
     MapPopup,
     MapRoute,
@@ -16,7 +17,19 @@ const mocks = vi.hoisted(() => ({
     maps: [] as FakeMap[],
     popups: [] as FakePopup[],
     GeoJSONSource: class {
+        constructor(
+            private clusterOptions: {
+                clusterRadius?: number;
+                clusterMaxZoom?: number;
+            },
+        ) {}
+
         setData = vi.fn((_data: unknown) => Promise.resolve());
+        getClusterOptions = () => this.clusterOptions;
+        setClusterOptions = vi.fn((options: typeof this.clusterOptions) => {
+            this.clusterOptions = options;
+            return Promise.resolve();
+        });
         getClusterExpansionZoom = vi.fn((_clusterId: number) =>
             Promise.resolve(8),
         );
@@ -38,6 +51,7 @@ class FakeMap {
     canvas = { style: { cursor: "" } };
     fire = vi.fn();
     easeTo = vi.fn();
+    moveLayer = vi.fn();
     constructor() {
         mocks.maps.push(this);
     }
@@ -54,8 +68,11 @@ class FakeMap {
         );
     }
     remove() {}
-    addSource(id: string) {
-        this.sources.set(id, new mocks.GeoJSONSource());
+    addSource(
+        id: string,
+        options: { clusterRadius?: number; clusterMaxZoom?: number },
+    ) {
+        this.sources.set(id, new mocks.GeoJSONSource(options));
     }
     getSource(id: string) {
         return this.sources.get(id);
@@ -279,6 +296,90 @@ it("uses current cluster and point handlers without rebinding their subscription
     });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(2);
+});
+
+it("clears a short route and updates URL-backed clusters in place", async () => {
+    const render = (
+        coordinates: [number, number][],
+        url: string,
+        radius: number,
+    ) =>
+        root.render(
+            <MapView theme="light">
+                <MapRoute id="route" coordinates={coordinates} />
+                <MapClusterLayer data={url} clusterRadius={radius} />
+            </MapView>,
+        );
+    await act(async () =>
+        render(
+            [
+                [0, 0],
+                [1, 1],
+            ],
+            "/first.geojson",
+            40,
+        ),
+    );
+    const map = mocks.maps[0];
+    await act(async () => {
+        map.handlers.get("load:")?.();
+        map.handlers.get("style.load:")?.();
+    });
+    const route = map.getSource("route-source-route");
+    const cluster = [...map.sources.entries()].find(([id]) =>
+        id.startsWith("cluster-source-"),
+    )?.[1];
+    expect(route?.setData).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: "Feature" }),
+    );
+    expect(cluster?.setData).not.toHaveBeenCalled();
+
+    await act(async () => render([[0, 0]], "/second.geojson", 65));
+    expect(route?.setData).toHaveBeenLastCalledWith({
+        type: "FeatureCollection",
+        features: [],
+    });
+    expect(cluster?.setData).toHaveBeenCalledExactlyOnceWith("/second.geojson");
+    expect(cluster?.setClusterOptions).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ cluster: true, clusterRadius: 65 }),
+    );
+});
+
+it("moves GeoJSON layers in order and rebuilds the source when its ID mapping changes", async () => {
+    const data = { type: "FeatureCollection" as const, features: [] };
+    const render = (promoteId: string, beforeId: string) =>
+        root.render(
+            <MapView theme="light">
+                <MapGeoJSON
+                    id="lots"
+                    data={data}
+                    promoteId={promoteId}
+                    beforeId={beforeId}
+                />
+            </MapView>,
+        );
+    await act(async () => render("lot", "first"));
+    const map = mocks.maps[0];
+    map.layers.add("first");
+    map.layers.add("second");
+    await act(async () => {
+        map.handlers.get("load:")?.();
+        map.handlers.get("style.load:")?.();
+    });
+    const source = map.getSource("geojson-source-lots");
+    map.moveLayer.mockClear();
+
+    await act(async () => render("lot", "second"));
+    expect(map.getSource("geojson-source-lots")).toBe(source);
+    expect(map.moveLayer.mock.calls).toEqual([
+        ["geojson-fill-lots", "second"],
+        ["geojson-line-lots", "second"],
+    ]);
+
+    await act(async () => render("parcel", "second"));
+    expect(map.getSource("geojson-source-lots")).not.toBe(source);
+    expect(map.getLayer("geojson-fill-lots")).toBe(true);
+    expect(map.getLayer("geojson-line-lots")).toBe(true);
 });
 
 it("settles failed source updates and ignores updates superseded by source removal", async () => {

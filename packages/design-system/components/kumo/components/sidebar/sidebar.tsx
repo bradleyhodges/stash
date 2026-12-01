@@ -15,6 +15,7 @@ import React, {
     type ReactNode,
     use,
     useCallback,
+    useEffect,
     useMemo,
     useRef,
     useState,
@@ -1025,11 +1026,21 @@ const SidebarMenuItem = Object.assign(
 
 export type SidebarMenuButtonSize = "base" | "sm";
 
-export interface SidebarMenuButtonProps
-    extends Omit<
-        React.ButtonHTMLAttributes<HTMLButtonElement>,
-        "className" | "children"
-    > {
+/** Match native attributes and handlers to whichever element is rendered. */
+type SidebarMenuElementProps =
+    | (Omit<ComponentPropsWithoutRef<"button">, "className" | "children"> & {
+          href?: undefined;
+          ref?: React.Ref<HTMLButtonElement>;
+      })
+    | (Omit<
+          ComponentPropsWithoutRef<"a">,
+          "className" | "children" | "href"
+      > & {
+          href: string;
+          ref?: React.Ref<HTMLAnchorElement>;
+      });
+
+export type SidebarMenuButtonProps = SidebarMenuElementProps & {
     icon?: React.ComponentType<{ className?: string }> | React.ReactNode;
     active?: boolean;
     /**
@@ -1039,11 +1050,10 @@ export interface SidebarMenuButtonProps
      * @default "base"
      */
     size?: SidebarMenuButtonSize;
-    href?: string;
     tooltip?: string;
     className?: string;
     children?: ReactNode;
-}
+};
 
 /**
  * Primary interactive element inside a menu item. Renders as a `<button>` or link.
@@ -1078,14 +1088,11 @@ const SidebarMenuButton = Object.assign(
         icon: IconProp,
         active = false,
         size = "base",
-        href,
         tooltip,
         children,
-        ref,
         iconClassName,
-        ...props
+        ...element
     }: SidebarMenuButtonProps & {
-        ref?: React.Ref<HTMLButtonElement>;
         iconClassName?: string;
     }) {
         const { state } = useSidebar();
@@ -1133,24 +1140,24 @@ const SidebarMenuButton = Object.assign(
             className,
         );
 
-        if (href) {
+        if (element.href !== undefined) {
+            const { ref, href, ...props } = element;
             button = (
                 <LinkComponent
-                    ref={ref as React.Ref<HTMLAnchorElement>}
+                    {...props}
+                    ref={ref}
                     className={cn(buttonClasses, "no-underline!")}
                     href={href}
                     to={href}
                     data-active={active || undefined}
                     data-sidebar="menu-button"
                     data-size={size}
-                    onClick={
-                        props.onClick as unknown as React.MouseEventHandler<HTMLAnchorElement>
-                    }
                 >
                     {content}
                 </LinkComponent>
             );
         } else {
+            const { ref, href: _href, ...props } = element;
             button = (
                 <button
                     ref={ref}
@@ -1338,13 +1345,12 @@ const SidebarMenuSubItem = Object.assign(
 // Sidebar MenuSubButton
 // ============================================================================
 
-export interface SidebarMenuSubButtonProps
-    extends ComponentPropsWithoutRef<"button"> {
+export type SidebarMenuSubButtonProps = SidebarMenuElementProps & {
     /** Marks this sub-item as currently active/selected. @default false */
     active?: boolean;
-    /** Navigation URL. When set, renders as a link via LinkProvider. */
-    href?: string;
-}
+    className?: string;
+    children?: ReactNode;
+};
 
 /**
  * Button inside a sub-menu item. Does not render an icon (sub-items are
@@ -1364,11 +1370,9 @@ const SidebarMenuSubButton = Object.assign(
     function SidebarMenuSubButton({
         className,
         active = false,
-        href,
         children,
-        ref,
-        ...props
-    }: SidebarMenuSubButtonProps & { ref?: React.Ref<HTMLButtonElement> }) {
+        ...element
+    }: SidebarMenuSubButtonProps) {
         const LinkComponent = useLinkComponent();
         const isInsideMenuSubItem = use(MenuSubItemContext);
 
@@ -1393,23 +1397,23 @@ const SidebarMenuSubButton = Object.assign(
 
         let button: React.ReactNode;
 
-        if (href) {
+        if (element.href !== undefined) {
+            const { href, ref, ...props } = element;
             button = (
                 <LinkComponent
-                    ref={ref as React.Ref<HTMLAnchorElement>}
+                    {...props}
+                    ref={ref}
                     className={cn(buttonClasses, "no-underline!")}
                     href={href}
                     to={href}
                     data-active={active || undefined}
                     data-sidebar="menu-sub-button"
-                    onClick={
-                        props.onClick as unknown as React.MouseEventHandler<HTMLAnchorElement>
-                    }
                 >
                     {content}
                 </LinkComponent>
             );
         } else {
+            const { ref, href: _href, ...props } = element;
             button = (
                 <button
                     ref={ref}
@@ -1585,6 +1589,7 @@ const SidebarTrigger = Object.assign(
 const SidebarRail = Object.assign(
     ({
         className,
+        onClick,
         ref,
         ...props
     }: ComponentPropsWithoutRef<"button"> & {
@@ -1608,8 +1613,11 @@ const SidebarRail = Object.assign(
                     "sm:flex",
                     className,
                 )}
-                onClick={toggleSidebar}
                 {...props}
+                onClick={(event) => {
+                    onClick?.(event);
+                    if (!event.defaultPrevented) toggleSidebar();
+                }}
             />
         );
     },
@@ -1631,6 +1639,7 @@ const SidebarRail = Object.assign(
 const SidebarResizeHandle = Object.assign(
     ({
         className,
+        onPointerDown,
         ref,
         ...props
     }: ComponentPropsWithoutRef<"div"> & {
@@ -1645,41 +1654,47 @@ const SidebarResizeHandle = Object.assign(
             open,
             minWidth,
         } = useSidebar();
-        const startX = useRef(0);
-        const startWidth = useRef(0);
-        const wasCollapsed = useRef(false);
+        const stopDrag = useRef<(() => void) | null>(null);
+        useEffect(() => () => stopDrag.current?.(), [resizable]);
 
         if (!resizable) return null;
 
         const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+            onPointerDown?.(e);
+            if (e.defaultPrevented || e.button !== 0 || stopDrag.current)
+                return;
             e.preventDefault();
             setIsResizing(true);
-            startX.current = e.clientX;
-            wasCollapsed.current = !open;
+            const { clientX: startX, currentTarget: target, pointerId } = e;
+            let wasCollapsed = !open;
 
-            const wrapper = (e.currentTarget as HTMLElement).closest(
-                "[data-sidebar-wrapper]",
-            );
+            const wrapper = target.closest("[data-sidebar-wrapper]");
             const sidebar = wrapper?.querySelector("[data-sidebar='sidebar']");
-            startWidth.current = sidebar?.getBoundingClientRect().width ?? 0;
+            const startWidth = sidebar?.getBoundingClientRect().width ?? 0;
 
+            // Cancellation, window blur and unmount all release the same drag listeners.
             const cleanup = () => {
+                stopDrag.current = null;
                 setIsResizing(false);
                 document.removeEventListener("pointermove", handlePointerMove);
-                document.removeEventListener("pointerup", handlePointerUp);
+                document.removeEventListener("pointerup", finishPointer);
+                document.removeEventListener("pointercancel", finishPointer);
+                target.removeEventListener("lostpointercapture", finishPointer);
+                window.removeEventListener("blur", cleanup);
             };
 
             const handlePointerMove = (moveEvent: PointerEvent) => {
+                if (moveEvent.pointerId !== pointerId) return;
                 const delta =
                     side === "left"
-                        ? moveEvent.clientX - startX.current
-                        : startX.current - moveEvent.clientX;
-                const rawWidth = startWidth.current + delta;
+                        ? moveEvent.clientX - startX
+                        : startX - moveEvent.clientX;
+                const rawWidth = startWidth + delta;
 
-                if (wasCollapsed.current) {
+                if (wasCollapsed) {
                     // Dragging outward from collapsed — expand once past minWidth
                     if (rawWidth >= minWidth) {
-                        wasCollapsed.current = false;
+                        wasCollapsed = false;
                         setOpen(true);
                         setWidth(rawWidth);
                     }
@@ -1690,7 +1705,7 @@ const SidebarResizeHandle = Object.assign(
                 // Dragging inward while expanded — collapse when below minWidth
                 if (rawWidth < minWidth) {
                     setOpen(false);
-                    wasCollapsed.current = true;
+                    wasCollapsed = true;
 
                     return;
                 }
@@ -1698,12 +1713,16 @@ const SidebarResizeHandle = Object.assign(
                 setWidth(rawWidth);
             };
 
-            const handlePointerUp = () => {
-                cleanup();
+            const finishPointer = (event: PointerEvent) => {
+                if (event.pointerId === pointerId) cleanup();
             };
 
+            stopDrag.current = cleanup;
             document.addEventListener("pointermove", handlePointerMove);
-            document.addEventListener("pointerup", handlePointerUp);
+            document.addEventListener("pointerup", finishPointer);
+            document.addEventListener("pointercancel", finishPointer);
+            target.addEventListener("lostpointercapture", finishPointer);
+            window.addEventListener("blur", cleanup);
         };
 
         return (
@@ -1717,8 +1736,8 @@ const SidebarResizeHandle = Object.assign(
                     side === "right" && "left-0",
                     className,
                 )}
-                onPointerDown={handlePointerDown}
                 {...props}
+                onPointerDown={handlePointerDown}
             />
         );
     },

@@ -268,3 +268,18 @@ it("selects calendar days and moves keyboard focus to the adjacent day", async (
         "October 13th",
     );
 });
+
+it.each([
+    { from: "2026-10-01", to: "" },
+    { from: "", to: "2026-10-10" },
+])("applies an open-ended date range %j", async (value) => {
+    await act(async () =>
+        root.render(<TransactionDateFilter value={value} onApply={apply} />),
+    );
+    await act(async () =>
+        container.querySelector<HTMLButtonElement>("button")?.click(),
+    );
+    expect(button("Apply range").disabled).toBe(false);
+    await click("Apply range");
+    expect(apply).toHaveBeenCalledWith(value);
+});

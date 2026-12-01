@@ -3,7 +3,7 @@ import merge from "lodash.merge";
 import type { Metadata } from "next";
 import type { OpenGraph } from "next/dist/lib/metadata/types/opengraph-types";
 
-import { site } from "./site";
+import { absoluteSiteUrl, site } from "./site";
 
 type MetadataGenerator = Omit<Metadata, "description" | "title"> & {
     title: string;
@@ -13,7 +13,6 @@ type MetadataGenerator = Omit<Metadata, "description" | "title"> & {
     createdAt?: string;
     canonicalPath?: string;
     addTitleSuffix?: boolean;
-    fromShopProduct?: null | string;
 };
 
 const defaultRobots: NonNullable<Metadata["robots"]> = {
@@ -38,12 +37,28 @@ export type ExtendedMetadata = Metadata & {
     };
 };
 
-const createImage = (image: string | undefined, alt: string) => ({
-    url: image,
-    width: 1200,
-    height: 630,
-    alt,
-});
+/** Resolve a metadata image without admitting credentials or non-web URL schemes. */
+const createImage = (image: string, alt: string) => {
+    const url = URL.parse(image, absoluteSiteUrl());
+    if (
+        !url ||
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password
+    )
+        throw new Error(
+            "Metadata images require an HTTP or HTTPS URL without credentials",
+        );
+
+    return { url: url.href, width: 1200, height: 630, alt };
+};
+
+/** Omit timestamps the caller did not provide or that cannot be interpreted. */
+const metadataTime = (value: string | undefined): string | undefined => {
+    if (!value) return undefined;
+    const date = dayjs(value);
+    return date.isValid() ? date.toISOString() : undefined;
+};
 
 const createRobots = (
     robots: MetadataGenerator["robots"],
@@ -76,6 +91,7 @@ const createRobots = (
     };
 };
 
+/** Build page metadata and apply explicit caller overrides. */
 export const createMetadata = ({
     title,
     description,
@@ -84,14 +100,18 @@ export const createMetadata = ({
     createdAt,
     canonicalPath,
     addTitleSuffix = true,
-    fromShopProduct = null,
     robots,
     ...properties
 }: Omit<MetadataGenerator, "description"> & {
     description?: string;
 }): ExtendedMetadata => {
     const parsedTitle = addTitleSuffix ? `${title} - ${site.name}` : title;
-    const _metadataImage = createImage(image, title);
+    const publishedTime = metadataTime(createdAt);
+    const modifiedTime = metadataTime(lastModifiedAt);
+    const timestamps = {
+        ...(publishedTime && { publishedTime }),
+        ...(modifiedTime && { modifiedTime }),
+    };
     const defaultMetadata: ExtendedMetadata = {
         title: parsedTitle,
         description: description ?? "",
@@ -100,6 +120,9 @@ export const createMetadata = ({
         formatDetection: {
             telephone: false,
         },
+        ...(canonicalPath && {
+            alternates: { canonical: absoluteSiteUrl(canonicalPath) },
+        }),
         appleWebApp: {
             capable: true,
             statusBarStyle: "default",
@@ -108,20 +131,15 @@ export const createMetadata = ({
         openGraph: {
             title: parsedTitle,
             description: description ?? "",
-            type: "website",
+            ...(publishedTime || modifiedTime
+                ? { type: "article", ...timestamps }
+                : { type: "website" }),
             siteName: site.name,
             locale: "en_AU",
+            ...(image && { images: [createImage(image, title)] }),
         },
         robots: createRobots(robots),
     };
-
-    if (lastModifiedAt && defaultMetadata.openGraph) {
-        defaultMetadata.openGraph.type = "article";
-        defaultMetadata.openGraph.article = {
-            publishedTime: dayjs(createdAt).toISOString(),
-            modifiedTime: dayjs(lastModifiedAt).toISOString(),
-        };
-    }
 
     const metadata: Metadata = merge(defaultMetadata, properties);
 

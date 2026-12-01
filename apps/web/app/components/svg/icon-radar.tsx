@@ -1,6 +1,7 @@
 import { cn } from "@repo/design-system/lib/utils";
-import type React from "react";
+import { type SVGProps, useId } from "react";
 
+/** Render a radar sweep with a gradient scoped to this icon instance. */
 export const IconRadar = ({
     strokeWidth = 2,
     className,
@@ -8,7 +9,9 @@ export const IconRadar = ({
 }: {
     strokeWidth?: number;
     className?: string;
-} & React.SVGProps<SVGSVGElement>) => {
+} & SVGProps<SVGSVGElement>) => {
+    const gradientId = useId();
+
     return (
         <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -20,14 +23,16 @@ export const IconRadar = ({
             {...props}
         >
             <defs>
-                <linearGradient id="ltr" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="#6be648" stop-opacity="0.8" />
-                    <stop
-                        offset="50%"
-                        stop-color="#4fa838"
-                        stop-opacity="0.6"
-                    />
-                    <stop offset="100%" stop-color="#4fa838" stop-opacity="0" />
+                <linearGradient
+                    id={gradientId}
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="0%"
+                >
+                    <stop offset="0%" stopColor="#6be648" stopOpacity="0.8" />
+                    <stop offset="50%" stopColor="#4fa838" stopOpacity="0.6" />
+                    <stop offset="100%" stopColor="#4fa838" stopOpacity="0" />
                 </linearGradient>
             </defs>
 
@@ -51,7 +56,7 @@ export const IconRadar = ({
             />
             <path
                 className="animate-rotate-circle origin-center"
-                fill="url(#ltr)"
+                fill={`url(#${gradientId})`}
                 d="M5.284668,19.3798828c-.2749023-.3769531-.2524414-.8935547.0537109-1.2451172l5.90625-6.7910156c.2021484-.2329102.4804688-.34375.7744141-.34375.543457.0102539.980957.4541016.980957,1v9c0,.5526123-.4475708.9996948-.9996948.999939-.0003662,0-.0007324.000061-.0010986.000061-.0007324,0-.0012817-.0001221-.0020142-.0001221.0006104,0,.0012207.0001221.0018311.0001221-2.5747127,0-4.918814-.9840572-6.6915848-2.5896546l-.0227706-.0304626Z"
             />
             <path

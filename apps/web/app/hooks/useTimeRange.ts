@@ -15,6 +15,15 @@ import {
 
 const DEFAULT_PERIOD: TimeRangePeriod = "month";
 
+/** Accept only the range modes published by the picker and API. */
+const isTimeRangePeriod = (value: string | null): value is TimeRangePeriod =>
+    value === "day" ||
+    value === "week" ||
+    value === "month" ||
+    value === "year" ||
+    value === "all" ||
+    value === "custom";
+
 export function toApiPeriod(
     value: TimeRangeValue,
 ): "7d" | "30d" | "1y" | "all" {
@@ -102,8 +111,10 @@ export function useTimeRange() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     const value = useMemo<TimeRangeValue>(() => {
-        const period =
-            (searchParams.get("period") as TimeRangePeriod) || DEFAULT_PERIOD;
+        const requestedPeriod = searchParams.get("period");
+        const period = isTimeRangePeriod(requestedPeriod)
+            ? requestedPeriod
+            : DEFAULT_PERIOD;
 
         if (period === "custom") {
             const [startDate, endDate] = [
@@ -115,7 +126,7 @@ export function useTimeRange() {
             );
 
             // If custom period but missing dates, fall back to default
-            if (!startDate || !endDate) {
+            if (!startDate || !endDate || startDate > endDate) {
                 return { period: DEFAULT_PERIOD };
             }
 

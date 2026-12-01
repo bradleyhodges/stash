@@ -178,11 +178,13 @@ export function TimeseriesChart({
 
         return {
             brushend: (params) => {
-                const range = params.areas[0].coordRange;
+                const range = params.areas[0]?.coordRange;
                 if (
                     !Array.isArray(range) ||
                     typeof range[0] !== "number" ||
-                    typeof range[1] !== "number"
+                    typeof range[1] !== "number" ||
+                    !Number.isFinite(range[0]) ||
+                    !Number.isFinite(range[1])
                 ) {
                     return;
                 }
@@ -290,12 +292,12 @@ function useTimeseriesChartOptions({
 
         for (const s of data) {
             const incompleteBeforePoints =
-                incompleteBefore && type === "line"
+                incompleteBefore !== undefined && type === "line"
                     ? s.data.filter((point) => point[0] <= incompleteBefore)
                     : [];
 
             const incompleteAfterPoints =
-                incompleteAfter && type === "line"
+                incompleteAfter !== undefined && type === "line"
                     ? s.data.filter((point) => point[0] >= incompleteAfter)
                     : [];
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { lineObservation } from "@repo/design-system/components/evilcharts/ui/chart-utils";
 import {
     Brush,
     type BrushGeometry,
@@ -214,6 +215,7 @@ export type BarVariant =
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type ComposedAnimationType =
     | "none"
+    // The bar reveal uses these directions to order the animation of each bar.
     | "left-to-right"
     | "right-to-left"
     | "center-out"
@@ -949,12 +951,11 @@ function buildMainAxes(ctx: OptionBuildContext): {
 
     // An ECharts axis with `show: false` hides its splitLines too, but Recharts'
     // <CartesianGrid> draws with or without a visible <YAxis>. Keep the axis on
-    // whenever <Grid/> is present and gate the LABELS on <YAxis/> instead. Bars
-    // baseline at 0, matching the Recharts twin's value axis.
+    // whenever <Grid/> is present and gate the labels on <YAxis/>. Allow the
+    // value axis to include zero and the complete positive and negative extent.
     const yAxis: YAxisOption = {
         type: "value",
         show: yAxisSlot.present || showGrid,
-        min: bars.length > 0 ? 0 : undefined,
         // Axis title — rendered rotated alongside the tick labels, same styling.
         name: isLoading ? undefined : yAxisSlot.label,
         nameLocation: "middle",
@@ -1122,11 +1123,13 @@ function buildBrushOption(
             dataKey: bar.dataKey,
             curveType: undefined,
             connectNulls: false,
+            isBar: true,
         })),
         ...lines.map((line) => ({
             dataKey: line.dataKey,
             curveType: line.curveType,
             connectNulls: line.connectNulls,
+            isBar: false,
         })),
     ];
 
@@ -1146,7 +1149,9 @@ function buildBrushOption(
             type: "line",
             xAxisIndex: 1,
             yAxisIndex: 1,
-            data: data.map((row) => Number(row[key]) || 0),
+            data: data.map((row) =>
+                input.isBar ? Number(row[key]) || 0 : lineObservation(row[key]),
+            ),
             smooth: curve.smooth,
             step: curve.step,
             connectNulls: input.connectNulls,
@@ -1351,7 +1356,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
         const paint = seriesPaint(slots);
         const dim = seriesDim(selectedDataKey, key);
         const curve = curveConfig(line.curveType ?? curveType);
-        const values = data.map((row) => Number(row[key]) || 0);
+        const values = data.map((row) => lineObservation(row[key]));
 
         const restingDot = dotStyle(
             line.dotVariant,
@@ -1372,6 +1377,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
         const dataPoints = !multiColor
             ? values
             : values.map((value, i) => {
+                  if (value === null) return null;
                   const t = values.length > 1 ? i / (values.length - 1) : 0;
                   const pointColor = sampleGradient(slots, t);
 
@@ -1474,7 +1480,7 @@ function buildLineGlowSeries(ctx: OptionBuildContext): LineSeriesOption[] {
             const paint = seriesPaint(slots);
             const dim = seriesDim(selectedDataKey, key);
             const curve = curveConfig(line.curveType ?? curveType);
-            const values = data.map((row) => Number(row[key]) || 0);
+            const values = data.map((row) => lineObservation(row[key]));
 
             // Widest (faintest) first so it paints beneath the tighter, brighter layers.
             return [...LINE_GLOW_LAYERS].reverse().map((layer, i) => ({

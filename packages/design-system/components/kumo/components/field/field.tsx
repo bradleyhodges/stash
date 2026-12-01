@@ -2,7 +2,7 @@ import { Field as FieldBase } from "@base-ui/react/field";
 import type { ReactNode } from "react";
 
 import { cn } from "../../utils/cn";
-import { Label } from "../label/label";
+import { Label, LabelWithTooltip } from "../label/label";
 import { fieldVariants, type KumoFieldVariantsProps } from "./field.variants";
 import type { FieldErrorMatch } from "./field-error";
 
@@ -80,15 +80,13 @@ export function Field({
     return (
         <FieldBase.Root className={fieldVariants({ controlFirst })}>
             {!hideLabel && (
-                <FieldBase.Label className="text-kumo-default m-0 text-base font-medium select-none">
-                    <Label
-                        showOptional={showOptional}
-                        tooltip={labelTooltip}
-                        asContent
-                    >
-                        {label}
-                    </Label>
-                </FieldBase.Label>
+                <LabelWithTooltip tooltip={labelTooltip}>
+                    <FieldBase.Label className="text-kumo-default m-0 text-base font-medium select-none">
+                        <Label showOptional={showOptional} asContent>
+                            {label}
+                        </Label>
+                    </FieldBase.Label>
+                </LabelWithTooltip>
             )}
             {children}
             {error ? (

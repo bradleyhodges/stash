@@ -70,9 +70,13 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
+/** Render the description as the paragraph described by its public props. */
+const EmptyDescription = ({
+    className,
+    ...props
+}: React.ComponentProps<"p">) => {
     return (
-        <div
+        <p
             data-slot="empty-description"
             className={cn(
                 "text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
@@ -81,7 +85,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
             {...props}
         />
     );
-}
+};
 
 function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
     return (

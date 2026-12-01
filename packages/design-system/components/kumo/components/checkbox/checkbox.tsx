@@ -13,7 +13,7 @@ import {
 } from "react";
 
 import { cn } from "../../utils/cn";
-import { Label } from "../label/label";
+import { Label, LabelWithTooltip } from "../label/label";
 
 /** Event details passed to onCheckedChange callback. Re-exported from Base UI. */
 export type CheckboxChangeEventDetails = Parameters<
@@ -295,22 +295,22 @@ export function CheckboxBase({
     // See: https://base-ui.com/react/components/field
     return (
         <FieldBase.Root className="inline-flex">
-            <FieldBase.Label
-                className={cn(
-                    "m-0! inline-flex min-h-0! items-center gap-2 text-base!",
-                    controlFirst ? "flex-row" : "flex-row-reverse justify-end",
-                    disabled ? "cursor-not-allowed" : "cursor-pointer",
-                )}
-            >
-                {checkboxControl}
-                <Label
-                    showOptional={required === false}
-                    tooltip={labelTooltip}
-                    asContent
+            <LabelWithTooltip tooltip={labelTooltip}>
+                <FieldBase.Label
+                    className={cn(
+                        "m-0! inline-flex min-h-0! items-center gap-2 text-base!",
+                        controlFirst
+                            ? "flex-row"
+                            : "flex-row-reverse justify-end",
+                        disabled ? "cursor-not-allowed" : "cursor-pointer",
+                    )}
                 >
-                    {label}
-                </Label>
-            </FieldBase.Label>
+                    {checkboxControl}
+                    <Label showOptional={required === false} asContent>
+                        {label}
+                    </Label>
+                </FieldBase.Label>
+            </LabelWithTooltip>
         </FieldBase.Root>
     );
 }

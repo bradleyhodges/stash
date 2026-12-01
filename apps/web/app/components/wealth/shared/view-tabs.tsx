@@ -7,7 +7,7 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { cn } from "@repo/design-system/lib/utils";
-import type { motion } from "framer-motion";
+import { domMax, LazyMotion, m } from "framer-motion";
 import type { ComponentProps, ReactNode } from "react";
 
 import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";
@@ -75,12 +75,13 @@ export function ViewTabsList({
 
 /** Animate only the visible panel; keepMounted remains available for unsaved scenarios. */
 export function ViewTabsPanel({
+    children,
     className,
     motionProps,
     noWorkspaceStyles = false,
     ...props
 }: Omit<ComponentProps<typeof TabsContent>, "className"> & {
-    motionProps?: ComponentProps<typeof motion.div>;
+    motionProps?: ComponentProps<typeof m.div>;
     noWorkspaceStyles?: boolean;
     className?: string;
 }) {
@@ -92,46 +93,16 @@ export function ViewTabsPanel({
             keepMounted={props.keepMounted ?? Boolean(form)}
             data-form-tab={String(props.value)}
             className={cn(!noWorkspaceStyles && styles.panel, className)}
-        />
+        >
+            {motionProps ? (
+                <LazyMotion features={domMax}>
+                    <m.div {...motionProps}>{children}</m.div>
+                </LazyMotion>
+            ) : (
+                children
+            )}
+        </TabsContent>
     );
-
-    // const reduced = useReducedMotion();
-
-    // return (
-    //     <motion.div
-    //         key={props.key ?? props.value ?? undefined}
-    //         layout="position"
-    //         initial={{
-    //             height: 0,
-    //             opacity: 0,
-    //         }}
-    //         animate={{
-    //             opacity: 1,
-    //             height: "auto",
-    //             transition: {
-    //                 height: { duration: 0.3, ease: "easeInOut" },
-    //                 // Wait for the container height/fade to finish before animating children
-    //                 when: "beforeChildren",
-    //                 staggerChildren: 0.4,
-    //             },
-    //         }}
-    //         exit={{
-    //             opacity: 0,
-    //             transition: {
-    //                 height: { duration: 0.3, ease: "easeInOut" },
-    //                 when: "afterChildren", // children exit first, then height collapses
-    //             },
-    //         }}
-    //         transition={{ duration: reduced ? 0 : 0.16, ease: "easeInOut" }}
-    //         {...motionProps}
-    //         className={cn("w-full", className)}
-    //     >
-    //         <TabsContent
-    //             {...props}
-    //             className={cn(styles.panel, "self-start", className)}
-    //         />
-    //     </motion.div>
-    // );
 }
 
 export const Tabs = ({

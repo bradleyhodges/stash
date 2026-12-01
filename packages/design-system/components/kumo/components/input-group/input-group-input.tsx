@@ -64,10 +64,10 @@ export const Input = Object.assign(
         return (
             <InputExternal
                 ref={ref}
+                {...props}
                 size={context?.size}
                 disabled={context?.disabled || runtimeProps.disabled}
                 aria-invalid={hasError || props["aria-invalid"]}
-                {...props}
                 id={inputId}
                 className={cn(
                     // Base input layout: fill height, allow shrinking, strip native border/radius
