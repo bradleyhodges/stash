@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 
 import { EmptyState } from "../shared/empty-state";
+import { RefreshNotice } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
 import styles from "./cash-flow.module.css";
 import { FlowCoverage } from "./coverage";
@@ -52,9 +53,10 @@ export function TransactionInsights({
 
             <SectionContent>
                 {flow && query.error && (
-                    <FlowLoadState
+                    <RefreshNotice
                         error={query.error}
                         retry={() => void query.refetch()}
+                        isFetching={query.isFetching}
                     />
                 )}
 
