@@ -5,6 +5,7 @@ import fsPromises, {
     readdir,
     readFile,
     rm,
+    symlink,
     writeFile,
 } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
@@ -55,6 +56,33 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
 
     return { root, directory, service, options, failures };
 }
+
+test("backup output and captured roots must be disjoint, including directory aliases", async (t) => {
+    const f = await fixture(t);
+    const alias = join(f.root, "storage-alias");
+    await symlink(f.options.storageDirectory, alias, "junction");
+    for (const directory of [
+        f.root,
+        f.options.storageDirectory,
+        join(f.options.applicationDirectory, "backups"),
+        join(alias, "backups"),
+    ])
+        assert.throws(
+            () => createBackupService({ ...f.options, directory }),
+            /directories must be separate/,
+        );
+
+    assert.throws(
+        () =>
+            createBackupService({
+                ...f.options,
+                applicationDirectory: join(f.options.storageDirectory, "app"),
+            }),
+        /directories must be separate/,
+    );
+    assert.deepEqual(await readdir(f.options.storageDirectory), ["logo.webp"]);
+    assert.deepEqual(await readdir(f.options.applicationDirectory), []);
+});
 
 test("encryption defaults on and cannot create an encrypted backup without a generated recovery key", async (t) => {
     const f = await fixture(t);

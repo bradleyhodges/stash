@@ -36,7 +36,7 @@ export async function withDatabaseEnvironment<T>(
     operation: (env: Record<string, string | undefined>) => Promise<T>,
 ): Promise<T> {
     const source = options.env ?? process.env;
-    const { url } = connectionSettings(source);
+    const { url, options: database } = connectionSettings(source);
     const connection = new URL(url);
     if (
         [...connection.searchParams.keys()].some((key) =>
@@ -78,21 +78,19 @@ export async function withDatabaseEnvironment<T>(
             ...processEnvironment(),
             PGDATABASE: connection.href,
             PGPASSFILE: passwordFile,
-            PGSSLMODE:
-                source.DATABASE_SSL === "true" ? "verify-full" : "disable",
+            PGSSLMODE: database.ssl ? "verify-full" : "disable",
             PGCONNECT_TIMEOUT: "10",
             PGAPPNAME: "stash-backup",
             PGOPTIONS: "-c statement_timeout=0 -c lock_timeout=10000",
         };
         // Only OS loader/process necessities are inherited, never application secrets or PG overrides.
-        if (source.DATABASE_SSL === "true") {
-            if (source.DATABASE_SSL_CA) {
+        if (database.ssl) {
+            if (database.ssl.ca) {
                 env.PGSSLROOTCERT = join(directory, "root.crt");
-                await writeFile(
-                    env.PGSSLROOTCERT,
-                    source.DATABASE_SSL_CA.replaceAll("\\n", "\n"),
-                    { mode: 0o600, flag: "wx" },
-                );
+                await writeFile(env.PGSSLROOTCERT, database.ssl.ca, {
+                    mode: 0o600,
+                    flag: "wx",
+                });
             } else env.PGSSLROOTCERT = "system";
         }
         result = { ok: true, value: await operation(env) };

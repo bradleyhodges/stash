@@ -83,6 +83,22 @@ test("local connections default to no TLS with bounded pool and timeouts", () =>
     assert.equal(settings.options.max, 5);
     assert.equal(settings.statementTimeout, 15000);
 });
+test("custom hosts default to verified TLS and accept an explicit opt-out", () => {
+    const remote = { DATABASE_URL: "postgresql://db.example.test/stash" };
+    assert.deepEqual(connectionSettings(remote).options.ssl, {
+        rejectUnauthorized: true,
+    });
+    assert.equal(
+        connectionSettings({ ...remote, DATABASE_SSL: "false" }).options.ssl,
+        false,
+    );
+    assert.deepEqual(
+        connectionSettings({
+            DATABASE_URL: `${base.DATABASE_URL}?host=db.example.test`,
+        }).options.ssl,
+        { rejectUnauthorized: true },
+    );
+});
 test("pool closure shares one drain and prevents reopening until it settles", async () => {
     const priorUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = base.DATABASE_URL;

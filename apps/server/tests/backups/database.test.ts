@@ -48,8 +48,8 @@ test("TLS is verified and temporary certificate/password files are removed even 
             {
                 workingDirectory: root,
                 env: {
-                    DATABASE_URL: "postgres://owner:private@localhost/example",
-                    DATABASE_SSL: "true",
+                    DATABASE_URL:
+                        "postgres://owner:private@db.example.test/example",
                     DATABASE_SSL_CA: "test\\ncertificate",
                 },
             },

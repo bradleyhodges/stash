@@ -2,15 +2,15 @@ import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import {
     chmod,
+    link,
     lstat,
     mkdir,
     open,
     rename,
     rm,
     stat,
-    writeFile,
 } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 class DatabaseCredentialsError extends Error {}
@@ -117,20 +117,46 @@ async function passwordPlan(
     };
 }
 
+/** Persist directory changes before another container can consume the credentials. */
+async function syncDirectory(directory) {
+    if (process.platform === "win32") return;
+    const file = await open(directory, "r");
+    try {
+        await file.sync();
+    } finally {
+        await file.close();
+    }
+}
+
+/** Publish only a complete credential, preserving existing password files. */
+async function publishSecret(directory, name, value, replace) {
+    const temporary = join(
+        directory,
+        `.${name}-${randomBytes(8).toString("hex")}`,
+    );
+    const destination = join(directory, name);
+    const file = await open(temporary, "wx", 0o600);
+    try {
+        try {
+            await file.writeFile(value);
+            await file.sync();
+        } finally {
+            await file.close();
+        }
+        if (replace) await rename(temporary, destination);
+        else await link(temporary, destination);
+    } finally {
+        await rm(temporary, { force: true });
+    }
+    await syncDirectory(directory);
+}
+
+/** Persist the derived URL using the same durability guarantees as the password. */
 async function writeConnectionUrl(directory, username, password) {
     const url = new URL("postgresql://postgres:5432/stash");
     url.username = username;
     url.password = password;
-    const temporary = join(
-        directory,
-        `.database-url-${randomBytes(8).toString("hex")}`,
-    );
-    try {
-        await writeFile(temporary, url.toString(), { flag: "wx", mode: 0o600 });
-        await rename(temporary, join(directory, "database-url"));
-    } finally {
-        await rm(temporary, { force: true });
-    }
+    await publishSecret(directory, "database-url", url.toString(), true);
 }
 
 /** Provision distinct durable credentials; a restart must never rotate the database's passwords. */
@@ -161,12 +187,14 @@ export async function provisionDatabaseCredentials(
     for (const plan of plans) {
         await mkdir(plan.directory, { recursive: true, mode: 0o700 });
         await secureDirectory(plan.directory);
-        if (plan.create) {
-            await writeFile(join(plan.directory, "password"), plan.password, {
-                flag: "wx",
-                mode: 0o600,
-            });
-        }
+        await syncDirectory(dirname(plan.directory));
+        if (plan.create)
+            await publishSecret(
+                plan.directory,
+                "password",
+                plan.password,
+                false,
+            );
     }
     await writeConnectionUrl(adminDirectory, "stash_admin", plans[0].password);
     await writeConnectionUrl(

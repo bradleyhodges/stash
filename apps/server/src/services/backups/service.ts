@@ -11,7 +11,7 @@ import {
     stat,
     unlink,
 } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, parse, resolve } from "node:path";
 import {
     type LogDetails,
     safeErrorDetails,
@@ -20,12 +20,10 @@ import {
 import { coreApplicationLogger } from "@repo/observability/server";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
-import {
-    type BackupManifest,
-    createArchive,
-    extractArchive,
-} from "./archive.js";
-import { decryptArchive, encryptArchive } from "./archive-crypto.js";
+import { canonicalServicePath, containsPath } from "../paths.js";
+import { prepareRecovery } from "../recovery/prepare.js";
+import { type BackupManifest, createArchive } from "./archive.js";
+import { encryptArchive } from "./archive-crypto.js";
 import {
     type BackupRecord,
     type BackupResult,
@@ -133,13 +131,38 @@ async function hashFile(path: string, signal: AbortSignal): Promise<string> {
 
 /** Local backup controller. HTTP authorization and scheduled execution remain separate adapters. */
 export function createBackupService(options: BackupServiceOptions) {
-    for (const path of [
+    const roots = [
         options.directory,
         options.storageDirectory,
         options.applicationDirectory,
-    ]) {
-        if (!isAbsolute(path)) throw new Error("Backup paths must be absolute");
-    }
+    ];
+    if (roots.some((path) => !isAbsolute(path)))
+        throw new Error("Backup paths must be absolute");
+
+    /** Refuse overlap before any service operation can create or remove staging files. */
+    const assertSeparateDirectories = (): void => {
+        const paths = roots.map((path) => resolve(path));
+        for (const directories of [paths, paths.map(canonicalServicePath)]) {
+            if (
+                directories.some(
+                    (path, index) =>
+                        path === parse(path).root ||
+                        directories
+                            .slice(index + 1)
+                            .some(
+                                (other) =>
+                                    containsPath(path, other) ||
+                                    containsPath(other, path),
+                            ),
+                )
+            )
+                throw new Error(
+                    "Backup and archive input directories must be separate",
+                );
+        }
+    };
+    assertSeparateDirectories();
+
     const clock = options.clock ?? Date.now;
     /** Retain failures locally while public results contain only fixed warning codes. */
     const reportFailure = (
@@ -199,6 +222,7 @@ export function createBackupService(options: BackupServiceOptions) {
         ]);
         const pending = Promise.resolve().then(() => {
             combined.throwIfAborted();
+            assertSeparateDirectories();
 
             return operation(combined);
         });
@@ -611,55 +635,29 @@ export function createBackupService(options: BackupServiceOptions) {
                         combined,
                         async (locked) => {
                             await initialize();
-                            const metadata = await record(id),
-                                input = pathFor(id);
-                            if (
-                                (await hashFile(input, locked)) !==
-                                metadata.sha256
-                            )
-                                throw new Error(
-                                    "Backup checksum does not match",
-                                );
+                            const metadata = await record(id);
                             const staging = await mkdtemp(
                                 join(work, "restore-"),
                             );
                             let result: T;
                             try {
-                                let source = input;
-                                if (metadata.encryption === "aes-256-gcm") {
-                                    if (!key || !/^[a-f0-9]{64}$/i.test(key))
-                                        throw new Error(
-                                            "A valid recovery key is required",
-                                        );
-                                    source = join(staging, "decrypted.tar.gz");
-                                    await decryptArchive(
-                                        input,
-                                        source,
-                                        Buffer.from(key, "hex"),
-                                        locked,
-                                    );
-                                }
-                                const directory = join(staging, "contents");
-                                const archive = await extractArchive({
-                                    source,
-                                    stagingDirectory: directory,
+                                // Recovery opens the pathname once and verifies the bytes it copies into private staging.
+                                const archive = await prepareRecovery({
+                                    source: pathFor(id),
+                                    workDirectory: staging,
+                                    key,
+                                    expected: metadata,
                                     signal: locked,
+                                    validateDump: options.validateDump,
+                                    maxArchiveBytes,
                                 });
-                                await options.validateDump(
-                                    join(directory, "database.dump"),
-                                    staging,
-                                    locked,
-                                );
-                                if (source !== input) await unlink(source);
-                                instanceSecretsSchema.parse(
-                                    await readPrivateJson(
-                                        join(directory, "instance.json"),
-                                    ),
-                                );
 
                                 locked.throwIfAborted();
                                 result = await operation(
-                                    { directory, manifest: archive.manifest },
+                                    {
+                                        directory: archive.directory,
+                                        manifest: archive.manifest,
+                                    },
                                     locked,
                                 );
                             } catch (error) {
