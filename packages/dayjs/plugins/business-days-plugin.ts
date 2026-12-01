@@ -91,6 +91,8 @@ export interface BusinessDaysPluginInstance {
      * @param days - Number of business days to add. A negative value moves
      * backward.
      * @returns A new Day.js instance at the resulting date.
+     * @throws {RangeError} If the inputs are invalid or the result lies beyond
+     * the supported search of 36,600 calendar days.
      */
     businessDaysAdd(days: number): Dayjs;
 
@@ -100,6 +102,7 @@ export interface BusinessDaysPluginInstance {
      * @param days - Number of business days to subtract. A negative value moves
      * forward.
      * @returns A new Day.js instance at the resulting date.
+     * @throws {RangeError} If the corresponding addition cannot be performed.
      */
     businessDaysSubtract(days: number): Dayjs;
 
@@ -111,6 +114,8 @@ export interface BusinessDaysPluginInstance {
      * @param date - Day.js instance to compare with this instance.
      * @returns A positive value when this instance is later, a negative value
      * when it is earlier, or `0` when both dates are equal.
+     * @throws {RangeError} If a date is invalid or the range exceeds 36,600
+     * calendar days.
      */
     businessDiff(date: Dayjs): number;
 
@@ -118,6 +123,7 @@ export interface BusinessDaysPluginInstance {
      * Find the first business day after this date.
      *
      * @returns A new Day.js instance after this date.
+     * @throws {RangeError} If no business day is found within the search limit.
      */
     nextBusinessDay(): Dayjs;
 
@@ -125,6 +131,7 @@ export interface BusinessDaysPluginInstance {
      * Find the first business day before this date.
      *
      * @returns A new Day.js instance before this date.
+     * @throws {RangeError} If no business day is found within the search limit.
      */
     prevBusinessDay(): Dayjs;
 
@@ -284,6 +291,16 @@ declare module "dayjs" {
     export function setAdditionalWorkingDayFormat(format: string): void;
 }
 
+const MAX_CALENDAR_DAYS = 36_600;
+
+/** Validate weekday lists received from JavaScript callers or plugin configuration. */
+const validateWorkingWeekdays = (
+    weekdays: readonly BusinessWeekday[],
+): void => {
+    if (weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6))
+        throw new RangeError("Working weekdays must be integers from 0 to 6");
+};
+
 /**
  * Add configurable business-day calculations to Day.js.
  *
@@ -306,12 +323,16 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
 ) => {
     const defaultWorkingWeekdays: readonly BusinessWeekday[] = [1, 2, 3, 4, 5];
 
+    if (options.workingWeekdays)
+        validateWorkingWeekdays(options.workingWeekdays);
+
     dayjsFactory.getWorkingWeekdays = (): readonly BusinessWeekday[] =>
         options.workingWeekdays || defaultWorkingWeekdays;
 
     dayjsFactory.setWorkingWeekdays = (
         workingWeekdays: readonly BusinessWeekday[],
     ): void => {
+        validateWorkingWeekdays(workingWeekdays);
         options.workingWeekdays = workingWeekdays;
     };
 
@@ -358,6 +379,8 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
     };
 
     dayjsClass.prototype.isBusinessDay = function (this: Dayjs): boolean {
+        if (!this.isValid()) return false;
+
         const workingWeekdays =
             options.workingWeekdays || defaultWorkingWeekdays;
 
@@ -391,34 +414,52 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
         return false;
     };
 
+    /** Traverse eligible dates while bounding searches through sparse calendars. */
+    const moveBusinessDays = (date: Dayjs, days: number): Dayjs => {
+        if (!date.isValid() || !Number.isSafeInteger(days))
+            throw new RangeError(
+                "A valid date and whole business days are required",
+            );
+        if (days === 0) return date.clone();
+
+        if (
+            Math.abs(days) > MAX_CALENDAR_DAYS ||
+            (!dayjsFactory.getWorkingWeekdays().length &&
+                !dayjsFactory.getAdditionalWorkingDays().length)
+        )
+            throw new RangeError(
+                "Business day is outside the supported search",
+            );
+
+        const direction = days < 0 ? -1 : 1;
+        let currentDay = date;
+        let daysRemaining = Math.abs(days);
+
+        // A finite calendar may run out even when it has explicit working dates.
+        for (let elapsed = 0; elapsed < MAX_CALENDAR_DAYS; elapsed++) {
+            currentDay = currentDay.add(direction, "day");
+            if (!currentDay.isValid()) break;
+            if (!currentDay.isBusinessDay()) continue;
+
+            daysRemaining -= 1;
+            if (daysRemaining === 0) return currentDay;
+        }
+
+        throw new RangeError("Business day is outside the supported search");
+    };
+
     dayjsClass.prototype.businessDaysAdd = function (
         this: Dayjs,
         days: number,
     ): Dayjs {
-        const numericDirection = days < 0 ? -1 : 1;
-        let currentDay = this.clone();
-        let daysRemaining = Math.abs(days);
-
-        while (daysRemaining > 0) {
-            currentDay = currentDay.add(numericDirection, `d`);
-
-            if (currentDay.isBusinessDay()) {
-                daysRemaining -= 1;
-            }
-        }
-
-        return currentDay;
+        return moveBusinessDays(this, days);
     };
 
     dayjsClass.prototype.businessDaysSubtract = function (
         this: Dayjs,
         days: number,
     ): Dayjs {
-        let currentDay = this.clone();
-
-        currentDay = currentDay.businessDaysAdd(days * -1);
-
-        return currentDay;
+        return moveBusinessDays(this, -days);
     };
 
     dayjsClass.prototype.businessDiff = function (
@@ -427,6 +468,9 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
     ): number {
         const day1 = this.clone();
         const day2 = date.clone();
+
+        if (!day1.isValid() || !day2.isValid())
+            throw new RangeError("Valid dates are required");
 
         const isPositiveDiff = day1 >= day2;
         let start = isPositiveDiff ? day2 : day1;
@@ -438,7 +482,11 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
             return daysBetween;
         }
 
-        while (start < end) {
+        for (let elapsed = 0; start < end; elapsed++) {
+            if (elapsed >= MAX_CALENDAR_DAYS)
+                throw new RangeError(
+                    "Dates exceed the supported business-day range",
+                );
             if (start.isBusinessDay()) {
                 daysBetween += 1;
             }
@@ -450,37 +498,11 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
     };
 
     dayjsClass.prototype.nextBusinessDay = function (this: Dayjs): Dayjs {
-        const searchLimit = 7;
-        let currentDay = this.clone();
-
-        let loopIndex = 1;
-        while (loopIndex < searchLimit) {
-            currentDay = currentDay.add(1, `day`);
-
-            if (currentDay.isBusinessDay()) {
-                break;
-            }
-            loopIndex += 1;
-        }
-
-        return currentDay;
+        return moveBusinessDays(this, 1);
     };
 
     dayjsClass.prototype.prevBusinessDay = function (this: Dayjs): Dayjs {
-        const searchLimit = 7;
-        let currentDay = this.clone();
-
-        let loopIndex = 1;
-        while (loopIndex < searchLimit) {
-            currentDay = currentDay.subtract(1, `day`);
-
-            if (currentDay.isBusinessDay()) {
-                break;
-            }
-            loopIndex += 1;
-        }
-
-        return currentDay;
+        return moveBusinessDays(this, -1);
     };
 
     dayjsClass.prototype.businessDaysInMonth = function (this: Dayjs): Dayjs[] {
@@ -489,20 +511,20 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
         }
 
         let currentDay = this.clone().startOf(`month`);
-        const monthEnd = this.clone().endOf(`month`);
+        const month = this.month();
+        const monthLength = this.daysInMonth();
         const businessDays: Dayjs[] = [];
-        let monthComplete = false;
 
-        while (!monthComplete) {
+        for (
+            let day = 0;
+            day < monthLength && currentDay.month() === month;
+            day++
+        ) {
             if (currentDay.isBusinessDay()) {
                 businessDays.push(currentDay.clone());
             }
 
             currentDay = currentDay.add(1, `day`);
-
-            if (currentDay.isAfter(monthEnd)) {
-                monthComplete = true;
-            }
         }
 
         return businessDays;
@@ -525,26 +547,26 @@ const BusinessDaysPlugin: PluginFunc<BusinessDaysPluginOptions> = (
         }
 
         let currentDay = this.clone().startOf(`month`);
-        const monthEnd = this.clone().endOf(`month`);
+        const month = this.month();
+        const monthLength = this.daysInMonth();
         const businessWeeks: Dayjs[][] = [];
         let businessDays: Dayjs[] = [];
-        let monthComplete = false;
 
-        while (!monthComplete) {
+        for (
+            let day = 0;
+            day < monthLength && currentDay.month() === month;
+            day++
+        ) {
             if (currentDay.isBusinessDay()) {
                 businessDays.push(currentDay.clone());
             }
 
-            if (currentDay.day() === 5 || currentDay.isSame(monthEnd, `day`)) {
+            if (currentDay.day() === 5 || currentDay.date() === monthLength) {
                 businessWeeks.push(businessDays);
                 businessDays = [];
             }
 
             currentDay = currentDay.add(1, `day`);
-
-            if (currentDay.isAfter(monthEnd)) {
-                monthComplete = true;
-            }
         }
 
         return businessWeeks;
