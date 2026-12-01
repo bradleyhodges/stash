@@ -75,6 +75,7 @@ export function GoalDialog({
                     name="savedAmount"
                     label="Already set aside"
                     defaultValue={goal?.savedAmount ?? 0}
+                    min="0"
                 />
             </FormGrid>
             <FormGrid>

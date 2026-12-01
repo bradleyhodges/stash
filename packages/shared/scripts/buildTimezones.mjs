@@ -2,6 +2,15 @@ import { writeFile } from "node:fs/promises";
 
 const now = new Date();
 
+/** Convert a fixed GMT offset to fractional hours, preserving the sign of minutes. */
+const offsetHours = (value) => {
+    const match = /^GMT([+-])(\d{2}):(\d{2})$/.exec(value);
+    if (!match) return 0;
+
+    const [, sign, hours, minutes] = match;
+    return (Number(hours) + Number(minutes) / 60) * (sign === "-" ? -1 : 1);
+};
+
 const timezones = Intl.supportedValuesOf("timeZone").map((timezone) => ({
     timezone,
     shortOffsetFormatter: new Intl.DateTimeFormat("en", {
@@ -18,46 +27,41 @@ const timezones = Intl.supportedValuesOf("timeZone").map((timezone) => ({
     }),
 }));
 
-const data = timezones
-    .map(
-        ({
-            timezone,
-            shortOffsetFormatter,
-            longOffsetFormatter,
-            longFormatter,
-        }) => {
-            const shortOffsetParts = shortOffsetFormatter.formatToParts(now);
-            const longOffsetParts = longOffsetFormatter.formatToParts(now);
-            const longParts = longFormatter.formatToParts(now);
-            const shortOffset =
-                shortOffsetParts.find((part) => part.type === "timeZoneName")
-                    ?.value || "";
-            const longOffset =
-                longOffsetParts.find((part) => part.type === "timeZoneName")
-                    ?.value || "";
+const data = timezones.map(
+    ({
+        timezone,
+        shortOffsetFormatter,
+        longOffsetFormatter,
+        longFormatter,
+    }) => {
+        const shortOffsetParts = shortOffsetFormatter.formatToParts(now);
+        const longOffsetParts = longOffsetFormatter.formatToParts(now);
+        const longParts = longFormatter.formatToParts(now);
+        const shortOffset =
+            shortOffsetParts.find((part) => part.type === "timeZoneName")
+                ?.value || "";
+        const longOffset =
+            longOffsetParts.find((part) => part.type === "timeZoneName")
+                ?.value || "";
 
-            return {
-                code: timezone,
-                name: {
-                    iana: timezone.replace(/_/g, " "),
-                    localised:
-                        longParts.find((part) => part.type === "timeZoneName")
-                            ?.value || "",
-                },
-                offset: {
-                    numeric: Number.parseInt(
-                        shortOffset.replace("GMT", "").replace("+", "") || "0",
-                        10,
-                    ),
-                    // Long format must always be in the format of {+/-}HH:MM
-                    short: shortOffset.replace("GMT", "").replace("+", ""),
-                    long: longOffset.replace("GMT", ""),
-                    gmt: shortOffset === "GMT" ? "GMT+0" : shortOffset,
-                },
-            };
-        },
-    )
-    .sort((a, b) => a.numericOffset - b.numericOffset);
+        return {
+            code: timezone,
+            name: {
+                iana: timezone.replace(/_/g, " "),
+                localised:
+                    longParts.find((part) => part.type === "timeZoneName")
+                        ?.value || "",
+            },
+            offset: {
+                numeric: offsetHours(longOffset),
+                // Long format must always be in the format of {+/-}HH:MM
+                short: shortOffset.replace("GMT", "").replace("+", ""),
+                long: longOffset.replace("GMT", ""),
+                gmt: shortOffset === "GMT" ? "GMT+0" : shortOffset,
+            },
+        };
+    },
+);
 
 await writeFile(
     new URL("../generated/timezones.ts", import.meta.url),
@@ -81,6 +85,7 @@ await writeFile(
  * @property name.iana - The IANA timezone name.
  * @property name.localised - The localised timezone name.
  * @property offset - The timezone offset.
+ * @property offset.numeric - The signed offset in fractional hours.
  * @property offset.long - The long timezone offset.
  * @property offset.short - The short timezone offset.
  */

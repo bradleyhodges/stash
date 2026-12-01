@@ -2,6 +2,8 @@ import type { RecordLink } from "../records/links";
 import type { Transaction } from "../transactions/types";
 import type { Frequency } from "../wealth/types";
 
+export const MAX_BILL_MATCHING_PAYMENTS = 50;
+
 export interface TransactionIdentity {
     links?: { account: RecordLink };
     connectionId: string;

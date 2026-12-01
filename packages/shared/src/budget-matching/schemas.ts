@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 
 import { budgetMoneySchema } from "../budget/fields";
 import { ulidSchema } from "../records/identifiers";
-import { billTransactionKey } from "./types";
+import { billTransactionKey, MAX_BILL_MATCHING_PAYMENTS } from "./types";
 
 export const transactionIdentitySchema = z.strictObject({
     connectionId: z.string().min(1).max(200),
@@ -11,7 +11,7 @@ export const transactionIdentitySchema = z.strictObject({
 });
 const identities = z
     .array(transactionIdentitySchema)
-    .max(50)
+    .max(MAX_BILL_MATCHING_PAYMENTS)
     .refine(
         (v) => new Set(v.map(billTransactionKey)).size === v.length,
         "Select each transaction once",

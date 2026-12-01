@@ -117,12 +117,14 @@ export function AssetsRow({
                         )}
 
                         <span>
-                            {change === 0
-                                ? "No change"
-                                : percent(
-                                      (change / asset.purchaseValue) * 100,
-                                      2,
-                                  )}
+                            {asset.purchaseValue <= 0
+                                ? "No purchase value"
+                                : change === 0
+                                  ? "No change"
+                                  : percent(
+                                        (change / asset.purchaseValue) * 100,
+                                        2,
+                                    )}
                         </span>
                     </span>
                 </span>

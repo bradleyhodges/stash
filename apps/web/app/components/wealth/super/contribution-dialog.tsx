@@ -3,6 +3,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPlus } from "@tabler/icons-react";
 
+import { parseMoney } from "@/lib/maskito";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount, SuperContribution } from "@/lib/wealth/types";
 
@@ -27,6 +28,12 @@ export function ContributionDialog({
             description="Record a contribution received by your super fund."
             submitLabel="Record contribution"
             successMessage="Contribution recorded"
+            validate={(form): Record<string, string> =>
+                parseMoney(fieldText(form, "tax")) >
+                parseMoney(fieldText(form, "amount"))
+                    ? { tax: "Tax cannot exceed the contribution" }
+                    : {}
+            }
             trigger={
                 <Button
                     variant="secondary"
@@ -93,6 +100,7 @@ export function ContributionDialog({
                         currency={account.currency}
                         name="tax"
                         label="Contributions tax"
+                        min="0"
                         help="Enter the tax deducted by your fund. Leave zero when no tax was deducted."
                         defaultValue={0}
                     />

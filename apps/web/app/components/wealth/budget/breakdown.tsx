@@ -74,7 +74,10 @@ export const BudgetBreakdown = ({
         )
             add(entry.category, entry.accountId, entry.monthlyAmount ?? 0);
     for (const allocation of plan.allocations)
-        if ((allocation.monthlyAmount ?? 0) > 0)
+        if (
+            (allocation.currency ?? plan.currency) === plan.currency &&
+            (allocation.monthlyAmount ?? 0) > 0
+        )
             add("Savings", allocation.accountId, allocation.monthlyAmount ?? 0);
     const all = [...totals.values()].sort((a, b) => b.amount - a.amount);
     const rows =

@@ -32,10 +32,15 @@ export function AccountGroup({
     const allFresh = accounts.every(
         (account) => accountHealth(account) === "recent",
     );
-    const mostRecentObservedAt = accounts.reduce(
-        (max, account) =>
-            Math.max(max, new Date(account.observedAt ?? "").getTime()),
-        0,
+    const mostRecentObservedAt = accounts.reduce<number | null>(
+        (latest, account) => {
+            const observedAt = Date.parse(account.observedAt ?? "");
+
+            return Number.isFinite(observedAt)
+                ? Math.max(latest ?? observedAt, observedAt)
+                : latest;
+        },
+        null,
     );
 
     return (
@@ -91,9 +96,11 @@ export function AccountGroup({
                     <div className="ml-auto flex items-center justify-end gap-3">
                         <span className="text-base font-normal text-kumo-subtle">
                             Last updated:{" "}
-                            {shortRelativeSuffix(
-                                dayjs().to(dayjs(mostRecentObservedAt)),
-                            )}
+                            {mostRecentObservedAt === null
+                                ? "Unknown"
+                                : shortRelativeSuffix(
+                                      dayjs().to(dayjs(mostRecentObservedAt)),
+                                  )}
                         </span>
 
                         <IconChevronDown

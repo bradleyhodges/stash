@@ -3,6 +3,7 @@
 import {
     type CashFlowFilters,
     cashFlowFilters,
+    MAX_CASH_FLOW_DAYS,
 } from "@repo/database/transactions/cash-flow";
 import { IconBomb } from "@tabler/icons-react";
 import type { ReactNode } from "react";
@@ -37,9 +38,9 @@ export function TransactionInsights({
                         Whoa there, cowboy! That's a lot of data
                     </p>
                     <p className="max-w-sm text-center text-sm text-pretty opacity-80">
-                        Charts are available for selections of up to 365 days.
-                        If you want the stats, you'll need to narrow your
-                        search.
+                        Charts are available for selections of up to{" "}
+                        {MAX_CASH_FLOW_DAYS} days. Narrow your search to view
+                        the charts.
                     </p>
                 </div>
             </div>
