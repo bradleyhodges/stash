@@ -19,6 +19,15 @@ test("readiness requires a configured secret and accepts bearer authentication",
             new Request("http://localhost/health?authKey=private-key"),
             "private-key",
         ),
-        true,
+        false,
+    );
+    assert.equal(
+        healthAuthorized(
+            new Request("http://localhost/health", {
+                headers: { authorization: "private-key" },
+            }),
+            "private-key",
+        ),
+        false,
     );
 });

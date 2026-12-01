@@ -5,14 +5,14 @@ import {
     type BudgetEditorState,
     DEFAULT_BUDGET_COLUMNS,
 } from "@repo/shared/budget/editor-types";
-import { queryRecordResult, sql } from "../drizzle/query";
+import { type DatabaseReader, queryRecordResult, sql } from "../drizzle/query";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { DEFAULT_PAYDAY_SOURCE } from "./payday-options";
 
 export async function readBudgetEditor(
-    client: DatabaseClient,
+    client: DatabaseReader,
     user: string,
     signal?: AbortSignal,
 ): Promise<BudgetEditorState> {

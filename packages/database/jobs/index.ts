@@ -12,7 +12,7 @@ import type {
     NextOccurrence,
 } from "./types";
 
-const LEASE_SECONDS = 60;
+export const LEASE_SECONDS = 60;
 
 /** Durable, allowlisted scheduling. No transaction spans a runner or provider call. */
 export function createJobStore(
@@ -95,9 +95,15 @@ export function createJobStore(
                     { cancel_requested_at: Date | null }[]
                 >`update stash.job_run set lease_expires_at=(select expires_at from stash.job_lease where token=${claim.token}) where id=${claim.id} and status='running' and lease_token=${claim.token} returning cancel_requested_at`;
 
+                // Release the group immediately if this lease no longer belongs to a running job.
+                if (!run) {
+                    await sql`delete from stash.job_lease where concurrency_group=${claim.group} and run_id=${claim.id} and token=${claim.token}`;
+                    return { owned: false, cancelRequested: false };
+                }
+
                 return {
-                    owned: Boolean(run),
-                    cancelRequested: Boolean(run?.cancel_requested_at),
+                    owned: true,
+                    cancelRequested: Boolean(run.cancel_requested_at),
                 };
             });
         },

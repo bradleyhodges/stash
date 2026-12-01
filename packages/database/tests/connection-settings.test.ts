@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { connectionSettings } from "../connection-settings";
+import { closeDatabase, transactionClient } from "../transaction";
 
 const base = { DATABASE_URL: "postgresql://localhost/stash" };
 test("supervised session identity is explicit and cannot be overridden by URL startup parameters", () => {
@@ -81,6 +82,22 @@ test("local connections default to no TLS with bounded pool and timeouts", () =>
     assert.equal(settings.options.ssl, false);
     assert.equal(settings.options.max, 5);
     assert.equal(settings.statementTimeout, 15000);
+});
+test("pool closure shares one drain and prevents reopening until it settles", async () => {
+    const priorUrl = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = base.DATABASE_URL;
+    try {
+        const client = transactionClient();
+        const drained = closeDatabase();
+        assert.equal(closeDatabase(), drained);
+        assert.throws(transactionClient, /connections are closing/);
+        await drained;
+        assert.notEqual(transactionClient(), client);
+    } finally {
+        await closeDatabase();
+        if (priorUrl === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = priorUrl;
+    }
 });
 test("TLS verifies certificates and expands escaped CA newlines", () => {
     const settings = connectionSettings({

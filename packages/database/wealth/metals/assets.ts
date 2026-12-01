@@ -68,14 +68,16 @@ export async function resolveOtherAsset(
     };
 }
 
-export async function recordMetalAssetValue(
+/** Record an automatic valuation under the date used on the asset itself. */
+export const recordMetalAssetValue = async (
     sql: Transaction,
     user: string,
     assetId: string,
     resolved: Awaited<ReturnType<typeof resolveOtherAsset>>,
-) {
+): Promise<void> => {
     if (!resolved.automatic || !resolved.changed) return;
+
     await sql`insert into stash.asset_valuation("user",asset_id,kind,value,date,metal_price_id,quantity_grams)
-        values(${user},${assetId},'other',${resolved.currentValue},${wealthToday()}::date,${resolved.columns.metal_price_id},${resolved.columns.quantity_grams})
+        values(${user},${assetId},'other',${resolved.currentValue},${resolved.valuationDate}::date,${resolved.columns.metal_price_id},${resolved.columns.quantity_grams})
         on conflict(asset_id,date) where metal_price_id is not null do update set value=excluded.value,metal_price_id=excluded.metal_price_id,quantity_grams=excluded.quantity_grams`;
-}
+};

@@ -2,7 +2,7 @@ import "server-only";
 
 import { recordHref } from "@repo/shared/records/links";
 import type { BankAccount } from "@repo/shared/wealth/types";
-import { queryDtoPage, sql } from "../drizzle/query";
+import { type DatabaseReader, queryDtoPage, sql } from "../drizzle/query";
 import { fromMinorUnits } from "../money";
 import { collectRows, DomainError, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
@@ -28,7 +28,7 @@ interface BankAccountContext {
 /** Project bank terms once for account display and calculations that need the provider's loan fields. */
 export async function readBankAccountContext(
     userId: string,
-    db?: DatabaseClient,
+    db?: DatabaseReader,
     accountIds?: string | readonly string[],
     signal?: AbortSignal,
 ): Promise<BankAccountContext> {

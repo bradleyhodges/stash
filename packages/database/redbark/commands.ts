@@ -10,6 +10,7 @@ import { commitPage, failTask } from "./pages";
 import { enqueueCycle, finishCycle, nextTask } from "./queue";
 
 export const jsonObject = z.record(z.string(), z.json());
+export const REDBARK_CONSUMER_LEASE_SECONDS = 330;
 const credentialId = z.string().regex(/^[0-9a-f]{64}$/);
 export const jobSchema = z.object({
     key: z.string().min(1).max(500),
@@ -22,6 +23,7 @@ export const jobSchema = z.object({
 });
 export const commandSchema = z.discriminatedUnion("action", [
     z.object({ action: z.literal("acquire") }),
+    z.object({ action: z.literal("renew") }),
     z.object({ action: z.literal("release") }),
     z.object({
         action: z.literal("profile"),
@@ -109,9 +111,16 @@ export async function redbarkInTransaction(
 ): Promise<Record<string, unknown>> {
     if (c.action === "acquire") {
         const rows =
-            await sql`insert into stash.redbark_consumer_lease(id,owner,expires_at) values(true,${owner},clock_timestamp()+interval '330 seconds') on conflict(id) do update set owner=excluded.owner,expires_at=excluded.expires_at where redbark_consumer_lease.expires_at<clock_timestamp() returning id`;
+            await sql`insert into stash.redbark_consumer_lease(id,owner,expires_at) values(true,${owner},clock_timestamp()+make_interval(secs=>${REDBARK_CONSUMER_LEASE_SECONDS})) on conflict(id) do update set owner=excluded.owner,expires_at=clock_timestamp()+make_interval(secs=>${REDBARK_CONSUMER_LEASE_SECONDS}) where redbark_consumer_lease.expires_at<=clock_timestamp() returning id`;
 
         return { acquired: rows.length === 1 };
+    }
+    if (c.action === "renew") {
+        // An expired owner must re-enter through acquisition and obtain a new worker identity.
+        const rows =
+            await sql`update stash.redbark_consumer_lease set expires_at=clock_timestamp()+make_interval(secs=>${REDBARK_CONSUMER_LEASE_SECONDS}) where id and owner=${owner} and expires_at>clock_timestamp() returning id`;
+
+        return { owned: rows.length === 1 };
     }
     if (
         !(

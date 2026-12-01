@@ -1,16 +1,15 @@
 import "server-only";
 
-import { queryResult, sql } from "../drizzle/query";
+import { type DatabaseReader, queryResult, sql } from "../drizzle/query";
 import { employerDto } from "../income/read";
 import { collectRows, queryTimeout } from "../query";
-import type { DatabaseClient } from "../server";
 import { readTransactionCategories } from "../transactions/categories";
 import type { Tables } from "../types/supabase";
 import { readBankAccountContext } from "../wealth/accounts";
 
 /** Complete plan inputs with only the columns and owned references used by composition. */
 export async function readBudgetPlanInputs(
-    client: DatabaseClient,
+    client: DatabaseReader,
     user: string,
     signal?: AbortSignal,
 ) {

@@ -3581,11 +3581,15 @@ export const transaction_annotationInStash = stash.table.withRLS(
             .default(sql`now()`)
             .notNull(),
         id: text().default(sql`stash.generate_ulid(NULL::text)`).primaryKey(),
-        budget_id: text().references(() => budgetInStash.id, {
-            onDelete: "set null",
-        }),
+        budget_id: text(),
     },
     (table) => [
+        // The SQL migration narrows SET NULL to the nullable budget_id column.
+        foreignKey({
+            columns: [table.user, table.budget_id],
+            foreignColumns: [budgetInStash.user, budgetInStash.id],
+            name: "transaction_annotation_budget_id_fkey",
+        }).onDelete("set null"),
         foreignKey({
             columns: [table.user, table.user_redbark_id],
             foreignColumns: [user_redbarkInStash.user, user_redbarkInStash.id],

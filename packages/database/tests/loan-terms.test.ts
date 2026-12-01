@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Liability } from "@repo/shared/wealth/types";
-import { loanPayoffDetails } from "../budget/loan-payoff";
+import { loanPayoffDetails, projectLoanPayoff } from "../budget/loan-payoff";
 import {
     availableLoanFields,
     parseBankLoanTerms,
     resolveLoanTerms,
 } from "../wealth/loan-terms";
+
+test("loan payoff dates require a real calendar day", () => {
+    const inputs = { balance: 200, annualRate: 0, monthlyPayment: 100 };
+    assert.equal(
+        projectLoanPayoff({ ...inputs, asOf: "2028-02-29" }).points[0]?.date,
+        "2028-02-29",
+    );
+    assert.throws(
+        () => projectLoanPayoff({ ...inputs, asOf: "2026-02-29" }),
+        /inputs are incomplete or invalid/,
+    );
+});
 
 const payload = {
     lending_rate: "0.0629",

@@ -3500,10 +3500,10 @@ export interface Database {
                 Relationships: [
                     {
                         foreignKeyName: "transaction_annotation_budget_id_fkey";
-                        columns: ["budget_id"];
+                        columns: ["user", "budget_id"];
                         isOneToOne: false;
                         referencedRelation: "budget";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "transaction_annotation_owner_fkey";

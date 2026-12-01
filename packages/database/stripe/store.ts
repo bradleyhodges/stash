@@ -50,7 +50,7 @@ export async function cacheStripeRows(
     const owner = requireRow(
         await sql<
             { user: string }[]
-        >`select c."user" from stash.stripe_connection c join stash.user_preferences p on p."user"=c."user" where c.id=${connection} and c.lease_token=${lease} and c.lease_until>now() and c.disabled_at is null and p.is_stripe_integration_enabled and p.stripe_api_key like 'v1.%' for update of c`,
+        >`select c."user" from stash.stripe_connection c join stash.user_preferences p on p."user"=c."user" where c.id=${connection} and c.lease_token=${lease} and c.lease_until>clock_timestamp() and c.disabled_at is null and p.is_stripe_integration_enabled and p.stripe_api_key like 'v1.%' for update of c`,
         "Stripe sync lease is unavailable",
     ).user;
     if (pendingOnly && rows.length)
@@ -69,19 +69,36 @@ export async function cacheStripeRows(
         await sql`insert into stash.stripe_transaction ${sql(values)} on conflict(connection_id,remote_id) do update set date=excluded.date,amount=excluded.amount,fee=excluded.fee,net=excluded.net,currency=excluded.currency,status=excluded.status,type=excluded.type,reporting_category=excluded.reporting_category,source_id=excluded.source_id,related_source_id=excluded.related_source_id,customer_id=excluded.customer_id,description=excluded.description,metadata=excluded.metadata,observed_at=now() where not ${pendingOnly} or stripe_transaction.status='pending' or (stripe_transaction.related_source_id is null and excluded.related_source_id is not null and excluded.status='available')`;
     }
 }
-export async function checkpointStripe(
+/** Advance a leased connection's cursor and cache its rows in the same transaction. */
+export const checkpointStripe = async (
     sql: Transaction,
     connection: string,
     lease: string,
     rows: StripeCacheRow[],
     cursor: string | null,
     complete: boolean,
-) {
+): Promise<void> => {
     if (complete ? cursor !== null : !cursor || cursor.length > 128)
         throw new DomainError("Stripe cache batch is invalid");
     await cacheStripeRows(sql, connection, lease, rows);
-    await sql`update stash.stripe_connection set sync_cursor=${complete ? null : cursor},sync_from=case when ${complete} then greatest(0,sync_until-604800) else sync_from end,sync_until=case when ${complete} then null else sync_until end,next_sync_at=case when ${complete} then now()+interval '1 hour' else now() end,lease_until=now()+interval '2 minutes',last_success_at=case when ${complete} then now() else last_success_at end,last_error_code=null,failure_count=0 where id=${connection} and lease_token=${lease}`;
-}
+
+    // A lost lease invalidates the entire batch, including the rows just cached.
+    requireRow(
+        await sql`update stash.stripe_connection c set sync_cursor=${complete ? null : cursor},
+            sync_from=case when ${complete} then greatest(0,sync_until-604800) else sync_from end,
+            sync_until=case when ${complete} then null else sync_until end,
+            next_sync_at=case when ${complete} then clock_timestamp()+interval '1 hour' else clock_timestamp() end,
+            lease_until=clock_timestamp()+interval '2 minutes',
+            last_success_at=case when ${complete} then clock_timestamp() else last_success_at end,
+            last_error_code=null,failure_count=0
+            where c.id=${connection} and c.lease_token=${lease} and c.lease_until>clock_timestamp()
+            and c.disabled_at is null and exists (
+                select 1 from stash.user_preferences p where p."user"=c."user"
+                and p.is_stripe_integration_enabled and p.stripe_api_key like 'v1.%'
+            ) returning c.id`,
+        "Stripe sync lease is unavailable",
+    );
+};
 const safeErrors = new Set([
     "stripe_credentials",
     "stripe_permissions",

@@ -5,9 +5,8 @@ import {
     payeeListSchema,
 } from "@repo/shared/payees/schemas";
 import type { PayeeList } from "@repo/shared/payees/types";
-import { queryResult, sql } from "../drizzle/query";
+import { type DatabaseReader, queryResult, sql } from "../drizzle/query";
 import { queryData, queryTimeout } from "../query";
-import type { DatabaseClient } from "../server";
 import { inTransaction, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
 
@@ -63,7 +62,7 @@ export async function readPayeesInTransaction(
 
 /** Archived names remain available to existing linked budget items. */
 export async function readPayeeNames(
-    client: DatabaseClient,
+    client: DatabaseReader,
     user: string,
     ids: string[],
     signal?: AbortSignal,
