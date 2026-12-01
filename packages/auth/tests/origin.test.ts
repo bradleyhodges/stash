@@ -14,6 +14,8 @@ import {
     authOptionsForOrigin,
     authRedirect,
     authSessionCookieForRequest,
+    authSessionPersistence,
+    canonicalAuthenticationOrigin,
     configuredAuthOrigin,
     promoteSecureSessionCookies,
     resolveAuthOrigin,
@@ -35,6 +37,55 @@ const base: NextAuthOptions = {
         }),
     ],
 };
+
+test("production auth requires a configured origin and development permits the local origin", () => {
+    const request = "http://localhost:3000/api/auth/session";
+    assert.equal(
+        canonicalAuthenticationOrigin("", request, "localhost:3000", true),
+        null,
+    );
+    assert.equal(
+        canonicalAuthenticationOrigin("", request, "localhost:3000", false),
+        "http://localhost:3000",
+    );
+    assert.equal(
+        canonicalAuthenticationOrigin(
+            "https://stash.example.test",
+            request,
+            "localhost:3000",
+            true,
+        ),
+        "https://stash.example.test",
+    );
+});
+
+test("session cookie expiration follows signed persistence while retaining cookie cleanup", async () => {
+    const session = authSessionPersistence(base);
+    const remembered = authSessionPersistence(base);
+    await Promise.all([
+        session.options.jwt?.encode?.({
+            secret,
+            token: { stashSessionOnly: true },
+        }),
+        remembered.options.jwt?.encode?.({ secret, token: {} }),
+    ]);
+    const response = new Response();
+    const cookie =
+        "__Secure-next-auth.session-token.0=fixture; Expires=Wed, 01 Jan 2031 00:00:00 GMT; Path=/; HttpOnly; Secure";
+    const cleanup = "__Secure-next-auth.session-token.1=; Max-Age=0; Path=/";
+    const csrf = "__Host-next-auth.csrf-token=fixture; Path=/";
+    for (const header of [cookie, cleanup, csrf])
+        response.headers.append("set-cookie", header);
+    assert.equal(
+        remembered.apply(response.clone()).headers.getSetCookie()[0],
+        cookie,
+    );
+    assert.deepEqual(session.apply(response).headers.getSetCookie(), [
+        "__Secure-next-auth.session-token.0=fixture; Path=/; HttpOnly; Secure",
+        cleanup,
+        csrf,
+    ]);
+});
 
 async function authRequest(
     origin: string,

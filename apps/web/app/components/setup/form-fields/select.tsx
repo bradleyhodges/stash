@@ -223,6 +223,10 @@ export const SearchableSelectField = ({
         fieldState.invalid,
     );
     const [open, setOpen] = useState(false);
+    const selectedValue = field.value == null ? "" : String(field.value);
+    const selectedLabel =
+        items?.find((item) => item.value === selectedValue)?.label ??
+        selectedValue;
 
     /** Selection belongs to each command item; highlighting must not change the saved value. */
     const selectValue = (value: string): void => {
@@ -289,13 +293,13 @@ export const SearchableSelectField = ({
                         <span
                             className={cn(
                                 "truncate",
-                                !field.value && "text-muted-foreground",
+                                !selectedValue && "text-muted-foreground",
                             )}
                         >
-                            {field.value
-                                ? items?.find(
-                                      (item) => item.value === field.value,
-                                  )?.label
+                            {selectedValue
+                                ? renderValue
+                                    ? renderValue(selectedValue, selectedLabel)
+                                    : selectedLabel
                                 : placeholder}
                         </span>
 
@@ -326,7 +330,7 @@ export const SearchableSelectField = ({
                         className="p-0!"
                     >
                         <div className="border-b border-input p-1">
-                            <CommandInput placeholder="Search timezone..." />
+                            <CommandInput placeholder={searchPlaceholder} />
                         </div>
 
                         <CommandList

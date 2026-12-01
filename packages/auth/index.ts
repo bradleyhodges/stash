@@ -28,6 +28,8 @@ import {
     authRedirect,
     authSessionCookieForRequest,
     authSessionCookieName,
+    authSessionPersistence,
+    canonicalAuthenticationOrigin,
     promoteSecureSessionCookies,
     resolveAuthOrigin,
 } from "./origin";
@@ -80,10 +82,23 @@ export const config = {
                     placeholder: "jsmith",
                 },
                 password: { label: "Password", type: "password" },
+                staySignedIn: { type: "hidden", label: "Stay signed in" },
             },
             /** Check credentials within the process-wide attempt limits. */
-            authorize: async (credentials, request): Promise<SessionUser> => {
-                const parsed = signInSchema.safeParse(credentials);
+            authorize: async (
+                credentials,
+                request,
+            ): Promise<SessionUser & { stashSessionOnly: boolean }> => {
+                const staySignedIn = credentials?.staySignedIn;
+                const parsed = signInSchema.safeParse({
+                    ...credentials,
+                    staySignedIn:
+                        staySignedIn === "false"
+                            ? false
+                            : staySignedIn === "true"
+                              ? true
+                              : staySignedIn,
+                });
                 if (!parsed.success) throw new Error("Invalid credentials.");
 
                 const { username, password } = parsed.data;
@@ -106,7 +121,10 @@ export const config = {
                 );
                 if (!sessionUser) throw new Error("Invalid credentials.");
 
-                return sessionUser;
+                return {
+                    ...sessionUser,
+                    stashSessionOnly: !parsed.data.staySignedIn,
+                };
             },
         }),
     ],
@@ -161,21 +179,35 @@ async function configuredOrigin(): Promise<string> {
     );
 }
 
+/** Return a deployment error without redirecting through a request-derived host. */
+const missingAuthenticationOrigin = (): Response =>
+    Response.json(
+        { error: "Configure the application URL to enable authentication." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+
 async function handler(
     request: NextRequest,
     context: { params: Promise<{ nextauth: string[] }> },
 ) {
-    const origin = resolveAuthOrigin(
+    const origin = canonicalAuthenticationOrigin(
         await configuredOrigin(),
         request.url,
         request.headers.get("host"),
+        process.env.NODE_ENV === "production",
     );
+    if (!origin) return missingAuthenticationOrigin();
+
     const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
+    const persistence = authSessionPersistence(
+        authOptionsForOrigin(config, origin, cookieNames),
+    );
     const response: Response = await NextAuth(
         request,
         context,
-        authOptionsForOrigin(config, origin, cookieNames),
+        persistence.options,
     );
+    persistence.apply(response);
 
     return origin.startsWith("https://")
         ? promoteSecureSessionCookies(response, cookieNames)
@@ -187,11 +219,13 @@ export const handlers = {
 };
 
 export async function middleware(request: NextRequest, _event: NextFetchEvent) {
-    const origin = resolveAuthOrigin(
+    const origin = canonicalAuthenticationOrigin(
         await configuredOrigin(),
         request.url,
         request.headers.get("host"),
+        process.env.NODE_ENV === "production",
     );
+    if (!origin) return missingAuthenticationOrigin();
     // v4 types require the nextauth field that its custom-middleware branch creates.
     const response = await withAuth(request as NextRequestWithAuth, {
         secret: config.secret,
@@ -233,6 +267,8 @@ export const getSession = cache(
             | []
     ) => {
         let origin = await configuredOrigin();
+        if (!origin && process.env.NODE_ENV === "production") return null;
+
         const names = args.length
             ? Object.keys(args[0].cookies)
             : (await cookies()).getAll().map((cookie) => cookie.name);

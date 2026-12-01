@@ -27,7 +27,7 @@ const readRestoreEpoch: ReadRestoreEpoch = async () => {
 
 interface JwtContext {
     token: JWT;
-    user?: { id: string };
+    user?: { id: string; stashSessionOnly?: boolean };
     account?: { type: string; provider: string } | null;
     trigger?: "signIn" | "signUp" | "update";
     session?: unknown;
@@ -85,6 +85,9 @@ export const createRestoreEpochAuth = (
                     ...token,
                     sub: actor,
                     stashRestoreEpoch: await current(),
+                    ...(user.stashSessionOnly === true
+                        ? { stashSessionOnly: true }
+                        : {}),
                 };
             }
             return token;

@@ -71,8 +71,16 @@ test("only verified credentials sign-in stamps the epoch, and lookup failures ar
     });
     assert.deepEqual(update, token);
     assert.equal(calls, 0);
+    const signedIn = await auth.jwt({
+        token,
+        user: { id: "admin", stashSessionOnly: true },
+        account: { type: "credentials", provider: "credentials" },
+        trigger: "signIn",
+    });
+    assert.equal(signedIn.stashSessionOnly, true);
+    assert.equal(calls, 1);
     assert.equal(await auth.decode({ secret, token: "invalid-cookie" }), null);
-    assert.equal(calls, 0);
+    assert.equal(calls, 1);
     const unavailable = createRestoreEpochAuth(async () => {
         throw new Error("sensitive database URL");
     });

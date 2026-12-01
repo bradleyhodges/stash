@@ -13,14 +13,20 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Label } from "@repo/design-system/components/label";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "cn";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
 
 import { FieldError } from "@/app/components/wealth/forms/form-state";
 import { InfoPopover } from "@/app/components/wealth/shared/info-popover";
 import Link from "@/lib/link";
+
+const savedUsernameKey = "savedUsername";
+const unavailableMessage =
+    "Unable to sign in. Check the instance logs for more details.";
+const invalidCredentialsMessage =
+    "Incorrect username or password. Check your credentials and try again.";
 
 export const LoginForm = ({
     className,
@@ -29,11 +35,9 @@ export const LoginForm = ({
 }: React.ComponentProps<"form"> & {
     callbackUrl: string;
 }) => {
-    const [savedUsername, saveUsername] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
     const form = useForm<z.infer<typeof signInSchema>>({
         defaultValues: {
-            username: savedUsername ?? "",
+            username: "",
             password: "",
             staySignedIn: true,
         },
@@ -53,36 +57,42 @@ export const LoginForm = ({
                   };
         },
     });
+    const { setValue } = form;
 
     const credentialsAction = form.handleSubmit(async (credentials) => {
+        form.clearErrors("root");
         const promise = (async () => {
-            setError(null);
-
             const result = await signIn("credentials", {
                 username: credentials.username,
                 password: credentials.password,
+                staySignedIn: credentials.staySignedIn,
                 callbackUrl,
                 redirect: false,
+            }).catch(() => {
+                throw new Error(unavailableMessage);
             });
 
             if (!result?.ok || result.error) {
-                if (
-                    result?.status === 401 ||
-                    result?.error === "Invalid credentials."
-                )
-                    setError(
-                        "Incorrect username or password. Check your credentials and try again.",
-                    );
-
-                setError(
-                    "Unable to sign in. Check the instance logs for more details.",
+                const invalidCredentials =
+                    result?.error === "Invalid credentials." ||
+                    result?.error === "CredentialsSignin";
+                throw new Error(
+                    invalidCredentials
+                        ? invalidCredentialsMessage
+                        : unavailableMessage,
                 );
-
-                throw new Error(error!);
             }
 
-            if (credentials.staySignedIn) saveUsername(credentials.username);
-            else saveUsername(null);
+            try {
+                if (credentials.staySignedIn)
+                    localStorage.setItem(
+                        savedUsernameKey,
+                        credentials.username,
+                    );
+                else localStorage.removeItem(savedUsernameKey);
+            } catch {
+                // Browser storage restrictions must not interrupt an authenticated sign-in.
+            }
 
             window.location.assign(result.url ?? callbackUrl);
         })();
@@ -90,27 +100,28 @@ export const LoginForm = ({
         toast.promise(promise, {
             loading: "Signing in…",
             success: "Signed in",
-            error:
-                error ?? "Unable to sign in. Check your username and password.",
+            error: (error: unknown) =>
+                error instanceof Error ? error.message : unavailableMessage,
         });
 
         try {
             await promise;
-        } catch {
+        } catch (error) {
             form.setError("root", {
                 message:
-                    error ??
-                    "Unable to sign in. Check your username and password.",
+                    error instanceof Error ? error.message : unavailableMessage,
             });
         }
     });
 
     useEffect(() => {
-        localStorage.setItem("savedUsername", savedUsername ?? "");
-    }, [savedUsername]);
-    useEffect(() => {
-        saveUsername(localStorage.getItem("savedUsername") ?? null);
-    }, []);
+        try {
+            const username = localStorage.getItem(savedUsernameKey);
+            if (username) setValue("username", username);
+        } catch {
+            // The sign-in form remains usable when storage is restricted.
+        }
+    }, [setValue]);
 
     return (
         <form
@@ -143,7 +154,6 @@ export const LoginForm = ({
                                 ? "username-error"
                                 : undefined
                         }
-                        defaultValue={savedUsername ?? undefined}
                         autoComplete="username"
                         autoCorrect="off"
                         className="h-10 px-4 placeholder:text-gray-300/90!"
@@ -190,10 +200,20 @@ export const LoginForm = ({
 
                 <div className="flex items-center">
                     <Field orientation="horizontal" className="gap-2">
-                        <Checkbox
-                            {...form.register("staySignedIn")}
-                            className="size-4.5 cursor-pointer"
-                            defaultChecked={true}
+                        <Controller
+                            control={form.control}
+                            name="staySignedIn"
+                            render={({ field }) => (
+                                <Checkbox
+                                    id="stay-signed-in"
+                                    name={field.name}
+                                    ref={field.ref}
+                                    onBlur={field.onBlur}
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    className="size-4.5 cursor-pointer"
+                                />
+                            )}
                         />
                         <Label
                             htmlFor="stay-signed-in"

@@ -1,4 +1,5 @@
 import type { NextAuthOptions } from "next-auth";
+import { encode } from "next-auth/jwt";
 
 /** Validate explicitly configured origins before trusting them across a proxy. */
 export function configuredAuthOrigin(value: string): string {
@@ -33,6 +34,17 @@ export function resolveAuthOrigin(
     return configuredAuthOrigin(`${request.protocol}//${directHost}`);
 }
 
+/** Production authentication has no request-derived origin fallback. */
+export const canonicalAuthenticationOrigin = (
+    configured: string,
+    requestUrl: string,
+    directHost: string | null,
+    production: boolean,
+): string | null =>
+    production && !configured
+        ? null
+        : resolveAuthOrigin(configured, requestUrl, directHost);
+
 export function authSessionCookieName(secure: boolean): string {
     return `${secure ? "__Secure-" : ""}next-auth.session-token`;
 }
@@ -40,6 +52,47 @@ export function authSessionCookieName(secure: boolean): string {
 const matchesCookie = (name: string, base: string) =>
     name === base ||
     new RegExp(`^${base.replaceAll(".", "\\.")}\\.\\d+$`).test(name);
+
+/** Write browser-session cookies when the signed JWT carries that preference. */
+export const authSessionPersistence = (options: NextAuthOptions) => {
+    let sessionOnly = false;
+    const scopedOptions: NextAuthOptions = {
+        ...options,
+        jwt: {
+            ...options.jwt,
+            encode: async (params) => {
+                sessionOnly = params.token?.stashSessionOnly === true;
+                return (options.jwt?.encode ?? encode)(params);
+            },
+        },
+    };
+
+    /** Strip expiration from live session chunks while retaining explicit deletions. */
+    const apply = (response: Response): Response => {
+        if (!sessionOnly) return response;
+
+        const updated = response.headers.getSetCookie().map((cookie) => {
+            const separator = cookie.indexOf("=");
+            const name = cookie.slice(0, separator);
+            if (
+                cookie[separator + 1] === ";" ||
+                ![false, true].some((secure) =>
+                    matchesCookie(name, authSessionCookieName(secure)),
+                )
+            )
+                return cookie;
+
+            return cookie.replace(/;\s*(?:Expires|Max-Age)=[^;]*/giu, "");
+        });
+        response.headers.delete("set-cookie");
+        for (const cookie of updated)
+            response.headers.append("set-cookie", cookie);
+
+        return response;
+    };
+
+    return { options: scopedOptions, apply };
+};
 
 /** Read old signed cookies during an HTTP-to-HTTPS transition, preferring the secure cookie. */
 export function authSessionCookieForRequest(
