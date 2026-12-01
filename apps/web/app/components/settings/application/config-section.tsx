@@ -64,7 +64,11 @@ export function ConfigSection({
     generateKeys: () => Promise<void>;
 }) {
     const { state, busy, encryptionReady } = fields;
-    const hasKeys = state.secrets.notify_webpush_vapid_private_key.configured;
+    const hasPrivateKey =
+        state.secrets.notify_webpush_vapid_private_key.configured;
+    const hasKeys =
+        hasPrivateKey &&
+        Boolean(state.values.notify_webpush_vapid_public_key.trim());
 
     return (
         <>
@@ -93,7 +97,7 @@ export function ConfigSection({
                                     busy ||
                                     !encryptionReady ||
                                     dirty ||
-                                    hasKeys ||
+                                    hasPrivateKey ||
                                     state.overrides
                                         .notify_webpush_vapid_private_key ||
                                     state.overrides
@@ -103,8 +107,17 @@ export function ConfigSection({
                             >
                                 {hasKeys
                                     ? "Keys configured"
-                                    : "Generate push keys"}
+                                    : hasPrivateKey
+                                      ? "Push keys incomplete"
+                                      : "Generate push keys"}
                             </Button>
+
+                            {hasPrivateKey && !hasKeys && (
+                                <p className="text-sm text-kumo-subtle">
+                                    Enter the public key that matches your saved
+                                    private key to preserve registered browsers.
+                                </p>
+                            )}
 
                             {dirty && (
                                 <p className="text-sm text-kumo-subtle">

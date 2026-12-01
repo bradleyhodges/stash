@@ -139,8 +139,8 @@ export const SecretConfigField = (
     } = props;
 
     // Only an explicit removal action writes the empty-string deletion sentinel.
-    const removing = draftValue === "";
-    const canRemove = credential.saved && !overridden;
+    const removing = draftValue === "" && !required;
+    const canRemove = credential.saved && !overridden && !required;
 
     return (
         <Field

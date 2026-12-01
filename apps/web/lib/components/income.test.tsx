@@ -547,7 +547,8 @@ describe("Income composition", () => {
         );
         expect(container.querySelector("h1")?.textContent).toBe("Income");
         expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5);
-        expect(container.textContent).toContain("Income is unavailable");
+        expect(container.textContent).toContain("couldn’t be loaded");
+        expect(container.textContent).not.toContain("Income is unavailable");
         await act(async () => button("Try again").click());
         expect(hooks.refetch).toHaveBeenCalledTimes(1);
     });

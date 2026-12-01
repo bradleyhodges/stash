@@ -1,4 +1,4 @@
-import { createMetadata } from "@repo/seo/metadata";
+import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 
 import { BillsController } from "@/app/components/wealth/bills/controller";
@@ -15,7 +15,7 @@ import {
 import { SectionTitle } from "@/app/components/wealth/shared/section";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 
-export const metadata: Metadata = createMetadata({
+export const metadata: Metadata = createPrivateMetadata({
     title: "Bills",
 });
 

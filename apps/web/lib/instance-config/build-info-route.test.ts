@@ -54,9 +54,12 @@ it("retries a failed manifest, shares concurrent reads and authenticates every r
     const read = vi
         .spyOn(fs, "readFile")
         .mockRejectedValueOnce(new Error("temporarily unavailable"))
-        .mockResolvedValue(JSON.stringify(metadata));
+        .mockResolvedValue(
+            JSON.stringify({ ...metadata, internal: "ignored" }),
+        );
 
     expect((await GET()).status).toBe(503);
+    expect(mocks.report).toHaveBeenCalledWith("build_info", expect.any(Error));
     const responses = await Promise.all([GET(), GET()]);
     for (const response of responses)
         expect(await response.json()).toEqual(metadata);
@@ -68,4 +71,14 @@ it("retries a failed manifest, shares concurrent reads and authenticates every r
     expect((await GET()).status).toBe(401);
     expect(mocks.actor).toHaveBeenCalledTimes(4);
     expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("rejects malformed manifest values and can read a corrected manifest", async () => {
+    const { GET } = await import("../../app/api/build-info/route");
+    vi.spyOn(fs, "readFile")
+        .mockResolvedValueOnce(JSON.stringify({ ...metadata, version: 123 }))
+        .mockResolvedValueOnce(JSON.stringify(metadata));
+
+    expect((await GET()).status).toBe(503);
+    expect(await (await GET()).json()).toEqual(metadata);
 });

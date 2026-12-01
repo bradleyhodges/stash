@@ -71,6 +71,7 @@ export function AccountsGlance({
                                         <TableCell>
                                             <div className="flex items-center gap-3 py-1">
                                                 <BankLogo
+                                                    privateLookupOnly
                                                     src={
                                                         account.institutionLogo
                                                     }

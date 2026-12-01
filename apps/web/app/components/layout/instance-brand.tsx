@@ -2,7 +2,7 @@
 
 import IconBlack from "@repo/design-system/branding/stash/icon@black.svg";
 import IconColour from "@repo/design-system/branding/stash/icon@colour.svg";
-import IconWhite from "@repo/design-system/branding/stash/icon@colour.svg";
+import IconWhite from "@repo/design-system/branding/stash/icon@white.svg";
 import ProBadgeColour from "@repo/design-system/branding/stash/pro-badge@colour.svg";
 import WordmarkColour from "@repo/design-system/branding/stash/wordmark@black.svg";
 import WordmarkWhite from "@repo/design-system/branding/stash/wordmark@white.svg";

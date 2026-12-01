@@ -127,3 +127,9 @@ export const createMetadata = ({
 
     return metadata as ExtendedMetadata;
 };
+
+/** Keep authenticated pages out of search indexes. */
+export const createPrivateMetadata = (
+    properties: Parameters<typeof createMetadata>[0],
+): ExtendedMetadata =>
+    createMetadata({ ...properties, robots: "noindex, nofollow, noarchive" });

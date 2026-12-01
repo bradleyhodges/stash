@@ -1,9 +1,9 @@
-import { createMetadata } from "@repo/seo/metadata";
+import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 
 import { SuperPage } from "@/app/components/wealth/super/super-page";
 
-export const metadata: Metadata = createMetadata({
+export const metadata: Metadata = createPrivateMetadata({
     title: "Superannuation",
 });
 

@@ -1,7 +1,8 @@
 import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
-import type {
-    InstanceConfig,
-    InstanceConfigKey,
+import {
+    type InstanceConfig,
+    type InstanceConfigKey,
+    isSecretConfigKey,
 } from "@repo/database/instance-config/schema";
 
 import type {
@@ -48,14 +49,21 @@ export function configDraftForSubmission(
     );
 
     return Object.fromEntries(
-        Object.entries(draft).filter(([key]) => {
+        Object.entries(draft).filter(([key, value]) => {
             const fieldKey = key as InstanceConfigKey;
             if (state.overrides[fieldKey]) return false;
             const definition = fields.get(fieldKey);
 
+            if (!definition) return true;
+            const { hidden, required } = resolveConfigFieldState(
+                definition,
+                state,
+                draft,
+            );
+            // A previously staged removal is inactive if its dependent provider is re-enabled.
             return (
-                !definition ||
-                !resolveConfigFieldState(definition, state, draft).hidden
+                !hidden &&
+                !(required && value === "" && isSecretConfigKey(fieldKey))
             );
         }),
     );

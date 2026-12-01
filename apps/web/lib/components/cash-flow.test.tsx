@@ -146,7 +146,8 @@ describe("cash-flow chart states", () => {
         );
         expect(
             container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("Refresh failed");
+        ).toContain("couldn’t be loaded");
+        expect(container.textContent).not.toContain("Refresh failed");
         expect(container.textContent).toContain("$100.00");
         expect(container.textContent).toContain("2 included transactions");
         const retry = [...container.querySelectorAll("button")].find(
@@ -222,7 +223,8 @@ describe("cash-flow chart states", () => {
                 />,
             ),
         );
-        expect(container.textContent).toContain("Narrow the period");
+        expect(container.textContent).toContain("couldn’t be loaded");
+        expect(container.textContent).not.toContain("Narrow the period");
         expect(container.textContent).not.toContain("$100.00");
         const retry = [...container.querySelectorAll("button")].find((b) =>
             /try again|retry/i.test(b.textContent ?? ""),

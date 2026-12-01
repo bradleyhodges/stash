@@ -1,12 +1,12 @@
 import { NotificationError, requireAdmin } from "@repo/notifications/store";
-import { createMetadata } from "@repo/seo/metadata";
+import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ApplicationPage } from "@/app/components/settings/application/application-page";
 import { requireWealthUser } from "@/lib/wealth/server";
 
-export const metadata: Metadata = createMetadata({
+export const metadata: Metadata = createPrivateMetadata({
     title: "Application Settings",
 });
 

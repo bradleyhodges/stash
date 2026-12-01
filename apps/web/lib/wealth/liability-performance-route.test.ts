@@ -1,3 +1,4 @@
+import { DomainError } from "@repo/database/query";
 import { bundledRateHistory } from "@repo/database/wealth/rate-history";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -108,6 +109,16 @@ it("does not silently ignore a failed preference read", async () => {
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("secret");
     expect(mocks.rates).not.toHaveBeenCalled();
+});
+
+it("returns the dataset limit as an actionable response", async () => {
+    const message = "Too many records for this view. Archive old records";
+    mocks.read.mockRejectedValue(new DomainError(message, 422));
+
+    const response = await GET();
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ error: message });
+    expect(mocks.report).not.toHaveBeenCalled();
 });
 it("returns public liability IDs and does not expose raw financial inputs", async () => {
     mocks.read.mockResolvedValue({

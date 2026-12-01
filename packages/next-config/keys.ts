@@ -17,22 +17,20 @@ export const keys = () =>
             STASH_COINMARKETCAP_API_KEY: z.string().min(1).optional(),
             STASH_REDBARK_API_KEY: z.string().min(1).optional(),
             STASH_REDBARK_API_BASE_URL: z
-                .string()
-                .min(1)
-                .url()
+                .url({ protocol: /^https$/ })
                 .optional()
                 .default("https://api.redbark.com/v2"),
             STASH_OPENAI_API_KEY: z.string().min(1).optional(),
             STASH_BRANDFETCH_API_KEY: z.string().min(1).optional(),
             STASH_BRANDFETCH_CLIENT_ID: z.string().min(1).optional(),
             STASH_BRANDFETCH_LOGO_CACHE_AUTHORIZED: z
-                .boolean()
+                .stringbool()
                 .optional()
                 .default(true),
             STASH_GOLDAPI_API_KEY: z.string().min(1).optional(),
             STASH_AUTOHUB_API_KEY: z.string().min(1).optional(), // Obtain here: https://rapidapi.com/sparior/api/autohub1
             STASH_AUTOHUB_API_BASE_URL: z
-                .url()
+                .url({ protocol: /^https$/ })
                 .optional()
                 .default("https://autohub1.p.rapidapi.com"),
             STASH_PRO_PRODUCT_KEY: z.string().min(29).optional(),

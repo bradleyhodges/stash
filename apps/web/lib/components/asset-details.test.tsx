@@ -2,6 +2,7 @@ import type {
     PropertyDetails,
     VehicleDetails,
 } from "@repo/shared/wealth/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -170,12 +171,15 @@ describe("asset detail forms", () => {
         expect(document.querySelectorAll('[role="option"]')).toHaveLength(11);
     });
     it("round trips property addresses and dates, including a postcode starting with zero", async () => {
+        const queryClient = new QueryClient();
         await act(async () =>
             root.render(
-                <form>
-                    <PropertyAddressFields value={property} />
-                    <PropertyAdditionalFields value={property} />
-                </form>,
+                <QueryClientProvider client={queryClient}>
+                    <form>
+                        <PropertyAddressFields value={property} />
+                        <PropertyAdditionalFields value={property} />
+                    </form>
+                </QueryClientProvider>,
             ),
         );
         expect(readAssetDetails(new FormData(form()), "property")).toEqual({

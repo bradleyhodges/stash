@@ -335,7 +335,10 @@ describe("Accounts", () => {
         await render();
         expect(
             container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("The service is unavailable.");
+        ).toContain("couldn’t be loaded");
+        expect(container.textContent).not.toContain(
+            "The service is unavailable.",
+        );
         await act(async () => button("Try again").click());
         expect(refetch).toHaveBeenCalledTimes(1);
     });

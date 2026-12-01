@@ -32,6 +32,20 @@ const CHIP_CLASSES: Record<ReleaseChangeType, string> = {
 // Two no-break spaces glue a link to the last word, so a link never wraps onto a line by itself.
 const LINK_GAP = "  ";
 
+/** Versioned notes can repeat content. Number equal entries without tying identities to position. */
+const releaseEntries = <T,>(
+    items: readonly T[],
+): { item: T; key: string }[] => {
+    const occurrences = new Map<string, number>();
+    return items.map((item) => {
+        const content = JSON.stringify(item);
+        const occurrence = (occurrences.get(content) ?? 0) + 1;
+        occurrences.set(content, occurrence);
+
+        return { item, key: `${content}:${occurrence}` };
+    });
+};
+
 function withInlineCode(text: string): ReactNode[] {
     const parts: ReactNode[] = [];
     let cursor = 0;
@@ -114,39 +128,42 @@ export function ReleaseSection({
                 )}
                 {notes.highlights && (
                     <div className="grid gap-3 sm:grid-cols-2">
-                        {notes.highlights.map((highlight) => (
-                            <div
-                                key={highlight.title}
-                                className="bg-card-raised rounded-lg border p-4"
-                            >
-                                <h3 className="text-sm font-medium">
-                                    {highlight.title}
-                                </h3>
-                                <p className="mt-1 max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">
-                                    {withInlineCode(highlight.body)}
-                                </p>
-                                {highlight.docs && (
-                                    <a
-                                        href={highlight.docs}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                                    >
-                                        {releaseLinkLabel(highlight.docs) ===
-                                        "GitHub"
-                                            ? "Source"
-                                            : "Docs"}
-                                        <ExternalLink className="size-3" />
-                                    </a>
-                                )}
-                            </div>
-                        ))}
+                        {releaseEntries(notes.highlights).map(
+                            ({ item: highlight, key }) => (
+                                <div
+                                    key={key}
+                                    className="bg-card-raised rounded-lg border p-4"
+                                >
+                                    <h3 className="text-sm font-medium">
+                                        {highlight.title}
+                                    </h3>
+                                    <p className="mt-1 max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+                                        {withInlineCode(highlight.body)}
+                                    </p>
+                                    {highlight.docs && (
+                                        <a
+                                            href={highlight.docs}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                        >
+                                            {releaseLinkLabel(
+                                                highlight.docs,
+                                            ) === "GitHub"
+                                                ? "Source"
+                                                : "Docs"}
+                                            <ExternalLink className="size-3" />
+                                        </a>
+                                    )}
+                                </div>
+                            ),
+                        )}
                     </div>
                 )}
                 <ul className="space-y-2">
-                    {changes.map((change) => (
+                    {releaseEntries(changes).map(({ item: change, key }) => (
                         <li
-                            key={change.text}
+                            key={key}
                             className="sm:grid sm:grid-cols-[4.5rem_1fr] sm:items-start sm:gap-x-3"
                         >
                             <Badge
@@ -159,19 +176,21 @@ export function ReleaseSection({
                             </Badge>
                             <p className="inline min-w-0 text-sm leading-6 wrap-anywhere sm:block sm:leading-5">
                                 {withInlineCode(change.text)}
-                                {change.refs?.map((ref) => (
-                                    <span key={ref}>
-                                        {LINK_GAP}
-                                        <a
-                                            href={`${ISSUES_URL}/${ref.slice(1)}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="text-xs text-muted-foreground hover:text-foreground"
-                                        >
-                                            {ref}
-                                        </a>
-                                    </span>
-                                ))}
+                                {releaseEntries(change.refs ?? []).map(
+                                    ({ item: ref, key }) => (
+                                        <span key={key}>
+                                            {LINK_GAP}
+                                            <a
+                                                href={`${ISSUES_URL}/${ref.slice(1)}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-xs text-muted-foreground hover:text-foreground"
+                                            >
+                                                {ref}
+                                            </a>
+                                        </span>
+                                    ),
+                                )}
                                 {change.docs && (
                                     <span>
                                         {LINK_GAP}

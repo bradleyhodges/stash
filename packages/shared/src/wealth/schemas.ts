@@ -64,12 +64,6 @@ const optionalText = (max: number) =>
         .max(max)
         .transform((value) => value || null)
         .nullable();
-const optionalUnlimitedLengthText = () =>
-    z
-        .string()
-        .trim()
-        .transform((value) => value || null)
-        .nullable();
 const year = z.number().int().min(1885).max(2100).nullable();
 const vehicleDetails = z.strictObject({
     make: optionalText(100),
@@ -87,7 +81,7 @@ const vehicleDetails = z.strictObject({
     registrationBudgetId: id.nullable(),
     insuranceBudgetId: id.nullable(),
     servicingBudgetId: id.nullable(),
-    image: optionalUnlimitedLengthText().nullable(),
+    image: optionalText(16_384),
 });
 const propertyDetails = z.strictObject({
     countryCode: z

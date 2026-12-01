@@ -10,7 +10,7 @@ import {
     portalCsrfRequestHeaders,
     resolvePortalCsrfToken,
 } from "@/lib/auth/csrf-token";
-import { applyPortalContentSecurityPolicyReportOnly } from "@/lib/contentSecurityPolicy";
+import { applyPortalContentSecurityPolicy } from "@/lib/contentSecurityPolicy";
 
 // Initialise the security headers middleware
 const securityHeaders = noseconeMiddleware(noseconeOptions);
@@ -117,6 +117,8 @@ export const proxy: NextProxy = async (request, event) => {
         request.cookies.get(CSRF_COOKIE_NAME)?.value,
     );
     const requestHeaders = portalCsrfRequestHeaders(request.headers, csrfToken);
+    // Forward the current URL to server components without reflecting it in the response.
+    requestHeaders.set("x-url", request.nextUrl.toString());
 
     const [noseconeResponse, authResult] = await Promise.all([
         securityHeaders(),
@@ -175,15 +177,6 @@ export const proxy: NextProxy = async (request, event) => {
         applyPrivateNoStoreHeaders(response);
     }
 
-    const url = new URL(request.nextUrl.toString());
-
-    // Add the url to the response
-    response.headers.set("x-url", url.toString());
-
-    // Instruct the browser to send device model hints
-    response.headers.set("Accept-CH", "Sec-CH-UA-Model");
-    response.headers.set("Vary", "Sec-CH-UA-Model");
-
     // Drop the "x-powered-by" header
     response.headers.delete("x-powered-by");
     applyPortalCsrfCookie(response, request, csrfToken);
@@ -232,7 +225,7 @@ const copyResponseHeaders = (source: NextResponse, target: NextResponse) => {
 };
 
 const applyLaunchSecurityHeaders = (response: NextResponse) => {
-    applyPortalContentSecurityPolicyReportOnly(response);
+    applyPortalContentSecurityPolicy(response);
 };
 
 const applySecurityHeadersToRewrite = (

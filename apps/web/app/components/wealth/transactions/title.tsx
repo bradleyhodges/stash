@@ -1,3 +1,4 @@
+import { recordHrefSchema } from "@repo/shared/records/schemas";
 import Link from "next/link";
 
 import type { Transaction } from "@/lib/transactions/types";
@@ -13,7 +14,10 @@ export function TransactionTitle({
     fallback: string;
     onMerchantOpen?: () => void;
 }) {
-    const link = transaction.presentation?.link;
+    const destination = transaction.presentation?.link;
+    const link = recordHrefSchema.safeParse(destination?.href).success
+        ? destination
+        : undefined;
 
     return (
         <span
@@ -39,6 +43,7 @@ export function TransactionTitle({
                         href={link.href}
                         prefetch
                         target="_blank"
+                        rel="noopener noreferrer"
                         className="truncate rounded-sm leading-none font-medium underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-blue-300"
                     >
                         {link.type === "account" ? (

@@ -7,6 +7,7 @@ import Image from "next/image";
 import { type ReactElement, type ReactNode, useState } from "react";
 
 import { useInstanceIdentity } from "@/app/context/instance-config";
+import { getSafeImageSource } from "@/lib/wealth/image-source";
 
 /** Cached artwork takes priority; website icons fill gaps without downloading arbitrary URLs server-side. */
 export const BusinessLogo = ({
@@ -30,15 +31,11 @@ export const BusinessLogo = ({
     const remote: string[] = [];
 
     // Classify each supplied logo once, retaining the caller's order within each group.
-    for (const source of sources) {
+    for (const candidate of sources) {
+        const source = getSafeImageSource(candidate);
         if (!source) continue;
-        if (
-            source.startsWith("https://") ||
-            source.startsWith("http://") ||
-            source.startsWith("//")
-        )
-            remote.push(source);
-        else local.push(source);
+        if (source.startsWith("/")) local.push(source);
+        else remote.push(source);
     }
 
     // Keep private and bundled artwork first, then check the shared cache before any external image.

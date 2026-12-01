@@ -107,7 +107,7 @@ export function BackupSettingsEditor({
     return (
         <div className="space-y-4">
             <BackupSettingsFields
-                settings={settings}
+                settings={snapshot}
                 values={values}
                 remoteConfirmed={remoteConfirmed}
                 disabled={disabled}
