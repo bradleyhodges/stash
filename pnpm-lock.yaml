@@ -433,6 +433,9 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/dayjs':
+        specifier: workspace:*
+        version: link:../../packages/dayjs
       '@repo/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
