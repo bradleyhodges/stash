@@ -1,4 +1,4 @@
-name: Release Stash
+name: Publish Stash release
 
 on:
   push:

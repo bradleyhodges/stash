@@ -1,34 +1,93 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+
+    // Based on Tracearr's shared policy at https://github.com/Tracearr/renovate-config.
+    // Best practices includes the recommended defaults, Docker digest pins, and Action SHA pins.
     "extends": [
-        "config:recommended",
-        "docker:pinDigests",
-        "helpers:pinGitHubActionDigests",
+        "config:best-practices",
+        // Show the upstream project's OpenSSF scorecard badge on update PRs.
+        "security:openssf-scorecard",
+        // Override recommended's fix(deps) convention for runtime dependencies.
         ":semanticCommitTypeAll(chore)"
     ],
+
+    // Lockfile already pins effective versions, so pinning in package.json is just noise.
+    "ignorePresets": [":pinDevDependencies"],
+
+    // Open dependency updates against develop for integration before a stable release.
     "baseBranchPatterns": ["develop"],
-    "timezone": "Australia/Perth",
-    "schedule": ["* 0-5 * * 1"],
+
+    // Later syntax is deprecated upstream, cron only. All weekend: scheduled workflows
+    // fire every few hours, and a narrow window left room for one run, so one failed
+    // run lost the week. Vulnerability alerts ignore the schedule.
+    "timezone": "UTC",
+    "schedule": ["* * * * 0,6"],
+
+    // Cap the open queue while letting one weekend run fill all available slots.
     "prConcurrentLimit": 10,
-    "automerge": false,
+    "prHourlyLimit": 0,
+
+    // behind-base-branch rebased every open PR on every push to main.
+    "rebaseWhen": "conflicted",
+
+    // Repos here have no required checks, so platform automerge would merge before CI.
+    // Renovate-side merge waits for green.
+    "platformAutomerge": false,
+
+    // One PR per major instead of jumping to latest.
+    "separateMultipleMajor": true,
+
     "semanticCommits": "enabled",
+
+    // Package rules use addLabels to keep the dependencies label alongside category labels.
     "labels": ["dependencies"],
+
+    // Show advisories without an available fix on the dashboard.
     "dependencyDashboard": {
-        "enabled": true
+        "enabled": true,
+        "osvVulnerabilitySummary": "unresolved",
+        "labels": ["dependencies"]
     },
-    "osvVulnerabilityAlerts": true,
+
+    // GitHub alerts and OSV findings can both raise security PRs.
     "vulnerabilityAlerts": {
         "enabled": true,
-        "labels": ["dependencies", "security"]
+        "labels": ["security", "priority"]
     },
+    "osvVulnerabilityAlerts": true,
+
+    // Restated because best-practices gives lockfile maintenance its own Monday schedule.
     "lockFileMaintenance": {
         "enabled": true,
-        "schedule": ["* 0-5 * * 1"],
+        "schedule": ["* * * * 0,6"],
         "commitMessageAction": "refresh",
-        "commitMessageTopic": "lockfiles"
+        "commitMessageTopic": "lockfile"
     },
+
+    // Read pnpm-workspace.yaml before proposing updates that pnpm would reject.
+    "npm": {
+        "minimumReleaseAgePackageManagerSync": true
+    },
+
+    // Deduplicate pnpm's lockfile after dependency updates.
     "postUpdateOptions": ["pnpmDedupe"],
-    "ignorePaths": ["docker/fixtures/**"],
+
+    // ignorePaths replaces the preset's list, so repeat its exclusions before adding the Docker fixtures.
+    "ignorePaths": [
+        "**/node_modules/**",
+        "**/bower_components/**",
+        "**/vendor/**",
+        "**/examples/**",
+        "**/__tests__/**",
+        "**/test/**",
+        "**/tests/**",
+        "**/__fixtures__/**",
+        "**/.mise/locks/**",
+        "**/.config/mise/locks/**",
+        "docker/fixtures/**"
+    ],
+
+    // Read annotated Dockerfile ARGs so Renovate can update pnpm and Tailscale build pins.
     "customManagers": [
         {
             "customType": "regex",
@@ -40,26 +99,60 @@
         }
     ],
     "packageRules": [
+        // ----- supply-chain hardening -----
+
+        // 7d cooldown for runtime deps. 3d for dev tooling is fine; prod gets longer
+        // after the axios npm attack. Only runtime deps split minor/patch: patch
+        // automerges, minor waits.
+        // pnpm's workspace policy also applies to dev dependencies, with exclusions in pnpm-workspace.yaml.
         {
-            "description": "Match the seven-day release cooldown in pnpm-workspace.yaml",
-            "matchDatasources": ["npm"],
-            "minimumReleaseAge": "7 days"
+            "matchManagers": ["npm"],
+            "matchDepTypes": ["dependencies"],
+            "minimumReleaseAge": "7 days",
+            "separateMinorPatch": true,
+            "description": "Match the seven-day release cooldown in pnpm-workspace.yaml"
         },
+
+        // Actions automerge, so they keep the 3d cooldown.
         {
             "matchDatasources": ["github-tags"],
             "matchManagers": ["github-actions"],
-            "minimumReleaseAge": "3 days"
+            "minimumReleaseAge": "3 days",
+            "description": "3d cooldown for GitHub Actions"
         },
+
+        // ----- shared groups -----
+
+        // Broad catch-all. A repo that wants a specific @types package to ride with its
+        // framework group declares that group locally; the later rule wins and pulls the
+        // package back out. No exclusion lists to keep in sync.
         {
-            "matchUpdateTypes": ["major", "replacement"],
-            "dependencyDashboardApproval": true
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["@types/*"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "type definitions"
         },
+
+        // Update lint and format tools together.
         {
-            "matchManagers": ["github-actions"],
-            "matchDatasources": ["github-tags"],
-            "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
-            "groupName": "GitHub Actions"
+            "matchManagers": ["npm"],
+            "matchPackageNames": [
+                "prettier",
+                "prettier-*",
+                "husky",
+                "lint-staged",
+                "@biomejs/biome",
+                "knip",
+                "sherif",
+                "tailwind-lint"
+            ],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Lint and format"
         },
+
+        // ----- next.js -----
+
+        // Keep React, its types, and Next.js together where their update types share a branch.
         {
             "matchManagers": ["npm"],
             "matchPackageNames": [
@@ -73,6 +166,8 @@
             "matchUpdateTypes": ["minor", "patch"],
             "groupName": "Next.js and React"
         },
+
+        // Update the Tailwind compiler, plugins, and class-merging utilities together.
         {
             "matchManagers": ["npm"],
             "matchPackageNames": [
@@ -108,6 +203,8 @@
             "matchUpdateTypes": ["minor", "patch"],
             "groupName": "Drizzle"
         },
+
+        // Move the PostgreSQL driver and its type definitions together.
         {
             "matchManagers": ["npm"],
             "matchPackageNames": ["pg", "@types/pg"],
@@ -120,19 +217,60 @@
             "matchUpdateTypes": ["minor", "patch"],
             "groupName": "Sentry SDKs"
         },
+
+        // Vitest's runner depends on Vite, so review their compatible updates together.
         {
             "matchManagers": ["npm"],
             "matchPackageNames": ["vitest", "@vitest/*", "vite", "@vitejs/*"],
             "matchUpdateTypes": ["minor", "patch"],
             "groupName": "Vitest and Vite"
         },
+
+        // Use the same cooldown for the Docker ARG and workspace declaration so they can move together.
         {
             "description": "Update the workspace package manager and the Docker build pin together, including across major releases",
             "matchPackageNames": ["pnpm"],
             "matchFileNames": ["package.json", "Dockerfile"],
             "matchDepTypes": ["packageManager", "docker-arg"],
+            "minimumReleaseAge": "7 days",
             "groupName": "pnpm"
         },
+        {
+            "description": "Keep the supported Node.js engines range explicit",
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["node"],
+            "matchDepTypes": ["engines"],
+            "enabled": false
+        },
+
+        // ----- automerge -----
+
+        // CI checks tooling changes before Renovate merges the PR.
+        {
+            "matchManagers": ["npm"],
+            "matchDepTypes": ["devDependencies"],
+            "matchUpdateTypes": ["patch", "minor"],
+            "automerge": true
+        },
+
+        // Types declared as runtime dependencies follow the runtime patch-only rule below.
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["@types/*"],
+            "matchDepTypes": ["!dependencies"],
+            "matchUpdateTypes": ["patch", "minor"],
+            "automerge": true
+        },
+
+        // Runtime patches only. Minors still need review.
+        {
+            "matchManagers": ["npm"],
+            "matchDepTypes": ["dependencies"],
+            "matchUpdateTypes": ["patch"],
+            "automerge": true
+        },
+
+        // Dashboard approval opens the PR. This rule takes precedence over the automerge rules above.
         {
             "description": "Review packages excluded from the bulk bump script and refresh the NextAuth patch when updating it",
             "matchManagers": ["npm"],
@@ -142,15 +280,37 @@
                 "@types/web-push",
                 "next-auth"
             ],
-            "dependencyDashboardApproval": true
+            "dependencyDashboardApproval": true,
+            "automerge": false
         },
+
+        // Renovate sorts lockfile maintenance after every other update type, so a full
+        // prConcurrentLimit starved it every week.
         {
-            "description": "Keep the supported Node.js engines range explicit",
-            "matchManagers": ["npm"],
-            "matchPackageNames": ["node"],
-            "matchDepTypes": ["engines"],
-            "enabled": false
+            "matchUpdateTypes": ["lockFileMaintenance"],
+            "automerge": true,
+            "prPriority": 10
         },
+
+        // ----- docker images -----
+
+        // Every docker-datasource image across managers, so one image bump is one PR.
+        // A repo that needs an image held back overrides it in a later local rule.
+        {
+            "matchDatasources": ["docker"],
+            "matchUpdateTypes": ["minor", "patch", "digest"],
+            "groupName": "Docker images",
+            "addLabels": ["dep-docker"]
+        },
+
+        // Odd Node majors aren't LTS.
+        {
+            "matchManagers": ["dockerfile", "docker-compose"],
+            "matchPackageNames": ["node"],
+            "allowedVersions": "/^(20|22|24|26|28|30)\\./",
+            "description": "Even-numbered Node majors only"
+        },
+
         {
             "description": "Plan Node.js runtime and PostgreSQL major upgrades separately from image updates",
             "matchDatasources": ["docker"],
@@ -164,6 +324,7 @@
             "matchPackageNames": ["postgres"],
             "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
             "groupName": "PostgreSQL service images",
+            "addLabels": ["dep-docker"],
             "dependencyDashboardApproval": true
         },
         {
@@ -179,6 +340,43 @@
             "matchDatasources": ["docker"],
             "matchPackageNames": ["ghcr.io/bradleyhodges/stash"],
             "enabled": false
+        },
+
+        // ----- github actions -----
+
+        // Give first-time SHA pins their own branch so routine Action updates can still automerge.
+        {
+            "matchManagers": ["github-actions"],
+            "matchDatasources": ["github-tags"],
+            "matchUpdateTypes": ["pinDigest"],
+            "groupName": "GitHub Actions",
+            "groupSlug": "github-actions-digest-pins"
+        },
+
+        // Excludes docker so CI service containers stay in the Docker images group above;
+        // this rule runs later and would otherwise win. Action majors get reviewed by hand.
+        {
+            "matchManagers": ["github-actions"],
+            "matchDatasources": ["!docker"],
+            "matchUpdateTypes": ["minor", "patch", "digest"],
+            "groupName": "GitHub Actions",
+            "automerge": true,
+            "addLabels": ["dep-ci"]
+        },
+
+        // Lock to currently-supported macOS runners.
+        {
+            "matchManagers": ["github-actions"],
+            "matchDepTypes": ["github-runner"],
+            "matchPackageNames": ["macos"],
+            "allowedVersions": "/^(14|15)$/"
+        },
+
+        // Assign and tag all majors.
+        {
+            "matchUpdateTypes": ["major"],
+            "assignees": ["bradleyhodges"],
+            "addLabels": ["dep-major"]
         }
     ]
 }
