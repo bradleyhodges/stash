@@ -2,8 +2,8 @@ name: Sync trusted Vouch lists
 
 on:
   schedule:
-    # 00:17 Perth time (UTC+8), away from GitHub's top-of-hour load.
-    - cron: '17 16 * * *'
+    # 00:17 Perth time (UTC+8) on Sundays, away from GitHub's top-of-hour load.
+    - cron: '17 16 * * 0'
   workflow_dispatch:
     inputs:
       preview:
