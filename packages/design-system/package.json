@@ -17,7 +17,7 @@
         "@embedpdf/engines": "2.15.1",
         "@embedpdf/models": "^2.15.1",
         "@embedpdf/pdfium": "2.15.1",
-        "@embedpdf/plugin-annotation": "^2.15.1",
+        "@embedpdf/plugin-annotation": "^3.0.0",
         "@embedpdf/plugin-attachment": "^2.15.1",
         "@embedpdf/plugin-bookmark": "^2.15.1",
         "@embedpdf/plugin-capture": "^2.15.1",
