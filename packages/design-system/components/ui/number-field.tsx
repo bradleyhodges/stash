@@ -3,7 +3,7 @@
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";
 import { Label } from "@repo/design-system/components/label";
 import { cn } from "@repo/design-system/lib/utils";
-import { MinusIcon, PlusIcon } from "lucide-react";
+import { IconMinus, IconPlus } from "@tabler/icons-react";
 import * as React from "react";
 
 const NumberFieldContext = React.createContext<{
@@ -67,7 +67,7 @@ function NumberFieldDecrement({
             data-slot="number-field-decrement"
             {...props}
         >
-            <MinusIcon />
+            <IconMinus aria-hidden="true" />
         </NumberFieldPrimitive.Decrement>
     );
 }
@@ -85,7 +85,7 @@ function NumberFieldIncrement({
             data-slot="number-field-increment"
             {...props}
         >
-            <PlusIcon />
+            <IconPlus aria-hidden="true" />
         </NumberFieldPrimitive.Increment>
     );
 }

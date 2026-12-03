@@ -12,15 +12,15 @@ import {
     CommandShortcut,
 } from "@repo/design-system/components/command";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconSearch } from "@tabler/icons-react";
 import {
-    CalculatorIcon,
-    CalendarIcon,
-    CreditCardIcon,
-    SettingsIcon,
-    SmileIcon,
-    UserIcon,
-} from "lucide-react";
+    IconCalculator,
+    IconCalendar,
+    IconCreditCard,
+    IconMoodSmile,
+    IconSearch,
+    IconSettings,
+    IconUser,
+} from "@tabler/icons-react";
 import * as React from "react";
 
 export const SmartSearch = () => {
@@ -54,15 +54,15 @@ export const SmartSearch = () => {
                         <CommandEmpty>No results found.</CommandEmpty>
                         <CommandGroup heading="Suggestions">
                             <CommandItem>
-                                <CalendarIcon />
+                                <IconCalendar aria-hidden="true" />
                                 <span>Calendar</span>
                             </CommandItem>
                             <CommandItem>
-                                <SmileIcon />
+                                <IconMoodSmile aria-hidden="true" />
                                 <span>Search Emoji</span>
                             </CommandItem>
                             <CommandItem>
-                                <CalculatorIcon />
+                                <IconCalculator aria-hidden="true" />
                                 <span>Calculator</span>
                             </CommandItem>
                         </CommandGroup>
@@ -71,17 +71,17 @@ export const SmartSearch = () => {
 
                         <CommandGroup heading="Settings">
                             <CommandItem>
-                                <UserIcon />
+                                <IconUser aria-hidden="true" />
                                 <span>Profile</span>
                                 <CommandShortcut>⌘P</CommandShortcut>
                             </CommandItem>
                             <CommandItem>
-                                <CreditCardIcon />
+                                <IconCreditCard aria-hidden="true" />
                                 <span>Billing</span>
                                 <CommandShortcut>⌘B</CommandShortcut>
                             </CommandItem>
                             <CommandItem>
-                                <SettingsIcon />
+                                <IconSettings aria-hidden="true" />
                                 <span>Settings</span>
                                 <CommandShortcut>⌘S</CommandShortcut>
                             </CommandItem>

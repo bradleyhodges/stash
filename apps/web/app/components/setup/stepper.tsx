@@ -6,7 +6,7 @@ import {
     StepperItem,
 } from "@repo/design-system/components/stepper";
 import { cn } from "@repo/design-system/lib/utils";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 
 import { LazyPresence } from "@/app/components/lazy-presence";
 

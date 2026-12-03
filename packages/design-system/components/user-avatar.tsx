@@ -1,5 +1,3 @@
-import { sfPersonCropCircle } from "@bradleyhodges/sfsymbols";
-import { SFIcon } from "@bradleyhodges/sfsymbols-react";
 import { avatarColors } from "@bradleyhodges/swiss/colors";
 import {
     Avatar as AvatarComponent,
@@ -7,6 +5,7 @@ import {
     AvatarImage,
 } from "@repo/design-system/components/avatar";
 import { font } from "@repo/design-system/fonts";
+import { IconUser } from "@tabler/icons-react";
 import { cn } from "cnfast";
 import { cache } from "react";
 
@@ -77,8 +76,8 @@ export const Avatar = cache(
                         {initials ? (
                             initials
                         ) : (
-                            <SFIcon
-                                icon={sfPersonCropCircle}
+                            <IconUser
+                                stroke={2}
                                 className="size-4"
                                 aria-hidden="true"
                             />

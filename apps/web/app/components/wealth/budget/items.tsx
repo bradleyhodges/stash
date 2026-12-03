@@ -20,8 +20,8 @@ import {
     domMax,
     LazyMotion,
     useReducedMotion,
-} from "framer-motion";
-import * as m from "framer-motion/m";
+} from "motion/react";
+import * as m from "motion/react-m";
 import { type ReactNode, useRef, useState } from "react";
 
 import {

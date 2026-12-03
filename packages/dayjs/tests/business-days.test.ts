@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import dayjs from "dayjs";
 
-import businessDaysPlugin from "../plugins/business-days-plugin";
+import businessDaysPlugin from "../plugins/business-days-plugin.ts";
 
 dayjs.extend(businessDaysPlugin, {
     holidayFormat: "YYYY-MM-DD",

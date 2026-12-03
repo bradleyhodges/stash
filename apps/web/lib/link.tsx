@@ -1,5 +1,4 @@
-import { sfArrowUpRight } from "@bradleyhodges/sfsymbols";
-import { SFIcon } from "@bradleyhodges/sfsymbols-react";
+import { IconArrowUpRight } from "@tabler/icons-react";
 import { cn } from "cnfast";
 import NextLink from "next/link";
 
@@ -82,10 +81,9 @@ const Link = ({
         >
             {children}
             {((!isInternal && !hideArrow) || forceArrow) && (
-                <SFIcon
-                    icon={sfArrowUpRight}
+                <IconArrowUpRight
+                    stroke={2}
                     className="mx-1 inline-block size-[.45em] fill-current align-super leading-none transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    weight={1.5}
                 />
             )}
         </NextLink>

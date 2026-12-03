@@ -1,6 +1,6 @@
 import "server-only";
 
-import { drizzle, postgresJsCodecs } from "drizzle-orm/postgres-js";
+import { drizzle } from "drizzle-orm/postgres-js";
 
 import { transactionClient } from "../transaction";
 
@@ -14,24 +14,11 @@ export const getDatabase = () => {
     const client = transactionClient();
     const serializers = client.options.serializers;
 
-    // Drizzle installs pass-through serializers during synchronous construction. Keep those
-    // writes off the live registry that Postgres.js uses to encode arrays and JSON on the wire.
+    // Keep Drizzle's temporal serializers local to construction so tagged SQL
+    // continues to use the shared pool's original Postgres.js encoders.
     client.options.serializers = { ...serializers };
     try {
-        return drizzle({
-            client,
-            codecs: {
-                ...postgresJsCodecs,
-                json: {
-                    ...postgresJsCodecs.json,
-                    normalizeParam: (value) => value,
-                },
-                jsonb: {
-                    ...postgresJsCodecs.jsonb,
-                    normalizeParam: (value) => value,
-                },
-            },
-        });
+        return drizzle({ client });
     } finally {
         client.options.serializers = serializers;
     }

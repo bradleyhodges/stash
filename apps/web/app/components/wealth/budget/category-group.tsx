@@ -13,7 +13,7 @@ import {
     IconGripVertical,
     IconPlus,
 } from "@tabler/icons-react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "motion/react";
 import { type ReactNode, useState } from "react";
 
 import { money } from "@/lib/wealth/format";

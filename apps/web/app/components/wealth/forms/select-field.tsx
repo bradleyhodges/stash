@@ -24,8 +24,7 @@ import {
     SelectValue,
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconChevronDown } from "@tabler/icons-react";
-import { CheckIcon } from "lucide-react";
+import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import {
     Children,
     cloneElement,
@@ -468,7 +467,8 @@ export const TimezoneSelectField = ({
 
                                                 {selectedValue ===
                                                     itemValue && (
-                                                    <CheckIcon
+                                                    <IconCheck
+                                                        aria-hidden="true"
                                                         className="size-4 shrink-0 grow-0 self-end text-primary"
                                                         size={16}
                                                     />
