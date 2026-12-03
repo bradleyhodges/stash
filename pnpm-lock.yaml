@@ -866,7 +866,7 @@ importers:
         version: 2.15.1(d114c4cf5197aadd86b8a6b486bc4770)
       '@extend-ai/react-docx':
         specifier: ^0.15.1
-        version: 0.15.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@extend-ai/react-xlsx':
         specifier: 0.23.1
         version: 0.23.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2674,8 +2674,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@extend-ai/react-docx@0.15.1':
-    resolution: {integrity: sha512-Jx5z0cRPYmwaUY1JA3RMRQpVhPwY6Kd3mE10jFSo01CE+b24QBUqmEZXrYWJd9wd/jvQwH8kVUjfwzMpPy8zPA==}
+  '@extend-ai/react-docx@0.15.3':
+    resolution: {integrity: sha512-nxVtXGvmAhxeuhVzLIjyi8lpwQLcC4YTcZ03QVE+XHNbjc1eLe6jlX88A+GBQtupQzVqgVMyahJfEcee36p0fw==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -13483,7 +13483,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.4.0
 
-  '@extend-ai/react-docx@0.15.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@extend-ai/react-docx@0.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@chenglou/pretext': 1.0.0
       csstype: 3.2.4
