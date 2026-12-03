@@ -51,7 +51,7 @@
         "**/*.{css,js,jsx,ts,tsx}": "node scripts/format-tailwind/index.mjs --files --quiet"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.7",
+        "@biomejs/biome": "2.6.9",
         "@commitlint/cli": "^21.2.4",
         "@commitlint/config-conventional": "^21.2.4",
         "@inquirer/core": "^10.3.2",
