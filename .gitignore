@@ -299,3 +299,6 @@ docs/*
 .deepsec/data/stash/*
 !.deepsec/data/stash/config.json
 dev.Dockerfile
+
+# kumo-ui incoming components
+packages/design-system/components/kumo/.kumo-incoming/
