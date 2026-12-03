@@ -1,11 +1,11 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Must match packageManager in package.json.
 # renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM_VERSION=12.16.0
+ARG PNPM_VERSION=12.23.0
 
 # Stash All-in-One (AIO) image
-FROM node:24-bookworm-slim AS dependencies
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS dependencies
 
 WORKDIR /app
 
@@ -41,12 +41,13 @@ RUN STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
 WORKDIR /app
 
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
 # no root is required for installation.
-ARG TAILSCALE_VERSION=1.104.4
+# renovate: datasource=deb depName=tailscale
+ARG TAILSCALE_VERSION=1.106.3
 RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
