@@ -9,7 +9,7 @@ overrides:
     "@types/react": 19.2.18
     "@types/react-dom": 19.2.4
     "@bradleyhodges/jsonapi>next": "15.5.18"
-    esbuild: 0.28.1
+    esbuild: 0.28.2
     # Mintlify loads sharp directly and through sharp-ico; Windows needs one native version.
     "sharp-ico>sharp": 0.35.5
 allowBuilds:
