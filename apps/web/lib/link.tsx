@@ -84,7 +84,6 @@ const Link = ({
                 <IconArrowUpRight
                     stroke={2}
                     className="mx-1 inline-block size-[.45em] fill-current align-super leading-none transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    weight={1.5}
                 />
             )}
         </NextLink>
