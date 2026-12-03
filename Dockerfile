@@ -15,7 +15,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm's install script is what puts its native binary in place. corepack never runs it,
 # and npm 12 blocks it unless allowed, so both leave pnpm's shebang-less fallback shim instead.
-ARG PNPM_VERSION=12.23.0
+ARG PNPM_VERSION
 RUN npm install -g --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 
 # Copy source code and install dependencies
@@ -46,6 +46,7 @@ WORKDIR /app
 
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
 # no root is required for installation.
+# renovate: datasource=deb depName=tailscale
 ARG TAILSCALE_VERSION=1.104.4
 RUN set -eu; \
     apt-get update; \

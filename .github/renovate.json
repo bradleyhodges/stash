@@ -1,0 +1,184 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": [
+        "config:recommended",
+        "docker:pinDigests",
+        "helpers:pinGitHubActionDigests",
+        ":semanticCommitTypeAll(chore)"
+    ],
+    "baseBranchPatterns": ["develop"],
+    "timezone": "Australia/Perth",
+    "schedule": ["* 0-5 * * 1"],
+    "prConcurrentLimit": 10,
+    "automerge": false,
+    "semanticCommits": "enabled",
+    "labels": ["dependencies"],
+    "dependencyDashboard": {
+        "enabled": true
+    },
+    "osvVulnerabilityAlerts": true,
+    "vulnerabilityAlerts": {
+        "enabled": true,
+        "labels": ["dependencies", "security"]
+    },
+    "lockFileMaintenance": {
+        "enabled": true,
+        "schedule": ["* 0-5 * * 1"],
+        "commitMessageAction": "refresh",
+        "commitMessageTopic": "lockfiles"
+    },
+    "postUpdateOptions": ["pnpmDedupe"],
+    "ignorePaths": ["docker/fixtures/**"],
+    "customManagers": [
+        {
+            "customType": "regex",
+            "depTypeTemplate": "docker-arg",
+            "managerFilePatterns": ["Dockerfile"],
+            "matchStrings": [
+                "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?[ \\t]*\\r?\\nARG \\w+_VERSION=(?<currentValue>[^\\s]+)"
+            ]
+        }
+    ],
+    "packageRules": [
+        {
+            "description": "Match the seven-day release cooldown in pnpm-workspace.yaml",
+            "matchDatasources": ["npm"],
+            "minimumReleaseAge": "7 days"
+        },
+        {
+            "matchDatasources": ["github-tags"],
+            "matchManagers": ["github-actions"],
+            "minimumReleaseAge": "3 days"
+        },
+        {
+            "matchUpdateTypes": ["major", "replacement"],
+            "dependencyDashboardApproval": true
+        },
+        {
+            "matchManagers": ["github-actions"],
+            "matchDatasources": ["github-tags"],
+            "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+            "groupName": "GitHub Actions"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": [
+                "next",
+                "@next/*",
+                "react",
+                "react-dom",
+                "@types/react",
+                "@types/react-dom"
+            ],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Next.js and React"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": [
+                "tailwindcss",
+                "@tailwindcss/*",
+                "tailwind-merge",
+                "tw-animate-css"
+            ],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Tailwind CSS"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["@radix-ui/*"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Radix UI"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["@dnd-kit/*"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "dnd-kit"
+        },
+        {
+            "description": "Keep Drizzle on numbered release candidates or stable releases",
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["drizzle-kit", "drizzle-orm"],
+            "allowedVersions": "/^\\d+\\.\\d+\\.\\d+(?:-rc\\.\\d+)?$/"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["drizzle-kit", "drizzle-orm"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Drizzle"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["pg", "@types/pg"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "node-postgres"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["@sentry/*"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Sentry SDKs"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["vitest", "@vitest/*", "vite", "@vitejs/*"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "Vitest and Vite"
+        },
+        {
+            "description": "Update the workspace package manager and the Docker build pin together, including across major releases",
+            "matchPackageNames": ["pnpm"],
+            "matchFileNames": ["package.json", "Dockerfile"],
+            "matchDepTypes": ["packageManager", "docker-arg"],
+            "groupName": "pnpm"
+        },
+        {
+            "description": "Review packages excluded from the bulk bump script and refresh the NextAuth patch when updating it",
+            "matchManagers": ["npm"],
+            "matchPackageNames": [
+                "@biomejs/biome",
+                "web-push",
+                "@types/web-push",
+                "next-auth"
+            ],
+            "dependencyDashboardApproval": true
+        },
+        {
+            "description": "Keep the supported Node.js engines range explicit",
+            "matchManagers": ["npm"],
+            "matchPackageNames": ["node"],
+            "matchDepTypes": ["engines"],
+            "enabled": false
+        },
+        {
+            "description": "Plan Node.js runtime and PostgreSQL major upgrades separately from image updates",
+            "matchDatasources": ["docker"],
+            "matchPackageNames": ["node", "postgres"],
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
+            "description": "Approve PostgreSQL service image changes together",
+            "matchDatasources": ["docker"],
+            "matchPackageNames": ["postgres"],
+            "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+            "groupName": "PostgreSQL service images",
+            "dependencyDashboardApproval": true
+        },
+        {
+            "description": "Resolve the Tailscale pin from the same Bookworm repository used by the Dockerfile",
+            "matchDatasources": ["deb"],
+            "matchPackageNames": ["tailscale"],
+            "registryUrls": [
+                "https://pkgs.tailscale.com/stable/debian?suite=bookworm&components=main&binaryArch=amd64"
+            ]
+        },
+        {
+            "description": "Keep the Compose example on Stash's rolling release tag",
+            "matchDatasources": ["docker"],
+            "matchPackageNames": ["ghcr.io/bradleyhodges/stash"],
+            "enabled": false
+        }
+    ]
+}
