@@ -2,7 +2,7 @@
 
 import { Slot } from "@radix-ui/react-slot";
 import { cn } from "@repo/design-system/lib/utils";
-import { CheckIcon, LoaderCircleIcon } from "lucide-react";
+import { IconCheck, IconLoader2 } from "@tabler/icons-react";
 import * as React from "react";
 import { createContext, use } from "react";
 
@@ -253,14 +253,14 @@ const StepperIndicator = ({
                     <span className="transition-[scale,opacity] group-data-loading/step:scale-0 group-data-loading/step:opacity-0 group-data-loading/step:transition-none group-data-[state=completed]/step:scale-0 group-data-[state=completed]/step:opacity-0">
                         {step}
                     </span>
-                    <CheckIcon
+                    <IconCheck
                         className="absolute scale-0 opacity-0 transition-[scale,opacity] group-data-[state=completed]/step:scale-100 group-data-[state=completed]/step:opacity-100"
                         size={16}
                         aria-hidden="true"
                     />
                     {isLoading && (
                         <span className="absolute transition-[scale,opacity]">
-                            <LoaderCircleIcon
+                            <IconLoader2
                                 className="animate-spin"
                                 size={14}
                                 aria-hidden="true"

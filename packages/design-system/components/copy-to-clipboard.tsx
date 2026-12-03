@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleX, Copy } from "lucide-react";
+import { IconCheck, IconCircleX, IconCopy } from "@tabler/icons-react";
 import type { HTMLMotionProps, Variants } from "motion/react";
 import { AnimatePresence, m } from "motion/react";
 import type { ComponentProps } from "react";
@@ -43,15 +43,24 @@ export function CopyStateIcon({
         <AnimatePresence mode="popLayout" initial={false}>
             {state === "idle" ? (
                 <m.span key="idle" {...motionIconProps}>
-                    {idleIcon ?? <Copy data-slot="idle-icon" />}
+                    {idleIcon ?? (
+                        <IconCopy aria-hidden="true" data-slot="idle-icon" />
+                    )}
                 </m.span>
             ) : state === "done" ? (
                 <m.span key="done" {...motionIconProps}>
-                    {doneIcon ?? <Check data-slot="done-icon" />}
+                    {doneIcon ?? (
+                        <IconCheck aria-hidden="true" data-slot="done-icon" />
+                    )}
                 </m.span>
             ) : state === "error" ? (
                 <m.span key="error" {...motionIconProps}>
-                    {errorIcon ?? <CircleX data-slot="error-icon" />}
+                    {errorIcon ?? (
+                        <IconCircleX
+                            aria-hidden="true"
+                            data-slot="error-icon"
+                        />
+                    )}
                 </m.span>
             ) : null}
         </AnimatePresence>
