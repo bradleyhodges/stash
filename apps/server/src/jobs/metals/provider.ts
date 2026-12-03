@@ -149,10 +149,15 @@ export function createGoldApiReader(
                     cause: parsed.error,
                 });
             const data = parsed.data;
+            const observedAt = data.timestamp * 1000;
+            const now = Date.now();
+            // Permit long market closures while rejecting old observations presented as current.
+            const maxQuoteAge = 7 * 24 * 60 * 60_000;
             if (
                 data.metal !== metal ||
                 data.currency !== currency ||
-                data.timestamp * 1000 > Date.now() + 300_000 ||
+                observedAt > now + 300_000 ||
+                observedAt < now - maxQuoteAge ||
                 Math.abs(data.price - data.price_per_unit.troy_ounce) > 0.01 ||
                 Math.abs(data.price / 31.1034768 - data.price_per_unit.gram) >
                     Math.max(0.0001, data.price_per_unit.gram * 0.001)
@@ -162,7 +167,7 @@ export function createGoldApiReader(
             return {
                 metal,
                 currency,
-                observedAt: new Date(data.timestamp * 1000).toISOString(),
+                observedAt: new Date(observedAt).toISOString(),
                 marketOpenAt: data.open_time
                     ? new Date(data.open_time * 1000).toISOString()
                     : null,

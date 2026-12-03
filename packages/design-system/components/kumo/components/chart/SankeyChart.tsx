@@ -187,11 +187,13 @@ export function SankeyChart({
     const options = useMemo<EChartsOption>(() => {
         const labelColor = ChartPalette.text("primary", isDarkMode);
         const secondaryColor = ChartPalette.text("secondary", isDarkMode);
-        // Build a map of node name to original node data for tooltip access
-        const nodeDataMap = new Map(nodes.map((n) => [n.name, n]));
+        // Links refer to positions, so duplicate display names remain distinct nodes.
+        const nodeDataMap = new Map(
+            nodes.map((node, index) => [String(index), node]),
+        );
 
         const echartsNodes = nodes.map((node, index) => ({
-            name: node.name,
+            name: String(index),
             value: node.value,
             itemStyle: {
                 color:
@@ -201,11 +203,13 @@ export function SankeyChart({
             },
         }));
 
-        const echartsLinks = links.map((link) => ({
-            source: nodes[link.source]?.name ?? "",
-            target: nodes[link.target]?.name ?? "",
-            value: link.value,
-        }));
+        const echartsLinks = links.flatMap((link, linkIndex) => {
+            const source = String(link.source);
+            const target = String(link.target);
+            if (!nodeDataMap.has(source) || !nodeDataMap.has(target)) return [];
+
+            return [{ source, target, value: link.value, linkIndex }];
+        });
 
         return {
             backgroundColor: "transparent",
@@ -222,45 +226,48 @@ export function SankeyChart({
 
                           if (params.dataType === "node" && params.name) {
                               const nodeData = nodeDataMap.get(params.name);
+                              if (!nodeData) return "";
                               const color = sanitizeColor(
-                                  nodeData?.color ?? params.color ?? "#666",
+                                  nodeData.color ?? params.color ?? "#666",
                               );
 
                               // Use custom formatter if provided
                               if (tooltipFormatter) {
                                   return tooltipFormatter({
                                       type: "node",
-                                      name: params.name,
+                                      name: nodeData.name,
                                       node: nodeData,
                                       color,
                                   });
                               }
 
                               // Default node tooltip
-                              const safeName = escapeHtml(params.name);
+                              const safeName = escapeHtml(nodeData.name);
 
                               return `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color}"></span><strong>${safeName}</strong></div>`;
                           }
 
                           if (params.dataType === "edge" && params.data) {
                               const { source, target, value } = params.data;
+                              const sourceNode = nodeDataMap.get(source ?? "");
+                              const targetNode = nodeDataMap.get(target ?? "");
+                              const sourceName = sourceNode?.name ?? "";
+                              const targetName = targetNode?.name ?? "";
 
                               // Use custom formatter if provided
                               if (tooltipFormatter) {
                                   return tooltipFormatter({
                                       type: "link",
-                                      name: `${source} → ${target}`,
+                                      name: `${sourceName} → ${targetName}`,
                                       link: {
-                                          source: source ?? "",
-                                          target: target ?? "",
+                                          source: sourceName,
+                                          target: targetName,
                                           value: value ?? 0,
                                       },
                                   });
                               }
 
                               // Get colors for source and target nodes
-                              const sourceNode = nodeDataMap.get(source ?? "");
-                              const targetNode = nodeDataMap.get(target ?? "");
                               const sourceColor = sanitizeColor(
                                   sourceNode?.color ?? "#666",
                               );
@@ -269,8 +276,8 @@ export function SankeyChart({
                               );
 
                               // Default link tooltip with colored dots
-                              const safeSource = escapeHtml(source ?? "");
-                              const safeTarget = escapeHtml(target ?? "");
+                              const safeSource = escapeHtml(sourceName);
+                              const safeTarget = escapeHtml(targetName);
 
                               return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
                   <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${sourceColor}"></span>
@@ -308,18 +315,14 @@ export function SankeyChart({
                         show: true,
                         color: labelColor,
                         fontSize: 12,
-                        formatter: shouldShowValues
-                            ? (params: { name?: string }) => {
-                                  const name = params.name ?? "";
-                                  const nodeData = nodeDataMap.get(name);
-                                  const safeName = escapeRichText(name);
-                                  if (nodeData?.value !== undefined) {
-                                      return `{value|${escapeRichText(formatValue(nodeData.value))}}\n{name|${safeName}}`;
-                                  }
+                        formatter: (params: { name?: string }) => {
+                            const node = nodeDataMap.get(params.name ?? "");
+                            const safeName = escapeRichText(node?.name ?? "");
+                            if (shouldShowValues && node?.value !== undefined)
+                                return `{value|${escapeRichText(formatValue(node.value))}}\n{name|${safeName}}`;
 
-                                  return safeName;
-                              }
-                            : undefined,
+                            return safeName;
+                        },
                         rich: shouldShowValues
                             ? {
                                   value: {
@@ -357,59 +360,29 @@ export function SankeyChart({
 
     const handleClick = useCallback(
         (params: Parameters<ChartEvents["click"]>[0]) => {
-            if (params.dataType === "node" && onNodeClick && params.name) {
-                const nodeIndex = nodes.findIndex(
-                    (n) => n.name === params.name,
-                );
-                const originalNode = nodeIndex >= 0 ? nodes[nodeIndex] : null;
-
-                const nodeData: SankeyNodeData = {
-                    ...originalNode,
-                    name: params.name,
-                };
-                onNodeClick(nodeData);
+            if (
+                params.dataType === "node" &&
+                onNodeClick &&
+                typeof params.dataIndex === "number"
+            ) {
+                const node = nodes[params.dataIndex];
+                if (node) onNodeClick(node);
             } else if (
                 params.dataType === "edge" &&
                 onLinkClick &&
                 params.data
             ) {
                 const data = params.data;
-                const source =
-                    typeof data === "object" &&
-                    data !== null &&
-                    "source" in data
-                        ? String(data.source)
-                        : "";
-                const target =
-                    typeof data === "object" &&
-                    data !== null &&
-                    "target" in data
-                        ? String(data.target)
-                        : "";
-                const sourceIndex = nodes.findIndex((n) => n.name === source);
-                const targetIndex = nodes.findIndex((n) => n.name === target);
+                if (
+                    typeof data !== "object" ||
+                    !("linkIndex" in data) ||
+                    typeof data.linkIndex !== "number"
+                )
+                    return;
 
-                if (sourceIndex === -1 || targetIndex === -1) return;
-
-                const rawValue = params.value;
-                const value =
-                    typeof rawValue === "number"
-                        ? rawValue
-                        : Array.isArray(rawValue) &&
-                            typeof rawValue[0] === "number"
-                          ? rawValue[0]
-                          : 0;
-
-                // Find original link to preserve id and isDrillable properties
-                const originalLink = links.find(
-                    (l) => l.source === sourceIndex && l.target === targetIndex,
-                );
-                onLinkClick({
-                    ...originalLink,
-                    source: sourceIndex,
-                    target: targetIndex,
-                    value,
-                });
+                // Keep links distinct even when several join the same endpoints.
+                const link = links[data.linkIndex];
+                if (link) onLinkClick(link);
             }
         },
         [nodes, links, onNodeClick, onLinkClick],

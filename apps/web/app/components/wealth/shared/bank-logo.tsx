@@ -7,6 +7,7 @@ import { fromUrl, ParseResultType, parseDomain } from "parse-domain";
 import { type ReactElement, useState } from "react";
 
 import { useInstanceIdentity } from "@/app/context/instance-config";
+import { getSafeImageSource } from "@/lib/wealth/image-source";
 
 type BankLogoProps = {
     src?: string | null;
@@ -14,6 +15,7 @@ type BankLogoProps = {
     containerClassName?: string;
     iconClassName?: string;
     useDomainIcon?: boolean;
+    privateLookupOnly?: boolean;
     style?: React.CSSProperties;
 } & React.HTMLAttributes<HTMLSpanElement>;
 
@@ -24,6 +26,7 @@ export const BankLogo = ({
     containerClassName,
     iconClassName,
     useDomainIcon = true,
+    privateLookupOnly = false,
     style,
     ...props
 }: BankLogoProps): ReactElement => {
@@ -32,6 +35,7 @@ export const BankLogo = ({
         src,
         useDomainIcon,
         brandfetchClientId,
+        privateLookupOnly,
     );
 
     return (
@@ -112,18 +116,25 @@ const getLogoCandidates = (
     src: string | null | undefined,
     useDomainIcon: boolean,
     brandfetchClientId: string,
+    privateLookupOnly: boolean,
 ): string[] => {
     const safeSource = getSafeImageSource(src);
     const domain = getRootDomain(safeSource);
+    const sharedSource = domain
+        ? `/_core/logos?domain=${encodeURIComponent(domain)}`
+        : null;
+    // Keep account dashboard lookups on this instance even when the cache misses.
+    if (privateLookupOnly)
+        return [safeSource?.startsWith("/") ? safeSource : sharedSource].filter(
+            (source) => source !== null,
+        );
+
     const brandFetchSource =
         domain && brandfetchClientId
             ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}/w/56/h/56/fallback/404/type/icon?c=${encodeURIComponent(brandfetchClientId)}`
             : null;
     const iconHorseSource = domain
         ? `https://icon.horse/icon/${encodeURIComponent(domain)}`
-        : null;
-    const sharedSource = domain
-        ? `/_core/logos?domain=${encodeURIComponent(domain)}`
         : null;
     const orderedCandidates = useDomainIcon
         ? [sharedSource, brandFetchSource, iconHorseSource, safeSource]
@@ -138,33 +149,6 @@ const getLogoCandidates = (
             ),
         ),
     ];
-};
-
-/** Accept existing local paths or credential-free HTTPS images. */
-const getSafeImageSource = (src: string | null | undefined): string | null => {
-    const source = src?.trim();
-
-    if (!source) {
-        return null;
-    }
-
-    if (
-        source.startsWith("/") &&
-        !source.startsWith("//") &&
-        !source.includes("\\")
-    ) {
-        return source;
-    }
-
-    try {
-        const url = new URL(source);
-
-        return url.protocol === "https:" && !url.username && !url.password
-            ? source
-            : null;
-    } catch {
-        return null;
-    }
 };
 
 /** Reduce provider asset hosts to a registered domain using the public suffix parser. */

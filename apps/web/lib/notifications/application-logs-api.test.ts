@@ -4,11 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
     user: vi.fn(),
     admin: vi.fn(),
+    config: vi.fn(),
     read: vi.fn(),
     available: vi.fn(),
     error: vi.fn(),
 }));
 vi.mock("@/lib/wealth/server", () => ({ requireWealthUser: mock.user }));
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: mock.config,
+}));
 vi.mock("@repo/notifications/store", () => ({
     requireAdmin: mock.admin,
     NotificationError: class extends Error {
@@ -44,6 +48,7 @@ describe("administrator file log access", () => {
         vi.resetAllMocks();
         mock.user.mockResolvedValue("verified-user");
         mock.admin.mockResolvedValue(undefined);
+        mock.config.mockResolvedValue({});
         mock.available.mockReturnValue(true);
         mock.read.mockResolvedValue({
             state: "empty",
@@ -62,6 +67,7 @@ describe("administrator file log access", () => {
         );
         expect((await GET(request())).status).toBe(403);
         expect(mock.read).not.toHaveBeenCalled();
+        expect(mock.config).not.toHaveBeenCalled();
     });
     it("rechecks the administrator role for every cursor request", async () => {
         expect((await GET(request())).status).toBe(200);
@@ -99,5 +105,20 @@ describe("administrator file log access", () => {
                 }),
             }),
         );
+    });
+    it("passes installed credentials only to the reader and still loads logs if settings fail", async () => {
+        mock.config.mockResolvedValueOnce({
+            redbark_api_key: "configured-fixture-value",
+        });
+        const response = await GET(request());
+        expect(response.status).toBe(200);
+        expect(await response.text()).not.toContain("configured-fixture-value");
+        expect(mock.read.mock.calls[0][3]).toEqual([
+            "configured-fixture-value",
+        ]);
+
+        mock.config.mockRejectedValueOnce(new Error("settings unavailable"));
+        expect((await GET(request())).status).toBe(200);
+        expect(mock.read.mock.calls[1][3]).toEqual([]);
     });
 });

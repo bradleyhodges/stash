@@ -25,22 +25,44 @@ export type ChartConfig = Record<
     }
 >;
 
-// Validation for chart config colors at runtime
-export function validateChartConfigColors(config: ChartConfig): void {
+/** Require a usable palette for each provided theme. */
+export const validateChartConfigColors = (config: ChartConfig): void => {
     for (const [key, value] of Object.entries(config)) {
         if (value.colors) {
-            const hasValidThemeKey = VALID_THEME_KEYS.some(
-                (themeKey) => value.colors?.[themeKey] !== undefined,
-            );
-
-            if (!hasValidThemeKey) {
+            const palettes = VALID_THEME_KEYS.map(
+                (themeKey) => value.colors?.[themeKey],
+            ).filter((palette) => palette !== undefined);
+            if (
+                !palettes.length ||
+                palettes.some(
+                    (palette) =>
+                        !Array.isArray(palette) ||
+                        !palette.length ||
+                        palette.some(
+                            (color) =>
+                                typeof color !== "string" || !color.trim(),
+                        ),
+                )
+            ) {
                 throw new Error(
-                    `[EvilCharts] Invalid chart config for "${key}": colors object must have at least one theme key (${VALID_THEME_KEYS.join(", ")}). Received empty object or invalid keys.`,
+                    `[EvilCharts] Invalid chart config for "${key}": provide a non-empty color palette for each configured theme (${VALID_THEME_KEYS.join(", ")}).`,
                 );
             }
         }
     }
-}
+};
+
+/** Preserve missing observations as gaps while accepting finite numeric values. */
+export const lineObservation = (value: unknown): number | null => {
+    if (
+        typeof value !== "number" &&
+        (typeof value !== "string" || !value.trim())
+    )
+        return null;
+
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+};
 
 // Distribute colors evenly across slots, extra slots go to last color(s)
 // Example: 2 colors for 4 slots -> [red, red, pink, pink]

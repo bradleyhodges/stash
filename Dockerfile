@@ -5,7 +5,7 @@
 ARG PNPM_VERSION=12.23.0
 
 # Stash All-in-One (AIO) image
-FROM node:24-bookworm-slim AS dependencies
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS dependencies
 
 WORKDIR /app
 
@@ -41,7 +41,7 @@ RUN STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS runtime
 WORKDIR /app
 
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
@@ -130,7 +130,6 @@ ENV NODE_ENV=production \
     STASH_DATA_DIR=/data \
     STASH_STORAGE_DIR=/data/storage \
     STASH_INSTANCE_URL=http://localhost:6350 \
-    DATABASE_SSL=false \
     APP_VERSION=${APP_VERSION} \
     APP_TAG=${APP_TAG} \
     APP_COMMIT=${APP_COMMIT} \

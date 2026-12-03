@@ -14,16 +14,20 @@ export async function databaseReady() {
     );
 }
 
-export function healthAuthorized(request: Request, secret: string | undefined) {
+/** Verify the configured readiness credential from a bearer header. */
+export const healthAuthorized = (
+    request: Request,
+    secret: string | undefined,
+): boolean => {
     if (!secret) return false;
-    const supplied =
-        request.headers.get("authorization")?.replace(/^Bearer /, "") ??
-        new URL(request.url).searchParams.get("authKey");
+    const authorization = request.headers.get("authorization");
+    const supplied = authorization?.match(/^Bearer (.+)$/i)?.[1];
     if (!supplied) return false;
+
     const actual = Buffer.from(supplied);
     const expected = Buffer.from(secret);
 
     return (
         actual.length === expected.length && timingSafeEqual(actual, expected)
     );
-}
+};

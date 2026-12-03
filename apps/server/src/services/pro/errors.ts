@@ -5,6 +5,8 @@ const messages = {
     upload_incomplete: "The remote backup upload has not finished.",
     verification_failed: "The remote backup did not pass verification.",
     backup_invalid: "The local backup archive could not be read safely.",
+    backup_encryption_required:
+        "Enable backup encryption and save a recovery key before uploading a remote backup.",
     invalid_request: "The Pro request is invalid.",
     invalid_credentials: "The saved Pro identity could not be verified.",
     invalid_license: "The product key or subscription could not be verified.",

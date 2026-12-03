@@ -170,6 +170,24 @@ describe("recurring suggestions", () => {
             history[59].id,
         );
     });
+    it("derives recurring income from the same recent payments it sends for verification", () => {
+        const history = Array.from({ length: 60 }, (_, index) =>
+            transaction(
+                occurrenceDate("2025-08-01", "week", index),
+                index < 10 ? 200 : 500,
+            ),
+        );
+        const [suggestion] = detectRecurring(history, "2026-09-20");
+
+        expect(suggestion).toMatchObject({
+            direction: "income",
+            amount: 500,
+            occurrences: 50,
+            firstDate: history[10].date,
+            lastDate: history[59].date,
+        });
+        expect(suggestion.seedTransactions).toHaveLength(50);
+    });
     it("does not mistake irregular shopping, transfers, stale or pending payments for bills", () => {
         expect(
             detectRecurring(

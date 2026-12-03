@@ -24,8 +24,18 @@ vi.mock("@repo/design-system/components/kumo/components/button", () => ({
     ),
 }));
 vi.mock("@repo/design-system/components/slider", () => ({
-    Slider: ({ onValueChange }: { onValueChange: (value: number) => void }) => (
-        <button type="button" onClick={() => onValueChange(250)}>
+    Slider: ({
+        onValueChange,
+        value,
+    }: {
+        onValueChange: (value: number) => void;
+        value: number;
+    }) => (
+        <button
+            type="button"
+            data-value={value}
+            onClick={() => onValueChange(250)}
+        >
             Slide to 250
         </button>
     ),
@@ -89,8 +99,14 @@ it("retains typed decimal text and immediately follows external payoff changes",
             (button) => button.textContent === "Slide to 250",
         );
         if (!slider) throw new Error("Missing slider");
+        await act(async () => {
+            input.value = "-25";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(slider.dataset.value).toBe("50");
         await act(async () => slider.click());
         expect(input.value).toBe("250");
+        expect(slider.dataset.value).toBe("250");
     } finally {
         await act(async () => root.unmount());
     }

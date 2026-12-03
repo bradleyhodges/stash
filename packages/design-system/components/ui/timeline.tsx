@@ -31,10 +31,7 @@ interface TimelineProps extends React.HTMLAttributes<HTMLDivElement> {
     onValueChange?: (value: number) => void;
     orientation?: "horizontal" | "vertical";
     /**
-     * When `true`, the separator of the first non-completed step (the step
-     * immediately after the last completed step) renders an animated gradient
-     * that travels along the separator to indicate the next step is in
-     * progress.
+     * Animate the separator leading from the last completed step to the next step.
      */
     highlightNextStep?: boolean;
 }
@@ -141,14 +138,17 @@ interface TimelineIndicatorProps extends React.HTMLAttributes<HTMLDivElement> {
     asChild?: boolean;
 }
 
-function TimelineIndicator({
+/** Render the visual indicator or apply its attributes to one supplied child. */
+const TimelineIndicator = ({
     asChild = false,
     className,
     children,
     ...props
-}: TimelineIndicatorProps) {
+}: TimelineIndicatorProps) => {
+    const Comp = asChild ? Slot.Root : "div";
+
     return (
-        <div
+        <Comp
             data-slot="timeline-indicator"
             className={cn(
                 "absolute size-4 rounded-full border-3 border-primary/20 group-data-completed/timeline-item:border-primary group-data-[orientation=horizontal]/timeline:-top-6 group-data-[orientation=horizontal]/timeline:left-0 group-data-[orientation=horizontal]/timeline:-translate-y-1/2 group-data-[orientation=vertical]/timeline:top-0 group-data-[orientation=vertical]/timeline:-left-9 group-data-[orientation=vertical]/timeline:-translate-x-1/2",
@@ -158,9 +158,9 @@ function TimelineIndicator({
             {...props}
         >
             {children}
-        </div>
+        </Comp>
     );
-}
+};
 
 // TimelineItem
 interface TimelineItemProps extends React.HTMLAttributes<HTMLDivElement> {

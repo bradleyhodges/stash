@@ -5,17 +5,20 @@ import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type postgres from "postgres";
 
-import type { DatabaseClient } from "./client";
-
 export type { SQL } from "drizzle-orm";
 export { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 export { PgDialect } from "drizzle-orm/pg-core";
 
 const dialect = new PgDialect();
 
+/** Typed SQL projections can execute on a pool or on a single transaction connection. */
+export interface DatabaseReader {
+    $client: Pick<postgres.Sql, "unsafe">;
+}
+
 /** Execute parameterized Drizzle SQL with actual PostgreSQL cancellation on abort. */
 export async function queryRows<T extends Record<string, unknown>>(
-    db: DatabaseClient,
+    db: DatabaseReader,
     statement: SQL,
     signal?: AbortSignal,
 ): Promise<T[]> {
@@ -64,7 +67,7 @@ export async function queryRows<T extends Record<string, unknown>>(
 
 /** Fetch an optional unique row; duplicate results indicate a broken query contract. */
 export async function queryOne<T extends Record<string, unknown>>(
-    db: DatabaseClient,
+    db: DatabaseReader,
     statement: SQL,
     signal?: AbortSignal,
 ): Promise<T | null> {
@@ -76,7 +79,7 @@ export async function queryOne<T extends Record<string, unknown>>(
 
 /** A JSON projection preserves the existing numeric and ISO-date DTO boundary. */
 export async function queryResult<T>(
-    db: DatabaseClient,
+    db: DatabaseReader,
     statement: SQL,
     signal?: AbortSignal,
 ) {
@@ -95,7 +98,7 @@ export async function queryResult<T>(
 
 /** Optional singleton DTO projection with duplicate detection. */
 export async function queryRecordResult<T>(
-    db: DatabaseClient,
+    db: DatabaseReader,
     statement: SQL,
     signal?: AbortSignal,
 ) {
@@ -114,7 +117,7 @@ export interface DtoPageOptions {
 
 /** Bound an explicit SQL projection and compute its total within the same database snapshot. */
 export function queryDtoPage<T>(
-    db: DatabaseClient,
+    db: DatabaseReader,
     source: SQL,
     options: DtoPageOptions = {},
 ) {

@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import { DomainError } from "@repo/database/query";
 import { normalizeVersion } from "@repo/shared/release-version";
 import { NextResponse } from "next/server";
+import { z } from "zod/v4";
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 import { version } from "../../../../../package.json";
@@ -11,19 +12,20 @@ export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const runningVersion = normalizeVersion(version);
 
-function failure(error: unknown) {
+/** Return safe build-information errors and keep internal diagnostics in the application log. */
+const failure = (error: unknown): NextResponse => {
     if (error instanceof WealthAccessError || error instanceof DomainError)
         return NextResponse.json(
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("whats_new", error);
+    reportWealthFailure("build_info", error);
 
     return NextResponse.json(
-        { error: "Release notes state is temporarily unavailable" },
+        { error: "Build information is temporarily unavailable" },
         { status: 503, headers },
     );
-}
+};
 
 export interface BuildInfo {
     version: string;
@@ -32,13 +34,20 @@ export interface BuildInfo {
     buildDate: string;
 }
 
+const buildInfoSchema = z.object({
+    version: z.string().min(1),
+    tag: z.string().min(1),
+    commit: z.string().min(1),
+    buildDate: z.string().min(1),
+});
+
 let manifest: Promise<BuildInfo> | undefined;
 
 /** Share the immutable image manifest across requests, allowing a failed read to be retried. */
 const readImageManifest = (): Promise<BuildInfo> => {
     manifest ??= fs
         .readFile("/app/.build-info.json", "utf8")
-        .then((content): BuildInfo => JSON.parse(content))
+        .then((content) => buildInfoSchema.parse(JSON.parse(content)))
         .catch((error: unknown) => {
             manifest = undefined;
             throw error;

@@ -1,5 +1,6 @@
 import type { LoanPayoffDetails } from "@repo/shared/budget/loan-payoff-types";
 import type { Liability } from "@repo/shared/wealth/types";
+import { z } from "zod/v4";
 import { parseBankLoanTerms, resolveLoanTerms } from "../wealth/loan-terms";
 import { ANNUAL_PAYMENTS } from "./schedule";
 
@@ -161,8 +162,10 @@ function monthDate(asOf: string, month: number) {
         .slice(0, 10);
 }
 
+const payoffDateSchema = z.iso.date();
+
 /** Monthly estimate with cent-rounded interest, a partial final payment and a bounded 50-year horizon. */
-export function projectLoanPayoff({
+export const projectLoanPayoff = ({
     balance,
     annualRate,
     monthlyPayment,
@@ -172,7 +175,7 @@ export function projectLoanPayoff({
     annualRate: number;
     monthlyPayment: number;
     asOf: string;
-}): PayoffProjection {
+}): PayoffProjection => {
     if (
         ![balance, annualRate, monthlyPayment].every(Number.isFinite) ||
         balance < 0 ||
@@ -181,8 +184,7 @@ export function projectLoanPayoff({
         annualRate > 1 ||
         monthlyPayment <= 0 ||
         monthlyPayment > 2e9 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(asOf) ||
-        !Number.isFinite(Date.parse(asOf))
+        !payoffDateSchema.safeParse(asOf).success
     )
         throw new Error("Loan inputs are incomplete or invalid");
     let remaining = Math.round(balance * 100);
@@ -216,4 +218,4 @@ export function projectLoanPayoff({
         payoffDate: repaid ? (points.at(-1)?.date ?? asOf) : null,
         points,
     };
-}
+};

@@ -197,6 +197,12 @@ export class RedbarkTransport {
                     );
                 continue;
             }
+            validateParameter(
+                value,
+                parameter.schema,
+                parameter.name,
+                parameter.location,
+            );
             if (parameter.location === "path") {
                 if (
                     typeof value !== "string" ||
@@ -220,7 +226,6 @@ export class RedbarkTransport {
                     );
                 }
             } else {
-                validateParameter(value, parameter.schema, parameter.name);
                 for (const item of Array.isArray(value) ? value : [value]) {
                     const name =
                         Array.isArray(value) && !parameter.name.endsWith("[]")
@@ -545,47 +550,75 @@ function parseError(payload: unknown): RedbarkErrorBody["error"] | null {
     return value as unknown as RedbarkErrorBody["error"];
 }
 
-function validateParameter(value: unknown, schema: object, name: string): void {
-    const s = schema as {
-        anyOf?: object[];
-        enum?: readonly unknown[];
-        type?: string;
-        items?: object;
-        minimum?: number;
-        maximum?: number;
-    };
-    if (s.anyOf) {
-        for (const option of s.anyOf) {
-            try {
-                validateParameter(value, option, name);
+interface ParameterSchema {
+    anyOf?: readonly ParameterSchema[];
+    enum?: readonly unknown[];
+    type?: string;
+    items?: ParameterSchema;
+    minimum?: number;
+    maximum?: number;
+    minLength?: number;
+    maxLength?: number;
+    pattern?: string;
+}
 
-                return;
-            } catch {
-                /* Try the next documented alternative. */
-            }
+/** Check the constraints emitted by the OpenAPI generator before encoding a value. */
+const matchesParameter = (value: unknown, schema: ParameterSchema): boolean => {
+    if (
+        schema.anyOf &&
+        !schema.anyOf.some((option) => matchesParameter(value, option))
+    )
+        return false;
+    if (schema.enum && !schema.enum.includes(value)) return false;
+    if (schema.type === "string") {
+        if (typeof value !== "string") return false;
+        // OpenAPI counts Unicode code points. Reject clearly oversized strings before allocating.
+        if (
+            schema.maxLength !== undefined &&
+            value.length > schema.maxLength * 2
+        )
+            return false;
+        if (schema.minLength !== undefined || schema.maxLength !== undefined) {
+            const length = [...value].length;
+            if (
+                length < (schema.minLength ?? 0) ||
+                length > (schema.maxLength ?? Infinity)
+            )
+                return false;
         }
-    } else if (
-        s.enum
-            ? s.enum.includes(value)
-            : s.type === "string"
-              ? typeof value === "string"
-              : s.type === "integer"
-                ? typeof value === "number" &&
-                  Number.isSafeInteger(value) &&
-                  value >= (s.minimum ?? -Infinity) &&
-                  value <= (s.maximum ?? Infinity)
-                : s.type === "array"
-                  ? Array.isArray(value)
-                  : false
-    ) {
-        if (Array.isArray(value))
-            for (const item of value)
-                validateParameter(item, s.items ?? {}, name);
-
-        return;
+        return (
+            schema.pattern === undefined ||
+            new RegExp(schema.pattern, "u").test(value)
+        );
     }
+    if (schema.type === "integer")
+        return (
+            typeof value === "number" &&
+            Number.isSafeInteger(value) &&
+            value >= (schema.minimum ?? -Infinity) &&
+            value <= (schema.maximum ?? Infinity)
+        );
+    if (schema.type === "array")
+        return (
+            Array.isArray(value) &&
+            value.every((item) => matchesParameter(item, schema.items ?? {}))
+        );
+    return (
+        schema.type === undefined &&
+        (schema.anyOf !== undefined || schema.enum !== undefined)
+    );
+};
+
+/** Report rejected parameters without including caller data in the error. */
+const validateParameter = (
+    value: unknown,
+    schema: ParameterSchema,
+    name: string,
+    location: "path" | "query",
+): void => {
+    if (matchesParameter(value, schema)) return;
     throw new RedbarkClientError(
         "validation",
-        `Invalid query parameter: ${name}.`,
+        `Invalid ${location} parameter: ${name}.`,
     );
-}
+};

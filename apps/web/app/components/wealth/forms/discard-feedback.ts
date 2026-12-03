@@ -114,14 +114,36 @@ export function createFormChangeTracker(form: HTMLFormElement) {
     };
 }
 
-function captureSnapshot(form: HTMLFormElement) {
-    const submitted = Array.from(new FormData(form), ([name, value]) => [
-        name,
-        typeof value === "string" ? value : `${value.name}:${value.size}`,
-    ]);
+const fileIds = new WeakMap<File, number>();
+let nextFileId = 1;
+
+/** Identify each selected file while treating generated empty form entries as stable. */
+const snapshotValue = (value: FormDataEntryValue): string | number => {
+    if (typeof value === "string") return value;
+    if (!value.name && value.size === 0) return 0;
+
+    const existing = fileIds.get(value);
+    if (existing !== undefined) return existing;
+
+    const id = nextFileId++;
+    fileIds.set(value, id);
+
+    return id;
+};
+
+/** Capture submitted values and display-only controls for draft comparison. */
+const captureSnapshot = (form: HTMLFormElement) => {
+    const submitted = Array.from(
+        new FormData(form),
+        ([name, value]): [string, string | number] => [
+            name,
+            snapshotValue(value),
+        ],
+    );
     submitted.sort(
         ([nameA, valueA], [nameB, valueB]) =>
-            nameA.localeCompare(nameB) || valueA.localeCompare(valueB),
+            nameA.localeCompare(nameB) ||
+            String(valueA).localeCompare(String(valueB)),
     );
 
     return {
@@ -137,7 +159,7 @@ function captureSnapshot(form: HTMLFormElement) {
             (node) => ({ node, value: node.textContent }),
         ),
     };
-}
+};
 
 function serializeSnapshot(snapshot: ReturnType<typeof captureSnapshot>) {
     return JSON.stringify([

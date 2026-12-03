@@ -290,7 +290,12 @@ function SidebarTrigger({
     );
 }
 
-function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
+/** Toggle the sidebar after an optional consumer click handler. */
+const SidebarRail = ({
+    className,
+    onClick,
+    ...props
+}: React.ComponentProps<"button">) => {
     const { toggleSidebar } = useSidebar();
 
     return (
@@ -299,7 +304,6 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
             data-slot="sidebar-rail"
             aria-label="Toggle Sidebar"
             tabIndex={-1}
-            onClick={toggleSidebar}
             title="Toggle Sidebar"
             className={cn(
                 "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:inset-s-1/2 after:w-0.5 hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
@@ -311,9 +315,14 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
                 className,
             )}
             {...props}
+            type="button"
+            onClick={(event) => {
+                onClick?.(event);
+                if (!event.defaultPrevented) toggleSidebar();
+            }}
         />
     );
-}
+};
 
 function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     return (
@@ -624,10 +633,13 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
     showIcon?: boolean;
 }) {
-    // Random width between 50 to 90%.
-    const [width] = React.useState(() => {
-        return `${Math.floor(Math.random() * 40) + 50}%`;
-    });
+    // Derive a varied width from React's server/client-stable ID.
+    const id = React.useId();
+    const variation = Array.from(id).reduce(
+        (total, character) => (total * 31 + character.charCodeAt(0)) % 40,
+        0,
+    );
+    const width = `${50 + variation}%`;
 
     return (
         <div

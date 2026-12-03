@@ -18,6 +18,7 @@
  * @property name.iana - The IANA timezone name.
  * @property name.localised - The localised timezone name.
  * @property offset - The timezone offset.
+ * @property offset.numeric - The signed offset in fractional hours.
  * @property offset.long - The long timezone offset.
  * @property offset.short - The short timezone offset.
  */
@@ -2396,7 +2397,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Newfoundland Daylight Time",
         },
         offset: {
-            numeric: -2,
+            numeric: -2.5,
             long: "-02:30",
             short: "-2:30",
             gmt: "GMT-2:30",
@@ -2955,7 +2956,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "India Standard Time",
         },
         offset: {
-            numeric: 5,
+            numeric: 5.5,
             long: "+05:30",
             short: "5:30",
             gmt: "GMT+5:30",
@@ -2981,7 +2982,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "India Standard Time",
         },
         offset: {
-            numeric: 5,
+            numeric: 5.5,
             long: "+05:30",
             short: "5:30",
             gmt: "GMT+5:30",
@@ -3176,7 +3177,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Afghanistan Time",
         },
         offset: {
-            numeric: 4,
+            numeric: 4.5,
             long: "+04:30",
             short: "4:30",
             gmt: "GMT+4:30",
@@ -3215,7 +3216,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Nepal Time",
         },
         offset: {
-            numeric: 5,
+            numeric: 5.75,
             long: "+05:45",
             short: "5:45",
             gmt: "GMT+5:45",
@@ -3501,7 +3502,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Myanmar Time",
         },
         offset: {
-            numeric: 6,
+            numeric: 6.5,
             long: "+06:30",
             short: "6:30",
             gmt: "GMT+6:30",
@@ -3657,7 +3658,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Iran Standard Time",
         },
         offset: {
-            numeric: 3,
+            numeric: 3.5,
             long: "+03:30",
             short: "3:30",
             gmt: "GMT+3:30",
@@ -3943,7 +3944,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Australian Central Daylight Time",
         },
         offset: {
-            numeric: 10,
+            numeric: 10.5,
             long: "+10:30",
             short: "10:30",
             gmt: "GMT+10:30",
@@ -3969,7 +3970,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Australian Central Daylight Time",
         },
         offset: {
-            numeric: 10,
+            numeric: 10.5,
             long: "+10:30",
             short: "10:30",
             gmt: "GMT+10:30",
@@ -3982,7 +3983,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Australian Central Standard Time",
         },
         offset: {
-            numeric: 9,
+            numeric: 9.5,
             long: "+09:30",
             short: "9:30",
             gmt: "GMT+9:30",
@@ -3995,7 +3996,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Australian Central Western Standard Time",
         },
         offset: {
-            numeric: 8,
+            numeric: 8.75,
             long: "+08:45",
             short: "8:45",
             gmt: "GMT+8:45",
@@ -4879,7 +4880,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Cocos Islands Time",
         },
         offset: {
-            numeric: 6,
+            numeric: 6.5,
             long: "+06:30",
             short: "6:30",
             gmt: "GMT+6:30",
@@ -5022,7 +5023,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Chatham Daylight Time",
         },
         offset: {
-            numeric: 13,
+            numeric: 13.75,
             long: "+13:45",
             short: "13:45",
             gmt: "GMT+13:45",
@@ -5230,7 +5231,7 @@ export const TIMEZONES: Timezone[] = [
             localised: "Marquesas Time",
         },
         offset: {
-            numeric: -9,
+            numeric: -9.5,
             long: "-09:30",
             short: "-9:30",
             gmt: "GMT-9:30",

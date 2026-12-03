@@ -146,11 +146,12 @@ describe("cash-flow chart states", () => {
         );
         expect(
             container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("Refresh failed");
+        ).toContain("Showing your last loaded information");
+        expect(container.textContent).not.toContain("Refresh failed");
         expect(container.textContent).toContain("$100.00");
         expect(container.textContent).toContain("2 included transactions");
         const retry = [...container.querySelectorAll("button")].find(
-            (button) => button.textContent === "Try again",
+            (button) => button.textContent === "Retry update",
         );
         await act(async () => retry?.click());
         expect(mocks.refetch).toHaveBeenCalledOnce();
@@ -203,7 +204,7 @@ describe("cash-flow chart states", () => {
             ),
         );
         expect(container.textContent).toContain(
-            "Charts are available for selections of up to 365 days",
+            "Charts are available for selections of up to 366 days",
         );
         expect(container.querySelector("[data-chart]")).toBeNull();
     });
@@ -222,7 +223,8 @@ describe("cash-flow chart states", () => {
                 />,
             ),
         );
-        expect(container.textContent).toContain("Narrow the period");
+        expect(container.textContent).toContain("couldn’t be loaded");
+        expect(container.textContent).not.toContain("Narrow the period");
         expect(container.textContent).not.toContain("$100.00");
         const retry = [...container.querySelectorAll("button")].find((b) =>
             /try again|retry/i.test(b.textContent ?? ""),

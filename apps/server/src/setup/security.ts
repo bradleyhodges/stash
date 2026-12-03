@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { resolveAuthOrigin } from "@repo/auth/origin";
+import { canonicalAuthenticationOrigin } from "@repo/auth/origin";
+import { usableAuthSecret } from "@repo/auth/secret";
 import type { FastifyRequest } from "fastify";
 
 import { SetupError } from "./errors.js";
@@ -28,15 +29,26 @@ export const readSetupCookie = (
 /** Share setup's signed CSRF and canonical origin checks with recovery admission. */
 export const createSetupSecurity = (options: SetupSecurityOptions) => {
     const clock = options.clock ?? Date.now;
-    const origin = (request: FastifyRequest): string =>
-        resolveAuthOrigin(
+    const production = process.env.NODE_ENV === "production";
+    /** Require the configured public origin before issuing setup credentials in production. */
+    const origin = (request: FastifyRequest): string => {
+        const value = canonicalAuthenticationOrigin(
             options.origin ?? "",
             `${request.protocol}://${request.host}`,
             request.host,
+            production,
         );
+        if (!value) throw new SetupError("unavailable", 503);
+
+        return value;
+    };
     const signature = (value: string, request: FastifyRequest): string => {
         const secret = (options.secret ?? (() => process.env.AUTH_SECRET))();
-        if (!secret || secret.length < 32)
+        if (
+            !secret ||
+            secret.length < 32 ||
+            (production && !usableAuthSecret(secret))
+        )
             throw new SetupError("unavailable", 503);
         return createHmac("sha256", secret)
             .update(`stash:setup:${origin(request)}:${value}`)

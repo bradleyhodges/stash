@@ -1,3 +1,4 @@
+import { DomainError } from "@repo/database/query";
 import { readLiabilityPerformanceInputs } from "@repo/database/wealth/liability-performance-read";
 import { readWealthPreferences } from "@repo/database/wealth/preferences";
 import { toPublicId } from "@repo/shared/records/identifiers";
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
 /** Portfolio charts use complete inputs, independently of the loans table's current page. */
-export async function GET() {
+export const GET = async (): Promise<NextResponse> => {
     try {
         const owner = await requireWealthUser();
         const [inputs, rateHistory] = await Promise.all([
@@ -36,7 +37,7 @@ export async function GET() {
             { headers },
         );
     } catch (error) {
-        if (error instanceof WealthAccessError)
+        if (error instanceof WealthAccessError || error instanceof DomainError)
             return NextResponse.json(
                 { error: error.message },
                 { status: error.status, headers },
@@ -50,4 +51,4 @@ export async function GET() {
             { status: 503, headers },
         );
     }
-}
+};

@@ -9,23 +9,35 @@ import { dateLabel, money } from "@/lib/wealth/format";
 
 import { TextLink } from "../../wealth/shared/text-link";
 
+/** Load visible rental statuses in request-sized groups using one cancellation signal. */
 export function useRentalPayments(ids: string[]) {
-    const selected = [...ids].sort().join(",");
+    const selected = [...new Set(ids)].sort();
 
     return useQuery({
-        queryKey: ["income", "rental-payments", selected],
+        queryKey: ["income", "rental-payments", selected.join(",")],
         queryFn: async ({ signal }) => {
-            const response = await fetch(
-                `/api/income/rental-payments?ids=${encodeURIComponent(selected)}`,
-                { signal, cache: "no-store" },
-            );
-            if (!response.ok)
-                throw new Error("Rent payment status could not be loaded.");
+            const statuses: RentalPaymentStatus[] = [];
+            let timezone: string | undefined;
+            // A group of 50 rental identifiers stays below common request URL limits.
+            for (let start = 0; start < selected.length; start += 50) {
+                const batch = selected.slice(start, start + 50).join(",");
+                const response = await fetch(
+                    `/api/income/rental-payments?ids=${encodeURIComponent(batch)}`,
+                    { signal, cache: "no-store" },
+                );
+                if (!response.ok)
+                    throw new Error("Rent payment status could not be loaded.");
+                const body: {
+                    timezone: string;
+                    statuses: RentalPaymentStatus[];
+                } = await response.json();
+                timezone ??= body.timezone;
+                statuses.push(...body.statuses);
+            }
+            if (timezone === undefined)
+                throw new Error("Choose a rental agreement to load payments.");
 
-            return response.json() as Promise<{
-                timezone: string;
-                statuses: RentalPaymentStatus[];
-            }>;
+            return { timezone, statuses };
         },
         enabled: ids.length > 0,
         staleTime: 30_000,

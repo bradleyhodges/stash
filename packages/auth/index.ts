@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import type { Database } from "@repo/database";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
@@ -15,8 +17,8 @@ import NextAuth, { getServerSession } from "next-auth";
 import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { cache } from "react";
-import { ZodError } from "zod";
 
+import { createCredentialAttemptLimit } from "./credential-attempts";
 import { verifyPassword } from "./crypto";
 import { authenticatedUserId } from "./identity";
 import { keys as env } from "./keys";
@@ -26,6 +28,8 @@ import {
     authRedirect,
     authSessionCookieForRequest,
     authSessionCookieName,
+    authSessionPersistence,
+    canonicalAuthenticationOrigin,
     promoteSecureSessionCookies,
     resolveAuthOrigin,
 } from "./origin";
@@ -56,6 +60,8 @@ const authPages = {
     signIn: "/auth",
 } satisfies NonNullable<NextAuthOptions["pages"]>;
 const restoreEpochAuth = createRestoreEpochAuth();
+const limitCredentialAttempts = createCredentialAttemptLimit();
+const dummyPasswordHash = `${randomBytes(16).toString("hex")}:${randomBytes(64).toString("hex")}`;
 
 /**
  * NextAuth configuration
@@ -76,54 +82,49 @@ export const config = {
                     placeholder: "jsmith",
                 },
                 password: { label: "Password", type: "password" },
+                staySignedIn: { type: "hidden", label: "Stay signed in" },
             },
-            async authorize(credentials, _req) {
-                try {
-                    if (!credentials?.username || !credentials?.password) {
-                        throw new Error("Invalid credentials.");
-                    }
+            /** Check credentials within the process-wide attempt limits. */
+            authorize: async (
+                credentials,
+                request,
+            ): Promise<SessionUser & { stashSessionOnly: boolean }> => {
+                const staySignedIn = credentials?.staySignedIn;
+                const parsed = signInSchema.safeParse({
+                    ...credentials,
+                    staySignedIn:
+                        staySignedIn === "false"
+                            ? false
+                            : staySignedIn === "true"
+                              ? true
+                              : staySignedIn,
+                });
+                if (!parsed.success) throw new Error("Invalid credentials.");
 
-                    const { username, password } =
-                        signInSchema.parse(credentials);
+                const { username, password } = parsed.data;
+                const sessionUser = await limitCredentialAttempts(
+                    username,
+                    request.headers?.["x-forwarded-for"],
+                    async () => {
+                        const user = await getUserFromDb(username);
+                        // Missing accounts and accounts without a password still perform scrypt.
+                        const valid = await verifyPassword(
+                            password,
+                            user?.password || dummyPasswordHash,
+                        );
+                        if (!user?.password || !valid) return null;
 
-                    let user = null;
+                        const { password: _storedPassword, ...profile } = user;
 
-                    // logic to verify if the user exists
-                    user = (await getUserFromDb(username)) as Omit<
-                        Awaited<ReturnType<typeof getUserFromDb>>,
-                        "password"
-                    > & {
-                        password?: string | null | undefined;
-                    };
+                        return profile;
+                    },
+                );
+                if (!sessionUser) throw new Error("Invalid credentials.");
 
-                    if (!user) {
-                        // No user found, so this is their first attempt to login
-                        // Optionally, this is also the place you could do a user registration
-                        throw new Error("Invalid credentials.");
-                    }
-
-                    // Verify the user's password
-                    if (
-                        !(await verifyPassword(password, user?.password ?? ""))
-                    ) {
-                        // No user found, so this is their first attempt to login
-                        // Optionally, this is also the place you could do a user registration
-                        throw new Error("Invalid credentials.");
-                    }
-
-                    // Remove the password from the user object
-                    user.password = undefined;
-                    delete user.password;
-
-                    // Return the user object without the password
-                    return user as unknown as SessionUser;
-                } catch (error) {
-                    if (error instanceof ZodError) {
-                        // Return `null` to indicate that the credentials are invalid
-                        throw new Error("Invalid credentials.");
-                    }
-                    throw error;
-                }
+                return {
+                    ...sessionUser,
+                    stashSessionOnly: !parsed.data.staySignedIn,
+                };
             },
         }),
     ],
@@ -178,21 +179,35 @@ async function configuredOrigin(): Promise<string> {
     );
 }
 
+/** Return a deployment error without redirecting through a request-derived host. */
+const missingAuthenticationOrigin = (): Response =>
+    Response.json(
+        { error: "Configure the application URL to enable authentication." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+
 async function handler(
     request: NextRequest,
     context: { params: Promise<{ nextauth: string[] }> },
 ) {
-    const origin = resolveAuthOrigin(
+    const origin = canonicalAuthenticationOrigin(
         await configuredOrigin(),
         request.url,
         request.headers.get("host"),
+        process.env.NODE_ENV === "production",
     );
+    if (!origin) return missingAuthenticationOrigin();
+
     const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
+    const persistence = authSessionPersistence(
+        authOptionsForOrigin(config, origin, cookieNames),
+    );
     const response: Response = await NextAuth(
         request,
         context,
-        authOptionsForOrigin(config, origin, cookieNames),
+        persistence.options,
     );
+    persistence.apply(response);
 
     return origin.startsWith("https://")
         ? promoteSecureSessionCookies(response, cookieNames)
@@ -204,11 +219,13 @@ export const handlers = {
 };
 
 export async function middleware(request: NextRequest, _event: NextFetchEvent) {
-    const origin = resolveAuthOrigin(
+    const origin = canonicalAuthenticationOrigin(
         await configuredOrigin(),
         request.url,
         request.headers.get("host"),
+        process.env.NODE_ENV === "production",
     );
+    if (!origin) return missingAuthenticationOrigin();
     // v4 types require the nextauth field that its custom-middleware branch creates.
     const response = await withAuth(request as NextRequestWithAuth, {
         secret: config.secret,
@@ -250,6 +267,8 @@ export const getSession = cache(
             | []
     ) => {
         let origin = await configuredOrigin();
+        if (!origin && process.env.NODE_ENV === "production") return null;
+
         const names = args.length
             ? Object.keys(args[0].cookies)
             : (await cookies()).getAll().map((cookie) => cookie.name);

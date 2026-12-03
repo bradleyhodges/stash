@@ -8,7 +8,7 @@ import { inTransaction, requireRow, transactionClient } from "../transaction";
 
 /** All fixtures, lease changes and quota reservations are rolled back; no providers are contacted. */
 async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
     const rollback = Symbol("rollback queues"),
         db = transactionClient();
     let verified = false;
@@ -39,6 +39,7 @@ async function main() {
                         owner,
                         commandSchema.parse({ credential, ...data, action }),
                     );
+                assert.deepEqual(await rb("renew"), { owned: true });
                 await rb("profile", { enqueue: true });
                 await rb("cooldown", {
                     operations: ["get_me"],

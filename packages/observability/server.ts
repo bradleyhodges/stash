@@ -7,6 +7,7 @@ import { createLogger, format, transports } from "winston";
 import {
     type LogConfiguration,
     logConfiguration,
+    logEnvironmentCredentials,
     logFilename,
 } from "./log-config";
 import {
@@ -22,6 +23,7 @@ import {
 export function createApplicationLogger(
     configuration: LogConfiguration = logConfiguration(),
 ) {
+    const credentials = logEnvironmentCredentials();
     const logger = createLogger({
         level: configuration.level,
         format: format.combine(format.timestamp(), format.json()),
@@ -37,15 +39,18 @@ export function createApplicationLogger(
                 level: "error",
                 event: "logs.unavailable",
                 message: logEvents["logs.unavailable"],
-                details: safeLogDetails({
-                    ...safeErrorDetails(error),
-                    operation: "log_storage",
-                    context: {
-                        directory: configuration.directory,
-                        stream: configuration.stream ?? "application",
-                        action: "Check log directory permissions and available disk space, then restart the server.",
+                details: safeLogDetails(
+                    {
+                        ...safeErrorDetails(error, credentials),
+                        operation: "log_storage",
+                        context: {
+                            directory: configuration.directory,
+                            stream: configuration.stream ?? "application",
+                            action: "Check log directory permissions and available disk space, then restart the server.",
+                        },
                     },
-                }),
+                    credentials,
+                ),
             })}\n`,
         );
     };
@@ -83,7 +88,7 @@ export function createApplicationLogger(
         if (!Object.hasOwn(logEvents, event)) return;
         logger.log(level, logEvents[event], {
             event,
-            details: safeLogDetails(details),
+            details: safeLogDetails(details, credentials),
         });
     };
 

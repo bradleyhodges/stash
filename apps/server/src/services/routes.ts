@@ -170,7 +170,13 @@ export function serviceRoutes(
         );
         app.post(
             "/backups/recovery-key",
-            { bodyLimit: 1024, handlerTimeout: 30_000 },
+            {
+                bodyLimit: 1024,
+                handlerTimeout: 30_000,
+                onRequest: async (_request, reply) => {
+                    reply.header("Cache-Control", "private, no-store");
+                },
+            },
             async (request, reply) => {
                 try {
                     if (
@@ -204,7 +210,12 @@ export function serviceRoutes(
         );
         app.get(
             "/backups/:id/download",
-            { handlerTimeout: 30_000 },
+            {
+                handlerTimeout: 30_000,
+                onRequest: async (_request, reply) => {
+                    reply.header("Cache-Control", "private, no-store");
+                },
+            },
             async (request, reply) => {
                 try {
                     const parsed = downloadInput.safeParse(request.params);

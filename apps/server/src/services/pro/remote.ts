@@ -126,7 +126,6 @@ export function createRemoteBackupTransport(
         instanceId: string,
         signal: AbortSignal,
     ): Promise<void> {
-        fetcher();
         const parsed = backupSchema.safeParse(backup);
         if (!parsed.success) throw new ProError("backup_invalid");
         const {
@@ -138,6 +137,9 @@ export function createRemoteBackupTransport(
             sourceCommit,
             postgresVersion,
         } = parsed.data;
+        if (encryption !== "aes-256-gcm" || !recoveryKeyId)
+            throw new ProError("backup_encryption_required");
+        fetcher();
         const metadata = {
             apiVersion: "1" as const,
             size,
@@ -160,7 +162,13 @@ export function createRemoteBackupTransport(
             let state = await read();
             // The newly confirmed identity cannot reconcile the previous identity's reservation.
             // Replace only its local journal; the worker still owns expiry and remote cleanup.
-            if (state && state.instanceId !== instanceId) state = null;
+            if (
+                state &&
+                (state.instanceId !== instanceId ||
+                    state.request.encryption !== "aes-256-gcm" ||
+                    !state.request.recoveryKeyId)
+            )
+                state = null;
             if (state && state.retryAt > clock())
                 throw new ProError("retry_deferred", state.retryAt - clock());
             if (state && state.localId !== backup.id) {

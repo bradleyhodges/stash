@@ -155,57 +155,89 @@ interface StepperTriggerProps
     asChild?: boolean;
 }
 
-function StepperTrigger({
+/** Composes navigation with the caller's click handlers for native and slotted triggers. */
+const StepperTrigger = ({
     asChild = false,
     className,
     children,
+    disabled,
+    onClick,
+    onClickCapture,
     ...props
-}: StepperTriggerProps) {
+}: StepperTriggerProps) => {
     const { setActiveStep } = useStepper();
     const { step, isDisabled } = useStepItem();
+    const blocked = isDisabled || disabled;
+
+    const activate: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+        if (blocked) return;
+
+        onClick?.(event);
+        if (!event.defaultPrevented) setActiveStep(step);
+    };
+
+    const capture: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+        if (blocked) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+
+        onClickCapture?.(event);
+    };
 
     if (asChild) {
-        const Comp = asChild ? Slot : "span";
         return (
-            <Comp data-slot="stepper-trigger" className={className}>
+            <Slot
+                {...props}
+                data-slot="stepper-trigger"
+                className={className}
+                aria-disabled={blocked || props["aria-disabled"]}
+                tabIndex={blocked ? -1 : props.tabIndex}
+                onClickCapture={capture}
+                onClick={activate}
+            >
                 {children}
-            </Comp>
+            </Slot>
         );
     }
 
     return (
         <button
+            {...props}
             data-slot="stepper-trigger"
             data-haptic="selection"
             className={cn(
                 "inline-flex items-center gap-3 rounded-full outline-none focus-visible:z-10 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                 className,
             )}
-            onClick={() => setActiveStep(step)}
-            disabled={isDisabled}
-            {...props}
+            onClickCapture={capture}
+            onClick={activate}
+            disabled={blocked}
             type="button"
         >
             {children}
         </button>
     );
-}
+};
 
 // StepperIndicator
-interface StepperIndicatorProps extends React.HTMLAttributes<HTMLDivElement> {
+interface StepperIndicatorProps extends React.HTMLAttributes<HTMLSpanElement> {
     asChild?: boolean;
 }
 
-function StepperIndicator({
+/** Render the indicator or apply its state and styling to a supplied child. */
+const StepperIndicator = ({
     asChild = false,
     className,
     children,
     ...props
-}: StepperIndicatorProps) {
+}: StepperIndicatorProps) => {
     const { state, step, isLoading } = useStepItem();
+    const Component = asChild ? Slot : "span";
 
     return (
-        <span
+        <Component
             data-slot="stepper-indicator"
             className={cn(
                 "relative flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground",
@@ -237,9 +269,9 @@ function StepperIndicator({
                     )}
                 </>
             )}
-        </span>
+        </Component>
     );
-}
+};
 
 // StepperTitle
 function StepperTitle({

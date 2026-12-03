@@ -90,15 +90,18 @@ describe("wealth authenticated owner", () => {
                 operation: "command",
                 code: "42P01",
                 error: expect.objectContaining({
-                    message: "relation does not exist",
-                    query: "select * from missing where id = $1",
-                    parameters: ["owner"],
+                    message: "Database operation failed",
                     stack: expect.stringContaining("server.test.ts"),
                 }),
-                context: { userId: "owner", command },
+                context: { action: command.action },
             }),
         );
-        expect(mocks.report.mock.calls[0]?.[0]).toBe(failure);
+        expect(JSON.stringify(mocks.log.mock.calls)).not.toMatch(
+            /select|owner/,
+        );
+        const [reported] = mocks.report.mock.calls[0];
+        expect(reported).not.toBe(failure);
+        expect(reported.stack).not.toContain("relation does not exist");
     });
     it("decodes the account ID for owned writes and encodes the resulting ID", async () => {
         const id = "01M4QMYT73B7FANB0FQAXJ26CM";

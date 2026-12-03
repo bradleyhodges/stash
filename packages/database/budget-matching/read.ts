@@ -350,7 +350,16 @@ export async function readBillMatchingProjection(
     user: string,
     from: string,
     to: string,
+    transaction?: SqlTransaction,
 ) {
+    if (transaction)
+        return readBillMatchingProjectionInTransaction(
+            transaction,
+            user,
+            from,
+            to,
+        );
+
     return inTransaction(
         (sql) => readBillMatchingProjectionInTransaction(sql, user, from, to),
         "repeatable read",

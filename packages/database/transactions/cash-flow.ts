@@ -8,6 +8,8 @@ import {
     validFilterRange,
 } from "./filters";
 
+export const MAX_CASH_FLOW_DAYS = 366;
+
 export const cashFlowFilters = z
     .strictObject({
         from: transactionDate,
@@ -17,8 +19,9 @@ export const cashFlowFilters = z
     .refine(
         (q) =>
             validFilterRange(q) &&
-            filterInstant(q.to, true) - filterInstant(q.from) <= 366 * 86400000,
-        "Choose a period of up to 366 days",
+            filterInstant(q.to, true) - filterInstant(q.from) <=
+                MAX_CASH_FLOW_DAYS * 86400000,
+        `Choose a period of up to ${MAX_CASH_FLOW_DAYS} days`,
     );
 export type CashFlowFilters = z.infer<typeof cashFlowFilters>;
 export interface FlowEntry {

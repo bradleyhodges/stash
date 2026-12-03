@@ -64,12 +64,6 @@ const optionalText = (max: number) =>
         .max(max)
         .transform((value) => value || null)
         .nullable();
-const optionalUnlimitedLengthText = () =>
-    z
-        .string()
-        .trim()
-        .transform((value) => value || null)
-        .nullable();
 const year = z.number().int().min(1885).max(2100).nullable();
 const vehicleDetails = z.strictObject({
     make: optionalText(100),
@@ -87,7 +81,7 @@ const vehicleDetails = z.strictObject({
     registrationBudgetId: id.nullable(),
     insuranceBudgetId: id.nullable(),
     servicingBudgetId: id.nullable(),
-    image: optionalUnlimitedLengthText().nullable(),
+    image: optionalText(16_384),
 });
 const propertyDetails = z.strictObject({
     countryCode: z
@@ -138,43 +132,54 @@ const asset = z.strictObject({
         )
         .optional(),
 });
-const liability = z.strictObject({
-    name,
-    type: z.enum(["mortgage", "vehicle", "personal", "credit", "other"]),
-    currency,
-    startBalance: money,
-    currentBalance: money,
-    interestRate: rate,
-    startDate: date.nullable().optional(),
-    endDate: date.nullable().optional(),
-    repaymentType: z
-        .enum(["PRINCIPAL_AND_INTEREST", "INTEREST_ONLY"])
-        .nullable()
-        .optional(),
-    rateType: z.enum(["FIXED", "VARIABLE"]).nullable().optional(),
-    syncedFields: z
-        .array(z.enum(LOAN_SYNCED_FIELDS))
-        .max(7)
-        .refine(
-            (fields) => new Set(fields).size === fields.length,
-            "Select each bank field once",
-        )
-        .optional(),
-    minimumPayment: money,
-    creditMinimumPercentage: rate
-        .positive()
-        .refine(
-            (value) => Number(value.toFixed(3)) === value,
-            "Use at most three decimal places",
-        )
-        .nullable()
-        .optional(),
-    creditMinimumFloor: money.nullable().optional(),
-    nextPaymentDate: date.nullable().optional(),
-    frequency,
-    linkedAccountId: id.nullable(),
-    balanceSource: z.enum(["manual", "bank"]).default("manual"),
-});
+const liability = z
+    .strictObject({
+        name,
+        type: z.enum(["mortgage", "vehicle", "personal", "credit", "other"]),
+        currency,
+        startBalance: money,
+        currentBalance: money,
+        interestRate: rate,
+        startDate: date.nullable().optional(),
+        endDate: date.nullable().optional(),
+        repaymentType: z
+            .enum(["PRINCIPAL_AND_INTEREST", "INTEREST_ONLY"])
+            .nullable()
+            .optional(),
+        rateType: z.enum(["FIXED", "VARIABLE"]).nullable().optional(),
+        syncedFields: z
+            .array(z.enum(LOAN_SYNCED_FIELDS))
+            .max(7)
+            .refine(
+                (fields) => new Set(fields).size === fields.length,
+                "Select each bank field once",
+            )
+            .optional(),
+        minimumPayment: money,
+        creditMinimumPercentage: rate
+            .positive()
+            .refine(
+                (value) => Number(value.toFixed(3)) === value,
+                "Use at most three decimal places",
+            )
+            .nullable()
+            .optional(),
+        creditMinimumFloor: money.nullable().optional(),
+        nextPaymentDate: date.nullable().optional(),
+        frequency,
+        linkedAccountId: id.nullable(),
+        balanceSource: z.enum(["manual", "bank"]).default("manual"),
+    })
+    .refine(
+        (value) =>
+            !value.startDate ||
+            !value.endDate ||
+            value.endDate >= value.startDate,
+        {
+            path: ["endDate"],
+            message: "End date cannot precede the start date",
+        },
+    );
 const budget = z.strictObject({
     name,
     direction: z.enum(["income", "expense"]),

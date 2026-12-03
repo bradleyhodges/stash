@@ -8,7 +8,7 @@ export function TransactionsTable({ data }: { data: TransactionState }) {
     return (
         <div
             data-slot="table"
-            className="w-full rounded-lg border border-x-0 border-kumo-line bg-[#fafafa] [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+            className="w-full rounded-lg border border-x-0 border-kumo-line bg-surface-secondary [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
             style={
                 {
                     "--cols-wide":

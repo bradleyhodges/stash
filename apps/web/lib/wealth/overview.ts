@@ -731,19 +731,15 @@ export const upcomingPayments = (
     days = 14,
 ): UpcomingPayments => {
     const range = { from, to: addFlowDays(from, days - 1) };
-    let occurrences: PlanOccurrence[] = [];
-
-    // Expand every visible schedule into dated occurrences within the window.
-    try {
-        occurrences = planOccurrences(
-            entries.filter((entry) => entry.showInBillsCalendar !== false),
-            range.from,
-            range.to,
-        );
-    } catch (error) {
-        // An invalid window yields an empty list; any other failure is unexpected.
-        if (!(error instanceof RangeError)) throw error;
-    }
+    // The calendar accepts at most 366 days between its inclusive endpoints.
+    const validWindow = Number.isInteger(days) && days >= 1 && days <= 367;
+    const occurrences = validWindow
+        ? planOccurrences(
+              entries.filter((entry) => entry.showInBillsCalendar !== false),
+              range.from,
+              range.to,
+          )
+        : [];
 
     // Total only the plan currency; other currencies are listed but never summed in.
     const total = (direction: "income" | "expense") =>

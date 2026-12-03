@@ -298,7 +298,10 @@ describe("wealth insight interactions", () => {
         await act(async () => root.render(await BudgetPage()));
         expect(
             container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("Your plan could not be loaded");
+        ).toContain("couldn’t be loaded");
+        expect(container.textContent).not.toContain(
+            "Your plan could not be loaded",
+        );
         await act(async () => button("Try again").click());
         expect(planState.refetch).toHaveBeenCalledOnce();
         planState.available = true;

@@ -294,5 +294,8 @@ packages/database/schema-migration/schema.sql
 docs/*
 !docs/agents/
 .deepsec-setup.lock
-.deepsec/data
+.deepsec/data/*
+!.deepsec/data/stash/
+.deepsec/data/stash/*
+!.deepsec/data/stash/config.json
 dev.Dockerfile

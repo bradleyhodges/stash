@@ -129,8 +129,10 @@ export const civilPartsIn = (zone: string, epochMs: number): CivilDateTime => {
 
 const offsetCache = new Map<string, number>();
 
-/** Minutes a zone sits ahead of UTC at a given instant. */
+/** Minutes a zone sits ahead of UTC at a given instant, with UTC as the fallback. */
 export const offsetMinutesAt = (zone: string, epochMs: number): number => {
+    if (!isValidTimeZone(zone)) return 0;
+
     const key = `${zone}|${bucketOf(epochMs)}`;
     const cached = offsetCache.get(key);
 
@@ -257,6 +259,7 @@ export const offsetLabel = (offsetMinutes: number): string => {
 };
 
 const ZONE_PATTERN = /^[A-Za-z][A-Za-z0-9+_-]*(?:\/[A-Za-z0-9+_-]+)*$/;
+const zoneValidity = new Map<string, boolean>();
 
 /**
  * Guards anything that reaches `Intl.DateTimeFormat` as a `timeZone`, which throws
@@ -270,12 +273,14 @@ export const isValidTimeZone = (
         return false;
     }
 
-    try {
-        new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    const cached = zoneValidity.get(zone);
+    if (cached !== undefined) return cached;
 
-        return true;
+    try {
+        partsFormatterFor(zone);
+        return remember(zoneValidity, zone, true);
     } catch {
-        return false;
+        return remember(zoneValidity, zone, false);
     }
 };
 
@@ -292,6 +297,8 @@ export const resolveViewerZone = (): string => {
 
 /** Return the zone’s current numeric offset for filters that accept an ISO timestamp offset. */
 export const getTimeZoneOffset = (timeZone: string): string => {
+    if (!isValidTimeZone(timeZone)) return "Z";
+
     const formatter = new Intl.DateTimeFormat("en-US", {
         timeZone,
         timeZoneName: "longOffset",

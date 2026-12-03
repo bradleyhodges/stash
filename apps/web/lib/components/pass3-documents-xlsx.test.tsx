@@ -1,5 +1,6 @@
 import {
     WorkbookSheetTabs,
+    XlsxViewerPreview,
     XlsxWorkbookSurface,
 } from "@repo/design-system/components/extend/xlsx-viewer";
 import { act, StrictMode } from "react";
@@ -62,6 +63,32 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
     vi.restoreAllMocks();
+});
+
+it("rejects a workbook above the file limit before reading its contents", async () => {
+    await act(async () =>
+        root.render(
+            <XlsxViewerPreview isDark={false} onIsDarkChange={vi.fn()} />,
+        ),
+    );
+    const input =
+        container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("Missing workbook input");
+
+    const read = vi.fn();
+    const file = new File([], "large.xlsx");
+    Object.defineProperty(file, "size", { value: 50 * 1024 * 1024 + 1 });
+    Object.defineProperty(file, "arrayBuffer", { value: read });
+    Object.defineProperty(input, "files", { value: [file] });
+
+    await act(async () =>
+        input.dispatchEvent(new Event("change", { bubbles: true })),
+    );
+
+    expect(read).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(
+        "The workbook must be 50 MiB or smaller.",
+    );
 });
 it("paints thumbnails only in the owning effect and reuses existing previews on rerender", async () => {
     await act(async () =>

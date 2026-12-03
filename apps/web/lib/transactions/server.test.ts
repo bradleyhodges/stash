@@ -17,7 +17,8 @@ let connection: Awaited<
 >;
 beforeAll(async () => {
     if (!integration) return;
-    process.loadEnvFile("../../packages/database/.env");
+    if (!process.env.DATABASE_URL)
+        process.loadEnvFile("../../packages/database/.env");
     if (
         !process.env.DATABASE_URL ||
         !["localhost", "127.0.0.1", "::1"].includes(
@@ -1019,12 +1020,19 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                     "2026-08-01",
                     "2026-09-01",
                     "2026-10-01",
-                ].map((date, index) => ({ ...transaction(index), date }));
+                ].map((date, index) => ({
+                    ...transaction(index),
+                    date,
+                    amount: 125_000,
+                }));
                 await cacheFixture(feed);
                 const state = await readSuggestions("owner");
                 expect(state.suggestions).toHaveLength(1);
                 expect(state.suggestions[0]).not.toHaveProperty(
                     "seedTransactions",
+                );
+                expect(state.suggestions[0]).not.toHaveProperty(
+                    "incomeSeedVersions",
                 );
                 mocks.write.mockResolvedValueOnce({ success: true });
                 const command = {
@@ -1036,6 +1044,12 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                     "owner",
                     command,
                     expect.objectContaining({
+                        direction: "income",
+                        incomeSeedVersions: [
+                            expect.stringMatching(/^\d+$/),
+                            expect.stringMatching(/^\d+$/),
+                            expect.stringMatching(/^\d+$/),
+                        ],
                         seedTransactions: feed.map((row) => ({
                             connectionId: row.user_redbark_id,
                             accountId: row.account_id,

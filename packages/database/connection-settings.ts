@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isIP } from "node:net";
 
 import type postgres from "postgres";
 
@@ -71,6 +72,20 @@ export function connectionSettings(env: Environment = process.env) {
     ) {
         throw new Error("DATABASE_SSL must be true or false");
     }
+    // Only a genuine loopback endpoint can use implicit plaintext. Query host overrides
+    // cannot inherit the exception for the hostname shown in the URL authority.
+    const hostname = parsed.hostname.toLowerCase();
+    const loopback =
+        (hostname === "localhost" ||
+            hostname === "[::1]" ||
+            (isIP(hostname) === 4 && hostname.startsWith("127."))) &&
+        ![...parsed.searchParams.keys()].some((key) =>
+            ["host", "hostaddr"].includes(key.toLowerCase()),
+        );
+    const tls =
+        env.DATABASE_SSL === "true" ||
+        (env.DATABASE_SSL === undefined &&
+            (!loopback || Boolean(env.DATABASE_SSL_CA)));
     const statementTimeout = boundedInteger(
         env,
         "DATABASE_STATEMENT_TIMEOUT_MS",
@@ -105,15 +120,14 @@ export function connectionSettings(env: Environment = process.env) {
             120,
         ),
         max_lifetime: 1800,
-        ssl:
-            env.DATABASE_SSL === "true"
-                ? {
-                      rejectUnauthorized: true,
-                      ...(env.DATABASE_SSL_CA
-                          ? { ca: env.DATABASE_SSL_CA.replace(/\\n/g, "\n") }
-                          : {}),
-                  }
-                : false,
+        ssl: tls
+            ? {
+                  rejectUnauthorized: true,
+                  ...(env.DATABASE_SSL_CA
+                      ? { ca: env.DATABASE_SSL_CA.replace(/\\n/g, "\n") }
+                      : {}),
+              }
+            : false,
         connection: {
             application_name: applicationName,
             statement_timeout: statementTimeout,

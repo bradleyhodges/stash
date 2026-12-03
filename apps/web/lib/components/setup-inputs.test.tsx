@@ -137,6 +137,8 @@ const TimezoneForm = ({ custom = false }: { custom?: boolean }) => {
             <SearchableSelectField
                 name="timezone"
                 label="Timezone"
+                searchPlaceholder="Find a timezone"
+                renderValue={(_value, label) => `Selected: ${label}`}
                 control={form.control}
                 clearErrors={form.clearErrors}
                 items={[
@@ -178,6 +180,7 @@ it.each([false, true])(
             'button[role="combobox"]',
         );
         expect(trigger).toBeTruthy();
+        expect(trigger?.textContent).toContain("Selected: Australia/Perth");
         await act(async () => {
             trigger?.dispatchEvent(
                 Object.assign(
@@ -216,6 +219,7 @@ it("commits a timezone through keyboard selection without saving a highlighted o
     });
     const search = document.querySelector<HTMLInputElement>("[cmdk-input]");
     expect(search).toBeTruthy();
+    expect(search?.placeholder).toBe("Find a timezone");
     await act(async () => {
         Object.getOwnPropertyDescriptor(
             HTMLInputElement.prototype,

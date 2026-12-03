@@ -189,40 +189,17 @@ export const useFileUpload = (
             const newFilesArray = Array.from(newFiles);
             const errors: string[] = [];
 
-            // Clear existing errors when new files are uploaded
-            setState((prev) => ({ ...prev, errors: [] }));
-
-            // In single file mode, clear existing files first
-            if (!multiple) {
-                clearFiles();
-            }
-
-            // Check if adding these files would exceed maxFiles (only in multiple mode)
-            if (
-                multiple &&
-                maxFiles !== Number.POSITIVE_INFINITY &&
-                filesRef.current.length + newFilesArray.length > maxFiles
-            ) {
-                errors.push(
-                    `You can only upload a maximum of ${maxFiles} files.`,
-                );
-                setState((prev) => ({ ...prev, errors }));
-
-                return;
-            }
-
-            const validFiles: FileWithPreview[] = [];
+            if (inputRef.current) inputRef.current.value = "";
+            const selected: File[] = [];
 
             for (const file of newFilesArray) {
                 if (multiple) {
-                    const isDuplicate = [
-                        ...filesRef.current,
-                        ...validFiles,
-                    ].some(
-                        (existingFile) =>
-                            existingFile.file.name === file.name &&
-                            existingFile.file.size === file.size,
-                    );
+                    const matches = (candidate: File | FileMetadata) =>
+                        candidate.name === file.name &&
+                        candidate.size === file.size;
+                    const isDuplicate =
+                        filesRef.current.some((entry) => matches(entry.file)) ||
+                        selected.some(matches);
 
                     if (isDuplicate) {
                         continue;
@@ -245,35 +222,45 @@ export const useFileUpload = (
                     continue;
                 }
 
-                validFiles.push({
-                    file,
-                    id: generateUniqueId(file),
-                    preview: createPreview(file),
-                });
+                selected.push(file);
+                if (!multiple) break;
             }
 
-            // Only update state if we have valid files to add
-            if (validFiles.length > 0) {
-                // Call the onFilesAdded callback with the newly added valid files
-                onFilesAdded?.(validFiles);
-
-                const nextFiles = !multiple
-                    ? validFiles
-                    : [...filesRef.current, ...validFiles];
-                filesRef.current = nextFiles;
-                setState((prev) => ({ ...prev, errors, files: nextFiles }));
-                onFilesChange?.(nextFiles);
-            } else if (errors.length > 0) {
-                setState((prev) => ({
-                    ...prev,
-                    errors,
-                }));
+            // Count only files that can be accepted before allocating preview URLs.
+            if (
+                multiple &&
+                filesRef.current.length + selected.length > maxFiles
+            ) {
+                errors.push(
+                    `You can only upload a maximum of ${maxFiles} files.`,
+                );
+                setState((prev) => ({ ...prev, errors }));
+                return;
             }
 
-            // Reset input value after handling files
-            if (inputRef.current) {
-                inputRef.current.value = "";
+            if (selected.length === 0) {
+                setState((prev) => ({ ...prev, errors }));
+                return;
             }
+
+            const validFiles = selected.map((file) => ({
+                file,
+                id: generateUniqueId(file),
+                preview: createPreview(file),
+            }));
+            const nextFiles = multiple
+                ? [...filesRef.current, ...validFiles]
+                : validFiles;
+
+            // Release the previous file only when a valid replacement is ready.
+            if (!multiple) {
+                for (const file of filesRef.current) releasePreview(file);
+            }
+
+            filesRef.current = nextFiles;
+            setState((prev) => ({ ...prev, errors, files: nextFiles }));
+            onFilesAdded?.(validFiles);
+            onFilesChange?.(nextFiles);
         },
         [
             maxFiles,
@@ -282,7 +269,7 @@ export const useFileUpload = (
             validateFile,
             createPreview,
             generateUniqueId,
-            clearFiles,
+            releasePreview,
             onFilesChange,
             onFilesAdded,
         ],

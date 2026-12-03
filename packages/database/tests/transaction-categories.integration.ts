@@ -227,10 +227,19 @@ async function main() {
                 isTransfer: false,
             };
             await writeTransactionInTransaction(sql, "owner", annotation);
+            // A disabled rule may retain its historical label until a current category is chosen.
             await writeTransactionInTransaction(sql, "owner", {
                 action: "rule.save",
-                rule,
+                rule: { ...rule, enabled: false },
             });
+            await assert.rejects(
+                () =>
+                    writeTransactionInTransaction(sql, "owner", {
+                        action: "rule.save",
+                        rule,
+                    }),
+                /Choose an available category/,
+            );
             assert.equal(
                 (
                     await sql`select category from stash.transaction_annotation`

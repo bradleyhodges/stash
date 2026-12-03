@@ -64,24 +64,36 @@ export function usePushDevices(
             setBusy(false);
         }
     }
-    async function remove(device: { id: string; endpoint_hash: string }) {
-        if (device.endpoint_hash === currentHash) {
-            try {
-                await unsubscribeCurrentPush();
-                setCurrentHash(null);
-            } catch {
-                setError(
-                    "Could not unsubscribe this browser. Please try again.",
-                );
+    /** Remove the persisted destination first so a failed write leaves the browser registered. */
+    const remove = async (device: {
+        id: string;
+        endpoint_hash: string;
+    }): Promise<void> => {
+        setBusy(true);
+        try {
+            const removed = await action(
+                { action: "unsubscribe", id: device.id },
+                "Device removed.",
+            );
+            if (!removed || device.endpoint_hash !== currentHash) return;
 
-                return;
-            }
+            // Avoid removing a different subscription if this browser changed it in another tab.
+            if ((await currentPushHash()) === device.endpoint_hash)
+                await unsubscribeCurrentPush();
+            const remaining = await currentPushHash();
+            setCurrentHash(remaining);
+            if (remaining === device.endpoint_hash)
+                setError(
+                    "Stash removed this device, but the browser kept its subscription.",
+                );
+        } catch {
+            setError(
+                "Stash removed this device, but could not unsubscribe this browser.",
+            );
+        } finally {
+            setBusy(false);
         }
-        await action(
-            { action: "unsubscribe", id: device.id },
-            "Device removed.",
-        );
-    }
+    };
 
     return { busy, currentHash, add, remove };
 }

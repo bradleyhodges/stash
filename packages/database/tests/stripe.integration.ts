@@ -8,7 +8,7 @@ import { inTransaction, transactionClient } from "../transaction";
 
 /** Exercises cache fencing and atomic checkpoints without contacting Stripe or persisting fixtures. */
 async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
     const db = transactionClient(),
         rollback = Symbol("rollback Stripe fixtures");
     let verified = false;

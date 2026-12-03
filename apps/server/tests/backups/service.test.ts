@@ -5,6 +5,7 @@ import fsPromises, {
     readdir,
     readFile,
     rm,
+    symlink,
     writeFile,
 } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
@@ -56,6 +57,33 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     return { root, directory, service, options, failures };
 }
 
+test("backup output and captured roots must be disjoint, including directory aliases", async (t) => {
+    const f = await fixture(t);
+    const alias = join(f.root, "storage-alias");
+    await symlink(f.options.storageDirectory, alias, "junction");
+    for (const directory of [
+        f.root,
+        f.options.storageDirectory,
+        join(f.options.applicationDirectory, "backups"),
+        join(alias, "backups"),
+    ])
+        assert.throws(
+            () => createBackupService({ ...f.options, directory }),
+            /directories must be separate/,
+        );
+
+    assert.throws(
+        () =>
+            createBackupService({
+                ...f.options,
+                applicationDirectory: join(f.options.storageDirectory, "app"),
+            }),
+        /directories must be separate/,
+    );
+    assert.deepEqual(await readdir(f.options.storageDirectory), ["logo.webp"]);
+    assert.deepEqual(await readdir(f.options.applicationDirectory), []);
+});
+
 test("encryption defaults on and cannot create an encrypted backup without a generated recovery key", async (t) => {
     const f = await fixture(t);
     assert.equal((await f.service.settings()).encryption, true);
@@ -70,22 +98,32 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
         JSON.stringify(await f.service.list()).includes(key.key),
         false,
     );
-    const prepared = await f.service.prepareRestore(result.backup.id, key.key);
-    assert.equal(
-        await readFile(join(prepared.directory, "storage/logo.webp"), "utf8"),
-        "image",
+    await f.service.withPreparedRestore(
+        result.backup.id,
+        key.key,
+        async (prepared) => {
+            assert.equal(
+                await readFile(
+                    join(prepared.directory, "storage/logo.webp"),
+                    "utf8",
+                ),
+                "image",
+            );
+            assert.equal(
+                (await readdir(prepared.directory)).includes("recovery.json"),
+                false,
+            );
+            assert.deepEqual(
+                JSON.parse(
+                    await readFile(
+                        join(prepared.directory, "instance.json"),
+                        "utf8",
+                    ),
+                ),
+                { version: 1, encryptionKey: "a1".repeat(32) },
+            );
+        },
     );
-    assert.equal(
-        (await readdir(prepared.directory)).includes("recovery.json"),
-        false,
-    );
-    assert.deepEqual(
-        JSON.parse(
-            await readFile(join(prepared.directory, "instance.json"), "utf8"),
-        ),
-        { version: 1, encryptionKey: "a1".repeat(32) },
-    );
-    await prepared.dispose();
     assert.equal(
         JSON.stringify(await f.service.list()).includes("a1".repeat(32)),
         false,
@@ -359,11 +397,27 @@ test("wrong restore keys leave no staging contents and shutdown cancels work", a
     await f.service.recoveryKey();
     const result = await f.service.create();
     await assert.rejects(
-        f.service.prepareRestore(result.backup.id, "0".repeat(64)),
+        f.service.withPreparedRestore(
+            result.backup.id,
+            "0".repeat(64),
+            async () => {},
+        ),
     );
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
     await f.service.close();
     await assert.rejects(f.service.create());
+});
+
+test("startup removes abandoned backup and restore staging", async (t) => {
+    const f = await fixture(t);
+    const work = join(f.directory, "work");
+    for (const name of ["create-Abc123", "restore-Abc123", "unrelated"]) {
+        const directory = join(work, name);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, "temporary.txt"), "test contents");
+    }
+    await f.service.initialize(new AbortController().signal);
+    assert.deepEqual(await readdir(work), ["unrelated"]);
 });
 
 test("shutdown aborts an active dump, waits for cleanup and releases the writer lock", async (t) => {
@@ -452,7 +506,12 @@ test("cancellation at the end of restore validation removes all plaintext stagin
     });
     t.after(() => cancelled.close());
     await assert.rejects(
-        cancelled.prepareRestore(backup.backup.id, key.key, controller.signal),
+        cancelled.withPreparedRestore(
+            backup.backup.id,
+            key.key,
+            async () => {},
+            controller.signal,
+        ),
     );
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
 });

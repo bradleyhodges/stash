@@ -154,10 +154,11 @@ export const employmentInputSchema = z
                     message: "Date cannot precede employment start",
                 });
         if (
-            value.secondPayDayOfMonth !== null &&
-            (value.payFrequency !== "x2m" ||
-                value.payDayOfMonth === null ||
-                value.secondPayDayOfMonth === value.payDayOfMonth)
+            value.payFrequency === "x2m"
+                ? value.payDayOfMonth === null ||
+                  value.secondPayDayOfMonth === null ||
+                  value.secondPayDayOfMonth === value.payDayOfMonth
+                : value.secondPayDayOfMonth !== null
         )
             context.addIssue({
                 code: "custom",

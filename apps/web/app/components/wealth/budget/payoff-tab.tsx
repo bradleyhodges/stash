@@ -74,7 +74,11 @@ export function BudgetPayoffTab({
         () => budgetPayoffComparison(loan, savedExtra, extra, asOf),
         [loan, savedExtra, extra, asOf],
     );
-    const sliderMaxValue = payoffSliderMaximum(loan);
+    const maximum = loan.balance ?? 1_000_000_000;
+    const sliderMaxValue = Math.min(
+        maximum,
+        Math.max(100, payoffSliderMaximum(loan), Math.ceil(extra / 100) * 100),
+    );
 
     return (
         <div className="space-y-5">
@@ -93,30 +97,34 @@ export function BudgetPayoffTab({
                         showLabel={false}
                         currency={currency}
                         value={amountText}
-                        max={loan.balance ?? 1_000_000_000}
+                        min={0}
+                        max={maximum}
                         required={false}
                         // hint={`Added to your configured ${money(loan.scheduledMonthlyPayment, currency)} monthly payment.`}
                         onInput={(event) => {
                             const text = event.currentTarget.value;
                             const value = Number(text.replaceAll(",", ""));
+                            const valid =
+                                Number.isFinite(value) &&
+                                value >= 0 &&
+                                value <= maximum;
                             setAmountDraft({
                                 text,
-                                amount: Number.isFinite(value) ? value : extra,
+                                amount: valid ? value : extra,
                             });
-                            if (Number.isFinite(value)) onChange(value);
+                            if (valid) onChange(value);
                         }}
-                        className="w-50 w-full"
+                        className="w-50"
                     />
 
                     <div className="w-full max-w-[80%] min-w-32 pt-4">
                         <Slider
                             aria-label="Slider with ticks"
-                            defaultValue={
-                                Number(amountText?.replaceAll(",", "")) ?? 0
-                            }
+                            value={Math.min(extra, sliderMaxValue)}
                             min={0}
                             max={sliderMaxValue}
-                            step={10}
+                            step={sliderMaxValue > 10 ? 10 : 0.01}
+                            disabled={sliderMaxValue === 0}
                             onValueChange={(value) => {
                                 let val: number | undefined;
 
@@ -124,8 +132,10 @@ export function BudgetPayoffTab({
                                 else if (Array.isArray(value)) val = value[0];
                                 else return;
 
-                                if (val !== undefined && Number.isFinite(val))
+                                if (val !== undefined && Number.isFinite(val)) {
+                                    setAmountDraft(null);
                                     onChange(val);
+                                }
                             }}
                         />
 
@@ -151,7 +161,11 @@ export function BudgetPayoffTab({
                                                 i % 5 !== 0 && "opacity-0",
                                             )}
                                         >
-                                            {money(i * 100, currency, true)}
+                                            {money(
+                                                (i * sliderMaxValue) / 10,
+                                                currency,
+                                                true,
+                                            )}
                                         </span>
                                     </span>
                                 ))}

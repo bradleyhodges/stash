@@ -30,20 +30,11 @@ export const config: NextConfig = {
             allowedOrigins: ["*.stash.localhost", "web.stash.localhost"],
         },
     },
-    logging: {
-        fetches: {
-            fullUrl: true,
-        },
-    },
     // Opt-in to Turbopack only when explicitly requested to avoid
     // unexpected crashes from the default build path.
     ...(enableTurbopack ? { turbopack: {} } : {}),
     // This is required to support PostHog trailing slash API requests
     skipTrailingSlashRedirect: true,
-    // Ignore build errors
-    typescript: {
-        ignoreBuildErrors: true,
-    },
     // Turn off the powered-by header
     poweredByHeader: false,
     // Disable production source maps

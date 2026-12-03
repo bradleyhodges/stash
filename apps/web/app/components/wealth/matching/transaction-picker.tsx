@@ -10,6 +10,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import {
     type BillConditions,
     billTransactionKey,
+    MAX_BILL_MATCHING_PAYMENTS,
     type TransactionIdentity,
 } from "@repo/shared/budget-matching/types";
 import {
@@ -44,6 +45,7 @@ import { SelectedPayments } from "./selected-payments";
 
 const keyFor = (row: Transaction) =>
     billTransactionKey(transactionIdentity(row));
+const selectionLimitMessage = `Choose up to ${MAX_BILL_MATCHING_PAYMENTS} payments. Deselect a payment to continue.`;
 
 export function BillTransactionPicker({
     currency,
@@ -69,8 +71,17 @@ export function BillTransactionPicker({
     const [prior, setPrior] = useState<TransactionIdentity[]>([]);
     const [opened, setOpened] = useState(false);
     const [initialKeys, setInitialKeys] = useState("");
-    const saved = useSelectedBillPayments(prior, opened);
-    const [dataReady, setDataReady] = useState(false);
+    const overLimit = selected.length > MAX_BILL_MATCHING_PAYMENTS;
+    // Keep all previous choices visible so the user decides which ones to remove.
+    const selectedKeys = new Set(selected.map(billTransactionKey));
+    const lookup = overLimit
+        ? []
+        : prior.length > MAX_BILL_MATCHING_PAYMENTS
+          ? prior.filter((identity) =>
+                selectedKeys.has(billTransactionKey(identity)),
+            )
+          : prior;
+    const saved = useSelectedBillPayments(lookup, opened && !overLimit);
     const allRows = new Map(
         [...knownRows, ...(saved.data ?? [])].map((row) => [keyFor(row), row]),
     );
@@ -88,7 +99,7 @@ export function BillTransactionPicker({
         setSelected((current) => {
             if (
                 checked &&
-                current.length >= 50 &&
+                current.length >= MAX_BILL_MATCHING_PAYMENTS &&
                 !current.some((item) => billTransactionKey(item) === key)
             )
                 return current;
@@ -124,14 +135,13 @@ export function BillTransactionPicker({
             submitLabel="Use selected payments"
             successMessage="Payments selected"
             submitDisabled={
-                selected.length === 0
+                overLimit ||
+                (selected.length === 0
                     ? prior.length === 0
-                    : !dataReady ||
-                      (saved.isPending &&
-                          selected.some(
-                              (identity) =>
-                                  !allRows.has(billTransactionKey(identity)),
-                          ))
+                    : selected.some(
+                          (identity) =>
+                              !allRows.has(billTransactionKey(identity)),
+                      ))
             }
             trackFormChanges={false}
             dirty={
@@ -160,6 +170,7 @@ export function BillTransactionPicker({
             }}
             onClose={() => setOpened(false)}
             onSubmit={async () => {
+                if (overLimit) throw new Error(selectionLimitMessage);
                 if (!selected.length) {
                     onSelect([], null, []);
 
@@ -183,6 +194,11 @@ export function BillTransactionPicker({
                 );
             }}
         >
+            {overLimit && (
+                <p role="status" className="text-sm text-kumo-subtle">
+                    {selectionLimitMessage}
+                </p>
+            )}
             <PaymentChoices
                 currency={currency}
                 selected={selected}
@@ -195,15 +211,13 @@ export function BillTransactionPicker({
                         identities={prior}
                         rows={allRows}
                         selected={selected}
-                        pending={saved.isPending}
+                        pending={lookup.length > 0 && saved.isPending}
+                        detailsDeferred={overLimit}
                         error={saved.error}
                         onRetry={() => void saved.refetch()}
                         onToggle={toggle}
                     />
                 }
-                savedPending={saved.isPending}
-                onDataReady={() => setDataReady(true)}
-                onDataNotReady={() => setDataReady(false)}
                 onClearSelection={() => setSelected([])}
             />
         </EntryDialog>
@@ -216,9 +230,6 @@ function PaymentChoices({
     onToggle,
     prior,
     savedChoices,
-    savedPending,
-    onDataReady,
-    onDataNotReady,
     onClearSelection,
 }: {
     currency: string;
@@ -226,9 +237,6 @@ function PaymentChoices({
     onToggle: (row: Transaction, checked: boolean) => void;
     prior: TransactionIdentity[];
     savedChoices: ReactNode;
-    savedPending: boolean;
-    onDataReady?: () => void;
-    onDataNotReady?: () => void;
     onClearSelection: () => void;
 }) {
     const [search, setSearch] = useState("");
@@ -277,20 +285,6 @@ function PaymentChoices({
         ).values(),
     ];
     const selectedKeys = new Set(selected.map(billTransactionKey));
-
-    useEffect(() => {
-        if (!query.isFetching && rows.length > 0 && !savedPending) {
-            onDataReady?.();
-        } else {
-            onDataNotReady?.();
-        }
-    }, [
-        query.isFetching,
-        rows.length,
-        savedPending,
-        onDataReady,
-        onDataNotReady,
-    ]);
 
     return (
         <div className="space-y-3">
@@ -358,7 +352,8 @@ function PaymentChoices({
                                 <span />
                             )}
                             <span role="status" className="tabular-nums">
-                                {selected.length} / 50 selected
+                                {selected.length} / {MAX_BILL_MATCHING_PAYMENTS}{" "}
+                                selected
                             </span>
                         </div>
 
@@ -440,7 +435,10 @@ function PaymentResults({
                         key={key}
                         row={row}
                         checked={checked}
-                        disabled={!checked && selectedCount >= 50}
+                        disabled={
+                            !checked &&
+                            selectedCount >= MAX_BILL_MATCHING_PAYMENTS
+                        }
                         onCheckedChange={(value) => onToggle(row, value)}
                     />
                 );

@@ -13,6 +13,9 @@ export const SidebarUser = () => {
 
     if (!user) return null;
 
+    const [first, ...rest] = user.user?.name?.trim().split(/\s+/) ?? [];
+    const initials = `${first?.charAt(0) ?? ""}${rest.at(-1)?.charAt(0) ?? ""}`;
+
     return (
         <div className="flex h-auto flex-row items-center gap-3 border-t border-slate-200 px-4 py-4">
             <Avatar className="h-8 w-8 rounded-lg">
@@ -21,8 +24,7 @@ export const SidebarUser = () => {
                     alt={`${user?.user?.name}`}
                 />
                 <AvatarFallback className="rounded-lg">
-                    {(user?.user?.name?.charAt(0) ?? "") +
-                        (user?.user?.name?.charAt(0) ?? "")}
+                    {initials}
                 </AvatarFallback>
             </Avatar>
 

@@ -1,0 +1,4 @@
+{
+    "ignorePaths": ["**/.env", "**/.env.*", "**/.data/**", "**/out/**"],
+    "promptAppend": "Review Git-tracked source defensively. Identify missing safeguards, their impact and remediation. Use source inspection only. Omit exploit development, reproduction steps, attack payloads and live requests."
+}

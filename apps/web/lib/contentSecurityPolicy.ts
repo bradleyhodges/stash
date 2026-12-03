@@ -1,6 +1,9 @@
 import type { NextResponse } from "next/server";
 
 const PORTAL_CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only";
+const PORTAL_CSP_HEADER = "Content-Security-Policy";
+const ENFORCED_POLICY =
+    "base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
 
 const DIRECTIVES: readonly [string, readonly string[]][] = [
     ["default-src", ["'self'"]],
@@ -78,13 +81,13 @@ const createPortalContentSecurityPolicy = () =>
         sources.length > 0 ? `${directive} ${sources.join(" ")}` : directive,
     ).join("; ");
 
-export const applyPortalContentSecurityPolicyReportOnly = (
-    response: NextResponse,
-) => {
+/** Enforce built-in restrictions while collecting compatibility reports for broader rules. */
+export const applyPortalContentSecurityPolicy = (response: NextResponse) => {
     if (process.env.NODE_ENV !== "production") {
         return;
     }
 
+    response.headers.set(PORTAL_CSP_HEADER, ENFORCED_POLICY);
     response.headers.set(
         PORTAL_CSP_REPORT_ONLY_HEADER,
         createPortalContentSecurityPolicy(),

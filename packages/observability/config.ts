@@ -108,7 +108,7 @@ export const getCommonSentryOptions = ({
             app,
             serverRuntime ? resolvedEnv.SENTRY_RELEASE : undefined,
         ),
-        sendDefaultPii: true,
+        sendDefaultPii: false,
         debug: truthy(
             (serverRuntime ? resolvedEnv.SENTRY_DEBUG : undefined) ||
                 resolvedEnv.NEXT_PUBLIC_SENTRY_DEBUG,
@@ -125,14 +125,8 @@ export const getCommonSentryOptions = ({
             defaultTracesSampleRate,
         ),
         tracePropagationTargets: [
-            "localhost",
             /^\/api\//,
-            /^https:\/\/([a-z0-9-]+\.)?aura\.lan\.creditcorp\.com\.au\//,
-            /^https:\/\/([a-z0-9-]+\.)?sidecar\.lan\.creditcorp\.com\.au\//,
-            /^https:\/\/([a-z0-9-]+\.)?portal\.lan\.creditcorp\.com\.au\//,
-            /^https:\/\/([a-z0-9-]+\.)?catalyst\.lan\.creditcorp\.com\.au\//,
-            /^https:\/\/([a-z0-9-]+\.)*lan\.creditcorp\.com\.au\//,
-            /^https:\/\/([a-z0-9-]+\.)*creditcorp\.com\.au\//,
+            /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/api\//,
         ],
         initialScope: {
             tags: {

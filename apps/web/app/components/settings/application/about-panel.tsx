@@ -34,20 +34,25 @@ export function AboutPanel({ config }: { config: InstanceConfigState }) {
                 <ConfigSectionFields>
                     <FieldLayout
                         orientation="horizontal"
-                        id="help-link"
+                        id="help-documentation"
                         label="Documentation"
                     >
-                        <Link href="https://docs.usestash.net" target="_blank">
+                        <Link
+                            id="help-documentation"
+                            href="https://docs.usestash.net"
+                            target="_blank"
+                        >
                             https://docs.usestash.net
                         </Link>
                     </FieldLayout>
 
                     <FieldLayout
                         orientation="horizontal"
-                        id="help-link"
+                        id="help-github-issues"
                         label="GitHub issues"
                     >
                         <Link
+                            id="help-github-issues"
                             href="https://github.com/bradleyhodges/stash/issues"
                             target="_blank"
                         >

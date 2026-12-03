@@ -213,7 +213,12 @@ describe("connected plan service queries", () => {
                 .filter((call) => call.table === "budget")
                 .map((call) => call.params.at(-1)),
         ).toEqual([0, 500, 1000]);
-        expect(bank).toHaveBeenCalledWith("owner", db, undefined, undefined);
+        expect(bank).toHaveBeenCalledWith(
+            "owner",
+            { $client: db.$client },
+            undefined,
+            undefined,
+        );
     });
     it("fails visibly rather than returning partial totals if a source query fails", async () => {
         const { db } = await client({}, "liability");
@@ -318,6 +323,7 @@ describe("connected plan service queries", () => {
             "owner",
             "2026-10-01",
             "2026-11-01",
+            db.$client,
         );
     });
 });

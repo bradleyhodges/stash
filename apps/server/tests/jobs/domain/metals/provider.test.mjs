@@ -92,6 +92,7 @@ for (const [name, changes] of [
     ["invalid context", { high_price: "high" }],
     ["invalid currency metadata", { currency_info: { code: 1 } }],
     ["future quote", { timestamp: Math.floor(Date.now() / 1000) + 3600 }],
+    ["stale quote", { timestamp: Math.floor(Date.now() / 1000) - 8 * 86_400 }],
     ["invalid timestamp", { timestamp: 0 }],
 ])
     test(`rejects ${name} without retrying`, async () => {

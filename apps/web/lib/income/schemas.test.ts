@@ -74,6 +74,14 @@ describe("income trust boundary schemas", () => {
                 ...employment,
                 payFrequency: "x2m",
                 payDayOfMonth: 15,
+                secondPayDayOfMonth: null,
+            }).success,
+        ).toBe(false);
+        expect(
+            employmentInputSchema.safeParse({
+                ...employment,
+                payFrequency: "x2m",
+                payDayOfMonth: 15,
                 secondPayDayOfMonth: 30,
             }).success,
         ).toBe(true);

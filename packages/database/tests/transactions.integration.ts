@@ -15,7 +15,7 @@ import { writeTransactionInTransaction } from "../transactions/write";
 
 /** Rule ownership and recurring decisions are verified using rolled-back isolated owners. */
 async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
     const db = transactionClient(),
         rollback = Symbol("rollback transaction fixtures");
     let verified = false;
@@ -113,6 +113,62 @@ async function main() {
                     action: "recurring.accept" as const,
                     key: suggestion.key,
                 };
+                const incomeSeeds: { id: string; version: string }[] = [];
+                for (const date of ["2026-08-15", "2026-09-15", "2026-10-15"]) {
+                    const [payment] = await sql<
+                        { id: string; version: string }[]
+                    >`
+                        insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at)
+                        values(${connection.id},${account.id},${`fixture-pay-${date}`},
+                            ${sql.json({ date, amount: { amount: 50_000, currency: "AUD" }, status: "posted", description: "Fixture salary" })},now(),now())
+                        returning id,xmin::text as version`;
+                    incomeSeeds.push(payment);
+                }
+                const incomeSuggestion = {
+                    ...suggestion,
+                    key: "c".repeat(64),
+                    name: "Fixture salary",
+                    direction: "income" as const,
+                    amount: 500,
+                    firstDate: "2026-08-15",
+                    lastDate: "2026-10-15",
+                    nextDue: "2026-11-15",
+                    seedTransactions: incomeSeeds.map(({ id }) => ({
+                        connectionId: connection.id,
+                        accountId: account.id,
+                        transactionId: id,
+                    })),
+                    incomeSeedVersions: incomeSeeds.map(
+                        ({ version }) => version,
+                    ),
+                };
+                await assert.rejects(
+                    () =>
+                        writeTransactionInTransaction(
+                            sql,
+                            user,
+                            { ...command, key: incomeSuggestion.key },
+                            { ...incomeSuggestion, incomeSeedVersions: [] },
+                        ),
+                    /payments have changed/,
+                );
+                await assert.rejects(
+                    () =>
+                        writeTransactionInTransaction(
+                            sql,
+                            user,
+                            { ...command, key: incomeSuggestion.key },
+                            {
+                                ...incomeSuggestion,
+                                incomeSeedVersions:
+                                    incomeSuggestion.incomeSeedVersions.map(
+                                        (version, index) =>
+                                            index === 0 ? "0" : version,
+                                    ),
+                            },
+                        ),
+                    /payments have changed/,
+                );
                 await assert.rejects(
                     () =>
                         sql.savepoint(async (tx) => {
@@ -265,18 +321,16 @@ async function main() {
                     1,
                     "Dismissing creates neither a budget nor a rule",
                 );
-                const income = {
-                    ...suggestion,
-                    direction: "income" as const,
-                    key: "c".repeat(64),
-                    name: "Fixture income",
-                };
                 await writeTransactionInTransaction(
                     sql,
                     user,
-                    { action: "recurring.accept", key: income.key },
-                    income,
+                    { action: "recurring.accept", key: incomeSuggestion.key },
+                    incomeSuggestion,
                 );
+                const [savedIncome] =
+                    await sql`select direction,amount from stash.budget where "user"=${user} and name=${incomeSuggestion.name}`;
+                assert.equal(savedIncome?.direction, "income");
+                assert.equal(Number(savedIncome?.amount), 500);
                 const incomeRules = await readBillRulesInTransaction(sql, user);
                 assert.equal(
                     incomeRules.length,

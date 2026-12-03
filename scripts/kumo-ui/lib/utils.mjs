@@ -241,48 +241,39 @@ export const runProcess = (
         let errBytes = 0;
         let timedOut = false;
         let settled = false;
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let stopTimer;
+        const windows = process.platform === "win32";
 
         const child = spawn(command, args, {
             cwd,
             shell: false,
+            detached: !windows,
             windowsHide: true,
             stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
             env: { ...process.env, NO_COLOR: "1", ...env },
         });
 
-        const kill = () => {
-            if (child.exitCode === null && !child.killed) child.kill();
+        const signalGroup = (/** @type {NodeJS.Signals} */ name) => {
+            if (!child.pid) return;
+            try {
+                process.kill(-child.pid, name);
+            } catch {
+                // The process group may already have exited.
+            }
         };
-
-        const onAbort = () => kill();
-
-        signal?.addEventListener("abort", onAbort, { once: true });
-
-        const timer = setTimeout(() => {
-            timedOut = true;
-            kill();
-        }, timeoutMs);
 
         const finish = (/** @type {() => void} */ action) => {
             if (settled) return;
 
             settled = true;
             clearTimeout(timer);
+            clearTimeout(stopTimer);
             signal?.removeEventListener("abort", onAbort);
             action();
         };
 
-        child.stdout?.on("data", (/** @type {Buffer} */ chunk) => {
-            if (outBytes < OUTPUT_LIMIT) out.push(chunk);
-            outBytes += chunk.length;
-        });
-        child.stderr?.on("data", (/** @type {Buffer} */ chunk) => {
-            if (errBytes < OUTPUT_LIMIT) err.push(chunk);
-            errBytes += chunk.length;
-        });
-
-        child.once("error", (error) => finish(() => reject(error)));
-        child.once("close", (code) =>
+        const finishResult = (/** @type {number | null} */ code) =>
             finish(() => {
                 if (signal?.aborted) {
                     reject(signal.reason);
@@ -295,8 +286,59 @@ export const runProcess = (
                     stderr: Buffer.concat(err).toString("utf8"),
                     timedOut,
                 });
-            }),
-        );
+            });
+
+        const stop = () => {
+            if (settled || stopTimer) return;
+            if (windows && child.pid) {
+                const killer = spawn(
+                    path.join(
+                        // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone CLI uses Windows' system tool outside Turbo.
+                        process.env.SystemRoot ?? "C:\\Windows",
+                        "System32",
+                        "taskkill.exe",
+                    ),
+                    ["/PID", String(child.pid), "/T", "/F"],
+                    {
+                        stdio: "ignore",
+                        windowsHide: true,
+                    },
+                );
+                killer.once("error", () => child.kill("SIGKILL"));
+                killer.unref();
+            } else if (!windows) signalGroup("SIGTERM");
+
+            // A descendant may retain the pipes even when the main program has exited.
+            stopTimer = setTimeout(() => {
+                if (!windows) signalGroup("SIGKILL");
+                else if (child.exitCode === null) child.kill("SIGKILL");
+                child.stdin?.destroy();
+                child.stdout?.destroy();
+                child.stderr?.destroy();
+                child.unref();
+                finishResult(null);
+            }, 1000);
+        };
+
+        const onAbort = () => stop();
+        const timer = setTimeout(() => {
+            timedOut = true;
+            stop();
+        }, timeoutMs);
+        signal?.addEventListener("abort", onAbort, { once: true });
+
+        child.stdout?.on("data", (/** @type {Buffer} */ chunk) => {
+            if (outBytes < OUTPUT_LIMIT) out.push(chunk);
+            outBytes += chunk.length;
+        });
+        child.stderr?.on("data", (/** @type {Buffer} */ chunk) => {
+            if (errBytes < OUTPUT_LIMIT) err.push(chunk);
+            errBytes += chunk.length;
+        });
+
+        child.once("error", (error) => finish(() => reject(error)));
+        child.once("close", finishResult);
+        if (signal?.aborted) onAbort();
 
         if (input !== undefined && child.stdin) {
             // A child that exits before reading stdin raises EPIPE; the exit

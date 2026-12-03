@@ -7,24 +7,39 @@ import { readBillMatchingProjection } from "../budget-matching/read";
 import { employmentDto, rentalDto } from "../income/read";
 import { readReportingCurrency } from "../instance-config/currency";
 import { readPayeeNames } from "../payees/read";
-import { DomainError } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
+import type { Transaction } from "../transaction";
 import { liabilityDto } from "../wealth/read";
 import { allocateBudget } from "./allocations";
 import { budgetCategoryCatalogue } from "./categories";
 import { composeBudgetPlan } from "./compose";
-import { readBudgetEditor, readBudgetRevision } from "./editor-read";
+import { readBudgetEditor } from "./editor-read";
 import { loanPayoffDetails } from "./loan-payoff";
 import { readBudgetPlanInputs } from "./plan-inputs";
 
-/** Complete, owner-scoped plan. Only cached bank balances are read; no provider calls or RPCs. */
-export async function readBudgetPlan(
+/** Read all owned plan inputs and matched payments from one database snapshot. */
+export const readBudgetPlan = async (
     user: string,
     asOf: string,
     db?: DatabaseClient,
     signal?: AbortSignal,
-) {
-    const client = db ?? (await createDatabaseClient());
+): Promise<ReturnType<typeof allocateBudget>> => {
+    signal?.throwIfAborted();
+    const { $client } = db ?? (await createDatabaseClient());
+
+    return $client.begin("isolation level repeatable read read only", (sql) =>
+        readBudgetPlanInSnapshot(sql, user, asOf, signal),
+    );
+};
+
+/** Compose a plan with cached bank balances and align bill matching with the same snapshot. */
+const readBudgetPlanInSnapshot = async (
+    transaction: Transaction,
+    user: string,
+    asOf: string,
+    signal?: AbortSignal,
+): Promise<ReturnType<typeof allocateBudget>> => {
+    const client = { $client: transaction };
     const [editor, currency] = await Promise.all([
         readBudgetEditor(client, user, signal),
         readReportingCurrency(client, signal),
@@ -161,19 +176,14 @@ export async function readBudgetPlan(
     const monthStart = `${asOf.slice(0, 7)}-01`;
     const nextMonth = new Date(`${monthStart}T00:00:00Z`);
     nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-    const [matching, latestRevision] = await Promise.all([
-        readBillMatchingProjection(
-            user,
-            monthStart,
-            nextMonth.toISOString().slice(0, 10),
-        ),
-        readBudgetRevision(client, user, signal),
-    ]);
-    if (latestRevision !== editor.revision)
-        throw new DomainError(
-            "Your budget changed while loading. Reload the plan.",
-            409,
-        );
+    signal?.throwIfAborted();
+    const matching = await readBillMatchingProjection(
+        user,
+        monthStart,
+        nextMonth.toISOString().slice(0, 10),
+        transaction,
+    );
+
     allocated.editor = editor;
     allocated.categories = budgetCategoryCatalogue(categories);
     for (const entry of allocated.entries) {
@@ -188,4 +198,4 @@ export async function readBudgetPlan(
     }
 
     return allocated;
-}
+};

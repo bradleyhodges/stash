@@ -20,24 +20,8 @@
  * logging services.
  */
 
-/** Applied to every Fastify request log, so a credential in a request never reaches a log line. */
+/** Keep request headers, paths and bodies out of structured Fastify request logs. */
 export const REQUEST_LOG_REDACT = {
-    paths: [
-        "req.headers.authorization",
-        "req.headers.cookie",
-        'req.headers["x-api-key"]',
-        "req.url",
-        "req.body.proKey",
-        "req.body.fingerprint",
-        "req.body.stash_pro_product_key",
-        "req.body.apiKey",
-        "req.body.password",
-        "req.body.Pw",
-        "req.body.token",
-        "req.body.secret",
-        "req.body.accessToken",
-        "req.body.encryptionKey",
-        "req.body.productKey",
-    ],
+    paths: ["req.headers", "req.url", "req.body"],
     censor: "[redacted]",
 };

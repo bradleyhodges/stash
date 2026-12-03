@@ -11,6 +11,7 @@ import { parseTemporal } from "./parse";
 import {
     CANONICAL_ZONE,
     civilDayNumber,
+    getTimeZoneOffset,
     offsetMinutesAt,
     weekdayOf,
 } from "./zone";
@@ -153,6 +154,13 @@ describe("parseTemporal", () => {
 });
 
 describe("offsetMinutesAt", () => {
+    it("uses UTC when a zone is not recognised", () => {
+        expect(offsetMinutesAt("Invalid/Zone", Date.UTC(2026, 0, 15))).toBe(0);
+    });
+
+    it("formats unsupported zone offsets as UTC", () => {
+        expect(getTimeZoneOffset("Invalid/Zone")).toBe("Z");
+    });
     it("tracks Sydney across daylight saving", () => {
         expect(offsetMinutesAt(CANONICAL_ZONE, Date.UTC(2026, 5, 19))).toBe(
             600,
@@ -459,6 +467,12 @@ describe("formatTimestamp", () => {
 });
 
 describe("describeElapsed", () => {
+    it("refreshes on the next count or unit change in either direction", () => {
+        expect(describeElapsed(90_001, 0).ttl).toBe(2);
+        expect(describeElapsed(54_010, 0).ttl).toBe(11);
+        expect(describeElapsed(-53_990, 0).ttl).toBe(10);
+        expect(describeElapsed(-90_000, 0).ttl).toBe(1);
+    });
     const now = Date.UTC(2026, 7, 11, 6, 0, 0);
 
     const text = (epochMs: number) => describeElapsed(epochMs, now).text;

@@ -45,6 +45,40 @@ describe("proxy authentication responses", () => {
         expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
         expect(response?.headers.get("set-cookie")).toContain("csrfToken=");
     });
+
+    it("keeps the current URL out of response headers and preserves cache variance", async () => {
+        const url = "https://stash.test/api/income?view=summary";
+        auth.mockResolvedValueOnce(undefined).mockResolvedValueOnce(
+            NextResponse.json({}, { headers: { Vary: "Cookie" } }),
+        );
+
+        const forwarded = await proxy(new NextRequest(url), event);
+        expect(forwarded?.headers.get("x-url")).toBeNull();
+        expect(forwarded?.headers.get("x-middleware-request-x-url")).toBe(url);
+
+        const response = await proxy(new NextRequest(url), event);
+        expect(response?.headers.get("x-url")).toBeNull();
+        expect(response?.headers.get("vary")).toBe("Cookie");
+    });
+
+    it("enforces the production baseline alongside broader policy reports", async () => {
+        vi.stubEnv("NODE_ENV", "production");
+        try {
+            const response = await proxy(
+                new NextRequest("https://stash.test/dashboard"),
+                event,
+            );
+
+            expect(response?.headers.get("content-security-policy")).toContain(
+                "object-src 'none'",
+            );
+            expect(
+                response?.headers.get("content-security-policy-report-only"),
+            ).toContain("script-src");
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
     it.each(["/setup/private", "/setup-other", "/settings/application"])(
         "keeps %s protected when setup is public",
         async (path) => {

@@ -3,13 +3,14 @@ import { timingSafeEqual } from "node:crypto";
 import { authenticatedUserId } from "@repo/auth/identity";
 import {
     authSessionCookieForRequest,
-    resolveAuthOrigin,
+    canonicalAuthenticationOrigin,
 } from "@repo/auth/origin";
 import {
     createRestoreEpochAuth,
     type ReadRestoreEpoch,
     RestoreEpochUnavailableError,
 } from "@repo/auth/restore-epoch";
+import { usableAuthSecret } from "@repo/auth/secret";
 import { assertAdministrator } from "@repo/database/jobs/admin";
 import { JobAccessError } from "@repo/database/jobs/types";
 import { inTransaction } from "@repo/database/transaction";
@@ -114,16 +115,23 @@ export function createSessionBoundary(options: SessionBoundaryOptions = {}): {
                 const secret = (
                     options.secret ?? (() => process.env.AUTH_SECRET)
                 )();
-                if (!secret)
+                const production = process.env.NODE_ENV === "production";
+                if (!secret || (production && !usableAuthSecret(secret)))
                     throw new JobAccessError(
                         "Authentication is temporarily unavailable",
                         503,
                     );
-                const origin = resolveAuthOrigin(
+                const origin = canonicalAuthenticationOrigin(
                     await (options.configuredOrigin ?? configuredOrigin)(),
                     `${request.protocol}://${request.host}`,
                     request.host,
+                    production,
                 );
+                if (!origin)
+                    throw new JobAccessError(
+                        "Configure the application URL to enable authentication",
+                        503,
+                    );
                 const values = cookies(request.headers.cookie);
                 const token = sessionCookie(
                     values,

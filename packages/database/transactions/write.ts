@@ -88,7 +88,8 @@ export async function writeTransactionInTransaction(
                         "Remove a transaction rule before adding another",
                     );
             }
-            if (existing?.category !== r.category)
+            // Disabled rules can retain a category that was retired after the rule was created.
+            if (r.enabled || existing?.category !== r.category)
                 await requireCategory(sql, user, r.category);
             // The conflict predicate also fences a concurrent insert by a different owner.
             requireRow(

@@ -24,7 +24,12 @@ export const PriceDialog = ({
     const save = useWealthCommand();
     const supportsPro =
         holding.type === "crypto" && ["BTC", "ETH"].includes(holding.symbol);
-    const [source, setSource] = useState(holding.priceSource ?? "manual");
+    const defaultSource =
+        supportsPro && holding.priceSource === "stash_pro"
+            ? "stash_pro"
+            : "manual";
+    const [source, setSource] = useState<"manual" | "stash_pro">(defaultSource);
+    const usesPro = supportsPro && source === "stash_pro";
 
     return (
         <EntryDialog
@@ -34,7 +39,7 @@ export const PriceDialog = ({
             title="Update holding price"
             description="Choose how this holding’s recorded price is updated."
             successMessage="Holding price updated"
-            onOpen={() => setSource(holding.priceSource ?? "manual")}
+            onOpen={() => setSource(defaultSource)}
             trigger={
                 <Button
                     variant="ghost"
@@ -44,7 +49,7 @@ export const PriceDialog = ({
                 />
             }
             onSubmit={(form, requestId) =>
-                source === "stash_pro"
+                usesPro
                     ? save({
                           action: "investment.pricing",
                           id: holding.id,
@@ -79,7 +84,7 @@ export const PriceDialog = ({
                         hint="Pro requires an activated instance. Prices refresh hourly when available."
                     />
                 )}
-                {source === "stash_pro" ? (
+                {usesPro ? (
                     <p className="text-sm text-kumo-subtle">
                         {holding.priceObservedAt
                             ? `Latest Pro observation: ${dateLabel(holding.priceDate)}.`

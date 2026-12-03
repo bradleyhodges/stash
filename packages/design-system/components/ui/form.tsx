@@ -25,8 +25,8 @@ type FormFieldContextValue<
     required: boolean;
 };
 
-const FormFieldContext = React.createContext<FormFieldContextValue>(
-    {} as FormFieldContextValue,
+const FormFieldContext = React.createContext<FormFieldContextValue | null>(
+    null,
 );
 
 const FormField = <
@@ -51,16 +51,25 @@ const FormField = <
     );
 };
 
+/** Resolve the field and its validation state inside the required providers. */
 const useFormField = () => {
     const fieldContext = React.use(FormFieldContext);
     const itemContext = React.use(FormItemContext);
-    const { getFieldState } = useFormContext();
-    const formState = useFormState({ name: fieldContext.name });
-    const fieldState = getFieldState(fieldContext.name, formState);
+    const formContext = useFormContext();
 
     if (!fieldContext) {
         throw new Error("useFormField should be used within <FormField>");
     }
+    if (!itemContext || !formContext)
+        throw new Error(
+            "useFormField should be used within <Form> and <FormItem>",
+        );
+
+    const formState = useFormState({
+        control: formContext.control,
+        name: fieldContext.name,
+    });
+    const fieldState = formContext.getFieldState(fieldContext.name, formState);
 
     const { id } = itemContext;
 
@@ -79,9 +88,7 @@ type FormItemContextValue = {
     id: string;
 };
 
-const FormItemContext = React.createContext<FormItemContextValue>(
-    {} as FormItemContextValue,
-);
+const FormItemContext = React.createContext<FormItemContextValue | null>(null);
 
 function FormItem({ className, ...props }: React.ComponentProps<"div">) {
     const id = React.useId();

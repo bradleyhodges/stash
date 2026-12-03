@@ -14,7 +14,7 @@ import {
     type TemporalInput,
     toIsoString,
 } from "../../lib/time/parse";
-import { zoneAbbreviation } from "../../lib/time/zone";
+import { isValidTimeZone, zoneAbbreviation } from "../../lib/time/zone";
 import { ConversionTooltip } from "./conversion-table";
 import { useDisplayFormats } from "./display-format-provider";
 import { useTimeZone } from "./timezone-provider";
@@ -90,8 +90,10 @@ export const Timestamp = ({
     const isCalendarDate = plain ?? parsed.kind === "date";
     const kind = isCalendarDate ? "date" : parsed.kind;
 
-    const displayZone =
-        zone ?? (isCalendarDate ? canonicalZone : (accountZone ?? viewerZone));
+    const defaultZone = isCalendarDate
+        ? canonicalZone
+        : (accountZone ?? viewerZone);
+    const displayZone = isValidTimeZone(zone) ? zone : defaultZone;
 
     const resolvedPreset = preset ?? defaultPresetFor(kind);
 

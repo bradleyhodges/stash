@@ -13,14 +13,10 @@ import {
     PopoverTitle,
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
-import {
-    getTimeZoneOffset,
-    useTimeZone,
-} from "@repo/design-system/components/time/timezone-provider";
 import { Separator } from "@repo/design-system/components/ui/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCalendar, IconCheck } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import {
     type DateSelection,
@@ -34,10 +30,11 @@ import {
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 
-const calendarDay = (value: string, timeZoneOffset: string) =>
-    value
-        ? new Date(`${filterDay(value)}T12:00:00${timeZoneOffset}`)
-        : undefined;
+/** Day Picker consumes local date fields but transaction filters use Perth civil days. */
+const calendarDay = (value: string): Date | undefined => {
+    const day = value ? filterDay(value) : "";
+    return day ? new Date(`${day}T12:00:00`) : undefined;
+};
 const dayText = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
@@ -48,18 +45,15 @@ export function TransactionDateFilter({
     value: DateSelection;
     onApply: (value: DateSelection) => void;
 }) {
-    const { viewerZone } = useTimeZone();
-    const timeZoneOffset = useMemo(() => {
-        return getTimeZoneOffset(viewerZone);
-    }, [viewerZone]);
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(value);
     const [month, setMonth] = useState(
-        () => calendarDay(value.to, timeZoneOffset) ?? new Date(),
+        () => calendarDay(value.to) ?? calendarDay(new Date().toISOString()),
     );
     const valid =
-        transactionDate.safeParse(draft.from).success &&
-        transactionDate.safeParse(draft.to).success &&
+        Boolean(draft.from || draft.to) &&
+        (!draft.from || transactionDate.safeParse(draft.from).success) &&
+        (!draft.to || transactionDate.safeParse(draft.to).success) &&
         validFilterRange(draft);
     const apply = (next: DateSelection) => {
         onApply(next);
@@ -73,8 +67,8 @@ export function TransactionDateFilter({
                 if (next) {
                     setDraft(value);
                     setMonth(
-                        calendarDay(value.to || value.from, timeZoneOffset) ??
-                            new Date(),
+                        calendarDay(value.to || value.from) ??
+                            calendarDay(new Date().toISOString()),
                     );
                 }
                 setOpen(next);
@@ -112,7 +106,7 @@ export function TransactionDateFilter({
                     </PopoverTitle>
 
                     <span className="text-xs text-muted-foreground">
-                        {viewerZone} ({timeZoneOffset})
+                        Australia/Perth (UTC+08:00)
                     </span>
                 </div>
 
@@ -123,8 +117,8 @@ export function TransactionDateFilter({
                             month={month}
                             onMonthChange={setMonth}
                             selected={{
-                                from: calendarDay(draft.from, timeZoneOffset),
-                                to: calendarDay(draft.to, timeZoneOffset),
+                                from: calendarDay(draft.from),
+                                to: calendarDay(draft.to),
                             }}
                             onSelect={(range) => {
                                 setDraft({
@@ -167,10 +161,7 @@ export function TransactionDateFilter({
                                 onClick={() => {
                                     const next = presetRange(preset.id);
                                     setDraft(next);
-                                    setMonth(
-                                        calendarDay(next.to, timeZoneOffset) ??
-                                            new Date(),
-                                    );
+                                    setMonth(calendarDay(next.to));
                                 }}
                             >
                                 {preset.label}

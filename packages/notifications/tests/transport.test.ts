@@ -7,6 +7,20 @@ import type { DeliveryInput } from "../transport";
 
 process.env.STASH_ENCRYPTION_KEY = "09".repeat(32);
 
+test("provider retry delays accept seconds and HTTP dates within the queue bounds", async (t) => {
+    const { responseResult } = await import("../transport");
+    const now = Date.parse("2026-12-01T04:30:00.000Z");
+    t.mock.method(Date, "now", () => now);
+    for (const [header, seconds] of [
+        ["150", 150],
+        [new Date(now + 150_000).toUTCString(), 150],
+        [new Date(now - 150_000).toUTCString(), 60],
+        [new Date(now + 172_800_000).toUTCString(), 86_400],
+        ["invalid", 60],
+    ] as const)
+        assert.equal(responseResult(429, header).retrySeconds, seconds);
+});
+
 test("Discord targets the configured thread and permits only the explicitly enabled role", async () => {
     const { deliver } = await import("../transport");
     for (const mentions of [false, true]) {

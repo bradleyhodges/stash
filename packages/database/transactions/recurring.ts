@@ -1,6 +1,7 @@
 import "server-only";
 
 import { billMatchingRuleSchema } from "@repo/shared/budget-matching/schemas";
+import { billTransactionKey } from "@repo/shared/budget-matching/types";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { defaultBudgetCategory } from "../budget/categories";
 import { availableBudgetCategories } from "../budget/category-validation";
@@ -13,7 +14,59 @@ import { saveBillRuleInTransaction } from "../budget-matching/write";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
-import type { RecurringSuggestionWithEvidence } from "./types";
+import {
+    MAX_RECURRING_PAYMENT_SEEDS,
+    type RecurringSuggestionWithEvidence,
+} from "./types";
+
+/** Bind a fresh income suggestion to the owned cached rows from which it was calculated. */
+const requireCurrentIncomeEvidence = async (
+    sql: Transaction,
+    user: string,
+    suggestion: RecurringSuggestionWithEvidence,
+): Promise<void> => {
+    const identities = suggestion.seedTransactions;
+    const versions = suggestion.incomeSeedVersions;
+    const changed =
+        "These payments have changed. Refresh to review the latest suggestion";
+    if (
+        identities.length < 3 ||
+        identities.length > MAX_RECURRING_PAYMENT_SEEDS ||
+        new Set(identities.map(billTransactionKey)).size !==
+            identities.length ||
+        !versions ||
+        versions.length !== identities.length ||
+        versions.some((version) => !/^\d{1,10}$/.test(version))
+    )
+        throw new DomainError(changed, 409);
+
+    // Hold the verified cache rows until the budget and its decision commit.
+    const evidence = identities.map((identity, index) => ({
+        connection_id: identity.connectionId,
+        account_id: identity.accountId,
+        transaction_id: identity.transactionId,
+        version: versions[index],
+    }));
+    const current = await sql`
+        select t.id
+        from jsonb_to_recordset(${sql.json(evidence)}::jsonb)
+            as e(connection_id text, account_id text, transaction_id text, version text)
+        join stash.redbark_transaction t on t.user_redbark_id=e.connection_id
+            and t.account_id=e.account_id and t.id=e.transaction_id
+        join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id
+            and a.id=t.account_id and a."user"=${user} and a.deleted_at is null
+        join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user}
+        where t.xmin::text=e.version and t.deleted_at is null and t.status='posted'
+            and t.amount>0 and upper(t.currency)=${suggestion.currency}
+            and not exists (
+                select 1 from stash.transaction_annotation n
+                where n."user"=${user} and n.user_redbark_id=t.user_redbark_id
+                    and n.account_id=t.account_id and n.transaction_id=t.id and n.is_transfer
+            )
+        for share of t,a,u`;
+    if (current.length !== identities.length)
+        throw new DomainError(changed, 409);
+};
 
 /** The caller holds the owner lock; the budget, rule and decision share its transaction. */
 export async function createRecurringBudget(
@@ -21,6 +74,9 @@ export async function createRecurringBudget(
     user: string,
     suggestion: RecurringSuggestionWithEvidence,
 ) {
+    if (suggestion.direction === "income")
+        await requireCurrentIncomeEvidence(sql, user, suggestion);
+
     const id = fromPublicId("budget", createPublicId("budget"));
     const name = suggestion.name.trim().slice(0, 120);
     const sourceKey = `budget:${id}`;
@@ -33,7 +89,7 @@ export async function createRecurringBudget(
     if (
         suggestion.direction === "expense" &&
         (rows.length < 3 ||
-            rows.length > 50 ||
+            rows.length > MAX_RECURRING_PAYMENT_SEEDS ||
             rows.length !== suggestion.seedTransactions.length ||
             rows.some((row) => !isEligibleBillSeed(suggestion, row)))
     )

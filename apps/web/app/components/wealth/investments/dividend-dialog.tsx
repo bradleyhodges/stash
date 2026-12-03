@@ -3,6 +3,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconCash } from "@tabler/icons-react";
 
+import { parseMoney } from "@/lib/maskito";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Holding } from "@/lib/wealth/types";
 
@@ -26,6 +27,15 @@ export function DividendDialog({
             description="Record the payment and tax details from your distribution statement."
             successMessage="Distribution recorded"
             submitLabel="Record distribution"
+            validate={(form): Record<string, string> =>
+                parseMoney(fieldText(form, "withheld")) >
+                parseMoney(fieldText(form, "amount"))
+                    ? {
+                          withheld:
+                              "Withholding cannot exceed the cash distribution",
+                      }
+                    : {}
+            }
             trigger={
                 <Button
                     variant="ghost"
@@ -72,12 +82,14 @@ export function DividendDialog({
                         currency={holding?.currency}
                         name="withheld"
                         label="Tax withheld"
+                        min="0"
                         defaultValue={0}
                     />
                     <MoneyField
                         currency={holding?.currency}
                         name="franking"
                         label="Franking credits"
+                        min="0"
                         defaultValue={0}
                     />
                 </FormGrid>

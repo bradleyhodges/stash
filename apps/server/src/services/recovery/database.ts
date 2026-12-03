@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import type pg from "pg";
 import { z } from "zod";
@@ -51,6 +52,8 @@ const metadataSchema = z.strictObject({
     phase: z.enum(["creating", "restoring", "untrusted", "reading"]),
 });
 type Metadata = z.infer<typeof metadataSchema>;
+const defaultDatabaseLimit = 128 * 1024 ** 3;
+const maximumDatabaseLimit = 1024 ** 4;
 
 export interface RecoveryMigration {
     name: string;
@@ -241,6 +244,63 @@ export const validateCandidate = async (
     return rows;
 };
 
+/** Abort a running restore when its candidate exceeds the configured PostgreSQL size budget. */
+const withDatabaseSizeLimit = async (
+    config: ReturnType<typeof configuration>,
+    databaseOid: number,
+    byteLimit: number,
+    signal: AbortSignal,
+    restore: (signal: AbortSignal) => Promise<unknown>,
+): Promise<void> => {
+    await session(config, signal, async (client) => {
+        const check = async (): Promise<void> => {
+            const { rows } = await client.query<{ bytes: string | null }>(
+                "SELECT pg_catalog.pg_database_size($1::oid)::text AS bytes",
+                [databaseOid],
+            );
+            const bytes = rows[0]?.bytes;
+            if (typeof bytes !== "string" || !/^\d+$/.test(bytes))
+                throw new RecoveryDatabaseError("restore_failed");
+            if (BigInt(bytes) > BigInt(byteLimit))
+                throw new RecoveryDatabaseError("database_size_limit");
+        };
+
+        await check();
+
+        // Use a separate signal for the monitor so stopping it never cancels a completed restore.
+        const stopped = new AbortController();
+        const oversized = new AbortController();
+        const interval = AbortSignal.any([signal, stopped.signal]);
+        const checks = (async () => {
+            try {
+                while (!interval.aborted) {
+                    await sleep(1000, undefined, {
+                        signal: interval,
+                        ref: false,
+                    });
+                    await check();
+                }
+            } catch (error) {
+                if (!interval.aborted) oversized.abort(error);
+            }
+        })();
+        try {
+            await restore(AbortSignal.any([signal, oversized.signal]));
+        } catch (error) {
+            if (oversized.signal.aborted) throw oversized.signal.reason;
+            throw error;
+        } finally {
+            stopped.abort();
+            await checks;
+        }
+
+        // Catch an increase between the last observation and pg_restore completing.
+        signal.throwIfAborted();
+        oversized.signal.throwIfAborted();
+        await check();
+    });
+};
+
 /**
  * Restore untrusted archive SQL directly as a fresh restricted login in a disposable database.
  *
@@ -254,6 +314,9 @@ export const restoreRecoveryDatabase = async (
     let config: ReturnType<typeof configuration>;
     const timeoutMs = options.timeoutMs ?? 15 * 60_000;
     const workingDirectory = resolve(options.workingDirectory);
+    const rawLimit = env.STASH_RECOVERY_DATABASE_MAX_BYTES;
+    const byteLimit =
+        rawLimit === undefined ? defaultDatabaseLimit : Number(rawLimit);
     try {
         config = configuration(env);
         if (
@@ -263,6 +326,10 @@ export const restoreRecoveryDatabase = async (
             !Number.isSafeInteger(timeoutMs) ||
             timeoutMs < 1 ||
             timeoutMs > 3_600_000 ||
+            (rawLimit !== undefined && !/^\d+$/.test(rawLimit)) ||
+            !Number.isSafeInteger(byteLimit) ||
+            byteLimit < 1 ||
+            byteLimit > maximumDatabaseLimit ||
             !options.expectedMigrations.length ||
             options.expectedMigrations.length > 1000 ||
             options.expectedMigrations.some(
@@ -336,6 +403,9 @@ export const restoreRecoveryDatabase = async (
         );
 
         // pg_restore never receives the owner login, and RESET ROLE cannot escape this session identity.
+        if (metadata.databaseOid === null)
+            throw new RecoveryDatabaseError("restore_failed");
+        const databaseOid = metadata.databaseOid;
         await withDatabaseEnvironment(
             {
                 workingDirectory,
@@ -346,22 +416,33 @@ export const restoreRecoveryDatabase = async (
                 },
             },
             (childEnv) =>
-                runBackupProcess({
-                    executable: env.STASH_PG_RESTORE_PATH ?? "pg_restore",
-                    args: [
-                        "--format=custom",
-                        "--no-owner",
-                        "--no-acl",
-                        "--single-transaction",
-                        "--exit-on-error",
-                        "--no-password",
-                        `--dbname=${childEnv.PGDATABASE}`,
-                        options.input,
-                    ],
-                    env: { ...childEnv, PGAPPNAME: "stash-recovery-restore" },
+                withDatabaseSizeLimit(
+                    config,
+                    databaseOid,
+                    byteLimit,
                     signal,
-                    timeoutMs,
-                }),
+                    (restoreSignal) =>
+                        runBackupProcess({
+                            executable:
+                                env.STASH_PG_RESTORE_PATH ?? "pg_restore",
+                            args: [
+                                "--format=custom",
+                                "--no-owner",
+                                "--no-acl",
+                                "--single-transaction",
+                                "--exit-on-error",
+                                "--no-password",
+                                `--dbname=${childEnv.PGDATABASE}`,
+                                options.input,
+                            ],
+                            env: {
+                                ...childEnv,
+                                PGAPPNAME: "stash-recovery-restore",
+                            },
+                            signal: restoreSignal,
+                            timeoutMs,
+                        }),
+                ),
         );
         signal.throwIfAborted();
         const migrations = await session(restricted, signal, async (client) => {

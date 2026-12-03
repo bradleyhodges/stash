@@ -10,7 +10,7 @@ import {
 } from "../../utils/portal-provider";
 import { Field, type FieldErrorMatch } from "../field/field";
 import type { KumoInputSize } from "../input/input";
-import { Label } from "../label/label";
+import { Label, LabelWithTooltip } from "../label/label";
 import { SkeletonLine } from "../loader/skeleton-line";
 import type {
     KumoSelectSize,
@@ -409,15 +409,13 @@ export function Select<T, Multiple extends boolean | undefined = false>({
     // hover/focus coupling that a native <label> (from Field) would cause.
     const showOptional = required === false;
     const selectLabelNode = label ? (
-        <SelectBase.Label className="text-kumo-default m-0 text-base font-medium select-none">
-            <Label
-                showOptional={showOptional}
-                tooltip={hideLabel ? undefined : labelTooltip}
-                asContent
-            >
-                {label}
-            </Label>
-        </SelectBase.Label>
+        <LabelWithTooltip tooltip={hideLabel ? undefined : labelTooltip}>
+            <SelectBase.Label className="text-kumo-default m-0 text-base font-medium select-none">
+                <Label showOptional={showOptional} asContent>
+                    {label}
+                </Label>
+            </SelectBase.Label>
+        </LabelWithTooltip>
     ) : null;
 
     const selectControl = (

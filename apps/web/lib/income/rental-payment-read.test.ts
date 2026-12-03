@@ -190,9 +190,9 @@ describe("owned rental receipt reads", () => {
         expect(reconciliation.sql).toContain(
             "(t.amount<>0 or t.amount is null)",
         );
-        expect(debits.params.slice(0, 2)).toEqual(["owner", "owner"]);
+        expect(debits.params.slice(0, 3)).toEqual(["owner", true, "owner"]);
         expect(debits.sql).toContain(
-            'a."user"=$1 and a.is_livemode=true and u."user"=$2',
+            'a."user"=$1 and a.is_livemode=$2 and u."user"=$3',
         );
     });
     it("keeps manual and automatic reversals in default receipt totals without showing unrelated debits", async () => {
@@ -538,9 +538,9 @@ describe("owned rental receipt reads", () => {
         const query = requests.find(
             (request) => request.table === "redbark_transaction",
         );
-        expect(query?.params.slice(0, 2)).toEqual(["owner", "owner"]);
+        expect(query?.params.slice(0, 3)).toEqual(["owner", true, "owner"]);
         expect(query?.sql).toContain(
-            'a."user"=$1 and a.is_livemode=true and u."user"=$2',
+            'a."user"=$1 and a.is_livemode=$2 and u."user"=$3',
         );
         expect(query?.sql).toContain("t.status='posted'");
     });

@@ -2,15 +2,15 @@ import "server-only";
 
 import { MAX_TRANSACTION_CATEGORY_ROWS } from "@repo/shared/transactions/category-limits";
 import type { TransactionCategory } from "@repo/shared/transactions/types";
-import { queryResult, sql } from "../drizzle/query";
+import { type DatabaseReader, queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
-import { createDatabaseClient, type DatabaseClient } from "../server";
+import { createDatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 
 /** Read selectable categories from the owner's current Redbark connections. */
 export async function readTransactionCategories(
     user: string,
-    client?: DatabaseClient,
+    client?: DatabaseReader,
     signal?: AbortSignal,
 ): Promise<TransactionCategory[]> {
     return (await readTransactionCategoryCatalogue(user, client, signal))
@@ -20,7 +20,7 @@ export async function readTransactionCategories(
 /** Reuse the owned catalogue for both picker choices and transaction appearance. */
 export async function readTransactionCategoryCatalogue(
     user: string,
-    client?: DatabaseClient,
+    client?: DatabaseReader,
     signal?: AbortSignal,
 ) {
     const db = client ?? (await createDatabaseClient());

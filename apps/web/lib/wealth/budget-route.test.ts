@@ -19,7 +19,17 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/server", () => ({
-    createDatabaseClient: () => ({ $client: { unsafe: mocks.query } }),
+    createDatabaseClient: () => ({
+        $client: {
+            begin: (
+                mode: string,
+                read: (transaction: { unsafe: typeof mocks.query }) => unknown,
+            ) => {
+                expect(mode).toBe("isolation level repeatable read read only");
+                return read({ unsafe: mocks.query });
+            },
+        },
+    }),
 }));
 vi.mock("@repo/database/budget-matching/read", () => ({
     readBillMatchingProjection: () => ({ statuses: new Map() }),

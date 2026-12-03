@@ -676,7 +676,12 @@ describe("push subscription ownership and failure handling", () => {
                 query.sql.startsWith("delete from stash.push_subscription"),
             );
         expect(cleanup?.sql).toContain('where id=$1 and "user"=$2');
-        expect(cleanup?.params).toEqual(["device", "owner"]);
+        expect(cleanup?.sql).toContain("and subscription=$3");
+        expect(cleanup?.params).toEqual([
+            "device",
+            "owner",
+            "private-subscription",
+        ]);
         expect(mocks.finishDelivery).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: "delivery",
@@ -685,25 +690,53 @@ describe("push subscription ownership and failure handling", () => {
             }),
         );
     });
-    it("surfaces cleanup failures after persisting the provider outcome", async () => {
+    it("retries expired-device cleanup without changing the durable delivery outcome", async () => {
         queuedPush();
         mocks.deliver.mockResolvedValue({
-            status: "failed",
+            status: "cancelled",
             expiredDevice: true,
         });
+        let cleanupAttempts = 0;
         mocks.queryRows.mockImplementation(async (_db, statement) => {
             if (
                 new PgDialect()
                     .sqlToQuery(statement)
                     .sql.startsWith("delete from stash.push_subscription")
-            )
+            ) {
+                cleanupAttempts++;
                 throw new Error("cleanup unavailable");
+            }
 
             return [];
         });
-        await expect(runNotifications(signal(), now)).rejects.toThrow(
-            "cleanup unavailable",
-        );
+        await expect(runNotifications(signal(), now)).resolves.toEqual({
+            scheduled: 0,
+            processed: 1,
+            accepted: 0,
+            failed: 0,
+        });
+        expect(cleanupAttempts).toBe(2);
+        expect(mocks.finishDelivery).toHaveBeenCalledOnce();
+    });
+    it("keeps accepted delivery counts when the device timestamp cannot be updated", async () => {
+        queuedPush();
+        mocks.deliver.mockResolvedValue({ status: "accepted" });
+        mocks.queryRows.mockImplementation(async (_db, statement) => {
+            if (
+                new PgDialect()
+                    .sqlToQuery(statement)
+                    .sql.startsWith("update stash.push_subscription")
+            )
+                throw new Error("timestamp unavailable");
+
+            return [];
+        });
+        await expect(runNotifications(signal(), now)).resolves.toEqual({
+            scheduled: 0,
+            processed: 1,
+            accepted: 1,
+            failed: 0,
+        });
         expect(mocks.finishDelivery).toHaveBeenCalledOnce();
     });
 });

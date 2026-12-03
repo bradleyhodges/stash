@@ -722,7 +722,8 @@ export async function readSuggestions(
     return {
         ...state,
         suggestions: state.suggestions.map(
-            ({ seedTransactions, ...suggestion }) => suggestion,
+            ({ seedTransactions, incomeSeedVersions, ...suggestion }) =>
+                suggestion,
         ),
     };
 }
@@ -737,14 +738,16 @@ async function readRecurringCandidates(userId: string): Promise<
     if (!ctx.connections.length || !ctx.accounts.length)
         return { suggestions: [], sampleSize: 0, limited: false };
     const transactions: Transaction[] = [];
+    const seedVersions = new Map<string, string>();
     let limited = false;
     for (let page = 0; page < 10; page++) {
         const rows = await checked(
-            queryRows<FeedRow>(
+            queryRows<FeedRow & { evidence_version: string }>(
                 db,
                 sql`
             select t.id, t.user_redbark_id, t.account_id, t.date, t.description, t.merchant_name,
-                t.merchant_id, t.amount::double precision as amount, t.currency, t.status, t.category_id
+                t.merchant_id, t.amount::double precision as amount, t.currency, t.status, t.category_id,
+                t.xmin::text as evidence_version
             ${feedQuery(ctx, {})} and t.status = 'posted'
             order by t.date desc, t.id limit 500 offset ${page * 500}
         `,
@@ -752,6 +755,15 @@ async function readRecurringCandidates(userId: string): Promise<
             ),
             "recurring",
         );
+        for (const row of rows)
+            seedVersions.set(
+                transactionKey({
+                    id: row.id,
+                    connectionId: row.user_redbark_id,
+                    accountId: row.account_id,
+                }),
+                row.evidence_version,
+            );
         transactions.push(...(await shape(db, userId, rows, ctx)));
         if (rows.length < 500) break;
         if (page === 9) limited = true;
@@ -762,6 +774,20 @@ async function readRecurringCandidates(userId: string): Promise<
     ).map((row) => ({
         ...row,
         key: createHash("sha256").update(row.key).digest("hex"),
+        ...(row.direction === "income"
+            ? {
+                  incomeSeedVersions: row.seedTransactions.map(
+                      ({ connectionId, accountId, transactionId }) =>
+                          seedVersions.get(
+                              transactionKey({
+                                  id: transactionId,
+                                  connectionId,
+                                  accountId,
+                              }),
+                          ) ?? "",
+                  ),
+              }
+            : {}),
     }));
     const decided = new Set<string>();
     const decisionLookups: (() => Promise<void>)[] = [];
@@ -826,8 +852,7 @@ export async function updateTransactions(
         if (error instanceof DomainError)
             throw new WealthAccessError(error.message, error.status);
         reportWealthFailure("transactions_update", error, {
-            userId,
-            command,
+            action: command.action,
         });
         throw new WealthAccessError(
             "Your transaction update could not be completed. Please try again",

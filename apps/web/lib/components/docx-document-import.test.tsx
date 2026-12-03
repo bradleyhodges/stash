@@ -97,6 +97,16 @@ it("discards an in-flight completion after the document closes", async () => {
     expect(initial.viewportRef.current?.scrollTo).not.toHaveBeenCalled();
 });
 
+it("reports an oversized local document before passing it to the parser", async () => {
+    const initial = options(vi.fn());
+    Object.defineProperty(initial.file, "size", { value: 51 * 1024 ** 2 });
+
+    await render(initial);
+
+    expect(initial.editor.importDocxFile).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("50 MiB or smaller");
+});
+
 it("reports remote and import failures, and clears the old error while the replacement loads", async () => {
     vi.stubGlobal(
         "fetch",

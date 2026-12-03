@@ -1,10 +1,10 @@
-import { createMetadata } from "@repo/seo/metadata";
+import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { TransactionsPage } from "@/app/components/wealth/transactions/transactions-page";
 
-export const metadata: Metadata = createMetadata({
+export const metadata: Metadata = createPrivateMetadata({
     title: "Transactions",
 });
 

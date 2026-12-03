@@ -191,11 +191,11 @@ function IntegrationCard({
 }) {
     const [open, setOpen] = useState(false);
     const overridden = state.overrides[integration.enabledKey];
-    const configured = integration.fieldKeys.some((key) =>
+    const configuredFields = integration.fieldKeys.filter((key) =>
         isSecretConfigKey(key)
             ? state.secrets[key].configured
             : Boolean(state.values[key]),
-    );
+    ).length;
     const environmentId = `integration-${integration.id}-environment`;
 
     return (
@@ -247,7 +247,7 @@ function IntegrationCard({
                     {overridden && (
                         <p
                             id={environmentId}
-                            className="text-xs wrap-anywhere wrap-break-word text-kumo-subtle"
+                            className="text-xs wrap-anywhere text-kumo-subtle"
                         >
                             Managed by{" "}
                             {configEnvironmentName(integration.enabledKey)} on
@@ -296,13 +296,17 @@ function IntegrationCard({
 
                         {integration.fieldKeys.length > 0 &&
                             state.values[integration.enabledKey] === true &&
-                            !configured && (
+                            configuredFields < integration.fieldKeys.length && (
                                 <p className="flex flex-row items-center gap-1 text-xs font-medium text-red-700">
                                     <IconAlertTriangle
                                         stroke={2}
                                         className="size-3.5"
                                     />
-                                    <span>Not configured</span>
+                                    <span>
+                                        {configuredFields
+                                            ? "Partially configured"
+                                            : "Not configured"}
+                                    </span>
                                 </p>
                             )}
                     </div>

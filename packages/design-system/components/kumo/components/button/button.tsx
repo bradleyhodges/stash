@@ -164,7 +164,13 @@ export const RefreshButton = ({
     loading,
     ...props
 }: ButtonProps) => (
-    <Button shape="square" aria-label={ariaLabel} {...props}>
+    <Button
+        shape="square"
+        aria-label={ariaLabel}
+        {...props}
+        disabled={loading || props.disabled}
+        aria-busy={loading || props["aria-busy"]}
+    >
         <ArrowsClockwise
             className={cn({
                 "animate-refresh": loading,
@@ -212,8 +218,8 @@ export function LinkButton({
             )}
             href={href}
             to={typeof href === "string" ? href : undefined}
-            {...externalProps}
             {...props}
+            {...externalProps}
         >
             <IconSlot icon={IconComponent} />
             {children}

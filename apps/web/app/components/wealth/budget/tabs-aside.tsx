@@ -49,12 +49,12 @@ export function BudgetTabsAside() {
         );
     const allocationPlan = preview ?? plan;
     const spendingAssessment =
-        !plan.incomplete &&
+        !allocationPlan.incomplete &&
         currentSpending.data &&
-        currentSpending.data.currency === plan.currency &&
+        currentSpending.data.currency === allocationPlan.currency &&
         currentSpending.data.coverage.unavailable === 0
             ? assessMonthlySpending(
-                  plan.monthlyExpenses,
+                  allocationPlan.monthlyExpenses,
                   currentSpending.data.outflow,
                   currentMonth.to,
               )
@@ -154,21 +154,24 @@ export function BudgetTabsAside() {
                                     You&apos;ve spent{" "}
                                     {money(
                                         currentSpending.data.outflow,
-                                        plan.currency,
+                                        allocationPlan.currency,
                                     )}{" "}
                                     of{" "}
                                     {money(
                                         spendingAssessment.expectedToDate,
-                                        plan.currency,
+                                        allocationPlan.currency,
                                     )}{" "}
                                     expected by today. At your current daily
                                     pace, you&apos;re projected to spend{" "}
                                     {money(
                                         spendingAssessment.projectedTotal,
-                                        plan.currency,
+                                        allocationPlan.currency,
                                     )}{" "}
                                     of your{" "}
-                                    {money(plan.monthlyExpenses, plan.currency)}{" "}
+                                    {money(
+                                        allocationPlan.monthlyExpenses,
+                                        allocationPlan.currency,
+                                    )}{" "}
                                     monthly budget.
                                 </p>
                             </TooltipContent>

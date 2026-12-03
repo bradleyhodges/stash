@@ -53,7 +53,6 @@ export function LoadState({
                 <h2 className="font-medium">
                     Your financial information couldn’t be loaded
                 </h2>
-                <p className="text-sm text-kumo-subtle">{error.message}</p>
                 <Button
                     variant="secondary"
                     onClick={retry}

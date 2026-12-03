@@ -15,7 +15,7 @@ export const logEvents = {
 export type LogEvent = keyof typeof logEvents;
 export type LogLevel = "error" | "warn" | "info" | "debug";
 
-/** A JSON-safe, bounded view of a thrown value, including driver and SQL context. */
+/** A JSON-safe, bounded view of a thrown value with safe driver diagnostics. */
 export interface SerializedError {
     name: string;
     message: string;
@@ -37,8 +37,6 @@ export interface SerializedError {
     dataType?: string;
     constraint?: string;
     routine?: string;
-    query?: string;
-    parameters?: unknown[];
     issues?: unknown;
     cause?: SerializedError | string;
     errors?: SerializedError[];
@@ -237,12 +235,7 @@ const redactErrorText = (
         credentials,
     );
 
-/**
- * Captures what is needed to debug a failure: message, stack, cause chain and,
- * for PostgreSQL/Drizzle errors, the failing statement, its parameters and the
- * server diagnostics. Postgres.js stores `query` and `parameters` as
- * non-enumerable properties, so they are read explicitly.
- */
+/** Preserve error structure and SQLSTATE diagnostics while omitting database values. */
 export function serializeError(
     error: unknown,
     depth = 0,
@@ -263,16 +256,32 @@ export function serializeError(
         100,
         credentials,
     );
+    // Database messages and their attached detail can embed application data.
+    const sqlState = field(source, "code");
+    const databaseError =
+        name === "PostgresError" ||
+        name === "DrizzleQueryError" ||
+        typeof field(source, "query", "sql") === "string" ||
+        (sqlState !== undefined &&
+            /^[A-Z0-9]{5}$/.test(sqlState) &&
+            /\d/.test(sqlState));
     const result: SerializedError = {
         name,
-        message: redactErrorText(
-            field(source, "message") ?? String(error),
-            name,
-            limits.text,
-            credentials,
-        ),
+        message: databaseError
+            ? "Database operation failed"
+            : redactErrorText(
+                  field(source, "message") ?? String(error),
+                  name,
+                  limits.text,
+                  credentials,
+              ),
     };
     for (const [key, sourceKey] of Object.entries(errorFields)) {
+        if (
+            databaseError &&
+            (key === "detail" || key === "where" || key === "hint")
+        )
+            continue;
         // Accept both driver names and the serialised names read back from disk.
         const value = field(source, sourceKey, key);
         if (value)
@@ -290,16 +299,6 @@ export function serializeError(
         Number.isInteger(source.exitCode)
     )
         result.exitCode = source.exitCode;
-    const query = field(source, "query", "sql");
-    if (query) result.query = redactText(query, limits.long, credentials);
-    const parameters = source.parameters ?? source.params;
-    if (Array.isArray(parameters))
-        result.parameters = sanitizeValue(
-            parameters,
-            1,
-            new WeakSet(),
-            credentials,
-        ) as unknown[];
     if (Array.isArray(source.issues))
         result.issues = sanitizeValue(
             source.issues,
@@ -307,13 +306,21 @@ export function serializeError(
             new WeakSet(),
             credentials,
         );
-    if (typeof source.stack === "string")
+    if (typeof source.stack === "string") {
+        // A database stack starts with the original message before its frames.
+        const stack = databaseError
+            ? source.stack
+                  .split("\n")
+                  .filter((line) => line.trimStart().startsWith("at "))
+                  .join("\n")
+            : source.stack;
         result.stack = redactErrorText(
-            source.stack,
+            stack,
             result.name,
             limits.long,
             credentials,
         );
+    }
     if (depth < limits.errorDepth) {
         if (source.cause !== undefined && source.cause !== null)
             result.cause =
@@ -358,7 +365,6 @@ function bound(details: LogDetails): LogDetails {
         const { cause: _cause, errors: _errors, ...error } = details.error;
         details.error = {
             ...error,
-            parameters: error.parameters?.slice(0, 10),
             stack: error.stack && truncate(error.stack, limits.text),
         };
     }
@@ -367,13 +373,10 @@ function bound(details: LogDetails): LogDetails {
             name: details.error.name,
             message: details.error.message,
             code: details.error.code,
-            query: details.error.query,
             stack: details.error.stack,
         };
-    if (size(details) > limits.record && details.error) {
-        delete details.error.query;
+    if (size(details) > limits.record && details.error)
         delete details.error.stack;
-    }
     // Even escaped lone surrogates must remain bounded; keep the diagnostic identity if text still exceeds the byte cap.
     if (size(details) > limits.record)
         return {
@@ -455,10 +458,12 @@ export function safeErrorDetails(
     };
 }
 
-export function parseLogEntry(
+/** Reapply exact-credential redaction when reading records from any writer. */
+export const parseLogEntry = (
     value: unknown,
     id: string,
-): ApplicationLogEntry | null {
+    credentials: readonly string[] = [],
+): ApplicationLogEntry | null => {
     if (!value || typeof value !== "object") return null;
     const record = value as Record<string, unknown>;
     if (
@@ -478,6 +483,6 @@ export function parseLogEntry(
         level: record.level as LogLevel,
         event,
         message: logEvents[event],
-        details: safeLogDetails(record.details),
+        details: safeLogDetails(record.details, credentials),
     };
-}
+};

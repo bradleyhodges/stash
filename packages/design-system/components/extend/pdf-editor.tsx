@@ -2,6 +2,12 @@
 
 import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import {
+    documentSizeMessage,
+    MAX_ANNOTATION_IMPORT_BYTES,
+    MAX_PDF_IMPORT_BYTES,
+} from "./document-import-limits";
+import { openDocumentWebLink } from "./document-links";
+import {
     PdfDocumentOwnershipProvider,
     usePdfDocumentOwnership,
 } from "./pdf-document-ownership";
@@ -9,9 +15,12 @@ import {
     deserializeAnnotationItems,
     serializeAnnotationItems,
 } from "./pdf-editor-annotations";
-import { createPdfEditorDocumentSession } from "./pdf-editor-document-session";
+import {
+    createPdfEditorDocumentSession,
+    savePdfEditorDocumentCopy,
+} from "./pdf-editor-document-session";
 import { ownsPdfEditorShortcut } from "./pdf-editor-shortcuts";
-import { mutatePdfPages } from "./pdf-page-mutation";
+import { mutatePdfPages, openPdfPageMutationCopy } from "./pdf-page-mutation";
 import { usePdfAnnotationEvents } from "./use-pdf-annotation-events";
 import { usePdfPageChange } from "./use-pdf-page-change";
 
@@ -372,7 +381,7 @@ export interface PDFEditorProps {
     toolbarActions?: React.ReactNode;
     /** Extra actions for the text selection menu. Each receives normalized page coordinates. */
     selectionActions?: PdfEditorSelectionAction[];
-    /** Persist saved signatures in localStorage. Pass a string to use a custom storage key. */
+    /** Opt in to persistent saved signatures. Pass an instance-scoped storage key when available. */
     persistSignatures?: boolean | string;
     /** Additional rubber stamp manifests to load next to the built-in library. */
     stampManifests?: string[];
@@ -1991,6 +2000,15 @@ function PdfEditorInner({
         onAnnotationEvent,
         onAnnotationsChange,
     );
+    // Both direct annotation clicks and the selection menu emit this document-scoped event.
+    React.useEffect(() => {
+        const scope = annotationCapability?.forDocument(documentId);
+
+        return scope?.onNavigate(({ result }) => {
+            if (result.outcome === "uri" && !openDocumentWebLink(result.uri))
+                notify("This link does not have a valid web address.", "error");
+        });
+    }, [annotationCapability, documentId, notify]);
     usePdfEditorEvents({
         onFormValuesChange,
         onRedactionsApplied,
@@ -2019,7 +2037,6 @@ function PdfEditorInner({
     } = usePdfEditorDocumentFiles({
         exportScope,
         annotation,
-        annotationState,
         fileName,
         setIsDownloading,
         onSave,
@@ -2296,7 +2313,7 @@ export const PDFEditor = React.forwardRef<PDFEditorHandle, PDFEditorProps>(
             showDownload = true,
             toolbarActions,
             selectionActions,
-            persistSignatures = true,
+            persistSignatures = false,
             stampManifests,
             signatureFontsStylesheetUrl = PDF_EDITOR_DEFAULT_SIGNATURE_FONTS_URL,
             resolveScrollAreaViewport,
@@ -2340,12 +2357,22 @@ export const PDFEditor = React.forwardRef<PDFEditorHandle, PDFEditorProps>(
                   : DEFAULT_SIGNATURE_STORAGE_KEY;
         const handleUploadFile = React.useCallback(
             (file: File) => {
+                if (file.size > MAX_PDF_IMPORT_BYTES) {
+                    const message = documentSizeMessage(
+                        "A PDF",
+                        MAX_PDF_IMPORT_BYTES,
+                    );
+                    onDocumentLoadError?.(message);
+                    onToast?.({ message, tone: "error" });
+
+                    return;
+                }
                 file.arrayBuffer().then((buffer) => {
                     replace(buffer, getPdfFileName(file.name));
                     onPdfUpload?.(file);
                 });
             },
-            [onPdfUpload, replace],
+            [onDocumentLoadError, onPdfUpload, onToast, replace],
         );
         // Plugin registrations are created once per editor instance.
         const [plugins] = React.useState(() => [
@@ -2397,6 +2424,7 @@ export const PDFEditor = React.forwardRef<PDFEditorHandle, PDFEditorProps>(
                 annotationAuthor,
                 colorPresets,
                 autoCommit: true,
+                autoOpenLinks: false,
                 selectAfterCreate: true,
                 deactivateToolAfterCreate: false,
                 locked: { type: LockModeType.Include, categories: ["form"] },
@@ -3323,7 +3351,6 @@ interface usePdfEditorDocumentFilesProps {
               import("@embedpdf/plugin-annotation").AnnotationToolMap
           >
         | null;
-    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
     fileName: string;
     setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;
     onSave:
@@ -3340,7 +3367,6 @@ interface usePdfEditorDocumentFilesProps {
 function usePdfEditorDocumentFiles({
     exportScope,
     annotation,
-    annotationState,
     fileName,
     setIsDownloading,
     onSave,
@@ -3351,18 +3377,10 @@ function usePdfEditorDocumentFiles({
     onReplaceDocument,
 }: usePdfEditorDocumentFilesProps) {
     const isCurrent = usePdfDocumentOwnership();
-    const getDocumentBuffer = React.useCallback(async () => {
-        if (!exportScope) throw new Error("The document is not ready.");
-        if (annotation && annotationState.hasPendingChanges) {
-            try {
-                await annotation.commit().toPromise();
-            } catch {
-                // Continue with whatever the engine currently holds.
-            }
-        }
-
-        return exportScope.saveAsCopy().toPromise();
-    }, [annotation, annotationState.hasPendingChanges, exportScope]);
+    const getDocumentBuffer = React.useCallback(
+        () => savePdfEditorDocumentCopy(exportScope, annotation),
+        [annotation, exportScope],
+    );
     const downloadDocument = React.useCallback(
         async (name?: string) => {
             const targetName = getPdfFileName(name ?? fileName);
@@ -3381,6 +3399,16 @@ function usePdfEditorDocumentFiles({
         [fileName, getDocumentBuffer, notify, onSave, setIsDownloading],
     );
     const flattenDocument = React.useCallback(() => {
+        if (!pdfDocument) return;
+        if (pdfDocument.isEncrypted) {
+            notify(
+                "Remove PDF protection before flattening annotations.",
+                "error",
+            );
+
+            return;
+        }
+
         setDialog({
             type: "confirm",
             title: "Flatten annotations and form fields?",
@@ -3389,23 +3417,26 @@ function usePdfEditorDocumentFiles({
             confirmLabel: "Flatten",
             destructive: true,
             onConfirm: async () => {
-                if (!registry || !pdfDocument) return;
+                if (!registry) return;
                 try {
                     const engine = registry.getEngine();
                     await mutatePdfPages({
                         isCurrent,
-                        pages: pdfDocument.pages,
-                        commit:
-                            annotation && annotationState.hasPendingChanges
-                                ? () => annotation.commit().toPromise()
-                                : undefined,
-                        mutate: (page) =>
+                        pages: pdfDocument.pages.map((page) => page.index),
+                        openCopy: async () =>
+                            openPdfPageMutationCopy(
+                                engine,
+                                await getDocumentBuffer(),
+                            ),
+                        closeCopy: (copy) =>
+                            engine.closeDocument(copy).toPromise(),
+                        mutate: (copy, index) =>
                             engine
-                                .flattenPage(pdfDocument, page, {
+                                .flattenPage(copy, copy.pages[index], {
                                     flag: PdfPageFlattenFlag.Display,
                                 })
                                 .toPromise(),
-                        save: () => engine.saveAsCopy(pdfDocument).toPromise(),
+                        save: (copy) => engine.saveAsCopy(copy).toPromise(),
                         replace: (buffer) => {
                             onReplaceDocument(buffer, fileName);
                             notify(
@@ -3421,9 +3452,8 @@ function usePdfEditorDocumentFiles({
             },
         });
     }, [
-        annotation,
-        annotationState.hasPendingChanges,
         fileName,
+        getDocumentBuffer,
         isCurrent,
         notify,
         onReplaceDocument,
@@ -3461,9 +3491,21 @@ function usePdfEditorDocumentFiles({
     const importAnnotationsFile = React.useCallback(
         async (file: File) => {
             if (!annotation) return;
+            if (file.size > MAX_ANNOTATION_IMPORT_BYTES) {
+                notify(
+                    documentSizeMessage(
+                        "An annotation export",
+                        MAX_ANNOTATION_IMPORT_BYTES,
+                    ),
+                    "error",
+                );
+
+                return;
+            }
             try {
                 const items = deserializeAnnotationItems(
                     JSON.parse(await file.text()),
+                    pdfDocument?.pageCount,
                 );
                 annotation.importAnnotations(items);
                 notify(
@@ -3474,7 +3516,7 @@ function usePdfEditorDocumentFiles({
                 notify("The file is not a valid annotation export.", "error");
             }
         },
-        [annotation, notify],
+        [annotation, notify, pdfDocument?.pageCount],
     );
 
     return {
@@ -5710,11 +5752,7 @@ function PdfAnnotationLinkActions({
                 disabled={!target}
                 onClick={() => {
                     if (!target) return;
-                    annotation.navigateTarget(target).wait((result) => {
-                        if (result.outcome === "uri") {
-                            window.open(result.uri, "_blank", "noopener");
-                        }
-                    }, noop);
+                    annotation.navigateTarget(target);
                 }}
             />
             <MenuButton

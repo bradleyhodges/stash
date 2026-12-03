@@ -62,13 +62,14 @@ const defaults: DomainRunners = {
         }),
 };
 
-function count(value: unknown): number | undefined {
+/** Bound each counter to the durable history limit before any totals are calculated. */
+const count = (value: unknown): number | undefined => {
     return typeof value === "number" &&
         Number.isSafeInteger(value) &&
         value >= 0
-        ? value
+        ? Math.min(value, 1_000_000_000)
         : undefined;
-}
+};
 
 /** Translate domain-specific counters without persisting payloads, identities or provider messages. */
 function result(id: string, raw: Result): JobResult {

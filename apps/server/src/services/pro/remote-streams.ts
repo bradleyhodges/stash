@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, unlink } from "node:fs/promises";
-import { dirname, isAbsolute } from "node:path";
+import { link, lstat, open, unlink } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -303,11 +303,13 @@ export async function downloadArchive(
     timeoutMs: number,
 ): Promise<void> {
     if (!isAbsolute(destination)) throw new ProError("backup_invalid");
+    const directory = dirname(destination);
+    const staging = join(directory, `.download-${randomUUID()}.tmp`);
     const limit = deadline(signal, timeoutMs);
     let response: Response | undefined;
     let file: Awaited<ReturnType<typeof open>> | undefined;
-    let written = false,
-        created = false;
+    let created = false;
+    let failure: ProError | undefined;
     let output:
         | ReturnType<Awaited<ReturnType<typeof open>>["createWriteStream"]>
         | undefined;
@@ -328,7 +330,7 @@ export async function downloadArchive(
                 response.headers.get("Content-Encoding") !== "identity")
         )
             throw new ProError("invalid_response");
-        file = await open(destination, "wx", 0o600);
+        file = await open(staging, "wx", 0o600);
         created = true;
         output = file.createWriteStream({ autoClose: false });
         const body = response.body;
@@ -343,18 +345,30 @@ export async function downloadArchive(
         // The stream retains a FileHandle reference until destroyed, even after finish.
         output.destroy();
         await file.close();
-        await syncDirectory(dirname(destination));
-        written = true;
+        cancelled(limit.signal);
+        // Link a complete archive atomically while preserving an existing destination.
+        await link(staging, destination);
+        await syncDirectory(directory);
     } catch (error) {
-        if (signal.aborted) throw new ProError("cancelled");
-        if (limit.timedOut()) throw new ProError("request_timeout");
-        if (error instanceof ProError) throw error;
-        throw new ProError("backup_invalid");
+        if (signal.aborted) failure = new ProError("cancelled");
+        else if (limit.timedOut()) failure = new ProError("request_timeout");
+        else if (error instanceof ProError) failure = error;
+        else failure = new ProError("backup_invalid");
     } finally {
         limit.close();
         output?.destroy();
-        await file?.close();
         void response?.body?.cancel().catch(() => {});
-        if (created && !written) await unlink(destination);
     }
+    // Attempt both cleanup steps and retain the original transfer failure if cleanup also fails.
+    const cleanup: unknown[] = [];
+    await file?.close().catch((error: unknown) => cleanup.push(error));
+    if (created)
+        await unlink(staging).catch((error: unknown) => cleanup.push(error));
+    if (cleanup.length)
+        throw new ProError("storage_unavailable", undefined, undefined, {
+            cause: new AggregateError(
+                failure ? [failure, ...cleanup] : cleanup,
+            ),
+        });
+    if (failure) throw failure;
 }

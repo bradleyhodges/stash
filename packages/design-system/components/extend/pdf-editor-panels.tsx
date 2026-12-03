@@ -104,8 +104,15 @@ import { IconLoader2 } from "@tabler/icons-react";
 import Image from "next/image";
 import type { degrees, ParseSpeeds, PDFDocument } from "pdf-lib";
 import * as React from "react";
+import {
+    documentSizeMessage,
+    MAX_FORM_VALUES_IMPORT_BYTES,
+    MAX_PDF_ATTACHMENT_BYTES,
+    MAX_PDF_IMPORT_BYTES,
+} from "./document-import-limits";
+import { openDocumentWebLink } from "./document-links";
 import { usePdfDocumentOwnership } from "./pdf-document-ownership";
-import { mutatePdfPages } from "./pdf-page-mutation";
+import { mutatePdfPages, openPdfPageMutationCopy } from "./pdf-page-mutation";
 
 /* -------------------------------------------------------------------------- */
 /* Thumbnails                                                                 */
@@ -349,6 +356,7 @@ function resolveBookmarkDestination(bookmark: PdfBookmarkObject): {
 export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
     const { provides: bookmark } = useBookmarkCapability();
     const { provides: scroll } = useScrollCapability();
+    const { notify } = usePdfEditor();
     const documentState = useDocumentState(documentId);
     const document = documentState?.document ?? null;
     const [bookmarks, setBookmarks] = React.useState<
@@ -383,8 +391,12 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
     const navigate = React.useCallback(
         (item: PdfBookmarkObject) => {
             const { destination, uri } = resolveBookmarkDestination(item);
-            if (uri) {
-                window.open(uri, "_blank", "noopener");
+            if (uri !== null) {
+                if (!openDocumentWebLink(uri))
+                    notify(
+                        "This bookmark does not have a valid web address.",
+                        "error",
+                    );
 
                 return;
             }
@@ -408,7 +420,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
                 behavior: "smooth",
             });
         },
-        [document, documentId, scroll],
+        [document, documentId, notify, scroll],
     );
     if (bookmarks === null) {
         return (
@@ -564,6 +576,14 @@ export function PdfEditorAttachmentsPanel({
     };
     const handleAdd = async (file: File) => {
         if (!registry || !document) return;
+        if (file.size > MAX_PDF_ATTACHMENT_BYTES) {
+            notify(
+                documentSizeMessage("An attachment", MAX_PDF_ATTACHMENT_BYTES),
+                "error",
+            );
+
+            return;
+        }
         setBusy(true);
         try {
             const data = await file.arrayBuffer();
@@ -705,8 +725,6 @@ export function PdfEditorPagesPanel({
 }) {
     const { registry } = useRegistry();
     const documentState = useDocumentState(documentId);
-    const { state: annotationState, provides: annotation } =
-        useAnnotation(documentId);
     const {
         fileName,
         getDocumentBuffer,
@@ -756,6 +774,7 @@ export function PdfEditorPagesPanel({
     const isEncrypted = document?.isEncrypted ?? false;
     const canAssemble =
         permissions.canAssembleDocument && !isEncrypted && busy === null;
+    const canExtract = !!document && canAssemble && permissions.canCopyContents;
     const hasSelection = selectedIndices.length > 0;
     const isContiguous =
         hasSelection &&
@@ -808,8 +827,7 @@ export function PdfEditorPagesPanel({
         openDialog,
         registry,
         document,
-        annotation,
-        annotationState,
+        canExtract,
         hasSelection,
         activePage,
     });
@@ -818,6 +836,7 @@ export function PdfEditorPagesPanel({
         <div className="flex h-full flex-col">
             <PdfPagesCommands
                 canAssemble={canAssemble}
+                canExtract={canExtract}
                 hasSelection={hasSelection}
                 rotateSelected={rotateSelected}
                 isContiguous={isContiguous}
@@ -826,7 +845,6 @@ export function PdfEditorPagesPanel({
                 pages={pages}
                 insertBlankAfter={insertBlankAfter}
                 appendInputRef={appendInputRef}
-                busy={busy}
                 extractSelected={extractSelected}
                 deleteSelected={deleteSelected}
                 appendFile={appendFile}
@@ -1603,6 +1621,14 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
     };
     const importLibrary = async (file: File) => {
         if (!stampCapability) return;
+        if (file.size > MAX_PDF_IMPORT_BYTES) {
+            notify(
+                documentSizeMessage("A stamp library", MAX_PDF_IMPORT_BYTES),
+                "error",
+            );
+
+            return;
+        }
         setBusy(true);
         try {
             const buffer = await file.arrayBuffer();
@@ -1717,12 +1743,18 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                             }}
                                         />
                                     </button>
-                                    {!library.readonly ? (
+                                    {!library.readonly &&
+                                    permissions.canModifyAnnotations ? (
                                         <button
                                             type="button"
                                             aria-label="Remove stamp"
                                             className="absolute top-1 right-1 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
-                                            onClick={() =>
+                                            onClick={() => {
+                                                if (
+                                                    library.readonly ||
+                                                    !permissions.canModifyAnnotations
+                                                )
+                                                    return;
                                                 stampCapability
                                                     ?.removeStampFromLibrary(
                                                         library.id,
@@ -1735,8 +1767,8 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                                                 "The stamp could not be removed.",
                                                                 "error",
                                                             ),
-                                                    )
-                                            }
+                                                    );
+                                            }}
                                         >
                                             <TrashGlyph className="size-3" />
                                         </button>
@@ -1829,9 +1861,11 @@ export function PdfEditorSignaturesPanel({
                                     <PdfEditorToolButton
                                         label="Delete signature"
                                         size="icon-xs"
-                                        onClick={() =>
-                                            provides?.removeEntry(entry.id)
-                                        }
+                                        disabled={!canPlace}
+                                        onClick={() => {
+                                            if (canPlace)
+                                                provides?.removeEntry(entry.id);
+                                        }}
                                     >
                                         <TrashGlyph className="size-3.5" />
                                     </PdfEditorToolButton>
@@ -1981,6 +2015,17 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
     };
     const importValues = async (file: File) => {
         if (!scope) return;
+        if (file.size > MAX_FORM_VALUES_IMPORT_BYTES) {
+            notify(
+                documentSizeMessage(
+                    "A form value export",
+                    MAX_FORM_VALUES_IMPORT_BYTES,
+                ),
+                "error",
+            );
+
+            return;
+        }
         try {
             const parsed = JSON.parse(await file.text()) as Record<
                 string,
@@ -2183,6 +2228,7 @@ type InlineRegistryIconProps = Omit<
 
 interface PdfPagesCommandsProps {
     canAssemble: boolean;
+    canExtract: boolean;
     hasSelection: boolean;
     rotateSelected: (delta: 90 | -90) => Promise<void>;
     isContiguous: boolean;
@@ -2191,13 +2237,13 @@ interface PdfPagesCommandsProps {
     pages: import("@embedpdf/models").PdfPageObject[];
     insertBlankAfter: () => void;
     appendInputRef: React.RefObject<HTMLInputElement | null>;
-    busy: string | null;
     extractSelected: () => Promise<void>;
     deleteSelected: () => void;
     appendFile: (file: File) => Promise<void>;
 }
 function PdfPagesCommands({
     canAssemble,
+    canExtract,
     hasSelection,
     rotateSelected,
     isContiguous,
@@ -2206,7 +2252,6 @@ function PdfPagesCommands({
     pages,
     insertBlankAfter,
     appendInputRef,
-    busy,
     extractSelected,
     deleteSelected,
     appendFile,
@@ -2266,7 +2311,7 @@ function PdfPagesCommands({
             </PdfEditorToolButton>
             <PdfEditorToolButton
                 label="Extract selected pages"
-                disabled={busy !== null || !hasSelection}
+                disabled={!canExtract || !hasSelection}
                 onClick={() => void extractSelected()}
             >
                 <ScissorsGlyph className="size-4" />
@@ -2475,12 +2520,7 @@ interface usePdfPageOperationsProps {
     ) => void;
     registry: import("@embedpdf/core").PluginRegistry | null;
     document: import("@embedpdf/models").PdfDocumentObject | null;
-    annotation:
-        | import("@embedpdf/plugin-annotation").AnnotationScope<
-              import("@embedpdf/plugin-annotation").AnnotationToolMap
-          >
-        | null;
-    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    canExtract: boolean;
     hasSelection: boolean;
     activePage: number;
 }
@@ -2495,8 +2535,7 @@ function usePdfPageOperations({
     openDialog,
     registry,
     document,
-    annotation,
-    annotationState,
+    canExtract,
     hasSelection,
     activePage,
 }: usePdfPageOperationsProps) {
@@ -2517,7 +2556,6 @@ function usePdfPageOperations({
             ]);
             if (!isCurrent()) return;
             const doc = await lib.PDFDocument.load(buffer, {
-                ignoreEncryption: true,
                 parseSpeed: lib.ParseSpeeds.Fastest,
                 updateMetadata: false,
             });
@@ -2569,13 +2607,16 @@ function usePdfPageOperations({
                     await mutatePdfPages({
                         isCurrent,
                         pages: [...selectedIndices].reverse(),
-                        commit:
-                            annotation && annotationState.hasPendingChanges
-                                ? () => annotation.commit().toPromise()
-                                : undefined,
-                        mutate: (index) =>
-                            engine.deletePage(document, index).toPromise(),
-                        save: () => engine.saveAsCopy(document).toPromise(),
+                        openCopy: async () =>
+                            openPdfPageMutationCopy(
+                                engine,
+                                await getDocumentBuffer(),
+                            ),
+                        closeCopy: (copy) =>
+                            engine.closeDocument(copy).toPromise(),
+                        mutate: (copy, index) =>
+                            engine.deletePage(copy, index).toPromise(),
+                        save: (copy) => engine.saveAsCopy(copy).toPromise(),
                         replace: (buffer) => {
                             replaceDocument(buffer, fileName);
                             notify("Delete pages applied.", "success");
@@ -2619,8 +2660,11 @@ function usePdfPageOperations({
             doc.insertPage(referenceIndex + 1, [width, height]);
         });
     };
-    const extractSelected = () =>
-        runOperation(
+    /** Export selected pages only when the document permits assembly and copying. */
+    const extractSelected = async (): Promise<void> => {
+        if (!canExtract || !hasSelection) return;
+
+        await runOperation(
             "Extract pages",
             async (doc, lib) => {
                 const output = await lib.PDFDocument.create();
@@ -2641,12 +2685,17 @@ function usePdfPageOperations({
             },
             { replace: false },
         );
-    const appendFile = (file: File) =>
-        runOperation("Append PDF", async (doc, lib) => {
+    };
+    const appendFile = async (file: File): Promise<void> => {
+        if (file.size > MAX_PDF_IMPORT_BYTES) {
+            notify(documentSizeMessage("A PDF", MAX_PDF_IMPORT_BYTES), "error");
+
+            return;
+        }
+        await runOperation("Append PDF", async (doc, lib) => {
             const source = await lib.PDFDocument.load(
                 await file.arrayBuffer(),
                 {
-                    ignoreEncryption: true,
                     parseSpeed: lib.ParseSpeeds.Fastest,
                     updateMetadata: false,
                 },
@@ -2656,6 +2705,7 @@ function usePdfPageOperations({
                 doc.addPage(page);
             });
         });
+    };
 
     return {
         rotateSelected,

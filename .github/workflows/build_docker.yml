@@ -1,5 +1,8 @@
 name: Build and verify production image
 
+permissions:
+  contents: read
+
 env:
   HUSKY: 0
   
@@ -15,18 +18,30 @@ jobs:
   image:
     name: Build production image
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - run: docker build --build-arg APP_COMMIT="$GITHUB_SHA" --tag stash:ci .
+      - name: Verify runtime files in the production image
+        run: |
+          docker run --rm --entrypoint sh stash:ci -ec '
+            test "$(id -u)" -ne 0
+            test -w /data/storage
+            test -x /entrypoint.sh
+            test -s /app/apps/web/server.js
+            test -d /app/apps/server/dist
+            node --check /app/docker/core-supervisor.mjs
+            node --check /app/docker/healthcheck.mjs
+            node -e "const m = require(\"/app/.build-info.json\"); if (m.commit !== process.env.APP_COMMIT) process.exit(1)"
+          '
 
   check:
-    name: Verify production image
+    name: Verify workspace and persistence
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_DB: merchant_rules_test
           POSTGRES_USER: postgres
@@ -39,19 +54,17 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - run: echo "node_version=$(cat .github/nodejs.version)" >> $GITHUB_ENV
-      - name: "use node ${{ env.node_version }}"
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: "${{ env.node_version }}"
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .github/nodejs.version
+          cache: pnpm
 
       - name: "Install pnpm & dependencies"
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: |
-            - recursive: true
-            - args: [--frozen-lockfile]
+        run: pnpm install --frozen-lockfile --recursive
 
       - name: Build workspace
         env:

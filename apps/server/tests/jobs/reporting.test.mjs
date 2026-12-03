@@ -19,7 +19,7 @@ const { createJobFailureReporter } = await import(
 );
 after(() => mock.reset());
 
-test("known provider keys are removed before message, stack and parameter bounds", () => {
+test("known provider keys are removed before message and stack bounds", () => {
     entries.length = 0;
     const key = "known-credential-with-a-long-secret-suffix";
     const failure = Object.assign(new Error(`${"x".repeat(1990)}${key}`), {
@@ -34,7 +34,7 @@ test("known provider keys are removed before message, stack and parameter bounds
     assert.ok(JSON.stringify(entries).includes("[redacted]"));
 });
 
-test("job diagnostics retain cause, SQL and run context while removing configured credentials", () => {
+test("job diagnostics retain cause and run context with safe database metadata", () => {
     entries.length = 0;
     const key = "provider-fixture-secret";
     const databaseFailure = Object.assign(
@@ -73,17 +73,12 @@ test("job diagnostics retain cause, SQL and run context while removing configure
         action: "retry",
     });
     assert.equal(details.error.cause.code, "40001");
-    assert.equal(
-        details.error.cause.detail,
-        "Concurrent update to merchant revision",
+    assert.equal(details.error.cause.message, "Database operation failed");
+    assert.match(details.error.cause.stack, /reporting\.test\.mjs/);
+    assert.doesNotMatch(
+        JSON.stringify(details),
+        /provider-fixture-secret|merchant revision|update merchants|parameters/,
     );
-    assert.equal(
-        details.error.cause.query,
-        "update merchants set revision = $1",
-    );
-    assert.deepEqual(details.error.cause.parameters, [7]);
-    assert.match(details.error.cause.stack, /commit failed/);
-    assert.doesNotMatch(JSON.stringify(details), /provider-fixture-secret/);
     assert.equal(failure.cause, databaseFailure);
     assert.ok(databaseFailure.message.includes(key));
 });

@@ -72,7 +72,7 @@ describe("file upload ownership", () => {
         );
         await act(async () => {
             actions.addFiles([pdf("one.pdf")]);
-            actions.addFiles([pdf("two.pdf")]);
+            actions.addFiles([pdf("one.pdf"), pdf("two.pdf")]);
             actions.addFiles([pdf("three.pdf")]);
         });
         expect(names).toEqual(["one.pdf", "two.pdf"]);
@@ -105,11 +105,30 @@ describe("file upload ownership", () => {
         root = createRoot(container);
     });
     it("cleans up previews when a single-file selection is replaced", async () => {
-        await act(async () => root.render(<Harness />));
+        const onFilesChange = vi.fn();
+        await act(async () =>
+            root.render(
+                <Harness
+                    accept="application/pdf"
+                    onFilesChange={onFilesChange}
+                />,
+            ),
+        );
         await act(async () => actions.addFiles([pdf("first.pdf")]));
+
+        await act(async () =>
+            actions.addFiles([
+                new File(["notes"], "notes.txt", { type: "text/plain" }),
+            ]),
+        );
+        expect(names).toEqual(["first.pdf"]);
+        expect(revoke).not.toHaveBeenCalled();
+        expect(onFilesChange).toHaveBeenCalledTimes(1);
+
         await act(async () => actions.addFiles([pdf("second.pdf")]));
         expect(names).toEqual(["second.pdf"]);
         expect(revoke).toHaveBeenCalledExactlyOnceWith(created[0]);
+        expect(onFilesChange).toHaveBeenCalledTimes(2);
     });
     it("releases each component preview once on replacement and unmount", async () => {
         const onFilesChange = vi.fn();

@@ -16,8 +16,9 @@ release version and tag history.
    `vX.Y.Z` and `latest` image tags to GHCR, and publishes the matching Git tag
    and GitHub Release with the rendered notes and their JSON source.
 
-Pushing a version tag directly runs lint, type checks, and release-note
-validation, then creates or updates its GitHub Release. Use the `stable`
+Pushing a version tag directly first verifies that its commit is in `stable`
+history. It then runs lint, type checks, and release-note validation before
+creating or updating its GitHub Release. Use the `stable`
 dispatch for a release that also builds and ships the GHCR image.
 
 `fix` and `perf` generate patch releases, `feat` generates minor releases, and

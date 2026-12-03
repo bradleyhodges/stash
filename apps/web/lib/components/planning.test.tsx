@@ -487,6 +487,10 @@ describe("planning scenarios", () => {
             );
             await enter("Units", "");
             expect(metric("Realised gain / loss")).toBeUndefined();
+            expect(container.querySelector('[role="alert"]')).toBeNull();
+            await check(
+                "This is the complete acquisition and disposal history for this scenario",
+            );
             expect(container.querySelector('[role="alert"]')).not.toBeNull();
             await act(async () => button("Remove").click());
             await act(async () => button("Remove").click());

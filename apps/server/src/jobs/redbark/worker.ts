@@ -1,6 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { RedbarkApiError, type RedbarkClient } from "@repo/redbark";
+import { REDBARK_CONSUMER_LEASE_SECONDS } from "@repo/database/redbark/commands";
+import {
+    RedbarkApiError,
+    type RedbarkClient,
+    RedbarkClientError,
+} from "@repo/redbark";
 import type { Account } from "@repo/redbark/types";
 
 import type { JobFailureReporter } from "../reporting.js";
@@ -25,10 +30,41 @@ export interface WorkerOptions {
 }
 
 /** Bounded, sequential, checkpointed worker. Pending work survives crashes and deployment restarts. */
-export async function consume(options: WorkerOptions) {
-    const { store, client, credentialId: credential, signal } = options;
+export const consume = async (options: WorkerOptions) => {
+    const { store, client, credentialId: credential } = options;
+    options.signal.throwIfAborted();
     const acquired = await store.call("acquire");
     if (!acquired.acquired) return { status: "busy" };
+
+    const lease = new AbortController();
+    const signal = AbortSignal.any([options.signal, lease.signal]);
+    let heartbeat: ReturnType<typeof setTimeout> | undefined;
+    let renewal: Promise<void> | undefined;
+    let finishing = false;
+
+    /** Keep the database fence valid while the worker waits on network requests or rate gates. */
+    const scheduleRenewal = (): void => {
+        if (finishing || signal.aborted) return;
+
+        heartbeat = setTimeout(
+            () => {
+                renewal = store.call("renew").then(
+                    ({ owned }) => {
+                        if (owned !== true)
+                            lease.abort(
+                                new ConsumerError("lease_or_revision_lost"),
+                            );
+                        scheduleRenewal();
+                    },
+                    (error: unknown) => lease.abort(error),
+                );
+            },
+            (REDBARK_CONSUMER_LEASE_SECONDS * 1000) / 3,
+        );
+        heartbeat.unref();
+    };
+    scheduleRenewal();
+
     const now = options.now ?? Date.now;
     const pause =
         options.pause ??
@@ -38,7 +74,8 @@ export async function consume(options: WorkerOptions) {
     const nextAllowed: Record<string, number> = {};
     let pages = 0;
     let failures = 0;
-    try {
+    /** Page and checkpoint while this invocation owns the renewable database fence. */
+    const consumePages = async () => {
         // Charge the profile read to the cheap tier and honour an earlier process's cooldown.
         const gate = await store.call("profile", {
             credential,
@@ -58,6 +95,7 @@ export async function consume(options: WorkerOptions) {
 
             return { status: "deferred", pages, failures, deferred: 1 };
         }
+        signal.throwIfAborted();
         if (!profile.id || profile.object !== "account")
             throw new ConsumerError("invalid_account_profile");
         if (gate.enqueue)
@@ -125,6 +163,7 @@ export async function consume(options: WorkerOptions) {
                     input,
                     { signal },
                 );
+                signal.throwIfAborted();
                 stage = "transform";
                 const commit = pageCommit(
                     task,
@@ -201,7 +240,11 @@ export async function consume(options: WorkerOptions) {
                     api?.status === 404 ||
                     api?.status === 410;
                 const retry =
-                    !api || [500, 502, 503, 504, 424].includes(api.status);
+                    task.attempts < 4 &&
+                    ((api !== undefined &&
+                        [500, 502, 503, 504, 424].includes(api.status)) ||
+                        (error instanceof RedbarkClientError &&
+                            ["network", "timeout"].includes(error.code)));
                 const code =
                     api?.error?.code ??
                     (error instanceof ConsumerError
@@ -237,7 +280,33 @@ export async function consume(options: WorkerOptions) {
         }
 
         return { status: "pending", pages, failures };
-    } finally {
-        await store.call("release");
+    };
+
+    let outcome:
+        | { ok: true; value: Awaited<ReturnType<typeof consumePages>> }
+        | { ok: false; error: unknown };
+    try {
+        outcome = { ok: true, value: await consumePages() };
+    } catch (error) {
+        outcome = {
+            ok: false,
+            error: lease.signal.aborted ? lease.signal.reason : error,
+        };
     }
-}
+    finishing = true;
+    clearTimeout(heartbeat);
+    await renewal;
+
+    // A late lease loss or cleanup failure cannot replace an earlier operation failure.
+    try {
+        await store.call("release");
+    } catch (error) {
+        const lost =
+            error instanceof ConsumerError &&
+            error.code === "lease_or_revision_lost";
+        if (outcome.ok && !lease.signal.aborted && !lost) throw error;
+    }
+    if (!outcome.ok) throw outcome.error;
+    lease.signal.throwIfAborted();
+    return outcome.value;
+};

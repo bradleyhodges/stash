@@ -99,11 +99,13 @@ const describeSpendingPace = (
         return `Level with this point in ${monthName(periods.previous.from)}`;
 
     // Use the previous month's spending to decide between a dollar and percentage comparison.
-    const ratio = pace.previousToDate ? pace.spent / pace.previousToDate : 0;
-    if (Math.abs(ratio) > 0.5 || pace.spent < 300)
+    const change = pace.previousToDate
+        ? pace.difference / pace.previousToDate
+        : null;
+    if (change === null || Math.abs(change) > 0.5 || pace.spent < 300)
         return `${amount(Math.abs(pace.difference))} ${pace.difference > 0 ? "more" : "less"} this month`;
 
-    return `${pace.difference > 0 ? "+" : "-"}${(ratio * 100).toFixed(2)}% this month`;
+    return `${change > 0 ? "+" : "-"}${(Math.abs(change) * 100).toFixed(2)}% this month`;
 };
 
 /** Classifies spending outside the five-percent tolerance for months with comparable activity. */
@@ -197,9 +199,11 @@ const cashBufferMetric = (
         ),
         trendDirection: "neutral",
         help:
-            monthlySpending == null
-                ? "This is the amount of cash you have in your bank accounts that are not linked to a loan, divided by your average monthly spending in the last three complete months."
-                : `This is worked out by considering the ${amount(cash)} left in your bank accounts after your spending of ~${amount(monthlySpending)} in a typical month.`,
+            buffer.failed || !buffer.value
+                ? undefined
+                : monthlySpending == null
+                  ? "Spending history is insufficient to estimate months of cover. This shows the cash available in bank accounts without a linked loan."
+                  : `Months of cover divide your ${amount(cash)} in available cash by your average monthly spending of ${amount(monthlySpending)}.`,
     };
 };
 

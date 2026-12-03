@@ -23,15 +23,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-// Override the worker URL with NEXT_PUBLIC_MAPLIBRE_WORKER_URL
-// to self-host the MapLibre worker. Otherwise, use the CDN worker
-const workerUrl = `https://unpkg.com/maplibre-gl@${MapLibreGL.getVersion()}/dist/maplibre-gl-worker.mjs`;
-
-MapLibreGL.setWorkerUrl(workerUrl);
-
 import { mapStyles as defaultStyles } from "./map-styles";
 
 export { mapStyles } from "./map-styles";
+
+// Serve the worker from the same build as the MapLibre client.
+MapLibreGL.setWorkerUrl(
+    new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
+);
 
 /** Forward asynchronous worker failures through the map's error event channel. */
 const reportSourceError = (map: MapLibreGL.Map, error: unknown): void => {
@@ -56,6 +55,11 @@ const updateGeoJSONData = (
     void source.setData(data).catch((error: unknown) => {
         if (map.getSource(sourceId) === source) reportSourceError(map, error);
     });
+};
+
+const emptyGeoJSON: GeoJSON.FeatureCollection = {
+    type: "FeatureCollection",
+    features: [],
 };
 
 // A tile-less, dependency-free style with a transparent background. Use it for
@@ -1211,11 +1215,7 @@ function MapRoute({
 
         map.addSource(sourceId, {
             type: "geojson",
-            data: {
-                type: "Feature",
-                properties: {},
-                geometry: { type: "LineString", coordinates: [] },
-            },
+            data: emptyGeoJSON,
         });
 
         map.addLayer({
@@ -1240,17 +1240,31 @@ function MapRoute({
             }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isLoaded, map]);
+    }, [isLoaded, map, layerId, sourceId]);
 
-    // When coordinates change, update the source data
+    // Clear the previous route whenever the new coordinates cannot form a line.
     useEffect(() => {
-        if (!isLoaded || !map || coordinates.length < 2) return;
+        if (!isLoaded || !map) return;
+        const valid =
+            coordinates.length >= 2 &&
+            coordinates.every(
+                ([longitude, latitude]) =>
+                    Number.isFinite(longitude) &&
+                    Number.isFinite(latitude) &&
+                    Math.abs(latitude) <= 90,
+            );
 
-        updateGeoJSONData(map, sourceId, {
-            type: "Feature",
-            properties: {},
-            geometry: { type: "LineString", coordinates },
-        });
+        updateGeoJSONData(
+            map,
+            sourceId,
+            valid
+                ? {
+                      type: "Feature",
+                      properties: {},
+                      geometry: { type: "LineString", coordinates },
+                  }
+                : emptyGeoJSON,
+        );
     }, [isLoaded, map, coordinates, sourceId]);
 
     useEffect(() => {
@@ -1428,7 +1442,7 @@ function MapGeoJSON<
         latestRef.current = { onClick, onHover };
     }, [onClick, onHover]);
 
-    // Add source on mount.
+    // The ID mapping is immutable on a MapLibre source.
     useEffect(() => {
         if (!isLoaded || !map) return;
 
@@ -1448,7 +1462,7 @@ function MapGeoJSON<
             }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isLoaded, map]);
+    }, [isLoaded, map, sourceId, lineLayerId, fillLayerId, promoteId]);
 
     // Sync data when it changes.
     useEffect(() => {
@@ -1462,6 +1476,8 @@ function MapGeoJSON<
 
         const source = map.getSource(sourceId);
         if (!source) return;
+        const anchor =
+            beforeId && map.getLayer(beforeId) ? beforeId : undefined;
 
         if (showFill && !map.getLayer(fillLayerId)) {
             map.addLayer(
@@ -1471,7 +1487,7 @@ function MapGeoJSON<
                     source: sourceId,
                     paint: mergedFillPaint,
                 },
-                beforeId,
+                map.getLayer(lineLayerId) ? lineLayerId : anchor,
             );
         } else if (!showFill && map.getLayer(fillLayerId)) {
             map.removeLayer(fillLayerId);
@@ -1485,7 +1501,7 @@ function MapGeoJSON<
                     source: sourceId,
                     paint: mergedLinePaint,
                 },
-                beforeId,
+                anchor,
             );
         } else if (!showLine && map.getLayer(lineLayerId)) {
             map.removeLayer(lineLayerId);
@@ -1520,7 +1536,19 @@ function MapGeoJSON<
         mergedFillPaint,
         mergedLinePaint,
         beforeId,
+        promoteId,
     ]);
+
+    // Move the fill before the line when placing both against the same anchor.
+    useEffect(() => {
+        if (!isLoaded || !map) return;
+
+        const anchor =
+            beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+        if (anchor === fillLayerId || anchor === lineLayerId) return;
+        if (map.getLayer(fillLayerId)) map.moveLayer(fillLayerId, anchor);
+        if (map.getLayer(lineLayerId)) map.moveLayer(lineLayerId, anchor);
+    }, [beforeId, fillLayerId, isLoaded, lineLayerId, map]);
 
     // Interaction handlers (bound to the fill layer).
     useEffect(() => {
@@ -1590,7 +1618,15 @@ function MapGeoJSON<
             setHover(null);
             map.getCanvas().style.cursor = "";
         };
-    }, [isLoaded, map, fillLayerId, sourceId, interactive, showFill]);
+    }, [
+        isLoaded,
+        map,
+        fillLayerId,
+        sourceId,
+        interactive,
+        showFill,
+        promoteId,
+    ]);
 
     return null;
 }
@@ -2010,6 +2046,7 @@ function MapClusterLayer<
     const clusterLayerId = `clusters-${id}`;
     const clusterCountLayerId = `cluster-count-${id}`;
     const unclusteredLayerId = `unclustered-point-${id}`;
+    const loadedData = useRef<typeof data | undefined>(undefined);
 
     const stylePropsRef = useRef({
         clusterColors,
@@ -2029,6 +2066,7 @@ function MapClusterLayer<
             clusterMaxZoom,
             clusterRadius,
         });
+        loadedData.current = data;
 
         // Add cluster circles layer
         map.addLayer({
@@ -2107,12 +2145,33 @@ function MapClusterLayer<
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isLoaded, map, sourceId]);
 
-    // Update source data when data prop changes (only for non-URL data)
+    // Update both inline GeoJSON and URL-backed sources without rebuilding layers.
     useEffect(() => {
-        if (!isLoaded || !map || typeof data === "string") return;
+        if (!isLoaded || !map || loadedData.current === data) return;
 
+        loadedData.current = data;
         updateGeoJSONData(map, sourceId, data);
     }, [isLoaded, map, data, sourceId]);
+
+    useEffect(() => {
+        if (!isLoaded || !map) return;
+        const source = map.getSource(sourceId);
+        if (!(source instanceof MapLibreGL.GeoJSONSource)) return;
+
+        const previous = source.getClusterOptions();
+        if (
+            previous.clusterRadius === clusterRadius &&
+            previous.clusterMaxZoom === clusterMaxZoom
+        )
+            return;
+
+        void source
+            .setClusterOptions({ cluster: true, clusterRadius, clusterMaxZoom })
+            .catch((error: unknown) => {
+                if (map.getSource(sourceId) === source)
+                    reportSourceError(map, error);
+            });
+    }, [clusterMaxZoom, clusterRadius, isLoaded, map, sourceId]);
 
     // Update layer styles when props change
     useEffect(() => {

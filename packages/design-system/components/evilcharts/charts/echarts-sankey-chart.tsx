@@ -1242,20 +1242,20 @@ export function EChartsSankeyChart({
         nodeValues,
     };
 
+    const selectedNodeRef = useRef<string | null>(defaultSelectedNode);
     const toggleSelection = useCallback(
         (name: string) => {
-            setSelectedNode((prev) => {
-                const next = prev === name ? null : name;
-                const { onSelectionChange: cb, nodeValues: values } =
-                    live.handlers;
-                cb?.(
-                    next === null
-                        ? null
-                        : { dataKey: next, value: values[next] ?? 0 },
-                );
+            // Record the input immediately so two clicks in one render still toggle.
+            const next = selectedNodeRef.current === name ? null : name;
+            selectedNodeRef.current = next;
+            setSelectedNode(next);
 
-                return next;
-            });
+            const { onSelectionChange: notify, nodeValues } = live.handlers;
+            notify?.(
+                next === null
+                    ? null
+                    : { dataKey: next, value: nodeValues[next] ?? 0 },
+            );
         },
         [live],
     );

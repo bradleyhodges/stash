@@ -32,6 +32,13 @@ test("configuration and preflight failures return static codes without opening a
         },
         { input: "relative.dump" },
         { timeoutMs: 0 },
+        {
+            env: {
+                ...options.env,
+                STASH_RECOVERY_DATABASE_MAX_BYTES: "Infinity",
+            },
+        },
+        { env: { ...options.env, STASH_RECOVERY_DATABASE_MAX_BYTES: "0" } },
         { expectedMigrations: [] },
     ])
         await assert.rejects(

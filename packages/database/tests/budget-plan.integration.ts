@@ -12,7 +12,7 @@ import { liabilityDto } from "../wealth/read";
 import { writeWealthInTransaction } from "../wealth/write";
 
 async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
     const db = transactionClient();
     try {
         const users = await db<

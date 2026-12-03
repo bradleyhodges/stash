@@ -1453,18 +1453,29 @@ function RotationPropertyControl({
 /* Widget (form field) properties                                             */
 /* -------------------------------------------------------------------------- */
 
-function WidgetProperties({
+/** Edit field definitions only when the document permits annotation changes. */
+const WidgetProperties = ({
+    canEdit,
     documentId,
     widget,
 }: {
+    canEdit: boolean;
     documentId: string;
     widget: PdfWidgetAnnoObject;
-}) {
+}): React.JSX.Element => {
     const { provides: annotation } = useAnnotation(documentId);
     const { provides: form } = useFormCapability();
     const { openDialog, notify } = usePdfEditor();
     const [nameDraft, setNameDraft] = React.useState(widget.field.name);
     const [nameError, setNameError] = React.useState<string | null>(null);
+    const editable = React.useRef(canEdit);
+    // Pending confirmations must check permission at the time of the mutation.
+    React.useLayoutEffect(() => {
+        editable.current = canEdit;
+        return () => {
+            editable.current = false;
+        };
+    }, [canEdit]);
     const field = widget.field;
     const fieldLabel = getFormFieldTypeLabel(field.type);
     const [previousField, setPreviousField] = React.useState({
@@ -1481,6 +1492,8 @@ function WidgetProperties({
     }
     const updateField = React.useCallback(
         (patch: Partial<PdfWidgetAnnoField>) => {
+            if (!editable.current) return;
+
             annotation?.updateAnnotations([
                 {
                     pageIndex: widget.pageIndex,
@@ -1500,7 +1513,10 @@ function WidgetProperties({
         const current = field.flag ?? PDF_FORM_FIELD_FLAG.NONE;
         updateField({ flag: enabled ? current | flag : current & ~flag });
     };
-    const commitName = () => {
+    /** Rename the field, requesting confirmation for a shared field definition. */
+    const commitName = (): void => {
+        if (!editable.current) return;
+
         const nextName = nameDraft.trim();
         if (!form || !nextName || nextName === field.name) {
             setNameDraft(field.name);
@@ -1509,6 +1525,8 @@ function WidgetProperties({
         }
         form.renameField(widget.id, nextName, documentId).wait(
             (result) => {
+                if (!editable.current) return;
+
                 setNameError(null);
                 if (result.outcome === "conflict") {
                     openDialog({
@@ -1517,6 +1535,8 @@ function WidgetProperties({
                         description: `A ${fieldLabel.toLowerCase()} named "${result.fieldName}" already exists. Sharing makes both widgets show the same value.`,
                         confirmLabel: "Share field",
                         onConfirm: () => {
+                            if (!editable.current) return;
+
                             form.shareField(
                                 widget.id,
                                 result.targetAnnotationId,
@@ -1546,7 +1566,10 @@ function WidgetProperties({
 
     return (
         <PdfEditorSection title={`${fieldLabel} settings`}>
-            <div className="space-y-3">
+            <fieldset
+                disabled={!canEdit}
+                className="space-y-3 disabled:opacity-60"
+            >
                 <div className="space-y-1.5">
                     <PdfEditorFieldLabel
                         htmlFor={`pdf-editor-field-name-${widget.id}`}
@@ -1627,6 +1650,7 @@ function WidgetProperties({
 
                 <div className="space-y-0.5">
                     <PropertySwitch
+                        disabled={!canEdit}
                         checked={Boolean(
                             field.flag & PDF_FORM_FIELD_FLAG.READONLY,
                         )}
@@ -1636,6 +1660,7 @@ function WidgetProperties({
                         label="Read only"
                     />
                     <PropertySwitch
+                        disabled={!canEdit}
                         checked={Boolean(
                             field.flag & PDF_FORM_FIELD_FLAG.REQUIRED,
                         )}
@@ -1647,6 +1672,7 @@ function WidgetProperties({
                     {isTextField ? (
                         <>
                             <PropertySwitch
+                                disabled={!canEdit}
                                 checked={Boolean(
                                     field.flag &
                                         PDF_FORM_FIELD_FLAG.TEXT_MULTIPLINE,
@@ -1661,7 +1687,7 @@ function WidgetProperties({
                             />
                             <PropertySwitch
                                 checked={isComb}
-                                disabled={maxLength <= 0}
+                                disabled={!canEdit || maxLength <= 0}
                                 onCheckedChange={(checked) =>
                                     toggleFlag(
                                         PDF_FORM_FIELD_FLAG.TEXT_COMB,
@@ -1675,6 +1701,7 @@ function WidgetProperties({
                     ) : null}
                     {field.type === PDF_FORM_FIELD_TYPE.LISTBOX ? (
                         <PropertySwitch
+                            disabled={!canEdit}
                             checked={Boolean(
                                 field.flag &
                                     PDF_FORM_FIELD_FLAG.CHOICE_MULTL_SELECT,
@@ -1689,10 +1716,10 @@ function WidgetProperties({
                         />
                     ) : null}
                 </div>
-            </div>
+            </fieldset>
         </PdfEditorSection>
     );
-}
+};
 /* -------------------------------------------------------------------------- */
 /* Panel                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -1754,6 +1781,8 @@ export function PdfEditorPropertiesPanel({
 
             {single && isWidget ? (
                 <WidgetProperties
+                    key={`${documentId}:${single.object.id}`}
+                    canEdit={canEdit}
                     documentId={documentId}
                     widget={single.object as PdfWidgetAnnoObject}
                 />

@@ -16,6 +16,7 @@ import {
     getInstanceConfig,
     getStoredInstanceConfig,
 } from "@repo/database/instance-config";
+import { applyEnvironmentOverrides } from "@repo/database/instance-config/resolve";
 import type { InstanceConfig } from "@repo/database/instance-config/schema";
 import { count, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
@@ -237,16 +238,19 @@ export async function readAdminSettings(userId: string, page = 1) {
           )
         : [];
 
+    // Use the same effective secrets as delivery while retaining the stored editor values.
+    const credentials = notificationSecrets(
+        applyEnvironmentOverrides(app.values),
+    );
+
     return {
         version: app.version,
         settings: app.config,
         updatedAt: app.updated_at,
         credentials: {
-            resend:
-                !!app.secrets.resendToken ||
-                !!process.env.STASH_NOTIFY_EMAIL_RESEND_API_KEY,
-            twilio: !!app.secrets.twilioAuthToken,
-            push: !!app.secrets.vapidPrivateKey,
+            resend: Boolean(credentials.resendToken),
+            twilio: Boolean(credentials.twilioAuthToken),
+            push: Boolean(credentials.vapidPrivateKey),
         },
         encryptionReady: encryptionReady(),
         users: people.map((u) => ({

@@ -65,9 +65,9 @@ describe("native receipt query boundaries", () => {
             mocks.page.mock.calls[0][1],
         );
         expect(statement.sql).toContain(
-            'a."user"=$1 and a.is_livemode=true and u."user"=$2',
+            'a."user"=$1 and a.is_livemode=$2 and u."user"=$3',
         );
-        expect(statement.params.slice(0, 2)).toEqual(["owner", "owner"]);
+        expect(statement.params.slice(0, 3)).toEqual(["owner", true, "owner"]);
         expect(statement.sql).toContain(
             "a.deleted_at is null and t.deleted_at is null and t.status='posted'",
         );

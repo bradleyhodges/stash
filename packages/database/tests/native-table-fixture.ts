@@ -51,7 +51,7 @@ export async function nativeTableFixture(
         connection: { statement_timeout: 15000 },
     });
     clients.push(client);
-    await client`begin`;
+    await client`begin isolation level repeatable read`;
     const tables: Record<string, FixtureRow[]> = structuredClone({
         instance_config: [{ singleton: true, currency: "AUD" }],
         ...input,
@@ -221,12 +221,25 @@ export async function nativeTableFixture(
             params as never[],
         );
     };
+    const fixtureClient = Object.assign(
+        (...args: unknown[]) => Reflect.apply(client, client, args),
+        client,
+        { unsafe },
+    ) as typeof client;
+    // The fixture already owns its snapshot and temp tables on this connection.
+    const begin = (
+        options: string,
+        work: (transaction: Pick<typeof client, "unsafe">) => Promise<unknown>,
+    ): Promise<unknown> => {
+        if (options !== "isolation level repeatable read read only")
+            throw new Error(
+                "Native table fixtures only support read snapshots",
+            );
+
+        return work(fixtureClient);
+    };
     const db = drizzle({
-        client: Object.assign(
-            (...args: unknown[]) => Reflect.apply(client, client, args),
-            client,
-            { unsafe },
-        ) as typeof client,
+        client: Object.assign(fixtureClient, { begin }),
     }) as DatabaseClient;
 
     return { db, calls };

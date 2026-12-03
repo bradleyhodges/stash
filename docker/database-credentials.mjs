@@ -1,6 +1,16 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { constants } from "node:fs";
+import {
+    chmod,
+    link,
+    lstat,
+    mkdir,
+    open,
+    rename,
+    rm,
+    stat,
+} from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 class DatabaseCredentialsError extends Error {}
@@ -46,6 +56,13 @@ function validatePassword(password, label) {
     }
 }
 
+/** Restrict existing secret volumes as well as directories created on first startup. */
+async function secureDirectory(directory) {
+    const entry = await lstat(directory);
+    if (!entry.isDirectory()) throw new Error("Invalid credential directory");
+    await chmod(directory, 0o700);
+}
+
 async function passwordPlan(
     directory,
     supplied,
@@ -55,7 +72,22 @@ async function passwordPlan(
 ) {
     let existing;
     try {
-        existing = await readFile(join(directory, "password"), "utf8");
+        await secureDirectory(directory);
+        const path = join(directory, "password");
+        if (!(await lstat(path)).isFile())
+            throw new Error("Invalid credential file");
+        const file = await open(
+            path,
+            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+        );
+        try {
+            if (!(await file.stat()).isFile())
+                throw new Error("Invalid credential file");
+            await file.chmod(0o600);
+            existing = await file.readFile("utf8");
+        } finally {
+            await file.close();
+        }
     } catch (error) {
         if (error.code !== "ENOENT") {
             throw new DatabaseCredentialsError(
@@ -85,20 +117,46 @@ async function passwordPlan(
     };
 }
 
+/** Persist directory changes before another container can consume the credentials. */
+async function syncDirectory(directory) {
+    if (process.platform === "win32") return;
+    const file = await open(directory, "r");
+    try {
+        await file.sync();
+    } finally {
+        await file.close();
+    }
+}
+
+/** Publish only a complete credential, preserving existing password files. */
+async function publishSecret(directory, name, value, replace) {
+    const temporary = join(
+        directory,
+        `.${name}-${randomBytes(8).toString("hex")}`,
+    );
+    const destination = join(directory, name);
+    const file = await open(temporary, "wx", 0o600);
+    try {
+        try {
+            await file.writeFile(value);
+            await file.sync();
+        } finally {
+            await file.close();
+        }
+        if (replace) await rename(temporary, destination);
+        else await link(temporary, destination);
+    } finally {
+        await rm(temporary, { force: true });
+    }
+    await syncDirectory(directory);
+}
+
+/** Persist the derived URL using the same durability guarantees as the password. */
 async function writeConnectionUrl(directory, username, password) {
     const url = new URL("postgresql://postgres:5432/stash");
     url.username = username;
     url.password = password;
-    const temporary = join(
-        directory,
-        `.database-url-${randomBytes(8).toString("hex")}`,
-    );
-    try {
-        await writeFile(temporary, url.toString(), { flag: "wx", mode: 0o644 });
-        await rename(temporary, join(directory, "database-url"));
-    } finally {
-        await rm(temporary, { force: true });
-    }
+    await publishSecret(directory, "database-url", url.toString(), true);
 }
 
 /** Provision distinct durable credentials; a restart must never rotate the database's passwords. */
@@ -127,13 +185,16 @@ export async function provisionDatabaseCredentials(
         ),
     ]);
     for (const plan of plans) {
-        await mkdir(plan.directory, { recursive: true, mode: 0o755 });
-        if (plan.create) {
-            await writeFile(join(plan.directory, "password"), plan.password, {
-                flag: "wx",
-                mode: 0o644,
-            });
-        }
+        await mkdir(plan.directory, { recursive: true, mode: 0o700 });
+        await secureDirectory(plan.directory);
+        await syncDirectory(dirname(plan.directory));
+        if (plan.create)
+            await publishSecret(
+                plan.directory,
+                "password",
+                plan.password,
+                false,
+            );
     }
     await writeConnectionUrl(adminDirectory, "stash_admin", plans[0].password);
     await writeConnectionUrl(

@@ -3,8 +3,7 @@
 import { Breadcrumbs } from "@repo/design-system/components/kumo/components/breadcrumbs";
 import { House } from "lucide-react";
 import { usePathname } from "next/navigation";
-import Router from "next/router";
-import { Fragment, useSyncExternalStore } from "react";
+import { Fragment } from "react";
 
 import { getBreadcrumbTrail } from "@/app/conf/routes";
 import {
@@ -12,79 +11,10 @@ import {
     useBreadcrumbs,
 } from "@/app/context/breadcrumbs/provider";
 
-const routeLoadingListeners = new Set<() => void>();
-let routeLoadingSnapshot = false;
-let routeLoadingEventsAttached = false;
-
-const notifyRouteLoadingListeners = () => {
-    for (const listener of routeLoadingListeners) {
-        listener();
-    }
-};
-
-const setRouteLoadingSnapshot = (loading: boolean) => {
-    if (routeLoadingSnapshot === loading) {
-        return;
-    }
-
-    routeLoadingSnapshot = loading;
-    notifyRouteLoadingListeners();
-};
-
-const handleRouteChangeStart = () => {
-    setRouteLoadingSnapshot(true);
-};
-
-const handleRouteChangeEnd = () => {
-    setRouteLoadingSnapshot(false);
-};
-
-const attachRouteLoadingEvents = () => {
-    if (routeLoadingEventsAttached) {
-        return;
-    }
-
-    Router.events.on("routeChangeStart", handleRouteChangeStart);
-    Router.events.on("routeChangeComplete", handleRouteChangeEnd);
-    Router.events.on("routeChangeError", handleRouteChangeEnd);
-    routeLoadingEventsAttached = true;
-};
-
-const detachRouteLoadingEvents = () => {
-    if (!routeLoadingEventsAttached) {
-        return;
-    }
-
-    Router.events.off("routeChangeStart", handleRouteChangeStart);
-    Router.events.off("routeChangeComplete", handleRouteChangeEnd);
-    Router.events.off("routeChangeError", handleRouteChangeEnd);
-    routeLoadingEventsAttached = false;
-};
-
-const subscribeRouteLoading = (listener: () => void) => {
-    routeLoadingListeners.add(listener);
-    attachRouteLoadingEvents();
-
-    return () => {
-        routeLoadingListeners.delete(listener);
-
-        if (routeLoadingListeners.size === 0) {
-            detachRouteLoadingEvents();
-        }
-    };
-};
-
-const getRouteLoadingSnapshot = () => routeLoadingSnapshot;
-const getServerRouteLoadingSnapshot = () => false;
-
+/** Render the committed App Router path and breadcrumb data still loading on that path. */
 export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
     const pathname = usePathname();
     const { state } = useBreadcrumbs();
-    const loadingPage = useSyncExternalStore(
-        subscribeRouteLoading,
-        getRouteLoadingSnapshot,
-        getServerRouteLoadingSnapshot,
-    );
 
     // Build the breadcrumb trail
     const breadcrumbs = getBreadcrumbTrail(pathname);
@@ -137,7 +67,6 @@ export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
                         const isLast = index === crumbsToRender.length - 1;
                         const isFirst = index === 0;
                         const isLoading =
-                            loadingPage ||
                             Boolean(state?.currentLoading) ||
                             Boolean(route.loading);
 

@@ -71,7 +71,7 @@ export const InitialStep = () => {
             </div>
 
             <div className="flex flex-col">
-                <div className="relative flex flex-row items-center justify-center gap-2 before:absolute before:top-1/2 before:left-0 before:z-0 before:h-full before:h-px before:w-full before:bg-gray-200 before:content-['']">
+                <div className="relative flex flex-row items-center justify-center gap-2 before:absolute before:top-1/2 before:left-0 before:z-0 before:h-full before:w-full before:bg-gray-200 before:content-['']">
                     <span className="relative z-5 bg-white px-2 text-sm font-medium">
                         or restore
                     </span>

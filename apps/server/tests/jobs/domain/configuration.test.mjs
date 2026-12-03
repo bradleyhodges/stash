@@ -103,6 +103,7 @@ mock.module(moduleUrl("database/stripe/store.ts"), {
 });
 mock.module(moduleUrl("database/redbark/commands.ts"), {
     exports: {
+        REDBARK_CONSUMER_LEASE_SECONDS: 330,
         redbarkCommand: async () => {
             state.redbarkCommands++;
             throw new Error("Unexpected Redbark command");

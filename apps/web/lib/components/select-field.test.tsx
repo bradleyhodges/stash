@@ -139,6 +139,23 @@ it.each([
     },
 );
 
+it("includes a named timezone in native form data and omits disabled fields", async () => {
+    const form = (disabled = false) => (
+        <form>
+            <TimezoneSelectField
+                name="timezone"
+                label="Time zone"
+                defaultValue="Australia/Perth"
+                disabled={disabled}
+            />
+        </form>
+    );
+    await act(async () => root.render(form()));
+    expect(selected("timezone")).toBe("Australia/Perth");
+    await act(async () => root.render(form(true)));
+    expect(selected("timezone")).toBeNull();
+});
+
 it("reuses zone formatters and refreshes seasonal offsets when reopened", async () => {
     // jsdom omits the scrolling API used to reveal the highlighted command.
     const scroll = Object.getOwnPropertyDescriptor(

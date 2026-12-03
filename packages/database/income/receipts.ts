@@ -82,7 +82,7 @@ export async function bankCandidates(
             join stash.user_redbark u on u.id=t.user_redbark_id
             left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id
             left join stash.merchant m on m.id=t.merchant_id
-            where a."user"=${user} and a.is_livemode=true and u."user"=${user}
+            where a."user"=${user} and a.is_livemode=${q.mode === "live"} and u."user"=${user}
                 and a.deleted_at is null and t.deleted_at is null and t.status='posted'
                 and t.date>=${addDays(q.from, -1)} and t.date<${addDays(q.to, 2)}
                 and ${q.bankView === "debits" ? sql`t.amount<0` : sql`(t.amount<>0 or t.amount is null)`}

@@ -1,7 +1,10 @@
 import { recurrenceBetween } from "@repo/database/budget/recurrence";
 import { recurringSchedule } from "@repo/database/budget/schedule";
 import { transactionIdentity } from "@repo/database/budget-matching/matcher";
-import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
+import {
+    MAX_RECURRING_PAYMENT_SEEDS,
+    type RecurringSuggestionWithEvidence,
+} from "@repo/database/transactions/types";
 import { recordLink } from "@repo/shared/records/links";
 import { median } from "simple-statistics";
 
@@ -119,9 +122,14 @@ export function detectRecurring(
     }
     const result: RecurringSuggestionWithEvidence[] = [];
     for (const [key, entries] of groups) {
-        const ordered = entries.sort((a, b) =>
+        const chronological = entries.sort((a, b) =>
             (a.date ?? "").localeCompare(b.date ?? ""),
         );
+        // Income terms must be derived from the same bounded evidence verified on save.
+        const ordered =
+            (chronological[0]?.amount ?? 0) > 0
+                ? chronological.slice(-MAX_RECURRING_PAYMENT_SEEDS)
+                : chronological;
         if (ordered.length < 3) continue;
         const dates = ordered.map((row) => row.date?.slice(0, 10) ?? "");
         if (new Set(dates).size !== dates.length) continue;
@@ -185,7 +193,9 @@ export function detectRecurring(
             firstDate: dates[0],
             lastDate,
             confidence: ordered.length >= 5 ? "high" : "medium",
-            seedTransactions: ordered.slice(-50).map(transactionIdentity),
+            seedTransactions: ordered
+                .slice(-MAX_RECURRING_PAYMENT_SEEDS)
+                .map(transactionIdentity),
         });
     }
 

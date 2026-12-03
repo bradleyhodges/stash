@@ -130,7 +130,6 @@ ENV NODE_ENV=production \
     STASH_DATA_DIR=/data \
     STASH_STORAGE_DIR=/data/storage \
     STASH_INSTANCE_URL=http://localhost:6350 \
-    DATABASE_SSL=false \
     APP_VERSION=${APP_VERSION} \
     APP_TAG=${APP_TAG} \
     APP_COMMIT=${APP_COMMIT} \

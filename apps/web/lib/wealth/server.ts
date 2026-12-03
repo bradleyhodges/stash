@@ -50,38 +50,29 @@ export async function requireWealthUser(): Promise<string> {
     return data.id;
 }
 
-/**
- * Records the failure with its error, stack, SQL statement and parameters for
- * administrators. Credential-shaped values are redacted by the log contract.
- */
-export function reportWealthFailure(
+/** Report safe diagnostics locally and forward only sanitized error details to Sentry. */
+export const reportWealthFailure = (
     operation: string,
     error?: unknown,
     context?: Record<string, unknown>,
-): void {
+): void => {
     const details = safeErrorDetails(error);
     applicationLogger().error("wealth.failed", {
         ...details,
         operation,
         context,
     });
-    captureSentryException(
-        error instanceof Error
-            ? error
-            : new Error(`Wealth ${operation} failed`),
-        {
-            tags: {
-                feature: "wealth",
-                operation,
-                code: details.code ?? "unknown",
-            },
-            ...(error instanceof Error || error === undefined
-                ? {}
-                : { extra: { error: details.error } }),
-            ...(context ? { contexts: { wealth: context } } : {}),
+    // Keep application context out of the external telemetry payload.
+    const reported = new Error(`Wealth ${operation} failed`);
+    if (details.error?.stack) reported.stack = details.error.stack;
+    captureSentryException(reported, {
+        tags: {
+            feature: "wealth",
+            operation,
+            code: details.code ?? "unknown",
         },
-    );
-}
+    });
+};
 
 export async function readWealthState(
     userId: string,
@@ -145,8 +136,7 @@ export async function executeWealthCommand(
                 400,
             );
         reportWealthFailure("command", error, {
-            userId,
-            command,
+            action: command.action,
         });
         throw new WealthAccessError(
             "Your update could not be completed. Retry using the same request",

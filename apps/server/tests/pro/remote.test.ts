@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    stat,
+    writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -58,8 +65,8 @@ function archive(bytes: Buffer): BackupRecord {
         sequence: 1,
         size: bytes.length,
         sha256: createHash("sha256").update(bytes).digest("hex"),
-        encryption: "none",
-        recoveryKeyId: null,
+        encryption: "aes-256-gcm",
+        recoveryKeyId: "a".repeat(64),
         appVersion: "1",
         sourceCommit: "abc",
         postgresVersion: "18",
@@ -98,8 +105,8 @@ test("remote backup persists reservation before IO and resumes a lost upload res
         sequence: 1,
         size: bytes.length,
         sha256: createHash("sha256").update(bytes).digest("hex"),
-        encryption: "none",
-        recoveryKeyId: null,
+        encryption: "aes-256-gcm",
+        recoveryKeyId: "a".repeat(64),
         appVersion: "1",
         sourceCommit: "abc",
         postgresVersion: "18",
@@ -174,6 +181,15 @@ test("remote backup persists reservation before IO and resumes a lost upload res
     };
     const first = createProService(options);
     await first.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+    await assert.rejects(
+        first.uploadBackup(
+            { ...backup, encryption: "none", recoveryKeyId: null },
+            path,
+        ),
+        { code: "backup_encryption_required" },
+    );
+    assert.equal(reservations, 0);
+    assert.equal(puts, 0);
     await assert.rejects(
         first.uploadBackup(backup, path),
         /temporarily unavailable/,
@@ -521,10 +537,18 @@ test("service close drains a download and removes its file without waiting for p
     const rejected = assert.rejects(downloading, /cancelled/);
     // Wait for the file to contain data so shutdown exercises the active file-owning path.
     for (let attempt = 0; ; attempt++) {
-        if ((await stat(target).catch(() => null))?.size === 1) break;
+        const staging = (await readdir(directory)).find((name) =>
+            name.startsWith(".download-"),
+        );
+        if (
+            staging &&
+            (await stat(join(directory, staging)).catch(() => null))?.size === 1
+        )
+            break;
         assert.ok(attempt < 100, "download never wrote the first byte");
         await sleep(5);
     }
+    await assert.rejects(stat(target), { code: "ENOENT" });
     const closing = service.close();
     const result = await Promise.race([
         closing.then(() => "closed"),
@@ -535,6 +559,12 @@ test("service close drains a download and removes its file without waiting for p
         await rejected;
         assert.equal(canceled, true);
         await assert.rejects(stat(target), { code: "ENOENT" });
+        assert.deepEqual(
+            (await readdir(directory)).filter((name) =>
+                name.startsWith(".download-"),
+            ),
+            [],
+        );
     } finally {
         releaseCancellation();
         await closing;

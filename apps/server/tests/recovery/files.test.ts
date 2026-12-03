@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
+import { servicePaths } from "../../src/services/paths.js";
 import {
     openRecoveryFiles,
     prepareRecoveryFiles,
@@ -74,6 +75,41 @@ const fixture = async (t: { after(callback: () => Promise<void>): void }) => {
             }),
     };
 };
+
+test("recovery sources must be separate from live roots and the recovery journal", async (t) => {
+    const f = await fixture(t);
+    await mkdir(f.options.journalDirectory);
+    for (const source of [
+        f.base,
+        f.storage,
+        join(f.storage, "photos"),
+        f.options.journalDirectory,
+    ])
+        await assert.rejects(
+            prepareRecoveryFiles({
+                ...f.options,
+                id: randomUUID(),
+                sources: [source, null],
+                signal: AbortSignal.timeout(5000),
+            }),
+            /sources overlap/,
+        );
+    assert.deepEqual(await readdir(f.options.journalDirectory), []);
+});
+
+test("service paths reject overlapping roots through an existing directory alias", async (t) => {
+    const f = await fixture(t);
+    const alias = join(f.base, "alias");
+    await symlink(f.base, alias, "junction");
+    assert.throws(
+        () =>
+            servicePaths({
+                STASH_DATA_DIR: f.base,
+                STASH_STORAGE_DIR: join(alias, "application", "storage"),
+            }),
+        /must use separate directories/,
+    );
+});
 
 test("staging preserves live files; committed replacement preserves the new instance Pro identity", async (t) => {
     const f = await fixture(t);

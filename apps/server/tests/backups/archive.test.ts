@@ -53,6 +53,27 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     };
 }
 
+test("extraction preserves free-space reserve and leaves no staging directory", async (t) => {
+    const f = await fixture(t);
+    await createArchive({ ...f, directories: [], manifest });
+    const disk = await fsPromises.statfs(f.directory, { bigint: true });
+    t.mock.method(fsPromises, "statfs", async () => ({ ...disk, bavail: 0n }));
+    syncBuiltinESMExports();
+    try {
+        await assert.rejects(
+            extractArchive({
+                source: f.destination,
+                stagingDirectory: f.stagingDirectory,
+            }),
+            /Insufficient backup extraction space/,
+        );
+        await assert.rejects(stat(f.stagingDirectory), { code: "ENOENT" });
+    } finally {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    }
+});
+
 async function crafted(
     destination: string,
     entries: { header: HeaderInput; body?: Buffer }[],

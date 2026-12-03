@@ -74,7 +74,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 20);
+    assert.equal(manifest.length, 21);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -166,7 +166,17 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0018-financial-calendar.sql",
                 "0019-redbark-request-gates.sql",
                 "0020-property-valuation-cooldown.sql",
+                "0021-transaction-annotation-budget-owner.sql",
             ],
+        );
+        const budgetReference = await database.query(`
+            SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+            WHERE conrelid='stash.transaction_annotation'::regclass
+            AND conname='transaction_annotation_budget_id_fkey'
+        `);
+        assert.equal(
+            budgetReference.rows[0]?.definition,
+            'FOREIGN KEY ("user", budget_id) REFERENCES stash.budget("user", id) ON DELETE SET NULL (budget_id)',
         );
         assert.deepEqual(
             (

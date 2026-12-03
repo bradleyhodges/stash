@@ -46,7 +46,7 @@ export const DebtsPanel = ({
     const visible = debts.rows.slice(0, VISIBLE_DEBTS);
 
     return (
-        <Section className="h-full [&>[data-slot=frame]]:h-full">
+        <Section className="h-full *:data-[slot=frame]:h-full">
             <SectionHeader>
                 <div>
                     <div className="flex items-center gap-0.5">

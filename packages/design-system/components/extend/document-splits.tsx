@@ -2,7 +2,9 @@
 import {
     type DocumentSplit,
     getPageNumber,
+    moveDocumentSplitPage,
     type PageId,
+    removeDocumentSplit,
 } from "./document-splits-model";
 
 export type {
@@ -77,40 +79,6 @@ const splitterCollisionDetection: CollisionDetection = (args) => {
 function getSplitSortableId(groupId: string) {
     return `split-sortable-${groupId}`;
 }
-function findGroupId(groups: SplitGroup[], id: string) {
-    if (groups.some((group) => group.id === id)) return id;
-
-    return (
-        groups.find((group) => group.pages.includes(id as PageId))?.id ?? null
-    );
-}
-function getGroupPages(groups: SplitGroup[], groupId: string | null) {
-    return groups.find((group) => group.id === groupId)?.pages ?? [];
-}
-function movePageToGroup({
-    draggedPageId,
-    groups,
-    insertIndex,
-    targetGroupId,
-}: {
-    draggedPageId: PageId;
-    groups: SplitGroup[];
-    insertIndex: number;
-    targetGroupId: string;
-}) {
-    return groups.map((group) => {
-        const pagesWithoutDragged = group.pages.filter(
-            (pageId) => pageId !== draggedPageId,
-        );
-        if (group.id !== targetGroupId) {
-            return { ...group, pages: pagesWithoutDragged };
-        }
-        const nextPages = [...pagesWithoutDragged];
-        nextPages.splice(insertIndex, 0, draggedPageId);
-
-        return { ...group, pages: nextPages };
-    });
-}
 function areSplitGroupsEqual(left: SplitGroup[], right: SplitGroup[]) {
     if (left === right) return true;
     if (left.length !== right.length) return false;
@@ -128,30 +96,6 @@ function areSplitGroupsEqual(left: SplitGroup[], right: SplitGroup[]) {
             )
         );
     });
-}
-function reorderPageInGroup({
-    draggedPageId,
-    groups,
-    overPageId,
-}: {
-    draggedPageId: PageId;
-    groups: SplitGroup[];
-    overPageId: PageId;
-}) {
-    const groupId = findGroupId(groups, draggedPageId);
-    const pages = getGroupPages(groups, groupId);
-    const draggedIndex = pages.indexOf(draggedPageId);
-    const overIndex = pages.indexOf(overPageId);
-    if (!groupId || draggedIndex === -1 || overIndex === -1) return groups;
-
-    return groups.map((group) =>
-        group.id === groupId
-            ? {
-                  ...group,
-                  pages: arrayMove(group.pages, draggedIndex, overIndex),
-              }
-            : group,
-    );
 }
 function createPageRangeLabel(pageIds: PageId[]) {
     if (pageIds.length === 0) return "No pages";
@@ -420,7 +364,6 @@ export function DocumentSplits({
     const [activeSplitGroupWidth, setActiveSplitGroupWidth] = React.useState<
         number | undefined
     >();
-    const dragStartGroupIdRef = React.useRef<string | null>(null);
     const dragStartSplitsRef = React.useRef<SplitGroup[] | null>(null);
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -429,7 +372,6 @@ export function DocumentSplits({
         (event: DragStartEvent) => {
             const dragType = event.active.data.current?.type;
             if (dragType === "split") {
-                dragStartGroupIdRef.current = null;
                 dragStartSplitsRef.current = null;
                 setDraggedPageId(null);
                 setActiveSplitGroupId(
@@ -444,7 +386,6 @@ export function DocumentSplits({
                 return;
             }
             if (dragType !== "page") {
-                dragStartGroupIdRef.current = null;
                 dragStartSplitsRef.current = null;
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
@@ -453,7 +394,6 @@ export function DocumentSplits({
                 return;
             }
             const pageId = String(event.active.id) as PageId;
-            dragStartGroupIdRef.current = findGroupId(splits, pageId);
             dragStartSplitsRef.current = splits;
             setDraggedPageId(pageId);
             setActiveSplitGroupId(null);
@@ -466,29 +406,13 @@ export function DocumentSplits({
             if (event.active.data.current?.type !== "page" || !event.over)
                 return;
             const pageId = String(event.active.id) as PageId;
-            const overId = String(event.over.id);
-            const sourceGroupId = findGroupId(splits, pageId);
-            const targetGroupId = findGroupId(splits, overId);
-            if (
-                !sourceGroupId ||
-                !targetGroupId ||
-                sourceGroupId === targetGroupId
-            ) {
-                return;
-            }
-            const targetPages = getGroupPages(splits, targetGroupId);
-            const overIndex = targetPages.indexOf(overId as PageId);
-            const insertIndex =
-                overIndex === -1 ? targetPages.length : overIndex;
-            const nextSplits = movePageToGroup({
-                draggedPageId: pageId,
-                groups: splits,
-                insertIndex,
-                targetGroupId,
-            });
-            if (!areSplitGroupsEqual(splits, nextSplits)) {
-                onSplitsChange(nextSplits);
-            }
+            const nextSplits = moveDocumentSplitPage(
+                splits,
+                pageId,
+                String(event.over.id),
+                false,
+            );
+            if (nextSplits !== splits) onSplitsChange(nextSplits);
         },
         [onSplitsChange, splits],
     );
@@ -513,7 +437,6 @@ export function DocumentSplits({
                         onSplitsChange(nextSplits);
                     }
                 }
-                dragStartGroupIdRef.current = null;
                 dragStartSplitsRef.current = null;
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
@@ -522,7 +445,12 @@ export function DocumentSplits({
                 return;
             }
             if (event.active.data.current?.type !== "page" || !event.over) {
-                dragStartGroupIdRef.current = null;
+                if (
+                    dragStartSplitsRef.current &&
+                    !areSplitGroupsEqual(splits, dragStartSplitsRef.current)
+                ) {
+                    onSplitsChange(dragStartSplitsRef.current);
+                }
                 dragStartSplitsRef.current = null;
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
@@ -531,19 +459,15 @@ export function DocumentSplits({
                 return;
             }
             const pageId = String(event.active.id) as PageId;
-            const overId = String(event.over.id) as PageId;
-            const overGroupId = findGroupId(splits, overId);
-            if (dragStartGroupIdRef.current === overGroupId) {
-                const nextSplits = reorderPageInGroup({
-                    draggedPageId: pageId,
-                    groups: splits,
-                    overPageId: overId,
-                });
-                if (!areSplitGroupsEqual(splits, nextSplits)) {
-                    onSplitsChange(nextSplits);
-                }
-            }
-            dragStartGroupIdRef.current = null;
+            const nextSplits = moveDocumentSplitPage(
+                splits,
+                pageId,
+                String(event.over.id),
+                true,
+                dragStartSplitsRef.current ?? splits,
+            );
+            if (!areSplitGroupsEqual(splits, nextSplits))
+                onSplitsChange(nextSplits);
             dragStartSplitsRef.current = null;
             setDraggedPageId(null);
             setActiveSplitGroupId(null);
@@ -556,7 +480,6 @@ export function DocumentSplits({
             onSplitsChange(dragStartSplitsRef.current);
         }
         dragStartSplitsRef.current = null;
-        dragStartGroupIdRef.current = null;
         setDraggedPageId(null);
         setActiveSplitGroupId(null);
         setActiveSplitGroupWidth(undefined);
@@ -617,13 +540,12 @@ export function DocumentSplits({
                                     group={group}
                                     thumbnailImages={thumbnailImages}
                                     onRemove={() => {
-                                        if (splits.length <= 1) return;
-                                        onSplitsChange(
-                                            splits.filter(
-                                                (split) =>
-                                                    split.id !== group.id,
-                                            ),
+                                        const nextSplits = removeDocumentSplit(
+                                            splits,
+                                            group.id,
                                         );
+                                        if (nextSplits !== splits)
+                                            onSplitsChange(nextSplits);
                                     }}
                                     onSelectPage={onSelectPage}
                                 />

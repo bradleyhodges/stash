@@ -223,6 +223,10 @@ export const SearchableSelectField = ({
         fieldState.invalid,
     );
     const [open, setOpen] = useState(false);
+    const selectedValue = field.value == null ? "" : String(field.value);
+    const selectedLabel =
+        items?.find((item) => item.value === selectedValue)?.label ??
+        selectedValue;
 
     /** Selection belongs to each command item; highlighting must not change the saved value. */
     const selectValue = (value: string): void => {
@@ -271,7 +275,7 @@ export const SearchableSelectField = ({
                         {...field}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 border-input bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                         )}
                         role="combobox"
                         type="button"
@@ -289,13 +293,13 @@ export const SearchableSelectField = ({
                         <span
                             className={cn(
                                 "truncate",
-                                !field.value && "text-muted-foreground",
+                                !selectedValue && "text-muted-foreground",
                             )}
                         >
-                            {field.value
-                                ? items?.find(
-                                      (item) => item.value === field.value,
-                                  )?.label
+                            {selectedValue
+                                ? renderValue
+                                    ? renderValue(selectedValue, selectedLabel)
+                                    : selectedLabel
                                 : placeholder}
                         </span>
 
@@ -326,7 +330,7 @@ export const SearchableSelectField = ({
                         className="p-0!"
                     >
                         <div className="border-b border-input p-1">
-                            <CommandInput placeholder="Search timezone..." />
+                            <CommandInput placeholder={searchPlaceholder} />
                         </div>
 
                         <CommandList

@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+    chmod,
+    mkdir,
+    mkdtemp,
+    readFile,
+    rm,
+    stat,
+    writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -81,6 +89,32 @@ async function credentialFixture(t, initialized = false) {
     }
     return { admin, runtime, database };
 }
+
+test("provisioning restricts new and existing saved credentials to their owner", {
+    skip: process.platform === "win32",
+}, async (t) => {
+    const { admin, runtime, database } = await credentialFixture(t);
+    await mkdir(admin);
+    await chmod(admin, 0o755);
+    for (const name of ["password", "database-url"]) {
+        const path = join(admin, name);
+        await writeFile(path, "saved-admin");
+        await chmod(path, 0o644);
+    }
+    await provisionDatabaseCredentials(admin, runtime, {}, database);
+    assert.equal(
+        await readFile(join(admin, "password"), "utf8"),
+        "saved-admin",
+    );
+    for (const directory of [admin, runtime]) {
+        assert.equal((await stat(directory)).mode & 0o777, 0o700);
+        for (const name of ["password", "database-url"])
+            assert.equal(
+                (await stat(join(directory, name))).mode & 0o777,
+                0o600,
+            );
+    }
+});
 
 test("existing database data requires both legacy passwords before either secret is written", async (t) => {
     for (const environment of [

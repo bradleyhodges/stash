@@ -30,8 +30,7 @@ import { columnLabels } from "./column-labels";
 
 export function BudgetEditActions() {
     const editor = useBudgetEditor();
-    const count = editor.selectedItems.length;
-    const disabled = !count || editor.saving;
+    const disabled = !editor.dirty || editor.saving;
 
     return (
         <div className="flex flex-wrap items-center justify-end gap-2 xl:flex-nowrap">
@@ -138,7 +137,7 @@ export const BudgetEditActionBar = () => {
         () => (editor.draft ? changedBudgetItems(editor.draft).length : 0),
         [editor.draft],
     );
-    const disabled = !count || editor.saving;
+    const disabled = !editor.dirty || editor.saving;
 
     return (
         <LazyMotion features={domMax}>
@@ -196,10 +195,12 @@ export const BudgetEditActionBar = () => {
                                     role="status"
                                     className={cn(
                                         "mr-2 basis-full text-sm text-kumo-subtle sm:basis-auto",
-                                        count === 0 && "hidden",
+                                        !editor.dirty && "hidden",
                                     )}
                                 >
-                                    {`${count} unsaved changes`}
+                                    {count > 0
+                                        ? `${count} item ${count === 1 ? "change" : "changes"}`
+                                        : "Unsaved changes"}
                                 </p>
 
                                 <div className="flex flex-row items-center gap-2">

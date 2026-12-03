@@ -12,13 +12,22 @@ services:
         environment:
             STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
             AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
+            # Set this to the public origin when users sign in through a custom host or port.
+            STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
             STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
             DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
             PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
+            # This template opts out of TLS for its bundled PostgreSQL service on a private network.
+            # For an external database, set DATABASE_SSL=true and supply DATABASE_SSL_CA for a private CA.
+            # When running the image without this template, verified TLS is the default for non-loopback hosts.
+            # Existing trusted PostgreSQL servers without TLS can opt out with DATABASE_SSL=false.
+            DATABASE_SSL: ${DATABASE_SSL:-false}
+            DATABASE_SSL_CA: ${DATABASE_SSL_CA:-}
         depends_on:
             postgres:
                 condition: service_healthy
         volumes:
+            # Keep the application data tree private to the Stash process account.
             - /path/to/stash/data:/data
         restart: unless-stopped
         networks:

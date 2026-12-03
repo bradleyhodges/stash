@@ -9,6 +9,7 @@ import {
 afterEach(closeNativeFixtures);
 
 import { incomeContext, readIncomeState } from "../income/read";
+import { bankCandidates } from "../income/receipts";
 import { readIncomeRecord } from "../records/read-income";
 
 type Row = Record<string, unknown>;
@@ -357,4 +358,48 @@ test("configuration rejects an oversized rule set instead of silently showing a 
         income_rule: Array.from({ length: 201 }, (_, index) => rule(index + 1)),
     });
     await assert.rejects(readIncomeState("owner", 1, 1, f.db), { status: 422 });
+});
+
+test("bank receipts stay in the requested account mode", async () => {
+    const f = await fixture({
+        redbark_transaction: [true, false].map((isLivemode, index) => ({
+            id: id(index + 1),
+            account_id: id(index + 11),
+            user_redbark_id: id(21),
+            user_redbark: { user: "owner" },
+            redbark_account: {
+                user: "owner",
+                is_livemode: isLivemode,
+                name: "Payments",
+            },
+            amount: 5000,
+            date: "2026-10-09T03:00:00Z",
+            currency: "AUD",
+            status: "posted",
+        })),
+    });
+    const query = {
+        from: "2026-10-09",
+        to: "2026-10-09",
+        provider: "bank" as const,
+        page: 1,
+        limit: 100,
+    };
+
+    const live = await bankCandidates(f.db, "owner", {
+        ...query,
+        mode: "live",
+    });
+    const testMode = await bankCandidates(f.db, "owner", {
+        ...query,
+        mode: "test",
+    });
+    assert.deepEqual(
+        live.map((row) => row.source.transactionId),
+        [id(1)],
+    );
+    assert.deepEqual(
+        testMode.map((row) => row.source.transactionId),
+        [id(2)],
+    );
 });

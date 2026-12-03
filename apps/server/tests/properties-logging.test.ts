@@ -304,12 +304,15 @@ test("property search, save and scheduled failures reach Application logs withou
         assert.equal(typeof save?.details.error?.cause, "object");
         if (typeof save?.details.error?.cause === "object") {
             assert.equal(save.details.error.cause.code, "40P01");
-            assert.match(save.details.error.cause.message, /deadlock detected/);
-            assert.match(save.details.error.cause.detail ?? "", /Process 101/);
+            assert.equal(
+                save.details.error.cause.message,
+                "Database operation failed",
+            );
+            assert.equal(save.details.error.cause.detail, undefined);
         }
         assert.doesNotMatch(
             JSON.stringify(later),
-            /Private|private-owner|private-address|private-token|database-secret/,
+            /Private|private-owner|private-address|private-token|database-secret|deadlock detected|Process 101/,
         );
 
         // Provider throttling is distinct from subscription rejection and honors the hosted cooldown.

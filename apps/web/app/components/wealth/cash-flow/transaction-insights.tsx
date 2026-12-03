@@ -3,6 +3,7 @@
 import {
     type CashFlowFilters,
     cashFlowFilters,
+    MAX_CASH_FLOW_DAYS,
 } from "@repo/database/transactions/cash-flow";
 import { IconBomb } from "@tabler/icons-react";
 import type { ReactNode } from "react";
@@ -10,6 +11,7 @@ import type { ReactNode } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 
 import { EmptyState } from "../shared/empty-state";
+import { RefreshNotice } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
 import styles from "./cash-flow.module.css";
 import { FlowCoverage } from "./coverage";
@@ -37,9 +39,9 @@ export function TransactionInsights({
                         Whoa there, cowboy! That's a lot of data
                     </p>
                     <p className="max-w-sm text-center text-sm text-pretty opacity-80">
-                        Charts are available for selections of up to 365 days.
-                        If you want the stats, you'll need to narrow your
-                        search.
+                        Charts are available for selections of up to{" "}
+                        {MAX_CASH_FLOW_DAYS} days. Narrow your search to view
+                        the charts.
                     </p>
                 </div>
             </div>
@@ -51,9 +53,10 @@ export function TransactionInsights({
 
             <SectionContent>
                 {flow && query.error && (
-                    <FlowLoadState
+                    <RefreshNotice
                         error={query.error}
                         retry={() => void query.refetch()}
+                        isFetching={query.isFetching}
                     />
                 )}
 

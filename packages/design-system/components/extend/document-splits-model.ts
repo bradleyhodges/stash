@@ -55,6 +55,61 @@ export const createInitialSplits = (pageCount: number): DocumentSplit[] => {
     );
 };
 
+/** Merge a removed split's pages into its nearest remaining neighbor in document order. */
+export const removeDocumentSplit = (
+    splits: DocumentSplit[],
+    id: string,
+): DocumentSplit[] => {
+    const index = splits.findIndex((split) => split.id === id);
+    if (index < 0 || splits.length < 2) return splits;
+
+    const neighbor = index > 0 ? index - 1 : index + 1;
+    return splits.flatMap((split, splitIndex) => {
+        if (splitIndex === index) return [];
+        if (splitIndex !== neighbor) return [split];
+        const pages =
+            index > neighbor
+                ? [...split.pages, ...splits[index].pages]
+                : [...splits[index].pages, ...split.pages];
+
+        return [{ ...split, pages }];
+    });
+};
+
+/** Preview group transfers and resolve the final drop against the drag-start order. */
+export const moveDocumentSplitPage = (
+    splits: DocumentSplit[],
+    pageId: PageId,
+    overId: string,
+    finalize: boolean,
+    initialSplits: DocumentSplit[] = splits,
+): DocumentSplit[] => {
+    if (pageId === overId) return splits;
+
+    // Hover previews may already have inserted the page and shifted the target index.
+    const groups = finalize ? initialSplits : splits;
+    const source = groups.find((split) => split.pages.includes(pageId));
+    const target = groups.find(
+        (split) =>
+            split.id === overId || split.pages.some((page) => page === overId),
+    );
+    if (!source || !target) return splits;
+
+    const targetPages: readonly string[] = target.pages;
+    const overIndex = targetPages.indexOf(overId);
+    if (source === target && (!finalize || overIndex < 0)) return groups;
+
+    // Hover may move a page between groups. Within a group, the drop chooses its final slot.
+    const insertIndex = overIndex < 0 ? target.pages.length : overIndex;
+    return groups.map((split) => {
+        if (split !== source && split !== target) return split;
+        const pages = split.pages.filter((page) => page !== pageId);
+        if (split === target) pages.splice(insertIndex, 0, pageId);
+
+        return { ...split, pages };
+    });
+};
+
 export function getPageNumber(pageId: PageId) {
     return Number(pageId.replace("page-", ""));
 }

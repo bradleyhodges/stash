@@ -72,7 +72,9 @@ export function DefaultBarChart() {
                         <span>5.2%</span>
                     </Badge>
                 </CardTitle>
-                <CardDescription>January - June 2025</CardDescription>
+                <CardDescription>
+                    {chartData[0].month} to {chartData.at(-1)?.month} 2025
+                </CardDescription>
             </CardHeader>
             <CardContent>
                 <ChartContainer config={chartConfig}>

@@ -6,6 +6,7 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import {
     billTransactionKey,
+    MAX_BILL_MATCHING_PAYMENTS,
     type TransactionIdentity,
 } from "@repo/shared/budget-matching/types";
 import { IconTags } from "@tabler/icons-react";
@@ -20,6 +21,7 @@ export function SelectedPayments({
     rows,
     selected,
     pending,
+    detailsDeferred,
     error,
     onRetry,
     onToggle,
@@ -28,6 +30,7 @@ export function SelectedPayments({
     rows: Map<string, Transaction>;
     selected: TransactionIdentity[];
     pending: boolean;
+    detailsDeferred: boolean;
     error: Error | null;
     onRetry: () => void;
     onToggle: (
@@ -65,13 +68,17 @@ export function SelectedPayments({
                                 key={key}
                                 row={row}
                                 checked={checked}
-                                disabled={!checked && selected.length >= 50}
+                                disabled={
+                                    !checked &&
+                                    selected.length >=
+                                        MAX_BILL_MATCHING_PAYMENTS
+                                }
                                 onCheckedChange={(value) =>
                                     onToggle(identity, value, row)
                                 }
                             />
                         );
-                    const unavailable = !pending && !error;
+                    const unavailable = !detailsDeferred && !pending && !error;
 
                     return (
                         <label
@@ -87,14 +94,18 @@ export function SelectedPayments({
                                 aria-label={`Select unavailable payment ${index + 1}`}
                                 disabled={
                                     pending ||
-                                    (!checked && selected.length >= 50)
+                                    (!checked &&
+                                        selected.length >=
+                                            MAX_BILL_MATCHING_PAYMENTS)
                                 }
                                 onCheckedChange={(value) =>
                                     onToggle(identity, value === true)
                                 }
                             />
                             <span className="min-w-0 text-sm">
-                                {pending ? (
+                                {detailsDeferred ? (
+                                    "Details load after reducing the selection"
+                                ) : pending ? (
                                     <p
                                         className="flex size-full flex-row justify-center gap-1 text-sm font-semibold text-kumo-subtle"
                                         role="status"

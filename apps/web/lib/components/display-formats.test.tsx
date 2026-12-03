@@ -43,6 +43,7 @@ it("server rendering preserves calendar dates while converting instants into the
                 <Timestamp value="2026-10-23" tooltip={false} />
                 <Timestamp
                     value="2026-10-23T02:05:00Z"
+                    zone="Invalid/Zone"
                     tooltip={false}
                     showZone={false}
                 />
@@ -56,6 +57,32 @@ it("server rendering preserves calendar dates while converting instants into the
     expect(times[0].textContent).toBe("10/23/2026");
     expect(times[1].getAttribute("datetime")).toBe("2026-10-23T02:05:00.000Z");
     expect(times[1].textContent).toBe("10/22/2026, 19:05");
+});
+
+it("updates the Today label at midnight in the selected zone", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-04T12:59:59.500Z"));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () =>
+        root?.render(
+            <TimeZoneProvider
+                accountZone="Australia/Sydney"
+                initialZone="Australia/Sydney"
+            >
+                <RelativeTimestamp
+                    value="2026-10-03T22:00:00Z"
+                    tooltip={false}
+                />
+            </TimeZoneProvider>,
+        ),
+    );
+    expect(container.textContent).toContain("Today, at");
+
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(container.textContent).not.toContain("Today, at");
 });
 
 it("format changes update absolute and relative timestamps without changing another provider", async () => {

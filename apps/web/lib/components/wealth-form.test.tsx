@@ -413,6 +413,30 @@ describe("guided wealth forms", () => {
         date.value = "12/";
         expect(formSnapshot(form)).not.toBe(before);
     });
+
+    it("detects a replacement file with the same name, size, and modified time", () => {
+        const form = document.createElement("form");
+        let selected = new File(["ab"], "receipt.txt", { lastModified: 1 });
+        const NativeFormData = globalThis.FormData;
+        vi.stubGlobal(
+            "FormData",
+            class extends NativeFormData {
+                constructor(element?: HTMLFormElement) {
+                    super(element);
+                    this.append("receipt", selected);
+                }
+            },
+        );
+
+        try {
+            const baseline = formSnapshot(form);
+            expect(formSnapshot(form)).toBe(baseline);
+            selected = new File(["cd"], "receipt.txt", { lastModified: 1 });
+            expect(formSnapshot(form)).not.toBe(baseline);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
     it.each(["none", "name", "budget"])(
         "loads optional defaults without inventing edits and preserves existing dirty state (%s)",
         async (edited) => {

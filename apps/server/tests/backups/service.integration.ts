@@ -209,33 +209,33 @@ test("signed administration queues a native database backup through maintenance 
         });
         assert.equal(download.statusCode, 200);
         assert.equal(download.rawPayload.length, backup.size);
-        const restore = await services.backups.prepareRestore(
+        await services.backups.withPreparedRestore(
             backup.id,
             recovery.json().key,
-        );
-        try {
-            assert.deepEqual(
-                await readFile(join(restore.directory, "storage/logo.webp")),
-                logo,
-            );
-            assert.equal(
-                (await readFile(join(restore.directory, "database.dump")))
-                    .subarray(0, 5)
-                    .toString(),
-                "PGDMP",
-            );
-            assert.equal(
-                JSON.parse(
+            async (restore) => {
+                assert.deepEqual(
                     await readFile(
-                        join(restore.directory, "instance.json"),
-                        "utf8",
+                        join(restore.directory, "storage/logo.webp"),
                     ),
-                ).encryptionKey,
-                env.STASH_ENCRYPTION_KEY,
-            );
-        } finally {
-            await restore.dispose();
-        }
+                    logo,
+                );
+                assert.equal(
+                    (await readFile(join(restore.directory, "database.dump")))
+                        .subarray(0, 5)
+                        .toString(),
+                    "PGDMP",
+                );
+                assert.equal(
+                    JSON.parse(
+                        await readFile(
+                            join(restore.directory, "instance.json"),
+                            "utf8",
+                        ),
+                    ).encryptionKey,
+                    env.STASH_ENCRYPTION_KEY,
+                );
+            },
+        );
     } finally {
         await app.server.close();
         await services.close();

@@ -148,8 +148,23 @@ export const createMarketRunners = (
                 } catch (error) {
                     signal.throwIfAborted();
                     failed++;
-                    if (error instanceof ProError && error.retryable)
-                        retryAt = now().getTime() + error.retryAfterMs;
+                    if (error instanceof ProError && error.retryable) {
+                        // A malformed provider delay must never replace the original failure.
+                        const delay = error.retryAfterMs;
+                        const safeDelay =
+                            Number.isSafeInteger(delay) &&
+                            delay > 0 &&
+                            delay <= 86_400_000
+                                ? delay
+                                : 30_000;
+                        const failedAt = now().getTime();
+                        retryAt = Math.min(
+                            (Number.isFinite(failedAt)
+                                ? failedAt
+                                : date.getTime()) + safeDelay,
+                            8_640_000_000_000_000,
+                        );
+                    }
                     report({
                         ...safeErrorDetails(error),
                         operation: "market_refresh",

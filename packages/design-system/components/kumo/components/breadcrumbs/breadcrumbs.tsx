@@ -73,7 +73,7 @@ const Link = ({
 
     return (
         <LinkComponent
-            to={href}
+            href={href}
             className="text-kumo-subtle flex max-w-full min-w-0 items-center gap-1 no-underline"
         >
             {!!icon && (
@@ -180,7 +180,7 @@ function Clipboard({ text }: { text: string }) {
             variant="ghost"
             shape="square"
             size="sm"
-            className="opacity-0 transition-opacity group-hover:opacity-100"
+            className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
             onClick={handleCopyDeeplink}
             title="Click to copy"
             aria-label="Copy"

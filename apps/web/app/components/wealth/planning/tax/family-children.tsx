@@ -126,6 +126,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                         }
                     />
                     <Button
+                        type="button"
                         variant="secondary"
                         onClick={() =>
                             update(
@@ -141,6 +142,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                 </fieldset>
             ))}
             <Button
+                type="button"
                 variant="secondary"
                 disabled={household.children.length >= 30}
                 onClick={() =>
@@ -209,6 +211,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                         </SelectField>
                     </FormGrid>
                     <Button
+                        type="button"
                         variant="secondary"
                         onClick={() => {
                             update(
@@ -235,6 +238,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                 </fieldset>
             ))}
             <Button
+                type="button"
                 variant="secondary"
                 disabled={(household.maintenanceCases?.length ?? 0) >= 30}
                 onClick={() =>

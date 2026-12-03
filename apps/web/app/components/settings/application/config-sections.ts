@@ -224,7 +224,7 @@ export const configSections: Record<
                     max: 300,
                     required: true,
                     advanced: true,
-                    hint: "The maximum time (in seconds) to wait for responses from external services. Set to 0 for no timeout.",
+                    hint: "The maximum time to wait for a response from an external service. Enter 1 to 300 seconds.",
                 },
                 {
                     key: "is_network_use_dns_cache",
@@ -347,7 +347,11 @@ export const configSections: Record<
                     kind: "email",
                     hint: "Use a domain verified in Resend.",
                 },
-                { key: "notify_email_resend_api_key", label: "Resend API key" },
+                {
+                    key: "notify_email_resend_api_key",
+                    label: "Resend API key",
+                    requiredIfKeyIsTrue: "is_notify_email_provider_enabled",
+                },
             ],
         },
         {
@@ -377,6 +381,7 @@ export const configSections: Record<
                 },
                 {
                     key: "notify_webpush_vapid_private_key",
+                    requiredIfKeyIsTrue: "is_notify_webpush_provider_enabled",
                     label: "VAPID private key",
                     hint: "Replace only together with its matching public key.",
                 },
@@ -440,6 +445,7 @@ export const configSections: Record<
                 },
                 {
                     key: "notify_sms_twilio_auth_token",
+                    requiredIfKeyIsTrue: "is_notify_sms_provider_enabled",
                     label: "Twilio auth token",
                 },
             ],

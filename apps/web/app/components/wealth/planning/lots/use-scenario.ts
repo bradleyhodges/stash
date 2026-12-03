@@ -12,7 +12,9 @@ export const useLotsScenario = () => {
     const { currency: defaultCurrency } = useInstanceIdentity();
     const [currency] = useState(defaultCurrency);
     const [trades, setTrades] = useState<FifoTrade[]>([]);
-    const [confirmed, setConfirmed] = useState(false);
+    const [confirmedHistory, setConfirmedHistory] = useState<
+        FifoTrade[] | null
+    >(null);
     const [nextId, setNextId] = useState(1);
     const update = <K extends keyof FifoTrade>(
         id: string,
@@ -24,6 +26,10 @@ export const useLotsScenario = () => {
                 trade.id === id ? { ...trade, [key]: value } : trade,
             ),
         );
+    };
+    const confirmed = confirmedHistory === trades;
+    const setConfirmed = (complete: boolean): void => {
+        setConfirmedHistory(complete ? trades : null);
     };
     const calculation =
         confirmed && trades.length

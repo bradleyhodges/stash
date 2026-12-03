@@ -16,22 +16,35 @@ export type SqlRow<T extends keyof Database["public"]["Tables"]> = {
 type NumberFromPostgres<T> = T extends number ? number | string : T;
 const shared = globalThis as typeof globalThis & {
     stashPostgres?: postgres.Sql;
+    stashPostgresClose?: Promise<void>;
 };
 /** Shared pool for Drizzle reads and tagged SQL transactional writes. */
-export function transactionClient(): postgres.Sql {
+export const transactionClient = (): postgres.Sql => {
+    if (shared.stashPostgresClose)
+        throw new Error("Database connections are closing");
+
     if (!shared.stashPostgres) {
         const settings = connectionSettings();
         shared.stashPostgres = postgres(settings.url, settings.options);
     }
 
     return shared.stashPostgres;
-}
+};
 /** Drain connections during controlled shutdown or integration-test cleanup. */
-export async function closeDatabase(): Promise<void> {
+export const closeDatabase = (): Promise<void> => {
+    if (shared.stashPostgresClose) return shared.stashPostgresClose;
+
     const client = shared.stashPostgres;
-    shared.stashPostgres = undefined;
-    if (client) await client.end({ timeout: 5 });
-}
+    if (!client) return Promise.resolve();
+
+    // Concurrent callers share the drain, and new borrowers wait for it to settle.
+    shared.stashPostgresClose = client.end({ timeout: 5 }).finally(() => {
+        shared.stashPostgres = undefined;
+        shared.stashPostgresClose = undefined;
+    });
+
+    return shared.stashPostgresClose;
+};
 /** The callback contains all business logic and SQL; errors roll back the whole unit. */
 export async function inTransaction<T>(
     work: (sql: Transaction) => Promise<T>,

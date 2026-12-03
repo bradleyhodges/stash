@@ -1,3 +1,5 @@
+import { configuredOrigins } from "./lib/cors.js";
+
 export type Environment = Readonly<Record<string, string | undefined>>;
 
 function integer(
@@ -43,10 +45,7 @@ export function readConfig(env: Environment = process.env) {
         host: env.HOST ?? "0.0.0.0",
         nextOrigin,
         trustProxy: env.TRUST_PROXY,
-        corsOrigins: (env.CORS_ORIGIN ?? "")
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean),
+        corsOrigins: configuredOrigins(env.CORS_ORIGIN ?? ""),
         connectivityRetryMs: integer(
             env,
             "CORE_CONNECTIVITY_RETRY_MS",

@@ -252,7 +252,8 @@ test("market persistence failures identify the asset and preserve database diagn
     assert.equal(reports[0]?.context?.stage, "save");
     assert.equal(reports[0]?.context?.asset, "FX");
     assert.equal(reports[0]?.error?.code, "23514");
-    assert.equal(reports[0]?.error?.detail, "Invalid observation timestamp");
+    assert.equal(reports[0]?.error?.message, "Database operation failed");
+    assert.equal(reports[0]?.error?.detail, undefined);
 });
 
 test("cancellation during status lookup prevents a manual provider request", async () => {

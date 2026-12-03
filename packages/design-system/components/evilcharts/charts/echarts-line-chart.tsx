@@ -1,5 +1,6 @@
 "use client";
 
+import { lineObservation } from "@repo/design-system/components/evilcharts/ui/chart-utils";
 import {
     Brush,
     type BrushGeometry,
@@ -182,6 +183,7 @@ const BRUSH_FILLER_OPACITY = 0; // selected-range wash — evil-brush draws none
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type LineAnimationType =
     | "none"
+    // ECharts currently uses the same clip for each line reveal direction.
     | "left-to-right"
     | "right-to-left"
     | "center-out"
@@ -1011,7 +1013,7 @@ function buildBrushOption(
             type: "line",
             xAxisIndex: 1,
             yAxisIndex: 1,
-            data: data.map((row) => Number(row[key]) || 0),
+            data: data.map((row) => lineObservation(row[key])),
             smooth: curve.smooth,
             step: curve.step,
             connectNulls: line.connectNulls,
@@ -1119,7 +1121,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
         const restingVisible = line.dotVariant !== "none";
         const dotOpacity = opacity.dot;
 
-        const values = data.map((row) => Number(row[key]) || 0);
+        const values = data.map((row) => lineObservation(row[key]));
         const n = values.length;
         // Hover-reveal is a root-level mode and owns the whole line rendering, so it
         // takes precedence over a per-line buffer tail (and the glow overlay) when

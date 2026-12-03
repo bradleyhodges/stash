@@ -1,8 +1,8 @@
 import "server-only";
 
-import { queryOne, sql } from "../drizzle/query";
+import { type DatabaseReader, queryOne, sql } from "../drizzle/query";
 import { queryTimeout } from "../query";
-import { createDatabaseClient, type DatabaseClient } from "../server";
+import { createDatabaseClient } from "../server";
 import type { Transaction } from "../transaction";
 import { InstanceConfigError } from "./resolve";
 import { instanceConfigFields } from "./schema";
@@ -22,7 +22,7 @@ const effectiveCurrency = (stored: string | undefined): string => {
 
 /** Read fresh reporting configuration using the caller's bounded database context. */
 export const readReportingCurrency = async (
-    client?: DatabaseClient,
+    client?: DatabaseReader,
     signal?: AbortSignal,
 ): Promise<string> => {
     signal?.throwIfAborted();

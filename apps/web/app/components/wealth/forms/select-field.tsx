@@ -283,7 +283,8 @@ const timezoneChoices = (
         .sort((a, b) => a.numericOffset - b.numericOffset);
 };
 
-export function TimezoneSelectField({
+/** Select a timezone and include it in native form submissions. */
+export const TimezoneSelectField = ({
     defaultValue,
     value,
     onValueChange,
@@ -300,9 +301,13 @@ export function TimezoneSelectField({
     onFieldError,
     onFieldErrorCleared,
     ...props
-}: Omit<SelectFieldProps, "value" | "items" | "renderItem" | "children"> & {
+}: Omit<
+    SelectFieldProps,
+    "value" | "defaultValue" | "items" | "renderItem" | "children"
+> & {
+    defaultValue?: string | null;
     value?: string | null;
-}) {
+}) => {
     const id = useId();
     const timezoneFormatters = useRef<Map<string, Intl.DateTimeFormat> | null>(
         null,
@@ -311,13 +316,13 @@ export function TimezoneSelectField({
         TimezoneChoice[] | null
     >(null);
     const open = formattedTimezones !== null;
-    const [_selectedValue, setSelectedValue] = useState<string | null>(
-        value ?? null,
-    );
+    const [localValue, setLocalValue] = useState<string | null>(null);
+    const selectedValue =
+        value === undefined ? (localValue ?? defaultValue) : value;
     const binding = useFieldBinding({
         name: props.name,
         label,
-        value: value ?? _selectedValue ?? defaultValue,
+        value: selectedValue,
         required: props.required,
         disabled: props.disabled,
     });
@@ -345,6 +350,14 @@ export function TimezoneSelectField({
             containerClassName={containerClassName}
             hintClassName={hintClassName}
         >
+            {props.name && (
+                <input
+                    type="hidden"
+                    name={props.name}
+                    value={selectedValue ?? ""}
+                    disabled={props.disabled}
+                />
+            )}
             <Popover onOpenChange={changeOpen} open={open}>
                 <div
                     data-slot="input-container"
@@ -365,7 +378,7 @@ export function TimezoneSelectField({
                         disabled={props.disabled}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 border-input bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                             className,
                         )}
                         role="combobox"
@@ -378,11 +391,11 @@ export function TimezoneSelectField({
                         <span
                             className={cn(
                                 "truncate",
-                                !value && "text-muted-foreground",
+                                !selectedValue && "text-muted-foreground",
                             )}
                         >
-                            {value
-                                ? value.replace(/_/g, " ")
+                            {selectedValue
+                                ? selectedValue.replace(/_/g, " ")
                                 : "Select timezone"}
                         </span>
 
@@ -432,11 +445,12 @@ export function TimezoneSelectField({
                                             key={itemValue}
                                             onSelect={(currentValue) => {
                                                 const newValue =
-                                                    currentValue === value
+                                                    currentValue ===
+                                                    selectedValue
                                                         ? ""
                                                         : currentValue;
                                                 onValueChange?.(newValue);
-                                                setSelectedValue(newValue);
+                                                setLocalValue(newValue);
                                                 binding.change(newValue);
                                                 changeOpen(false);
                                             }}
@@ -452,7 +466,8 @@ export function TimezoneSelectField({
                                                     <span>{label}</span>
                                                 </span>
 
-                                                {value === itemValue && (
+                                                {selectedValue ===
+                                                    itemValue && (
                                                     <CheckIcon
                                                         className="size-4 shrink-0 grow-0 self-end text-primary"
                                                         size={16}
@@ -473,7 +488,7 @@ export function TimezoneSelectField({
             )}
         </FieldLayout>
     );
-}
+};
 
 export function SelectField({
     children,

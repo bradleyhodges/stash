@@ -3,6 +3,7 @@ import "server-only";
 import { toPublicId } from "@repo/shared/records/identifiers";
 import { recordHref, recordLink } from "@repo/shared/records/links";
 import { propertyValueResponseSchema } from "@repo/shared/wealth/property-valuations";
+import { wealthPaginationSchema } from "@repo/shared/wealth/schemas";
 import type { WealthReadScope } from "@repo/shared/wealth/scopes";
 import {
     type Asset,
@@ -17,7 +18,13 @@ import {
 } from "@repo/shared/wealth/types";
 import { queryRecordResult, queryResult, sql } from "../drizzle/query";
 import { readReportingCurrency } from "../instance-config/currency";
-import { collectRows, pageRows, queryData, queryTimeout } from "../query";
+import {
+    collectRows,
+    DomainError,
+    pageRows,
+    queryData,
+    queryTimeout,
+} from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
@@ -505,12 +512,20 @@ export function portfolioFromRows(
 }
 
 /** Scoped reads preserve complete portfolio totals and omit unrelated supporting queries. */
-export async function readWealth(
+export const readWealth = async (
     userId: string,
     page = 1,
     limit = 100,
     scope: WealthReadScope = "all",
-): Promise<WealthState> {
+): Promise<WealthState> => {
+    // Apply the API bounds before using pagination in SQL or array slices.
+    if (
+        !Number.isSafeInteger(page) ||
+        !Number.isSafeInteger(limit) ||
+        !wealthPaginationSchema.safeParse({ page, limit }).success
+    )
+        throw new DomainError("Wealth pagination is invalid", 400);
+
     const db = await createDatabaseClient();
     const reportingCurrency = await readReportingCurrency(db);
     const from = (page - 1) * limit,
@@ -863,4 +878,4 @@ export async function readWealth(
             snapshots: meta(snapshots),
         },
     };
-}
+};
