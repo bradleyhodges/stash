@@ -72,7 +72,7 @@
     // Deduplicate pnpm's lockfile after dependency updates.
     "postUpdateOptions": ["pnpmDedupe"],
 
-    // ignorePaths replaces the preset's list, so repeat its exclusions before adding the Docker fixtures.
+    // Preserve the preset exclusions and skip the generated release Dockerfile.
     "ignorePaths": [
         "**/node_modules/**",
         "**/bower_components/**",
@@ -84,15 +84,16 @@
         "**/__fixtures__/**",
         "**/.mise/locks/**",
         "**/.config/mise/locks/**",
-        "docker/fixtures/**"
+        // Use a root-only glob to avoid substring matches on nested Dockerfiles.
+        "[D]ockerfile"
     ],
 
-    // Read annotated Dockerfile ARGs so Renovate can update pnpm and Tailscale build pins.
+    // Read the fixture's annotated ARGs so Renovate can update pnpm and Tailscale build pins.
     "customManagers": [
         {
             "customType": "regex",
             "depTypeTemplate": "docker-arg",
-            "managerFilePatterns": ["Dockerfile"],
+            "managerFilePatterns": ["docker/fixtures/Dockerfile"],
             "matchStrings": [
                 "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?[ \\t]*\\r?\\nARG \\w+_VERSION=(?<currentValue>[^\\s]+)"
             ]
@@ -230,7 +231,7 @@
         {
             "description": "Update the workspace package manager and the Docker build pin together, including across major releases",
             "matchPackageNames": ["pnpm"],
-            "matchFileNames": ["package.json", "Dockerfile"],
+            "matchFileNames": ["package.json", "docker/fixtures/Dockerfile"],
             "matchDepTypes": ["packageManager", "docker-arg"],
             "minimumReleaseAge": "7 days",
             "groupName": "pnpm"
