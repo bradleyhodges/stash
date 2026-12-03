@@ -25,7 +25,7 @@
         "@repo/redbark": "workspace:*",
         "@repo/setup": "workspace:*",
         "@repo/shared": "workspace:*",
-        "cron": "4.4.0",
+        "cron": "4.4.2",
         "dotenv": "^18.0.10",
         "fastify": "^5.12.8",
         "next-auth": "4.24.15",
