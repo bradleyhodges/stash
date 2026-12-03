@@ -49,7 +49,6 @@
             "nsTypes"
         ],
         "packages/design-system/**": [
-            "dependencies",
             "exports",
             "nsExports",
             "types",
@@ -77,8 +76,7 @@
         "semver",
         "react-router",
         "@ui-sdk/core",
-        "@ui-sdk/react",
-        "@uidotdev/usehooks"
+        "@ui-sdk/react"
     ],
     "ignoreWorkspaces": [
         "apps/docs!",
@@ -141,7 +139,21 @@
             }
         },
         "packages/design-system": {
-            "entry": ["styles/globals.css"]
+            "entry": [
+                "styles/globals.css",
+                "index.tsx",
+                "postcss.config.mjs",
+                "vitest.config.mts",
+                "branding/**/*.{jpg,jpeg,svg,png,webp,avif,gif}",
+                "fonts/index.ts",
+                "components/*.{ts,tsx}",
+                "components/**/*.{ts,tsx}",
+                "components/ui/*.{ts,tsx}",
+                "hooks/*.{ts,tsx}",
+                "lib/*.{ts,tsx}",
+                "lib/**/*.{ts,tsx}",
+                "providers/*.{ts,tsx}"
+            ]
         },
         "packages/auth": {
             "entry": ["tests/*.test.{cjs,ts}"]
