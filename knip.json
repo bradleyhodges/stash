@@ -140,6 +140,9 @@
                 "config": ["vitest*.config.{ts,mts}", "lib/*/vitest.config.ts"]
             }
         },
+        "packages/design-system": {
+            "entry": ["styles/globals.css"]
+        },
         "packages/auth": {
             "entry": ["tests/*.test.{cjs,ts}"]
         },
