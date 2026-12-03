@@ -304,8 +304,8 @@ importers:
   apps/docs:
     devDependencies:
       mint:
-        specifier: 4.3.74
-        version: 4.3.74
+        specifier: 4.3.96
+        version: 4.3.96
 
   apps/server:
     dependencies:
@@ -3294,13 +3294,13 @@ packages:
       react: '>=16.8'
       react-dom: '>=16.8'
 
-  '@mintlify/cli@4.1.74':
-    resolution: {integrity: sha512-a/4UNYNgUtFae+rfqwHVzyM7sKNGMJX4ZAqvzWHIpa/Q3M5lS+coZ1JpWSZXjgoC/thhEtFJHch6VZBWv0L2lw==}
+  '@mintlify/cli@4.1.96':
+    resolution: {integrity: sha512-5S1GGJXZsIPIZoS3Cdv97kjOjPmN3ejmSaJrAVkQ2jWtLZzBcv1LDCKLFSUh7XmKt+o77RZrMr8OO2dbzq2f3A==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
-  '@mintlify/package-builder@0.0.187':
-    resolution: {integrity: sha512-hkOhtBgS9XpbGUQ4h3rcpXf2d71vOye0LRUVABivfa5tlMYdLOp3YZCqEOme72KjlH42CSbQ/jvp5U8KJGmlxg==}
+  '@mintlify/package-builder@0.0.203':
+    resolution: {integrity: sha512-jSYF+GdyVzO04JEwo10vBeQ2hW+WPdwG+32Lkp6TzP1blcRwzwVraBM6fmglEpkwCOiVBtHqKsrMUrogzLBEww==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -9334,8 +9334,8 @@ packages:
     resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
     engines: {node: '>= 18'}
 
-  mint@4.3.74:
-    resolution: {integrity: sha512-l5M+aQhNw9NEqinz/RiyrD9Gtf4oTsK0SczD16jSKBzL2qWRKeSn0kNcNGzdmQg/1aFWLk2cEiMaYiDO36Hieg==}
+  mint@4.3.96:
+    resolution: {integrity: sha512-Rw3cKCoj40vxpbh/GFtu1Cav++aNBaw97lFUKpkLmqDUgwmo8eXOQLv3COkKgo/MUJVuE1MfB3jOmLCxKtPviQ==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -13960,16 +13960,16 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@mintlify/cli@4.1.74':
+  '@mintlify/cli@4.1.96':
     dependencies:
       sharp: 0.33.5
     optionalDependencies:
-      '@mintlify/package-builder': 0.0.187
+      '@mintlify/package-builder': 0.0.203
       '@parcel/watcher': 2.5.1
       fsevents: 2.3.3
       keytar: 7.9.0
 
-  '@mintlify/package-builder@0.0.187':
+  '@mintlify/package-builder@0.0.203':
     dependencies:
       entities: 7.0.1
       esbuild: 0.28.1
@@ -19571,9 +19571,9 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
-  mint@4.3.74:
+  mint@4.3.96:
     dependencies:
-      '@mintlify/cli': 4.1.74
+      '@mintlify/cli': 4.1.96
 
   mkdirp-classic@0.5.3:
     optional: true
