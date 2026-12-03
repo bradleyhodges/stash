@@ -37,7 +37,9 @@ export function createPropertyStorage(root: string) {
         let path = storageRoot;
         try {
             for (const segment of [null, "property-covers", owner]) {
-                if (segment !== null) path = join(path, segment);
+                // The storage root and Linux directory descriptors are resolved at runtime.
+                if (segment !== null)
+                    path = join(/* turbopackIgnore: true */ path, segment);
                 if (create) {
                     // A configured root may be new. Descendants are created individually under a verified parent.
                     await mkdir(path, {
@@ -61,7 +63,7 @@ export function createPropertyStorage(root: string) {
 
                 // With a held directory descriptor, changing an ancestor cannot retarget a descendant operation.
                 const opened = await open(
-                    path,
+                    /* turbopackIgnore: true */ path,
                     constants.O_RDONLY |
                         constants.O_DIRECTORY |
                         constants.O_NOFOLLOW,
