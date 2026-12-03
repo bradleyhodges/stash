@@ -1,8 +1,7 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconPhoto } from "@tabler/icons-react";
-import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
+import { IconPhoto, IconUpload, IconX } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 
 import {
@@ -66,7 +65,10 @@ export function PropertyCoverUploadButton({
                             aria-hidden="true"
                             className="mb-2 flex size-11 shrink-0 items-center justify-center rounded-full border bg-background"
                         >
-                            <ImageIcon className="size-4 opacity-60" />
+                            <IconPhoto
+                                aria-hidden="true"
+                                className="size-4 opacity-60"
+                            />
                         </div>
                         <p className="mb-1.5 text-sm font-medium">
                             Drop your image here
@@ -82,7 +84,7 @@ export function PropertyCoverUploadButton({
                             onClick={() => input.current?.click()}
                             variant="primary"
                         >
-                            <UploadIcon
+                            <IconUpload
                                 aria-hidden="true"
                                 className="-ms-1 size-4 opacity-60"
                             />
@@ -111,7 +113,7 @@ export function PropertyCoverUploadButton({
                                 onClick={() => onChange(null)}
                                 variant="ghost"
                             >
-                                <XIcon aria-hidden="true" className="size-4" />
+                                <IconX aria-hidden="true" className="size-4" />
                             </Button>
                         </div>
                     </div>

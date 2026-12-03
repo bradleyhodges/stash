@@ -4,7 +4,7 @@ import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomple
 import { Input } from "@repo/design-system/components/input";
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
-import { ChevronsUpDownIcon, XIcon } from "lucide-react";
+import { IconSelector, IconX } from "@tabler/icons-react";
 
 const Autocomplete = AutocompletePrimitive.Root;
 
@@ -71,7 +71,7 @@ function AutocompleteInput({
                         sizeValue === "sm" ? "inset-e-0" : "inset-e-0.5",
                     )}
                 >
-                    <ChevronsUpDownIcon />
+                    <IconSelector aria-hidden="true" />
                 </AutocompleteTrigger>
             )}
             {showClear && (
@@ -81,7 +81,7 @@ function AutocompleteInput({
                         sizeValue === "sm" ? "inset-e-0" : "inset-e-0.5",
                     )}
                 >
-                    <XIcon />
+                    <IconX aria-hidden="true" />
                 </AutocompleteClear>
             )}
         </div>
@@ -252,7 +252,7 @@ function AutocompleteClear({
             data-slot="autocomplete-clear"
             {...props}
         >
-            <XIcon />
+            <IconX aria-hidden="true" />
         </AutocompletePrimitive.Clear>
     );
 }

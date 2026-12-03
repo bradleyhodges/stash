@@ -14,7 +14,7 @@ import {
     ChartTooltip,
     ChartTooltipContent,
 } from "@repo/design-system/components/chart";
-import { TrendingUp } from "lucide-react";
+import { IconTrendingUp } from "@tabler/icons-react";
 import dynamic from "next/dynamic";
 
 type LazyChartComponentProps = Record<string, unknown> & {
@@ -68,7 +68,10 @@ export function DefaultBarChart() {
                         variant="outline"
                         className="ml-2 border-none bg-green-500/10 text-green-500"
                     >
-                        <TrendingUp className="h-4 w-4" />
+                        <IconTrendingUp
+                            aria-hidden="true"
+                            className="h-4 w-4"
+                        />
                         <span>5.2%</span>
                     </Badge>
                 </CardTitle>

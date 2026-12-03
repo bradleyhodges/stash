@@ -1,7 +1,7 @@
 "use client";
 
+import { IconX } from "@tabler/icons-react";
 import { Delimiter, TagInput as EmblorTagInput, type Tag } from "emblor";
-import { X } from "lucide-react";
 import {
     type FocusEventHandler,
     type InputEventHandler,
@@ -163,7 +163,7 @@ export function TagInput({
                                 setActiveTagIndex(null);
                             }}
                         >
-                            <X aria-hidden="true" className="size-3.5" />
+                            <IconX aria-hidden="true" className="size-3.5" />
                         </button>
                     </span>
                 )}

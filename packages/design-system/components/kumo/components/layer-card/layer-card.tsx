@@ -1,6 +1,6 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import {
     Children,
     type ComponentPropsWithoutRef,
@@ -126,14 +126,13 @@ const LayerCardRoot = Object.assign(
 function LayerCardSecondary({
     children,
     className,
-    icon,
+    icon: Icon,
     iconClassName,
     ...props
 }: LayerCardSectionProps & {
-    icon?: LucideIcon | undefined;
+    icon?: TablerIcon | undefined;
     iconClassName?: string | undefined;
 }) {
-    const Icon = icon!;
     if (Icon) {
         return (
             <div
@@ -144,7 +143,10 @@ function LayerCardSecondary({
                 )}
                 {...props}
             >
-                <Icon className={cn("h-auto w-4", iconClassName)} />
+                <Icon
+                    aria-hidden="true"
+                    className={cn("h-auto w-4", iconClassName)}
+                />
                 <span>{children}</span>
             </div>
         );
