@@ -4,7 +4,7 @@
 Merge features there and promote to `stable` when ready to ship. Use a merge
 that preserves the Conventional Commit history between the two branches. Once
 a release is complete, merge `stable` back into `develop` to pick up the
-release version and tag history.
+release version, changelog and tag history.
 
 1. In GitHub Actions, run **Release Stash** on `stable` with **Preview the next
    version and release notes** enabled. Review the proposed version, then add
@@ -12,7 +12,8 @@ release version and tag history.
    the preview again to review the rendered notes before publishing.
 2. When ready to ship, dispatch the same workflow on `stable` with preview
    disabled. After lint, type checks, and release-note validation, it updates
-   the root version, builds the image from the release commit, pushes the
+   the root version and prepends the rendered notes to `CHANGELOG.md` in the
+   release commit. It then builds the image from that commit, pushes the
    `vX.Y.Z` and `latest` image tags to GHCR, and publishes the matching Git tag
    and GitHub Release with the rendered notes and their JSON source.
 
