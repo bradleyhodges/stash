@@ -868,8 +868,8 @@ importers:
         specifier: ^0.15.1
         version: 0.15.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@extend-ai/react-xlsx':
-        specifier: 0.23.1
-        version: 0.23.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.23.2
+        version: 0.23.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@glideapps/glide-data-grid':
         specifier: 6.0.4-alpha24
         version: 6.0.4-alpha24(lodash@4.18.1)(marked@16.4.2)(react-dom@19.3.1(react@19.3.1))(react-responsive-carousel@3.2.23)(react@19.3.1)(supports-color@7.2.0)
@@ -2685,8 +2685,8 @@ packages:
       react-dom:
         optional: true
 
-  '@extend-ai/react-xlsx@0.23.1':
-    resolution: {integrity: sha512-vGOEKrluRBgv9RNTi5PFvZNZF+DBwV+cTYG4+1mokgW9pcNhePhfLvFzfejDJgr4P+9sERk9xZ60pqQ959TuEw==}
+  '@extend-ai/react-xlsx@0.23.2':
+    resolution: {integrity: sha512-Y/WlzpBFKyBBBA8THlqI5Fpuryx2xLUCFRBv1V7JKy+NoVfGXNWl4yRUnZjn/bcMQCijiaCFmLnLISMrYZouqg==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -13493,7 +13493,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@extend-ai/react-xlsx@0.23.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@extend-ai/react-xlsx@0.23.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       csstype: 3.2.4
       fflate: 0.8.3

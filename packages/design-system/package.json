@@ -43,7 +43,7 @@
         "@embedpdf/plugin-viewport": "^2.15.1",
         "@embedpdf/plugin-zoom": "^2.15.1",
         "@extend-ai/react-docx": "^0.15.1",
-        "@extend-ai/react-xlsx": "0.23.1",
+        "@extend-ai/react-xlsx": "0.23.2",
         "@glideapps/glide-data-grid": "6.0.4-alpha24",
         "@heroui/styles": "^3.2.7",
         "@internationalized/date": "^3.12.4",
