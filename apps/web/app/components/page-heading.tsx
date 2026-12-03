@@ -1,13 +1,13 @@
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 
 export const PageHeading = ({
     title,
     icon: Icon,
 }: {
     title: string;
-    icon?: LucideIcon;
+    icon?: TablerIcon;
 }) => {
     return (
         <h1
@@ -16,7 +16,7 @@ export const PageHeading = ({
                 font.figtree.className,
             )}
         >
-            {Icon && <Icon className="size-8 opacity-80" />}
+            {Icon && <Icon aria-hidden="true" className="size-8 opacity-80" />}
             <span>{title}</span>
         </h1>
     );

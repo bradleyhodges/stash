@@ -2,7 +2,7 @@
 
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { cn } from "@repo/design-system/lib/utils";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { ComponentProps } from "react";
 import {
     Button,
@@ -32,14 +32,14 @@ function CalendarHeader() {
                 slot="previous"
                 className="flex size-9 items-center justify-center rounded-md text-muted-foreground/80 transition-[color,box-shadow] outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
-                <ChevronLeftIcon size={16} />
+                <IconChevronLeft aria-hidden="true" size={16} />
             </Button>
             <HeadingRac className="grow text-center text-sm font-medium" />
             <Button
                 slot="next"
                 className="flex size-9 items-center justify-center rounded-md text-muted-foreground/80 transition-[color,box-shadow] outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
-                <ChevronRightIcon size={16} />
+                <IconChevronRight aria-hidden="true" size={16} />
             </Button>
         </header>
     );

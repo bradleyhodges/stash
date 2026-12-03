@@ -3,9 +3,16 @@
 import * as MapLibreGL from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import {
+    IconCurrentLocation,
+    IconLoader2,
+    IconMaximize,
+    IconMinus,
+    IconPlus,
+    IconX,
+} from "@tabler/icons-react";
 import { cn } from "cnfast";
 import type * as GeoJSON from "geojson";
-import { Loader2, Locate, Maximize, Minus, Plus, X } from "lucide-react";
 import {
     createContext,
     forwardRef,
@@ -672,7 +679,7 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
             aria-label="Close popup"
             className="absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm text-foreground transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-            <X className="size-3.5" />
+            <IconX aria-hidden="true" className="size-3.5" />
         </button>
     );
 }
@@ -984,10 +991,10 @@ function MapControls({
             {showZoom && (
                 <ControlGroup>
                     <ControlButton onClick={handleZoomIn} label="Zoom in">
-                        <Plus className="size-4" />
+                        <IconPlus aria-hidden="true" className="size-4" />
                     </ControlButton>
                     <ControlButton onClick={handleZoomOut} label="Zoom out">
-                        <Minus className="size-4" />
+                        <IconMinus aria-hidden="true" className="size-4" />
                     </ControlButton>
                 </ControlGroup>
             )}
@@ -1004,9 +1011,15 @@ function MapControls({
                         disabled={waitingForLocation}
                     >
                         {waitingForLocation ? (
-                            <Loader2 className="size-4 animate-spin" />
+                            <IconLoader2
+                                aria-hidden="true"
+                                className="size-4 animate-spin"
+                            />
                         ) : (
-                            <Locate className="size-4" />
+                            <IconCurrentLocation
+                                aria-hidden="true"
+                                className="size-4"
+                            />
                         )}
                     </ControlButton>
                 </ControlGroup>
@@ -1017,7 +1030,7 @@ function MapControls({
                         onClick={handleFullscreen}
                         label="Toggle fullscreen"
                     >
-                        <Maximize className="size-4" />
+                        <IconMaximize aria-hidden="true" className="size-4" />
                     </ControlButton>
                 </ControlGroup>
             )}

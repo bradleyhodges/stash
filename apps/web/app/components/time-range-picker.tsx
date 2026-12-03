@@ -11,7 +11,7 @@ import {
     ToggleGroup,
     ToggleGroupItem,
 } from "@repo/design-system/components/toggle-group";
-import { CalendarIcon } from "lucide-react";
+import { IconCalendar } from "@tabler/icons-react";
 import * as React from "react";
 import type { DateRange } from "react-day-picker";
 
@@ -134,7 +134,7 @@ export const TimeRangePicker = ({
                 onOpenChange={(open) => setOpenedAt(open ? new Date() : null)}
             >
                 <PopoverTrigger render={<ToggleGroupItem value="custom" />}>
-                    <CalendarIcon />
+                    <IconCalendar aria-hidden="true" />
                     {customLabel}
                 </PopoverTrigger>
                 <PopoverContent className="z-1100 w-auto p-0" align="end">

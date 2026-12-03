@@ -1,12 +1,12 @@
 "use client";
 
-import { MinusIcon } from "lucide-react";
+import { IconMinus } from "@tabler/icons-react";
 import * as React from "react";
 
 function InputOTPSeparator({ ...props }: React.ComponentProps<"div">) {
     return (
         <div data-slot="input-otp-separator" aria-hidden="true" {...props}>
-            <MinusIcon />
+            <IconMinus aria-hidden="true" />
         </div>
     );
 }

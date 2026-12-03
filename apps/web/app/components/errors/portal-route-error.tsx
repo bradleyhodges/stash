@@ -3,7 +3,11 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
 import { captureSentryException } from "@repo/observability/error";
-import { AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
+import {
+    IconAlertTriangle,
+    IconArrowLeft,
+    IconRefresh,
+} from "@tabler/icons-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -46,7 +50,7 @@ export function PortalRouteError({
             <LayerCard className="w-full max-w-2xl p-6 sm:p-8">
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-kumo-danger/10 text-kumo-danger">
-                        <AlertTriangleIcon
+                        <IconAlertTriangle
                             aria-hidden="true"
                             className="size-5"
                         />
@@ -79,7 +83,12 @@ export function PortalRouteError({
                         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
                             <Button
                                 disabled={!retry}
-                                icon={<RefreshCwIcon className="size-4" />}
+                                icon={
+                                    <IconRefresh
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                }
                                 onClick={() => retry?.()}
                                 variant="primary"
                             >
@@ -89,7 +98,7 @@ export function PortalRouteError({
                                 className="inline-flex h-9 w-max items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-kumo-default outline-none hover:bg-kumo-tint focus-visible:ring-2 focus-visible:ring-kumo-brand"
                                 href="/dashboard"
                             >
-                                <ArrowLeftIcon
+                                <IconArrowLeft
                                     aria-hidden="true"
                                     className="size-4"
                                 />

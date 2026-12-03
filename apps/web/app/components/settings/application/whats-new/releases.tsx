@@ -15,7 +15,7 @@ import {
     releaseLinkLabel,
 } from "@repo/shared/release-notes";
 import { parseVersion } from "@repo/shared/release-version";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { IconChevronRight, IconExternalLink } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
@@ -96,7 +96,8 @@ export function ReleaseSection({
             className="border-b last:border-b-0"
         >
             <CollapsibleTrigger className="flex w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-6 py-3 text-left hover:bg-muted/40">
-                <ChevronRight
+                <IconChevronRight
+                    aria-hidden="true"
                     className={cn(
                         "size-4 shrink-0 text-muted-foreground transition-transform",
                         open && "rotate-90",
@@ -152,7 +153,10 @@ export function ReleaseSection({
                                             ) === "GitHub"
                                                 ? "Source"
                                                 : "Docs"}
-                                            <ExternalLink className="size-3" />
+                                            <IconExternalLink
+                                                aria-hidden="true"
+                                                className="size-3"
+                                            />
                                         </a>
                                     )}
                                 </div>
@@ -204,7 +208,10 @@ export function ReleaseSection({
                                             "GitHub"
                                                 ? "Source"
                                                 : "Docs"}
-                                            <ExternalLink className="size-3" />
+                                            <IconExternalLink
+                                                aria-hidden="true"
+                                                className="size-3"
+                                            />
                                         </Link>
                                     </span>
                                 )}

@@ -2,7 +2,7 @@
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "@repo/design-system/lib/utils";
-import { ChevronRightIcon } from "lucide-react";
+import { IconChevronRight } from "@tabler/icons-react";
 import type * as React from "react";
 
 const Menu = MenuPrimitive.Root;
@@ -221,7 +221,10 @@ function MenuSubTrigger({
             {...props}
         >
             {children}
-            <ChevronRightIcon className="ms-auto -me-0.5 opacity-80" />
+            <IconChevronRight
+                aria-hidden="true"
+                className="ms-auto -me-0.5 opacity-80"
+            />
         </MenuPrimitive.SubmenuTrigger>
     );
 }
