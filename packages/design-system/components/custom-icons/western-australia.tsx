@@ -15,7 +15,7 @@ const WesternAustraliaIcon = ({
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={cn("lucide text-current", className)}
+        className={cn("text-current", className)}
         aria-hidden={true}
         {...props}
     >

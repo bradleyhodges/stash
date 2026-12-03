@@ -1,7 +1,7 @@
 "use client";
 
 import { Breadcrumbs } from "@repo/design-system/components/kumo/components/breadcrumbs";
-import { House } from "lucide-react";
+import { IconHome } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 
@@ -50,7 +50,13 @@ export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
             {isDashboard ? (
                 <Breadcrumbs.Link
                     href="/dashboard"
-                    icon={<House data-haptic="selection" size={16} />}
+                    icon={
+                        <IconHome
+                            aria-hidden="true"
+                            data-haptic="selection"
+                            size={16}
+                        />
+                    }
                 >
                     <span data-haptic="selection">Dashboard</span>
                 </Breadcrumbs.Link>
@@ -58,7 +64,7 @@ export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
                 <>
                     {/* <Breadcrumbs.Link
                         href="/dashboard"
-                        icon={<House size={16} />}
+                        icon={<IconHome aria-hidden="true" size={16} />}
                     >
                         <span className="sr-only">Dashboard</span>
                     </Breadcrumbs.Link> */}

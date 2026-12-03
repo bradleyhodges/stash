@@ -3,7 +3,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
 import { captureSentryException } from "@repo/observability/error";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import { IconAlertCircle, IconRotate } from "@tabler/icons-react";
 import type { ErrorInfo } from "react";
 import {
     ErrorBoundary as ErrorBoundaryComponent,
@@ -48,7 +48,7 @@ const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
                 aria-live="assertive"
             >
                 <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-kumo-danger-tint/25 text-kumo-danger">
-                    <AlertCircle className="size-5" aria-hidden="true" />
+                    <IconAlertCircle className="size-5" aria-hidden="true" />
                 </div>
                 <p className="text-sm font-medium text-kumo-danger">
                     Something went wrong
@@ -67,7 +67,7 @@ const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
                 ) : null}
                 <Button
                     className="mt-5"
-                    icon={<RotateCcw className="size-4" aria-hidden="true" />}
+                    icon={<IconRotate className="size-4" aria-hidden="true" />}
                     onClick={resetErrorBoundary}
                     variant="primary"
                 >

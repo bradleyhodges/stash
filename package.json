@@ -60,7 +60,7 @@
         "husky": "^9.1.7",
         "ignore": "^7.0.16",
         "knip": "^6.46.1",
-        "lint-staged": "16.4.0",
+        "lint-staged": "17.6.2",
         "next": "16.4.6",
         "nextjs-bundle-analysis": "0.5.0",
         "ora": "^10.0.0",
@@ -74,7 +74,7 @@
         "semver": "^7.8.6",
         "sharp": "^0.35.5",
         "sherif": "^1.13.0",
-        "string-width": "8.3.0",
+        "string-width": "9.0.0",
         "tailwind-lint": "^0.17.1",
         "tsup": "^9.0.0",
         "turbo": "^2.11.13",
@@ -82,7 +82,7 @@
         "typescript": "^7.0.2"
     },
     "engines": {
-        "node": ">=22.19.0"
+        "node": ">=22.22.1"
     },
     "packageManager": "pnpm@12.23.0",
     "overrides": {
