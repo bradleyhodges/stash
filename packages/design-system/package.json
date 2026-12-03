@@ -92,7 +92,7 @@
         "react-dom": "^19.3.1",
         "react-hook-form": "7.92.0",
         "react-resizable-panels": "^4.24.1",
-        "recharts": "3.11.0",
+        "recharts": "3.11.1",
         "shadcn": "^4.23.0",
         "shiki": "^4.6.0",
         "signature_pad": "^5.1.4",
