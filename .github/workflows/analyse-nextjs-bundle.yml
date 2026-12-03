@@ -84,31 +84,65 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
-      - name: Download base branch bundle stats
+      - name: Download bundle stats for the base commit
         if: github.event_name == 'pull_request'
         id: baseline
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow analyse-nextjs-bundle.yml \
-            --branch "$BASE_REF" --event push --status success --limit 1 \
-            --json databaseId --jq '.[0].databaseId // empty')
-          baseline_dir=apps/web/.next/analyze/base/bundle
-          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
-            --name app-router-bundle --dir "$baseline_dir" &&
-            test -s "$baseline_dir/__bundle_analysis.json"; then
+          download_dir="$RUNNER_TEMP/app-router-base-bundle"
+          baseline="$download_dir/__bundle_analysis.json"
+          if run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow analyse-nextjs-bundle.yml \
+            --branch "$BASE_REF" --commit "$BASE_SHA" --event push --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty') &&
+            [ -n "$run_id" ] &&
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
+              --name app-router-bundle --dir "$download_dir" &&
+            jq -se 'length == 1 and (.[0] | type == "object" and has("__global") and
+              any(keys[]; startswith("/")) and all(.[]; (.raw | type == "number" and . >= 0) and
+              (.gzip | type == "number" and . >= 0)))' "$baseline" > /dev/null; then
+            install -D "$baseline" apps/web/.next/analyze/base/bundle/__bundle_analysis.json
             echo 'available=true' >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::No App Router bundle baseline available for $BASE_REF. Skipping comparison."
+            echo "::notice::No compatible bundle baseline for $BASE_SHA. Building the base commit."
           fi
 
+      - name: Check out the base commit
+        if: github.event_name == 'pull_request' && steps.baseline.outputs.available != 'true'
+        id: checkout-base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .bundle-base
+          persist-credentials: false
+
+      - name: Build and measure the base bundle
+        if: steps.checkout-base.outcome == 'success'
+        working-directory: ./.bundle-base
+        env:
+          AUTH_SECRET: build-only-not-a-deployment-secret-000000
+          DATABASE_URL: postgresql://build:build@127.0.0.1:1/build
+          STASH_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          STASH_SOURCE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          CI: "true"
+        run: |
+          pnpm install --frozen-lockfile --recursive
+          cd apps/web
+          ./node_modules/.bin/next build
+          # Measure both builds with the same reporter, including older base commits.
+          node "$GITHUB_WORKSPACE/scripts/bundle-analysis/report.mjs"
+          install -D .next/analyze/__bundle_analysis.json \
+            "$GITHUB_WORKSPACE/apps/web/.next/analyze/base/bundle/__bundle_analysis.json"
+
       # Compare reads the budget and display options from apps/web/package.json.
-      - name: Compare with base branch bundle
-        if: steps.baseline.outputs.available == 'true'
+      - name: Compare with the base commit
+        if: github.event_name == 'pull_request'
         id: compare
         working-directory: ./apps/web
         run: |
+          test -s .next/analyze/base/bundle/__bundle_analysis.json
           ../../node_modules/.bin/compare
           test -s .next/analyze/__bundle_analysis_comment.txt
           echo 'available=true' >> "$GITHUB_OUTPUT"
