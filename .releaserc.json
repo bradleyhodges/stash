@@ -7,11 +7,15 @@
             { "preset": "conventionalcommits" }
         ],
         "./scripts/release/notes.mjs",
+        [
+            "./scripts/release/changelog.mjs",
+            { "changelogFile": "CHANGELOG.md" }
+        ],
         ["@semantic-release/npm", { "npmPublish": false }],
         [
             "@semantic-release/git",
             {
-                "assets": ["package.json"],
+                "assets": ["package.json", "CHANGELOG.md"],
                 "message": "release: prepare v${nextRelease.version} [skip ci]"
             }
         ],
