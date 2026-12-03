@@ -27,8 +27,8 @@ const { animate, pending } = vi.hoisted(() => {
     return { animate, pending };
 });
 
-vi.mock("framer-motion", async (importOriginal) => {
-    const motion = await importOriginal<typeof import("framer-motion")>();
+vi.mock("motion/react", async (importOriginal) => {
+    const motion = await importOriginal<typeof import("motion/react")>();
     const { useRef } = await import("react");
 
     return {

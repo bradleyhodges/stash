@@ -3,7 +3,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight } from "@tabler/icons-react";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 import { useRef } from "react";
 import { type UseFormTrigger, useFormContext } from "react-hook-form";
 

@@ -7,7 +7,7 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { cn } from "@repo/design-system/lib/utils";
-import { domMax, LazyMotion, m } from "framer-motion";
+import { domMax, LazyMotion, m } from "motion/react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";

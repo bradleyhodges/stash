@@ -2,7 +2,7 @@
 
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 import { useEffect, useState } from "react";
 
 import { LazyPresence } from "@/app/components/lazy-presence";

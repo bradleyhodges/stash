@@ -15,8 +15,8 @@ import {
     IconPencil,
     IconPlus,
 } from "@tabler/icons-react";
-import { AnimatePresence, domMax, LazyMotion } from "framer-motion";
-import * as m from "framer-motion/m";
+import { AnimatePresence, domMax, LazyMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { useMemo } from "react";
 
 import { changedBudgetItems } from "@/lib/wealth/budget-editor";

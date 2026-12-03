@@ -22,7 +22,7 @@ import {
     type BudgetColumn,
 } from "@repo/shared/budget/editor-types";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "motion/react";
 
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";

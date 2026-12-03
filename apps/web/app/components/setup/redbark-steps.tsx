@@ -15,7 +15,7 @@ import { ConfettiButton } from "@repo/design-system/components/magic/confetti";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconBook, IconConfetti } from "@tabler/icons-react";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
 import ReactDOM from "react-dom";

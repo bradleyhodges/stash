@@ -1,6 +1,6 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, domMax, LazyMotion, m } from "framer-motion";
+import { AnimatePresence, domMax, LazyMotion, m } from "motion/react";
 import { Fragment, type ReactNode } from "react";
 
 import { InfoPopover } from "../shared/info-popover";

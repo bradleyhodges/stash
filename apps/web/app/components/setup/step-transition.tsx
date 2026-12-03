@@ -6,7 +6,7 @@ import {
     usePresence,
     usePresenceData,
     useReducedMotion,
-} from "framer-motion";
+} from "motion/react";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
 interface StepTransitionProps {

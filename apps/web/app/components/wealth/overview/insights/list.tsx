@@ -15,7 +15,7 @@ import {
     IconTrendingUp,
     type TablerIcon,
 } from "@tabler/icons-react";
-import { domMax, m } from "framer-motion";
+import { domMax, m } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { LazyPresence } from "@/app/components/lazy-presence";

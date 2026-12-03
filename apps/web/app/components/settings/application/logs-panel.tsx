@@ -27,7 +27,7 @@ import {
     IconPlayerPlayFilled,
     IconRefresh,
 } from "@tabler/icons-react";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactElement, type ReactNode, useMemo } from "react";
 
 import { LazyPresence } from "@/app/components/lazy-presence";
