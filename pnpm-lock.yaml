@@ -1025,7 +1025,7 @@ importers:
         version: 4.6.0
       signature_pad:
         specifier: ^5.1.4
-        version: 5.1.4
+        version: 5.1.7
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -10885,8 +10885,8 @@ packages:
     resolution: {integrity: sha512-iuh+gPf28RkltuJC7W5MRi6XAjTDCAPC/prJUpQoG4vIP3MJZ+GTydVnodXA7pwvTKb2cA0m9OFZW/cdWy/I/w==}
     engines: {node: '>=6'}
 
-  signature_pad@5.1.4:
-    resolution: {integrity: sha512-q0wO5a+U+AWPVcVmiNXz7FY4Ad1QiE8wto/3Yn41WVqepoVVYMvkb1CTokaWPUUAHWDLLabH3/acODeWM9jCrg==}
+  signature_pad@5.1.7:
+    resolution: {integrity: sha512-qlAdrVK8wlr1EJLz/ZxBL4doOesdsCZm+zr/y/keF/yX+Eg9Gn1scmg331X4cLGnhsNjSk+hqF6+CQ195G6Myw==}
 
   simple-concat@1.0.1:
     resolution: {integrity: sha512-cSFtAPtRhljv69IK0hTVZQ+OfE9nePi/rtJmw5UjHeVyVroEqJXP1sFztKUy1qU+xvz3u/sfYJLa947b7nAN2Q==}
@@ -21322,7 +21322,7 @@ snapshots:
       figures: 2.0.0
       pkg-conf: 2.1.0
 
-  signature_pad@5.1.4: {}
+  signature_pad@5.1.7: {}
 
   simple-concat@1.0.1:
     optional: true
