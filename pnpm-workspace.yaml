@@ -11,7 +11,7 @@ overrides:
     "@bradleyhodges/jsonapi>next": "15.5.18"
     esbuild: 0.28.1
     # Mintlify loads sharp directly and through sharp-ico; Windows needs one native version.
-    "sharp-ico>sharp": 0.33.5
+    "sharp-ico>sharp": 0.35.5
 allowBuilds:
     "@scarf/scarf": false
     "@biomejs/biome": true

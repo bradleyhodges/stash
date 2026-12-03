@@ -186,7 +186,7 @@ overrides:
   '@types/react-dom': 19.2.4
   '@bradleyhodges/jsonapi>next': 15.5.18
   esbuild: 0.28.1
-  sharp-ico>sharp: 0.33.5
+  sharp-ico>sharp: 0.35.5
 
 patchedDependencies:
   next-auth@4.24.15: e0df9185b173ad2069016076ae394c776b6bf59e391a3cea676151f043ce0a99
