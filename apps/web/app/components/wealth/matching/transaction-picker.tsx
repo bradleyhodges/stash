@@ -22,7 +22,7 @@ import {
     IconTagPlus,
     IconWand,
 } from "@tabler/icons-react";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "motion/react";
 import {
     type ReactNode,
     type RefObject,

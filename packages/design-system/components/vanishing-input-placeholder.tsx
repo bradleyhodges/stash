@@ -1,8 +1,8 @@
 "use client";
 
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, domAnimation, LazyMotion } from "framer-motion";
-import * as m from "framer-motion/m";
+import { AnimatePresence, domAnimation, LazyMotion } from "motion/react";
+import * as m from "motion/react-m";
 import type React from "react";
 import { useEffect, useState } from "react";
 

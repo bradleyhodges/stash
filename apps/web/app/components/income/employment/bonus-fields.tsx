@@ -8,8 +8,8 @@ import {
     domAnimation,
     LazyMotion,
     useReducedMotion,
-} from "framer-motion";
-import * as m from "framer-motion/m";
+} from "motion/react";
+import * as m from "motion/react-m";
 import { useId, useState } from "react";
 
 import type { Employment } from "@/lib/income/types";

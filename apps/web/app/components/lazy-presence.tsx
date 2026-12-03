@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, domAnimation, LazyMotion } from "framer-motion";
+import { AnimatePresence, domAnimation, LazyMotion } from "motion/react";
 import type { ComponentProps, ReactElement } from "react";
 
 /** Supplies entrance and exit animations to lightweight Motion elements. */

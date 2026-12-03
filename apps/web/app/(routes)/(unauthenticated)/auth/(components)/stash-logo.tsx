@@ -3,7 +3,7 @@
 import StashLogoColour from "@repo/design-system/branding/stash/logo@colour.svg";
 import StashLogoWhite from "@repo/design-system/branding/stash/logo@white.svg";
 import { cn } from "@repo/design-system/lib/utils";
-import { m } from "framer-motion";
+import { m } from "motion/react";
 import Image from "next/image";
 
 import { LazyPresence } from "@/app/components/lazy-presence";

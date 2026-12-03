@@ -7,8 +7,8 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconAlertCircle } from "@tabler/icons-react";
-import { domAnimation, LazyMotion } from "framer-motion";
-import * as m from "framer-motion/m";
+import { domAnimation, LazyMotion } from "motion/react";
+import * as m from "motion/react-m";
 import {
     createContext,
     type ReactNode,
