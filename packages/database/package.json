@@ -32,7 +32,7 @@
         "@t3-oss/env-nextjs": "^0.13.11",
         "date-holidays": "^3.39.2",
         "dotenv": "^18.0.10",
-        "drizzle-orm": "1.0.0-rc.4",
+        "drizzle-orm": "1.0.0-rc.6",
         "pg": "^8.23.1",
         "postgres": "^4.1.1",
         "rrule": "^2.8.1",
@@ -43,7 +43,7 @@
         "@repo/typescript-config": "workspace:*",
         "@types/node": "^26.6.6",
         "@types/pg": "^8.23.1",
-        "drizzle-kit": "1.0.0-rc.4",
+        "drizzle-kit": "1.0.0-rc.6",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }
