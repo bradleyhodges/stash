@@ -51,7 +51,7 @@
         "currency-codes-ts": "^3.0.0",
         "date-fns": "^4.4.0",
         "dayjs": "^1.11.23",
-        "framer-motion": "^14.14.0",
+        "motion": "^14.14.0",
         "js-md5": "^0.11.0",
         "nanoid": "^6.0.2",
         "next": "16.4.6",
