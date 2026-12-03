@@ -10,12 +10,6 @@
             "name": "stash-server"
         }
     },
-    "nextBundleAnalysis": {
-        "budget": 1024000,
-        "budgetPercentIncreaseRed": 20,
-        "minimumChangeThreshold": 0,
-        "showDetails": true
-    },
     "scripts": {
         "build": "pnpm run release:build",
         "release": "semantic-release",

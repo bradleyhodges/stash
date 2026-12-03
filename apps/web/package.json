@@ -2,6 +2,12 @@
     "name": "web",
     "portless": "web.stash",
     "private": true,
+    "nextBundleAnalysis": {
+        "budget": 1024000,
+        "budgetPercentIncreaseRed": 20,
+        "minimumChangeThreshold": 0,
+        "showDetails": true
+    },
     "scripts": {
         "dev": "pnpm --filter server dev",
         "prebuild": "pnpm --workspace-root run images:optimize -- --scope apps/web",

@@ -71,17 +71,17 @@ jobs:
           STASH_SOURCE_COMMIT: ${{ github.sha }}
           CI: "true"
 
-      # Here's the first place where next-bundle-analysis' own script is used
-      # This step pulls the raw bundle stats for the current bundle
       - name: Analyze bundle
-        run: ../../node_modules/.bin/report
+        run: node ../../scripts/bundle-analysis/report.mjs
         working-directory: ./apps/web
 
       - name: Upload bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: bundle
+          # Keep App Router measurements separate from legacy Pages Router reports.
+          name: app-router-bundle
           path: ./apps/web/.next/analyze/__bundle_analysis.json
+          if-no-files-found: error
           include-hidden-files: true
 
       - name: Download base branch bundle stats
@@ -91,27 +91,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow nextjs_bundle_analysis.yml \
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow analyse-nextjs-bundle.yml \
             --branch "$BASE_REF" --event push --status success --limit 1 \
             --json databaseId --jq '.[0].databaseId // empty')
+          baseline_dir=apps/web/.next/analyze/base/bundle
           if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
-            --name bundle --dir apps/web/.next/analyze/base; then
+            --name app-router-bundle --dir "$baseline_dir" &&
+            test -s "$baseline_dir/__bundle_analysis.json"; then
             echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No App Router bundle baseline available for $BASE_REF. Skipping comparison."
           fi
 
-      # And here's the second place - this runs after we have both the current and
-      # base branch bundle stats, and will compare them to determine what changed.
-      # There are two configurable arguments that come from package.json:
-      #
-      # - budget: optional, set a budget (bytes) against which size changes are measured
-      #           it's set to 350kb here by default, as informed by the following piece:
-      #           https://infrequently.org/2021/03/the-performance-inequality-gap/
-      #
-      # - red-status-percentage: sets the percent size increase where you get a red
-      #                          status indicator, defaults to 20%
-      #
-      # Either of these arguments can be changed or removed by editing the `nextBundleAnalysis`
-      # entry in your package.json file.
+      # Compare reads the budget and display options from apps/web/package.json.
       - name: Compare with base branch bundle
         if: steps.baseline.outputs.available == 'true'
         id: compare
