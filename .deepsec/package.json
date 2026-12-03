@@ -5,7 +5,7 @@
     "description": "deepsec scanning workspace",
     "type": "module",
     "workspaces": [],
-    "packageManager": "pnpm@10.34.5",
+    "packageManager": "pnpm@11.29.0",
     "dependencies": {
         "deepsec": "2.3.10"
     }
