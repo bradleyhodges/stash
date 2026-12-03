@@ -173,3 +173,47 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-notes-out/release-notes.json
+
+  sync-supported-versions:
+    name: Sync supported security versions
+    needs: [release, create-release]
+    if: >-
+      !cancelled() &&
+      ((needs.release.result == 'success' && !inputs.preview) ||
+        (needs.create-release.result == 'success' && !contains(github.ref_name, '-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: release-security-policy
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout stable
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: stable
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: ${{ env.RELEASE_NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Update supported versions on stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node .github/scripts/sync-supported-versions.mjs
+          if git diff --quiet -- SECURITY.md; then
+            exit 0
+          fi
+
+          gh auth setup-git --hostname github.com
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: sync supported security versions [skip ci]' \
+            -m 'Align the support table with the latest published Stash release.' -- SECURITY.md
+          git push origin HEAD:refs/heads/stable
