@@ -73,13 +73,7 @@
         ]
     },
     "ignoreDependencies": [
-        "tw-animate-css",
-        "@tailwindcss/typography",
-        "typescript",
-        "tailwindcss",
-        "shadcn",
         "@tailwindcss/postcss",
-        "@repo/setup",
         "semver",
         "react-router",
         "@ui-sdk/core",
@@ -87,17 +81,13 @@
         "@uidotdev/usehooks"
     ],
     "ignoreWorkspaces": [
-        "apps/pro",
         "apps/docs!",
         "docker",
         "release-notes",
         "docs",
-        ".deepsec",
         ".agents",
         ".husky",
-        ".vscode",
-        ".turbo",
-        ".cache"
+        ".vscode"
     ],
     "workspaces": {
         ".": {

@@ -30,7 +30,8 @@ export default defineConfig({
     test: {
         env: { STASH_ENCRYPTION_KEY: "09".repeat(32) },
         include: [
-            "lib/{wealth,transactions,finance,income,notifications,instance-config}/*.test.ts",
+            "app/api/auth/*/route.test.mts",
+            "lib/{auth,wealth,transactions,finance,income,notifications,instance-config}/*.test.ts",
         ],
     },
 });

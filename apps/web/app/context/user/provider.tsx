@@ -1,7 +1,6 @@
 "use client";
 
 import type { Session } from "@repo/auth";
-// import { setSentryUserContext } from "@repo/observability/user";
 import type React from "react";
 import { useMemo } from "react";
 
@@ -19,20 +18,6 @@ export const UserProvider = ({
     user: Omit<User, "password" | "redbark_api_key"> | null;
 }) => {
     const value = useMemo(() => ({ session, user }), [session, user]);
-
-    // useEffect(() => {
-    //     setSentryUserContext(
-    //         session
-    //             ? {
-    //                   id: session.user?.id,
-    //                   email: session.user.email,
-    //                   name: session.user.name,
-    //               }
-    //             : null,
-    //     );
-
-    //     return () => setSentryUserContext(null);
-    // }, [session]);
 
     return (
         <UserContext.Provider value={value}>{children}</UserContext.Provider>

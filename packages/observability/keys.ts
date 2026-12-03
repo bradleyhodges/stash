@@ -4,9 +4,6 @@ import { z } from "zod/v4";
 export const keys = () =>
     createEnv({
         server: {
-            BETTERSTACK_API_KEY: z.string().min(1).optional(),
-            BETTERSTACK_URL: z.string().min(1).url().optional(),
-
             // Added by Sentry Integration, Vercel Marketplace
             SENTRY_ORG: z.string().min(1).optional(),
             SENTRY_PROJECT: z.string().min(1).optional(),
@@ -35,8 +32,6 @@ export const keys = () =>
             NEXT_PUBLIC_SENTRY_DEBUG: z.string().min(1).optional(),
         },
         runtimeEnv: {
-            BETTERSTACK_API_KEY: process.env.BETTERSTACK_API_KEY,
-            BETTERSTACK_URL: process.env.BETTERSTACK_URL,
             SENTRY_ORG: process.env.SENTRY_ORG,
             SENTRY_PROJECT: process.env.SENTRY_PROJECT,
             SENTRY_RELEASE: process.env.SENTRY_RELEASE,
