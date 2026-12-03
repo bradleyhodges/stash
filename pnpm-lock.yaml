@@ -791,7 +791,7 @@ importers:
         version: 2.15.1
       '@embedpdf/plugin-annotation':
         specifier: ^2.15.1
-        version: 2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30)
+        version: 2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709)
       '@embedpdf/plugin-attachment':
         specifier: ^2.15.1
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -809,13 +809,13 @@ importers:
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-form':
         specifier: ^2.15.1
-        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30))(@embedpdf/plugin-history@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709))(@embedpdf/plugin-history@3.4.0)(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-fullscreen':
         specifier: ^2.15.1
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-history':
-        specifier: ^2.15.1
-        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+        specifier: ^3.0.0
+        version: 3.4.0
       '@embedpdf/plugin-interaction-manager':
         specifier: ^2.15.1
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -827,7 +827,7 @@ importers:
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-redaction':
         specifier: ^2.15.1
-        version: 2.15.1(e0d095474ffb4ffee6b57d53129cce2f)
+        version: 2.15.1(3bd1014aa63dc4c753bdd25701f0e3e0)
       '@embedpdf/plugin-render':
         specifier: ^2.15.1
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -845,13 +845,13 @@ importers:
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-interaction-manager@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-signature':
         specifier: ^2.15.1
-        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-spread':
         specifier: ^2.15.1
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-stamp':
         specifier: ^2.15.1
-        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30))(@embedpdf/plugin-i18n@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+        version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709))(@embedpdf/plugin-i18n@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-thumbnail':
         specifier: ^2.15.1
         version: 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-render@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -2122,6 +2122,12 @@ packages:
       svelte: '>=5 <6'
       vue: '>=3.2.0'
 
+  '@embedpdf/core@3.4.0':
+    resolution: {integrity: sha512-+uHNsFBng9hWbQDv0E+07iNQmOa3Opn2R0ZV4yH+6FQKlEVaQ7AogKejBBGIgo+Y7BcNbeiBZNupBhxoWUBDqw==}
+
+  '@embedpdf/engine-core@3.4.0':
+    resolution: {integrity: sha512-mdhRNkiOku5KLYM5EuGuV2YOYpcry0wpWmHHUxWmX2UHF36j9VP/OvIQso2d8ntemtNC3oFO3ja/q9iHVEuzOQ==}
+
   '@embedpdf/engines@2.15.1':
     resolution: {integrity: sha512-zihtFUtNnt5SMiSqNvkzhl7t5sR08QJx5qQ7hf34rzjnxJDCdIPKVBP8rUjlZt8HArMKC1L9XTvnIQ1WuKdUVQ==}
     peerDependencies:
@@ -2246,15 +2252,8 @@ packages:
       svelte: '>=5 <6'
       vue: '>=3.2.0'
 
-  '@embedpdf/plugin-history@2.15.1':
-    resolution: {integrity: sha512-n2uSdcdN2qu5/hY6Ngn52ic30GE6gtJCM3Rvh8YfRhTup2htQE2DOq5SN6NkP14Yuz+afXMH1oitw70R8qHUAw==}
-    peerDependencies:
-      '@embedpdf/core': 2.15.1
-      preact: ^10.26.4
-      react: '>=16.8.0'
-      react-dom: '>=16.8.0'
-      svelte: '>=5 <6'
-      vue: '>=3.2.0'
+  '@embedpdf/plugin-history@3.4.0':
+    resolution: {integrity: sha512-oYIbTSx3HCXfyJcJyWCf2bPDKGr1sNLn59YpSO48RqvBOrEQkaZfG0l06AgDaWv6cgFOCRdH5PKVp092jPlwFw==}
 
   '@embedpdf/plugin-i18n@2.15.1':
     resolution: {integrity: sha512-5UCmWpX+kloWhRvilOW9+8sl2NJvu83Q6kZcL69P6pJD5UDjHCt3CbVE3zoLKTSnmQZp35i1ZldicQRk7cjGdw==}
@@ -12996,6 +12995,14 @@ snapshots:
       svelte: 5.58.0(@typescript-eslint/types@8.73.0)
       vue: 3.5.45(typescript@7.0.2)
 
+  '@embedpdf/core@3.4.0':
+    dependencies:
+      '@embedpdf/engine-core': 3.4.0
+
+  '@embedpdf/engine-core@3.4.0':
+    dependencies:
+      zod: 4.6.7
+
   '@embedpdf/engines@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
     dependencies:
       '@embedpdf/fonts-arabic': 1.0.0
@@ -13031,11 +13038,11 @@ snapshots:
 
   '@embedpdf/pdfium@2.15.1': {}
 
-  '@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30)':
+  '@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709)':
     dependencies:
       '@embedpdf/core': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/models': 2.15.1
-      '@embedpdf/plugin-history': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+      '@embedpdf/plugin-history': 3.4.0
       '@embedpdf/plugin-interaction-manager': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-scroll': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-viewport@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-selection': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-interaction-manager@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -13098,12 +13105,12 @@ snapshots:
       svelte: 5.58.0(@typescript-eslint/types@8.73.0)
       vue: 3.5.45(typescript@7.0.2)
 
-  '@embedpdf/plugin-form@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30))(@embedpdf/plugin-history@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
+  '@embedpdf/plugin-form@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709))(@embedpdf/plugin-history@3.4.0)(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
     dependencies:
       '@embedpdf/core': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/models': 2.15.1
-      '@embedpdf/plugin-annotation': 2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30)
-      '@embedpdf/plugin-history': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+      '@embedpdf/plugin-annotation': 2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709)
+      '@embedpdf/plugin-history': 3.4.0
       '@embedpdf/utils': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       preact: 10.29.8(preact-render-to-string@5.2.6)
       react: 19.3.1
@@ -13121,15 +13128,10 @@ snapshots:
       svelte: 5.58.0(@typescript-eslint/types@8.73.0)
       vue: 3.5.45(typescript@7.0.2)
 
-  '@embedpdf/plugin-history@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
+  '@embedpdf/plugin-history@3.4.0':
     dependencies:
-      '@embedpdf/core': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
-      '@embedpdf/models': 2.15.1
-      preact: 10.29.8(preact-render-to-string@5.2.6)
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      svelte: 5.58.0(@typescript-eslint/types@8.73.0)
-      vue: 3.5.45(typescript@7.0.2)
+      '@embedpdf/core': 3.4.0
+      '@embedpdf/engine-core': 3.4.0
 
   '@embedpdf/plugin-i18n@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
     dependencies:
@@ -13173,12 +13175,12 @@ snapshots:
       svelte: 5.58.0(@typescript-eslint/types@8.73.0)
       vue: 3.5.45(typescript@7.0.2)
 
-  '@embedpdf/plugin-redaction@2.15.1(e0d095474ffb4ffee6b57d53129cce2f)':
+  '@embedpdf/plugin-redaction@2.15.1(3bd1014aa63dc4c753bdd25701f0e3e0)':
     dependencies:
       '@embedpdf/core': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/models': 2.15.1
-      '@embedpdf/plugin-annotation': 2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30)
-      '@embedpdf/plugin-history': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
+      '@embedpdf/plugin-annotation': 2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709)
+      '@embedpdf/plugin-history': 3.4.0
       '@embedpdf/plugin-interaction-manager': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/plugin-selection': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-interaction-manager@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/utils': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
@@ -13241,11 +13243,11 @@ snapshots:
       svelte: 5.58.0(@typescript-eslint/types@8.73.0)
       vue: 3.5.45(typescript@7.0.2)
 
-  '@embedpdf/plugin-signature@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
+  '@embedpdf/plugin-signature@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
     dependencies:
       '@embedpdf/core': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/models': 2.15.1
-      '@embedpdf/plugin-annotation': 2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30)
+      '@embedpdf/plugin-annotation': 2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709)
       preact: 10.29.8(preact-render-to-string@5.2.6)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -13262,11 +13264,11 @@ snapshots:
       svelte: 5.58.0(@typescript-eslint/types@8.73.0)
       vue: 3.5.45(typescript@7.0.2)
 
-  '@embedpdf/plugin-stamp@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30))(@embedpdf/plugin-i18n@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
+  '@embedpdf/plugin-stamp@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(@embedpdf/plugin-annotation@2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709))(@embedpdf/plugin-i18n@2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))':
     dependencies:
       '@embedpdf/core': 2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       '@embedpdf/models': 2.15.1
-      '@embedpdf/plugin-annotation': 2.15.1(d18fbf82b90b40fe2ca269ae68ed0c30)
+      '@embedpdf/plugin-annotation': 2.15.1(1ee01903d2de48ceaaf3ee4a5a0a9709)
       '@embedpdf/plugin-i18n': 2.15.1(@embedpdf/core@2.15.1(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2)))(preact@10.29.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vue@3.5.45(typescript@7.0.2))
       preact: 10.29.8(preact-render-to-string@5.2.6)
       react: 19.3.1
