@@ -29,6 +29,7 @@
         "@maskito/react": "^5.6.1",
         "@repo/auth": "workspace:*",
         "@repo/database": "workspace:*",
+        "@repo/dayjs": "workspace:*",
         "@repo/design-system": "workspace:*",
         "@repo/email": "workspace:*",
         "@repo/network": "workspace:*",
