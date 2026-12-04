@@ -57,8 +57,10 @@ Close the logo service before closing the configured network client.
   artwork; the existing Brandfetch caching-authorization gate remains effective
   for enrichment. Domainless merchant aliases are served directly without
   inventing a domain or persisting a potentially ambiguous hash result.
-- WebP responses are limited to 64 KiB, checked for RIFF/WebP framing and their
-  SHA-256 ETag. The worker performs native image validation and normalization.
+- WebP responses are limited to 64 KiB. Stash checks RIFF/WebP framing and verifies
+  the SHA-512 `Repr-Digest` when present. Earlier workers and edge cache entries
+  supply the v1 SHA-256 ETag instead. Core's authenticated shared-logo routes
+  use a SHA-512 ETag. The worker performs native validation and normalization.
   Positive domain cache lifetime is capped at five minutes and reduced by HTTP
   Age plus transfer time. Private/no-store/hash responses are not retained.
   Shared merchant bytes use their remaining lifetime in PostgreSQL; existing

@@ -55,6 +55,53 @@ test("merchant hash follows v1 NFKC whitespace and case normalization", () => {
     assert.equal(merchantNameHash("   "), null);
 });
 
+test("uses a valid SHA-512 representation digest or the older worker ETag", async () => {
+    const digest = createHash("sha512").update(image).digest();
+    const baseline = fixture();
+    assert.equal(
+        (await baseline.service.lookup("example.com", signal()))?.sha512,
+        digest.toString("hex"),
+    );
+    await baseline.service.close();
+
+    const current = fixture({
+        fetch: async () => {
+            const response = raster();
+            response.headers.delete("etag");
+            response.headers.set(
+                "repr-digest",
+                `sha-512=:${digest.toString("base64")}:`,
+            );
+
+            return response;
+        },
+    });
+    assert.equal(
+        (await current.service.lookup("example.com", signal()))?.sha512,
+        digest.toString("hex"),
+    );
+    await current.service.close();
+});
+
+test("rejects a malformed or mismatched SHA-512 digest even with a valid older ETag", async () => {
+    for (const value of [
+        "invalid",
+        `sha-512=:${Buffer.alloc(64).toString("base64")}:`,
+    ]) {
+        const { service, issues } = fixture({
+            fetch: async () => {
+                const response = raster();
+                response.headers.set("repr-digest", value);
+
+                return response;
+            },
+        });
+        assert.equal(await service.lookup("example.com", signal()), null);
+        assert.deepEqual(issues, ["invalid_response"]);
+        await service.close();
+    }
+});
+
 test("logo diagnostics preserve configuration and network failures without changing fallbacks", async () => {
     for (const stage of ["configuration", "request"] as const) {
         const error = new Error("Logo dependency failed", {

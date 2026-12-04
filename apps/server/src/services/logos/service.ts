@@ -3,7 +3,9 @@ import { isIP } from "node:net";
 
 export interface Logo {
     bytes: Buffer;
+    /** The existing database column uses this checksum for persisted artwork. */
     sha256: string;
+    sha512: string;
     contentType: "image/webp";
     cacheSeconds: number;
 }
@@ -362,16 +364,26 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                     return null;
                 }
                 const bytes = await readBounded(response, 65_536);
-                const sha256 = createHash("sha256").update(bytes).digest("hex");
                 if (
                     response.headers.get("content-type") !== "image/webp" ||
                     bytes.length < 20 ||
                     bytes.toString("ascii", 0, 4) !== "RIFF" ||
                     bytes.toString("ascii", 8, 12) !== "WEBP" ||
-                    bytes.readUInt32LE(4) + 8 !== bytes.length ||
-                    response.headers.get("etag") !== `"${sha256}"`
+                    bytes.readUInt32LE(4) + 8 !== bytes.length
                 )
                     throw new Error("invalid_response");
+
+                // A present representation digest must verify before we cache or proxy the bytes.
+                const sha256 = createHash("sha256").update(bytes).digest("hex");
+                const sha512 = createHash("sha512").update(bytes).digest();
+                const representation = response.headers.get("repr-digest");
+                const validDigest =
+                    representation === null
+                        ? response.headers.get("etag") === `"${sha256}"`
+                        : representation ===
+                          `sha-512=:${sha512.toString("base64")}:`;
+                if (!validDigest) throw new Error("invalid_response");
+
                 const cacheControl =
                     response.headers.get("cache-control") ?? "";
                 const maxAge = /(?:^|,)\s*max-age=(\d+)(?:,|$)/i.exec(
@@ -396,6 +408,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 const logo: Logo = {
                     bytes,
                     sha256,
+                    sha512: sha512.toString("hex"),
                     contentType: "image/webp",
                     cacheSeconds: ttl / 1000,
                 };
