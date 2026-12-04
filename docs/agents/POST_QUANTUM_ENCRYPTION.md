@@ -32,3 +32,13 @@ PCC has no defined control set in either repository. This change provides an app
 2. Apply the Stash Pro migrations, then release its entitlement and heartbeat Workers and portal. Verify the readers before releasing the activation Worker so new SHA-512 licence credentials work at every endpoint. Keep both digest generations available for queued jobs and current backups.
 3. Release the Stash instance update. Verify the next scheduled run reaches `complete`, appears as **Post-quantum encrypted** in Pro, downloads with SHA-512 metadata and restores on a disposable instance using the existing recovery key.
 4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the recovery key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives or credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.
+
+### Local verification across both branches
+
+Install both checkouts and start a fresh disposable PostgreSQL 18 cluster. Put the PostgreSQL 18 client tools on `PATH`, set `MIGRATION_DATABASE_URL` to the disposable cluster's `postgres` superuser using `127.0.0.1` or `[::1]` without query parameters, and set `STASH_PRO_CHECKOUT` to the absolute path to the Pro checkout. From Stash run:
+
+```sh
+pnpm --filter server exec tsx --conditions=react-server --test tests/recovery/restore.integration.ts
+```
+
+With `STASH_PRO_CHECKOUT` set, the test uses a real PostgreSQL dump, the Stash HTTP client, the Pro Worker handlers and the Pro migrations. It runs the RPCs as `service_role`, uploads the archive through a Storage fixture, and runs scheduled verification with a streaming SHA-512 sink. A corrupted upload must leave the verified archive current. Restore then uses the downloaded archive and receipt to check rollback, rekeying, restored files and the restored database. The fixture supplies Storage and digest adapters locally. The separate Pro native Worker suite exercises Cloudflare's `DigestStream`.

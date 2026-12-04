@@ -9,7 +9,7 @@ import {
     writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { test } from "node:test";
 
 import { createEncryption } from "@repo/crypto/encryption";
@@ -24,11 +24,31 @@ import { encryptArchive } from "../../src/services/backups/archive-crypto.js";
 import { dumpDatabase } from "../../src/services/backups/database.js";
 import { hasRecoveryCommit } from "../../src/services/recovery/commit.js";
 import { restoreArchive } from "../../src/services/recovery/restore.js";
+import { roundTripProBackup } from "./pro-backup-fixture.js";
 
 test("a real encrypted older backup restores through isolated schemas with new credentials and atomic files", async (t) => {
-    const ownerUrl =
-        process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+    const proCheckout = process.env.STASH_PRO_CHECKOUT;
+    const ownerUrl = proCheckout
+        ? process.env.MIGRATION_DATABASE_URL
+        : (process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL);
     assert.ok(ownerUrl);
+    if (proCheckout) {
+        // Reject provider URLs before opening the owner connection or creating fixture databases.
+        const target = new URL(ownerUrl);
+        assert.ok(
+            isAbsolute(proCheckout),
+            "STASH_PRO_CHECKOUT must be absolute",
+        );
+        assert.ok(["postgres:", "postgresql:"].includes(target.protocol));
+        assert.ok(
+            ["127.0.0.1", "[::1]"].includes(target.hostname),
+            "Use a numeric loopback address for the joint fixture",
+        );
+        assert.ok(
+            !target.search && !target.hash,
+            "Supply a plain loopback migration owner URL",
+        );
+    }
     const admin = new pg.Client({ connectionString: ownerUrl });
     const root = await mkdtemp(join(tmpdir(), "stash-restore-pipeline-"));
     const names = [0, 1].map(
@@ -37,6 +57,16 @@ test("a real encrypted older backup restores through isolated schemas with new c
     const clients: pg.Client[] = [];
     await admin.connect();
     try {
+        if (proCheckout) {
+            const existing = await admin.query(
+                "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role')",
+            );
+            assert.equal(
+                existing.rowCount,
+                0,
+                "Run the joint fixture against a fresh PostgreSQL cluster",
+            );
+        }
         const urls: string[] = [];
         for (const [index, name] of names.entries()) {
             await admin.query(`CREATE DATABASE "${name}"`);
@@ -121,6 +151,19 @@ test("a real encrypted older backup restores through isolated schemas with new c
         const encrypted = join(root, "archive.stashbackup");
         const archiveKey = randomBytes(32);
         await encryptArchive(archive, encrypted, archiveKey);
+        const restoreInput = proCheckout
+            ? await roundTripProBackup({
+                  checkout: proCheckout,
+                  ownerUrl,
+                  root,
+                  archive: encrypted,
+                  recoveryKey: archiveKey,
+              })
+            : { source: encrypted };
+        if (proCheckout)
+            t.diagnostic(
+                "Pro verified the uploaded archive, preserved it after a corrupt replacement, and served the same bytes for restore",
+            );
         const data = join(root, "data");
         await mkdir(join(data, "storage"), { recursive: true });
         await mkdir(join(data, "application", "pro"), { recursive: true });
@@ -138,7 +181,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
         const phases: string[] = [];
         const options = {
             id: randomUUID(),
-            source: encrypted,
+            ...restoreInput,
             directory: join(root, "operation"),
             encryptionKey: archiveKey.toString("hex"),
             env,
