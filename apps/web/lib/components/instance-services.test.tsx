@@ -493,7 +493,22 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
                           lastConfirmedAt: null,
                       }
                     : url.includes("/jobs?")
-                      ? { ...jobs, runs: [partial] }
+                      ? {
+                            ...jobs,
+                            runs: [
+                                partial,
+                                {
+                                    ...partial,
+                                    id: "01JBBBBBBBBBBBBBBBBBBBBBBB",
+                                    error_code: "remote_archive_too_large",
+                                },
+                                {
+                                    ...partial,
+                                    id: "01JCCCCCCCCCCCCCCCCCCCCCCC",
+                                    error_code: "remote_encryption_required",
+                                },
+                            ],
+                        }
                       : {
                             settings: {
                                 ...settings,
@@ -510,6 +525,12 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
         "true",
     );
     expect(container.textContent).toContain("The provider was unavailable");
+    expect(container.textContent).toContain(
+        "The archive exceeds the Stash Pro storage limit. The local backup was saved.",
+    );
+    expect(container.textContent).toContain(
+        "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
+    );
     const link = container.querySelector<HTMLAnchorElement>("a[download]");
     expect(link?.getAttribute("href")).toBe(
         `/_core/admin/backups/${id}/download`,

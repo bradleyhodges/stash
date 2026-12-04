@@ -49,5 +49,6 @@ export interface BackupResult {
         | "retention_failed"
         | "remote_failed"
         | "remote_encryption_required"
+        | "remote_archive_too_large"
     )[];
 }

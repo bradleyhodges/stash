@@ -44,24 +44,33 @@ export function createBackupJob(service: {
         timeoutMs: 1_800_000,
         enabled: false,
         async run({ signal, runId }) {
-            const result = await service.create(signal, { runId });
+            const { warnings } = await service.create(signal, { runId });
 
-            return result.warnings.length
-                ? {
-                      status: "partial",
-                      counts: {
-                          processed: 1,
-                          succeeded: 1,
-                          failed: result.warnings.length,
-                      },
-                      errorCode: result.warnings.includes("remote_failed")
-                          ? "provider_unavailable"
-                          : "work_failed",
-                  }
-                : {
-                      status: "completed",
-                      counts: { processed: 1, succeeded: 1 },
-                  };
+            if (!warnings.length)
+                return {
+                    status: "completed",
+                    counts: { processed: 1, succeeded: 1 },
+                };
+
+            // An actionable upload reason is more useful than a generic partial result.
+            const uploadReason = warnings.find(
+                (warning) =>
+                    warning === "remote_archive_too_large" ||
+                    warning === "remote_encryption_required",
+            );
+            return {
+                status: "partial",
+                counts: {
+                    processed: 1,
+                    succeeded: 1,
+                    failed: warnings.length,
+                },
+                errorCode:
+                    uploadReason ??
+                    (warnings.includes("remote_failed")
+                        ? "provider_unavailable"
+                        : "work_failed"),
+            };
         },
     };
 }

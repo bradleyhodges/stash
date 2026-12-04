@@ -1,4 +1,9 @@
-import { type JobCompletion, type JobResult, jobCountKeys } from "./types";
+import {
+    type JobCompletion,
+    type JobResult,
+    jobCountKeys,
+    jobResultErrorCodes,
+} from "./types";
 
 /** Persist only bounded aggregate counters; provider text, identifiers and URLs never enter history. */
 export function sanitizeJobResult(result: JobResult): JobCompletion {
@@ -26,11 +31,13 @@ export function sanitizeJobResult(result: JobResult): JobCompletion {
     if ((counts.failed ?? 0) > 0 || (counts.uncertain ?? 0) > 0)
         status =
             (counts.succeeded ?? counts.sent ?? 0) > 0 ? "partial" : "failed";
-    const errorCode =
-        result.errorCode === "provider_unavailable" ||
-        result.errorCode === "work_failed"
-            ? result.errorCode
-            : undefined;
+    const { errorCode } = result;
 
-    return { status, counts, ...(errorCode ? { errorCode } : {}) };
+    return {
+        status,
+        counts,
+        ...(errorCode && jobResultErrorCodes.includes(errorCode)
+            ? { errorCode }
+            : {}),
+    };
 }

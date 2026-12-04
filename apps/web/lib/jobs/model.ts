@@ -27,6 +27,14 @@ const statuses = new Map([
 const errors = new Map([
     ["provider_unavailable", "The provider was unavailable."],
     ["work_failed", "Some work could not be completed."],
+    [
+        "remote_archive_too_large",
+        "The archive exceeds the Stash Pro storage limit. The local backup was saved.",
+    ],
+    [
+        "remote_encryption_required",
+        "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
+    ],
     ["lease_lost", "The run lost ownership before it finished."],
     ["runtime_stopped", "The server stopped before this run finished."],
     ["deadline_exceeded", "The run exceeded its time limit."],

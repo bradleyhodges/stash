@@ -73,6 +73,10 @@ const migrations = [
         "../drizzle/bootstrap/0024-push-endpoint-sha512.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0025-backup-job-outcomes.sql",
+        import.meta.url,
+    ),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the

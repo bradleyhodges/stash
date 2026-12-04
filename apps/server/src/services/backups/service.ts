@@ -30,6 +30,7 @@ import {
     PRO_STATE_DIRECTORY,
 } from "../paths.js";
 import { createPrivateStateCodec } from "../private-state-crypto.js";
+import { ProError } from "../pro/errors.js";
 import { type PreparedRecovery, prepareRecovery } from "../recovery/prepare.js";
 import { type BackupManifest, createArchive } from "./archive.js";
 import {
@@ -589,11 +590,19 @@ export function createBackupService(options: BackupServiceOptions) {
                                     remote = "uploaded";
                                 } catch (error) {
                                     remote = "failed";
-                                    warnings.push(
-                                        backup.encryption === "none"
-                                            ? "remote_encryption_required"
-                                            : "remote_failed",
-                                    );
+                                    if (backup.encryption === "none")
+                                        warnings.push(
+                                            "remote_encryption_required",
+                                        );
+                                    else if (
+                                        error instanceof ProError &&
+                                        error.code === "payload_too_large"
+                                    )
+                                        warnings.push(
+                                            "remote_archive_too_large",
+                                        );
+                                    else warnings.push("remote_failed");
+
                                     reportFailure(
                                         error,
                                         "upload",

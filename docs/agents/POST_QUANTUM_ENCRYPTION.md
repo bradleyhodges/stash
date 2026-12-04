@@ -14,7 +14,7 @@ On Linux with descriptor paths, the native backup and restore processes inherit 
 
 Stash Pro checks the archive's minimum length and leading bytes against the reserved format, then verifies its size, digest and immutable Storage object identity. The existing AES-256-GCM envelope and SHA-256 remote metadata remain readable. Stash Pro rejects new plaintext reservations, and a legacy client cannot replace a current post-quantum backup. Stash requires encryption when saving settings with remote backups enabled. If existing settings or environment overrides enable remote backups with encryption off, local backups can continue and remote uploads stay paused until encryption is enabled.
 
-The hosted Pro bucket accepts archives up to 50 MiB. The reservation transaction checks the configured limit and rolls back if the archive is too large, leaving later uploads eligible. The rejected archive remains available for local download and restore.
+The hosted Pro bucket accepts archives up to 50 MiB. The reservation transaction checks the configured limit and rolls back if the archive is too large, leaving later uploads eligible. Stash records the reason in backup job history and keeps the encrypted archive available for local download and restore.
 
 ML-KEM follows [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). ChaCha20-Poly1305 follows [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439). Archive confidentiality depends on the 256-bit recovery secret as well as the chosen algorithms. Stash protects the secret by keeping it on the trusted restore side. Keep exported recovery keys separate from their archives.
 

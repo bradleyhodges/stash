@@ -16,10 +16,12 @@ import { Readable, type Writable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
+import { sanitizeJobResult } from "@repo/database/jobs/result";
 import type { LogDetails } from "@repo/observability/log-record";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
-
+import { createBackupJob } from "../../src/services/backups/jobs.js";
 import { createBackupService } from "../../src/services/backups/service.js";
+import { ProError } from "../../src/services/pro/errors.js";
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     const root = await mkdtemp(join(tmpdir(), "stash-backup-service-"));
@@ -613,6 +615,35 @@ test("remote failure retains its cause in diagnostics while the local archive an
     for await (const _chunk of download.stream) {
         /* Drain the verified archive. */
     }
+});
+
+test("an over-limit upload records a partial run with a downloadable encrypted local archive", async (t) => {
+    const f = await fixture(t);
+    const service = createBackupService({
+        ...f.options,
+        upload: async () => {
+            throw new ProError("payload_too_large");
+        },
+    });
+    t.after(() => service.close());
+    await service.recoveryKey();
+    await service.updateSettings(1, { remote: true });
+
+    const result = await createBackupJob(service).run({
+        signal: new AbortController().signal,
+        runId: "oversized-backup",
+    });
+    assert.deepEqual(sanitizeJobResult(result), {
+        status: "partial",
+        counts: { processed: 1, succeeded: 1, failed: 1 },
+        errorCode: "remote_archive_too_large",
+    });
+    const [local] = await service.list();
+    assert.equal(local.encryption, "ml-kem-1024-chacha20-poly1305");
+    const archive = await service.download(local.id);
+    let bytes = 0;
+    for await (const chunk of archive.stream) bytes += chunk.length;
+    assert.equal(bytes, local.size);
 });
 
 test("retention failure records its filesystem cause and keeps the new local backup", async (t) => {

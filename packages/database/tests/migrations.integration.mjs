@@ -75,7 +75,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 24);
+    assert.equal(manifest.length, 25);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -143,7 +143,7 @@ test("the push digest upgrade keeps existing devices and fences old writers", as
             )
         ).rows;
 
-        await migrateDatabase(database);
+        await migrateDatabase(database, { through: next });
         await database.query(
             "UPDATE stash.push_subscription SET last_used_at=now() WHERE id=$1",
             [id],
@@ -196,7 +196,14 @@ test("the push digest upgrade keeps existing devices and fences old writers", as
                 }),
                 { code: "23514" },
             );
-            assert.equal((await migrationManifest()).at(-1).name, next);
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT name FROM stash.schema_migration ORDER BY name DESC LIMIT 1",
+                    )
+                ).rows[0].name,
+                next,
+            );
             assert.deepEqual(
                 (
                     await database.query(
@@ -216,6 +223,45 @@ test("the push digest upgrade keeps existing devices and fences old writers", as
         } finally {
             await sql.end();
         }
+    });
+});
+
+test("backup job outcome migration preserves history and accepts fixed upload reasons", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, {
+            through: "0024-push-endpoint-sha512.sql",
+        });
+        await database.query(`
+            INSERT INTO stash.job_schedule (id, schedule, timezone, next_run_at)
+            VALUES ('backups', '0 3 * * *', 'UTC', now());
+            INSERT INTO stash.job_run (id, job_id, concurrency_group, trigger, status, finished_at, error_code)
+            VALUES ('legacy', 'backups', 'backups', 'manual', 'partial', now(), 'provider_unavailable');
+        `);
+
+        await migrateDatabase(database);
+        const addReason = (reason) =>
+            database.query(
+                `INSERT INTO stash.job_run (id, job_id, concurrency_group, trigger, status, finished_at, error_code)
+                 VALUES ($1, 'backups', 'backups', 'manual', 'partial', now(), $1)`,
+                [reason],
+            );
+        await addReason("remote_archive_too_large");
+        await addReason("remote_encryption_required");
+        await assert.rejects(addReason("untrusted-provider-text"), {
+            code: "23514",
+        });
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT error_code FROM stash.job_run ORDER BY id",
+                )
+            ).rows.map((row) => row.error_code),
+            [
+                "provider_unavailable",
+                "remote_archive_too_large",
+                "remote_encryption_required",
+            ],
+        );
     });
 });
 
@@ -267,6 +313,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0022-stripe-credential-envelope.sql",
                 "0023-credential-cipher-upgrade.sql",
                 "0024-push-endpoint-sha512.sql",
+                "0025-backup-job-outcomes.sql",
             ],
         );
         const budgetReference = await database.query(`

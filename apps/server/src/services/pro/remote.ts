@@ -17,6 +17,7 @@ import type { InstanceAuth } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import {
+    MAX_REMOTE_BYTES,
     type RemoteStatus,
     remoteId,
     remoteReserveRequest,
@@ -142,6 +143,10 @@ export function createRemoteBackupTransport(
         } = parsed.data;
         if (encryption === "none" || !recoveryKeyId)
             throw new ProError("backup_encryption_required");
+
+        // An archive beyond the protocol ceiling needs no reservation or retry state.
+        if (size > MAX_REMOTE_BYTES) throw new ProError("payload_too_large");
+
         fetcher();
         const metadata = {
             apiVersion: "1" as const,

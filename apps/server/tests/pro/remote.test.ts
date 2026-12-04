@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BackupRecord } from "../../src/services/backups/contracts.js";
+import { MAX_REMOTE_BYTES } from "../../src/services/pro/remote-contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
 import { proFixtureKey } from "./state-fixture.js";
 
@@ -373,7 +374,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
     }
 });
 
-test("quota, untrusted upload grants and verification failure preserve confirmed local features", async (t) => {
+test("invalid metadata, untrusted upload grants and verification failure preserve confirmed local features", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-reject-"));
     t.after(() => rm(directory, { recursive: true, force: true }));
     const bytes = Buffer.alloc(64, 9),
@@ -408,7 +409,7 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
     });
     await service.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
     await assert.rejects(
-        service.uploadBackup({ ...backup, size: 536870913 }, path),
+        service.uploadBackup({ ...backup, size: 0 }, path),
         /could not be read safely/,
     );
     assert.equal(requests, 0);
@@ -468,6 +469,12 @@ test("an oversized remote archive cannot strand a later smaller upload", async (
     const client = createProService(options);
     t.after(() => client.close());
     await client.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+    await assert.rejects(
+        client.uploadBackup({ ...larger, size: MAX_REMOTE_BYTES + 1 }, path),
+        { code: "payload_too_large" },
+    );
+    assert.deepEqual(requests, []);
+    await assert.rejects(stat(journal), { code: "ENOENT" });
     await assert.rejects(client.uploadBackup(larger, path), {
         code: "payload_too_large",
     });
