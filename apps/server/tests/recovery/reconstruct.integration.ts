@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -86,7 +86,7 @@ test("trusted data reconstruction copies values without source SQL and rolls bac
         ).rows[0].id;
         const logo = randomBytes(32);
         await source.query(
-            `INSERT INTO stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at) VALUES($1,$2,'image/png',repeat('a',64),'example.invalid',now()+interval '1 day')`,
+            `INSERT INTO stash.merchant_logo(merchant_id,content,content_type,domain,expires_at) VALUES($1,$2,'image/png','example.invalid',now()+interval '1 day')`,
             [merchant, logo],
         );
 
@@ -139,10 +139,15 @@ test("trusted data reconstruction copies values without source SQL and rolls bac
                     assert.deepEqual(
                         (
                             await target.query(
-                                `SELECT content FROM stash.merchant_logo`,
+                                `SELECT content, sha512 FROM stash.merchant_logo`,
                             )
-                        ).rows[0].content,
-                        logo,
+                        ).rows[0],
+                        {
+                            content: logo,
+                            sha512: createHash("sha512")
+                                .update(logo)
+                                .digest("hex"),
+                        },
                     );
                 } finally {
                     await target.query("ROLLBACK");

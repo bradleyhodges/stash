@@ -3,15 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { merchantLogoResponse } from "../merchantLogoResponse";
 
 const id = "01M4QMYT73B7FANB0FQAXJ26CM";
-const sha256 = "a".repeat(64);
+const sha512 = "a".repeat(128);
 const logo = {
     content: `\\x${"ab".repeat(24)}`,
     content_type: "image/png",
-    sha256,
+    sha512,
 };
 const request = () =>
     new Request(`https://stash.example/api/merchants/${id}/logo`, {
-        headers: { "if-none-match": `"${sha256}"` },
+        headers: { "if-none-match": `"${sha512}"` },
     });
 
 describe("cached merchant artwork access", () => {
@@ -62,7 +62,7 @@ describe("cached merchant artwork access", () => {
         expect(response.headers.get("vary")).toBe("Cookie");
         expect(response.headers.get("x-content-type-options")).toBe("nosniff");
         expect(response.headers.get("content-type")).toBe("image/png");
-        expect(response.headers.get("etag")).toBe(`"${sha256}"`);
+        expect(response.headers.get("etag")).toBe(`"${sha512}"`);
         expect(Buffer.from(await response.arrayBuffer())).toEqual(
             Buffer.from(logo.content.slice(2), "hex"),
         );

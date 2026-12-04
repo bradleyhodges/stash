@@ -1627,7 +1627,10 @@ export const merchant_logoInStash = stash.table.withRLS(
             dataType: () => "bytea",
         })().notNull(),
         content_type: text().notNull(),
-        sha256: text().notNull(),
+        sha256: text(),
+        sha512: text().generatedAlwaysAs(
+            sql`case when sha256 is null or sha256 = encode(sha256(content), 'hex') then encode(sha512(content), 'hex') end`,
+        ),
         domain: text().notNull(),
         fetched_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)

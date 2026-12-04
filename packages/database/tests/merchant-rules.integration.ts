@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
 import { catalogueVersion, createMatcher, rules } from "@repo/txn-merchant";
 import { icons } from "@repo/txn-merchant/icons";
@@ -131,8 +132,13 @@ async function main() {
                 false,
             );
             const [logo] =
-                await sql`select sha256,expires_at::text as expiry from stash.merchant_logo where merchant_id=${small.merchant_id}`;
-            assert.equal(logo.sha256, icons[narrow.id].sha256);
+                await sql`select sha512,expires_at::text as expiry from stash.merchant_logo where merchant_id=${small.merchant_id}`;
+            assert.equal(
+                logo.sha512,
+                createHash("sha512")
+                    .update(Buffer.from(icons[narrow.id].base64, "base64"))
+                    .digest("hex"),
+            );
             assert.equal(logo.expiry, "infinity");
             const [curated] =
                 await sql`select identity from stash.merchant where id=${small.merchant_id}`;
@@ -304,7 +310,9 @@ async function main() {
                         id: small.merchant_id,
                         base64: bundledIcon.base64,
                         content_type: bundledIcon.content_type,
-                        sha256: bundledIcon.sha256,
+                        sha512: createHash("sha512")
+                            .update(Buffer.from(bundledIcon.base64, "base64"))
+                            .digest("hex"),
                         domain: "apple.com",
                     }),
                 ),

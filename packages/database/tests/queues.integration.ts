@@ -363,14 +363,14 @@ async function main() {
                 await merchant("identified", { identity });
                 await sql`update stash.merchant_enrichment_job set state='processing',owner=${owner},lease_until=now()+interval '4 minutes' where merchant_id=${mid}`;
                 const image = Buffer.from("RIFF0000WEBPfixture"),
-                    hash = createHash("sha256").update(image).digest("hex");
+                    hash = createHash("sha512").update(image).digest("hex");
                 await assert.rejects(
                     () =>
                         merchant("logo", {
                             base64: image.toString("base64"),
                             content_type: "image/webp",
                             domain: "example.invalid",
-                            sha256: "a".repeat(64),
+                            sha512: "a".repeat(128),
                         }),
                     /invalid_logo/,
                 );
@@ -378,14 +378,14 @@ async function main() {
                     base64: image.toString("base64"),
                     content_type: "image/webp",
                     domain: "example.invalid",
-                    sha256: hash,
+                    sha512: hash,
                 });
                 assert.equal(
                     requireRow(
                         await sql<
-                            { sha256: string }[]
-                        >`select sha256 from stash.merchant_logo where merchant_id=${mid}`,
-                    ).sha256,
+                            { sha512: string }[]
+                        >`select sha512 from stash.merchant_logo where merchant_id=${mid}`,
+                    ).sha512,
                     hash,
                 );
                 assert.equal(

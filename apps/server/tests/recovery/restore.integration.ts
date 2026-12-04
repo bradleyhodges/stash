@@ -177,6 +177,18 @@ test("a real encrypted older backup restores through isolated schemas with new c
         await source.query(
             `INSERT INTO stash.holding("user",name,symbol,type,units,current_price,currency,price_date) VALUES('restored-admin','Exact holding','TEST','share',123456.12345678,0.12345678,'AUD','2026-10-30')`,
         );
+        const logo = Buffer.from(
+            "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA",
+            "base64",
+        );
+        await source.query(
+            `WITH merchant AS (
+                INSERT INTO stash.merchant(lookup_key, descriptor) VALUES ('restore-logo', 'Restored Logo') RETURNING id
+            )
+            INSERT INTO stash.merchant_logo(merchant_id, content, content_type, sha256, domain, expires_at)
+            SELECT id,$1,'image/webp',$2,'example.invalid','infinity' FROM merchant`,
+            [logo, createHash("sha256").update(logo).digest("hex")],
+        );
         const storage = join(root, "source-storage");
         const application = join(root, "source-application");
         await mkdir(storage);
@@ -407,6 +419,15 @@ test("a real encrypted older backup restores through isolated schemas with new c
                 .rows[0].units,
             "123456.12345678",
         );
+        const restoredLogo = await destination.query(
+            "SELECT content, sha512 FROM stash.merchant_logo",
+        );
+        assert.deepEqual(restoredLogo.rows, [
+            {
+                content: logo,
+                sha512: createHash("sha512").update(logo).digest("hex"),
+            },
+        ]);
         assert.equal(
             (
                 await destination.query(
