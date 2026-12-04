@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import pg from "pg";
@@ -40,13 +41,6 @@ const procedures = new Set([
     "stash_pro_job_finish",
 ]);
 
-const seedLicense = `
-    INSERT INTO auth.users (id) VALUES ('00000000-0000-0000-0000-000000000001');
-    UPDATE public."user" SET id='fixture_user',is_livemode=false,is_lifetime_subscriber=true
-        WHERE auth_user='00000000-0000-0000-0000-000000000001';
-    SELECT * FROM public.stash_pro_issue_lifetime_key('fixture_user','AAAAA-AAAAA-AAAAA-AAAAA-AAAAA');
-`;
-
 interface DigestSink {
     stream: WritableStream<Uint8Array>;
     digest: Promise<ArrayBuffer>;
@@ -61,43 +55,29 @@ interface BackupFixtureOptions {
 }
 
 /** Load the committed Pro migrations against the selected provider schema and seed a test licence. */
-const prepareProDatabase = async (
+const applyProMigrations = async (
     db: pg.Client,
     workerDir: URL,
-    nativeSupabase = false,
-): Promise<void> => {
-    const fixture = await readFile(
-        new URL("tests/fixture.sql", workerDir),
-        "utf8",
-    );
-    if (nativeSupabase) {
-        const { rows } = await db.query(`
-            SELECT to_regclass('auth.users') IS NOT NULL
-                AND to_regclass('storage.objects') IS NOT NULL
-                AND to_regclass('public.user') IS NULL
-                AND to_regnamespace('stripe') IS NULL
-                AND NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='stash_backup') AS fresh
-        `);
-        assert.equal(
-            rows[0].fresh,
-            true,
-            "Use a fresh, disposable Supabase stack",
-        );
-
-        // Reuse the app fixtures while keeping Supabase's built-in Auth and Storage schemas.
-        const start = fixture.indexOf("CREATE SCHEMA stripe;");
-        assert.ok(start > 0);
-        await db.query(fixture.slice(start));
-    } else await db.query(fixture);
-
+): Promise<string> => {
     const migrations = new URL("supabase/migrations/", workerDir);
     for (const name of (await readdir(migrations))
         .filter((item) => item.endsWith(".sql"))
         .sort())
         await db.query(await readFile(new URL(name, migrations), "utf8"));
 
-    await db.query(seedLicense);
-    if (nativeSupabase) await db.query("NOTIFY pgrst, 'reload schema'");
+    const authUser = randomUUID();
+    const user = `user_${randomUUID().replaceAll("-", "")}`;
+    await db.query("INSERT INTO auth.users (id) VALUES ($1)", [authUser]);
+    await db.query(
+        `UPDATE public."user" SET id=$1,is_livemode=false,is_lifetime_subscriber=true WHERE auth_user=$2`,
+        [user, authUser],
+    );
+    await db.query("SELECT * FROM public.stash_pro_issue_lifetime_key($1,$2)", [
+        user,
+        "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA",
+    ]);
+
+    return user;
 };
 
 /** Exercise the same Stash client flow against either real Storage or the in-process fixture. */
@@ -323,18 +303,75 @@ export const roundTripProBackup = async (
 
         const db = new pg.Client({ connectionString });
         await db.connect();
+        let user: string;
         try {
-            await prepareProDatabase(db, workerDir, true);
+            const { rows } = await db.query(`
+                SELECT NOT EXISTS (SELECT 1 FROM auth.users)
+                    AND NOT EXISTS (SELECT 1 FROM storage.buckets)
+                    AND to_regnamespace('stripe') IS NULL
+                    AND to_regnamespace('pro') IS NULL
+                    AND NOT EXISTS (
+                        SELECT 1 FROM pg_class
+                        WHERE relnamespace='public'::regnamespace
+                            AND relkind IN ('r','p','v','m','f','S')
+                    ) AS fresh
+            `);
+            assert.equal(
+                rows[0].fresh,
+                true,
+                "Use a fresh, disposable Supabase stack",
+            );
+
+            // Reuse the app fixtures while keeping Supabase's built-in Auth and Storage schemas.
+            const fixture = await readFile(
+                new URL("tests/fixture.sql", workerDir),
+                "utf8",
+            );
+            const start = fixture.indexOf("CREATE SCHEMA stripe;");
+            assert.ok(start > 0);
+            await db.query(fixture.slice(start));
+            user = await applyProMigrations(db, workerDir);
+            await db.query("NOTIFY pgrst, 'reload schema'");
         } finally {
             await db.end();
         }
+        const headers = {
+            Authorization: `Bearer ${serviceRole}`,
+            apikey: serviceRole,
+            "Content-Type": "application/json",
+        };
+        // Confirm the local HTTP API serves the newly seeded database before creating a bucket.
+        const check = new URL(`${local.origin}/rest/v1/user`);
+        check.searchParams.set("select", "id");
+        check.searchParams.set("id", `eq.${user}`);
+        let paired = false;
+        for (let attempt = 0; attempt < 15; attempt++) {
+            const response = await fetch(check, {
+                headers,
+                redirect: "error",
+                signal: AbortSignal.timeout(2000),
+            });
+            if (response.ok) {
+                assert.deepEqual(await response.json(), [{ id: user }]);
+                paired = true;
+                break;
+            }
+            await response.body?.cancel();
+            assert.equal(
+                response.status,
+                404,
+                "Read back the seeded user through PostgREST",
+            );
+            await delay(100);
+        }
+        assert.ok(
+            paired,
+            "The local Supabase API must serve the seeded fixture database",
+        );
+
         const bucket = await fetch(`${local.origin}${storagePrefix}/bucket`, {
             method: "POST",
-            headers: {
-                Authorization: `Bearer ${serviceRole}`,
-                apikey: serviceRole,
-                "Content-Type": "application/json",
-            },
+            headers,
             body: JSON.stringify({
                 id: "stash_backup",
                 name: "stash_backup",
@@ -343,6 +380,7 @@ export const roundTripProBackup = async (
                 allowed_mime_types: [mime],
             }),
             redirect: "error",
+            signal: AbortSignal.timeout(2000),
         });
         await bucket.body?.cancel();
         assert.equal(bucket.status, 200, "Create the test-only Storage bucket");
@@ -385,9 +423,11 @@ export const roundTripProBackup = async (
         await db.connect();
         const rpcPool = new pg.Pool({ connectionString: databaseUrl.href });
         try {
-            // The fresh cluster below owns all provider fixture roles and databases.
+            await db.query(
+                await readFile(new URL("tests/fixture.sql", workerDir), "utf8"),
+            );
             rolesCreated = true;
-            await prepareProDatabase(db, workerDir);
+            await applyProMigrations(db, workerDir);
 
             const objects = new Map<string, Uint8Array>();
             const grants = new Map<string, string>();
