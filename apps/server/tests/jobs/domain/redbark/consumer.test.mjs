@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
@@ -109,6 +110,16 @@ test("operation allowlist agrees with official paths, scopes and rate tiers", ()
     }
     for (const root of roots()) assert.ok(operations[root.operation]);
     assert.equal(new Set(roots().map((j) => j.key)).size, roots().length);
+});
+
+test("new discovery jobs use SHA-512 identities", () => {
+    const input = { query: { limit: 100, "include[]": ["accounts"] } };
+    const expected = createHash("sha512")
+        .update(JSON.stringify(["list_connections", input, "connection", ""]))
+        .digest("hex");
+
+    assert.equal(job("list_connections", input, "connection").key, expected);
+    assert.ok(roots().every(({ key }) => /^[a-f0-9]{128}$/.test(key)));
 });
 
 test("banking, document and brokerage discovery requests complete appropriate feeds", () => {

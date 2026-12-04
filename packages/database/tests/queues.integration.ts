@@ -151,6 +151,56 @@ async function main() {
                 );
                 await sql`update stash.redbark_request_gate set retry_at=now() where credential_id=${credential}`;
                 assert.ok((await rb("next", { account })).task);
+                const cycle = String(enqueued.cycle_id);
+                const previous = {
+                    operation: "list_connections",
+                    input: { query: { limit: 100, "include[]": ["accounts"] } },
+                    kind: "connection",
+                    scope: "",
+                    reconcile: true,
+                    priority: 20,
+                };
+                const legacyKey = createHash("sha256")
+                    .update(
+                        JSON.stringify([
+                            previous.operation,
+                            previous.input,
+                            previous.kind,
+                            previous.scope,
+                        ]),
+                    )
+                    .digest("hex");
+                const checkpoint = {
+                    page: "opaque-page-2",
+                    visited: ["opaque-page-1"],
+                };
+                const legacyTask = requireRow(
+                    await sql<{ id: string }[]>`
+                        insert into stash.redbark_consumer_task
+                            (cycle_id, job_key, kind, scope_id, spec, state, reconcile, priority, revision, pages)
+                        values (${cycle}, ${legacyKey}, ${previous.kind}, ${previous.scope},
+                            ${sql.json({ ...previous, key: legacyKey })}, ${sql.json(checkpoint)},
+                            ${previous.reconcile}, ${previous.priority}, 3, 3)
+                        returning id`,
+                );
+                // Discovery can produce the previous input in a different object key order.
+                const pending = [100, 50].map((limit) => {
+                    const input = {
+                        query: { "include[]": ["accounts"], limit },
+                    };
+                    const key = createHash("sha512")
+                        .update(
+                            JSON.stringify([
+                                previous.operation,
+                                input,
+                                previous.kind,
+                                previous.scope,
+                            ]),
+                        )
+                        .digest("hex");
+
+                    return { ...previous, input, key, priority: 30 };
+                });
                 const page = {
                     account,
                     task_id: task.id,
@@ -166,7 +216,7 @@ async function main() {
                             },
                         },
                     ],
-                    children: [],
+                    children: [...pending, pending[1]],
                     state: { cursor: "next" },
                     complete: true,
                 };
@@ -188,6 +238,45 @@ async function main() {
                         redbarkInTransaction(sql, other, { action: "release" }),
                     /lease_or_revision_lost/,
                 );
+                const remaining = await sql<
+                    {
+                        id: string;
+                        job_key: string;
+                        state: unknown;
+                        revision: number;
+                        pages: number;
+                    }[]
+                >`select id, job_key, state, revision, pages from stash.redbark_consumer_task
+                    where cycle_id=${cycle} and status='pending' order by priority`;
+                assert.deepEqual(
+                    remaining.map(({ job_key }) => job_key),
+                    [legacyKey, pending[1].key],
+                );
+                assert.deepEqual(remaining[0], {
+                    id: legacyTask.id,
+                    job_key: legacyKey,
+                    state: checkpoint,
+                    revision: 3,
+                    pages: 3,
+                });
+                for (const next of remaining) {
+                    const { task: visible } = await rb("next", { account });
+                    assert.ok(
+                        visible &&
+                            typeof visible === "object" &&
+                            "id" in visible,
+                    );
+                    assert.equal(visible.id, next.id);
+                    await rb("commit", {
+                        account,
+                        task_id: next.id,
+                        revision: next.revision,
+                        records: [],
+                        children: [],
+                        state: {},
+                        complete: true,
+                    });
+                }
                 assert.equal(
                     (await rb("finish", { account })).status,
                     "succeeded",
