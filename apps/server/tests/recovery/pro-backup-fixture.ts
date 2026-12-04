@@ -40,10 +40,135 @@ const procedures = new Set([
     "stash_pro_job_finish",
 ]);
 
+const seedLicense = `
+    INSERT INTO auth.users (id) VALUES ('00000000-0000-0000-0000-000000000001');
+    UPDATE public."user" SET id='fixture_user',is_livemode=false,is_lifetime_subscriber=true
+        WHERE auth_user='00000000-0000-0000-0000-000000000001';
+    SELECT * FROM public.stash_pro_issue_lifetime_key('fixture_user','AAAAA-AAAAA-AAAAA-AAAAA-AAAAA');
+`;
+
 interface DigestSink {
     stream: WritableStream<Uint8Array>;
     digest: Promise<ArrayBuffer>;
 }
+
+interface BackupFixtureOptions {
+    checkout: string;
+    ownerUrl: string;
+    root: string;
+    archive: string;
+    recoveryKey: Uint8Array;
+}
+
+/** Load the committed Pro migrations against the selected provider schema and seed a test licence. */
+const prepareProDatabase = async (
+    db: pg.Client,
+    workerDir: URL,
+    nativeSupabase = false,
+): Promise<void> => {
+    const fixture = await readFile(
+        new URL("tests/fixture.sql", workerDir),
+        "utf8",
+    );
+    if (nativeSupabase) {
+        const { rows } = await db.query(`
+            SELECT to_regclass('auth.users') IS NOT NULL
+                AND to_regclass('storage.objects') IS NOT NULL
+                AND to_regclass('public.user') IS NULL
+                AND to_regnamespace('stripe') IS NULL
+                AND NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='stash_backup') AS fresh
+        `);
+        assert.equal(
+            rows[0].fresh,
+            true,
+            "Use a fresh, disposable Supabase stack",
+        );
+
+        // Reuse the app fixtures while keeping Supabase's built-in Auth and Storage schemas.
+        const start = fixture.indexOf("CREATE SCHEMA stripe;");
+        assert.ok(start > 0);
+        await db.query(fixture.slice(start));
+    } else await db.query(fixture);
+
+    const migrations = new URL("supabase/migrations/", workerDir);
+    for (const name of (await readdir(migrations))
+        .filter((item) => item.endsWith(".sql"))
+        .sort())
+        await db.query(await readFile(new URL(name, migrations), "utf8"));
+
+    await db.query(seedLicense);
+    if (nativeSupabase) await db.query("NOTIFY pgrst, 'reload schema'");
+};
+
+/** Exercise the same Stash client flow against either real Storage or the in-process fixture. */
+const exerciseBackup = async (
+    options: BackupFixtureOptions,
+    fetcher: typeof fetch,
+    verifyPending: () => Promise<void>,
+    corruptNextUpload: () => void,
+): Promise<{ source: string; expected: RemoteBackup }> => {
+    const service = createProService({
+        dataDirectory: join(options.root, "pro-client"),
+        fetch: fetcher,
+        metadata: async () => ({
+            isDocker: true,
+            os: "linux",
+            osVersion: "6.1",
+            sourceVersion: "1.0.0",
+            sourceCommit: "abcdef123",
+            postgresVersion: "18",
+        }),
+        backupPollWait: verifyPending,
+    });
+    try {
+        const archive = await readFile(options.archive);
+        assert.equal(archive.subarray(0, 8).toString("ascii"), "STASHBK2");
+        const now = Date.now();
+        const record: BackupRecord = {
+            version: 1,
+            id: `${now}-${randomUUID()}`,
+            createdAt: new Date(now).toISOString(),
+            sequence: 1,
+            size: archive.length,
+            sha512: createHash("sha512").update(archive).digest("hex"),
+            recoveryKeyId: createHash("sha512")
+                .update(options.recoveryKey)
+                .digest("hex")
+                .slice(0, 64),
+            encryption: "ml-kem-1024-chacha20-poly1305",
+            appVersion: "1.0.0",
+            sourceCommit: "abcdef123",
+            postgresVersion: "18",
+        };
+        await service.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+        await service.uploadBackup(record, options.archive);
+        const first = await service.getRemoteBackup();
+        assert.ok(first);
+        assert.equal(first.sha512, record.sha512);
+        assert.equal(first.encryption, record.encryption);
+
+        // Change the tag after the client's integrity check and keep the archive size intact.
+        corruptNextUpload();
+        await assert.rejects(
+            service.uploadBackup(
+                { ...record, id: `${now}-${randomUUID()}`, sequence: 2 },
+                options.archive,
+            ),
+            (error: unknown) =>
+                error instanceof ProError &&
+                error.code === "verification_failed",
+        );
+
+        const source = join(options.root, "downloaded.stashbackup");
+        const expected = await service.downloadRemote(source);
+        assert.deepEqual(expected, first);
+        assert.deepEqual(await readFile(source), archive);
+
+        return { source, expected };
+    } finally {
+        await service.close();
+    }
+};
 
 /** Model a provider's expiring grant while keeping its signing boundary local. */
 const ticket = (seconds: number): string => {
@@ -74,13 +199,9 @@ const digestSink = (algorithm: "SHA-256" | "SHA-512"): DigestSink => {
 };
 
 /** Upload and verify real Stash bytes on the Pro branch, then download the verified archive. */
-export const roundTripProBackup = async (options: {
-    checkout: string;
-    ownerUrl: string;
-    root: string;
-    archive: string;
-    recoveryKey: Uint8Array;
-}): Promise<{ source: string; expected: RemoteBackup }> => {
+export const roundTripProBackup = async (
+    options: BackupFixtureOptions,
+): Promise<{ source: string; expected: RemoteBackup }> => {
     // The PostgREST and Storage substitutes route only fixture traffic. Require a local cluster.
     const databaseUrl = new URL(options.ownerUrl);
     assert.ok(["127.0.0.1", "[::1]"].includes(databaseUrl.hostname));
@@ -113,6 +234,138 @@ export const roundTripProBackup = async (options: {
         ) => Promise<void>;
     } = await import(new URL("src/maintenance.ts", workerDir).href);
 
+    /** Route Stash service requests into the real Worker handlers with the selected provider. */
+    const run = (
+        env: typeof bindings,
+        upstream: typeof fetch,
+        replayCorruptUpload = false,
+    ) => {
+        const activation = createWorker("activation", { fetch: upstream });
+        const entitlements = createWorker("entitlements", { fetch: upstream });
+        let corruptNext = false;
+        const fetcher: typeof fetch = async (input, init) => {
+            const url = new URL(String(input));
+            if (url.origin === env.SUPABASE_URL) {
+                const headers = new Headers(init?.headers);
+                assert.equal(headers.get("authorization"), null);
+                assert.equal(headers.get("apikey"), null);
+                assert.ok(
+                    url.pathname.startsWith(uploadPrefix) ||
+                        url.pathname.startsWith(downloadPrefix),
+                );
+                if (
+                    corruptNext &&
+                    init?.method === "PUT" &&
+                    url.pathname.startsWith(uploadPrefix)
+                ) {
+                    corruptNext = false;
+                    const bytes = await new Response(init.body).bytes();
+                    bytes[bytes.length - 1] ^= 1;
+                    const corrupted = { ...init, body: bytes };
+                    if (replayCorruptUpload) {
+                        // Simulate a raced upload whose response was lost before the signed PUT retries.
+                        const stored = await upstream(input, corrupted);
+                        await stored.body?.cancel();
+                        assert.equal(stored.status, 200);
+                    }
+
+                    return upstream(input, corrupted);
+                }
+
+                return upstream(input, init);
+            }
+            const request = new Request(input, init);
+            if (url.origin === "https://activation.usestash.net")
+                return activation.fetch(request, env);
+            assert.equal(url.origin, "https://entitlements.usestash.net");
+
+            return entitlements.fetch(request, env);
+        };
+
+        return exerciseBackup(
+            options,
+            fetcher,
+            () => maintain(env, { fetch: upstream, digest: digestSink }),
+            () => {
+                corruptNext = true;
+            },
+        );
+    };
+
+    const storageOrigin = process.env.STASH_PRO_SUPABASE_URL;
+    if (storageOrigin) {
+        const local = new URL(storageOrigin);
+        assert.ok(
+            local.protocol === "http:" &&
+                ["127.0.0.1", "[::1]"].includes(local.hostname),
+        );
+        assert.equal(local.href, `${local.origin}/`);
+        const serviceRole = process.env.STASH_PRO_SUPABASE_SERVICE_ROLE_KEY;
+        assert.ok(
+            serviceRole,
+            "Provide the disposable Supabase service-role key",
+        );
+        const env = {
+            ...bindings,
+            SUPABASE_SECRET_KEY: serviceRole,
+        };
+        const connectionString = process.env.STASH_PRO_SUPABASE_DB_URL;
+        assert.ok(
+            connectionString,
+            "Provide the disposable Supabase database URL",
+        );
+        const providerDatabase = new URL(connectionString);
+        assert.ok(
+            ["postgres:", "postgresql:"].includes(providerDatabase.protocol),
+        );
+        assert.ok(["127.0.0.1", "[::1]"].includes(providerDatabase.hostname));
+        assert.ok(!providerDatabase.search && !providerDatabase.hash);
+
+        const db = new pg.Client({ connectionString });
+        await db.connect();
+        try {
+            await prepareProDatabase(db, workerDir, true);
+        } finally {
+            await db.end();
+        }
+        const bucket = await fetch(`${local.origin}${storagePrefix}/bucket`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${serviceRole}`,
+                apikey: serviceRole,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                id: "stash_backup",
+                name: "stash_backup",
+                public: false,
+                file_size_limit: 536870912,
+                allowed_mime_types: [mime],
+            }),
+            redirect: "error",
+        });
+        await bucket.body?.cancel();
+        assert.equal(bucket.status, 200, "Create the test-only Storage bucket");
+
+        return run(
+            env,
+            (input, init) => {
+                const target = new URL(String(input));
+                assert.equal(target.origin, env.SUPABASE_URL);
+
+                // Keep the production origin checks while sending only to the disposable local service.
+                return fetch(
+                    `${local.origin}${target.pathname}${target.search}`,
+                    {
+                        ...init,
+                        redirect: "error",
+                    },
+                );
+            },
+            true,
+        );
+    }
+
     const databaseName = `stash_pro_recovery_${randomUUID().replaceAll("-", "")}`;
     const admin = new pg.Client({ connectionString: databaseUrl.href });
     await admin.connect();
@@ -132,29 +385,12 @@ export const roundTripProBackup = async (options: {
         await db.connect();
         const rpcPool = new pg.Pool({ connectionString: databaseUrl.href });
         try {
-            // Run the sibling repository's actual migrations on the Pro fixture schema.
-            await db.query(
-                await readFile(new URL("tests/fixture.sql", workerDir), "utf8"),
-            );
+            // The fresh cluster below owns all provider fixture roles and databases.
             rolesCreated = true;
-            const migrations = new URL("supabase/migrations/", workerDir);
-            for (const name of (await readdir(migrations))
-                .filter((item) => item.endsWith(".sql"))
-                .sort()) {
-                await db.query(
-                    await readFile(new URL(name, migrations), "utf8"),
-                );
-            }
-            await db.query(`
-                INSERT INTO auth.users (id) VALUES ('00000000-0000-0000-0000-000000000001');
-                UPDATE public."user" SET id='fixture_user',is_livemode=false,is_lifetime_subscriber=true
-                    WHERE auth_user='00000000-0000-0000-0000-000000000001';
-                SELECT * FROM public.stash_pro_issue_lifetime_key('fixture_user','AAAAA-AAAAA-AAAAA-AAAAA-AAAAA');
-            `);
+            await prepareProDatabase(db, workerDir);
 
             const objects = new Map<string, Uint8Array>();
             const grants = new Map<string, string>();
-            let corruptNext = false;
             const etag = '"fixture-etag"';
 
             // Translate the Worker’s PostgREST requests into real parameterized PostgreSQL calls.
@@ -252,7 +488,6 @@ export const roundTripProBackup = async (options: {
                             headers.get("content-length"),
                             String(bytes.length),
                         );
-                        if (corruptNext) bytes[bytes.length - 1] ^= 1;
                         objects.set(object, bytes);
                         await db.query(
                             "INSERT INTO storage.objects (id,bucket_id,name,version,metadata) VALUES ($1,'stash_backup',$2,$3,$4)",
@@ -310,89 +545,7 @@ export const roundTripProBackup = async (options: {
                     },
                 });
             };
-            const activation = createWorker("activation", { fetch: upstream });
-            const entitlements = createWorker("entitlements", {
-                fetch: upstream,
-            });
-            const fetcher: typeof fetch = (input, init) => {
-                const origin = new URL(String(input)).origin;
-                if (origin === bindings.SUPABASE_URL)
-                    return upstream(input, init);
-                const request = new Request(input, init);
-                if (origin === "https://activation.usestash.net")
-                    return activation.fetch(request, bindings);
-                assert.equal(origin, "https://entitlements.usestash.net");
-
-                return entitlements.fetch(request, bindings);
-            };
-            const service = createProService({
-                dataDirectory: join(options.root, "pro-client"),
-                fetch: fetcher,
-                metadata: async () => ({
-                    isDocker: true,
-                    os: "linux",
-                    osVersion: "6.1",
-                    sourceVersion: "1.0.0",
-                    sourceCommit: "abcdef123",
-                    postgresVersion: "18",
-                }),
-                backupPollWait: async () =>
-                    maintain(bindings, { fetch: upstream, digest: digestSink }),
-            });
-            try {
-                const archive = await readFile(options.archive);
-                assert.equal(
-                    archive.subarray(0, 8).toString("ascii"),
-                    "STASHBK2",
-                );
-                const now = Date.now();
-                const record: BackupRecord = {
-                    version: 1,
-                    id: `${now}-${randomUUID()}`,
-                    createdAt: new Date(now).toISOString(),
-                    sequence: 1,
-                    size: archive.length,
-                    sha512: createHash("sha512").update(archive).digest("hex"),
-                    recoveryKeyId: createHash("sha256")
-                        .update(options.recoveryKey)
-                        .digest("hex"),
-                    encryption: "ml-kem-1024-chacha20-poly1305",
-                    appVersion: "1.0.0",
-                    sourceCommit: "abcdef123",
-                    postgresVersion: "18",
-                };
-                await service.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
-                await service.uploadBackup(record, options.archive);
-                const first = await service.getRemoteBackup();
-                assert.ok(first);
-                assert.equal(first.sha512, record.sha512);
-                assert.equal(first.encryption, record.encryption);
-
-                // A corrupted Storage copy with the same size and ETag must never replace the last good backup.
-                corruptNext = true;
-                await assert.rejects(
-                    service.uploadBackup(
-                        {
-                            ...record,
-                            id: `${now}-${randomUUID()}`,
-                            sequence: 2,
-                        },
-                        options.archive,
-                    ),
-                    (error: unknown) =>
-                        error instanceof ProError &&
-                        error.code === "verification_failed",
-                );
-
-                const source = join(options.root, "downloaded.stashbackup");
-                const expected = await service.downloadRemote(source);
-                assert.deepEqual(expected, first);
-                assert.deepEqual(await readFile(source), archive);
-
-                return { source, expected };
-            } finally {
-                await service.close();
-            }
+            return await run(bindings, upstream);
         } finally {
             await rpcPool.end();
             await db.end();
@@ -404,7 +557,7 @@ export const roundTripProBackup = async (options: {
             );
             if (rolesCreated)
                 await admin.query(
-                    "DROP ROLE anon, authenticated, service_role",
+                    "DROP ROLE IF EXISTS anon, authenticated, service_role",
                 );
         } finally {
             await admin.end();

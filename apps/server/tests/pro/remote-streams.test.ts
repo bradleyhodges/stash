@@ -86,7 +86,12 @@ test("real HTTP upload and download stream exact archive bytes without credentia
             }
             assert.equal(hash.digest("hex"), metadata.sha256);
             res.writeHead(200, { "content-type": "application/json" });
-            res.end(JSON.stringify({ Key: `stash_backup/pro-v1/${id}.stash` }));
+            res.end(
+                JSON.stringify({
+                    Key: `stash_backup/pro-v1/${id}.stash`,
+                    version: "51649927-54cb-45c5-9da8-f0b462c70b49",
+                }),
+            );
         } else {
             res.writeHead(200, {
                 "content-type": "application/octet-stream",
@@ -225,6 +230,39 @@ test("stalled and cancellation-ignoring transports cannot keep file transfers al
     } finally {
         clearTimeout(timer);
     }
+});
+
+test("a Storage duplicate upload receipt lets the client proceed to authenticated verification", async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "stash-remote-duplicate-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const bytes = Buffer.from("archive bytes");
+    const source = join(directory, "source.stash");
+    await writeFile(source, bytes);
+    const expected = {
+        size: bytes.length,
+        sha512: createHash("sha512").update(bytes).digest("hex"),
+    };
+    const upload = (error: string) =>
+        uploadArchive(
+            async (_url, init) => {
+                await new Response(init?.body).arrayBuffer();
+
+                return Response.json(
+                    { statusCode: "409", error },
+                    { status: 400 },
+                );
+            },
+            new URL(uploadUrl),
+            source,
+            expected,
+            new AbortController().signal,
+            3000,
+        );
+
+    await upload("Duplicate");
+    await assert.rejects(upload("Bad Request"), {
+        code: "service_unavailable",
+    });
 });
 
 test("an archive changed after capture fails its streamed checksum without publishing success", async (t) => {

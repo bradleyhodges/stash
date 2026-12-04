@@ -265,6 +265,18 @@ export async function uploadArchive(
         response = await send(fetcher, url, init, limit.signal);
         // A lost earlier response may leave an immutable object. Only the authenticated complete RPC can accept it.
         if (response.status === 409) return;
+        if (response.status === 400) {
+            // Storage can wrap the duplicate status in its JSON error response.
+            const duplicate = z
+                .object({
+                    statusCode: z.literal("409"),
+                    error: z.literal("Duplicate"),
+                })
+                .safeParse(
+                    await smallJson(response, limit.signal).catch(() => null),
+                );
+            if (duplicate.success) return;
+        }
         if (response.status !== 200)
             throw new ProError(
                 response.status === 413
@@ -278,6 +290,7 @@ export async function uploadArchive(
                     `stash_backup/${url.pathname.split("/stash_backup/")[1]}`,
                 ),
                 Id: z.uuid().optional(),
+                version: z.uuid().optional(),
             })
             .safeParse(await smallJson(response, limit.signal));
         if (!parsed.success) throw new ProError("invalid_response");

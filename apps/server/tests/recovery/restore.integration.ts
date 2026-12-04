@@ -27,6 +27,11 @@ import { roundTripProBackup } from "./pro-backup-fixture.js";
 
 test("a real encrypted older backup restores through isolated schemas with new credentials and atomic files", async (t) => {
     const proCheckout = process.env.STASH_PRO_CHECKOUT;
+    const supabase = process.env.STASH_PRO_SUPABASE_URL;
+    assert.ok(
+        !supabase || proCheckout,
+        "Set STASH_PRO_CHECKOUT to exercise local Supabase",
+    );
     const ownerUrl = proCheckout
         ? process.env.MIGRATION_DATABASE_URL
         : (process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL);
@@ -157,7 +162,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
             : { source: encrypted };
         if (proCheckout)
             t.diagnostic(
-                "Pro verified the uploaded archive, preserved it after a corrupt replacement, and served the same bytes for restore",
+                `${supabase ? "Pro with local Supabase" : "Pro with the Storage fixture"} verified the uploaded archive, preserved it after a corrupt replacement, and served the same bytes for restore`,
             );
         const data = join(root, "data");
         await mkdir(join(data, "storage"), { recursive: true });
