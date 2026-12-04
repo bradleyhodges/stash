@@ -123,7 +123,7 @@ test("trusted data reconstruction copies values without source SQL and rolls bac
                     assert.deepEqual(
                         (
                             await target.query(
-                                "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                                "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
                             )
                         ).rows,
                         migrations,

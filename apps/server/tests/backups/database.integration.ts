@@ -137,12 +137,12 @@ test("a native PostgreSQL custom dump restores the complete migrated schema and 
             bytes,
         );
         const migrations = await source.query(
-            "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+            "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
         );
         assert.deepEqual(
             (
                 await restored.query(
-                    "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
                 )
             ).rows,
             migrations.rows,

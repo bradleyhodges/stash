@@ -122,6 +122,7 @@ export const createRecoveryTarget = async (options: {
             options.migrations.some(
                 (migration, index) =>
                     migration.name !== installed[index].name ||
+                    migration.sha512 !== installed[index].sha512 ||
                     migration.sha256 !== installed[index].sha256,
             )
         )

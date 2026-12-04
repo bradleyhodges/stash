@@ -60,8 +60,22 @@ const maximumDatabaseLimit = 1024 ** 4;
 
 export interface RecoveryMigration {
     name: string;
-    sha256: string;
+    sha512: string;
+    sha256: string | null;
 }
+
+/** Check the installed migration order and both supported checksum encodings. */
+const validMigrationManifest = (
+    migrations: readonly RecoveryMigration[],
+): boolean =>
+    migrations.length > 0 &&
+    migrations.length <= 1000 &&
+    migrations.every(
+        ({ name, sha512, sha256 }, index) =>
+            name.startsWith(`${String(index + 1).padStart(4, "0")}-`) &&
+            /^[a-f0-9]{128}$/.test(sha512) &&
+            (sha256 === null || /^[a-f0-9]{64}$/.test(sha256)),
+    );
 
 interface Options {
     input: string | RecoveryDumpInput;
@@ -137,14 +151,7 @@ export const readRecoveryDatabase = async <T>(
             !Number.isSafeInteger(timeoutMs) ||
             timeoutMs < 1 ||
             timeoutMs > 3_600_000 ||
-            !options.expectedMigrations.length ||
-            options.expectedMigrations.length > 1000 ||
-            options.expectedMigrations.some(
-                (migration, index) =>
-                    !migration.name.startsWith(
-                        `${String(index + 1).padStart(4, "0")}-`,
-                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
-            )
+            !validMigrationManifest(options.expectedMigrations)
         )
             throw new RecoveryDatabaseError("invalid_configuration");
     } catch {
@@ -223,28 +230,36 @@ export const validateCandidate = async (
         [["user", "user_role", "account", "schema_migration"]],
     );
     const columns = await client.query<{ attname: string }>(
-        "SELECT a.attname FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stash' AND c.relname='schema_migration' AND a.atttypid=25 AND a.attname IN ('name','sha256') AND NOT a.attisdropped",
+        "SELECT a.attname FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stash' AND c.relname='schema_migration' AND a.atttypid=25 AND a.attname IN ('name','sha256','sha512') AND NOT a.attisdropped",
     );
-    if (tables.rowCount !== 4 || columns.rowCount !== 2)
+    const names = new Set(columns.rows.map(({ attname }) => attname));
+    if (tables.rowCount !== 4 || !names.has("name") || !names.has("sha256"))
         throw new RecoveryDatabaseError("incompatible_dump");
 
+    // Verify the archived format against its claimed migration boundary without hash fallback.
+    const current = names.has("sha512");
     const rows = (
-        await client.query<RecoveryMigration>(
-            'SELECT name,sha256 FROM stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1',
+        await client.query<{ name: string; checksum: string | null }>(
+            current
+                ? 'SELECT name,sha512 AS checksum FROM ONLY stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1'
+                : 'SELECT name,sha256 AS checksum FROM ONLY stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1',
             [expected.length + 1],
         )
     ).rows;
     if (
         !rows.length ||
         rows.length > expected.length ||
+        current !== (expected[rows.length - 1].sha256 === null) ||
         rows.some(
             (row, index) =>
                 row.name !== expected[index].name ||
-                row.sha256 !== expected[index].sha256,
+                row.checksum === null ||
+                row.checksum !==
+                    (current ? expected[index].sha512 : expected[index].sha256),
         )
     )
         throw new RecoveryDatabaseError("incompatible_dump");
-    return rows;
+    return expected.slice(0, rows.length);
 };
 
 /** Abort a running restore when its candidate exceeds the configured PostgreSQL size budget. */
@@ -334,14 +349,7 @@ export const restoreRecoveryDatabase = async (
             !Number.isSafeInteger(byteLimit) ||
             byteLimit < 1 ||
             byteLimit > maximumDatabaseLimit ||
-            !options.expectedMigrations.length ||
-            options.expectedMigrations.length > 1000 ||
-            options.expectedMigrations.some(
-                (migration, index) =>
-                    !migration.name.startsWith(
-                        `${String(index + 1).padStart(4, "0")}-`,
-                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
-            )
+            !validMigrationManifest(options.expectedMigrations)
         )
             throw new RecoveryDatabaseError("invalid_configuration");
     } catch {

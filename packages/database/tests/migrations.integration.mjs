@@ -21,7 +21,8 @@ process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
 
 test("verified pre-formatting checksums normalize without replaying migrations; unknown hashes fail closed", async () => {
     await isolatedDatabase(async (database) => {
-        await migrateDatabase(database);
+        const legacy = { through: "0026-merchant-logo-sha512.sql" };
+        await migrateDatabase(database, legacy);
         await database.query(
             "UPDATE stash.instance_config SET country='AU', region='WA'",
         );
@@ -36,7 +37,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
                 "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0003-instance-config.sql'",
                 [checksum],
             );
-            await migrateDatabase(database);
+            await migrateDatabase(database, legacy);
             assert.equal(
                 (
                     await database.query(
@@ -59,7 +60,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
             ["0".repeat(64)],
         );
         await assert.rejects(
-            migrateDatabase(database),
+            migrateDatabase(database, legacy),
             /Migration checksum changed: 0003-instance-config.sql/,
         );
         assert.equal(
@@ -70,14 +71,69 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
             ).rows[0].sha256,
             "0".repeat(64),
         );
+        const defaults = (
+            await readFile(
+                new URL(
+                    "../drizzle/bootstrap/0002-instance-defaults.sql",
+                    import.meta.url,
+                ),
+                "utf8",
+            )
+        ).replace(/\r\n/g, "\n");
+        const crlf = createHash("sha256")
+            .update(defaults.replace(/\n/g, "\r\n"))
+            .digest("hex");
+        await database.query(
+            "UPDATE stash.schema_migration SET sha256=$2 WHERE name=$1",
+            ["0003-instance-config.sql", canonical],
+        );
+        await database.query(
+            "UPDATE stash.schema_migration SET sha256=$2 WHERE name=$1",
+            ["0002-instance-defaults.sql", crlf],
+        );
+        // An unknown stamp must roll back even if the verified rows have already been backfilled.
+        await database.query(
+            "INSERT INTO stash.schema_migration(name,sha256) VALUES('9999-unknown.sql',repeat('0',64))",
+        );
+        await assert.rejects(migrateDatabase(database), { code: "23514" });
+        assert.equal(
+            (
+                await database.query(
+                    `SELECT EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_attribute
+                    WHERE attrelid='stash.schema_migration'::regclass
+                    AND attname='sha512' AND NOT attisdropped
+                ) AS upgraded`,
+                )
+            ).rows[0].upgraded,
+            false,
+        );
+        await database.query(
+            "DELETE FROM stash.schema_migration WHERE name='9999-unknown.sql'",
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
+                )
+            ).rows,
+            await migrationManifest(),
+        );
     });
 });
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 26);
+    assert.equal(manifest.length, 27);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
-    assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
+    assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
+    assert.ok(
+        manifest
+            .slice(0, 26)
+            .every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)),
+    );
+    assert.equal(manifest[26].sha256, null);
     await isolatedDatabase(async (database) => {
         await assert.rejects(
             migrateDatabase(database, { through: "unknown.sql" }),
@@ -94,7 +150,10 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
                 "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
             )
         ).rows;
-        assert.deepEqual(applied, manifest.slice(0, 10));
+        assert.deepEqual(
+            applied,
+            manifest.slice(0, 10).map(({ name, sha256 }) => ({ name, sha256 })),
+        );
         const column = await database.query(
             "SELECT 1 FROM information_schema.columns WHERE table_schema='stash' AND table_name='instance_config' AND column_name='is_logo_contribution_enabled'",
         );
@@ -107,7 +166,7 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
         assert.deepEqual(
             (
                 await database.query(
-                    "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
                 )
             ).rows,
             manifest,
@@ -119,6 +178,14 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
         await assert.rejects(
             migrateDatabase(database, { through: manifest[9].name }),
             /beyond the requested migration/,
+        );
+        await database.query(
+            "UPDATE stash.schema_migration SET sha512=repeat('0',128) WHERE name=$1",
+            [manifest[9].name],
+        );
+        await assert.rejects(
+            migrateDatabase(database),
+            /Migration checksum changed: 0010/,
         );
     });
 });
@@ -315,6 +382,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0024-push-endpoint-sha512.sql",
                 "0025-backup-job-outcomes.sql",
                 "0026-merchant-logo-sha512.sql",
+                "0027-migration-ledger-sha512.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -397,21 +465,13 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "utf8",
             )
         ).replace(/\r\n/g, "\n");
-        const windowsHash = createHash("sha256")
-            .update(seed.replace(/\n/g, "\r\n"))
-            .digest("hex");
-        await database.query(
-            "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0002-instance-defaults.sql'",
-            [windowsHash],
-        );
-        await migrateDatabase(database);
         assert.equal(
             (
                 await database.query(
-                    "SELECT sha256 FROM stash.schema_migration WHERE name='0002-instance-defaults.sql'",
+                    "SELECT sha512 FROM stash.schema_migration WHERE name='0002-instance-defaults.sql'",
                 )
-            ).rows[0].sha256,
-            createHash("sha256").update(seed).digest("hex"),
+            ).rows[0].sha512,
+            createHash("sha512").update(seed).digest("hex"),
         );
         assert.equal(
             (
@@ -484,7 +544,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
             0,
         );
         await database.query(
-            "UPDATE stash.schema_migration SET sha256='tampered' WHERE name='0002-instance-defaults.sql'",
+            "UPDATE stash.schema_migration SET sha512=repeat('0',128) WHERE name='0002-instance-defaults.sql'",
         );
         await assert.rejects(
             migrateDatabase(database),

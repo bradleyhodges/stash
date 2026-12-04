@@ -195,7 +195,7 @@ const smoke = async (image) => {
             "f",
         );
         const migrations = await sql(
-            "select name || ':' || sha256 from stash.schema_migration order by name",
+            "select name || ':' || sha512 from stash.schema_migration order by name",
         );
         assert.ok(migrations.includes("0012"));
 
@@ -363,7 +363,7 @@ const smoke = async (image) => {
         );
         assert.equal(
             await sql(
-                "select name || ':' || sha256 from stash.schema_migration order by name",
+                "select name || ':' || sha512 from stash.schema_migration order by name",
             ),
             migrations,
         );

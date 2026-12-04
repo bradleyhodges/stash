@@ -428,13 +428,13 @@ test("a real encrypted older backup restores through isolated schemas with new c
                 sha512: createHash("sha512").update(logo).digest("hex"),
             },
         ]);
-        assert.equal(
+        assert.deepEqual(
             (
                 await destination.query(
-                    "SELECT count(*)::int AS count FROM stash.schema_migration",
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
                 )
-            ).rows[0].count,
-            (await migrationManifest()).length,
+            ).rows,
+            await migrationManifest(),
         );
         assert.deepEqual(
             await readFile(join(data, "storage", "photo.webp")),
