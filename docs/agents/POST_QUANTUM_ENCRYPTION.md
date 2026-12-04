@@ -45,7 +45,7 @@ pnpm --filter server exec tsx --conditions=react-server --test tests/recovery/re
 
 With `STASH_PRO_CHECKOUT` set, the test uses a real PostgreSQL dump, the Stash HTTP client, the Pro Worker handlers and the Pro migrations. It runs the RPCs as `service_role`, uploads the archive through a Storage fixture, and runs scheduled verification with a streaming SHA-512 sink. A corrupted upload must leave the verified archive current. Restore then uses the downloaded archive and receipt to check rollback, rekeying, restored files and the restored database. The fixture supplies Storage and digest adapters locally. The separate Pro native Worker suite exercises Cloudflare's `DigestStream`.
 
-To exercise real PostgREST and Storage, start a fresh, disposable local Supabase stack in a separate `supabase init` directory, keeping the PostgreSQL 18 cluster above for Stash. Use `supabase status` for the local project values and set these additional variables before running the same test:
+To exercise real PostgREST and Storage, use the Stash Pro `post-quantum-crypto` checkout containing `workers/pro-services/tests/backup-runtime.ts`. From that checkout run `pnpm --dir workers/pro-services install --frozen-lockfile`. Start a fresh, disposable local Supabase stack in a separate `supabase init` directory, keeping the PostgreSQL 18 cluster above for Stash. Use `supabase status` for the local project values and set these additional variables before running the same test:
 
 | Variable | Value from the local stack |
 | --- | --- |
@@ -53,4 +53,6 @@ To exercise real PostgREST and Storage, start a fresh, disposable local Supabase
 | `STASH_PRO_SUPABASE_DB_URL` | `DB_URL` on numeric loopback |
 | `STASH_PRO_SUPABASE_SERVICE_ROLE_KEY` | `SERVICE_ROLE_KEY` |
 
-The test loads the Pro fixture and migrations into the local Supabase database, creates its private `stash_backup` bucket, and uses the real signing, upload, and download endpoints. Start with an empty stack for each run and dispose of it afterwards. Supabase Storage v1.98.8 returned the object `version` UUID on a successful upload and an HTTP 400 with a `Duplicate` receipt on a signed upload replay. The test exercises both responses. A duplicate still requires authenticated completion, and the Worker independently verifies the stored envelope and digest before publication.
+The test loads the Pro fixture and migrations into the local Supabase database, creates its private `stash_backup` bucket, and uses the real signing, upload, and download endpoints. Start with an empty stack for each run and dispose of it afterwards. This mode runs the activation, entitlement, and heartbeat Worker entry points in Wrangler's bundled workerd with their checked-in compatibility settings and native bindings for rate limits. The scheduled heartbeat handler verifies archives with the native streaming SHA-512 implementation.
+
+Supabase Storage v1.98.8 returned the object `version` UUID on a successful upload and an HTTP 400 with a `Duplicate` receipt on a signed upload replay. The test exercises both responses. It makes the failed replacement's deletion job due in the disposable database, runs the heartbeat handler, and checks that the original verified archive is the only live object. Stash then downloads and restores it.

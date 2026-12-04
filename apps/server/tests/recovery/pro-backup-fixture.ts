@@ -12,12 +12,15 @@ import { ProError } from "../../src/services/pro/errors.js";
 import type { RemoteBackup } from "../../src/services/pro/remote-contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
 
-const bindings = {
+const bindingVars = {
     SUPABASE_URL: "https://povjzlybledcbjhiqwup.supabase.co",
     SUPABASE_SECRET_KEY: "sb_secret_fixture_only_stash_archive_round_trip",
     STASH_PRO_ACCOUNT_ID: "acct_fixture",
     STASH_PRO_PRICE_IDS: "price_pro",
     STASH_PRO_MODE: "test",
+};
+const bindings = {
+    ...bindingVars,
     REQUEST_LIMITER: { limit: async () => ({ success: true }) },
     CREDENTIAL_LIMITER: { limit: async () => ({ success: true }) },
 };
@@ -54,6 +57,12 @@ interface BackupFixtureOptions {
     recoveryKey: Uint8Array;
 }
 
+interface BackupWorkers {
+    fetch(request: Request): Promise<Response>;
+    maintain(): Promise<void>;
+    close(): Promise<void>;
+}
+
 /** Load the committed Pro migrations against the selected provider schema and seed a test licence. */
 const applyProMigrations = async (
     db: pg.Client,
@@ -86,6 +95,7 @@ const exerciseBackup = async (
     fetcher: typeof fetch,
     verifyPending: () => Promise<void>,
     corruptNextUpload: () => void,
+    retireFailedUpload?: (backup: RemoteBackup) => Promise<void>,
 ): Promise<{ source: string; expected: RemoteBackup }> => {
     const service = createProService({
         dataDirectory: join(options.root, "pro-client"),
@@ -138,6 +148,7 @@ const exerciseBackup = async (
                 error instanceof ProError &&
                 error.code === "verification_failed",
         );
+        if (retireFailedUpload) await retireFailedUpload(first);
 
         const source = join(options.root, "downloaded.stashbackup");
         const expected = await service.downloadRemote(source);
@@ -147,6 +158,57 @@ const exerciseBackup = async (
         return { source, expected };
     } finally {
         await service.close();
+    }
+};
+
+/** Make the failed fixture upload's cleanup due, then check the real Storage result. */
+const checkFailedUploadCleanup = async (
+    connectionString: string,
+    failedObject: string,
+    current: RemoteBackup,
+    workers: BackupWorkers,
+): Promise<void> => {
+    const db = new pg.Client({ connectionString });
+    await db.connect();
+    try {
+        // Skip the normal grace period only for the failed upload in this disposable database.
+        const due = await db.query(
+            `
+            UPDATE public.stash_pro_job AS job SET available_at = clock_timestamp()
+            FROM public.stash_pro_backup_upload AS upload
+            WHERE upload.object_path = $1 AND upload.state = 'failed'
+                AND upload.failure = 'verification_failed'
+                AND job.kind = 'delete' AND job.completed_at IS NULL
+                AND job.upload = upload.id
+                AND EXISTS (
+                    SELECT 1 FROM public.stash_pro_job AS verification
+                    WHERE verification.upload = upload.id AND verification.kind = 'verify'
+                        AND verification.completed_at IS NOT NULL AND verification.attempts > 0
+                )
+                AND EXISTS (
+                    SELECT 1 FROM storage.objects AS object
+                    WHERE object.id = upload.object_id AND object.bucket_id = 'stash_backup'
+                        AND object.name = upload.object_path AND NOT object.is_delete_marker
+                )
+            RETURNING job.id
+        `,
+            [failedObject],
+        );
+        assert.equal(
+            due.rowCount,
+            1,
+            "The failed replacement must have a deletion job",
+        );
+        await workers.maintain();
+
+        // The next authenticated download must still resolve to the original live object.
+        const { rows } = await db.query(`
+            SELECT name FROM storage.objects
+            WHERE bucket_id = 'stash_backup' AND NOT is_delete_marker
+        `);
+        assert.deepEqual(rows, [{ name: `pro-v1/${current.backupId}.stash` }]);
+    } finally {
+        await db.end();
     }
 };
 
@@ -214,18 +276,54 @@ export const roundTripProBackup = async (
         ) => Promise<void>;
     } = await import(new URL("src/maintenance.ts", workerDir).href);
 
-    /** Route Stash service requests into the real Worker handlers with the selected provider. */
-    const run = (
+    /** Run the Worker handlers in-process for the lightweight database fixture. */
+    const inProcessWorkers = (
         env: typeof bindings,
         upstream: typeof fetch,
-        replayCorruptUpload = false,
-    ) => {
+    ): BackupWorkers => {
         const activation = createWorker("activation", { fetch: upstream });
         const entitlements = createWorker("entitlements", { fetch: upstream });
+
+        return {
+            fetch: (request: Request) => {
+                const origin = new URL(request.url).origin;
+                if (origin === "https://activation.usestash.net")
+                    return activation.fetch(request, env);
+                assert.equal(origin, "https://entitlements.usestash.net");
+
+                return entitlements.fetch(request, env);
+            },
+            maintain: () =>
+                maintain(env, { fetch: upstream, digest: digestSink }),
+            close: async () => {},
+        };
+    };
+
+    /** Run the same client flow with either the in-process or native Worker handlers. */
+    const run = async (
+        vars: typeof bindingVars,
+        upstream: typeof fetch,
+        supabaseDatabase?: string,
+    ) => {
+        let workers: BackupWorkers;
+        if (supabaseDatabase) {
+            const {
+                createBackupRuntime,
+            }: {
+                createBackupRuntime: (
+                    vars: typeof bindingVars,
+                    upstream: typeof fetch,
+                ) => Promise<BackupWorkers>;
+            } = await import(
+                new URL("tests/backup-runtime.ts", workerDir).href
+            );
+            workers = await createBackupRuntime(vars, upstream);
+        } else workers = inProcessWorkers({ ...bindings, ...vars }, upstream);
         let corruptNext = false;
+        let failedObject: string | undefined;
         const fetcher: typeof fetch = async (input, init) => {
             const url = new URL(String(input));
-            if (url.origin === env.SUPABASE_URL) {
+            if (url.origin === vars.SUPABASE_URL) {
                 const headers = new Headers(init?.headers);
                 assert.equal(headers.get("authorization"), null);
                 assert.equal(headers.get("apikey"), null);
@@ -239,10 +337,11 @@ export const roundTripProBackup = async (
                     url.pathname.startsWith(uploadPrefix)
                 ) {
                     corruptNext = false;
+                    failedObject = url.pathname.slice(uploadPrefix.length);
                     const bytes = await new Response(init.body).bytes();
                     bytes[bytes.length - 1] ^= 1;
                     const corrupted = { ...init, body: bytes };
-                    if (replayCorruptUpload) {
+                    if (supabaseDatabase) {
                         // Simulate a raced upload whose response was lost before the signed PUT retries.
                         const stored = await upstream(input, corrupted);
                         await stored.body?.cancel();
@@ -254,22 +353,34 @@ export const roundTripProBackup = async (
 
                 return upstream(input, init);
             }
-            const request = new Request(input, init);
-            if (url.origin === "https://activation.usestash.net")
-                return activation.fetch(request, env);
-            assert.equal(url.origin, "https://entitlements.usestash.net");
 
-            return entitlements.fetch(request, env);
+            return workers.fetch(new Request(input, init));
         };
 
-        return exerciseBackup(
-            options,
-            fetcher,
-            () => maintain(env, { fetch: upstream, digest: digestSink }),
-            () => {
-                corruptNext = true;
-            },
-        );
+        try {
+            return await exerciseBackup(
+                options,
+                fetcher,
+                workers.maintain,
+                () => {
+                    corruptNext = true;
+                },
+                supabaseDatabase
+                    ? (current) => {
+                          assert.ok(failedObject);
+
+                          return checkFailedUploadCleanup(
+                              supabaseDatabase,
+                              failedObject,
+                              current,
+                              workers,
+                          );
+                      }
+                    : undefined,
+            );
+        } finally {
+            await workers.close();
+        }
     };
 
     const storageOrigin = process.env.STASH_PRO_SUPABASE_URL;
@@ -286,7 +397,7 @@ export const roundTripProBackup = async (
             "Provide the disposable Supabase service-role key",
         );
         const env = {
-            ...bindings,
+            ...bindingVars,
             SUPABASE_SECRET_KEY: serviceRole,
         };
         const connectionString = process.env.STASH_PRO_SUPABASE_DB_URL;
@@ -400,7 +511,7 @@ export const roundTripProBackup = async (
                     },
                 );
             },
-            true,
+            connectionString,
         );
     }
 
@@ -585,7 +696,7 @@ export const roundTripProBackup = async (
                     },
                 });
             };
-            return await run(bindings, upstream);
+            return await run(bindingVars, upstream);
         } finally {
             await rpcPool.end();
             await db.end();

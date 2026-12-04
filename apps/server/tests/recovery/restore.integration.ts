@@ -162,7 +162,9 @@ test("a real encrypted older backup restores through isolated schemas with new c
             : { source: encrypted };
         if (proCheckout)
             t.diagnostic(
-                `${supabase ? "Pro with local Supabase" : "Pro with the Storage fixture"} verified the uploaded archive, preserved it after a corrupt replacement, and served the same bytes for restore`,
+                supabase
+                    ? "Pro in workerd verified the Supabase upload, cleaned up the corrupt replacement, and served the original bytes for restore"
+                    : "Pro with the Storage fixture verified the uploaded archive, preserved it after a corrupt replacement, and served the same bytes for restore",
             );
         const data = join(root, "data");
         await mkdir(join(data, "storage"), { recursive: true });
