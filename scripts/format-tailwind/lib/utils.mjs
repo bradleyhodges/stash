@@ -251,13 +251,17 @@ export const isInside = (parent, child) => {
 };
 
 /**
- * Hash text or bytes into a short, URL-safe digest (132 bits).
+ * Hash formatter inputs with SHA-512 and retain 32 bytes for cache keys.
  *
  * @param {string | Uint8Array} value - Content to hash.
- * @returns {string} A 22-character base64url digest.
+ * @returns {string} A 43-character base64url digest.
  */
 export const hash = (value) =>
-    createHash("sha256").update(value).digest("base64url").slice(0, 22);
+    createHash("sha512")
+        .update(value)
+        .digest()
+        .subarray(0, 32)
+        .toString("base64url");
 
 /**
  * Check whether a path exists and is a directory, without throwing.

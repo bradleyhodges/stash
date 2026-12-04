@@ -30,7 +30,7 @@ import {
     readTextIfExists,
     resolveInside,
     runProcess,
-    sha256,
+    sha512,
     writeFileAtomic,
 } from "./utils.mjs";
 
@@ -45,7 +45,7 @@ import {
  */
 
 /** Cache file format version; bump to discard old entries. */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 /** Entries unused for this long are pruned. */
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -102,7 +102,7 @@ const hashStylesheetGraph = async (entry) => {
 
         const text = await readTextIfExists(file).catch(() => null);
 
-        seen.set(file, text === null ? "missing" : sha256(text));
+        seen.set(file, text === null ? "missing" : sha512(text));
 
         for (const match of (text ?? "")
             .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -110,7 +110,7 @@ const hashStylesheetGraph = async (entry) => {
             queue.push(path.resolve(path.dirname(file), match[2] ?? ""));
     }
 
-    return sha256(
+    return sha512(
         [...seen]
             .map(([file, digest]) => `${file}=${digest}`)
             .sort()
@@ -224,7 +224,7 @@ const loadPrettier = async (root) => {
         id: JSON.stringify({
             prettier: prettier.version,
             plugins: pluginIds,
-            config: sha256(configText),
+            config: sha512(configText),
             stylesheets,
         }),
     };
@@ -313,7 +313,7 @@ const loadBiome = async (root) => {
         ...binary,
         id: JSON.stringify({
             biome: version,
-            config: configs.map((text) => (text ? sha256(text) : null)),
+            config: configs.map((text) => (text ? sha512(text) : null)),
         }),
     };
 };
@@ -380,7 +380,7 @@ export const createNormaliser = async ({
             `Biome unavailable (${firstLine(/** @type {PromiseRejectedResult} */ (biomeResult).reason)}); imports and lint fixes are not normalised.`,
         );
 
-    const fingerprint = sha256(
+    const fingerprint = sha512(
         JSON.stringify({
             v: CACHE_VERSION,
             prettier: prettier?.id,
@@ -501,7 +501,7 @@ export const createNormaliser = async ({
             )
                 return text;
 
-            const key = sha256(`${relative}\0${text}`);
+            const key = sha512(`${relative}\0${text}`);
             const cached = entries.get(key);
 
             if (cached) {

@@ -5,6 +5,7 @@
  * instant and work offline).
  */
 
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -33,7 +34,7 @@ import {
     readTextIfExists,
     removePath,
     runProcess,
-    sha256,
+    sha512,
     ToolError,
     toPosix,
     UsageError,
@@ -50,16 +51,23 @@ import {
  * @property {"cache" | "git"} source    Where the snapshot came from.
  */
 
+const FILTERS = JSON.stringify({
+    source: UPSTREAM_SOURCE_PATH,
+    roots: INCLUDE_ROOTS,
+    files: INCLUDE_ROOT_FILES,
+    exclude: EXCLUDE_DESCRIPTION,
+    patterns: EXCLUDED_FILE_PATTERNS.map(String),
+});
+
 /** Fingerprint of the include/exclude rules; changes invalidate caches. */
-const FILTER_FINGERPRINT = sha256(
-    JSON.stringify({
-        source: UPSTREAM_SOURCE_PATH,
-        roots: INCLUDE_ROOTS,
-        files: INCLUDE_ROOT_FILES,
-        exclude: EXCLUDE_DESCRIPTION,
-        patterns: EXCLUDED_FILE_PATTERNS.map(String),
-    }),
-).slice(0, 16);
+const FILTER_FINGERPRINT = sha512(FILTERS);
+
+/**
+ * Verify an old snapshot or filter configuration so upgrades remain available offline.
+ * @param {string} text - Serialized cache entry or filter settings.
+ * @returns {string} The original SHA-256 digest in lowercase hex.
+ */
+const legacyDigest = (text) => createHash("sha256").update(text).digest("hex");
 
 /** Environment that keeps git non-interactive and locale-stable. */
 const GIT_ENV = Object.freeze({
@@ -515,10 +523,14 @@ const readCachedSnapshot = async (file, version) => {
         if (raw === null) return null;
 
         const data = JSON.parse(raw);
+        const legacy = data?.schema === 1;
+        const filters = legacy
+            ? legacyDigest(FILTERS).slice(0, 16)
+            : FILTER_FINGERPRINT;
 
         if (
-            data?.schema !== SNAPSHOT_SCHEMA_VERSION ||
-            data.filters !== FILTER_FINGERPRINT ||
+            (!legacy && data?.schema !== SNAPSHOT_SCHEMA_VERSION) ||
+            data.filters !== filters ||
             data.version !== version ||
             typeof data.commit !== "string" ||
             !data.files ||
@@ -530,7 +542,21 @@ const readCachedSnapshot = async (file, version) => {
             Object.entries(/** @type {Record<string, string>} */ (data.files)),
         );
 
-        if (sha256(JSON.stringify([...files])) !== data.integrity) return null;
+        const serialized = JSON.stringify([...files]);
+        const checksum = legacy ? legacyDigest(serialized) : sha512(serialized);
+        if (checksum !== data.integrity) return null;
+
+        // A verified snapshot can move to SHA-512 without fetching source again.
+        if (legacy)
+            await writeFileAtomic(
+                file,
+                JSON.stringify({
+                    ...data,
+                    schema: SNAPSHOT_SCHEMA_VERSION,
+                    filters: FILTER_FINGERPRINT,
+                    integrity: sha512(serialized),
+                }),
+            ).catch(() => undefined);
 
         return {
             version,
@@ -591,7 +617,7 @@ export const loadSnapshot = async ({
                 version,
                 commit,
                 fetchedAt: new Date().toISOString(),
-                integrity: sha256(JSON.stringify(entries)),
+                integrity: sha512(JSON.stringify(entries)),
                 files: Object.fromEntries(entries),
             }),
         ).catch(() => undefined); // A cache write failure must not fail the sync.

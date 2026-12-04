@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,8 +12,15 @@ import { after, before, describe, it } from "node:test";
 
 import { applyTransaction } from "./apply.mjs";
 import { parseArguments } from "./cli.mjs";
+import {
+    EXCLUDE_DESCRIPTION,
+    EXCLUDED_FILE_PATTERNS,
+    INCLUDE_ROOT_FILES,
+    INCLUDE_ROOTS,
+    UPSTREAM_SOURCE_PATH,
+} from "./config.mjs";
 import { readManifest, serialiseManifest } from "./manifest.mjs";
-import { isMirrored } from "./upstream.mjs";
+import { isMirrored, loadSnapshot } from "./upstream.mjs";
 import {
     compareSemver,
     createMatcher,
@@ -33,6 +41,58 @@ before(async () => {
 });
 
 after(() => fs.rm(scratch, { recursive: true, force: true }));
+
+it("upgrades a verified legacy snapshot offline and refuses a mismatched current digest", async () => {
+    const directory = path.join(scratch, "snapshots");
+    await fs.mkdir(directory);
+    const file = path.join(directory, "2.17.0.json");
+    const filters = JSON.stringify({
+        source: UPSTREAM_SOURCE_PATH,
+        roots: INCLUDE_ROOTS,
+        files: INCLUDE_ROOT_FILES,
+        exclude: EXCLUDE_DESCRIPTION,
+        patterns: EXCLUDED_FILE_PATTERNS.map(String),
+    });
+    const files = { "components/example.tsx": "export const value = 1;\n" };
+    const input = JSON.stringify(Object.entries(files));
+    const legacy = {
+        schema: 1,
+        filters: createHash("sha256")
+            .update(filters)
+            .digest("hex")
+            .slice(0, 16),
+        version: "2.17.0",
+        commit: "a".repeat(40),
+        fetchedAt: "2026-12-01T00:00:00.000Z",
+        integrity: createHash("sha256").update(input).digest("hex"),
+        files,
+    };
+    await fs.writeFile(file, JSON.stringify(legacy));
+    const options = {
+        version: legacy.version,
+        cacheDirectory: scratch,
+        workRoot: scratch,
+        useCache: true,
+        offline: true,
+    };
+    const snapshot = await loadSnapshot(options);
+    assert.equal(snapshot.source, "cache");
+    assert.deepEqual(Object.fromEntries(snapshot.files), files);
+
+    const current = JSON.parse(await fs.readFile(file, "utf8"));
+    assert.deepEqual(current, {
+        ...legacy,
+        schema: 2,
+        filters: createHash("sha512").update(filters).digest("hex"),
+        integrity: createHash("sha512").update(input).digest("hex"),
+    });
+    assert.deepEqual(await loadSnapshot(options), snapshot);
+    await fs.writeFile(
+        file,
+        JSON.stringify({ ...current, integrity: legacy.integrity }),
+    );
+    await assert.rejects(loadSnapshot(options), /No cached snapshot/);
+});
 
 it("settles a process timeout even when graceful termination does not stop the child", async () => {
     const child =

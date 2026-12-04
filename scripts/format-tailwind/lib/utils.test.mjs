@@ -3,6 +3,7 @@
  */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +13,7 @@ import {
     createLimiter,
     editDistance,
     formatDuration,
+    hash,
     isInside,
     plural,
     relativePosix,
@@ -28,6 +30,17 @@ import {
  * @returns {NodeJS.ErrnoException} The error.
  */
 const errno = (code) => Object.assign(new Error(code), { code });
+
+it("keys formatter caches with the first 32 bytes of SHA-512", () => {
+    const input = "tailwind cache fixture";
+    const expected = createHash("sha512")
+        .update(input)
+        .digest()
+        .subarray(0, 32)
+        .toString("base64url");
+    assert.equal(hash(input), expected);
+    assert.equal(hash(Buffer.from(input)), expected);
+});
 
 describe("withRetry", () => {
     it("retries transient errors until success", async () => {
