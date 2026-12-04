@@ -98,6 +98,26 @@ test("activation persists distinct secrets before IO, retries a lost response af
 
         return json(entitlement);
     });
+    const hostId = "fixture-pro-host";
+    const hostFile = join(f.dataDirectory, "fixture-host-id");
+    await writeFile(hostFile, hostId);
+    const originalOpen = fsPromises.open;
+    t.mock.method(
+        fsPromises,
+        "open",
+        (...[path, ...options]: Parameters<typeof originalOpen>) =>
+            originalOpen(
+                path === "/host/sys/class/dmi/id/product_uuid"
+                    ? hostFile
+                    : path,
+                ...options,
+            ),
+    );
+    syncBuiltinESMExports();
+    t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    });
     await assert.rejects(
         f.service.activate(productKey),
         (error: unknown) =>
@@ -108,6 +128,20 @@ test("activation persists distinct secrets before IO, retries a lost response af
     f.advance();
     fail = false;
     const legacy = await readProFixtureState(f.dataDirectory);
+    assert.equal(
+        legacy.identity.fingerprint,
+        createHash("sha512")
+            .update(
+                JSON.stringify([
+                    "stash-pro",
+                    1,
+                    legacy.identity.installationId,
+                    hostId,
+                ]),
+            )
+            .digest("hex")
+            .slice(0, 64),
+    );
     assert.ok(legacy.pending);
     legacy.pending.keyHash = createHash("sha256")
         .update(productKey.toUpperCase())

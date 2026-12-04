@@ -43,7 +43,7 @@ const stateSchema = z.strictObject({
 });
 export type ProState = z.infer<typeof stateSchema>;
 export type Credentials = z.infer<typeof credentialsSchema>;
-/** Retain the version 1 fingerprint and match earlier local product key identifiers. */
+/** Match a local product key identifier stored by an earlier release. */
 export const legacyProDigest = (value: string): string =>
     createHash("sha256").update(value).digest("hex");
 export function newCredentials(keyHash: string): Credentials {
@@ -91,9 +91,13 @@ async function initialState(): Promise<ProState> {
         version: 1,
         identity: {
             installationId,
-            fingerprint: legacyProDigest(
-                JSON.stringify(["stash-pro", 1, installationId, hostId]),
-            ),
+            // The Pro API treats the fingerprint as an opaque 32-byte value.
+            fingerprint: createHash("sha512")
+                .update(
+                    JSON.stringify(["stash-pro", 1, installationId, hostId]),
+                )
+                .digest("hex")
+                .slice(0, 64),
             fingerprintVersion: 1,
         },
         pending: null,

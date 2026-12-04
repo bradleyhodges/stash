@@ -45,8 +45,8 @@ test("startup builds outside the package cwd, including paths with spaces, into 
                 new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`),
             )?.[1];
             assert.ok(source, `Missing inline ${tag}`);
-            const hash = createHash("sha256").update(source).digest("base64");
-            assert.ok(contentSecurityPolicy.includes(`'sha256-${hash}'`));
+            const hash = createHash("sha512").update(source).digest("base64");
+            assert.ok(contentSecurityPolicy.includes(`'sha512-${hash}'`));
         }
 
         assert.doesNotMatch(contentSecurityPolicy, /unsafe-inline|unsafe-eval/);
