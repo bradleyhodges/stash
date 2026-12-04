@@ -16,17 +16,19 @@ ML-KEM follows [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). ChaCh
 | --- | --- |
 | Application-managed sensitive fields | New writes use a versioned ChaCha20-Poly1305 envelope with a domain-separated HKDF-SHA-512 key. Both repositories read existing AES-GCM values. Restoring and rekeying writes the current format. |
 | Setup, signup, password recovery and billing proofs | Application-issued proofs move to HMAC-SHA-512 or HS512. Readers honor compatible proofs already issued. |
-| Stash Pro licence identity and API abuse controls | Existing bearer digests, stored identifiers and versioned installation fingerprints use SHA-256. Existing credential length, stored identity and comparison semantics are part of the licensing contract. |
+| Stash Pro licence identity and API abuse controls | New hosted bearer digests, activation retry proofs and limiter keys use SHA-512. Existing SHA-256 activations can still verify, and a successful activation retry upgrades both digests in place. The on-wire version 1 fingerprint and Stash's saved product key identifiers keep their existing format. |
 | Passwords and managed authentication | Stash password verification uses scrypt. NextAuth session envelopes, Supabase access tokens, OAuth, TOTP and browser WebAuthn/passkeys rely on their protocol and provider implementations. |
 | Web Push | Browser subscriptions use the VAPID and Web Push standards through `web-push`. Those standards use P-256 and provider-defined wire formats. The stored VAPID private key uses the versioned local credential envelope. |
 | Provider integrations and transport | Stripe webhook signatures, signed Storage URLs and the TLS connection depend on the provider endpoints and client negotiation. ML-KEM establishes a shared secret. It cannot replace an RSA or elliptic-curve signature, and archive encryption is independent of transport encryption. |
 | Persistent checksums and content identifiers | Existing schema migration checksums, asset ETags and cache/content identities keep their recorded formats. A SHA-256 digest on an old record remains available where required to compare the record across upgrades. |
+
+On 4 December 2026, the stock Node 24 container negotiated authenticated TLS 1.3 with `X25519MLKEM768` at the activation, entitlement, heartbeat, `usestash.net`, and Supabase public hosts. The negotiated cipher suite was `TLS_AES_256_GCM_SHA384`. Forced `SecP384r1MLKEM1024` probes failed at the Worker and Supabase hosts. These results describe the public TLS connections. Application archives use the v2 envelope above. [Cloudflare's published edge capabilities](https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-cloudflare-products/)
 
 PCC has no defined control set in either repository. This change provides an application cryptography inventory and recoverable archive encryption. A compliance assessment requires a named baseline and evidence from the deployment, providers and key-management process.
 
 ## Rollout and verification
 
 1. Verify the envelope with a legacy AES fixture and an independent native ML-KEM reader. Exercise wrong keys, changed headers and tags, cancellation, archive limits, and restore staging cleanup.
-2. Apply the additive Stash Pro migration, then release its entitlement and scheduled verification Workers and portal. Keep both digest generations available for queued jobs and current backups.
+2. Apply the Stash Pro migrations, then release its entitlement and heartbeat Workers and portal. Verify the readers before releasing the activation Worker so new SHA-512 licence credentials work at every endpoint. Keep both digest generations available for queued jobs and current backups.
 3. Release the Stash instance update. Verify the next scheduled run reaches `complete`, appears as **Post-quantum encrypted** in Pro, downloads with SHA-512 metadata and restores on a disposable instance using the existing recovery key.
 4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the recovery key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives or credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.
