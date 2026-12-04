@@ -1,10 +1,11 @@
 "use client";
 
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useCsrf } from "@/app/context/csrf-provider";
 import {
@@ -60,7 +61,7 @@ export function BackupsPanel() {
     );
     if (denied && !blocked) setBlocked(true);
     const [dirty, setDirty] = useState(false);
-    const [downloadedKeyId, setDownloadedKeyId] = useState<string | null>(null);
+    const [confirmedKeyId, setConfirmedKeyId] = useState<string | null>(null);
     const [message, setMessage] = useState("");
     const busy = task.busy || mutation.isPending;
     const remoteConfirmed =
@@ -109,7 +110,6 @@ export function BackupsPanel() {
     async function recoveryKey() {
         if (busy) return;
         setMessage("");
-        setDownloadedKeyId(null);
         try {
             const keyId = await task.run(async (signal) => {
                 const response = await fetch(
@@ -147,13 +147,13 @@ export function BackupsPanel() {
 
                 return metadata.id;
             });
-            setDownloadedKeyId(keyId);
+            setConfirmedKeyId(keyId);
             setMessage(
-                "Recovery key download started. Store it separately from your backups; keep it for every archive encrypted with this key.",
+                "Recovery key download started. Store it separately from your backups and keep it for every archive encrypted with this key.",
             );
             await query.refetch();
         } catch {
-            /* The task exposes only safe feedback; creation remains blocked until download succeeds. */
+            // The task reports the failure without exposing the recovery key.
         }
     }
     if (denied)
@@ -191,11 +191,10 @@ export function BackupsPanel() {
             </div>
         );
     const settings = query.data.settings;
-    const keyReady =
-        !settings.encryption ||
-        (!settings.recoveryKeyUnavailable &&
-            !!downloadedKeyId &&
-            settings.recoveryKeyId === downloadedKeyId);
+    const keyConfirmed =
+        !settings.recoveryKeyUnavailable &&
+        confirmedKeyId !== null &&
+        settings.recoveryKeyId === confirmedKeyId;
 
     return (
         <div
@@ -252,11 +251,17 @@ export function BackupsPanel() {
                     settings={settings}
                     busy={busy}
                     download={recoveryKey}
+                    confirmed={keyConfirmed}
+                    onConfirm={(checked) =>
+                        setConfirmedKeyId(
+                            checked ? settings.recoveryKeyId : null,
+                        )
+                    }
                 />
                 <ServiceFeedback error={task.error} message={message} />
                 <BackupJobControls
                     query={jobs}
-                    keyReady={keyReady}
+                    keyReady={!settings.encryption || keyConfirmed}
                     keyUnavailable={settings.recoveryKeyUnavailable}
                     dirty={dirty}
                     busy={busy}
@@ -268,39 +273,67 @@ export function BackupsPanel() {
     );
 }
 
-/** Explain key repair while allowing the rest of the Backups panel to stay usable. */
+/** Offer download and confirmation for the current key without blocking archive access during repair. */
 const BackupRecoveryKey = ({
     settings,
     busy,
     download,
+    confirmed,
+    onConfirm,
 }: {
     settings: BackupsState["settings"];
     busy: boolean;
     download: () => void;
-}) => (
-    <>
-        <ConfigSubsectionHeader title="Recovery key" />
-        {settings.recoveryKeyUnavailable ? (
-            <p role="alert" className="mb-3 max-w-3xl text-sm">
-                The saved recovery key could not be read. You can still download
-                existing backups and restore them with the matching recovery
-                key. Check the instance encryption key and saved recovery key
-                file, then refresh backups.
-            </p>
-        ) : (
-            <>
-                <p className="mb-3 max-w-3xl text-sm text-kumo-subtle">
-                    Download and safely store this key during this visit before
-                    creating or enabling encrypted backups. Restoring an
-                    encrypted archive requires its matching recovery key.
-                    Downloading again returns the same key.
+    confirmed: boolean;
+    onConfirm: (checked: boolean) => void;
+}) => {
+    const labelId = useId();
+
+    return (
+        <>
+            <ConfigSubsectionHeader title="Recovery key" />
+            {settings.recoveryKeyUnavailable ? (
+                <p role="alert" className="mb-3 max-w-3xl text-sm">
+                    The saved recovery key could not be read. You can still
+                    download existing backups and restore them with the matching
+                    recovery key. Check the instance encryption key and saved
+                    recovery key file, then refresh backups.
                 </p>
-                <Button variant="secondary" disabled={busy} onClick={download}>
-                    {settings.recoveryKeyId
-                        ? "Download recovery key"
-                        : "Generate and download recovery key"}
-                </Button>
-            </>
-        )}
-    </>
-);
+            ) : (
+                <>
+                    <p className="mb-3 max-w-3xl text-sm text-kumo-subtle">
+                        Keep the recovery key separate from your backups. You
+                        need the matching key to restore an encrypted archive.
+                        Downloading again returns the same key.
+                    </p>
+                    <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={download}
+                    >
+                        {settings.recoveryKeyId
+                            ? "Download recovery key"
+                            : "Generate and download recovery key"}
+                    </Button>
+                    {settings.encryption && settings.recoveryKeyId && (
+                        <label
+                            htmlFor={labelId}
+                            className="mt-3 flex w-fit cursor-pointer items-start gap-2 text-sm"
+                        >
+                            <Checkbox
+                                className="mt-0.5"
+                                id={labelId}
+                                checked={confirmed}
+                                disabled={busy}
+                                onCheckedChange={onConfirm}
+                            />
+                            <span>
+                                I have safely stored the current recovery key
+                            </span>
+                        </label>
+                    )}
+                </>
+            )}
+        </>
+    );
+};

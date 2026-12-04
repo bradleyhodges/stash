@@ -70,7 +70,7 @@ export function BackupJobControls({
             <BackupScheduleSummary
                 query={query}
                 job={job}
-                needsKeyDownload={!keyReady && !keyUnavailable}
+                needsKeyConfirmation={!keyReady && !keyUnavailable}
                 dirty={dirty}
             />
             <div className="flex flex-wrap gap-2">
@@ -160,20 +160,20 @@ export function BackupJobControls({
 function BackupScheduleSummary({
     query,
     job,
-    needsKeyDownload,
+    needsKeyConfirmation,
     dirty,
 }: {
     query: ReturnType<typeof useJobs>;
     job: JobSchedule | undefined;
-    needsKeyDownload: boolean;
+    needsKeyConfirmation: boolean;
     dirty: boolean;
 }) {
     return (
         <>
-            {needsKeyDownload && (
+            {needsKeyConfirmation && (
                 <p className="mb-3 text-sm text-kumo-subtle">
-                    Download your recovery key before creating an encrypted
-                    backup or enabling its schedule.
+                    Download or confirm your recovery key before creating an
+                    encrypted backup or enabling its schedule.
                 </p>
             )}
             {dirty && (

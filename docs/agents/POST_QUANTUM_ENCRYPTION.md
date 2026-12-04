@@ -16,6 +16,8 @@ Stash Pro checks the archive's minimum length and leading bytes against the rese
 
 The hosted Pro bucket accepts archives up to 50 MiB. The reservation transaction checks the configured limit and rolls back if the archive is too large, leaving later uploads eligible. Stash records the reason in backup job history and keeps the encrypted archive available for local download and restore.
 
+Stash enables encryption by default and leaves backup scheduling off until an administrator enables it. In Backups, administrators can download the recovery key or confirm they already have the current key before creating an encrypted backup or enabling its schedule. Confirmation applies to that key for the current visit. The server still requires a readable saved key for encrypted jobs.
+
 ML-KEM follows [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). ChaCha20-Poly1305 follows [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439). Archive confidentiality depends on the 256-bit recovery secret as well as the chosen algorithms. Stash protects the secret by keeping it on the trusted restore side. Keep exported recovery keys separate from their archives.
 
 New recovery key files are version 2. Their identifier is the first 32 bytes of SHA-512, encoded as 64 hex characters for the existing backup metadata field. Existing version 1 key files retain their SHA-256 identifier and remain valid. New recovery operations use SHA-512 for the browser's random ownership token, the database bindings and the private file-journal names. On restart Stash still reads existing SHA-256 journals and uses the recorded database commit state to complete or roll back recovery.

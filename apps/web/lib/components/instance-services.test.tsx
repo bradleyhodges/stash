@@ -492,7 +492,7 @@ it("keeps archive downloads available when the saved recovery key is unreadable"
         "Generate and download recovery key",
     );
     expect(container.textContent).not.toContain(
-        "Download your recovery key before",
+        "Download or confirm your recovery key",
     );
 });
 
@@ -725,6 +725,9 @@ it.each(["url", "anchor"])(
         );
         await render(<BackupsPanel />);
         await visible("Create backup");
+        expect(container.textContent).not.toContain(
+            "I have safely stored the current recovery key",
+        );
         await click("Generate and download recovery key");
         await visible("could not be downloaded");
         await act(async () => {
@@ -746,7 +749,7 @@ it.each(["url", "anchor"])(
     },
 );
 
-it("requires a fresh download for an existing key on each visit and only accepts the matching key", async () => {
+it("lets administrators confirm a saved recovery key without downloading it again", async () => {
     let currentKeyId = "a".repeat(64);
     vi.stubGlobal(
         "URL",
@@ -760,31 +763,39 @@ it("requires a fresh download for an existing key on each visit and only accepts
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
         () => undefined,
     );
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) => {
-            if (url.endsWith("/recovery-key"))
-                return response({
-                    version: 1,
-                    id: currentKeyId,
-                    key: "b".repeat(64),
-                    createdAt: date,
-                });
-            if (url.endsWith("/pro")) return response(pro);
-            if (url.includes("/jobs?")) return response(jobs);
-
+    const request = vi.fn(async (url: string) => {
+        if (url.endsWith("/recovery-key"))
             return response({
-                ...backups,
-                settings: { ...settings, recoveryKeyId: currentKeyId },
+                version: 1,
+                id: currentKeyId,
+                key: "b".repeat(64),
+                createdAt: date,
             });
-        }),
-    );
+        if (url.endsWith("/pro")) return response(pro);
+        if (url.includes("/jobs?")) return response(jobs);
+
+        return response({
+            ...backups,
+            settings: { ...settings, recoveryKeyId: currentKeyId },
+        });
+    });
+    vi.stubGlobal("fetch", request);
     await render(<BackupsPanel />);
     await visible("Download recovery key");
     expect(button("Create backup").disabled).toBe(true);
-    await click("Download recovery key");
-    await visible("Recovery key download started");
+    const confirmationLabel = "I have safely stored the current recovery key";
+    await act(async () => checkbox(confirmationLabel).click());
+    expect(checkbox(confirmationLabel).getAttribute("aria-checked")).toBe(
+        "true",
+    );
     expect(button("Create backup").disabled).toBe(false);
+    expect(
+        request.mock.calls.some(([url]) => url.endsWith("/recovery-key")),
+    ).toBe(false);
+
+    await act(async () => checkbox(confirmationLabel).click());
+    expect(button("Create backup").disabled).toBe(true);
+    await act(async () => checkbox(confirmationLabel).click());
     currentKeyId = "c".repeat(64);
     await click("Refresh backups");
     await act(async () => {
@@ -792,7 +803,11 @@ it("requires a fresh download for an existing key on each visit and only accepts
             expect(button("Create backup").disabled).toBe(true),
         );
     });
+    expect(checkbox(confirmationLabel).getAttribute("aria-checked")).toBe(
+        "false",
+    );
     await click("Download recovery key");
+    await visible("Recovery key download started");
     expect(button("Create backup").disabled).toBe(false);
     await remount(<BackupsPanel />);
     await visible("Download recovery key");
