@@ -45,9 +45,15 @@ function fixture(
 
     return { service, calls, issues };
 }
-test("merchant hash follows v1 NFKC whitespace and case normalization", () => {
+test("merchant hashes use SHA-512 by default and recognize the earlier format", () => {
     assert.equal(
         merchantNameHash("  ＡＣＭＥ\t Shop  "),
+        createHash("sha512")
+            .update("stash-merchant-name:v2\0acme shop")
+            .digest("hex"),
+    );
+    assert.equal(
+        merchantNameHash("  ＡＣＭＥ\t Shop  ", 1),
         createHash("sha256")
             .update("stash-merchant-name:v1\0acme shop")
             .digest("hex"),
@@ -129,7 +135,7 @@ test("logo diagnostics preserve configuration and network failures without chang
         await service.close();
     }
 });
-test("domainless merchant lookup sends only the v1 hash and never caches ambiguous aliases", async () => {
+test("domainless merchant lookup sends only the SHA-512 hash and keeps aliases uncached", async () => {
     const { service, calls } = fixture();
     assert.ok(
         await service.merchant({ domain: null, brand: "Acme Shop" }, signal()),
@@ -144,6 +150,43 @@ test("domainless merchant lookup sends only the v1 hash and never caches ambiguo
     );
     assert.equal(JSON.stringify(calls).includes("Acme"), false);
     await service.close();
+});
+test("domainless merchant lookup tries the older alias after a Worker miss or unsupported hash", async () => {
+    const brand = "Acme Shop";
+    for (const status of [404, 400, 503]) {
+        const hashes: (string | null)[] = [];
+        const { service } = fixture({
+            fetch: async (url) => {
+                const hash = new URL(String(url)).searchParams.get(
+                    "merchantHash",
+                );
+                hashes.push(hash);
+
+                return hash?.length === 128
+                    ? new Response(null, {
+                          status,
+                          headers: { "X-Stash-Api-Version": "1" },
+                      })
+                    : raster();
+            },
+        });
+        const logo = await service.merchant({ domain: null, brand }, signal());
+        if (status === 503) {
+            assert.equal(logo, null);
+            assert.deepEqual(hashes, [merchantNameHash(brand)]);
+        } else {
+            assert.deepEqual(logo?.bytes, image);
+            assert.deepEqual(hashes, [
+                merchantNameHash(brand),
+                merchantNameHash(brand, 1),
+            ]);
+            // A successful legacy lookup should still work on the next request in the same visit.
+            assert.ok(
+                await service.merchant({ domain: null, brand }, signal()),
+            );
+        }
+        await service.close();
+    }
 });
 test("opt-out blocks lookup and contributions even with an existing memory hit", async () => {
     let enabled = true;
@@ -190,6 +233,41 @@ test("contribution body contains only contract identity and never raw names or c
         false,
     );
     await service.close();
+});
+test("contribution retries a legacy Worker rejection once without downgrading on an updated Worker", async () => {
+    const brand = "Acme Shop";
+    for (const updated of [false, true]) {
+        const hashes: string[] = [];
+        const headers = updated
+            ? { "X-Stash-Api-Version": "1", "X-Stash-Merchant-Alias": "sha512" }
+            : { "X-Stash-Api-Version": "1" };
+        const { service } = fixture({
+            fetch: async (_url, init) => {
+                const payload = JSON.parse(String(init?.body));
+                hashes.push(payload.merchantHash);
+                assert.equal(Object.hasOwn(payload, "brand"), false);
+
+                return hashes.length === 1
+                    ? Response.json(
+                          { apiVersion: "1", error: "invalid_request" },
+                          { status: 400, headers },
+                      )
+                    : Response.json({ apiVersion: "1", status: "stored" });
+            },
+        });
+        const result = await service.contribute(
+            { domain: "example.com", provider: "brandfetch", brand },
+            signal(),
+        );
+        assert.equal(result, !updated);
+        assert.deepEqual(
+            hashes,
+            updated
+                ? [merchantNameHash(brand)]
+                : [merchantNameHash(brand), merchantNameHash(brand, 1)],
+        );
+        await service.close();
+    }
 });
 test("confirmed Pro and unknown licensing state never contribute; lookups still work", async () => {
     for (const isPro of [

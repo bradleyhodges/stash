@@ -56,8 +56,11 @@ interface SharedOperation {
     settled: boolean;
 }
 
-/** Same v1 normalization and domain separator as the verified worker contract. */
-export const merchantNameHash = (name: string): string | null => {
+/** Hash a known merchant name for lookup or the v1 compatibility request. */
+export const merchantNameHash = (
+    name: string,
+    version: 1 | 2 = 2,
+): string | null => {
     const normalized = name
         .normalize("NFKC")
         .trim()
@@ -65,11 +68,20 @@ export const merchantNameHash = (name: string): string | null => {
         .toLowerCase();
 
     return normalized && normalized.length <= 256
-        ? createHash("sha256")
-              .update(`stash-merchant-name:v1\0${normalized}`)
+        ? createHash(version === 2 ? "sha512" : "sha256")
+              .update(`stash-merchant-name:v${version}\0${normalized}`)
               .digest("hex")
         : null;
 };
+
+const legacyAliasMiss = Symbol("legacy merchant alias lookup is available");
+type LogoLookupResult = Logo | null | typeof legacyAliasMiss;
+
+/** Only the earlier Worker's validation response permits a legacy write retry. */
+const unsupportedAliasHash = (response: Response): boolean =>
+    response.status === 400 &&
+    response.headers.get("x-stash-api-version") === "1" &&
+    !response.headers.has("x-stash-merchant-alias");
 
 /** Hostnames only. The worker additionally checks the current ICANN suffix list. */
 export const logoDomain = (value: string): string | null => {
@@ -310,7 +322,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
     const lookupKey = async (
         selector: { domain: string } | { merchantHash: string },
         signal: AbortSignal,
-    ): Promise<Logo | null> => {
+    ): Promise<LogoLookupResult> => {
         if (!(await enabled(signal))) return null;
         const key = new URLSearchParams(selector).toString();
         const hit = cache.get(key);
@@ -324,10 +336,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             };
         cache.delete(key);
         const existing = pending.get(`read:${key}`);
-        if (existing) return join<Logo | null>(existing, signal, null);
+        if (existing) return join<LogoLookupResult>(existing, signal, null);
         if ((attempts.get(`read:${key}`) ?? 0) > clock()) return null;
 
-        return run(
+        return run<LogoLookupResult>(
             `read:${key}`,
             signal,
             false,
@@ -345,6 +357,18 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 );
                 if (!response.ok) {
                     await response.body?.cancel();
+                    if (
+                        "merchantHash" in selector &&
+                        selector.merchantHash.length === 128 &&
+                        ((response.status === 404 &&
+                            response.headers.get("x-stash-api-version") ===
+                                "1") ||
+                            unsupportedAliasHash(response))
+                    ) {
+                        // Look up the old alias even on the next request in the same visit.
+                        attempts.delete(`read:${key}`);
+                        return legacyAliasMiss;
+                    }
                     if (response.status !== 404)
                         report(
                             response.status === 429
@@ -425,8 +449,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         signal: AbortSignal,
     ): Promise<Logo | null> => {
         const domain = logoDomain(input);
+        if (!domain) return null;
 
-        return domain ? lookupKey({ domain }, signal) : null;
+        const result = await lookupKey({ domain }, signal);
+        return result === legacyAliasMiss ? null : result;
     };
 
     /** Publish identity hints only after the opt-in and confirmed non-Pro policy both pass. */
@@ -461,9 +487,8 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             true,
             async (requestSignal) => {
                 remember(attempts, key, clock() + 60_000);
-                const response = await options.fetch(
-                    "https://ingest.usestash.net/v1/logos",
-                    {
+                const send = (alias: string | null) =>
+                    options.fetch("https://ingest.usestash.net/v1/logos", {
                         method: "POST",
                         redirect: "error",
                         cache: "no-store",
@@ -476,10 +501,20 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                             apiVersion: "1",
                             domain,
                             provider: input.provider,
-                            ...(merchantHash ? { merchantHash } : {}),
+                            ...(alias ? { merchantHash: alias } : {}),
                         }),
-                    },
-                );
+                    });
+                let response = await send(merchantHash);
+                if (
+                    merchantHash &&
+                    input.brand &&
+                    unsupportedAliasHash(response)
+                ) {
+                    await response.body?.cancel();
+                    if (!(await enabled(requestSignal)) || !admitted(true))
+                        return false;
+                    response = await send(merchantNameHash(input.brand, 1));
+                }
                 if (!response.ok) {
                     await response.body?.cancel();
                     const retryable =
@@ -541,8 +576,15 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             const domain = identity.domain ? logoDomain(identity.domain) : null;
             if (domain) return lookup(domain, signal);
             const merchantHash = merchantNameHash(identity.brand);
+            if (!merchantHash) return null;
 
-            return merchantHash ? lookupKey({ merchantHash }, signal) : null;
+            const result = await lookupKey({ merchantHash }, signal);
+            if (result !== legacyAliasMiss) return result;
+
+            const previous = merchantNameHash(identity.brand, 1);
+            if (!previous) return null;
+            const legacy = await lookupKey({ merchantHash: previous }, signal);
+            return legacy === legacyAliasMiss ? null : legacy;
         },
         /** The worker, rather than the browser, fetches and verifies new provider artwork. */
         website: async (

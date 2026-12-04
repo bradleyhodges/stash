@@ -49,10 +49,13 @@ Close the logo service before closing the configured network client.
 - Worker requests use two fixed HTTPS origins and reject redirects. Ingest takes
   only `{apiVersion:"1",domain,provider,merchantHash?}`. Names, transaction data,
   image URLs, credentials, cookies and instance identity are never sent.
-- The optional hash is SHA-256 of UTF-8 `stash-merchant-name:v1\0` followed by
+- The optional alias uses SHA-512 of UTF-8 `stash-merchant-name:v2\0` followed by
   `name.normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase()`. The separator
-  is one NUL byte. Browser URLs never contain that name or hash. Brandfetch
-  verifies the alias independently; IconHorse contributions contain only domain.
+  is one NUL byte. A Worker miss or an older Worker's validation response can
+  trigger a v1 SHA-256 lookup. An older Worker can also accept a v1 contribution
+  after rejecting the new hash. Browser logo URLs use an owned merchant identifier
+  or a hostname. Brandfetch verifies claimed names independently, and IconHorse
+  contributions contain only the domain.
 - Private/bundled images take precedence. The shared lookup precedes external
   artwork; the existing Brandfetch caching-authorization gate remains effective
   for enrichment. Domainless merchant aliases are served directly without
