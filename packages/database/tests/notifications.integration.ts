@@ -124,11 +124,11 @@ async function main() {
                     subscription: "encrypted-fixture",
                     label: "Fixture browser",
                 };
-                const legacy = requireRow(
+                await userInTransaction(sql, user, deviceInput);
+                const original = requireRow(
                     await sql<
                         { id: string }[]
-                    >`insert into stash.push_subscription ("user",endpoint_hash,subscription,label)
-                        values(${user},${deviceInput.legacyHash},'older-fixture','Older registration') returning id`,
+                    >`select id from stash.push_subscription where "user"=${user}`,
                 );
                 await enqueueInTransaction(sql, {
                     user,
@@ -136,7 +136,7 @@ async function main() {
                     event: "bill_due",
                     key: "pending-browser-fixture",
                     payload,
-                    device: legacy.id,
+                    device: original.id,
                 });
                 await assert.rejects(
                     () => userInTransaction(sql, other, deviceInput),
@@ -150,13 +150,13 @@ async function main() {
                     devices.map((row) => ({ ...row })),
                     [
                         {
-                            id: legacy.id,
+                            id: original.id,
                             endpoint_hash: deviceInput.hash,
                             label: deviceInput.label,
                         },
                     ],
                 );
-                const device = legacy.id;
+                const device = original.id;
                 assert.equal(ulidSchema.parse(device), device);
                 const afterChange = await sql<
                     { device_id: string }[]

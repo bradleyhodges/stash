@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
+import {
+    createCipheriv,
+    createHash,
+    randomBytes,
+    randomUUID,
+} from "node:crypto";
 import {
     mkdir,
     mkdtemp,
@@ -121,6 +126,25 @@ test("a real encrypted older backup restores through isolated schemas with new c
             "UPDATE stash.instance_config SET redbark_api_key=$1,is_setup_complete=true",
             [legacyCredential(sourceKey, secret)],
         );
+        const browserEndpoint = "https://web.push.apple.com/restore-fixture";
+        const browserHash = createHash("sha256")
+            .update(browserEndpoint)
+            .digest("hex");
+        const browserSecret = JSON.stringify({
+            purpose: "stash:notifications:push:restored-admin",
+            value: JSON.stringify({
+                endpoint: browserEndpoint,
+                keys: { p256dh: "a".repeat(87), auth: "b".repeat(22) },
+            }),
+        });
+        const browserId = (
+            await source.query<{ id: string }>(
+                `INSERT INTO stash.push_subscription ("user",endpoint_hash,subscription,label)
+             VALUES ('restored-admin',$1,$2,'Restored browser') RETURNING id`,
+                [browserHash, legacyCredential(sourceKey, browserSecret)],
+            )
+        ).rows[0]?.id;
+        assert.ok(browserId);
         await source.query(
             `INSERT INTO stash.holding("user",name,symbol,type,units,current_price,currency,price_date) VALUES('restored-admin','Exact holding','TEST','share',123456.12345678,0.12345678,'AUD','2026-10-30')`,
         );
@@ -303,6 +327,21 @@ test("a real encrypted older backup restores through isolated schemas with new c
             createEncryption(sourceKey).decrypt(config.redbark_api_key),
         );
         assert.equal(config.is_setup_complete, true);
+        const browser = (
+            await destination.query(
+                "SELECT id,endpoint_hash,subscription FROM stash.push_subscription",
+            )
+        ).rows[0];
+        assert.equal(browser.id, browserId);
+        assert.equal(browser.endpoint_hash, browserHash);
+        assert.equal(
+            createEncryption(destinationKey).decrypt(browser.subscription),
+            browserSecret,
+        );
+        await destination.query(
+            "UPDATE stash.push_subscription SET last_used_at=now() WHERE id=$1",
+            [browserId],
+        );
         assert.equal(
             (await destination.query("SELECT units::text FROM stash.holding"))
                 .rows[0].units,

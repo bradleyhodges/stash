@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import pg from "pg";
+import postgres from "postgres";
 
 import { migrateInstanceConfig } from "../scripts/instance-config-migration.mjs";
 import { migrateDatabase, migrationManifest } from "../scripts/migrations.mjs";
@@ -74,7 +75,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 23);
+    assert.equal(manifest.length, 24);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -119,6 +120,102 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
             migrateDatabase(database, { through: manifest[9].name }),
             /beyond the requested migration/,
         );
+    });
+});
+
+test("the push digest upgrade keeps existing devices and fences old writers", async () => {
+    await isolatedDatabase(async (database) => {
+        const next = "0024-push-endpoint-sha512.sql";
+        await migrateDatabase(database, {
+            through: "0023-credential-cipher-upgrade.sql",
+        });
+        await database.query(`INSERT INTO stash."user"(id,email,username) VALUES
+            ('push-alice','alice@example.invalid','push-alice'),
+            ('push-bob','bob@example.invalid','push-bob')`);
+        const endpoint = "https://web.push.apple.com/fixture";
+        const hash = createHash("sha512").update(endpoint).digest("hex");
+        const legacyHash = createHash("sha256").update(endpoint).digest("hex");
+        const [{ id }] = (
+            await database.query(
+                `INSERT INTO stash.push_subscription ("user",endpoint_hash,subscription,label)
+                VALUES ('push-alice',$1,'legacy-fixture','Legacy device') RETURNING id`,
+                [legacyHash],
+            )
+        ).rows;
+
+        await migrateDatabase(database);
+        await database.query(
+            "UPDATE stash.push_subscription SET last_used_at=now() WHERE id=$1",
+            [id],
+        );
+
+        const url = new URL(process.env.DATABASE_URL);
+        url.pathname = `/${(await database.query("SELECT current_database() AS name")).rows[0].name}`;
+        const sql = postgres(url.toString());
+        try {
+            const { userInTransaction } = await import(
+                "../../notifications/repository/settings.ts"
+            );
+            const { enqueueInTransaction } = await import(
+                "../../notifications/repository/delivery.ts"
+            );
+            await sql.begin(async (transaction) => {
+                await transaction`SET LOCAL ROLE stash_app`;
+                await enqueueInTransaction(transaction, {
+                    user: "push-alice",
+                    channel: "push",
+                    event: "bill_due",
+                    key: "fixture-legacy-device",
+                    payload: {
+                        title: "Planned payments",
+                        body: "Review in Stash",
+                        path: "/bills",
+                    },
+                    device: id,
+                });
+            });
+            const change = {
+                action: "subscribe",
+                hash,
+                legacyHash,
+                label: "Browser",
+                subscription: "fixture",
+            };
+            const subscribe = (user) =>
+                sql.begin(async (transaction) => {
+                    await transaction`SET LOCAL ROLE stash_app`;
+                    await userInTransaction(transaction, user, change);
+                });
+            await assert.rejects(subscribe("push-bob"), /another account/);
+            await subscribe("push-alice");
+            await assert.rejects(
+                sql.begin(async (transaction) => {
+                    await transaction`SET LOCAL ROLE stash_app`;
+                    await transaction`INSERT INTO stash.push_subscription ("user",endpoint_hash,subscription,label)
+                    VALUES ('push-bob',${legacyHash},'old-writer','Duplicate device')`;
+                }),
+                { code: "23514" },
+            );
+            assert.equal((await migrationManifest()).at(-1).name, next);
+            assert.deepEqual(
+                (
+                    await database.query(
+                        'SELECT id, "user", endpoint_hash FROM stash.push_subscription',
+                    )
+                ).rows,
+                [{ id, user: "push-alice", endpoint_hash: hash }],
+            );
+            assert.deepEqual(
+                (
+                    await database.query(
+                        "SELECT device_id FROM stash.notification_delivery",
+                    )
+                ).rows,
+                [{ device_id: id }],
+            );
+        } finally {
+            await sql.end();
+        }
     });
 });
 
@@ -169,6 +266,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0021-transaction-annotation-budget-owner.sql",
                 "0022-stripe-credential-envelope.sql",
                 "0023-credential-cipher-upgrade.sql",
+                "0024-push-endpoint-sha512.sql",
             ],
         );
         const budgetReference = await database.query(`

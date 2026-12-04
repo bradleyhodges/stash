@@ -307,7 +307,7 @@ test("Pro issue notifications use the durable queue, current administrators and 
                 );
                 await sql.query(
                     `INSERT INTO stash.push_subscription("user",endpoint_hash,subscription,label) VALUES ('notice-a',$1,'fixture','one'),('notice-a',$2,'fixture','two'),('notice-user',$3,'fixture','foreign')`,
-                    ["a".repeat(64), "b".repeat(64), "c".repeat(64)],
+                    ["a".repeat(128), "b".repeat(128), "c".repeat(128)],
                 );
                 await Promise.all([
                     report(issue, signal()),
