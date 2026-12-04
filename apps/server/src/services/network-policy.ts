@@ -36,6 +36,12 @@ const snapshotSchema = z.strictObject({
     settings: settingsSchema,
 });
 const defaults = instanceConfigFields.parse({});
+// Both Pro's Workers and signed Supabase Storage endpoints support this hybrid group.
+const proFetchTls = {
+    minVersion: "TLSv1.3",
+    ciphers: "TLS_CHACHA20_POLY1305_SHA256",
+    ecdhCurve: "X25519MLKEM768",
+} as const;
 const unavailableCodes = new Set([
     "ECONNREFUSED",
     "ECONNRESET",
@@ -237,7 +243,7 @@ export function createProNetwork(options: Options) {
 
         return operation;
     }
-    const client = createNetworkClient(load, options.dns);
+    const client = createNetworkClient(load, options.dns, proFetchTls);
 
     return {
         fetch: client.fetch,

@@ -2,7 +2,7 @@ import type { Agent as HttpsAgent } from "node:https";
 
 import { Dispatcher1Wrapper } from "undici";
 
-import { NetworkDispatcher } from "./dispatcher";
+import { type FetchTlsPolicy, NetworkDispatcher } from "./dispatcher";
 import { type DnsDependencies, NetworkDns } from "./dns";
 import { NetworkHttpsAgent } from "./https-agent";
 import {
@@ -59,10 +59,14 @@ class NetworkRuntime {
     constructor(
         readonly policy: NetworkPolicy,
         dependencies?: DnsDependencies,
+        fetchTls?: FetchTlsPolicy,
     ) {
         this.dns = new NetworkDns(policy, dependencies);
-        this.dispatcher = new NetworkDispatcher(policy, this.dns, () =>
-            this.maybeClose(),
+        this.dispatcher = new NetworkDispatcher(
+            policy,
+            this.dns,
+            () => this.maybeClose(),
+            fetchTls,
         );
         // Node's native fetch still uses v1 handlers; keep its instrumentation
         // while adapting callbacks and backpressure to the installed Undici API.
@@ -164,6 +168,7 @@ class NetworkRuntime {
 export function createNetworkClient(
     loadSettings: () => Promise<NetworkSettings>,
     dependencies?: DnsDependencies,
+    fetchTls?: FetchTlsPolicy,
 ) {
     let current: { key: string; runtime: NetworkRuntime } | undefined;
     let loading: Promise<NetworkRuntime> | undefined;
@@ -219,6 +224,7 @@ export function createNetworkClient(
                         const runtime = new NetworkRuntime(
                             policy,
                             dependencies,
+                            fetchTls,
                         );
                         if (current) {
                             retire(current.runtime);

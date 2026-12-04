@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import type {
     RecordWithTtl,
     ResolveOptions,
@@ -6,10 +7,16 @@ import type {
 } from "node:dns";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import {
+    createServer as createHttpsServer,
+    type ServerOptions,
+} from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
+import { promisify } from "node:util";
 
 import type { NetworkSettings } from "@repo/network/settings";
 
@@ -53,6 +60,133 @@ const entitlement = {
         checkedAt: "2026-10-28T00:00:00Z",
     },
 };
+
+test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the peer identity", async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "stash-pro-tls-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const keyPath = join(directory, "localhost.key");
+    const certPath = join(directory, "localhost.crt");
+    try {
+        await promisify(execFile)(
+            "openssl",
+            [
+                "req",
+                "-new",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-batch",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+                "-addext",
+                "subjectAltName=DNS:localhost",
+                "-keyout",
+                keyPath,
+                "-out",
+                certPath,
+            ],
+            { windowsHide: true },
+        );
+    } catch (error) {
+        if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "ENOENT"
+        ) {
+            t.skip(
+                "OpenSSL is unavailable to generate a disposable test certificate",
+            );
+            return;
+        }
+        throw error;
+    }
+
+    const [key, cert] = await Promise.all([
+        readFile(keyPath, "utf8"),
+        readFile(certPath, "utf8"),
+    ]);
+    const trusted = getCACertificates("default");
+    setDefaultCACertificates([...trusted, cert]);
+    t.after(() => setDefaultCACertificates(trusted));
+
+    const network = createProNetwork({
+        dataDirectory: directory,
+        env: {},
+        loadSettings: async () => ({
+            ...settings,
+            is_network_use_custom_dns_resolver: false,
+            is_network_api_request_timeout_secs: 3,
+        }),
+    });
+    t.after(() => network.close());
+
+    /** Listen on loopback with the selected cipher suites and supported groups. */
+    const listen = async (options: ServerOptions): Promise<number> => {
+        let cipher: string | undefined;
+        const server = createHttpsServer(
+            {
+                cert,
+                key,
+                minVersion: "TLSv1.3",
+                honorCipherOrder: true,
+                ...options,
+            },
+            (_request, response) => {
+                response.setHeader("Connection", "close");
+                response.end(cipher);
+            },
+        );
+        server.on("secureConnection", (socket) => {
+            cipher = socket.getCipher().standardName;
+        });
+        t.after(() => {
+            server.closeAllConnections();
+            server.close();
+        });
+        await new Promise<void>((ready) =>
+            server.listen(0, "127.0.0.1", ready),
+        );
+        const address = server.address();
+        assert.ok(address && typeof address !== "string");
+
+        return address.port;
+    };
+
+    const chacha = "TLS_CHACHA20_POLY1305_SHA256";
+    const aes = "TLS_AES_256_GCM_SHA384";
+    const hybrid = "X25519MLKEM768";
+    const tlsErrorCode = (error: unknown): string => {
+        const cause = error instanceof Error ? error.cause : undefined;
+        return cause instanceof Error && "code" in cause
+            ? String(cause.code)
+            : "";
+    };
+    const compatible = await listen({
+        ciphers: `${aes}:${chacha}`,
+        ecdhCurve: `${hybrid}:X25519`,
+    });
+    const response = await network.fetch(`https://localhost:${compatible}`);
+    assert.equal(await response.text(), chacha);
+    await assert.rejects(
+        network.fetch(`https://127.0.0.1:${compatible}`),
+        (error: unknown) =>
+            tlsErrorCode(error) === "ERR_TLS_CERT_ALTNAME_INVALID",
+    );
+
+    const aesOnly = await listen({ ciphers: aes, ecdhCurve: hybrid });
+    const classicalOnly = await listen({
+        ciphers: chacha,
+        ecdhCurve: "X25519",
+    });
+    for (const port of [aesOnly, classicalOnly])
+        await assert.rejects(
+            network.fetch(`https://localhost:${port}`),
+            (error: unknown) => /SSL.*HANDSHAKE/.test(tlsErrorCode(error)),
+        );
+});
 
 test("an active Pro heartbeat reaches HTTP with healthy false during database outage and after restart", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-network-"));

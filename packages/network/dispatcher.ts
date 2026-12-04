@@ -1,3 +1,5 @@
+import type { ConnectionOptions } from "node:tls";
+
 import { Dispatcher, Pool } from "undici";
 
 import type { NetworkDns } from "./dns";
@@ -5,6 +7,12 @@ import type { NetworkPolicy } from "./settings";
 
 const MAX_ORIGINS = 64;
 const MAX_REQUESTS_PER_ORIGIN = 64;
+
+/** Restrict protocol negotiation without overriding trust or hostname checks. */
+export type FetchTlsPolicy = Pick<
+    ConnectionOptions,
+    "ciphers" | "ecdhCurve" | "minVersion"
+>;
 
 /** Bound live origins and queued requests independently of Undici's connection pools. */
 export class NetworkDispatcher extends Dispatcher {
@@ -18,6 +26,7 @@ export class NetworkDispatcher extends Dispatcher {
         private readonly policy: NetworkPolicy,
         private readonly dns: NetworkDns,
         private readonly onActivity: () => void,
+        private readonly fetchTls?: FetchTlsPolicy,
     ) {
         super();
     }
@@ -54,6 +63,8 @@ export class NetworkDispatcher extends Dispatcher {
             if (this.pools.size >= MAX_ORIGINS) {
                 this.evictIdlePool();
             }
+            const tls =
+                origin.protocol === "https:" ? this.fetchTls : undefined;
             pool = new Pool(key, {
                 connections: 8,
                 pipelining: 1,
@@ -66,6 +77,9 @@ export class NetworkDispatcher extends Dispatcher {
                     family: this.policy.forceIpv4 ? 4 : undefined,
                     autoSelectFamily: !this.policy.forceIpv4,
                     timeout: this.policy.timeoutMs,
+                    minVersion: tls?.minVersion,
+                    ciphers: tls?.ciphers,
+                    ecdhCurve: tls?.ecdhCurve,
                 },
             });
         }
