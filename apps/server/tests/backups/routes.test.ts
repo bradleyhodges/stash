@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 
 import { JobAccessError } from "@repo/database/jobs/types";
+import { createRecoveryKeyRecipient } from "@repo/shared/recovery-key-transport.ts";
 import Fastify from "fastify";
 import { encode } from "next-auth/jwt";
 
@@ -136,18 +137,35 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     assert.equal(initial.json().settings.recoveryKeyId, null);
     assert.equal(initial.json().settings.recoveryKeyUnavailable, false);
     assert.equal(initial.headers["cache-control"], "private, no-store");
-    const keyResponse = await app.inject({
+    const missingRecipient = await app.inject({
         method: "POST",
         url: "/_core/admin/backups/recovery-key",
         headers,
         payload: {},
     });
+    assert.equal(missingRecipient.statusCode, 400);
+    assert.deepEqual(audit, []);
+    const recipient = await createRecoveryKeyRecipient();
+    const keyResponse = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers,
+        payload: recipient.request,
+    });
     assert.equal(keyResponse.statusCode, 200);
-    assert.match(
-        String(keyResponse.headers["content-disposition"]),
-        /^attachment;/,
+    assert.equal(keyResponse.headers["cache-control"], "private, no-store");
+    const envelope = keyResponse.json();
+    const key = await recipient.open(envelope);
+    assert.equal(keyResponse.body.includes(key.key), false);
+    const anotherRecipient = await createRecoveryKeyRecipient();
+    await assert.rejects(anotherRecipient.open(envelope));
+    const firstByte = envelope.ciphertext.startsWith("A") ? "B" : "A";
+    await assert.rejects(
+        recipient.open({
+            ...envelope,
+            ciphertext: firstByte + envelope.ciphertext.slice(1),
+        }),
     );
-    const key = keyResponse.json();
     const backup = await backups.create();
     const listing = await app.inject({ url: "/_core/admin/backups", headers });
     assert.equal(listing.body.includes(key.key), false);
@@ -188,7 +206,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
         method: "POST",
         url: "/_core/admin/backups/recovery-key",
         headers,
-        payload: {},
+        payload: anotherRecipient.request,
     });
     assert.equal(keyUnavailable.statusCode, 503);
     assert.equal(keyUnavailable.json().code, "recovery_key_unavailable");

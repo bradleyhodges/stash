@@ -10,6 +10,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { createRecoveryKeyRecipient } from "../packages/shared/src/recovery-key-transport.ts";
+
 const execute = promisify(execFile);
 const passwordHash = async (password) => {
     const salt = randomBytes(16).toString("hex");
@@ -366,16 +368,18 @@ const smoke = async (image, requirePostQuantumPostgres) => {
             200,
             "Core refused the upgraded session",
         );
-        const recoveryResponse = await get(
-            "/_core/admin/backups/recovery-key",
-            { method: "POST", headers, body: "{}" },
-        );
-        assert.equal(
-            recoveryResponse.status,
-            200,
-            "Recovery-key generation failed",
-        );
-        const recovery = await recoveryResponse.json();
+        /** Use the same protected exchange as the settings page for each export. */
+        const downloadRecoveryKey = async () => {
+            const recipient = await createRecoveryKeyRecipient();
+            const response = await get("/_core/admin/backups/recovery-key", {
+                method: "POST",
+                headers,
+                body: JSON.stringify(recipient.request),
+            });
+            assert.equal(response.status, 200, "Recovery-key export failed");
+            return recipient.open(await response.json());
+        };
+        const recovery = await downloadRecoveryKey();
         assert.match(recovery.key, /^[a-f0-9]{64}$/);
         secrets.push(recovery.key);
         const request = await get("/_core/admin/jobs/commands", {
@@ -447,16 +451,7 @@ const smoke = async (image, requirePostQuantumPostgres) => {
             "-e",
             "const envelope = JSON.parse(require('node:fs').readFileSync('/data/backups/recovery.json', 'utf8')); if (typeof envelope !== 'string' || !envelope.startsWith('v2.')) throw new Error('Startup did not seal the fixture key')",
         );
-        const upgradedRecovery = await get(
-            "/_core/admin/backups/recovery-key",
-            {
-                method: "POST",
-                headers,
-                body: "{}",
-            },
-        );
-        assert.equal(upgradedRecovery.status, 200);
-        const upgradedKey = await upgradedRecovery.json();
+        const upgradedKey = await downloadRecoveryKey();
         assert.ok(
             upgradedKey.id === recovery.id &&
                 upgradedKey.key === recovery.key &&

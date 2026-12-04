@@ -25,6 +25,9 @@
         "test": "tsx --test tests/domain-contracts.test.mjs"
     },
     "dependencies": {
+        "@hpke/chacha20poly1305": "1.8.1",
+        "@hpke/core": "1.10.1",
+        "@hpke/ml-kem": "0.3.1",
         "@t3-oss/env-nextjs": "^0.13.11",
         "currency-codes-ts": "^3.0.0",
         "date-holidays": "^3.39.2",

@@ -20,7 +20,6 @@ import {
     type BackupChanges,
     type BackupsState,
     backupSettingsSchema,
-    recoveryKeyMetadataSchema,
 } from "@/lib/instance-services/contracts";
 import {
     ServiceRequestError,
@@ -119,13 +118,18 @@ export function BackupsPanel() {
                         "insecure_recovery_transport",
                     );
 
+                const { createRecoveryKeyRecipient } = await import(
+                    "@repo/shared/recovery-key-transport.ts"
+                );
+                const recipient = await createRecoveryKeyRecipient();
+                signal.throwIfAborted();
                 const response = await fetch(
                     "/_core/admin/backups/recovery-key",
                     {
                         method: "POST",
                         signal,
                         headers: serviceHeaders(csrfToken),
-                        body: "{}",
+                        body: JSON.stringify(recipient.request),
                         cache: "no-store",
                     },
                 );
@@ -136,23 +140,24 @@ export function BackupsPanel() {
                     !blob.type.startsWith("application/json")
                 )
                     throw new ServiceRequestError(502, "invalid_response");
-                const metadata = await blob.text().then((text) => {
-                    try {
-                        return recoveryKeyMetadataSchema.parse(
-                            JSON.parse(text),
-                        );
-                    } catch {
+                const key = await blob
+                    .text()
+                    .then((text) => recipient.open(JSON.parse(text)))
+                    .catch(() => {
                         throw new ServiceRequestError(502, "invalid_response");
-                    }
-                });
+                    });
                 signal.throwIfAborted();
                 try {
-                    download(blob);
+                    download(
+                        new Blob([JSON.stringify(key)], {
+                            type: "application/json",
+                        }),
+                    );
                 } catch {
                     throw new ServiceRequestError(0, "download_failed");
                 }
 
-                return metadata.id;
+                return key.id;
             });
             setConfirmedKeyId(keyId);
             setMessage(

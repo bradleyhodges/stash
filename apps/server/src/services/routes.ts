@@ -1,6 +1,10 @@
 import type { ServiceAction } from "@repo/database/administration";
 import { JobAccessError } from "@repo/database/jobs/types";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import {
+    createRecoveryKeySender,
+    recoveryKeyExportRequest,
+} from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -172,7 +176,7 @@ export function serviceRoutes(
         app.post(
             "/backups/recovery-key",
             {
-                bodyLimit: 1024,
+                bodyLimit: 4096,
                 handlerTimeout: 30_000,
                 onRequest: async (_request, reply) => {
                     reply.header("Cache-Control", "private, no-store");
@@ -186,10 +190,10 @@ export function serviceRoutes(
                         !isSecureRecoveryOrigin(origin)
                     )
                         throw new BackupError("insecure_recovery_transport");
-                    if (
-                        !z.strictObject({}).safeParse(request.body ?? {})
-                            .success
-                    )
+                    const parsed = recoveryKeyExportRequest.safeParse(
+                        request.body,
+                    );
+                    if (!parsed.success)
                         throw new JobAccessError(
                             "Invalid recovery key request",
                         );
@@ -197,19 +201,26 @@ export function serviceRoutes(
                         options.actor(request),
                         "backup_recovery_key",
                     );
-                    const key = await requestOperation(
+                    const envelope = await requestOperation(
                         request,
                         reply,
-                        (signal) => options.backups.recoveryKey(signal),
+                        async (signal) => {
+                            const seal = await createRecoveryKeySender(
+                                parsed.data.publicKey,
+                            ).catch(() => {
+                                throw new JobAccessError(
+                                    "Invalid recovery key recipient",
+                                );
+                            });
+                            signal.throwIfAborted();
+
+                            return seal(
+                                await options.backups.recoveryKey(signal),
+                            );
+                        },
                     );
 
-                    return reply
-                        .type("application/json")
-                        .header(
-                            "Content-Disposition",
-                            'attachment; filename="stash-recovery-key.json"',
-                        )
-                        .send(key);
+                    return reply.type("application/json").send(envelope);
                 } catch (error) {
                     return failure(error, reply);
                 }

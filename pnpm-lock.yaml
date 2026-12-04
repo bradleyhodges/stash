@@ -1192,6 +1192,15 @@ importers:
 
   packages/shared:
     dependencies:
+      '@hpke/chacha20poly1305':
+        specifier: 1.8.1
+        version: 1.8.1
+      '@hpke/core':
+        specifier: 1.10.1
+        version: 1.10.1
+      '@hpke/ml-kem':
+        specifier: 0.3.1
+        version: 0.3.1
       '@t3-oss/env-nextjs':
         specifier: ^0.13.11
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -2276,6 +2285,22 @@ packages:
         optional: true
       zod:
         optional: true
+
+  '@hpke/chacha20poly1305@1.8.1':
+    resolution: {integrity: sha512-EqIpqvybIQrdMMbVcrF9cr6q8PZWbKQ60428iZyESjGO8j9jJCsILNHaCyWWBwnJYAKT8nZko5sNIkIXmlHsuw==}
+    engines: {node: '>=16.0.0'}
+
+  '@hpke/common@1.13.0':
+    resolution: {integrity: sha512-PqaJR89RWJQmt/WOGuBLrcrtXtEMbWu91XIbxDjKDTDgKvqvhlxOzQ9BAf9a0Q+yqqbTtQ0pK6KUyVi2WMehbA==}
+    engines: {node: '>=16.0.0'}
+
+  '@hpke/core@1.10.1':
+    resolution: {integrity: sha512-VZOk0rHC4vPsbW/fIRz7Q2IviSl0+9dRhP9yi/PmkKVKjj4vZDs1ufkN47twBFLZmiw37YFtTqBrxKAI7dlOrg==}
+    engines: {node: '>=16.0.0'}
+
+  '@hpke/ml-kem@0.3.1':
+    resolution: {integrity: sha512-38R6lF8CxA2PZZ0/qDTvw42Bs1qTysDnn6RlnVStj//lOu94mBnc2gcKgx41DyJyYxthxZdLYUuyqamMvHfDFw==}
+    engines: {node: '>=16.0.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -8576,6 +8601,10 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  mlkem@2.7.2:
+    resolution: {integrity: sha512-oXYAlmmosZ2bfe75Hb8zr3Egr3KDH5i0dq3Tlx8bqGwvh4BpGxN1GUFc3zmpl/X+vk4QOh89xmpHbhFrQ+nI3g==}
+    engines: {node: '>=16.0.0'}
+
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
 
@@ -12324,6 +12353,21 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       typebox: 1.3.27
       zod: 4.6.7
+
+  '@hpke/chacha20poly1305@1.8.1':
+    dependencies:
+      '@hpke/common': 1.13.0
+
+  '@hpke/common@1.13.0': {}
+
+  '@hpke/core@1.10.1':
+    dependencies:
+      '@hpke/common': 1.13.0
+
+  '@hpke/ml-kem@0.3.1':
+    dependencies:
+      '@hpke/common': 1.13.0
+      mlkem: 2.7.2
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -18054,6 +18098,8 @@ snapshots:
     optional: true
 
   mkdirp@1.0.4: {}
+
+  mlkem@2.7.2: {}
 
   mlly@1.8.2:
     dependencies:

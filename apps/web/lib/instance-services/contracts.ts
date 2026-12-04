@@ -1,6 +1,5 @@
 import {
     backupProtectionFields,
-    recoveryKeyMetadata,
     validBackupProtection,
 } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
@@ -9,7 +8,6 @@ import { safeServiceCode } from "./errors";
 
 const date = z.iso.datetime({ offset: true });
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
-export const recoveryKeyMetadataSchema = recoveryKeyMetadata;
 export const backupSettingsSchema = z.object({
     version: z.literal(1),
     revision: z.number().int().positive(),

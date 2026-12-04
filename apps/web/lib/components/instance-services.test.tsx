@@ -1,7 +1,13 @@
+import { webcrypto } from "node:crypto";
+
+import {
+    createRecoveryKeySender,
+    recoveryKeyExportRequest,
+} from "@repo/shared/recovery-key-transport.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ComponentProps, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InstanceBrand } from "@/app/components/layout/instance-brand";
 import { BackupsPanel } from "@/app/components/settings/application/backups/backups-panel";
 import { ProPanel } from "@/app/components/settings/application/pro/pro-panel";
@@ -57,9 +63,25 @@ const response = (data: unknown, status = 200) =>
         status,
         headers: { "Content-Type": "application/json" },
     });
+
+/** Seal fixture keys with the same wire protocol as Core. */
+const recoveryKeyResponse = async (
+    options?: RequestInit,
+    id = "a".repeat(64),
+) => {
+    const { publicKey } = recoveryKeyExportRequest.parse(
+        JSON.parse(String(options?.body)),
+    );
+    const seal = await createRecoveryKeySender(publicKey);
+    return response(
+        await seal({ version: 1, id, key: "b".repeat(64), createdAt: date }),
+    );
+};
+
 let client: QueryClient;
 let root: Root | undefined;
 let container: HTMLDivElement;
+beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(async () => {
     await act(async () => root?.unmount());
     root = undefined;
@@ -316,7 +338,7 @@ it("explains how to download a recovery key when Stash is open over remote HTTP"
 
 it("downloads the recovery key without caching secret material before queuing an encrypted backup", async () => {
     let keyReady = false;
-    const create = vi.fn(() => "blob:recovery");
+    const create = vi.fn((_blob: Blob) => "blob:recovery");
     const revoke = vi.fn();
     vi.stubGlobal(
         "URL",
@@ -328,16 +350,11 @@ it("downloads the recovery key without caching secret material before queuing an
     const download = vi
         .spyOn(HTMLAnchorElement.prototype, "click")
         .mockImplementation(() => undefined);
-    const request = vi.fn(async (url: string, _options?: RequestInit) => {
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
         if (url.endsWith("/recovery-key")) {
             keyReady = true;
 
-            return response({
-                version: 1,
-                id: "a".repeat(64),
-                key: "b".repeat(64),
-                createdAt: date,
-            });
+            return recoveryKeyResponse(options);
         }
         if (url.endsWith("/commands"))
             return response({ runId: "01JAAAAAAAAAAAAAAAAAAAAAAA" }, 202);
@@ -365,6 +382,18 @@ it("downloads the recovery key without caching secret material before queuing an
     await visible("Recovery key download started");
     expect(download).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledOnce();
+    const saved = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(create.mock.calls[0][0]);
+    });
+    expect(JSON.parse(saved)).toEqual({
+        version: 1,
+        id: "a".repeat(64),
+        key: "b".repeat(64),
+        createdAt: date,
+    });
     expect(cached()).not.toContain("b".repeat(64));
     expect(document.body.textContent).not.toContain("b".repeat(64));
     expect(button("Create backup").disabled).toBe(false);
@@ -730,35 +759,29 @@ it.each(["url", "anchor"])(
     "keeps encrypted creation blocked after a failed %s download and tab remount",
     async (failure) => {
         let generated = false;
+        const create = vi.fn(() => {
+            if (failure === "url") throw new Error("private download failure");
+            return "blob:recovery";
+        });
         vi.stubGlobal(
             "URL",
             class extends URL {
-                static createObjectURL() {
-                    if (failure === "url")
-                        throw new Error("private download failure");
-
-                    return "blob:recovery";
-                }
+                static createObjectURL = create;
                 static revokeObjectURL() {}
             },
         );
-        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
-            () => {
+        const download = vi
+            .spyOn(HTMLAnchorElement.prototype, "click")
+            .mockImplementation(() => {
                 throw new Error("private download failure");
-            },
-        );
+            });
         vi.stubGlobal(
             "fetch",
-            vi.fn(async (url: string) => {
+            vi.fn(async (url: string, options?: RequestInit) => {
                 if (url.endsWith("/recovery-key")) {
                     generated = true;
 
-                    return response({
-                        version: 1,
-                        id: "a".repeat(64),
-                        key: "b".repeat(64),
-                        createdAt: date,
-                    });
+                    return recoveryKeyResponse(options);
                 }
                 if (url.endsWith("/pro")) return response(pro);
                 if (url.includes("/jobs?")) return response(jobs);
@@ -777,7 +800,14 @@ it.each(["url", "anchor"])(
         expect(container.textContent).not.toContain(
             "I have safely stored the current recovery key",
         );
-        await click("Generate and download recovery key");
+        await act(async () => {
+            button("Generate and download recovery key").click();
+            await vi.waitFor(() =>
+                expect(
+                    failure === "url" ? create : download,
+                ).toHaveBeenCalledOnce(),
+            );
+        });
         await visible("could not be downloaded");
         await act(async () => {
             await client.invalidateQueries({
@@ -812,14 +842,9 @@ it("lets administrators confirm a saved recovery key without downloading it agai
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
         () => undefined,
     );
-    const request = vi.fn(async (url: string) => {
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
         if (url.endsWith("/recovery-key"))
-            return response({
-                version: 1,
-                id: currentKeyId,
-                key: "b".repeat(64),
-                createdAt: date,
-            });
+            return recoveryKeyResponse(options, currentKeyId);
         if (url.endsWith("/pro")) return response(pro);
         if (url.includes("/jobs?")) return response(jobs);
 
