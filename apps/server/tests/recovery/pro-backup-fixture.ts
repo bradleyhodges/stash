@@ -90,10 +90,37 @@ const applyProMigrations = async (
         `UPDATE public."user" SET id=$1,is_livemode=false,is_lifetime_subscriber=true WHERE auth_user=$2`,
         [user, authUser],
     );
-    await db.query("SELECT * FROM public.stash_pro_issue_lifetime_key($1,$2)", [
-        user,
-        "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA",
-    ]);
+    const key = "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA";
+    const { rows: capabilities } = await db.query<{ vault: boolean }>(`
+        SELECT to_regclass('vault.decrypted_secrets') IS NOT NULL
+            AND to_regprocedure('public.stash_pro_issue_protected_product_key(text,text,text,integer)') IS NOT NULL
+            AS vault
+    `);
+    if (capabilities[0].vault) {
+        // Exercise the real Vault storage from issuance through Worker activation and backup restore.
+        const issued = await db.query(
+            "SELECT key FROM public.stash_pro_issue_protected_product_key($1,$2)",
+            [user, key],
+        );
+        assert.deepEqual(issued.rows, [{ key }]);
+        const receipt = await db.query(
+            `
+            SELECT product.key IS NULL AS no_plaintext, length(product.key_fingerprint) = 128 AS sha512,
+                   secret.secret <> $2 AS encrypted
+            FROM public.product_key AS product JOIN vault.secrets AS secret ON secret.id = product.key_vault_id
+            WHERE product."user" = $1
+        `,
+            [user, key],
+        );
+        assert.deepEqual(receipt.rows, [
+            { no_plaintext: true, sha512: true, encrypted: true },
+        ]);
+    } else {
+        await db.query(
+            "SELECT * FROM public.stash_pro_issue_lifetime_key($1,$2)",
+            [user, key],
+        );
+    }
 
     return user;
 };
