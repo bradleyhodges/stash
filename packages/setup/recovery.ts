@@ -55,6 +55,7 @@ export type RecoveryInput = z.infer<typeof recoveryInputSchema>;
 export const recoveryErrorCodeSchema = z.enum([
     "invalid_input",
     "insecure_recovery_transport",
+    "recovery_recipient_expired",
     "configured",
     "busy",
     "unavailable",

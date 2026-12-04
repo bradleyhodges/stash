@@ -10,7 +10,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { createRecoveryKeyRecipient } from "../packages/shared/src/recovery-key-transport.ts";
+import {
+    createRecoveryKeyRecipient,
+    recoveryStartRecipient,
+    sealRecoveryStart,
+} from "../packages/shared/src/recovery-key-transport.ts";
 
 const execute = promisify(execFile);
 const passwordHash = async (password) => {
@@ -532,17 +536,23 @@ const smoke = async (image, requirePostQuantumPostgres) => {
         const restoreHeaders = {
             cookie: setupCookies,
             origin,
-            "content-type": "application/json",
             "x-stash-setup-token": fresh.csrfToken,
         };
-        const begin = await get("/_core/setup/recovery/begin", {
+        const issuance = await get("/_core/setup/recovery/recipient", {
             method: "POST",
             headers: restoreHeaders,
-            body: JSON.stringify({
-                source: "upload",
-                archiveSize: bytes.length,
-                encryptionKey: recovery.key,
-            }),
+        });
+        assert.equal(issuance.status, 200, "Restore recipient issuance failed");
+        const recipient = recoveryStartRecipient.parse(await issuance.json());
+        const submission = await sealRecoveryStart(recipient, {
+            source: "upload",
+            archiveSize: bytes.length,
+            encryptionKey: recovery.key,
+        });
+        const begin = await get("/_core/setup/recovery/begin", {
+            method: "POST",
+            headers: { ...restoreHeaders, "content-type": "application/json" },
+            body: JSON.stringify(submission),
         });
         assert.equal(begin.status, 202);
         const operation = await begin.json();

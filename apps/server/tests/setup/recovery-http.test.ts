@@ -9,6 +9,10 @@ import {
     recoveryPollSchema,
     recoveryStatusSchema,
 } from "@repo/setup/recovery";
+import {
+    recoveryStartRecipient,
+    sealRecoveryStart,
+} from "@repo/shared/recovery-key-transport.ts";
 
 import { readConfig } from "../../src/config.js";
 import { buildServer } from "../../src/server.js";
@@ -145,29 +149,49 @@ const fixture = async (
         cookie: cookies.map((cookie) => cookie.split(";")[0]).join("; "),
         "x-stash-setup-token": status.csrfToken,
     };
-    const begin = (size = 4, changed = {}) =>
+    const getRecipient = (changed = {}) =>
+        fetch(`${origin}/_core/setup/recovery/recipient`, {
+            method: "POST",
+            headers: { ...headers, ...changed },
+        });
+    const submit = (body: unknown, changed = {}) =>
         fetch(`${origin}/_core/setup/recovery/begin`, {
             method: "POST",
-            headers: { ...headers, "content-type": "application/json" },
-            body: JSON.stringify({
+            headers: {
+                ...headers,
+                ...changed,
+                "content-type": "application/json",
+            },
+            body: JSON.stringify(body),
+        });
+    const begin = async (size = 4, changed = {}) => {
+        const response = await getRecipient();
+        if (!response.ok) return response;
+
+        const recipient = recoveryStartRecipient.parse(await response.json());
+        return submit(
+            await sealRecoveryStart(recipient, {
                 source: "upload",
                 encryptionKey: "",
                 archiveSize: size,
                 ...changed,
             }),
-        });
+        );
+    };
     return {
         ...app,
         origin,
         headers,
         begin,
+        getRecipient,
+        submit,
         operations,
         counts: () => ({ begins, chunks, cancelled }),
         configure: () => {
             configured = true;
         },
-        expire: () => {
-            now += 31 * 60_000;
+        expire: (milliseconds = 31 * 60_000) => {
+            now += milliseconds;
         },
     };
 };
@@ -224,6 +248,106 @@ test("admission requires signed setup CSRF, origin, operation cookie and empty-i
     f.configure();
     assert.equal((await f.begin()).status, 409);
     assert.equal(f.counts().begins, 1);
+});
+
+test("a plaintext restore request never reaches recovery admission", async (t) => {
+    const f = await fixture();
+    t.after(() => f.server.close());
+
+    const response = await fetch(`${f.origin}/_core/setup/recovery/begin`, {
+        method: "POST",
+        headers: { ...f.headers, "content-type": "application/json" },
+        body: JSON.stringify({
+            source: "upload",
+            encryptionKey: "a".repeat(64),
+            archiveSize: 4,
+        }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(f.counts().begins, 0);
+});
+
+test("restore recipients are bound to the recovery cookie and consumed once", async (t) => {
+    let admitted: unknown;
+    const f = await fixture({
+        overrides: {
+            begin: async (input) => {
+                admitted = input;
+                return {
+                    id: randomUUID(),
+                    source: "pro",
+                    phase: "downloading",
+                };
+            },
+        },
+    });
+    t.after(() => f.server.close());
+
+    assert.equal(
+        (await f.getRecipient({ "x-stash-setup-token": "bad" })).status,
+        403,
+    );
+    const response = await f.getRecipient();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    const recipient = recoveryStartRecipient.parse(await response.json());
+    const input = {
+        source: "pro",
+        encryptionKey: "ab".repeat(32),
+        productKey: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    };
+    const envelope = await sealRecoveryStart(recipient, input);
+    assert.equal(JSON.stringify(envelope).includes(input.encryptionKey), false);
+    assert.equal(JSON.stringify(envelope).includes(input.productKey), false);
+
+    const wrongCookie = f.headers.cookie.replace(
+        /stashRecovery=[a-f0-9]{64}/,
+        `stashRecovery=${"0".repeat(64)}`,
+    );
+    assert.notEqual(wrongCookie, f.headers.cookie);
+    assert.equal(
+        (await f.submit(envelope, { cookie: wrongCookie })).status,
+        409,
+    );
+    assert.equal(admitted, undefined);
+    assert.equal((await f.submit(envelope)).status, 202);
+    assert.deepEqual(admitted, input);
+    admitted = undefined;
+    const retry = await f.submit(envelope);
+    assert.equal(retry.status, 409);
+    assert.deepEqual(await retry.json(), {
+        code: "recovery_recipient_expired",
+        error: "Recovery could not complete.",
+    });
+    assert.equal(admitted, undefined);
+});
+
+test("expired or tampered restore submissions cannot reach admission", async (t) => {
+    const f = await fixture();
+    t.after(() => f.server.close());
+    const input = { source: "upload", encryptionKey: "", archiveSize: 4 };
+
+    const first = recoveryStartRecipient.parse(
+        await (await f.getRecipient()).json(),
+    );
+    const expired = await sealRecoveryStart(first, input);
+    f.expire(60_001);
+    assert.equal((await f.submit(expired)).status, 409);
+
+    const second = recoveryStartRecipient.parse(
+        await (await f.getRecipient()).json(),
+    );
+    const envelope = await sealRecoveryStart(second, input);
+    const tampered = {
+        ...envelope,
+        ciphertext:
+            (envelope.ciphertext.startsWith("A") ? "B" : "A") +
+            envelope.ciphertext.slice(1),
+    };
+    assert.equal((await f.submit(tampered)).status, 400);
+    assert.equal((await f.submit(envelope)).status, 409);
+    assert.equal(f.counts().begins, 0);
+    assert.equal((await f.begin()).status, 202);
 });
 
 test("remote HTTP cannot submit a recovery key or archive", async (t) => {

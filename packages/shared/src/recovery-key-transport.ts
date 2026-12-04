@@ -12,7 +12,8 @@ const suite = new CipherSuite({
     aead: new Chacha20Poly1305(),
 });
 const encoder = new TextEncoder();
-const info = encoder.encode("stash:recovery-key-export:v1");
+const decoder = new TextDecoder("utf-8", { fatal: true });
+const exportInfo = encoder.encode("stash:recovery-key-export:v1");
 
 // ML-KEM-1024 public keys and encapsulations are both 1,568 bytes.
 const kemValue = z.base64url().length(2091);
@@ -27,6 +28,14 @@ const recoveryKeyExportResponse = z.strictObject({
     ciphertext: z.base64url().min(24).max(512),
 });
 
+export const recoveryStartRecipient = recoveryKeyExportRequest.extend({
+    recipientId: z.uuid(),
+});
+
+export const recoveryStartEnvelope = recoveryKeyExportResponse.extend({
+    recipientId: z.uuid(),
+});
+
 const encode = (bytes: ArrayBuffer): string =>
     btoa(String.fromCharCode(...new Uint8Array(bytes)))
         .replaceAll("+", "-")
@@ -39,8 +48,12 @@ const decode = (value: string): Uint8Array =>
         (char) => char.charCodeAt(0),
     );
 
-/** Encapsulate to the supplied public key before reading the instance recovery key. */
-export const createRecoveryKeySender = async (publicKey: string) => {
+/** Bind the HPKE context to the operation and recipient that issued it. */
+const restoreInfo = (recipientId: string) =>
+    encoder.encode(`stash:recovery-start:v1:${recipientId}`);
+
+/** Encapsulate before the caller reads or serializes any recovery credentials. */
+const createSender = async <T>(publicKey: string, info: Uint8Array) => {
     const recipientPublicKey = await kem.deserializePublicKey(
         decode(publicKey),
     );
@@ -49,8 +62,8 @@ export const createRecoveryKeySender = async (publicKey: string) => {
         recipientPublicKey,
     });
 
-    return async (key: z.infer<typeof recoveryKeyFile>) => {
-        const plaintext = encoder.encode(JSON.stringify(key));
+    return async (value: T) => {
+        const plaintext = encoder.encode(JSON.stringify(value));
         try {
             return {
                 version: 1 as const,
@@ -63,18 +76,16 @@ export const createRecoveryKeySender = async (publicKey: string) => {
     };
 };
 
-/** Keep the private key in memory for a single download and validate the decrypted file. */
-export const createRecoveryKeyRecipient = async () => {
+/** Keep the generated private key in memory and clear the decoded byte buffer after use. */
+const createRecipient = async (info: Uint8Array) => {
     const { publicKey, privateKey } = await kem.generateKeyPair();
 
     return {
-        request: {
-            version: 1 as const,
-            publicKey: encode(await kem.serializePublicKey(publicKey)),
-        },
-        open: async (response: unknown) => {
-            const { encapsulation, ciphertext } =
-                recoveryKeyExportResponse.parse(response);
+        publicKey: encode(await kem.serializePublicKey(publicKey)),
+        open: async ({
+            encapsulation,
+            ciphertext,
+        }: z.infer<typeof recoveryKeyExportResponse>): Promise<unknown> => {
             const plaintext = new Uint8Array(
                 await suite.open(
                     {
@@ -86,16 +97,42 @@ export const createRecoveryKeyRecipient = async () => {
                 ),
             );
             try {
-                return recoveryKeyFile.parse(
-                    JSON.parse(
-                        new TextDecoder("utf-8", { fatal: true }).decode(
-                            plaintext,
-                        ),
-                    ),
-                );
+                return JSON.parse(decoder.decode(plaintext));
             } finally {
                 plaintext.fill(0);
             }
         },
     };
+};
+
+/** Seal the instance recovery key to the browser that requested its export. */
+export const createRecoveryKeySender = (publicKey: string) =>
+    createSender<z.infer<typeof recoveryKeyFile>>(publicKey, exportInfo);
+
+/** Keep the private key in memory for a single download and validate the decrypted file. */
+export const createRecoveryKeyRecipient = async () => {
+    const recipient = await createRecipient(exportInfo);
+
+    return {
+        request: { version: 1 as const, publicKey: recipient.publicKey },
+        open: async (response: unknown) =>
+            recoveryKeyFile.parse(
+                await recipient.open(recoveryKeyExportResponse.parse(response)),
+            ),
+    };
+};
+
+/** Advertise the public half of a fresh server key for one restore submission. */
+export const createRecoveryStartRecipient = async (recipientId: string) => {
+    const { publicKey, open } = await createRecipient(restoreInfo(recipientId));
+    return { recipient: { version: 1 as const, publicKey, recipientId }, open };
+};
+
+/** Seal the restore input to the server's single-use recipient before sending it. */
+export const sealRecoveryStart = async (
+    { publicKey, recipientId }: z.infer<typeof recoveryStartRecipient>,
+    input: unknown,
+) => {
+    const seal = await createSender(publicKey, restoreInfo(recipientId));
+    return { ...(await seal(input)), recipientId };
 };

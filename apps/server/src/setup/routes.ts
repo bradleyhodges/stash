@@ -21,6 +21,7 @@ declare module "fastify" {
     interface FastifyContextConfig {
         setupRecoveryAccess?: boolean;
         setupRecoveryControl?: boolean;
+        setupRecoveryRecipient?: boolean;
         recoveryUpload?: boolean;
     }
 }
@@ -111,7 +112,12 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 windowStart = now;
                 writes = 0;
             }
-            if (++writes > 10) throw new SetupError("rate_limited", 429);
+            // Recipient issuance has the normal request limits and its own short-lived capacity.
+            if (
+                !request.routeOptions.config.setupRecoveryRecipient &&
+                ++writes > 10
+            )
+                throw new SetupError("rate_limited", 429);
             if (
                 !request.routeOptions.config.setupRecoveryControl &&
                 !(await options.service.available())
@@ -169,6 +175,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                     service: options.recovery,
                     signal,
                     origin: security.origin,
+                    clock,
                     uploadTimeoutMs: options.uploadTimeoutMs ?? 2 * 60 * 60_000,
                 }),
                 { prefix: "/recovery" },

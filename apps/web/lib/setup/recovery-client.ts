@@ -10,11 +10,18 @@ import { recoveryKeyFile } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
 
 const messages: Record<
-    RecoveryErrorCode | "csrf_invalid" | "rate_limited",
+    | RecoveryErrorCode
+    | "csrf_invalid"
+    | "rate_limited"
+    | "recipient_unavailable",
     string
 > = {
     invalid_input: "Check the backup and recovery key, then try again.",
     insecure_recovery_transport: recoveryTransportMessage,
+    recovery_recipient_expired:
+        "The secure restore request expired. Try starting the restore again.",
+    recipient_unavailable:
+        "Stash could not prepare a secure restore. Try again.",
     configured: "This instance already has an account. Sign in to continue.",
     busy: "Another recovery is in progress. Check its progress before trying again.",
     unavailable:
@@ -44,6 +51,7 @@ export class RecoveryRequestError extends Error {
     constructor(
         readonly code: keyof typeof messages,
         readonly status = 0,
+        readonly outcomeUncertain = status === 0 || status >= 500,
     ) {
         super(messages[code]);
     }
@@ -76,7 +84,7 @@ const requestRecovery = async <T>(
     init: RequestInit = {},
 ): Promise<T> => {
     if (
-        (path === "begin" || path === "upload") &&
+        (path === "recipient" || path === "begin" || path === "upload") &&
         typeof location !== "undefined" &&
         !isSecureRecoveryOrigin(location.origin)
     )
@@ -107,19 +115,50 @@ const requestRecovery = async <T>(
 
 export const readRecoveryStatus = (signal: AbortSignal) =>
     requestRecovery("status", recoveryPollSchema, signal);
-export const beginRecovery = (
+/** Obtain a fresh server recipient before sending any restore credentials. */
+export const beginRecovery = async (
     input: RecoveryInput,
     token: string,
     signal: AbortSignal,
-) =>
-    requestRecovery("begin", recoveryStatusSchema, signal, {
+) => {
+    const prepare = async () => {
+        const { recoveryStartRecipient, sealRecoveryStart } = await import(
+            "@repo/shared/recovery-key-transport.ts"
+        );
+        signal.throwIfAborted();
+        const recipient = await requestRecovery(
+            "recipient",
+            recoveryStartRecipient,
+            signal,
+            {
+                method: "POST",
+                headers: { "X-Stash-Setup-Token": token },
+            },
+        );
+        signal.throwIfAborted();
+        return sealRecoveryStart(recipient, input);
+    };
+    const sealed = await prepare().catch((error: unknown) => {
+        // Before admission there is no possible write for the browser to reconcile.
+        signal.throwIfAborted();
+        if (
+            error instanceof RecoveryRequestError &&
+            error.code !== "unavailable"
+        )
+            throw new RecoveryRequestError(error.code, error.status, false);
+        throw new RecoveryRequestError("recipient_unavailable", 0, false);
+    });
+    signal.throwIfAborted();
+
+    return requestRecovery("begin", recoveryStatusSchema, signal, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
             "X-Stash-Setup-Token": token,
         },
-        body: JSON.stringify(input),
+        body: JSON.stringify(sealed),
     });
+};
 /** File bodies stream through the browser; never read an archive into an ArrayBuffer or JSON. */
 export const uploadRecovery = (file: File, signal: AbortSignal) =>
     requestRecovery("upload", recoveryStatusSchema, signal, {

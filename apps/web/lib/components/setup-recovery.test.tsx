@@ -1,3 +1,9 @@
+import { randomUUID, webcrypto } from "node:crypto";
+
+import {
+    createRecoveryStartRecipient,
+    recoveryStartEnvelope,
+} from "@repo/shared/recovery-key-transport.ts";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -57,6 +63,45 @@ const deferred = <T,>() => {
     };
 };
 
+/** Exercise browser sealing with a fresh recipient for each simulated admission. */
+const mockRecoveryFetch = (
+    fetcher: (url: string, init?: RequestInit) => Promise<Response>,
+    recipientFailure?: () => Response | undefined,
+) => {
+    const submitted = deferred<void>();
+    const inputs: unknown[] = [];
+    let receiver:
+        | Awaited<ReturnType<typeof createRecoveryStartRecipient>>
+        | undefined;
+    vi.stubGlobal("crypto", webcrypto);
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/recipient")) {
+            expect(init?.headers).toEqual({
+                "X-Stash-Setup-Token": "signed-setup-token",
+            });
+            const failure = recipientFailure?.();
+            if (failure) return failure;
+            receiver = await createRecoveryStartRecipient(randomUUID());
+            return response(receiver.recipient);
+        }
+        if (!url.endsWith("/begin")) return fetcher(url, init);
+
+        try {
+            const current = receiver;
+            receiver = undefined;
+            const envelope = recoveryStartEnvelope.parse(
+                JSON.parse(String(init?.body)),
+            );
+            expect(current?.recipient.recipientId).toBe(envelope.recipientId);
+            inputs.push(await current?.open(envelope));
+            return await fetcher(url, init);
+        } finally {
+            submitted.resolve();
+        }
+    });
+    return { inputs, submitted: submitted.promise };
+};
+
 /** Render existing setup context and real input/button components. */
 const render = async (node: ReactNode = <RestoreUploadStep />) => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -72,12 +117,15 @@ const render = async (node: ReactNode = <RestoreUploadStep />) => {
         );
     });
 };
-const click = async (text: string) => {
+const click = async (text: string, submitted?: Promise<void>) => {
     const button = [...container.querySelectorAll("button")].find(
         (entry) => entry.textContent === text,
     );
     expect(button).toBeTruthy();
-    await act(async () => button?.click());
+    await act(async () => {
+        button?.click();
+        await submitted;
+    });
 };
 const fileInput = (label: string): HTMLInputElement => {
     const element = [...container.querySelectorAll("label")].find((entry) =>
@@ -143,43 +191,43 @@ it("streams the selected File, keeps keys out of URLs/storage and shows original
     let operation: object | null = null;
     const requests: { url: string; init?: RequestInit }[] = [];
     const store = vi.spyOn(Storage.prototype, "setItem");
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string, init?: RequestInit) => {
-            requests.push({ url, init });
-            if (url === "/_core/setup/status") return response(open);
-            if (url.endsWith("/begin")) {
-                operation = {
-                    id,
-                    source: "upload",
-                    phase: "awaiting_upload",
-                    totalBytes: 4,
-                };
-                return response(operation, 202);
-            }
-            if (url.endsWith("/upload")) {
-                operation = {
-                    id,
-                    source: "upload",
-                    phase: "validating",
-                    totalBytes: 4,
-                };
-                return response(operation, 202);
-            }
-            return response({ operation });
-        }),
-    );
+    const { inputs, submitted } = mockRecoveryFetch(async (url, init) => {
+        requests.push({ url, init });
+        if (url === "/_core/setup/status") return response(open);
+        if (url.endsWith("/begin")) {
+            operation = {
+                id,
+                source: "upload",
+                phase: "awaiting_upload",
+                totalBytes: 4,
+            };
+            return response(operation, 202);
+        }
+        if (url.endsWith("/upload")) {
+            operation = {
+                id,
+                source: "upload",
+                phase: "validating",
+                totalBytes: 4,
+            };
+            return response(operation, 202);
+        }
+        return response({ operation });
+    });
     await render();
     const archive = new File(["data"], "backup.stashbackup");
     choose("Stash backup", archive);
     choose("Recovery key file", keyFile(2));
-    await click("Restore backup");
+    await click("Restore backup", submitted);
     const begin = requests.find((entry) => entry.url.endsWith("/begin"));
-    expect(JSON.parse(String(begin?.init?.body))).toEqual({
-        source: "upload",
-        encryptionKey: "ab".repeat(32),
-        archiveSize: 4,
-    });
+    expect(String(begin?.init?.body)).not.toContain("ab".repeat(32));
+    expect(inputs).toEqual([
+        {
+            source: "upload",
+            encryptionKey: "ab".repeat(32),
+            archiveSize: 4,
+        },
+    ]);
     expect(begin?.init?.headers).toEqual({
         "Content-Type": "application/json",
         "X-Stash-Setup-Token": "signed-setup-token",
@@ -205,32 +253,34 @@ it("streams the selected File, keeps keys out of URLs/storage and shows original
 
 it("uses a canonical Pro product key and retains a safe draft on a known rejection", async () => {
     const requests: RequestInit[] = [];
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string, init?: RequestInit) => {
-            if (url === "/_core/setup/status") return response(open);
-            if (url.endsWith("/begin")) {
-                if (init) requests.push(init);
-                return response(
-                    {
-                        code: "wrong_key",
-                        error: "raw secret must never render",
-                    },
-                    400,
-                );
-            }
-            return response({ operation: null });
-        }),
-    );
+    const { inputs, submitted } = mockRecoveryFetch(async (url, init) => {
+        if (url === "/_core/setup/status") return response(open);
+        if (url.endsWith("/begin")) {
+            if (init) requests.push(init);
+            return response(
+                {
+                    code: "wrong_key",
+                    error: "raw secret must never render",
+                },
+                400,
+            );
+        }
+        return response({ operation: null });
+    });
     await render(<RestoreProStep />);
     const input = fileInput("Stash Pro product key");
     input.value = " abcdefghijklmnopqrstuvwxy ";
-    await click("Restore backup");
-    expect(JSON.parse(String(requests[0]?.body))).toEqual({
-        source: "pro",
-        encryptionKey: "",
-        productKey: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
-    });
+    await click("Restore backup", submitted);
+    expect(String(requests[0]?.body)).not.toContain(
+        "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    );
+    expect(inputs).toEqual([
+        {
+            source: "pro",
+            encryptionKey: "",
+            productKey: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+        },
+    ]);
     expect(input.value).toBe(" abcdefghijklmnopqrstuvwxy ");
     expect(container.textContent).toContain("matching key");
     expect(container.textContent).not.toContain("raw secret");
@@ -262,20 +312,17 @@ it("resumes an existing operation and trusts a completed cancel response instead
 
 it("unknown admission outcomes require a status check before another attempt", async () => {
     const begin = vi.fn();
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) => {
-            if (url === "/_core/setup/status") return response(open);
-            if (url.endsWith("/begin")) {
-                begin();
-                throw new Error("network failure");
-            }
-            return response({ operation: null });
-        }),
-    );
+    const { submitted } = mockRecoveryFetch(async (url) => {
+        if (url === "/_core/setup/status") return response(open);
+        if (url.endsWith("/begin")) {
+            begin();
+            throw new Error("network failure");
+        }
+        return response({ operation: null });
+    });
     await render();
     choose("Stash backup", new File(["data"], "backup.stashbackup"));
-    await click("Restore backup");
+    await click("Restore backup", submitted);
     const button = [...container.querySelectorAll("button")].find(
         (entry) => entry.textContent === "Restore backup",
     );
@@ -287,6 +334,39 @@ it("unknown admission outcomes require a status check before another attempt", a
     expect(begin).toHaveBeenCalledTimes(1);
     await click("Check progress");
     expect(button?.disabled).toBe(false);
+});
+
+it("retains the recovery draft and allows a retry if recipient issuance fails", async () => {
+    let attempts = 0;
+    const { inputs, submitted } = mockRecoveryFetch(
+        async (url) => {
+            if (url === "/_core/setup/status") return response(open);
+            if (url.endsWith("/begin"))
+                return response(
+                    { id, source: "pro", phase: "downloading" },
+                    202,
+                );
+            return response({ operation: null });
+        },
+        () =>
+            ++attempts === 1
+                ? response({ code: "unavailable" }, 503)
+                : undefined,
+    );
+    await render(<RestoreProStep />);
+    const product = fileInput("Stash Pro product key");
+    product.value = "abcdefghijklmnopqrstuvwxy";
+    await click("Restore backup");
+    await vi.waitFor(() => {
+        expect(container.textContent).toContain(
+            "could not prepare a secure restore",
+        );
+    });
+    expect(product.value).toBe("abcdefghijklmnopqrstuvwxy");
+    expect(inputs).toHaveLength(0);
+    await click("Restore backup", submitted);
+    expect(attempts).toBe(2);
+    expect(inputs).toHaveLength(1);
 });
 
 it("invalid key files never start recovery and unavailable services retain the honest fallback", async () => {
@@ -349,40 +429,37 @@ it("lost operation access retains the known in-progress state instead of offerin
 it("cancel aborts an in-flight browser upload and displays only the confirmed service outcome", async () => {
     let aborted = false;
     let operation: object | null = null;
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string, init?: RequestInit) => {
-            if (url === "/_core/setup/status") return response(open);
-            if (url.endsWith("/begin")) {
-                operation = {
-                    id,
-                    source: "upload",
-                    phase: "awaiting_upload",
-                    totalBytes: 4,
-                };
-                return response(operation, 202);
-            }
-            if (url.endsWith("/upload"))
-                return new Promise<Response>((_resolve, reject) =>
-                    init?.signal?.addEventListener(
-                        "abort",
-                        () => {
-                            aborted = true;
-                            reject(new DOMException("Aborted", "AbortError"));
-                        },
-                        { once: true },
-                    ),
-                );
-            if (url.endsWith("/cancel")) {
-                operation = { id, source: "upload", phase: "cancelled" };
-                return response(operation);
-            }
-            return response({ operation });
-        }),
-    );
+    const { submitted } = mockRecoveryFetch(async (url, init) => {
+        if (url === "/_core/setup/status") return response(open);
+        if (url.endsWith("/begin")) {
+            operation = {
+                id,
+                source: "upload",
+                phase: "awaiting_upload",
+                totalBytes: 4,
+            };
+            return response(operation, 202);
+        }
+        if (url.endsWith("/upload"))
+            return new Promise<Response>((_resolve, reject) =>
+                init?.signal?.addEventListener(
+                    "abort",
+                    () => {
+                        aborted = true;
+                        reject(new DOMException("Aborted", "AbortError"));
+                    },
+                    { once: true },
+                ),
+            );
+        if (url.endsWith("/cancel")) {
+            operation = { id, source: "upload", phase: "cancelled" };
+            return response(operation);
+        }
+        return response({ operation });
+    });
     await render();
     choose("Stash backup", new File(["data"], "backup.stashbackup"));
-    await click("Restore backup");
+    await click("Restore backup", submitted);
     await click("Cancel recovery");
     expect(aborted).toBe(true);
     expect(container.textContent).toContain("Recovery was cancelled");
@@ -429,41 +506,38 @@ it("a new attempt after a terminal failure restarts automatic polling", async ()
         errorCode: "wrong_key",
     };
     const nextId = "12f0cbb3-8acd-472d-950f-a98272aa1575";
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) => {
-            if (url === "/_core/setup/status") return response(open);
-            if (url.endsWith("/begin")) {
-                operation = {
+    const { submitted } = mockRecoveryFetch(async (url) => {
+        if (url === "/_core/setup/status") return response(open);
+        if (url.endsWith("/begin")) {
+            operation = {
+                id: nextId,
+                source: "upload",
+                phase: "awaiting_upload",
+                totalBytes: 4,
+            };
+            return response(operation, 202);
+        }
+        if (url.endsWith("/upload")) {
+            operation = {
+                id: nextId,
+                source: "upload",
+                phase: "completed",
+            };
+            return response(
+                {
                     id: nextId,
                     source: "upload",
-                    phase: "awaiting_upload",
+                    phase: "validating",
                     totalBytes: 4,
-                };
-                return response(operation, 202);
-            }
-            if (url.endsWith("/upload")) {
-                operation = {
-                    id: nextId,
-                    source: "upload",
-                    phase: "completed",
-                };
-                return response(
-                    {
-                        id: nextId,
-                        source: "upload",
-                        phase: "validating",
-                        totalBytes: 4,
-                    },
-                    202,
-                );
-            }
-            return response({ operation });
-        }),
-    );
+                },
+                202,
+            );
+        }
+        return response({ operation });
+    });
     await render();
     choose("Stash backup", new File(["data"], "backup.stashbackup"));
-    await click("Restore backup");
+    await click("Restore backup", submitted);
     await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 2100));
     });
@@ -503,33 +577,30 @@ it.each(["phase", "error"])(
         const pendingUpload = deferred<Response>();
         const pendingStatus = deferred<Response>();
         let reads = 0;
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async (url: string) => {
-                if (url === "/_core/setup/status") return response(open);
-                if (url.endsWith("/begin"))
-                    return response(
-                        {
-                            id,
-                            source: "upload",
-                            phase: "awaiting_upload",
-                            totalBytes: 4,
-                        },
-                        202,
-                    );
-                if (url.endsWith("/upload")) return pendingUpload.promise;
-                reads++;
-                if (reads === 1) return response({ operation: null });
-                if (reads === 2) return pendingStatus.promise;
-                return response({
-                    operation: { id, source: "upload", phase: "restoring" },
-                });
-            }),
-        );
+        const { submitted } = mockRecoveryFetch(async (url) => {
+            if (url === "/_core/setup/status") return response(open);
+            if (url.endsWith("/begin"))
+                return response(
+                    {
+                        id,
+                        source: "upload",
+                        phase: "awaiting_upload",
+                        totalBytes: 4,
+                    },
+                    202,
+                );
+            if (url.endsWith("/upload")) return pendingUpload.promise;
+            reads++;
+            if (reads === 1) return response({ operation: null });
+            if (reads === 2) return pendingStatus.promise;
+            return response({
+                operation: { id, source: "upload", phase: "restoring" },
+            });
+        });
         await render();
         vi.useFakeTimers();
         choose("Stash backup", new File(["data"], "backup.stashbackup"));
-        await click("Restore backup");
+        await click("Restore backup", submitted);
         await act(async () => vi.advanceTimersByTimeAsync(2000));
         expect(reads).toBe(2);
         await act(async () =>
@@ -615,30 +686,27 @@ it("aborts an outstanding poll on unmount and leaves no scheduled reads", async 
 
 it("setup access refresh reports safe failures and a successful retry retains the draft", async () => {
     let setupReads = 0;
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) => {
-            if (url === "/_core/setup/status") {
-                setupReads++;
-                return setupReads === 2
-                    ? response(
-                          {
-                              code: "unavailable",
-                              error: "private server diagnostic",
-                          },
-                          503,
-                      )
-                    : response(open);
-            }
-            if (url.endsWith("/begin"))
-                return response({ code: "csrf_invalid" }, 403);
-            return response({ operation: null });
-        }),
-    );
+    const { submitted } = mockRecoveryFetch(async (url) => {
+        if (url === "/_core/setup/status") {
+            setupReads++;
+            return setupReads === 2
+                ? response(
+                      {
+                          code: "unavailable",
+                          error: "private server diagnostic",
+                      },
+                      503,
+                  )
+                : response(open);
+        }
+        if (url.endsWith("/begin"))
+            return response({ code: "csrf_invalid" }, 403);
+        return response({ operation: null });
+    });
     await render(<RestoreProStep />);
     const product = fileInput("Stash Pro product key");
     product.value = "abcdefghijklmnopqrstuvwxy";
-    await click("Restore backup");
+    await click("Restore backup", submitted);
     await click("Refresh setup access");
     expect(container.textContent).toContain("Setup is temporarily unavailable");
     expect(container.textContent).not.toContain("private server diagnostic");

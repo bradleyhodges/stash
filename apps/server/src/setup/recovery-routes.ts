@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { Readable, Transform } from "node:stream";
 
 import {
@@ -7,6 +7,10 @@ import {
     recoveryInputSchema,
     recoveryStatusSchema,
 } from "@repo/setup/recovery";
+import {
+    createRecoveryStartRecipient,
+    recoveryStartEnvelope,
+} from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
 import { extendRecoveryBodyDeadline } from "../lib/body-deadline.js";
@@ -18,6 +22,8 @@ import { SetupError } from "./errors.js";
 import { readSetupCookie } from "./security.js";
 
 const cookieName = "stashRecovery";
+const recipientLifetimeMs = 60_000;
+const maxPendingRecipients = 64;
 const validToken = (value: unknown): value is string =>
     typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 
@@ -49,6 +55,7 @@ interface Options {
     service: RecoveryService;
     signal(request: FastifyRequest): AbortSignal;
     origin(request: FastifyRequest): string;
+    clock(): number;
     uploadTimeoutMs: number;
 }
 
@@ -56,15 +63,36 @@ interface Options {
 export const recoveryRoutes =
     (options: Options): FastifyPluginAsync =>
     async (scope) => {
+        const recipients = new Map<
+            string,
+            {
+                owner: string;
+                expiresAt: number;
+                timer: ReturnType<typeof setTimeout>;
+                key: ReturnType<typeof createRecoveryStartRecipient>;
+            }
+        >();
+
+        /** Discard the private key on expiry, consumption or shutdown. */
+        const discardRecipient = (id: string): void => {
+            clearTimeout(recipients.get(id)?.timer);
+            recipients.delete(id);
+        };
+        scope.addHook("onClose", async () => {
+            for (const id of recipients.keys()) discardRecipient(id);
+        });
+
         const uploads = new WeakMap<
             FastifyRequest,
             { token: string; size: number }
         >();
         scope.setErrorHandler((error, _request, reply) => {
-            if (error instanceof SetupError)
+            if (error instanceof SetupError) {
+                if (error.status === 429) reply.header("Retry-After", "60");
                 return reply
                     .code(error.status)
                     .send({ code: error.code, error: error.message });
+            }
             const clientStatus =
                 typeof error === "object" &&
                 error !== null &&
@@ -93,7 +121,12 @@ export const recoveryRoutes =
                       ? 400
                       : code === "too_large"
                         ? 413
-                        : ["busy", "configured", "cancelled"].includes(code)
+                        : [
+                                "busy",
+                                "configured",
+                                "cancelled",
+                                "recovery_recipient_expired",
+                            ].includes(code)
                           ? 409
                           : code === "no_backup"
                             ? 404
@@ -107,20 +140,76 @@ export const recoveryRoutes =
             (_request, payload, done) => done(null, payload),
         );
         scope.post(
+            "/recipient",
+            {
+                bodyLimit: 1024,
+                config: { setupRecoveryRecipient: true },
+                onRequest: async (request) => requireRecoveryTransport(request),
+            },
+            async (request) => {
+                const owner = accessToken(request);
+                if (!(await options.service.available()))
+                    throw new RecoveryServiceError("unavailable");
+                if (recipients.size >= maxPendingRecipients)
+                    throw new SetupError("rate_limited", 429);
+
+                const id = randomUUID();
+                const key = createRecoveryStartRecipient(id);
+                const timer = setTimeout(
+                    () => discardRecipient(id),
+                    recipientLifetimeMs,
+                ).unref();
+                recipients.set(id, {
+                    owner,
+                    expiresAt: options.clock() + recipientLifetimeMs,
+                    timer,
+                    key,
+                });
+                try {
+                    const { recipient } = await key;
+                    options.signal(request);
+                    return recipient;
+                } catch (error) {
+                    discardRecipient(id);
+                    throw error;
+                }
+            },
+        );
+        scope.post(
             "/begin",
             {
-                bodyLimit: 16_384,
+                bodyLimit: 4096,
                 onRequest: async (request) => requireRecoveryTransport(request),
             },
             async (request, reply) => {
-                const input = recoveryInputSchema.safeParse(request.body);
+                const sealed = recoveryStartEnvelope.safeParse(request.body);
+                if (!sealed.success)
+                    throw new RecoveryServiceError("invalid_input");
+                const owner = accessToken(request);
+                const id = sealed.data.recipientId;
+                const entry = recipients.get(id);
+                if (!entry || entry.owner !== owner)
+                    throw new RecoveryServiceError(
+                        "recovery_recipient_expired",
+                    );
+
+                // Consume before awaiting decryption so concurrent requests cannot reuse the key.
+                discardRecipient(id);
+                if (entry.expiresAt <= options.clock())
+                    throw new RecoveryServiceError(
+                        "recovery_recipient_expired",
+                    );
+                const { open } = await entry.key;
+                const input = recoveryInputSchema.safeParse(
+                    await open(sealed.data).catch(() => null),
+                );
                 if (!input.success)
                     throw new RecoveryServiceError("invalid_input");
                 if (!(await options.service.available()))
                     throw new RecoveryServiceError("unavailable");
                 const result = await options.service.begin(
                     input.data,
-                    accessToken(request),
+                    owner,
                     options.signal(request),
                 );
                 return reply.code(202).send(recoveryStatusSchema.parse(result));
