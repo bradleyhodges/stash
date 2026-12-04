@@ -101,6 +101,7 @@ const defaultSettings: BackupSettings = {
     encryption: true,
     remote: false,
 };
+const missingRecoveryKey = Symbol("missing recovery key");
 
 /** Keep saved version 1 identifiers stable and fit new SHA-512 identifiers in the same wire field. */
 const recoveryKeyId = (
@@ -249,14 +250,9 @@ export function createBackupService(options: BackupServiceOptions) {
     async function settings() {
         return { ...(await storedSettings()), ...overrides };
     }
-    /** Validate existing recovery material and reseal plaintext only while holding the writer lock. */
-    const readKey = async (
-        locked?: AbortSignal,
-    ): Promise<RecoveryKey | null> => {
-        const raw = await readPrivateJson(keyPath);
-        if (raw === null) return null;
-        const legacy = typeof raw !== "string";
-        const key = recoveryKeyFile.parse(legacy ? raw : keyCodec.open(raw));
+    /** Verify the key still matches the identifier attached to existing backups. */
+    const parseKey = (value: unknown): RecoveryKey => {
+        const key = recoveryKeyFile.parse(value);
         const material = Buffer.from(key.key, "hex");
         try {
             if (recoveryKeyId(material, key.version) !== key.id)
@@ -264,10 +260,44 @@ export function createBackupService(options: BackupServiceOptions) {
         } finally {
             material.fill(0);
         }
-        if (legacy && locked)
-            await writePrivateJson(keyPath, keyCodec.seal(key), locked);
 
         return key;
+    };
+    const sealKey = (key: RecoveryKey, signal: AbortSignal): Promise<void> =>
+        writePrivateJson(keyPath, keyCodec.seal(key), signal);
+
+    /** Reseal plaintext keys on use only while holding the writer lock. */
+    const readKey = async (
+        locked?: AbortSignal,
+    ): Promise<RecoveryKey | null> => {
+        const raw = await readPrivateJson(keyPath, missingRecoveryKey);
+        if (raw === missingRecoveryKey) return null;
+        if (typeof raw === "string") return parseKey(keyCodec.open(raw));
+
+        const key = parseKey(raw);
+        if (locked) await sealKey(key, locked);
+
+        return key;
+    };
+
+    /** Protect an older key at startup without creating keys or requiring sealed keys to open. */
+    const upgradeRecoveryKey = async (signal: AbortSignal): Promise<void> => {
+        try {
+            const raw = await readPrivateJson(keyPath, missingRecoveryKey);
+            if (raw !== missingRecoveryKey && typeof raw !== "string")
+                await sealKey(parseKey(raw), signal);
+        } catch {
+            signal.throwIfAborted();
+
+            // Keep the original recovery material available for repair. Parsing errors can contain its bytes.
+            const details: LogDetails = {
+                source: "core.backups",
+                operation: "backup.upgrade_recovery_key",
+                code: "recovery_key_upgrade_failed",
+            };
+            if (options.reportFailure) options.reportFailure(details);
+            else coreApplicationLogger().warn("backup.failed", details);
+        }
     };
     async function record(id: string) {
         backupId.parse(id);
@@ -345,6 +375,7 @@ export function createBackupService(options: BackupServiceOptions) {
                         async (locked) => {
                             await initialize();
                             await cleanAbandonedWork(locked);
+                            await upgradeRecoveryKey(locked);
                         },
                     ),
                 signal,
@@ -425,11 +456,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                 material.fill(0);
                             }
                             locked.throwIfAborted();
-                            await writePrivateJson(
-                                keyPath,
-                                keyCodec.seal(key),
-                                locked,
-                            );
+                            await sealKey(key, locked);
 
                             return key;
                         },

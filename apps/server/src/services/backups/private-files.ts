@@ -16,9 +16,10 @@ export async function privateDirectory(path: string): Promise<void> {
     await chmod(path, 0o700);
 }
 
-/** Read bounded JSON through a verified file handle, tolerating concurrent atomic writes. */
+/** Read bounded JSON through a verified file handle, with an optional missing-file sentinel. */
 export const readPrivateJson = async (
     path: string,
+    missing: null | symbol = null,
 ): Promise<unknown | null> => {
     try {
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -70,7 +71,7 @@ export const readPrivateJson = async (
             "code" in error &&
             error.code === "ENOENT"
         )
-            return null;
+            return missing;
         throw error;
     }
 };

@@ -22,7 +22,7 @@ New recovery key files are version 2. Their identifier is the first 32 bytes of 
 
 New archives omit the installation-local `application/pro` directory in both backup modes. Restore preserves the destination's Pro activation and ignores that directory in older archives.
 
-Stash seals `backups/recovery.json` and `application/pro/state.json` with keys derived from the instance encryption key. An existing plaintext recovery key is resealed on the next encrypted backup or recovery-key download. Existing plaintext activation state is resealed on the next activation or background refresh that takes the writer lock. These changes preserve the recovery key, licence identity and activation credentials. The downloaded recovery key keeps its existing format and can open the archive on a different instance.
+Stash seals `backups/recovery.json` and `application/pro/state.json` with keys derived from the instance encryption key. Startup upgrades a valid plaintext recovery key even when backups are idle. A key that fails validation stays available for repair, and backup diagnostics record a fixed error code. Encrypted backups and recovery-key downloads also retry sealing when they encounter a plaintext key. The Pro startup monitor seals plaintext activation state under the writer lock before contacting Pro. These changes preserve recovery keys, licence identities and activation credentials. The downloaded recovery key keeps its existing format and can open the archive on a different instance.
 
 When restoring over an existing installation, keep the destination's instance encryption key to preserve access to its local recovery key and Pro activation. Stash rekeys the restored database credentials for that destination during restore.
 

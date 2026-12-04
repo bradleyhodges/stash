@@ -193,6 +193,34 @@ test("activation persists distinct secrets before IO, retries a lost response af
     }
 });
 
+test("the first background heartbeat seals a saved activation before network access", async (t) => {
+    let stored: string;
+    const f = await fixture(t, async (input) => {
+        if (String(input).endsWith("/activate")) return json(entitlement);
+        const envelope = JSON.parse(await readFile(stored, "utf8"));
+        assert.equal(typeof envelope, "string");
+        throw new Error("Fixture network is offline");
+    });
+    t.after(() => f.service.close());
+    stored = join(f.dataDirectory, "pro", "state.json");
+    await f.service.activate(productKey);
+    const legacy = await readProFixtureState(f.dataDirectory);
+    await writeFile(stored, JSON.stringify(legacy));
+
+    const restarted = createProService({
+        ...f.options,
+        health: async () => true,
+    });
+    t.after(() => restarted.close());
+    await assert.rejects(restarted.heartbeat(), {
+        code: "service_unavailable",
+    });
+    assert.equal(typeof JSON.parse(await readFile(stored, "utf8")), "string");
+    const updated = await readProFixtureState(f.dataDirectory);
+    assert.deepEqual(updated.identity, legacy.identity);
+    assert.deepEqual(updated.active, legacy.active);
+});
+
 test("status remains available across a concurrent atomic replacement of sealed state", async (t) => {
     const f = await fixture(t, async () => json(entitlement));
     await f.service.activate(productKey);

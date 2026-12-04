@@ -184,13 +184,19 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
         mode: 0o600,
     });
 
-    assert.deepEqual(await f.service.recoveryKey(), key);
+    await f.service.initialize(AbortSignal.timeout(5000));
     const protectedKey = await readFile(
         join(f.directory, "recovery.json"),
         "utf8",
     );
     assert.equal(typeof JSON.parse(protectedKey), "string");
     assert.equal(protectedKey.includes(key.key), false);
+    await f.service.initialize(AbortSignal.timeout(5000));
+    assert.equal(
+        await readFile(join(f.directory, "recovery.json"), "utf8"),
+        protectedKey,
+    );
+    assert.deepEqual(await f.service.recoveryKey(), key);
     const { backup } = await f.service.create();
     await f.service.withPreparedRestore(
         backup.id,
@@ -217,6 +223,28 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
             assert.equal(await text(databaseDump.stream()), "PGDMP-fixture");
         },
     );
+});
+
+test("startup leaves an invalid legacy recovery key untouched and reports a fixed error", async (t) => {
+    const f = await fixture(t);
+    await f.service.settings();
+    const path = join(f.directory, "recovery.json");
+    for (const invalid of ["not-json-secret-recovery-key-fixture", "null"]) {
+        f.failures.length = 0;
+        await writeFile(path, invalid, { mode: 0o600 });
+
+        await f.service.initialize(AbortSignal.timeout(5000));
+        await assert.rejects(f.service.recoveryKey());
+        assert.equal(await readFile(path, "utf8"), invalid);
+        assert.deepEqual(await f.service.list(), []);
+        assert.deepEqual(f.failures, [
+            {
+                source: "core.backups",
+                operation: "backup.upgrade_recovery_key",
+                code: "recovery_key_upgrade_failed",
+            },
+        ]);
+    }
 });
 
 test("new backups exclude installation-local Pro credentials in both encryption modes", async (t) => {

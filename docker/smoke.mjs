@@ -275,6 +275,7 @@ const smoke = async (image) => {
         );
         const recovery = await recoveryResponse.json();
         assert.match(recovery.key, /^[a-f0-9]{64}$/);
+        secrets.push(recovery.key);
         const request = await get("/_core/admin/jobs/commands", {
             method: "POST",
             headers,
@@ -326,8 +327,42 @@ const smoke = async (image) => {
             "Encrypted native backup, authenticated download and supervised web restart passed",
         );
 
+        // Simulate an older checkout's plaintext recovery file using the same fixture key.
+        await compose(
+            "exec",
+            "-T",
+            "stash",
+            "node",
+            "-e",
+            "require('node:fs').writeFileSync('/data/backups/recovery.json', process.argv[1], { mode: 0o600 })",
+            JSON.stringify(recovery),
+        );
         await compose("restart", "stash");
         await compose("up", "--detach", "--wait", "--wait-timeout", "120");
+        await compose(
+            "exec",
+            "-T",
+            "stash",
+            "node",
+            "-e",
+            "const envelope = JSON.parse(require('node:fs').readFileSync('/data/backups/recovery.json', 'utf8')); if (typeof envelope !== 'string' || !envelope.startsWith('v2.')) throw new Error('Startup did not seal the fixture key')",
+        );
+        const upgradedRecovery = await get(
+            "/_core/admin/backups/recovery-key",
+            {
+                method: "POST",
+                headers,
+                body: "{}",
+            },
+        );
+        assert.equal(upgradedRecovery.status, 200);
+        const upgradedKey = await upgradedRecovery.json();
+        assert.ok(
+            upgradedKey.id === recovery.id &&
+                upgradedKey.key === recovery.key &&
+                upgradedKey.version === recovery.version,
+            "Startup changed the saved recovery key",
+        );
         assert.equal(
             await sql(
                 "select name || ':' || sha256 from stash.schema_migration order by name",
@@ -343,7 +378,7 @@ const smoke = async (image) => {
         ).json();
         assert.equal(after.backups[0].id, backups[0].id);
         console.log(
-            "Container restart preserved the database, migration checksums, credentials and local archive",
+            "Container restart sealed the saved recovery key and preserved the database and local archive",
         );
 
         // Replace only this generated fixture stack. The destination deliberately retains AUTH_SECRET
