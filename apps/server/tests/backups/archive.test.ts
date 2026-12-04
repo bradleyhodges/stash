@@ -14,6 +14,7 @@ import fsPromises, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import { createGzip } from "node:zlib";
@@ -25,6 +26,7 @@ import {
     createArchive,
     extractArchive,
 } from "../../src/services/backups/archive.js";
+import { stageDatabaseDump } from "../../src/services/backups/staged-dump.js";
 
 type HeaderInput = Partial<Header> & Pick<Header, "name">;
 
@@ -52,6 +54,34 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
         stagingDirectory: join(directory, "restore"),
     };
 }
+
+test("a changed sealed database dump cannot finish an archive", async (t) => {
+    const f = await fixture(t);
+    const signal = new AbortController().signal;
+    const ciphertext = join(f.directory, "sealed-dump");
+    const databaseDump = await stageDatabaseDump(
+        ciphertext,
+        true,
+        (output) => pipeline(Readable.from(["PGDMP-fixture"]), output),
+        signal,
+    );
+    const changed = await readFile(ciphertext);
+    changed[0] = (changed[0] ?? 0) ^ 0xff;
+    await writeFile(ciphertext, changed);
+
+    await assert.rejects(
+        createArchive({
+            destination: f.destination,
+            directories: [],
+            databaseDump,
+            manifest,
+            recoveryKey: randomBytes(32),
+            signal,
+        }),
+        /authenticate data/i,
+    );
+    await assert.rejects(stat(f.destination), { code: "ENOENT" });
+});
 
 test("extraction preserves free-space reserve and leaves no staging directory", async (t) => {
     const f = await fixture(t);

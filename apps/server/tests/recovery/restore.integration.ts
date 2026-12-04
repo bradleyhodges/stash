@@ -26,6 +26,7 @@ import pg from "pg";
 
 import { createArchive } from "../../src/services/backups/archive.js";
 import { dumpDatabase } from "../../src/services/backups/database.js";
+import { stageDatabaseDump } from "../../src/services/backups/staged-dump.js";
 import { hasRecoveryCommit } from "../../src/services/recovery/commit.js";
 import { restoreArchive } from "../../src/services/recovery/restore.js";
 import { roundTripProBackup } from "./pro-backup-fixture.js";
@@ -165,17 +166,28 @@ test("a real encrypted older backup restores through isolated schemas with new c
             "old-pro-identity",
         );
         const dump = join(root, "database.dump");
-        await dumpDatabase({
-            output: dump,
-            workingDirectory: root,
-            signal: AbortSignal.timeout(30_000),
-            env: { DATABASE_URL: urls[0], MIGRATION_DATABASE_URL: urls[0] },
-        });
+        const dumpSignal = AbortSignal.timeout(30_000);
+        const databaseDump = await stageDatabaseDump(
+            dump,
+            true,
+            async (output) => {
+                await dumpDatabase({
+                    output,
+                    workingDirectory: root,
+                    signal: dumpSignal,
+                    env: {
+                        DATABASE_URL: urls[0],
+                        MIGRATION_DATABASE_URL: urls[0],
+                    },
+                });
+            },
+            dumpSignal,
+        );
         const encrypted = join(root, "archive.stashbackup");
         const archiveKey = randomBytes(32);
         await createArchive({
             destination: encrypted,
-            databaseDump: dump,
+            databaseDump,
             recoveryKey: archiveKey,
             instanceMetadata: Buffer.from(
                 JSON.stringify({ version: 1, encryptionKey: sourceKey }),

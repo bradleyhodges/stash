@@ -1,5 +1,6 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import type { Writable } from "node:stream";
 
 import { connectionSettings } from "@repo/database/connection-settings";
 
@@ -118,7 +119,7 @@ export async function withDatabaseEnvironment<T>(
  * The selected password still travels only through the private temporary password file.
  */
 export const dumpDatabase = async (
-    options: DatabaseToolOptions & { output: string },
+    options: DatabaseToolOptions & { output: string | Writable },
 ): Promise<{ hasWarnings: boolean }> => {
     const source = options.env ?? process.env;
 

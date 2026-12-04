@@ -11,6 +11,7 @@ import {
     unlink,
 } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
+import type { Writable } from "node:stream";
 import {
     type LogDetails,
     safeErrorDetails,
@@ -50,6 +51,7 @@ import {
     withBackupLock,
     writePrivateJson,
 } from "./private-files.js";
+import { stageDatabaseDump } from "./staged-dump.js";
 
 export interface BackupServiceOptions {
     /** Dedicated /data/backups; never a directory included in archive input. */
@@ -67,8 +69,9 @@ export interface BackupServiceOptions {
         signal: AbortSignal,
         context: { runId?: string },
     ) => Promise<T>;
+    /** Stream the native dump into the service-owned staging writer. */
     dump: (
-        output: string,
+        output: Writable,
         workingDirectory: string,
         signal: AbortSignal,
     ) => Promise<void>;
@@ -476,17 +479,24 @@ export function createBackupService(options: BackupServiceOptions) {
                                     captured = await options.snapshot(
                                         async (captureSignal) => {
                                             stage = "database_dump";
-                                            await options.dump(
-                                                dump,
-                                                temporary,
-                                                captureSignal,
-                                            );
+                                            const databaseDump =
+                                                await stageDatabaseDump(
+                                                    dump,
+                                                    recoveryKey !== undefined,
+                                                    (output) =>
+                                                        options.dump(
+                                                            output,
+                                                            temporary,
+                                                            captureSignal,
+                                                        ),
+                                                    captureSignal,
+                                                );
                                             stage = "archive";
 
                                             // Protect compressed bytes before they reach disk while the snapshot is held.
                                             return createArchive({
                                                 destination: payload,
-                                                databaseDump: dump,
+                                                databaseDump,
                                                 instanceMetadata,
                                                 manifest,
                                                 recoveryKey,

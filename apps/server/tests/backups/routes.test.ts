@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 
 import { JobAccessError } from "@repo/database/jobs/types";
@@ -35,9 +37,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
             postgresVersion: "18",
         }),
         snapshot: (operation, signal) => operation(signal),
-        dump: async (output) => {
-            await writeFile(output, "fixture");
-        },
+        dump: (output) => pipeline(Readable.from(["fixture"]), output),
         validateDump: async () => {},
     });
     const status: ProStatus = {

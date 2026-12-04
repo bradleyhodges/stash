@@ -27,7 +27,7 @@ export async function runBackupProcess(options: {
     executable: string;
     args: readonly string[];
     env: Record<string, string | undefined>;
-    output?: string;
+    output?: string | Writable;
     signal?: AbortSignal;
     timeoutMs: number;
 }): Promise<{ hasWarnings: boolean }> {
@@ -38,8 +38,10 @@ export async function runBackupProcess(options: {
     )
         throw new Error("Invalid backup process timeout");
     if (options.signal?.aborted) throw new BackupProcessError("cancelled");
-    const file = options.output
-        ? await open(options.output, "wx", 0o600).catch((cause: unknown) => {
+    const filePath =
+        typeof options.output === "string" ? options.output : undefined;
+    const file = filePath
+        ? await open(filePath, "wx", 0o600).catch((cause: unknown) => {
               throw new BackupProcessError("output_failed", undefined, {
                   cause,
               });
@@ -47,6 +49,7 @@ export async function runBackupProcess(options: {
         : undefined;
     const output =
         file?.createWriteStream({ autoClose: true, flush: true }) ??
+        (typeof options.output === "string" ? undefined : options.output) ??
         new Writable({
             write(_chunk, _encoding, done) {
                 done();
@@ -109,10 +112,10 @@ export async function runBackupProcess(options: {
         return { hasWarnings };
     } catch (error) {
         output.destroy();
-        if (file && options.output) {
+        if (file && filePath) {
             await file.close();
             try {
-                await unlink(options.output);
+                await unlink(filePath);
             } catch (cleanupError) {
                 throw new AggregateError(
                     [error, cleanupError],

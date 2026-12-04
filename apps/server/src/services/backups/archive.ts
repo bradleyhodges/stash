@@ -26,6 +26,7 @@ import { createGunzip, createGzip } from "node:zlib";
 import { extract, pack } from "tar-stream";
 
 import { encryptArchiveChunks } from "./archive-crypto.js";
+import type { DatabaseDumpSource } from "./staged-dump.js";
 
 export interface BackupManifest {
     format: 1;
@@ -216,7 +217,7 @@ async function* directoryFiles(
 export const createArchive = async (options: {
     destination: string;
     manifest: BackupManifest;
-    databaseDump: string;
+    databaseDump: DatabaseDumpSource;
     instanceMetadata?: string | Buffer;
     directories: readonly {
         path: string;
@@ -313,7 +314,11 @@ export const createArchive = async (options: {
             { signal: options.signal },
         );
     };
-    const addFile = async (path: string, name: string) => {
+    const addFile = async (
+        path: string,
+        name: string,
+        decipher?: Transform,
+    ) => {
         options.signal?.throwIfAborted();
         const info = await lstat(path);
         if (!info.isFile() || info.isSymbolicLink())
@@ -331,22 +336,23 @@ export const createArchive = async (options: {
             )
                 throw new Error("Backup source changed while opening");
             counted.add(name, before.size);
-            await pipeline(
+            const contents =
                 before.size === 0
                     ? Readable.from([])
                     : file.createReadStream({
                           autoClose: false,
                           start: 0,
                           end: before.size - 1,
-                      }),
-                archive.entry({
-                    name,
-                    size: before.size,
-                    type: "file",
-                    mode: 0o600,
-                }),
-                { signal: options.signal },
-            );
+                      });
+            const entry = archive.entry({
+                name,
+                size: before.size,
+                type: "file",
+                mode: 0o600,
+            });
+            const signal = options.signal;
+            if (decipher) await pipeline(contents, decipher, entry, { signal });
+            else await pipeline(contents, entry, { signal });
             const after = await file.stat();
             if (
                 after.size !== before.size ||
@@ -360,7 +366,14 @@ export const createArchive = async (options: {
     };
     try {
         await addBytes("manifest.json", manifest);
-        await addFile(options.databaseDump, "database.dump");
+        if (typeof options.databaseDump === "string")
+            await addFile(options.databaseDump, "database.dump");
+        else
+            await addFile(
+                options.databaseDump.path,
+                "database.dump",
+                options.databaseDump.decipher,
+            );
         if (typeof options.instanceMetadata === "string")
             await addFile(options.instanceMetadata, "instance.json");
         else if (options.instanceMetadata)

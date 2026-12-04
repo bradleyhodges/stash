@@ -12,6 +12,8 @@ import fsPromises, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable, type Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import type { LogDetails } from "@repo/observability/log-record";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
@@ -44,9 +46,8 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
             operation: (signal: AbortSignal) => Promise<T>,
             signal: AbortSignal,
         ) => operation(signal),
-        dump: async (output: string) => {
-            await writeFile(output, "PGDMP-fixture");
-        },
+        dump: (output: Writable) =>
+            pipeline(Readable.from(["PGDMP-fixture"]), output),
         validateDump: async () => {},
         reportFailure: (details: LogDetails) => {
             failures.push(details);
@@ -141,6 +142,41 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
     assert.equal(
         JSON.stringify(await f.service.list()).includes("a1".repeat(32)),
         false,
+    );
+});
+
+test("encrypted backup capture protects the database dump before writing it to disk", async (t) => {
+    const f = await fixture(t);
+    const service = createBackupService({
+        ...f.options,
+        snapshot: async (capture, signal) => {
+            const result = await capture(signal);
+            const work = join(f.directory, "work");
+            const [stage] = await readdir(work);
+            assert.ok(stage);
+            const stagedDump = await readFile(
+                join(work, stage, "database.dump"),
+            );
+            assert.ok(stagedDump.length > 0);
+            assert.equal(
+                stagedDump.includes(Buffer.from("PGDMP-fixture")),
+                false,
+            );
+            return result;
+        },
+    });
+    t.after(() => service.close());
+    const key = await service.recoveryKey();
+    const { backup } = await service.create();
+    await service.withPreparedRestore(
+        backup.id,
+        key.key,
+        async ({ directory }) => {
+            assert.equal(
+                await readFile(join(directory, "database.dump"), "utf8"),
+                "PGDMP-fixture",
+            );
+        },
     );
 });
 
@@ -296,8 +332,8 @@ test("failed new backups preserve the previous complete archives", async (t) => 
     const good = await f.service.create();
     const broken = createBackupService({
         ...f.options,
-        dump: async (output: string) => {
-            await writeFile(output, "partial");
+        dump: async (output: Writable) => {
+            output.write("partial");
             throw new Error("provider-secret");
         },
     });
@@ -429,10 +465,10 @@ test("cross-instance writer locks prevent overlapping backups and settings chang
     });
     const slow = createBackupService({
         ...f.options,
-        dump: async (output: string) => {
+        dump: async (output: Writable) => {
             started();
             await waiting;
-            await writeFile(output, "PGDMP-fixture");
+            await pipeline(Readable.from(["PGDMP-fixture"]), output);
         },
     });
     t.after(() => slow.close());
@@ -569,8 +605,12 @@ test("shutdown aborts an active dump, waits for cleanup and releases the writer 
     });
     const slow = createBackupService({
         ...f.options,
-        dump: async (output: string, _working: string, signal: AbortSignal) => {
-            await writeFile(output, "partial");
+        dump: async (
+            output: Writable,
+            _working: string,
+            signal: AbortSignal,
+        ) => {
+            output.write("partial");
             started();
             await new Promise<void>((_resolve, reject) =>
                 signal.addEventListener("abort", () => reject(signal.reason), {
