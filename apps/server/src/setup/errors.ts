@@ -1,5 +1,10 @@
+import { proActivationTransportMessage } from "@repo/setup/license";
+
 const messages = {
     invalid_input: "Check the setup fields and try again.",
+    insecure_pro_activation_transport: proActivationTransportMessage,
+    credential_recipient_expired:
+        "The secure activation request expired. Try again.",
     configured: "This instance is already configured. Sign in to continue.",
     unavailable: "Setup is temporarily unavailable. Please try again shortly.",
     csrf_invalid: "Reload this page before continuing setup.",

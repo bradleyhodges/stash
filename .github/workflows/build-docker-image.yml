@@ -94,6 +94,11 @@ jobs:
       - name: Verify core and backup encryption
         run: pnpm --filter server test
 
+      - name: Verify sealed first-run provisioning with PostgreSQL
+        env:
+          DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/merchant_rules_test
+        run: pnpm --filter server exec tsx --conditions=react-server --test tests/setup/provision.integration.ts
+
       - name: Restore an encrypted backup into PostgreSQL
         env:
           MIGRATION_DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/merchant_rules_test

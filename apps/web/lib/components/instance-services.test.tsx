@@ -1,7 +1,9 @@
-import { webcrypto } from "node:crypto";
+import { randomUUID, webcrypto } from "node:crypto";
 
 import {
+    createCredentialRecipient,
     createRecoveryKeySender,
+    credentialEnvelope,
     recoveryKeyExportRequest,
 } from "@repo/shared/recovery-key-transport.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -122,6 +124,45 @@ function button(label: string) {
 async function click(label: string) {
     await act(async () => button(label).click());
 }
+
+/** Open actual sealed activation requests and let the fixture choose the service outcome. */
+const mockProActivation = (
+    fetcher: (url: string, options?: RequestInit) => Promise<Response>,
+) => {
+    const inputs: unknown[] = [];
+    let receiver:
+        | Awaited<ReturnType<typeof createCredentialRecipient>>
+        | undefined;
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+        if (url.endsWith("/activate/recipient")) {
+            receiver = await createCredentialRecipient(
+                "pro-activation",
+                randomUUID(),
+            );
+            return response(receiver.recipient);
+        }
+        if (url.endsWith("/activate")) {
+            if (!receiver) throw new Error("Activation recipient not issued");
+            const envelope = credentialEnvelope.parse(
+                JSON.parse(String(options?.body)),
+            );
+            expect(envelope.recipientId).toBe(receiver.recipient.recipientId);
+            inputs.push(await receiver.open(envelope));
+            receiver = undefined;
+        }
+        return fetcher(url, options);
+    });
+    return {
+        inputs,
+        click: async (label: string) => {
+            const count = inputs.length + 1;
+            await act(async () => {
+                button(label).click();
+                await vi.waitFor(() => expect(inputs).toHaveLength(count));
+            });
+        },
+    };
+};
 async function visible(text: string) {
     await act(async () => {
         await vi.waitFor(() =>
@@ -184,7 +225,7 @@ it("activation refreshes member branding from the confirmed response without cac
             features: [],
         });
     });
-    vi.stubGlobal("fetch", request);
+    const activation = mockProActivation(request);
     await render(
         <>
             <InstanceBrand />
@@ -194,7 +235,7 @@ it("activation refreshes member branding from the confirmed response without cac
     await visible("Not activated");
     expect(container.querySelector('img[alt="Pro"]')).toBeNull();
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     await act(async () =>
         vi.waitFor(() =>
             expect(container.querySelector('img[alt="Pro"]')).not.toBeNull(),
@@ -245,27 +286,31 @@ it("keeps confirmed Pro features during a licensing issue and requires an explic
 
         return response(issue);
     });
-    vi.stubGlobal("fetch", request);
+    const activation = mockProActivation(request);
     await render(<ProPanel />);
     await visible("Remote backups");
     expect(container.textContent).toContain("last confirmed");
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     expect(container.textContent).not.toContain("private provider payload");
     expect(container.textContent).toContain("revoking or reissuing");
     expect(
         request.mock.calls.filter(([, options]) => options?.method === "POST"),
     ).toHaveLength(1);
     request.mockImplementation(async () => response(pro));
-    await click("Replace pending activation");
+    await activation.click("Replace pending activation");
     const calls = request.mock.calls.filter(
         ([, options]) => options?.method === "POST",
     );
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ productKey });
-    expect(JSON.parse(String(calls[1][1]?.body))).toEqual({
-        productKey,
-        replacePending: true,
-    });
+    expect(activation.inputs).toEqual([
+        { productKey },
+        { productKey, replacePending: true },
+    ]);
+    expect(
+        calls.every(
+            ([, options]) => !String(options?.body).includes(productKey),
+        ),
+    ).toBe(true);
     expect(calls[1][1]?.headers).toMatchObject({
         "x-portal-csrf-token": "service-csrf",
     });
@@ -289,11 +334,11 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
               )
             : response(pro),
     );
-    vi.stubGlobal("fetch", request);
+    const activation = mockProActivation(request);
     await render(<ProPanel />);
     await visible("Remote backups");
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     expect(
         document.querySelector<HTMLInputElement>('input[name="productKey"]')
             ?.type,
@@ -305,12 +350,28 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
     expect(container.textContent).toContain("security token");
     expect(cached()).not.toContain(productKey);
     revoked = true;
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     expect(container.textContent).toContain(
         "administrator access is no longer available",
     );
     expect(document.querySelector('input[name="productKey"]')).toBeNull();
     expect(client.getQueryData(["instance-services", "pro"])).toBeUndefined();
+});
+
+it("shows Pro status without a product key input on remote HTTP", async () => {
+    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    const request = vi.fn(async (_url: string) => response(pro));
+    vi.stubGlobal("fetch", request);
+    await render(<ProPanel />);
+    await visible(
+        "Open Stash over HTTPS or on localhost to activate Stash Pro",
+    );
+
+    expect(container.textContent).toContain("Remote backups");
+    expect(container.querySelector('input[name="productKey"]')).toBeNull();
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+        "/_core/admin/pro",
+    ]);
 });
 
 it("explains how to download a recovery key when Stash is open over remote HTTP", async () => {
@@ -689,21 +750,18 @@ it("recovers from an initial service error without displaying backend text", asy
 it("does not restore Pro data when a late activation response arrives after administrator revocation", async () => {
     let finish: ((response: Response) => void) | undefined;
     let denied = false;
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (_url: string, options?: RequestInit) => {
-            if (options?.method === "POST")
-                return new Promise<Response>((resolve) => {
-                    finish = resolve;
-                });
+    const activation = mockProActivation(async (_url, options) => {
+        if (options?.method === "POST")
+            return new Promise<Response>((resolve) => {
+                finish = resolve;
+            });
 
-            return denied ? response({ code: "denied" }, 403) : response(pro);
-        }),
-    );
+        return denied ? response({ code: "denied" }, 403) : response(pro);
+    });
     await render(<ProPanel />);
     await visible("Remote backups");
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     denied = true;
     await act(async () => {
         await client.invalidateQueries({

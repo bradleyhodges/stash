@@ -6,6 +6,7 @@ import Fastify from "fastify";
 
 import { setupRoutes } from "../../src/setup/routes.js";
 import type { createSetupService } from "../../src/setup/service.js";
+import { setupInput } from "./fixtures.js";
 
 type Service = ReturnType<typeof createSetupService>;
 async function fixture(overrides: Partial<Service> = {}, timeout = 1000) {
@@ -72,7 +73,7 @@ test("real HTTP POST body completion does not cancel asynchronous setup", {
         const provision = await fetch(`${f.origin}/_core/setup/provision`, {
             method: "POST",
             headers: f.headers,
-            body: "{}",
+            body: JSON.stringify(setupInput),
         });
         assert.equal(provision.status, 201);
         assert.deepEqual(await provision.json(), {

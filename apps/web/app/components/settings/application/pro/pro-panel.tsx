@@ -3,6 +3,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -47,23 +48,54 @@ export function ProPanel() {
     if (denied && !blocked) setBlocked(true);
     const [message, setMessage] = useState("");
 
-    async function activate(productKey: string, replacePending = false) {
+    /** Submit a sealed activation and update member features only from the confirmed status. */
+    const activate = async (
+        productKey: string,
+        replacePending = false,
+    ): Promise<void> => {
         setMessage("");
         try {
-            const status = await task.run(async (signal) =>
-                serviceJson(
+            const status = await task.run(async (signal) => {
+                if (!isSecureRecoveryOrigin(location.origin))
+                    throw new ServiceRequestError(
+                        400,
+                        "insecure_pro_activation_transport",
+                    );
+                const { credentialRecipient, sealCredentials } = await import(
+                    "@repo/shared/recovery-key-transport.ts"
+                );
+                signal.throwIfAborted();
+                const headers = serviceHeaders(csrfToken);
+                const recipient = await serviceJson(
+                    await fetch("/_core/admin/pro/activate/recipient", {
+                        method: "POST",
+                        signal,
+                        headers,
+                        cache: "no-store",
+                        body: "{}",
+                    }),
+                    credentialRecipient,
+                );
+                const sealed = await sealCredentials(
+                    "pro-activation",
+                    recipient,
+                    {
+                        productKey,
+                        ...(replacePending ? { replacePending: true } : {}),
+                    },
+                );
+                signal.throwIfAborted();
+
+                return serviceJson(
                     await fetch("/_core/admin/pro/activate", {
                         method: "POST",
                         signal,
-                        headers: serviceHeaders(csrfToken),
-                        body: JSON.stringify({
-                            productKey,
-                            ...(replacePending ? { replacePending: true } : {}),
-                        }),
+                        headers,
+                        body: JSON.stringify(sealed),
                     }),
                     proStatusSchema,
-                ),
-            );
+                );
+            });
             await client.cancelQueries({ queryKey: proQueryKey });
             await client.cancelQueries({
                 queryKey: instanceEntitlementsQueryKey,
@@ -92,7 +124,7 @@ export function ProPanel() {
                 void query.refetch();
             throw cause;
         }
-    }
+    };
     if (denied)
         return (
             <p role="alert">

@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { Readable, Transform } from "node:stream";
 
 import {
@@ -7,13 +7,11 @@ import {
     recoveryInputSchema,
     recoveryStatusSchema,
 } from "@repo/setup/recovery";
-import {
-    createRecoveryStartRecipient,
-    recoveryStartEnvelope,
-} from "@repo/shared/recovery-key-transport.ts";
+import { credentialEnvelope } from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
 import { extendRecoveryBodyDeadline } from "../lib/body-deadline.js";
+import type { credentialRecipients } from "../lib/credential-recipients.js";
 import {
     type RecoveryService,
     RecoveryServiceError,
@@ -22,8 +20,6 @@ import { SetupError } from "./errors.js";
 import { readSetupCookie } from "./security.js";
 
 const cookieName = "stashRecovery";
-const recipientLifetimeMs = 60_000;
-const maxPendingRecipients = 64;
 const validToken = (value: unknown): value is string =>
     typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 
@@ -55,7 +51,7 @@ interface Options {
     service: RecoveryService;
     signal(request: FastifyRequest): AbortSignal;
     origin(request: FastifyRequest): string;
-    clock(): number;
+    recipients: ReturnType<typeof credentialRecipients>;
     uploadTimeoutMs: number;
 }
 
@@ -63,25 +59,6 @@ interface Options {
 export const recoveryRoutes =
     (options: Options): FastifyPluginAsync =>
     async (scope) => {
-        const recipients = new Map<
-            string,
-            {
-                owner: string;
-                expiresAt: number;
-                timer: ReturnType<typeof setTimeout>;
-                key: ReturnType<typeof createRecoveryStartRecipient>;
-            }
-        >();
-
-        /** Discard the private key on expiry, consumption or shutdown. */
-        const discardRecipient = (id: string): void => {
-            clearTimeout(recipients.get(id)?.timer);
-            recipients.delete(id);
-        };
-        scope.addHook("onClose", async () => {
-            for (const id of recipients.keys()) discardRecipient(id);
-        });
-
         const uploads = new WeakMap<
             FastifyRequest,
             { token: string; size: number }
@@ -143,36 +120,20 @@ export const recoveryRoutes =
             "/recipient",
             {
                 bodyLimit: 1024,
-                config: { setupRecoveryRecipient: true },
+                config: { setupCredentialRecipient: true },
                 onRequest: async (request) => requireRecoveryTransport(request),
             },
             async (request) => {
                 const owner = accessToken(request);
                 if (!(await options.service.available()))
                     throw new RecoveryServiceError("unavailable");
-                if (recipients.size >= maxPendingRecipients)
-                    throw new SetupError("rate_limited", 429);
-
-                const id = randomUUID();
-                const key = createRecoveryStartRecipient(id);
-                const timer = setTimeout(
-                    () => discardRecipient(id),
-                    recipientLifetimeMs,
-                ).unref();
-                recipients.set(id, {
+                const recipient = await options.recipients.issue(
                     owner,
-                    expiresAt: options.clock() + recipientLifetimeMs,
-                    timer,
-                    key,
-                });
-                try {
-                    const { recipient } = await key;
-                    options.signal(request);
-                    return recipient;
-                } catch (error) {
-                    discardRecipient(id);
-                    throw error;
-                }
+                    "recovery-start",
+                    options.signal(request),
+                );
+                if (!recipient) throw new SetupError("rate_limited", 429);
+                return recipient;
             },
         );
         scope.post(
@@ -182,26 +143,21 @@ export const recoveryRoutes =
                 onRequest: async (request) => requireRecoveryTransport(request),
             },
             async (request, reply) => {
-                const sealed = recoveryStartEnvelope.safeParse(request.body);
+                const sealed = credentialEnvelope.safeParse(request.body);
                 if (!sealed.success)
                     throw new RecoveryServiceError("invalid_input");
                 const owner = accessToken(request);
-                const id = sealed.data.recipientId;
-                const entry = recipients.get(id);
-                if (!entry || entry.owner !== owner)
+                const opened = await options.recipients.open(
+                    owner,
+                    "recovery-start",
+                    sealed.data,
+                );
+                if (opened.status === "expired")
                     throw new RecoveryServiceError(
                         "recovery_recipient_expired",
                     );
-
-                // Consume before awaiting decryption so concurrent requests cannot reuse the key.
-                discardRecipient(id);
-                if (entry.expiresAt <= options.clock())
-                    throw new RecoveryServiceError(
-                        "recovery_recipient_expired",
-                    );
-                const { open } = await entry.key;
                 const input = recoveryInputSchema.safeParse(
-                    await open(sealed.data).catch(() => null),
+                    opened.status === "opened" ? opened.value : null,
                 );
                 if (!input.success)
                     throw new RecoveryServiceError("invalid_input");

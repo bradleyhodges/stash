@@ -1,3 +1,5 @@
+import { proActivationTransportMessage } from "@repo/setup/license";
+
 const messages = {
     backup_conflict:
         "Another remote backup is pending or its metadata changed.",
@@ -8,6 +10,9 @@ const messages = {
     backup_encryption_required:
         "Enable backup encryption and save a recovery key before uploading a remote backup.",
     invalid_request: "The Pro request is invalid.",
+    insecure_pro_activation_transport: proActivationTransportMessage,
+    credential_recipient_expired:
+        "The secure activation request expired. Try again.",
     invalid_credentials: "The saved Pro identity could not be verified.",
     invalid_license: "The product key or subscription could not be verified.",
     license_revoked: "The Pro license needs attention.",

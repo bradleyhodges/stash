@@ -1,20 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import {
+    credentialRecipient,
+    sealCredentials,
+} from "@repo/shared/recovery-key-transport.ts";
 import Fastify from "fastify";
 
 import { setupRoutes } from "../../src/setup/routes.js";
 import { setupInput } from "./fixtures.js";
 
-async function fixture() {
+async function fixture(origin = "https://stash.example.test") {
     let configured = false,
         writes = 0,
         now = Date.now();
+    let provisioned: unknown;
     const server = Fastify();
     await server.register(
         setupRoutes({
             secret: () => "setup-integration-secret-at-least-32-characters",
-            origin: "https://stash.example.test",
+            origin,
             clock: () => now,
             service: {
                 available: async () => !configured,
@@ -37,9 +42,10 @@ async function fixture() {
 
                     return { valid: true };
                 },
-                provision: async () => {
+                provision: async (input) => {
                     writes++;
                     configured = true;
+                    provisioned = input;
 
                     return { created: true, pro: "not_requested" };
                 },
@@ -54,7 +60,7 @@ async function fixture() {
     const cookie = status.headers["set-cookie"] as string;
     const headers = {
         host: "stash.example.test",
-        origin: "https://stash.example.test",
+        origin,
         cookie: cookie.split(";")[0],
         "x-stash-setup-token": status.json().csrfToken,
     };
@@ -64,6 +70,7 @@ async function fixture() {
         status,
         headers,
         writes: () => writes,
+        provisioned: () => provisioned,
         expire: () => {
             now += 31 * 60_000;
         },
@@ -172,4 +179,80 @@ test("setup requests bound size, credential checks, token age and cross-site sta
     } finally {
         await f.server.close();
     }
+});
+
+test("first-run setup accepts only a Stash Pro key sealed for the current setup token", async (t) => {
+    const f = await fixture();
+    t.after(() => f.server.close());
+
+    const productKey = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+    const payload = {
+        ...setupInput,
+        servicesMode: "stash-pro",
+        stashProProductKey: productKey,
+    };
+    const plaintext = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision",
+        headers: f.headers,
+        payload,
+    });
+    assert.equal(plaintext.statusCode, 400);
+    assert.equal(f.writes(), 0);
+
+    const issued = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision/recipient",
+        headers: f.headers,
+    });
+    assert.equal(issued.statusCode, 200);
+    assert.equal(issued.headers["cache-control"], "private, no-store");
+    const recipient = credentialRecipient.parse(issued.json());
+    const sealed = await sealCredentials("setup-pro", recipient, productKey);
+    const encrypted = { ...payload, stashProProductKey: sealed };
+    assert.equal(JSON.stringify(encrypted).includes(productKey), false);
+
+    const other = await f.server.inject({ url: "/_core/setup/status" });
+    const changedHeaders = {
+        ...f.headers,
+        cookie: String(other.headers["set-cookie"]).split(";")[0],
+        "x-stash-setup-token": other.json().csrfToken,
+    };
+    assert.notEqual(changedHeaders.cookie, f.headers.cookie);
+    const wrongOwner = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision",
+        headers: changedHeaders,
+        payload: encrypted,
+    });
+    assert.equal(wrongOwner.statusCode, 409);
+    assert.equal(wrongOwner.json().code, "credential_recipient_expired");
+    const correctOwner = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision",
+        headers: f.headers,
+        payload: encrypted,
+    });
+    assert.equal(correctOwner.statusCode, 201);
+    assert.deepEqual(f.provisioned(), payload);
+});
+
+test("remote HTTP keeps manual setup available and denies Pro key recipients", async (t) => {
+    const f = await fixture("http://stash.example.test");
+    t.after(() => f.server.close());
+
+    const denied = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision/recipient",
+        headers: f.headers,
+    });
+    assert.equal(denied.statusCode, 400);
+    assert.equal(denied.json().code, "insecure_pro_activation_transport");
+    const manual = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision",
+        headers: f.headers,
+        payload: setupInput,
+    });
+    assert.equal(manual.statusCode, 201);
 });

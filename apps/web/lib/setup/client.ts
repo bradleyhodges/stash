@@ -1,3 +1,6 @@
+import { proActivationTransportMessage } from "@repo/setup/license";
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import type { SetupInput } from "@repo/setup/schema";
 import { z } from "zod";
 
 const openStatusSchema = z.object({
@@ -25,6 +28,9 @@ export type OpenSetupStatus = z.infer<typeof openStatusSchema>;
 export type SetupResult = z.infer<typeof provisionSchema>;
 const messages = {
     invalid_input: "Check the setup fields and try again.",
+    insecure_pro_activation_transport: proActivationTransportMessage,
+    credential_recipient_expired:
+        "The secure activation request expired. Try again.",
     configured: "This instance is already configured. Sign in to continue.",
     csrf_invalid:
         "Your setup security token expired. Check setup status, then try again.",
@@ -94,6 +100,37 @@ export async function setupRequest<T>(
 }
 export const readSetupStatus = (signal: AbortSignal) =>
     setupRequest("status", statusSchema, signal);
+
+/** Keep the product key out of the provision request body until it has been sealed. */
+export const prepareSetupProvision = async (
+    input: SetupInput,
+    token: string,
+    signal: AbortSignal,
+) => {
+    if (input.servicesMode === "manual") return input;
+    if (!isSecureRecoveryOrigin(location.origin))
+        throw new SetupRequestError("insecure_pro_activation_transport", 400);
+    const { credentialRecipient, sealCredentials } = await import(
+        "@repo/shared/recovery-key-transport.ts"
+    );
+    signal.throwIfAborted();
+    const recipient = await setupRequest(
+        "provision/recipient",
+        credentialRecipient,
+        signal,
+        token,
+        {},
+    );
+    const sealed = await sealCredentials(
+        "setup-pro",
+        recipient,
+        input.stashProProductKey,
+    );
+    signal.throwIfAborted();
+
+    return { ...input, stashProProductKey: sealed };
+};
+
 export const validateSetupRedbark = (
     apiKey: string,
     token: string,

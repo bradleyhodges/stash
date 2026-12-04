@@ -28,11 +28,11 @@ const recoveryKeyExportResponse = z.strictObject({
     ciphertext: z.base64url().min(24).max(512),
 });
 
-export const recoveryStartRecipient = recoveryKeyExportRequest.extend({
+export const credentialRecipient = recoveryKeyExportRequest.extend({
     recipientId: z.uuid(),
 });
 
-export const recoveryStartEnvelope = recoveryKeyExportResponse.extend({
+export const credentialEnvelope = recoveryKeyExportResponse.extend({
     recipientId: z.uuid(),
 });
 
@@ -48,9 +48,14 @@ const decode = (value: string): Uint8Array =>
         (char) => char.charCodeAt(0),
     );
 
+export type CredentialPurpose =
+    | "recovery-start"
+    | "setup-pro"
+    | "pro-activation";
+
 /** Bind the HPKE context to the operation and recipient that issued it. */
-const restoreInfo = (recipientId: string) =>
-    encoder.encode(`stash:recovery-start:v1:${recipientId}`);
+const credentialInfo = (purpose: CredentialPurpose, recipientId: string) =>
+    encoder.encode(`stash:${purpose}:v1:${recipientId}`);
 
 /** Encapsulate before the caller reads or serializes any recovery credentials. */
 const createSender = async <T>(publicKey: string, info: Uint8Array) => {
@@ -122,17 +127,39 @@ export const createRecoveryKeyRecipient = async () => {
     };
 };
 
-/** Advertise the public half of a fresh server key for one restore submission. */
-export const createRecoveryStartRecipient = async (recipientId: string) => {
-    const { publicKey, open } = await createRecipient(restoreInfo(recipientId));
+/** Advertise a fresh server key for one credential submission. */
+export const createCredentialRecipient = async (
+    purpose: CredentialPurpose,
+    recipientId: string,
+) => {
+    const { publicKey, open } = await createRecipient(
+        credentialInfo(purpose, recipientId),
+    );
     return { recipient: { version: 1 as const, publicKey, recipientId }, open };
 };
 
-/** Seal the restore input to the server's single-use recipient before sending it. */
-export const sealRecoveryStart = async (
-    { publicKey, recipientId }: z.infer<typeof recoveryStartRecipient>,
+/** Seal credentials to a recipient for the intended operation. */
+export const sealCredentials = async (
+    purpose: CredentialPurpose,
+    { publicKey, recipientId }: z.infer<typeof credentialRecipient>,
     input: unknown,
 ) => {
-    const seal = await createSender(publicKey, restoreInfo(recipientId));
+    const seal = await createSender(
+        publicKey,
+        credentialInfo(purpose, recipientId),
+    );
     return { ...(await seal(input)), recipientId };
 };
+
+export const recoveryStartRecipient = credentialRecipient;
+export const recoveryStartEnvelope = credentialEnvelope;
+
+/** Prepare a recipient for a local or Stash Pro restore. */
+export const createRecoveryStartRecipient = (recipientId: string) =>
+    createCredentialRecipient("recovery-start", recipientId);
+
+/** Seal a local or Stash Pro restore submission. */
+export const sealRecoveryStart = (
+    recipient: z.infer<typeof credentialRecipient>,
+    input: unknown,
+) => sealCredentials("recovery-start", recipient, input);

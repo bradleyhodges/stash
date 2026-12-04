@@ -3,6 +3,7 @@
 import StashIconColour from "@repo/design-system/branding/stash/icon@colour.svg";
 import StashIconWhite from "@repo/design-system/branding/stash/icon@white.svg";
 import { Badge } from "@repo/design-system/components/badge";
+import { proActivationTransportMessage } from "@repo/setup/license";
 import { IconSettings, IconSparkles2Filled } from "@tabler/icons-react";
 import Image from "next/image";
 import { useEffect } from "react";
@@ -11,11 +12,13 @@ import { useFormContext } from "react-hook-form";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
+import { useSecureOrigin } from "@/lib/setup/use-secure-origin";
 
 export const ServicesModeStep = () => {
     const { setNextButtonDisabled, setCurrentStep, setPreviousStep } =
         useSetupStore();
     const { setValue } = useFormContext<FormSchema>();
+    const secureOrigin = useSecureOrigin();
 
     useEffect(() => {
         setNextButtonDisabled(true);
@@ -42,6 +45,7 @@ export const ServicesModeStep = () => {
                 <div className="w-full px-6">
                     <button
                         type="button"
+                        disabled={!secureOrigin}
                         className="group relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-primary bg-primary/5 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] transition-[background-color,box-shadow,scale] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
                         onClick={() => {
                             setValue("servicesMode", "stash-pro");
@@ -82,6 +86,11 @@ export const ServicesModeStep = () => {
                             </p>
                         </div>
                     </button>
+                    {!secureOrigin && (
+                        <p role="alert" className="mt-2 text-sm">
+                            {proActivationTransportMessage}
+                        </p>
+                    )}
                 </div>
 
                 <div className="relative flex flex-row items-center justify-center gap-2 before:absolute before:top-1/2 before:left-0 before:z-0 before:h-px before:w-full before:bg-gray-200/80 before:content-['']">

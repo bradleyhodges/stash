@@ -4,6 +4,10 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { closeDatabase } from "@repo/database/transaction";
+import {
+    credentialRecipient,
+    sealCredentials,
+} from "@repo/shared/recovery-key-transport.ts";
 import pg from "pg";
 
 import { readConfig } from "../../src/config.js";
@@ -115,6 +119,7 @@ test("first-run provisioning rolls back configuration failures and creates exact
         await assert.rejects(provisionInstance(setupInput, signal));
         // Start a second first-run scenario inside this disposable database only.
         await database.query('delete from stash."user"');
+        let activatedKey: string | undefined;
         app = await buildServer({
             config: readConfig({}),
             dependencies,
@@ -123,7 +128,8 @@ test("first-run provisioning rolls back configuration failures and creates exact
                 secret: () => "setup-native-integration-secret-at-least-32",
                 service: createSetupService({
                     pro: {
-                        activate: async () => {
+                        activate: async (productKey) => {
+                            activatedKey = productKey;
                             throw new Error(
                                 "private-activation-provider-details",
                             );
@@ -156,13 +162,25 @@ test("first-run provisioning rolls back configuration failures and creates exact
             cookie: status.headers.get("set-cookie")?.split(";")[0] ?? "",
             "x-stash-setup-token": initial.csrfToken,
         };
+        const issuance = await fetch(
+            `${origin}/_core/setup/provision/recipient`,
+            {
+                method: "POST",
+                headers,
+                body: "{}",
+            },
+        );
+        assert.equal(issuance.status, 200);
+        const recipient = credentialRecipient.parse(await issuance.json());
+        const productKey = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
+        const key = await sealCredentials("setup-pro", recipient, productKey);
         const created = await fetch(`${origin}/_core/setup/provision`, {
             method: "POST",
             headers,
             body: JSON.stringify({
                 ...setupInput,
                 servicesMode: "stash-pro",
-                stashProProductKey: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE",
+                stashProProductKey: key,
             }),
         });
         assert.equal(created.status, 201);
@@ -170,6 +188,7 @@ test("first-run provisioning rolls back configuration failures and creates exact
             created: true,
             pro: "needs_attention",
         });
+        assert.equal(activatedKey, productKey);
         assert.equal(
             (await getInstanceConfig()).redbark_api_key,
             `rbk_live_${setupInput.redbarkApiKey}`,

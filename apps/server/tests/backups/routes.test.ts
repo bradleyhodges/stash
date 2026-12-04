@@ -7,7 +7,11 @@ import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 
 import { JobAccessError } from "@repo/database/jobs/types";
-import { createRecoveryKeyRecipient } from "@repo/shared/recovery-key-transport.ts";
+import {
+    createRecoveryKeyRecipient,
+    credentialRecipient,
+    sealCredentials,
+} from "@repo/shared/recovery-key-transport.ts";
 import Fastify from "fastify";
 import { encode } from "next-auth/jwt";
 
@@ -57,6 +61,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     let configuredOrigin = origin;
     let admin = true;
     let activationError: Error | undefined;
+    let activationInput: unknown;
     const audit: string[] = [];
     const boundary = createAdministratorBoundary({
         secret: () => secret,
@@ -74,9 +79,13 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
             backups,
             pro: {
                 getStatus: async () => status,
-                activate: async (_key, signal) => {
+                activate: async (productKey, signal, options) => {
                     signal?.throwIfAborted();
                     if (activationError) throw activationError;
+                    activationInput = {
+                        productKey,
+                        replacePending: options?.replacePending,
+                    };
 
                     return status;
                 },
@@ -258,24 +267,67 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
         payload: { productKey: "a".repeat(25), credential: "injected" },
     });
     assert.equal(invalid.statusCode, 400);
+    const plaintext = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers,
+        payload: { productKey: "a".repeat(25) },
+    });
+    assert.equal(plaintext.statusCode, 400);
+    assert.equal(activationInput, undefined);
+    const productKey = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+    const sealActivation = async (replacePending = false) => {
+        const response = await app.inject({
+            method: "POST",
+            url: "/_core/admin/pro/activate/recipient",
+            headers,
+        });
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.headers["cache-control"], "private, no-store");
+        return sealCredentials(
+            "pro-activation",
+            credentialRecipient.parse(response.json()),
+            {
+                productKey,
+                replacePending,
+            },
+        );
+    };
+    const activation = await sealActivation(true);
+    assert.equal(JSON.stringify(activation).includes(productKey), false);
+    const newCsrf = "b".repeat(128);
+    const mismatch = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers: {
+            ...headers,
+            cookie: `__Secure-next-auth.session-token=${token}; csrfToken=${newCsrf}`,
+            "x-portal-csrf-token": newCsrf,
+        },
+        payload: activation,
+    });
+    assert.equal(mismatch.statusCode, 409);
+    assert.equal(activationInput, undefined);
+    const activate = (payload: Awaited<ReturnType<typeof sealActivation>>) =>
+        app.inject({
+            method: "POST",
+            url: "/_core/admin/pro/activate",
+            headers,
+            payload,
+        });
+    assert.equal((await activate(activation)).statusCode, 200);
+    assert.deepEqual(activationInput, { productKey, replacePending: true });
+    const replay = await activate(activation);
+    assert.equal(replay.statusCode, 409);
+    assert.equal(replay.json().code, "credential_recipient_expired");
     activationError = new Error(
         "secret-token filesystem-path database-password",
     );
-    const failed = await app.inject({
-        method: "POST",
-        url: "/_core/admin/pro/activate",
-        headers,
-        payload: { productKey: "a".repeat(25) },
-    });
+    const failed = await activate(await sealActivation());
     assert.equal(failed.statusCode, 503);
     assert.equal(failed.body.includes("secret-token"), false);
     activationError = new ProError("activation_conflict");
-    const taken = await app.inject({
-        method: "POST",
-        url: "/_core/admin/pro/activate",
-        headers,
-        payload: { productKey: "a".repeat(25) },
-    });
+    const taken = await activate(await sealActivation());
     assert.equal(taken.statusCode, 409);
     admin = false;
     const auditCount = audit.length;

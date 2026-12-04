@@ -1,3 +1,9 @@
+import { randomUUID, webcrypto } from "node:crypto";
+
+import {
+    createCredentialRecipient,
+    credentialEnvelope,
+} from "@repo/shared/recovery-key-transport.ts";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useFormContext } from "react-hook-form";
@@ -6,6 +12,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { FinishStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/finish";
 import { ProgressStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/progress";
 import { RedBarkStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/redbark";
+import { ServicesModeStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/services-mode";
 import { SetupForm } from "@/app/(routes)/(unauthenticated)/setup/form";
 import { SetupAccessGate } from "@/app/components/setup/access-gate";
 import { useSetupStore } from "@/app/state/setup";
@@ -65,6 +72,29 @@ const values = {
 };
 const response = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status });
+
+/** Receive the product key with the same HPKE handshake as the setup API. */
+const mockProtectedSetup = async (
+    fetcher: (url: string) => Promise<Response>,
+) => {
+    vi.stubGlobal("crypto", webcrypto);
+    const receiver = await createCredentialRecipient("setup-pro", randomUUID());
+    const submitted = vi.fn();
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+        if (url.endsWith("/provision/recipient"))
+            return response(receiver.recipient);
+        if (url.endsWith("/provision")) {
+            const body = String(options?.body);
+            const envelope = credentialEnvelope.parse(
+                JSON.parse(body).stashProProductKey,
+            );
+            expect(envelope.recipientId).toBe(receiver.recipient.recipientId);
+            submitted(body, await receiver.open(envelope));
+        }
+        return fetcher(url);
+    });
+    return submitted;
+};
 let root: Root | undefined;
 let container: HTMLDivElement;
 afterEach(async () => {
@@ -127,12 +157,15 @@ function Probe({ pro = false }: { pro?: boolean }) {
         </>
     );
 }
-async function click(text: string) {
+async function click(text: string, afterClick?: () => Promise<unknown>) {
     const button = [...container.querySelectorAll("button")].find(
         (node) => node.textContent === text,
     );
     expect(button).toBeTruthy();
-    await act(async () => button?.click());
+    await act(async () => {
+        button?.click();
+        await afterClick?.();
+    });
 }
 
 it("gates setup on real status and redirects an already configured instance without exposing fields", async () => {
@@ -237,15 +270,10 @@ it("validates a saved Redbark key explicitly and ignores a late response after t
 });
 
 it("keeps the created account usable when Pro activation needs attention", async () => {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) =>
-            response(
-                url.endsWith("/provision")
-                    ? { created: true, pro: "needs_attention" }
-                    : open,
-            ),
-        ),
+    const submitted = await mockProtectedSetup(async (url) =>
+        url.endsWith("/provision")
+            ? response({ created: true, pro: "needs_attention" })
+            : response(open),
     );
     signIn.mockResolvedValue({ ok: true });
     await render(
@@ -255,8 +283,13 @@ it("keeps the created account usable when Pro activation needs attention", async
     );
     await visible("Setup fields");
     await click("Fill setup");
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await visible("Your account was created. Stash Pro needs attention");
+    const [body, key] = submitted.mock.calls[0];
+    expect(key).toBe("ABCDE-FGHIJ-KLMNO-PQRST-UVWXY");
+    expect(body).not.toContain(key);
     expect(replace).not.toHaveBeenCalled();
     expect(
         container.querySelector('a[href="/settings/application#pro"]'),
@@ -265,6 +298,28 @@ it("keeps the created account usable when Pro activation needs attention", async
         container.querySelector<HTMLInputElement>('input[name="password"]')
             ?.value,
     ).toBe("");
+});
+
+it("keeps manual setup available when the browser is open over remote HTTP", async () => {
+    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    vi.stubGlobal("fetch", async () => response(open));
+    await render(
+        <SetupForm>
+            <ServicesModeStep />
+        </SetupForm>,
+    );
+    await visible(
+        "Open Stash over HTTPS or on localhost to activate Stash Pro",
+    );
+    const choices = [...container.querySelectorAll("button")];
+    expect(
+        choices.find((choice) => choice.textContent?.includes("Stash Pro"))
+            ?.disabled,
+    ).toBe(true);
+    expect(
+        choices.find((choice) => choice.textContent?.includes("Manual setup"))
+            ?.disabled,
+    ).toBe(false);
 });
 
 it("recovers a lost creation response using status and sign-in without sending a duplicate provision", async () => {
@@ -475,7 +530,7 @@ it("shows sign-in recovery after confirmed creation when automatic authenticatio
                 : open,
         ),
     );
-    vi.stubGlobal("fetch", request);
+    const submitted = await mockProtectedSetup(request);
     signIn.mockResolvedValue({
         ok: false,
         status: 401,
@@ -488,7 +543,9 @@ it("shows sign-in recovery after confirmed creation when automatic authenticatio
     );
     await visible("Setup fields");
     await click("Fill setup");
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await visible("Automatic sign-in could not be completed");
     expect(container.querySelector('a[href="/auth"]')).toBeTruthy();
     expect(

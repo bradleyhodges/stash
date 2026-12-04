@@ -1,5 +1,10 @@
+import { licenseKeySchema } from "@repo/setup/license";
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import { credentialEnvelope } from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
+
+import { credentialRecipients } from "../lib/credential-recipients.js";
 import type { RecoveryService } from "../services/recovery/service-contract.js";
 import { SetupError } from "./errors.js";
 import { recoveryCookie, recoveryRoutes } from "./recovery-routes.js";
@@ -21,7 +26,7 @@ declare module "fastify" {
     interface FastifyContextConfig {
         setupRecoveryAccess?: boolean;
         setupRecoveryControl?: boolean;
-        setupRecoveryRecipient?: boolean;
+        setupCredentialRecipient?: boolean;
         recoveryUpload?: boolean;
     }
 }
@@ -31,6 +36,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
     return async (scope) => {
         const clock = options.clock ?? Date.now;
         const security = createSetupSecurity(options);
+        const recipients = credentialRecipients(scope, clock);
         let windowStart = clock(),
             writes = 0,
             requests = 0;
@@ -114,7 +120,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
             }
             // Recipient issuance has the normal request limits and its own short-lived capacity.
             if (
-                !request.routeOptions.config.setupRecoveryRecipient &&
+                !request.routeOptions.config.setupCredentialRecipient &&
                 ++writes > 10
             )
                 throw new SetupError("rate_limited", 429);
@@ -157,11 +163,68 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
             );
         });
         scope.post(
+            "/provision/recipient",
+            { bodyLimit: 1024, config: { setupCredentialRecipient: true } },
+            async (request) => {
+                if (!isSecureRecoveryOrigin(security.origin(request)))
+                    throw new SetupError("insecure_pro_activation_transport");
+                const owner = security.requireCsrf(request);
+                const recipient = await recipients.issue(
+                    owner,
+                    "setup-pro",
+                    signal(request),
+                );
+                if (!recipient) throw new SetupError("rate_limited", 429);
+                return recipient;
+            },
+        );
+        scope.post(
             "/provision",
             { bodyLimit: 49_152 },
             async (request, reply) => {
+                const submitted = z
+                    .looseObject({
+                        servicesMode: z.enum(["manual", "stash-pro"]),
+                        stashProProductKey: z.unknown().optional(),
+                    })
+                    .safeParse(request.body);
+                if (!submitted.success) throw new SetupError("invalid_input");
+
+                // Unseal only the product key, then let provisioning validate the complete input.
+                const input = submitted.data;
+                if (input.servicesMode === "stash-pro") {
+                    if (!isSecureRecoveryOrigin(security.origin(request)))
+                        throw new SetupError(
+                            "insecure_pro_activation_transport",
+                        );
+                    const sealed = credentialEnvelope.safeParse(
+                        input.stashProProductKey,
+                    );
+                    if (!sealed.success) throw new SetupError("invalid_input");
+                    const owner = security.requireCsrf(request);
+                    const opened = await recipients.open(
+                        owner,
+                        "setup-pro",
+                        sealed.data,
+                    );
+                    if (opened.status === "expired")
+                        throw new SetupError(
+                            "credential_recipient_expired",
+                            409,
+                        );
+                    const key = licenseKeySchema.safeParse(
+                        opened.status === "opened" ? opened.value : null,
+                    );
+                    if (!key.success) throw new SetupError("invalid_input");
+                    input.stashProProductKey = key.data;
+                } else if (
+                    input.stashProProductKey !== undefined &&
+                    input.stashProProductKey !== ""
+                ) {
+                    throw new SetupError("invalid_input");
+                }
                 const result = await options.service.provision(
-                    request.body,
+                    input,
                     signal(request),
                 );
                 reply.header("Set-Cookie", security.cookie(request));
@@ -175,7 +238,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                     service: options.recovery,
                     signal,
                     origin: security.origin,
-                    clock,
+                    recipients,
                     uploadTimeoutMs: options.uploadTimeoutMs ?? 2 * 60 * 60_000,
                 }),
                 { prefix: "/recovery" },

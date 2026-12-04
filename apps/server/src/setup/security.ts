@@ -85,7 +85,7 @@ export const createSetupSecurity = (options: SetupSecurityOptions) => {
         if (request.headers.origin !== origin(request))
             throw new SetupError("csrf_invalid", 403);
     };
-    const requireCsrf = (request: FastifyRequest): void => {
+    const requireCsrf = (request: FastifyRequest): string => {
         requireOrigin(request);
         const submitted = request.headers["x-stash-setup-token"];
         if (
@@ -93,6 +93,7 @@ export const createSetupSecurity = (options: SetupSecurityOptions) => {
             readSetupCookie(request, cookieName) !== submitted
         )
             throw new SetupError("csrf_invalid", 403);
+        return submitted;
     };
     const token = (request: FastifyRequest): string => {
         const saved = readSetupCookie(request, cookieName);
