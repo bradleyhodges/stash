@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { test } from "node:test";
 
 import pg from "pg";
@@ -53,6 +53,11 @@ test("Pro issue notifications use the durable queue, current administrators and 
             retryable: false,
             since: "2026-10-30T00:00:00Z",
         };
+        const legacyKey = `pro-issue:v1:${createHash("sha256")
+            .update(
+                `stash-pro-issue:v1\0${issue.code}\0${new Date(issue.since).toISOString()}`,
+            )
+            .digest("hex")}`;
         const signal = () => AbortSignal.timeout(10_000);
         const sql = client;
         await sql.query(
@@ -81,11 +86,32 @@ test("Pro issue notifications use the durable queue, current administrators and 
                 assert.equal(rows.length, 1);
                 assert.equal(rows[0].user, "notice-a");
                 assert.equal(rows[0].event, "pro_issue");
+                assert.match(
+                    rows[0].dedupe_key,
+                    /^pro-issue:v2:[a-f0-9]{128}$/,
+                );
                 assert.equal(rows[0].payload.path, "/settings/application#pro");
                 assert.doesNotMatch(
                     JSON.stringify(rows),
                     /license_revoked|fingerprint|credential|2026-10-30/,
                 );
+            },
+        );
+
+        await t.test(
+            "a pre-upgrade email keeps its delivery identity",
+            async () => {
+                const existing = await sql.query(
+                    `UPDATE stash.notification_delivery SET dedupe_key=$1 RETURNING id`,
+                    [legacyKey],
+                );
+                await report(issue, signal());
+                const rows = await sql.query(
+                    `SELECT id,dedupe_key FROM stash.notification_delivery`,
+                );
+                assert.deepEqual(rows.rows, [
+                    { id: existing.rows[0].id, dedupe_key: legacyKey },
+                ]);
             },
         );
 
@@ -309,18 +335,31 @@ test("Pro issue notifications use the durable queue, current administrators and 
                     `INSERT INTO stash.push_subscription("user",endpoint_hash,subscription,label) VALUES ('notice-a',$1,'fixture','one'),('notice-a',$2,'fixture','two'),('notice-user',$3,'fixture','foreign')`,
                     ["a".repeat(128), "b".repeat(128), "c".repeat(128)],
                 );
+                const oldDevice = await sql.query(
+                    `INSERT INTO stash.notification_delivery("user",channel,event,dedupe_key,payload,device_id)
+                     SELECT "user",'push','pro_issue',$1||':'||id,'{"title":"Fixture","body":"Fixture","path":"/dashboard"}',id
+                     FROM stash.push_subscription WHERE "user"='notice-a' AND label='one'
+                     RETURNING id`,
+                    [legacyKey],
+                );
                 await Promise.all([
                     report(issue, signal()),
                     report(issue, signal()),
                 ]);
                 const rows = (
                     await sql.query(
-                        `SELECT d.device_id,s."user" FROM stash.notification_delivery d JOIN stash.push_subscription s ON s.id=d.device_id`,
+                        `SELECT d.id,d.dedupe_key,d.device_id,s."user" FROM stash.notification_delivery d JOIN stash.push_subscription s ON s.id=d.device_id`,
                     )
                 ).rows;
                 assert.equal(rows.length, 2);
                 assert.equal(new Set(rows.map((row) => row.device_id)).size, 2);
                 assert.ok(rows.every((row) => row.user === "notice-a"));
+                assert.ok(rows.some((row) => row.id === oldDevice.rows[0].id));
+                assert.ok(
+                    rows.some((row) =>
+                        /^pro-issue:v2:[a-f0-9]{128}:/.test(row.dedupe_key),
+                    ),
+                );
             },
         );
 
