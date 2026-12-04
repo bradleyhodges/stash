@@ -419,7 +419,7 @@ export const createArchive = async (options: {
  * may restore only after this resolves; it never modifies application data.
  */
 export async function extractArchive(options: {
-    source: string;
+    source: string | AsyncIterable<Buffer>;
     stagingDirectory: string;
     limits?: Partial<ArchiveLimits>;
     signal?: AbortSignal;
@@ -447,7 +447,9 @@ export async function extractArchive(options: {
     });
     let pumpError: unknown;
     const pumping = pipeline(
-        createReadStream(options.source),
+        typeof options.source === "string"
+            ? createReadStream(options.source)
+            : Readable.from(options.source, { objectMode: false }),
         createGunzip(),
         bound,
         archive,

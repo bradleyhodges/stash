@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import {
     mkdir,
     mkdtemp,
@@ -15,7 +15,10 @@ import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { createArchive } from "../../src/services/backups/archive.js";
 import { encryptArchive } from "../../src/services/backups/archive-crypto.js";
-import { prepareRecovery } from "../../src/services/recovery/prepare.js";
+import {
+    prepareRecovery,
+    RecoveryArchiveKeyError,
+} from "../../src/services/recovery/prepare.js";
 
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
     const root = await mkdtemp(join(tmpdir(), "stash-recovery-"));
@@ -46,33 +49,62 @@ async function fixture(t: { after(fn: () => Promise<void>): void }) {
         directories: [{ path: storage, prefix: "storage" }],
     });
     const recoveryKey = randomBytes(32),
-        encrypted = join(root, "backup.stashbackup");
+        encrypted = join(root, "backup.stashbackup"),
+        legacy = join(root, "legacy.stashbackup");
     await encryptArchive(archive, encrypted, recoveryKey);
+    const nonce = randomBytes(12);
+    const header = Buffer.concat([Buffer.from("STASHBK1"), nonce]);
+    const cipher = createCipheriv("aes-256-gcm", recoveryKey, nonce);
+    cipher.setAAD(header);
+    await writeFile(
+        legacy,
+        Buffer.concat([
+            header,
+            cipher.update(await readFile(archive)),
+            cipher.final(),
+            cipher.getAuthTag(),
+        ]),
+    );
     const workDirectory = join(root, "recovery");
 
-    return { root, archive, encrypted, recoveryKey, workDirectory, manifest };
+    return {
+        root,
+        archive,
+        encrypted,
+        legacy,
+        recoveryKey,
+        workDirectory,
+        manifest,
+    };
 }
 
 test("independent uploaded and remote recovery archives preserve originals and validate before returning private staging", async (t) => {
     const f = await fixture(t);
-    for (const source of [f.archive, f.encrypted]) {
+    for (const source of [f.archive, f.encrypted, f.legacy]) {
         const before = await readFile(source);
+        const checksum =
+            source === f.legacy
+                ? {
+                      sha256: createHash("sha256").update(before).digest("hex"),
+                      encryption: "aes-256-gcm" as const,
+                  }
+                : {
+                      sha512: createHash("sha512").update(before).digest("hex"),
+                      encryption:
+                          source === f.archive
+                              ? ("none" as const)
+                              : ("ml-kem-1024-chacha20-poly1305" as const),
+                  };
         let validated = false;
         const result = await prepareRecovery({
             source,
             workDirectory: f.workDirectory,
             key: f.recoveryKey.toString("hex"),
             signal: new AbortController().signal,
-            expected: {
-                size: before.length,
-                sha512: createHash("sha512").update(before).digest("hex"),
-                encryption:
-                    source === f.archive
-                        ? "none"
-                        : "ml-kem-1024-chacha20-poly1305",
-            },
-            validateDump: async (input) => {
+            expected: { size: before.length, ...checksum },
+            validateDump: async (input, directory) => {
                 assert.equal(await readFile(input, "utf8"), "PGDMP-fixture");
+                assert.deepEqual(await readdir(directory), ["contents"]);
                 validated = true;
             },
         });
@@ -140,6 +172,29 @@ test("bad keys, metadata, size limits and native validation failures leave no re
         }),
         /limits/,
     );
+});
+
+test("an invalid authentication tag fails before recovery parses the payload", async (t) => {
+    const f = await fixture(t);
+    const malformed = join(f.root, "malformed");
+    const encrypted = join(f.root, "malformed.stashbackup");
+    await writeFile(malformed, Buffer.alloc(512 * 1024));
+    await encryptArchive(malformed, encrypted, f.recoveryKey);
+    const tampered = await readFile(encrypted);
+    tampered[tampered.length - 1] ^= 1;
+    await writeFile(encrypted, tampered);
+
+    await assert.rejects(
+        prepareRecovery({
+            source: encrypted,
+            workDirectory: f.workDirectory,
+            key: f.recoveryKey.toString("hex"),
+            signal: new AbortController().signal,
+            validateDump: async () => assert.fail("Unexpected dump validation"),
+        }),
+        RecoveryArchiveKeyError,
+    );
+    assert.deepEqual(await readdir(f.workDirectory), []);
 });
 
 test("late cancellation after dump validation removes sensitive staging and preserves caller input", async (t) => {

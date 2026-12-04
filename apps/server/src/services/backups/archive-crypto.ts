@@ -2,14 +2,12 @@ import {
     createCipheriv,
     createDecipheriv,
     createSecretKey,
-    type DecipherChaCha20Poly1305,
-    type DecipherGCM,
     hkdfSync,
     type KeyObject,
     randomBytes,
 } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { open, unlink } from "node:fs/promises";
+import { type FileHandle, unlink } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
@@ -150,107 +148,119 @@ export const encryptArchive = async (
 };
 
 /**
- * Decrypt into a private staging file. The caller must not extract or restore from it
- * until this promise resolves because authentication completes at the end of the stream.
+ * Authenticate the entire encrypted payload before returning a plaintext reader.
+ * The caller must hold the private file handle and leave its contents unchanged until replay completes.
  */
-export const decryptArchive = async (
-    input: string,
-    output: string,
+export const readAuthenticatedArchive = async (
+    file: FileHandle,
     key: Uint8Array,
     signal?: AbortSignal,
-): Promise<void> => {
-    const recovery = recoverySecret(key);
+): Promise<AsyncIterable<Buffer>> => {
     signal?.throwIfAborted();
-    const file = await open(input, "r");
-    try {
-        const metadata = await file.stat();
-        const magic = Buffer.alloc(MAGIC.length);
-        if (
-            !metadata.isFile() ||
-            (await file.read(magic, 0, magic.length, 0)).bytesRead !==
-                magic.length
-        )
-            throw new Error("Invalid encrypted archive");
+    const recovery = recoverySecret(key);
+    const metadata = await file.stat();
+    const magic = Buffer.alloc(MAGIC.length);
+    if (
+        !metadata.isFile() ||
+        (await file.read(magic, 0, magic.length, 0)).bytesRead !== magic.length
+    )
+        throw new Error("Invalid encrypted archive");
 
-        const encryption = archiveEncryption(magic);
-        const encapsulationBytes =
-            encryption === PQ_BACKUP_ENCRYPTION ? KEM_CIPHERTEXT_BYTES : 0;
-        const headerBytes = magic.length + encapsulationBytes + NONCE_BYTES;
-        if (encryption === null || metadata.size < headerBytes + TAG_BYTES)
-            throw new Error("Invalid encrypted archive");
+    const encryption = archiveEncryption(magic);
+    const encapsulationBytes =
+        encryption === PQ_BACKUP_ENCRYPTION ? KEM_CIPHERTEXT_BYTES : 0;
+    const headerBytes = magic.length + encapsulationBytes + NONCE_BYTES;
+    const payloadEnd = metadata.size - TAG_BYTES;
+    if (encryption === null || payloadEnd < headerBytes)
+        throw new Error("Invalid encrypted archive");
 
-        const header = Buffer.alloc(headerBytes);
-        magic.copy(header);
-        const tag = Buffer.alloc(TAG_BYTES);
-        const [headerRead, tagRead] = await Promise.all([
-            file.read(
-                header,
+    const header = Buffer.alloc(headerBytes);
+    magic.copy(header);
+    const tag = Buffer.alloc(TAG_BYTES);
+    const [headerRead, tagRead] = await Promise.all([
+        file.read(
+            header,
+            magic.length,
+            headerBytes - magic.length,
+            magic.length,
+        ),
+        file.read(tag, 0, TAG_BYTES, payloadEnd),
+    ]);
+    if (
+        headerRead.bytesRead !== headerBytes - magic.length ||
+        tagRead.bytesRead !== TAG_BYTES
+    )
+        throw new Error("Invalid encrypted archive");
+
+    let material = recovery;
+    if (encryption === PQ_BACKUP_ENCRYPTION) {
+        const { secretKey } = recipientKeys(recovery);
+        try {
+            const encapsulation = header.subarray(
                 magic.length,
-                headerBytes - magic.length,
-                magic.length,
-            ),
-            file.read(tag, 0, TAG_BYTES, metadata.size - TAG_BYTES),
-        ]);
-        if (
-            headerRead.bytesRead !== headerBytes - magic.length ||
-            tagRead.bytesRead !== TAG_BYTES
-        )
-            throw new Error("Invalid encrypted archive");
-
-        const nonce = header.subarray(headerBytes - NONCE_BYTES);
-        const authTagLength = TAG_BYTES;
-        let decipher: DecipherChaCha20Poly1305 | DecipherGCM;
-        if (encryption === PQ_BACKUP_ENCRYPTION) {
-            const { secretKey } = recipientKeys(recovery);
-            try {
-                const encapsulation = header.subarray(
-                    magic.length,
-                    magic.length + encapsulationBytes,
-                );
-                // Invalid encapsulations yield a different secret and fail the payload tag check.
-                const material = payloadKey(
-                    ml_kem1024.decapsulate(encapsulation, secretKey),
-                );
-                decipher = createDecipheriv(
-                    "chacha20-poly1305",
-                    material,
-                    nonce,
-                    { authTagLength },
-                );
-            } finally {
-                secretKey.fill(0);
-            }
-        } else {
-            decipher = createDecipheriv("aes-256-gcm", recovery, nonce, {
-                authTagLength,
-            });
+                magic.length + encapsulationBytes,
+            );
+            // An invalid encapsulation derives a different key and fails payload authentication.
+            material = payloadKey(
+                ml_kem1024.decapsulate(encapsulation, secretKey),
+            );
+        } finally {
+            secretKey.fill(0);
         }
+    }
+    const nonce = header.subarray(headerBytes - NONCE_BYTES);
+    const options = { authTagLength: TAG_BYTES };
+
+    /** Confirm that both passes read the same owned ciphertext. */
+    const checkUnchanged = async () => {
+        const current = await file.stat();
+        if (
+            current.size !== metadata.size ||
+            current.mtimeMs !== metadata.mtimeMs ||
+            current.ctimeMs !== metadata.ctimeMs
+        )
+            throw new Error("Recovery archive changed");
+    };
+
+    /** Stream the exact payload range without transferring ownership of the file handle. */
+    const readPayload = async function* () {
+        signal?.throwIfAborted();
+        await checkUnchanged();
+        const decipher =
+            encryption === PQ_BACKUP_ENCRYPTION
+                ? createDecipheriv(
+                      "chacha20-poly1305",
+                      material,
+                      nonce,
+                      options,
+                  )
+                : createDecipheriv("aes-256-gcm", material, nonce, options);
         decipher.setAAD(header);
         decipher.setAuthTag(tag);
-        async function* decrypted() {
-            if (metadata.size > headerBytes + TAG_BYTES) {
-                const ciphertext = file.createReadStream({
-                    start: headerBytes,
-                    end: metadata.size - TAG_BYTES - 1,
-                    autoClose: false,
-                    signal,
-                });
-                for await (const chunk of ciphertext)
-                    yield decipher.update(chunk);
-            }
-            yield decipher.final();
+
+        const ciphertext = Buffer.alloc(256 * 1024);
+        let position = headerBytes;
+        while (position < payloadEnd) {
+            signal?.throwIfAborted();
+            const { bytesRead } = await file.read(
+                ciphertext,
+                0,
+                Math.min(ciphertext.length, payloadEnd - position),
+                position,
+            );
+            if (!bytesRead) throw new Error("Recovery archive changed");
+
+            position += bytesRead;
+            yield decipher.update(ciphertext.subarray(0, bytesRead));
         }
-        await writeExclusive(output, decrypted(), signal);
-    } catch (error) {
-        // A cleanup failure means sensitive staging data may remain, even after cancellation.
-        if (error instanceof AggregateError) throw error;
-        if (signal?.aborted)
-            throw new DOMException("Backup operation cancelled", "AbortError");
-        throw new Error(
-            "Backup could not be decrypted. Check the recovery key and archive.",
-            { cause: error },
-        );
-    } finally {
-        await file.close();
-    }
+        signal?.throwIfAborted();
+        const final = decipher.final();
+        await checkUnchanged();
+        yield final;
+    };
+
+    // Clear the plaintext from the verification pass without sending it to the archive parser.
+    for await (const chunk of readPayload()) chunk.fill(0);
+
+    return readPayload();
 };

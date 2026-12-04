@@ -1,15 +1,13 @@
 import { createHash } from "node:crypto";
-import { constants, createWriteStream } from "node:fs";
+import { constants } from "node:fs";
 import { lstat, mkdtemp, open, rm, statfs, unlink } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
-import { Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
-import { extractArchive } from "../backups/archive.js";
+import { type BackupManifest, extractArchive } from "../backups/archive.js";
 import {
     archiveEncryption,
-    decryptArchive,
+    readAuthenticatedArchive,
 } from "../backups/archive-crypto.js";
 import {
     type BackupIntegrity,
@@ -81,108 +79,124 @@ export async function prepareRecovery(options: Options) {
         before.size > maxArchive
     )
         throw new Error("Invalid recovery archive");
-    if ((await freeBytes(workDirectory)) < before.size * 2)
+    if ((await freeBytes(workDirectory)) < before.size)
         throw new Error("Insufficient recovery workspace");
     const staging = await mkdtemp(join(workDirectory, "candidate-"));
     const captured = join(staging, "archive.stashbackup");
+    const directory = join(staging, "contents");
+    let size = 0;
+    let encryption: BackupIntegrity["encryption"];
+    let manifest: BackupManifest;
     try {
-        const file = await open(
-            options.source,
-            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-        );
-        const legacyDigest = options.expected?.sha256 !== undefined;
-        const digest = createHash(legacyDigest ? "sha256" : "sha512");
-        let size = 0;
+        const capturedFile = await open(captured, "wx+", 0o600);
         try {
-            const actual = await file.stat();
-            if (
-                !actual.isFile() ||
-                actual.ino !== before.ino ||
-                actual.dev !== before.dev ||
-                actual.size !== before.size
-            )
-                throw new Error("Recovery archive changed");
-            await pipeline(
-                file.createReadStream({ autoClose: false }),
-                new Transform({
-                    transform(chunk: Buffer, _encoding, callback) {
+            // Use the same private descriptor for capture, authentication and replay.
+            await unlink(captured);
+            const legacyDigest = options.expected?.sha256 !== undefined;
+            const digest = createHash(legacyDigest ? "sha256" : "sha512");
+            const file = await open(
+                options.source,
+                constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+            );
+            try {
+                const actual = await file.stat();
+                if (
+                    !actual.isFile() ||
+                    actual.ino !== before.ino ||
+                    actual.dev !== before.dev ||
+                    actual.size !== before.size
+                )
+                    throw new Error("Recovery archive changed");
+
+                /** Hash the exact bounded bytes written to the private copy. */
+                const capture = async function* () {
+                    for await (const chunk of file.createReadStream({
+                        autoClose: false,
+                        signal,
+                    })) {
                         size += chunk.length;
-                        if (size > maxArchive || size > before.size)
-                            return callback(
-                                new Error("Recovery archive exceeds its limit"),
+                        if (size > before.size)
+                            throw new Error(
+                                "Recovery archive exceeds its limit",
                             );
                         digest.update(chunk);
-                        callback(null, chunk);
-                    },
-                }),
-                createWriteStream(captured, {
-                    flags: "wx",
-                    mode: 0o600,
-                    flush: true,
-                }),
-                { signal },
-            );
-            const after = await file.stat();
-            if (
-                size !== before.size ||
-                after.size !== before.size ||
-                after.mtimeMs !== actual.mtimeMs ||
-                after.ctimeMs !== actual.ctimeMs
-            )
-                throw new Error("Recovery archive changed");
-        } finally {
-            await file.close();
-        }
-        const checksum = digest.digest("hex");
-        const capturedFile = await open(captured, "r");
-        const header = Buffer.alloc(8);
-        try {
+                        yield chunk;
+                    }
+                };
+                await capturedFile.writeFile(capture(), { signal });
+                const after = await file.stat();
+                if (
+                    size !== before.size ||
+                    after.size !== before.size ||
+                    after.mtimeMs !== actual.mtimeMs ||
+                    after.ctimeMs !== actual.ctimeMs
+                )
+                    throw new Error("Recovery archive changed");
+            } finally {
+                await file.close();
+            }
+            const checksum = digest.digest("hex");
+            const header = Buffer.alloc(8);
             await capturedFile.read(header, 0, header.length, 0);
+            encryption = archiveEncryption(header) ?? "none";
+            if (
+                encryption === "none" &&
+                !header.subarray(0, 3).equals(Buffer.from([31, 139, 8]))
+            )
+                throw new Error("Unsupported recovery archive");
+            if (
+                options.expected &&
+                (options.expected.size !== size ||
+                    (options.expected.sha512 ?? options.expected.sha256) !==
+                        checksum ||
+                    options.expected.encryption !== encryption)
+            )
+                throw new Error("Recovery archive does not match its metadata");
+
+            let source: AsyncIterable<Buffer>;
+            if (encryption === "none") {
+                // Open the stream only if extraction reaches the point where it can read.
+                source = (async function* () {
+                    yield* capturedFile.createReadStream({
+                        start: 0,
+                        autoClose: false,
+                        signal,
+                    });
+                })();
+            } else {
+                if (!options.key || !/^[a-f0-9]{64}$/i.test(options.key))
+                    throw new RecoveryArchiveKeyError();
+
+                const key = Buffer.from(options.key, "hex");
+                try {
+                    source = await readAuthenticatedArchive(
+                        capturedFile,
+                        key,
+                        signal,
+                    );
+                } catch (error) {
+                    if (signal.aborted) throw error;
+                    throw new RecoveryArchiveKeyError();
+                } finally {
+                    key.fill(0);
+                }
+            }
+
+            ({ manifest } = await extractArchive({
+                source,
+                stagingDirectory: directory,
+                signal,
+                limits: {
+                    maxTotalBytes: Math.min(
+                        maxExpanded,
+                        await freeBytes(staging),
+                    ),
+                    maxFileBytes: Math.min(maxExpanded, 64 * 1024 ** 3),
+                },
+            }));
         } finally {
             await capturedFile.close();
         }
-        const encryption = archiveEncryption(header) ?? "none";
-        if (
-            encryption === "none" &&
-            !header.subarray(0, 3).equals(Buffer.from([31, 139, 8]))
-        )
-            throw new Error("Unsupported recovery archive");
-        if (
-            options.expected &&
-            (options.expected.size !== size ||
-                (options.expected.sha512 ?? options.expected.sha256) !==
-                    checksum ||
-                options.expected.encryption !== encryption)
-        )
-            throw new Error("Recovery archive does not match its metadata");
-        let source = captured;
-        if (encryption !== "none") {
-            if (!options.key || !/^[a-f0-9]{64}$/i.test(options.key))
-                throw new RecoveryArchiveKeyError();
-            source = join(staging, "decrypted.tar.gz");
-            try {
-                await decryptArchive(
-                    captured,
-                    source,
-                    Buffer.from(options.key, "hex"),
-                    signal,
-                );
-            } catch (error) {
-                if (signal.aborted || error instanceof AggregateError)
-                    throw error;
-                throw new RecoveryArchiveKeyError();
-            }
-        }
-        const directory = join(staging, "contents");
-        const { manifest } = await extractArchive({
-            source,
-            stagingDirectory: directory,
-            signal,
-            limits: {
-                maxTotalBytes: Math.min(maxExpanded, await freeBytes(staging)),
-                maxFileBytes: Math.min(maxExpanded, 64 * 1024 ** 3),
-            },
-        });
         instanceSecretsSchema.parse(
             await readPrivateJson(join(directory, "instance.json")),
         );
@@ -191,9 +205,6 @@ export async function prepareRecovery(options: Options) {
             staging,
             signal,
         );
-        signal.throwIfAborted();
-        if (source !== captured) await unlink(source);
-        await unlink(captured);
         signal.throwIfAborted();
 
         return {
