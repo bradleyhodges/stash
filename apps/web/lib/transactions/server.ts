@@ -605,22 +605,31 @@ async function presentFeed(
     const counterparts = new Map<string, TransferAccount>();
     const transactions = shaped.map((transaction, index): Transaction => {
         const row = rows[index];
+        const key = transactionKey(transaction);
         const account = accounts.get(
             JSON.stringify([
                 row.presentation_transfer_connection_id,
                 row.presentation_transfer_account_id,
             ]),
         );
-        if (account) counterparts.set(transactionKey(transaction), account);
-        if (!row.transfer_counterpart_id) return transaction;
+        if (account) counterparts.set(key, account);
 
+        // Scope each fragment to its connection and account without hashing on every render.
+        const digest = createHash("sha512")
+            .update(`stash:transaction-row:v2\0${key}`)
+            .digest()
+            .subarray(0, 32)
+            .toString("base64url");
         return {
             ...transaction,
-            transfer: {
-                direction:
-                    (transaction.amount ?? 0) < 0 ? "outgoing" : "incoming",
-                counterpartId: row.transfer_counterpart_id,
-            },
+            anchorId: `transaction-${digest}`,
+            ...(row.transfer_counterpart_id && {
+                transfer: {
+                    direction:
+                        (transaction.amount ?? 0) < 0 ? "outgoing" : "incoming",
+                    counterpartId: row.transfer_counterpart_id,
+                },
+            }),
         };
     });
 

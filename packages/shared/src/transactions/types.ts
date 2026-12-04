@@ -3,6 +3,8 @@ import type { RecordKind, RecordLink } from "../records/links";
 import type { Frequency } from "../wealth/types";
 
 export interface Transaction {
+    /** A server-generated fragment for rendered transaction rows. */
+    anchorId?: string;
     href?: string;
     links?: { account: RecordLink };
     id: string;

@@ -508,9 +508,6 @@ importers:
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
-      js-md5:
-        specifier: ^0.11.0
-        version: 0.11.0
       motion:
         specifier: ^14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8118,9 +8115,6 @@ packages:
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
     engines: {node: '>=10'}
-
-  js-md5@0.11.0:
-    resolution: {integrity: sha512-/H/cS7fFxJvOy/oIlkEdfWBOxggi8MQ24rZWUFCOfNYV0Y5E3hepUacQ0kbpdmsItul7l9gfiHa04hZnZR+osA==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -17593,8 +17587,6 @@ snapshots:
   jose@6.2.18: {}
 
   joycon@3.1.1: {}
-
-  js-md5@0.11.0: {}
 
   js-tokens@4.0.0: {}
 

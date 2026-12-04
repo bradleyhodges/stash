@@ -423,6 +423,21 @@ describe.skipIf(!integration)("native transaction read integration", () => {
         expect(result.total).toBe(2);
         expect(result.totalEntries).toBe(1);
         expect(result.transactions).toHaveLength(2);
+        const anchors = result.transactions.map((row) => row.anchorId);
+        expect(anchors).toEqual(
+            result.transactions.map((row) => {
+                const digest = createHash("sha512")
+                    .update(
+                        `stash:transaction-row:v2\0${JSON.stringify([row.connectionId, row.accountId, row.id])}`,
+                    )
+                    .digest()
+                    .subarray(0, 32)
+                    .toString("base64url");
+
+                return `transaction-${digest}`;
+            }),
+        );
+        expect(new Set(anchors).size).toBe(2);
         expect(
             result.transactions.map((row) => row.transfer?.direction),
         ).toEqual(["outgoing", "incoming"]);

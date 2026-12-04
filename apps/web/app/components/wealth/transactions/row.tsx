@@ -2,7 +2,6 @@
 
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import { md5 } from "js-md5";
 import Link from "next/link";
 
 import type {
@@ -22,12 +21,11 @@ export function TransactionRow({
     transaction: Transaction;
     categories: TransactionCategory[];
 }) {
-    const id = md5(JSON.stringify([row.connectionId, row.accountId, row.id]));
     const incoming = row.transfer?.direction === "incoming";
 
     return (
         <div
-            id={`transaction-${id}`}
+            id={row.anchorId}
             className="group text-body target:bg-info-soft grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-4 py-3 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6 xl:py-1"
         >
             <span
