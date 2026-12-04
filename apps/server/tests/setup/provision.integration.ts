@@ -93,7 +93,7 @@ test("first-run provisioning rolls back configuration failures and creates exact
         assert.equal(config.is_setup_complete, true);
         assert.equal(config.country, "AU");
         assert.equal(config.region, "WA");
-        assert.match(config.redbark_api_key, /^v1\./);
+        assert.equal(config.redbark_api_key.slice(0, 3), "v2.");
         assert.equal(config.stash_pro_product_key, null);
         const { getInstanceConfig } = await import(
             "@repo/database/instance-config"
