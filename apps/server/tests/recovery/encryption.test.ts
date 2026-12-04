@@ -41,6 +41,7 @@ test("explicit codecs retain existing v1 compatibility and keep keys independent
     assert.equal(original.decrypt(existingEnvelope(plaintext)), plaintext);
     assert.equal(original.decrypt(existingEnvelope("")), "");
     const first = original.encrypt(plaintext);
+    assert.match(first, /^v2\./);
     assert.notEqual(first, original.encrypt(plaintext));
     assert.equal(original.decrypt(first), plaintext);
     assert.throws(() => replacement.decrypt(first), DecryptionError);
@@ -82,7 +83,7 @@ test("wrong key, nonce, tag, ciphertext, malformed and oversized envelopes share
     const malformed = [
         "plaintext credential",
         "v1:legacy-envelope",
-        envelope.replace("v1.", "v2."),
+        envelope.replace("v2.", "v1."),
         `${envelope}.extra`,
         `${envelope}=`,
         "v1....",

@@ -1,0 +1,32 @@
+# Post-quantum encryption for Stash and Stash Pro
+
+## Backup and recovery
+
+New encrypted archives use ML-KEM-1024 to establish an independent secret for each archive, then ChaCha20-Poly1305 to protect the complete compressed archive. The recovery credential remains the same 32 random bytes users already save. The instance derives the recipient locally from that credential and keeps both the credential and any derived private key out of Stash Pro. The archive contains the database dump and application encryption key, so only transfer checked, encrypted archives to Pro.
+
+The v2 envelope is `STASHBK2` (8 ASCII bytes), ML-KEM-1024 encapsulation (1,568 bytes), nonce (12 bytes), ciphertext and authentication tag (16 bytes). The three header fields in that order are AEAD additional authenticated data. Both derivations use RFC 5869 HKDF-SHA-512 with an empty salt. Recipient seed derivation uses the 32 raw recovery key bytes and UTF-8 info `stash:backup:v2:ml-kem-1024:recipient` for 64 bytes. Payload-key derivation uses the raw KEM shared secret and UTF-8 info `stash:backup:v2:chacha20-poly1305:payload` for 32 bytes. The inner archive format is still 1.
+
+Stash streams archives to private, exclusive staging, and extracts plaintext only after the complete tag authenticates. SHA-512 covers the entire new stored file, including its envelope. Stash Pro verifies the envelope marker, size, digest and immutable Storage object identity. The instance authenticates the archive on restore. The existing AES-256-GCM envelope and SHA-256 remote metadata remain readable. Stash Pro rejects new plaintext reservations, and a legacy client cannot replace a current post-quantum backup.
+
+ML-KEM follows [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). ChaCha20-Poly1305 follows [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439). Archive confidentiality depends on the 256-bit recovery secret as well as the chosen algorithms. Stash protects the secret by keeping it on the trusted restore side. Keep exported recovery keys separate from their archives.
+
+## Crypto inventory
+
+| Surface | Compatibility and scope |
+| --- | --- |
+| Application-managed sensitive fields | New writes use a versioned ChaCha20-Poly1305 envelope with a domain-separated HKDF-SHA-512 key. Both repositories read existing AES-GCM values. Restoring and rekeying writes the current format. |
+| Setup, signup, password recovery and billing proofs | Application-issued proofs move to HMAC-SHA-512 or HS512. Readers honor compatible proofs already issued. |
+| Stash Pro licence identity and API abuse controls | Existing bearer digests, stored identifiers and versioned installation fingerprints use SHA-256. Existing credential length, stored identity and comparison semantics are part of the licensing contract. |
+| Passwords and managed authentication | Stash password verification uses scrypt. NextAuth session envelopes, Supabase access tokens, OAuth, TOTP and browser WebAuthn/passkeys rely on their protocol and provider implementations. |
+| Web Push | Browser subscriptions use the VAPID and Web Push standards through `web-push`. Those standards use P-256 and provider-defined wire formats. The stored VAPID private key uses the versioned local credential envelope. |
+| Provider integrations and transport | Stripe webhook signatures, signed Storage URLs and the TLS connection depend on the provider endpoints and client negotiation. ML-KEM establishes a shared secret. It cannot replace an RSA or elliptic-curve signature, and archive encryption is independent of transport encryption. |
+| Persistent checksums and content identifiers | Existing schema migration checksums, asset ETags and cache/content identities keep their recorded formats. A SHA-256 digest on an old record remains available where required to compare the record across upgrades. |
+
+PCC has no defined control set in either repository. This change provides an application cryptography inventory and recoverable archive encryption. A compliance assessment requires a named baseline and evidence from the deployment, providers and key-management process.
+
+## Rollout and verification
+
+1. Verify the envelope with a legacy AES fixture and an independent native ML-KEM reader. Exercise wrong keys, changed headers and tags, cancellation, archive limits, and restore staging cleanup.
+2. Apply the additive Stash Pro migration, then release its entitlement and scheduled verification Workers and portal. Keep both digest generations available for queued jobs and current backups.
+3. Release the Stash instance update. Verify the next scheduled run reaches `complete`, appears as **Post-quantum encrypted** in Pro, downloads with SHA-512 metadata and restores on a disposable instance using the existing recovery key.
+4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the recovery key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives or credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.

@@ -42,7 +42,12 @@ export const createSetupSecurity = (options: SetupSecurityOptions) => {
 
         return value;
     };
-    const signature = (value: string, request: FastifyRequest): string => {
+    /** Bind the proof to the setup origin and the supplied nonce. */
+    const signature = (
+        value: string,
+        request: FastifyRequest,
+        algorithm: "sha256" | "sha512" = "sha512",
+    ): string => {
         const secret = (options.secret ?? (() => process.env.AUTH_SECRET))();
         if (
             !secret ||
@@ -50,7 +55,7 @@ export const createSetupSecurity = (options: SetupSecurityOptions) => {
             (production && !usableAuthSecret(secret))
         )
             throw new SetupError("unavailable", 503);
-        return createHmac("sha256", secret)
+        return createHmac(algorithm, secret)
             .update(`stash:setup:${origin(request)}:${value}`)
             .digest("hex");
     };
@@ -60,14 +65,18 @@ export const createSetupSecurity = (options: SetupSecurityOptions) => {
     ): token is string => {
         if (
             typeof token !== "string" ||
-            !/^\d{13}\.[a-f0-9]{64}\.[a-f0-9]{64}$/.test(token)
+            !/^\d{13}\.[a-f0-9]{64}\.(?:[a-f0-9]{64}|[a-f0-9]{128})$/.test(
+                token,
+            )
         )
             return false;
         const [issued, nonce, supplied] = token.split(".");
         if (Number(issued) > clock() || clock() - Number(issued) >= lifetime)
             return false;
+        // Allow an already open setup form to finish within the original expiry window.
+        const algorithm = supplied.length === 64 ? "sha256" : "sha512";
         return timingSafeEqual(
-            Buffer.from(signature(`${issued}.${nonce}`, request)),
+            Buffer.from(signature(`${issued}.${nonce}`, request, algorithm)),
             Buffer.from(supplied),
         );
     };

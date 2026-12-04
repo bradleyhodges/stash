@@ -75,6 +75,10 @@ test("anonymous setup requires same-origin signed cookie and never reopens after
     try {
         assert.equal(f.status.headers["cache-control"], "private, no-store");
         assert.match(
+            f.status.json().csrfToken,
+            /^\d{13}\.[a-f0-9]{64}\.[a-f0-9]{128}$/,
+        );
+        assert.match(
             String(f.status.headers["set-cookie"]),
             /HttpOnly; SameSite=Strict.*Secure/,
         );

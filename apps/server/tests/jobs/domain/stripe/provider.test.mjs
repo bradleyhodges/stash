@@ -33,7 +33,7 @@ const row = {
 
 test("credentials are randomised, authenticated and bound to their owner", () => {
     const a = encryptStripeKey(key, "one");
-    assert.match(a, /^v1\./);
+    assert.match(a, /^v2\./);
     assert.notEqual(a, encryptStripeKey(key, "one"));
     assert.equal(decryptStripeKey(a, "one"), key);
     assert.throws(

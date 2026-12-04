@@ -60,6 +60,10 @@ const migrations = [
         "../drizzle/bootstrap/0021-transaction-annotation-budget-owner.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0022-stripe-credential-envelope.sql",
+        import.meta.url,
+    ),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the

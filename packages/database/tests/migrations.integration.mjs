@@ -74,7 +74,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 21);
+    assert.equal(manifest.length, 22);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -167,6 +167,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0019-redbark-request-gates.sql",
                 "0020-property-valuation-cooldown.sql",
                 "0021-transaction-annotation-budget-owner.sql",
+                "0022-stripe-credential-envelope.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -926,7 +927,7 @@ function legacyEnvelope(value, purpose, prefix = "v1:") {
 
 async function assertSecret(envelope, purpose, value) {
     const { decrypt } = await import("@repo/crypto");
-    assert.match(envelope, /^v1\./);
+    assert.match(envelope, /^v[12]\./);
     assert.notEqual(envelope, value);
     assert.deepEqual(JSON.parse(decrypt(envelope)), { purpose, value });
 }
