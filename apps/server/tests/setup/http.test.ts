@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { type ClientRequest, request } from "node:http";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -94,7 +95,7 @@ test("real HTTP POST body completion does not cancel asynchronous setup", {
 
 test("real client disconnect cancels the setup operation after its body was consumed", {
     timeout: 5000,
-}, async () => {
+}, async (t) => {
     let started = () => {},
         cancelled = () => {};
     const ready = new Promise<void>((resolve) => {
@@ -118,22 +119,47 @@ test("real client disconnect cancels the setup operation after its body was cons
             return { valid: true };
         },
     });
+    let client: ClientRequest | undefined;
     try {
-        const controller = new AbortController();
-        const response = fetch(`${f.origin}/_core/setup/redbark`, {
-            method: "POST",
-            headers: f.headers,
-            body: await sealedSetupBody(f.origin, f.headers, "redbark", {
-                apiKey: "test",
-            }),
-            signal: controller.signal,
+        const body = await sealedSetupBody(f.origin, f.headers, "redbark", {
+            apiKey: "test",
         });
-        const rejected = assert.rejects(response);
-        await ready;
-        controller.abort();
-        await rejected;
+        let settle = (_error: Error): void => {};
+        const outcome = new Promise<Error>((resolve) => {
+            settle = resolve;
+        });
+        client = request(
+            `${f.origin}/_core/setup/redbark`,
+            {
+                method: "POST",
+                headers: {
+                    ...f.headers,
+                    "content-length": Buffer.byteLength(body),
+                },
+                agent: false,
+                signal: t.signal,
+            },
+            (response) => {
+                response.resume();
+                settle(
+                    new Error(
+                        `Unexpected setup response: ${response.statusCode}`,
+                    ),
+                );
+            },
+        );
+        client.once("error", settle);
+        client.end(body);
+        const premature = await Promise.race([ready.then(() => null), outcome]);
+        if (premature) throw premature;
+
+        // Close the actual socket after the service opens the body and enters validation.
+        const disconnect = new Error("Fixture client disconnected");
+        client.destroy(disconnect);
+        assert.equal(await outcome, disconnect);
         await stopped;
     } finally {
+        client?.destroy();
         await f.server.close();
     }
 });
