@@ -143,10 +143,11 @@ const failureCode = (error: unknown): RecoveryErrorCode => {
     if (error instanceof RecoveryArchiveKeyError) return "wrong_key";
     if (error instanceof RecoveryStateError && error.code === "configured")
         return "configured";
-    if (error instanceof ProError)
-        return error.code === "data_unavailable"
-            ? "no_backup"
-            : "pro_unavailable";
+    if (error instanceof ProError) {
+        if (error.code === "data_unavailable") return "no_backup";
+        if (error.code === "pro_tls_failed") return error.code;
+        return "pro_unavailable";
+    }
     if (error instanceof Error && "code" in error && error.code === "ELOCKED")
         return "busy";
     if (

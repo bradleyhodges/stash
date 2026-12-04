@@ -715,6 +715,31 @@ test("an over-limit upload records a partial run with a downloadable encrypted l
     assert.equal(bytes, local.size);
 });
 
+test("a Pro TLS error records the fixed reason and retains the local archive", async (t) => {
+    const f = await fixture(t);
+    const service = createBackupService({
+        ...f.options,
+        upload: async () => {
+            throw new ProError("pro_tls_failed");
+        },
+    });
+    t.after(() => service.close());
+    await service.recoveryKey();
+    await service.updateSettings(1, { remote: true });
+
+    const result = await createBackupJob(service).run({
+        signal: new AbortController().signal,
+        runId: "backup-tls-failed",
+    });
+    assert.deepEqual(sanitizeJobResult(result), {
+        status: "partial",
+        counts: { processed: 1, succeeded: 1, failed: 1 },
+        errorCode: "pro_tls_failed",
+    });
+    const [local] = await service.list();
+    assert.equal(local.encryption, "ml-kem-1024-chacha20-poly1305");
+});
+
 test("retention failure records its filesystem cause and keeps the new local backup", async (t) => {
     const f = await fixture(t);
     await f.service.updateSettings(1, { encryption: false });

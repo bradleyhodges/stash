@@ -187,6 +187,24 @@ it("activation refreshes member branding from the confirmed response without cac
     ).toHaveLength(2);
 });
 
+it("shows a fixed Pro TLS message while retaining confirmed features", async () => {
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+            response({
+                ...pro,
+                state: "issue",
+                issue: { code: "pro_tls_failed", retryable: true, since: date },
+            }),
+        ),
+    );
+    await render(<ProPanel />);
+    await visible("Remote backups");
+    expect(container.textContent).toContain(
+        "Stash could not connect securely to Pro. Check this server’s trusted certificates and TLS proxy settings.",
+    );
+});
+
 it("keeps confirmed Pro features during a licensing issue and requires an explicit pending replacement", async () => {
     const issue = {
         ...pro,
@@ -558,6 +576,11 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
                                     id: "01JCCCCCCCCCCCCCCCCCCCCCCC",
                                     error_code: "remote_encryption_required",
                                 },
+                                {
+                                    ...partial,
+                                    id: "01JDDDDDDDDDDDDDDDDDDDDDDD",
+                                    error_code: "pro_tls_failed",
+                                },
                             ],
                         }
                       : {
@@ -581,6 +604,9 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
     );
     expect(container.textContent).toContain(
         "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
+    );
+    expect(container.textContent).toContain(
+        "The local backup was saved. Check this server’s trusted certificates and TLS proxy settings before retrying the Pro upload.",
     );
     const link = container.querySelector<HTMLAnchorElement>("a[download]");
     expect(link?.getAttribute("href")).toBe(

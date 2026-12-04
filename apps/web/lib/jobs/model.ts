@@ -35,6 +35,10 @@ const errors = new Map([
         "remote_encryption_required",
         "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
     ],
+    [
+        "pro_tls_failed",
+        "The local backup was saved. Check this server’s trusted certificates and TLS proxy settings before retrying the Pro upload.",
+    ],
     ["lease_lost", "The run lost ownership before it finished."],
     ["runtime_stopped", "The server stopped before this run finished."],
     ["deadline_exceeded", "The run exceeded its time limit."],

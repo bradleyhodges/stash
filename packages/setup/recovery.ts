@@ -38,6 +38,7 @@ export const recoveryErrorCodeSchema = z.enum([
     "wrong_key",
     "no_backup",
     "pro_unavailable",
+    "pro_tls_failed",
     "access_denied",
     "too_large",
     "storage_unavailable",

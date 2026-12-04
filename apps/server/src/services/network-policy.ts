@@ -42,6 +42,13 @@ const proFetchTls = {
     ciphers: "TLS_CHACHA20_POLY1305_SHA256",
     ecdhCurve: "X25519MLKEM768",
 } as const;
+const certificateErrors = new Set([
+    "DEPTH_ZERO_SELF_SIGNED_CERT",
+    "SELF_SIGNED_CERT_IN_CHAIN",
+    "UNABLE_TO_GET_ISSUER_CERT",
+    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+]);
 const unavailableCodes = new Set([
     "ECONNREFUSED",
     "ECONNRESET",
@@ -246,7 +253,30 @@ export function createProNetwork(options: Options) {
     const client = createNetworkClient(load, options.dns, proFetchTls);
 
     return {
-        fetch: client.fetch,
+        /** Keep TLS failures actionable for API requests and signed backup transfers. */
+        async fetch(
+            input: Parameters<typeof client.fetch>[0],
+            init?: RequestInit,
+        ): Promise<Response> {
+            try {
+                return await client.fetch(input, init);
+            } catch (error) {
+                // Native fetch wraps the TLS exception in a TypeError.
+                const cause = error instanceof TypeError ? error.cause : null;
+                if (
+                    cause instanceof Error &&
+                    "code" in cause &&
+                    typeof cause.code === "string" &&
+                    (/^(?:ERR_SSL_|ERR_TLS_|CERT_)/.test(cause.code) ||
+                        certificateErrors.has(cause.code))
+                )
+                    throw new ProError("pro_tls_failed", undefined, undefined, {
+                        cause,
+                    });
+
+                throw error;
+            }
+        },
         /** Gate and drain policy writers, including loaders whose original caller already canceled. */
         async pause(settings: { signal?: AbortSignal } = {}) {
             cancelled(settings.signal);

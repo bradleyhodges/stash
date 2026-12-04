@@ -52,5 +52,6 @@ export interface BackupResult {
         | "remote_failed"
         | "remote_encryption_required"
         | "remote_archive_too_large"
+        | "pro_tls_failed"
     )[];
 }

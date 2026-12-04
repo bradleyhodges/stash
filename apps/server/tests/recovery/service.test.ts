@@ -16,6 +16,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import type { RecoveryStatus } from "@repo/setup/recovery";
 
+import { ProError } from "../../src/services/pro/errors.js";
 import { createRecoveryService } from "../../src/services/recovery/service.js";
 
 const token = "b".repeat(64);
@@ -376,6 +377,35 @@ test("Pro recovery activates the supplied key, checks capacity and passes verifi
         ).includes(productKey),
         false,
     );
+});
+
+test("Pro recovery exposes the fixed TLS failure without internal certificate details", async (t) => {
+    const f = await fixture(t, {
+        pro: {
+            activate: async () => {
+                throw new ProError("pro_tls_failed", undefined, undefined, {
+                    cause: new Error("internal certificate details"),
+                });
+            },
+            getRemoteBackup: async () => null,
+            downloadRemote: async () => {
+                assert.fail("A failed TLS connection cannot reach download");
+            },
+        },
+    });
+    await f.service.begin(
+        {
+            source: "pro",
+            encryptionKey: "",
+            productKey: "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA",
+        },
+        token,
+        signal(),
+    );
+    const status = await terminal(f.service);
+    assert.equal(status.phase, "failed");
+    assert.equal(status.errorCode, "pro_tls_failed");
+    assert.doesNotMatch(JSON.stringify(status), /internal certificate details/);
 });
 
 test("a second initialized manager cannot replace a durable operation whose resource cleanup failed", async (t) => {

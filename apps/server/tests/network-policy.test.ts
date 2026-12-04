@@ -21,6 +21,7 @@ import { promisify } from "node:util";
 import type { NetworkSettings } from "@repo/network/settings";
 
 import { createProNetwork } from "../src/services/network-policy.js";
+import { ProError } from "../src/services/pro/errors.js";
 import { createProService } from "../src/services/pro/service.js";
 import { proFixtureKey } from "./pro/state-fixture.js";
 
@@ -159,7 +160,9 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
     const aes = "TLS_AES_256_GCM_SHA384";
     const hybrid = "X25519MLKEM768";
     const tlsErrorCode = (error: unknown): string => {
-        const cause = error instanceof Error ? error.cause : undefined;
+        assert.ok(error instanceof ProError && error.retryable);
+        assert.equal(error.code, "pro_tls_failed");
+        const cause = error.cause;
         return cause instanceof Error && "code" in cause
             ? String(cause.code)
             : "";
@@ -201,6 +204,14 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
             network.fetch(`https://localhost:${port}`),
             (error: unknown) => /SSL.*HANDSHAKE/.test(tlsErrorCode(error)),
         );
+
+    const untrusted = await listen({ ciphers: chacha, ecdhCurve: hybrid });
+    setDefaultCACertificates(trusted);
+    await assert.rejects(
+        network.fetch(`https://localhost:${untrusted}`),
+        (error: unknown) =>
+            tlsErrorCode(error) === "DEPTH_ZERO_SELF_SIGNED_CERT",
+    );
 });
 
 test("an active Pro heartbeat reaches HTTP with healthy false during database outage and after restart", async (t) => {

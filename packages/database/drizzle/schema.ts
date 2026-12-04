@@ -194,7 +194,7 @@ export const job_runInStash = stash.table.withRLS(
         ),
         check(
             "job_run_error_code_check",
-            sql`${table.error_code} IN ('provider_unavailable','work_failed','lease_lost','runtime_stopped','deadline_exceeded','remote_archive_too_large','remote_encryption_required')`,
+            sql`${table.error_code} IN ('provider_unavailable','work_failed','lease_lost','runtime_stopped','deadline_exceeded','remote_archive_too_large','remote_encryption_required','pro_tls_failed')`,
         ),
         check(
             "job_run_check",

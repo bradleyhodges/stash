@@ -29,6 +29,7 @@ export const jobResultErrorCodes = [
     "work_failed",
     "remote_archive_too_large",
     "remote_encryption_required",
+    "pro_tls_failed",
 ] as const;
 type JobResultErrorCode = (typeof jobResultErrorCodes)[number];
 export type JobErrorCode =

@@ -654,6 +654,11 @@ export function createBackupService(options: BackupServiceOptions) {
                                         warnings.push(
                                             "remote_archive_too_large",
                                         );
+                                    else if (
+                                        error instanceof ProError &&
+                                        error.code === "pro_tls_failed"
+                                    )
+                                        warnings.push("pro_tls_failed");
                                     else warnings.push("remote_failed");
 
                                     reportFailure(

@@ -83,6 +83,10 @@ const migrations = [
         import.meta.url,
     ),
     new URL(`../drizzle/bootstrap/${sha512LedgerMigration}`, import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0028-pro-backup-tls-outcome.sql",
+        import.meta.url,
+    ),
 ];
 const legacyLedgerLength = migrations.findIndex((url) =>
     url.pathname.endsWith(`/${sha512LedgerMigration}`),

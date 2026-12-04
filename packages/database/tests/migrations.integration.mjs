@@ -125,7 +125,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 27);
+    assert.equal(manifest.length, 28);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
     assert.ok(
@@ -133,7 +133,7 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
             .slice(0, 26)
             .every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)),
     );
-    assert.equal(manifest[26].sha256, null);
+    assert.ok(manifest.slice(26).every((entry) => entry.sha256 === null));
     await isolatedDatabase(async (database) => {
         await assert.rejects(
             migrateDatabase(database, { through: "unknown.sql" }),
@@ -314,6 +314,7 @@ test("backup job outcome migration preserves history and accepts fixed upload re
             );
         await addReason("remote_archive_too_large");
         await addReason("remote_encryption_required");
+        await addReason("pro_tls_failed");
         await assert.rejects(addReason("untrusted-provider-text"), {
             code: "23514",
         });
@@ -325,6 +326,7 @@ test("backup job outcome migration preserves history and accepts fixed upload re
             ).rows.map((row) => row.error_code),
             [
                 "provider_unavailable",
+                "pro_tls_failed",
                 "remote_archive_too_large",
                 "remote_encryption_required",
             ],
@@ -383,6 +385,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0025-backup-job-outcomes.sql",
                 "0026-merchant-logo-sha512.sql",
                 "0027-migration-ledger-sha512.sql",
+                "0028-pro-backup-tls-outcome.sql",
             ],
         );
         const budgetReference = await database.query(`

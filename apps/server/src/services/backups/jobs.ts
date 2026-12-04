@@ -65,7 +65,8 @@ export function createBackupJob(service: {
             const uploadReason = warnings.find(
                 (warning) =>
                     warning === "remote_archive_too_large" ||
-                    warning === "remote_encryption_required",
+                    warning === "remote_encryption_required" ||
+                    warning === "pro_tls_failed",
             );
             return {
                 status: "partial",
