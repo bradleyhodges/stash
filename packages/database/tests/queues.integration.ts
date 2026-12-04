@@ -19,7 +19,10 @@ async function main() {
                     other = randomUUID(),
                     user = `test-queue-${randomUUID()}`,
                     account = `account-${randomUUID()}`;
-                const credential = createHash("sha256")
+                const credential = createHash("sha512")
+                    .update(owner)
+                    .digest("hex");
+                const legacyCredential = createHash("sha256")
                     .update(owner)
                     .digest("hex");
                 await sql`insert into stash."user"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
@@ -40,18 +43,63 @@ async function main() {
                         commandSchema.parse({ credential, ...data, action }),
                     );
                 assert.deepEqual(await rb("renew"), { owned: true });
-                await rb("profile", { enqueue: true });
+                // Simulate a restarted importer with old and new gates for the same provider key.
+                await sql`insert into stash.redbark_request_gate
+                    (credential_id, operation, scope_id, retry_at, snapshot_pending, error_code, request_id)
+                    values (${legacyCredential}, 'get_me', '', now()+interval '120 seconds', true, 'rate_limit_exceeded', 'legacy-profile'),
+                        (${legacyCredential}, 'list_institutions', '', now()+interval '180 seconds', false, 'rate_limit_exceeded', 'legacy-read'),
+                        (${legacyCredential}, 'list_connections', 'scoped', now()+interval '60 seconds', false, 'rate_limit_exceeded', 'legacy-scoped')`;
                 await rb("cooldown", {
                     operations: ["get_me"],
                     scope: "",
-                    delay_seconds: 120,
+                    delay_seconds: 60,
                     code: "rate_limit_exceeded",
                     request_id: "fixture-profile",
                 });
-                assert.deepEqual(await rb("profile", { enqueue: false }), {
-                    deferred: true,
-                    enqueue: true,
+                await rb("cooldown", {
+                    operations: ["list_connections"],
+                    scope: "scoped",
+                    delay_seconds: 120,
+                    code: "rate_limit_exceeded",
+                    request_id: "fixture-scoped",
                 });
+                const profile = {
+                    enqueue: false,
+                    legacy_credential: legacyCredential,
+                };
+                await assert.rejects(
+                    () =>
+                        redbarkInTransaction(
+                            sql,
+                            other,
+                            commandSchema.parse({
+                                action: "profile",
+                                credential,
+                                ...profile,
+                            }),
+                        ),
+                    /lease_or_revision_lost/,
+                );
+                for (const replay of [profile, profile])
+                    assert.deepEqual(await rb("profile", replay), {
+                        deferred: true,
+                        enqueue: true,
+                    });
+                assert.deepEqual(
+                    (
+                        await sql<
+                            { request_id: string }[]
+                        >`select request_id from stash.redbark_request_gate
+                        where credential_id=${credential} order by operation`
+                    ).map((row) => row.request_id),
+                    ["legacy-profile", "fixture-scoped", "legacy-read"],
+                );
+                assert.equal(
+                    (
+                        await sql`select 1 from stash.redbark_request_gate where credential_id=${legacyCredential}`
+                    ).length,
+                    0,
+                );
                 await sql`update stash.redbark_request_gate set retry_at=now()
                     where credential_id=${credential} and operation='get_me'`;
                 assert.deepEqual(await rb("profile", { enqueue: false }), {
@@ -81,6 +129,9 @@ async function main() {
                     (await rb("profile", { enqueue: false })).enqueue,
                     false,
                 );
+                assert.deepEqual(await rb("next", { account }), {
+                    waiting: true,
+                });
                 await rb("cooldown", {
                     operations: ["list_institutions", "list_connections"],
                     scope: "",
@@ -95,7 +146,7 @@ async function main() {
                     waiting: true,
                 });
                 assert.ok(
-                    (await rb("next", { account, credential: "b".repeat(64) }))
+                    (await rb("next", { account, credential: "b".repeat(128) }))
                         .task,
                 );
                 await sql`update stash.redbark_request_gate set retry_at=now() where credential_id=${credential}`;

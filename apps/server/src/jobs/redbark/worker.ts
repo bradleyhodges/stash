@@ -19,6 +19,8 @@ import type { Store } from "./store.ts";
 export interface WorkerOptions {
     client: RedbarkClient;
     credentialId: string;
+    /** Locate older persisted gates for the same provider key during the leased profile check. */
+    legacyCredentialId: string;
     store: Store;
     baseUrl: string;
     enqueue: boolean;
@@ -79,6 +81,7 @@ export const consume = async (options: WorkerOptions) => {
         // Charge the profile read to the cheap tier and honour an earlier process's cooldown.
         const gate = await store.call("profile", {
             credential,
+            legacy_credential: options.legacyCredentialId,
             enqueue: options.enqueue,
         });
         if (gate.deferred)

@@ -11,7 +11,7 @@ import { enqueueCycle, finishCycle, nextTask } from "./queue";
 
 export const jsonObject = z.record(z.string(), z.json());
 export const REDBARK_CONSUMER_LEASE_SECONDS = 330;
-const credentialId = z.string().regex(/^[0-9a-f]{64}$/);
+const credentialId = z.string().regex(/^[0-9a-f]{128}$/);
 export const jobSchema = z.object({
     key: z.string().min(1).max(500),
     operation: z.string().min(1).max(150),
@@ -28,6 +28,10 @@ export const commandSchema = z.discriminatedUnion("action", [
     z.object({
         action: z.literal("profile"),
         credential: credentialId,
+        legacy_credential: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .optional(),
         enqueue: z.boolean(),
     }),
     z.object({
