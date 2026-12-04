@@ -1,52 +1,11 @@
-import type { ConnectionOptions } from "node:tls";
-
 import { Dispatcher, Pool } from "undici";
 
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
+import { selectTlsPolicy, type TlsPolicySelection } from "./tls";
 
 const MAX_ORIGINS = 64;
 const MAX_REQUESTS_PER_ORIGIN = 64;
-const certificateErrors = new Set([
-    "DEPTH_ZERO_SELF_SIGNED_CERT",
-    "SELF_SIGNED_CERT_IN_CHAIN",
-    "UNABLE_TO_GET_ISSUER_CERT",
-    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-]);
-
-/** Restrict protocol negotiation and require peer verification for HTTPS. */
-export type FetchTlsPolicy = Pick<
-    ConnectionOptions,
-    "ciphers" | "ecdhCurve" | "minVersion"
->;
-
-/** Resolve an optional TLS override when a new HTTPS origin pool is created. */
-export type FetchTls =
-    | FetchTlsPolicy
-    | ((origin: string) => FetchTlsPolicy | undefined);
-
-/** Strict policy for services that support authenticated hybrid TLS. */
-export const hybridFetchTls = {
-    minVersion: "TLSv1.3",
-    ciphers: "TLS_CHACHA20_POLY1305_SHA256",
-    ecdhCurve: "X25519MLKEM768",
-} as const satisfies FetchTlsPolicy;
-
-/** Identify the TLS exception wrapped by native fetch so callers can report a secure connection failure. */
-export const fetchTlsErrorCause = (error: unknown): Error | undefined => {
-    const cause = error instanceof TypeError ? error.cause : undefined;
-    if (
-        cause instanceof Error &&
-        "code" in cause &&
-        typeof cause.code === "string" &&
-        (/^(?:ERR_SSL_|ERR_TLS_|CERT_)/.test(cause.code) ||
-            certificateErrors.has(cause.code))
-    )
-        return cause;
-
-    return undefined;
-};
 
 /** Bound live origins and queued requests independently of Undici's connection pools. */
 export class NetworkDispatcher extends Dispatcher {
@@ -60,7 +19,7 @@ export class NetworkDispatcher extends Dispatcher {
         private readonly policy: NetworkPolicy,
         private readonly dns: NetworkDns,
         private readonly onActivity: () => void,
-        private readonly fetchTls?: FetchTls,
+        private readonly tlsPolicy?: TlsPolicySelection,
     ) {
         super();
     }
@@ -97,9 +56,10 @@ export class NetworkDispatcher extends Dispatcher {
             if (this.pools.size >= MAX_ORIGINS) {
                 this.evictIdlePool();
             }
-            const policy =
-                origin.protocol === "https:" ? this.fetchTls : undefined;
-            const tls = typeof policy === "function" ? policy(key) : policy;
+            const tls =
+                origin.protocol === "https:"
+                    ? selectTlsPolicy(this.tlsPolicy, key)
+                    : undefined;
             pool = new Pool(key, {
                 connections: 8,
                 pipelining: 1,

@@ -168,6 +168,36 @@ test("provider rejection records status and retry policy without reading respons
     assert.doesNotMatch(JSON.stringify(failures), /private-provider-body/);
 });
 
+test("TLS failures surface a secure connection error without retrying an uncertain delivery", async () => {
+    const { deliver } = await import("../transport");
+    const failures: LogDetails[] = [];
+    const input = deliveryInput();
+    const cause = Object.assign(
+        new Error(`Invalid peer for ${input.credential}`),
+        {
+            code: "ERR_TLS_CERT_ALTNAME_INVALID",
+        },
+    );
+    const result = await deliver(input, new AbortController().signal, {
+        request: async () => {
+            throw new TypeError("fetch failed", { cause });
+        },
+        push: async () => {
+            throw new Error("unexpected push");
+        },
+        reportFailure: (details) => {
+            failures.push(details);
+        },
+    });
+
+    assert.deepEqual(result, {
+        status: "uncertain",
+        code: "provider_tls_failed",
+    });
+    assert.equal(failures[0]?.context?.retryScheduled, false);
+    assert.doesNotMatch(JSON.stringify(failures), /provider-secret/);
+});
+
 test("push provider errors omit embedded response bodies and retain the conservative outcome", async () => {
     const { deliver } = await import("../transport");
     const failures: LogDetails[] = [];

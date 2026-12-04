@@ -2,9 +2,9 @@ import { isAbsolute, join } from "node:path";
 
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { createNetworkClient } from "@repo/network/client";
-import { fetchTlsErrorCause, hybridFetchTls } from "@repo/network/dispatcher";
 import type { DnsDependencies } from "@repo/network/dns";
 import { type NetworkSettings, networkPolicy } from "@repo/network/settings";
+import { hybridTls, tlsErrorCause } from "@repo/network/tls";
 import { z } from "zod";
 
 import type { Environment } from "../config.js";
@@ -238,7 +238,7 @@ export function createProNetwork(options: Options) {
 
         return operation;
     }
-    const client = createNetworkClient(load, options.dns, hybridFetchTls);
+    const client = createNetworkClient(load, options.dns, hybridTls);
 
     return {
         /** Keep TLS failures actionable for API requests and signed backup transfers. */
@@ -249,7 +249,7 @@ export function createProNetwork(options: Options) {
             try {
                 return await client.fetch(input, init);
             } catch (error) {
-                const cause = fetchTlsErrorCause(error);
+                const cause = tlsErrorCause(error);
                 if (cause)
                     throw new ProError("pro_tls_failed", undefined, undefined, {
                         cause,

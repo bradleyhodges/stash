@@ -1,5 +1,5 @@
 import { configuredFetch } from "@repo/network";
-import { fetchTlsErrorCause } from "@repo/network/dispatcher";
+import { tlsErrorCause } from "@repo/network/tls";
 import {
     RedbarkApiError,
     RedbarkClient,
@@ -74,7 +74,7 @@ export async function validateSetupRedbark(
         if (
             error instanceof RedbarkClientError &&
             error.code === "network" &&
-            fetchTlsErrorCause(error.cause)
+            tlsErrorCause(error.cause)
         )
             throw new SetupError("redbark_tls_failed", 503);
 

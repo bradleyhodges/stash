@@ -2,6 +2,7 @@ import "server-only";
 
 import { sendNotificationEmail } from "@repo/email/notification";
 import { configuredFetch, withConfiguredHttpsAgent } from "@repo/network";
+import { tlsErrorCause } from "@repo/network/tls";
 import webpush from "web-push";
 import { z } from "zod/v4";
 
@@ -271,7 +272,9 @@ export async function deliver(
         // The request may have reached the provider. Blind retries could duplicate paid SMS.
         const result: DeliveryResult = {
             status: "uncertain",
-            code: "delivery_response_missing",
+            code: tlsErrorCause(error)
+                ? "provider_tls_failed"
+                : "delivery_response_missing",
         };
         reportFailure(error, result);
 

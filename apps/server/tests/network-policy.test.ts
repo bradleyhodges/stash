@@ -9,6 +9,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import {
     createServer as createHttpsServer,
+    get as httpsGet,
     type ServerOptions,
 } from "node:https";
 import { tmpdir } from "node:os";
@@ -20,6 +21,7 @@ import { promisify } from "node:util";
 
 import { createNetworkClient } from "@repo/network/client";
 import type { NetworkSettings } from "@repo/network/settings";
+import { tlsErrorCause } from "@repo/network/tls";
 
 import { createProNetwork } from "../src/services/network-policy.js";
 import { ProError } from "../src/services/pro/errors.js";
@@ -214,7 +216,10 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
         }),
         undefined,
         (origin: string) =>
-            origin === `https://localhost:${aesOnly}`
+            [
+                `https://localhost:${compatible}`,
+                `https://localhost:${aesOnly}`,
+            ].includes(origin)
                 ? {
                       minVersion: "TLSv1.3",
                       ciphers: chacha,
@@ -231,6 +236,33 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
     );
     assert.equal(await otherOrigin.text(), chacha);
 
+    /** Run an SDK-style HTTPS request using the same policy and certificate verification. */
+    const sdkRequest = (port: number): Promise<string> =>
+        scoped.withHttpsAgent(
+            ({ agent }) =>
+                new Promise((resolve, reject) => {
+                    const request = httpsGet(
+                        `https://localhost:${port}`,
+                        { agent },
+                        (incoming) => {
+                            let text = "";
+                            incoming.setEncoding("utf8");
+                            incoming.on("data", (chunk: string) => {
+                                text += chunk;
+                            });
+                            incoming.on("end", () => resolve(text));
+                            incoming.on("error", reject);
+                        },
+                    );
+                    request.on("error", reject);
+                }),
+        );
+    assert.equal(await sdkRequest(compatible), chacha);
+    await assert.rejects(sdkRequest(aesOnly), (error: unknown) =>
+        Boolean(tlsErrorCause(error)),
+    );
+    assert.equal(await sdkRequest(classicalOnly), chacha);
+
     const untrusted = await listen({ ciphers: chacha, ecdhCurve: hybrid });
     setDefaultCACertificates(trusted);
     await assert.rejects(
@@ -238,6 +270,17 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
         (error: unknown) =>
             tlsErrorCode(error) === "DEPTH_ZERO_SELF_SIGNED_CERT",
     );
+    const savedVerification = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+    try {
+        await assert.rejects(sdkRequest(compatible), {
+            code: "DEPTH_ZERO_SELF_SIGNED_CERT",
+        });
+    } finally {
+        if (savedVerification === undefined)
+            delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+        else process.env.NODE_TLS_REJECT_UNAUTHORIZED = savedVerification;
+    }
 });
 
 test("an active Pro heartbeat reaches HTTP with healthy false during database outage and after restart", async (t) => {

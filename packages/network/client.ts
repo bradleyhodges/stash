@@ -2,7 +2,7 @@ import type { Agent as HttpsAgent } from "node:https";
 
 import { Dispatcher1Wrapper } from "undici";
 
-import { type FetchTls, NetworkDispatcher } from "./dispatcher";
+import { NetworkDispatcher } from "./dispatcher";
 import { type DnsDependencies, NetworkDns } from "./dns";
 import { NetworkHttpsAgent } from "./https-agent";
 import {
@@ -10,6 +10,7 @@ import {
     type NetworkSettings,
     networkPolicy,
 } from "./settings";
+import type { TlsPolicySelection } from "./tls";
 
 const MAX_RETIRED_CONFIGURATIONS = 4;
 const MAX_SDK_OPERATIONS = 64;
@@ -59,14 +60,14 @@ class NetworkRuntime {
     constructor(
         readonly policy: NetworkPolicy,
         dependencies?: DnsDependencies,
-        fetchTls?: FetchTls,
+        private readonly tlsPolicy?: TlsPolicySelection,
     ) {
         this.dns = new NetworkDns(policy, dependencies);
         this.dispatcher = new NetworkDispatcher(
             policy,
             this.dns,
             () => this.maybeClose(),
-            fetchTls,
+            tlsPolicy,
         );
         // Node's native fetch still uses v1 handlers; keep its instrumentation
         // while adapting callbacks and backpressure to the installed Undici API.
@@ -116,7 +117,12 @@ class NetworkRuntime {
         }
         const signal = requestSignal(this.policy.timeoutMs, callerSignal);
         signal.throwIfAborted();
-        const agent = new NetworkHttpsAgent(this.policy, this.dns, signal);
+        const agent = new NetworkHttpsAgent(
+            this.policy,
+            this.dns,
+            signal,
+            this.tlsPolicy,
+        );
         this.leases += 1;
         this.sdkOperations += 1;
         try {
@@ -168,7 +174,7 @@ class NetworkRuntime {
 export function createNetworkClient(
     loadSettings: () => Promise<NetworkSettings>,
     dependencies?: DnsDependencies,
-    fetchTls?: FetchTls,
+    tlsPolicy?: TlsPolicySelection,
 ) {
     let current: { key: string; runtime: NetworkRuntime } | undefined;
     let loading: Promise<NetworkRuntime> | undefined;
@@ -224,7 +230,7 @@ export function createNetworkClient(
                         const runtime = new NetworkRuntime(
                             policy,
                             dependencies,
-                            fetchTls,
+                            tlsPolicy,
                         );
                         if (current) {
                             retire(current.runtime);

@@ -1,9 +1,25 @@
 import "server-only";
 
 import { createNetworkClient } from "./client";
-import { hybridFetchTls } from "./dispatcher";
+import { hybridTls } from "./tls";
 
 export type { ConfiguredHttpsOptions } from "./client";
+
+// These exact origins support hybrid key agreement and ChaCha on the shipped Node runtime.
+const hybridOrigins = new Set([
+    "https://api.brandfetch.io",
+    "https://api.openai.com",
+    "https://api.redbark.com",
+    "https://api.resend.com",
+    "https://api.twilio.com",
+    "https://brandimage.usestash.net",
+    "https://cdn.brandfetch.io",
+    "https://discord.com",
+    "https://fcm.googleapis.com",
+    "https://ingest.usestash.net",
+    "https://updates.push.services.mozilla.com",
+    "https://www.goldapi.io",
+]);
 
 const client = createNetworkClient(
     async () => {
@@ -15,9 +31,7 @@ const client = createNetworkClient(
         return getInstanceConfig();
     },
     undefined,
-    // Redbark's public API carries bank data and supports hybrid TLS with ChaCha.
-    (origin) =>
-        origin === "https://api.redbark.com" ? hybridFetchTls : undefined,
+    (origin) => (hybridOrigins.has(origin) ? hybridTls : undefined),
 );
 
 /** Fetch using the current instance DNS policy and an absolute request/body deadline. */
