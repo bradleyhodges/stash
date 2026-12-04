@@ -306,10 +306,8 @@ const smoke = async (image) => {
         assert.equal(backupResponse.status, 200);
         const { backups } = await backupResponse.json();
         assert.equal(backups.length, 1);
-        const download = await get(
-            `/_core/admin/backups/${backups[0].id}/download`,
-            { headers },
-        );
+        const downloadPath = `/_core/admin/backups/${backups[0].id}/download`;
+        const download = await get(downloadPath, { headers });
         assert.equal(download.status, 200);
         const bytes = Buffer.from(await download.arrayBuffer());
         assert.equal(bytes.subarray(0, 8).toString(), "STASHBK2");
@@ -381,6 +379,41 @@ const smoke = async (image) => {
             "Container restart sealed the saved recovery key and preserved the database and local archive",
         );
 
+        // A broken saved key needs repair, while the exported copy can still restore the archive.
+        await compose(
+            "exec",
+            "-T",
+            "stash",
+            "node",
+            "-e",
+            "require('node:fs').writeFileSync('/data/backups/recovery.json', 'null')",
+        );
+        const degradedResponse = await get("/_core/admin/backups", { headers });
+        assert.equal(degradedResponse.status, 200);
+        const degraded = await degradedResponse.json();
+        assert.equal(degraded.settings.recoveryKeyUnavailable, true);
+        assert.equal(degraded.backups[0].id, backups[0].id);
+        const blocked = await get("/_core/admin/jobs/commands", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+                action: "run",
+                jobId: "backups",
+                requestId: randomUUID(),
+            }),
+        });
+        assert.equal(blocked.status, 409);
+        assert.equal((await blocked.json()).code, "recovery_key_unavailable");
+        const retainedResponse = await get(downloadPath, { headers });
+        assert.equal(retainedResponse.status, 200);
+        const retainedArchive = Buffer.from(
+            await retainedResponse.arrayBuffer(),
+        );
+        assert.ok(retainedArchive.equals(bytes), "Retained archive changed");
+        console.log(
+            "An unreadable saved key blocked new encrypted jobs and preserved the backup download",
+        );
+
         // Replace only this generated fixture stack. The destination deliberately retains AUTH_SECRET
         // to prove restoration invalidates an old signed cookie independently from secret rotation.
         await compose(
@@ -424,7 +457,7 @@ const smoke = async (image) => {
                 origin,
                 "content-type": "application/octet-stream",
             },
-            body: bytes,
+            body: retainedArchive,
         });
         assert.equal(uploaded.status, 202);
         let restored;

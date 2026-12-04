@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -118,6 +118,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     assert.deepEqual(audit, []);
     const initial = await app.inject({ url: "/_core/admin/backups", headers });
     assert.equal(initial.json().settings.recoveryKeyId, null);
+    assert.equal(initial.json().settings.recoveryKeyUnavailable, false);
     assert.equal(initial.headers["cache-control"], "private, no-store");
     const keyResponse = await app.inject({
         method: "POST",
@@ -149,6 +150,38 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     assert.equal(download.rawPayload.subarray(0, 8).toString(), "STASHBK2");
     assert.match(backup.backup.sha512 ?? "", /^[a-f0-9]{128}$/);
     assert.equal(backup.backup.sha256, undefined);
+
+    const recoveryPath = join(root, "backups", "recovery.json");
+    const savedRecovery = await readFile(recoveryPath);
+    await writeFile(recoveryPath, "null");
+    const unavailable = await app.inject({
+        url: "/_core/admin/backups",
+        headers,
+    });
+    assert.equal(unavailable.statusCode, 200);
+    assert.equal(unavailable.json().settings.recoveryKeyId, null);
+    assert.equal(unavailable.json().settings.recoveryKeyUnavailable, true);
+    assert.deepEqual(unavailable.json().backups, [backup.backup]);
+    const retained = await app.inject({
+        url: `/_core/admin/backups/${backup.backup.id}/download`,
+        headers,
+    });
+    assert.equal(retained.statusCode, 200);
+    assert.deepEqual(retained.rawPayload, download.rawPayload);
+    const keyUnavailable = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers,
+        payload: {},
+    });
+    assert.equal(keyUnavailable.statusCode, 503);
+    assert.equal(keyUnavailable.json().code, "recovery_key_unavailable");
+    await assert.rejects(backups.create(), {
+        code: "recovery_key_unavailable",
+    });
+    assert.equal(await readFile(recoveryPath, "utf8"), "null");
+    await writeFile(recoveryPath, savedRecovery);
+
     const conflict = await app.inject({
         method: "PATCH",
         url: "/_core/admin/backups/settings",
@@ -265,7 +298,11 @@ test("backup job propagates its identity to the maintenance barrier and preserve
 });
 
 test("generic job controls cannot enable or manually run encrypted backups without a recovery key", async () => {
-    const settings = async () => ({ encryption: true, recoveryKeyId: null });
+    const settings = async () => ({
+        encryption: true,
+        recoveryKeyId: null,
+        recoveryKeyUnavailable: false,
+    });
     const command = {
         action: "configure" as const,
         jobId: "backups",
@@ -289,12 +326,23 @@ test("generic job controls cannot enable or manually run encrypted backups witho
         { status: 409 },
     );
     await assertBackupCommandReady({ ...command, enabled: false }, settings);
-    await assertBackupCommandReady(command, async () => ({
+    const unreadable = async () => ({
         encryption: true,
+        recoveryKeyId: null,
+        recoveryKeyUnavailable: true,
+    });
+    await assert.rejects(assertBackupCommandReady(command, unreadable), {
+        status: 409,
+        message: /could not be read/,
+        code: "recovery_key_unavailable",
+    });
+    await assertBackupCommandReady({ ...command, enabled: false }, unreadable);
+    await assertBackupCommandReady(command, async () => ({
+        ...(await settings()),
         recoveryKeyId: "key-id",
     }));
     await assertBackupCommandReady(command, async () => ({
+        ...(await unreadable()),
         encryption: false,
-        recoveryKeyId: null,
     }));
 });

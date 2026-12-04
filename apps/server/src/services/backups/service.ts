@@ -266,18 +266,25 @@ export function createBackupService(options: BackupServiceOptions) {
     const sealKey = (key: RecoveryKey, signal: AbortSignal): Promise<void> =>
         writePrivateJson(keyPath, keyCodec.seal(key), signal);
 
-    /** Reseal plaintext keys on use only while holding the writer lock. */
+    /** Load and verify the saved key, resealing plaintext only under the writer lock. */
     const readKey = async (
         locked?: AbortSignal,
     ): Promise<RecoveryKey | null> => {
-        const raw = await readPrivateJson(keyPath, missingRecoveryKey);
-        if (raw === missingRecoveryKey) return null;
-        if (typeof raw === "string") return parseKey(keyCodec.open(raw));
+        try {
+            const raw = await readPrivateJson(keyPath, missingRecoveryKey);
+            if (raw === missingRecoveryKey) return null;
+            if (typeof raw === "string") return parseKey(keyCodec.open(raw));
 
-        const key = parseKey(raw);
-        if (locked) await sealKey(key, locked);
+            const key = parseKey(raw);
+            if (locked) await sealKey(key, locked);
 
-        return key;
+            return key;
+        } catch {
+            locked?.throwIfAborted();
+
+            // Filesystem, parsing and decryption errors can expose recovery material.
+            throw new BackupError("recovery_key_unavailable");
+        }
     };
 
     /** Protect an older key at startup without creating keys or requiring sealed keys to open. */
@@ -383,12 +390,31 @@ export function createBackupService(options: BackupServiceOptions) {
         settings: () =>
             run(async () => {
                 const current = await settings();
+                const environmentKeys = Object.keys(overrides);
+                try {
+                    const key = await readKey();
 
-                return {
-                    ...current,
-                    environmentKeys: Object.keys(overrides),
-                    recoveryKeyId: (await readKey())?.id ?? null,
-                };
+                    return {
+                        ...current,
+                        environmentKeys,
+                        recoveryKeyId: key?.id ?? null,
+                        recoveryKeyUnavailable: false,
+                    };
+                } catch (error) {
+                    if (
+                        !(error instanceof BackupError) ||
+                        error.code !== "recovery_key_unavailable"
+                    )
+                        throw error;
+
+                    // Archive downloads need their own receipt, even when the saved key is unreadable.
+                    return {
+                        ...current,
+                        environmentKeys,
+                        recoveryKeyId: null,
+                        recoveryKeyUnavailable: true,
+                    };
+                }
             }),
         list: () => run(() => list()),
         updateSettings: (

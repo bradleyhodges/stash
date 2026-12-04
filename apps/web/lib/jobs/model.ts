@@ -72,6 +72,8 @@ export function jobRequestError(error: unknown, fallback: string) {
     if (!(error instanceof SettingsRequestError)) return fallback;
     if (error.code === "csrf_invalid")
         return "Your security token expired. Reload this page before trying again.";
+    if (error.code === "recovery_key_unavailable")
+        return "The saved backup recovery key could not be read. Check the Backups settings.";
     if (error.status === 429)
         return "Too many settings changes. Try again shortly.";
     if (error.status === 409)

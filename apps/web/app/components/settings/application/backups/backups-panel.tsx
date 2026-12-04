@@ -102,6 +102,8 @@ export function BackupsPanel() {
             ...saved,
             environmentKeys: query.data?.settings.environmentKeys ?? [],
             recoveryKeyId: query.data?.settings.recoveryKeyId ?? null,
+            recoveryKeyUnavailable:
+                query.data?.settings.recoveryKeyUnavailable ?? false,
         };
     }
     async function recoveryKey() {
@@ -191,7 +193,9 @@ export function BackupsPanel() {
     const settings = query.data.settings;
     const keyReady =
         !settings.encryption ||
-        (!!downloadedKeyId && settings.recoveryKeyId === downloadedKeyId);
+        (!settings.recoveryKeyUnavailable &&
+            !!downloadedKeyId &&
+            settings.recoveryKeyId === downloadedKeyId);
 
     return (
         <div
@@ -244,26 +248,16 @@ export function BackupsPanel() {
                     reload={reload}
                     onDirtyChange={setDirty}
                 />
-                <ConfigSubsectionHeader title="Recovery key" />
-                <p className="mb-3 max-w-3xl text-sm text-kumo-subtle">
-                    Download and safely store this key during this visit before
-                    creating or enabling encrypted backups. Restoring an
-                    encrypted archive requires its matching recovery key.
-                    Downloading again returns the same key.
-                </p>
-                <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={recoveryKey}
-                >
-                    {settings.recoveryKeyId
-                        ? "Download recovery key"
-                        : "Generate and download recovery key"}
-                </Button>
+                <BackupRecoveryKey
+                    settings={settings}
+                    busy={busy}
+                    download={recoveryKey}
+                />
                 <ServiceFeedback error={task.error} message={message} />
                 <BackupJobControls
                     query={jobs}
                     keyReady={keyReady}
+                    keyUnavailable={settings.recoveryKeyUnavailable}
                     dirty={dirty}
                     busy={busy}
                     command={mutation.mutateAsync}
@@ -273,3 +267,40 @@ export function BackupsPanel() {
         </div>
     );
 }
+
+/** Explain key repair while allowing the rest of the Backups panel to stay usable. */
+const BackupRecoveryKey = ({
+    settings,
+    busy,
+    download,
+}: {
+    settings: BackupsState["settings"];
+    busy: boolean;
+    download: () => void;
+}) => (
+    <>
+        <ConfigSubsectionHeader title="Recovery key" />
+        {settings.recoveryKeyUnavailable ? (
+            <p role="alert" className="mb-3 max-w-3xl text-sm">
+                The saved recovery key could not be read. You can still download
+                existing backups and restore them with the matching recovery
+                key. Check the instance encryption key and saved recovery key
+                file, then refresh backups.
+            </p>
+        ) : (
+            <>
+                <p className="mb-3 max-w-3xl text-sm text-kumo-subtle">
+                    Download and safely store this key during this visit before
+                    creating or enabling encrypted backups. Restoring an
+                    encrypted archive requires its matching recovery key.
+                    Downloading again returns the same key.
+                </p>
+                <Button variant="secondary" disabled={busy} onClick={download}>
+                    {settings.recoveryKeyId
+                        ? "Download recovery key"
+                        : "Generate and download recovery key"}
+                </Button>
+            </>
+        )}
+    </>
+);

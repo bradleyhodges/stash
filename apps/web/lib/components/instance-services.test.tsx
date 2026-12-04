@@ -445,6 +445,57 @@ it("shows paused uploads and only allows remote settings with encryption", async
     expect(button("Save backup settings").disabled).toBe(true);
 });
 
+it("keeps archive downloads available when the saved recovery key is unreadable", async () => {
+    const id = "1793181600001-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const record = {
+        version: 1,
+        id,
+        createdAt: date,
+        sequence: 1,
+        size: 4096,
+        sha512: "c".repeat(128),
+        encryption: "ml-kem-1024-chacha20-poly1305",
+        recoveryKeyId: "a".repeat(64),
+        appVersion: "1.0.0",
+        sourceCommit: null,
+        postgresVersion: "18",
+    };
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+            response(
+                url.endsWith("/pro")
+                    ? pro
+                    : url.includes("/jobs?")
+                      ? jobs
+                      : {
+                            settings: {
+                                ...settings,
+                                recoveryKeyUnavailable: true,
+                            },
+                            backups: [record],
+                        },
+            ),
+        ),
+    );
+
+    await render(<BackupsPanel />);
+    await visible("The saved recovery key could not be read.");
+    expect(container.querySelector("[role=alert]")?.textContent).toContain(
+        "restore them with the matching recovery key",
+    );
+    expect(container.querySelector("a[download]")?.getAttribute("href")).toBe(
+        `/_core/admin/backups/${id}/download`,
+    );
+    expect(button("Create backup").disabled).toBe(true);
+    expect(container.textContent).not.toContain(
+        "Generate and download recovery key",
+    );
+    expect(container.textContent).not.toContain(
+        "Download your recovery key before",
+    );
+});
+
 it("blocks unconfirmed remote features and shows retained archive downloads and partial outcomes honestly", async () => {
     const id = "1793181600000-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
     const record = {

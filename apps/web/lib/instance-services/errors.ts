@@ -22,6 +22,10 @@ const messages = new Map([
         "Download the recovery key before creating an encrypted backup or enabling its schedule.",
     ],
     [
+        "recovery_key_unavailable",
+        "The saved recovery key could not be read. Refresh backups to check its status.",
+    ],
+    [
         "not_found",
         "This backup or service is no longer available. Refresh and try again.",
     ],

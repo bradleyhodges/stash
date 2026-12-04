@@ -19,6 +19,7 @@ export const backupSettingsSchema = z.object({
 const settingsView = backupSettingsSchema.extend({
     environmentKeys: z.array(z.enum(["encryption", "remote"])),
     recoveryKeyId: digest.nullable(),
+    recoveryKeyUnavailable: z.boolean().default(false),
 });
 export const backupRecordSchema = z
     .object({

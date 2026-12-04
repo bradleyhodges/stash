@@ -79,6 +79,7 @@ export class JobAccessError extends Error {
     constructor(
         message: string,
         public readonly status = 400,
+        public readonly code?: "recovery_key_unavailable",
     ) {
         super(message);
         this.name = "JobAccessError";

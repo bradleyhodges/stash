@@ -211,7 +211,9 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
         encryptionKey: () => "b2".repeat(32),
     });
     t.after(() => otherInstance.close());
-    await assert.rejects(otherInstance.recoveryKey(), /authentication/);
+    await assert.rejects(otherInstance.recoveryKey(), {
+        code: "recovery_key_unavailable",
+    });
     assert.equal(
         await readFile(join(f.directory, "recovery.json"), "utf8"),
         protectedKey,
