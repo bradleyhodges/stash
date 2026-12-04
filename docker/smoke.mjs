@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -64,6 +64,20 @@ const smoke = async (image) => {
         TRUST_PROXY: "",
     };
     const override = join(directory, "override.json");
+    const initFile = join(directory, "10-stash.sh");
+    const runtimePasswordFile = join(directory, "runtime-db-password");
+    // Use the real role initializer with fixture-only credentials and private test volumes.
+    await writeFile(runtimePasswordFile, secrets[3]);
+    await writeFile(
+        initFile,
+        (
+            await readFile(
+                new URL("./init-database.sh", import.meta.url),
+                "utf8",
+            )
+        ).replaceAll("\r\n", "\n"),
+        { mode: 0o755 },
+    );
     await writeFile(
         override,
         JSON.stringify({
@@ -72,9 +86,33 @@ const smoke = async (image) => {
                     image,
                     pull_policy: "never",
                     container_name: `${project}-app`,
+                    volumes: ["smoke-app:/data"],
+                    environment: {
+                        DATABASE_URL: `postgresql://stash_runtime:${secrets[3]}@postgres:5432/stash`,
+                        MIGRATION_DATABASE_URL: `postgresql://stash_admin:${secrets[2]}@postgres:5432/stash`,
+                        STASH_LOG_DIR: "/data/logs",
+                    },
                 },
-                postgres: { container_name: `${project}-db` },
+                postgres: {
+                    container_name: `${project}-db`,
+                    volumes: [
+                        "smoke-postgres:/var/lib/postgresql",
+                        {
+                            type: "bind",
+                            source: initFile,
+                            target: "/docker-entrypoint-initdb.d/10-stash.sh",
+                            read_only: true,
+                        },
+                    ],
+                    environment: {
+                        STASH_DB_PASSWORD_FILE:
+                            "/run/secrets/runtime-db-password",
+                    },
+                    secrets: ["runtime-db-password"],
+                },
             },
+            secrets: { "runtime-db-password": { file: runtimePasswordFile } },
+            volumes: { "smoke-app": {}, "smoke-postgres": {} },
         }),
     );
     const arguments_ = [
