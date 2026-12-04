@@ -6,6 +6,7 @@ import { connectionSettings } from "@repo/database/connection-settings";
 
 import type { Environment } from "../../config.js";
 import { runBackupProcess } from "./process.js";
+import type { RecoveryDumpInput } from "./staged-dump.js";
 
 interface DatabaseToolOptions {
     workingDirectory: string;
@@ -160,8 +161,9 @@ export const dumpDatabase = async (
 
 /** Parse the entire dump before restore without connecting to or mutating a database. */
 export async function validateDatabaseDump(
-    options: DatabaseToolOptions & { input: string },
+    options: DatabaseToolOptions & { input: string | RecoveryDumpInput },
 ): Promise<void> {
+    const { input } = options;
     await runBackupProcess({
         executable:
             options.env?.STASH_PG_RESTORE_PATH ??
@@ -172,9 +174,13 @@ export async function validateDatabaseDump(
             "--no-owner",
             "--no-acl",
             "--file=-",
-            resolve(options.input),
+            ...(typeof input === "string" ? [resolve(input)] : []),
         ],
         env: processEnvironment(),
+        input:
+            typeof input === "string"
+                ? undefined
+                : (signal) => input.stream(signal),
         signal: options.signal,
         timeoutMs: options.timeoutMs ?? 15 * 60_000,
     });

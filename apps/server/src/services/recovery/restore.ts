@@ -7,12 +7,8 @@ import {
 } from "@repo/database/scripts/migrations.mjs";
 
 import type { Environment } from "../../config.js";
-import {
-    type BackupIntegrity,
-    instanceSecretsSchema,
-} from "../backups/contracts.js";
+import type { BackupIntegrity } from "../backups/contracts.js";
 import { validateDatabaseDump } from "../backups/database.js";
-import { readPrivateJson } from "../backups/private-files.js";
 import type { BackupServiceOptions } from "../backups/service.js";
 import {
     type RecoveryDatabaseCandidate,
@@ -85,17 +81,14 @@ export const restoreArchive = async (options: {
                     env: options.env,
                 }),
         });
-        const secrets = instanceSecretsSchema.parse(
-            await readPrivateJson(join(prepared.directory, "instance.json")),
-        );
         const transformRow = recoveryCredentialTransform(
-            secrets.encryptionKey,
+            prepared.instanceSecrets.encryptionKey,
             options.env.STASH_ENCRYPTION_KEY ?? "",
         );
         const installed = await migrationManifest();
         const resources = join(options.directory, "resources");
         candidate = await restoreRecoveryDatabase({
-            input: join(prepared.directory, "database.dump"),
+            input: prepared.databaseDump,
             workingDirectory: resources,
             env: options.env,
             signal: options.signal,

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 
 import lockfile from "proper-lockfile";
 
-const PRIVATE_JSON_LIMIT = 32_768;
+export const PRIVATE_JSON_LIMIT = 32_768;
 
 /** Restrict each service-owned directory and reject symbolic-link replacements. */
 export async function privateDirectory(path: string): Promise<void> {

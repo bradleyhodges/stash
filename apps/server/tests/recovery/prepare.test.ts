@@ -10,11 +10,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
+import { text } from "node:stream/consumers";
 import { test } from "node:test";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { createArchive } from "../../src/services/backups/archive.js";
 import { encryptArchive } from "../../src/services/backups/archive-crypto.js";
+import { PRIVATE_JSON_LIMIT } from "../../src/services/backups/private-files.js";
 import {
     prepareRecovery,
     RecoveryArchiveKeyError,
@@ -103,8 +105,11 @@ test("independent uploaded and remote recovery archives preserve originals and v
             signal: new AbortController().signal,
             expected: { size: before.length, ...checksum },
             validateDump: async (input, directory) => {
-                assert.equal(await readFile(input, "utf8"), "PGDMP-fixture");
+                assert.equal(await text(input.stream()), "PGDMP-fixture");
                 assert.deepEqual(await readdir(directory), ["contents"]);
+                assert.deepEqual(await readdir(join(directory, "contents")), [
+                    "storage",
+                ]);
                 validated = true;
             },
         });
@@ -114,12 +119,8 @@ test("independent uploaded and remote recovery archives preserve originals and v
             await readFile(join(result.directory, "storage/photo.webp")),
             Buffer.from([0, 1, 255, 100]),
         );
-        assert.equal(
-            JSON.parse(
-                await readFile(join(result.directory, "instance.json"), "utf8"),
-            ).encryptionKey,
-            "a".repeat(64),
-        );
+        assert.equal(result.instanceSecrets.encryptionKey, "a".repeat(64));
+        assert.equal(await text(result.databaseDump.stream()), "PGDMP-fixture");
         assert.deepEqual(await readFile(source), before);
         await result.dispose();
         await result.dispose();
@@ -195,6 +196,48 @@ test("an invalid authentication tag fails before recovery parses the payload", a
         RecoveryArchiveKeyError,
     );
     assert.deepEqual(await readdir(f.workDirectory), []);
+});
+
+test("oversized and malformed instance metadata fail without retaining the dump or exposing input", async (t) => {
+    const f = await fixture(t);
+    const cases = [
+        [
+            Buffer.alloc(PRIVATE_JSON_LIMIT + 1, 32),
+            "Backup metadata limit exceeded",
+        ],
+        [Buffer.from("metadata-fixture-secret"), "Invalid backup metadata"],
+        [
+            Buffer.from('{"metadata-fixture-secret":true}'),
+            "Invalid backup metadata",
+        ],
+    ] as const;
+    for (const [index, [instanceMetadata, message]] of cases.entries()) {
+        const invalid = join(f.root, `invalid-${index}.tar.gz`);
+        await createArchive({
+            destination: invalid,
+            databaseDump: join(f.root, "database.dump"),
+            instanceMetadata,
+            manifest: f.manifest,
+            directories: [],
+        });
+
+        await assert.rejects(
+            prepareRecovery({
+                source: invalid,
+                workDirectory: f.workDirectory,
+                signal: new AbortController().signal,
+                validateDump: async () =>
+                    assert.fail("Unexpected dump validation"),
+            }),
+            (error: unknown) => {
+                assert.ok(error instanceof Error);
+                assert.equal(error.message, message);
+                assert.equal(error.cause, undefined);
+                return true;
+            },
+        );
+        assert.deepEqual(await readdir(f.workDirectory), []);
+    }
 });
 
 test("late cancellation after dump validation removes sensitive staging and preserves caller input", async (t) => {

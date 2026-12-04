@@ -30,7 +30,7 @@ import {
     PRO_STATE_DIRECTORY,
 } from "../paths.js";
 import { createPrivateStateCodec } from "../private-state-crypto.js";
-import { prepareRecovery } from "../recovery/prepare.js";
+import { type PreparedRecovery, prepareRecovery } from "../recovery/prepare.js";
 import { type BackupManifest, createArchive } from "./archive.js";
 import {
     type BackupRecord,
@@ -51,7 +51,7 @@ import {
     withBackupLock,
     writePrivateJson,
 } from "./private-files.js";
-import { stageDatabaseDump } from "./staged-dump.js";
+import { type RecoveryDumpInput, stageDatabaseDump } from "./staged-dump.js";
 
 export interface BackupServiceOptions {
     /** Dedicated /data/backups; never a directory included in archive input. */
@@ -76,7 +76,7 @@ export interface BackupServiceOptions {
         signal: AbortSignal,
     ) => Promise<void>;
     validateDump: (
-        input: string,
+        input: RecoveryDumpInput,
         workingDirectory: string,
         signal: AbortSignal,
     ) => Promise<void>;
@@ -645,7 +645,13 @@ export function createBackupService(options: BackupServiceOptions) {
             id: string,
             key: string | undefined,
             operation: (
-                archive: { directory: string; manifest: BackupManifest },
+                archive: Pick<
+                    PreparedRecovery,
+                    | "directory"
+                    | "manifest"
+                    | "databaseDump"
+                    | "instanceSecrets"
+                >,
                 signal: AbortSignal,
             ) => Promise<T>,
             signal?: AbortSignal,
@@ -674,14 +680,30 @@ export function createBackupService(options: BackupServiceOptions) {
                                     maxArchiveBytes,
                                 });
 
-                                locked.throwIfAborted();
-                                result = await operation(
-                                    {
-                                        directory: archive.directory,
-                                        manifest: archive.manifest,
-                                    },
-                                    locked,
-                                );
+                                try {
+                                    locked.throwIfAborted();
+                                    result = await operation(
+                                        {
+                                            directory: archive.directory,
+                                            manifest: archive.manifest,
+                                            databaseDump: archive.databaseDump,
+                                            instanceSecrets:
+                                                archive.instanceSecrets,
+                                        },
+                                        locked,
+                                    );
+                                } catch (error) {
+                                    try {
+                                        await archive.dispose();
+                                    } catch (cleanup) {
+                                        throw new AggregateError(
+                                            [error, cleanup],
+                                            "Backup staging could not be removed",
+                                        );
+                                    }
+                                    throw error;
+                                }
+                                await archive.dispose();
                             } catch (error) {
                                 await removeWorking(staging, error);
                                 throw error;

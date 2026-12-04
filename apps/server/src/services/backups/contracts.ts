@@ -14,6 +14,7 @@ export const instanceSecretsSchema = z.strictObject({
     version: z.literal(1),
     encryptionKey: z.string().regex(/^[a-f0-9]{64}$/i),
 });
+export type InstanceSecrets = z.infer<typeof instanceSecretsSchema>;
 export const settingsSchema = z.strictObject({
     version: z.literal(1),
     revision: z.number().int().positive(),

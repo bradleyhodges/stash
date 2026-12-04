@@ -11,9 +11,18 @@ import {
 } from "../backups/archive-crypto.js";
 import {
     type BackupIntegrity,
+    type InstanceSecrets,
     instanceSecretsSchema,
 } from "../backups/contracts.js";
-import { privateDirectory, readPrivateJson } from "../backups/private-files.js";
+import {
+    PRIVATE_JSON_LIMIT,
+    privateDirectory,
+} from "../backups/private-files.js";
+import {
+    type RecoveryDumpInput,
+    type StagedRecoveryDump,
+    stageRecoveryDump,
+} from "../backups/staged-dump.js";
 
 const reserveBytes = 64 * 1024 ** 2;
 const expandedLimit = 128 * 1024 ** 3;
@@ -35,12 +44,22 @@ interface Options {
     expected?: BackupIntegrity;
     signal: AbortSignal;
     validateDump(
-        input: string,
+        input: RecoveryDumpInput,
         directory: string,
         signal: AbortSignal,
     ): Promise<void>;
     maxArchiveBytes?: number;
     maxExpandedBytes?: number;
+}
+
+export interface PreparedRecovery {
+    directory: string;
+    manifest: BackupManifest;
+    size: number;
+    encryption: BackupIntegrity["encryption"];
+    databaseDump: RecoveryDumpInput;
+    instanceSecrets: InstanceSecrets;
+    dispose(): Promise<void>;
 }
 
 async function freeBytes(path: string): Promise<number> {
@@ -52,8 +71,42 @@ async function freeBytes(path: string): Promise<number> {
     return available;
 }
 
+/** Parse bounded instance metadata without exposing source key material in errors. */
+const readInstanceMetadata = async (
+    stream: AsyncIterable<Uint8Array>,
+    bytes: number,
+): Promise<InstanceSecrets> => {
+    if (bytes > PRIVATE_JSON_LIMIT)
+        throw new Error("Backup metadata limit exceeded");
+
+    const buffer = Buffer.alloc(bytes);
+    let offset = 0;
+    try {
+        for await (const chunk of stream) {
+            if (chunk.length > bytes - offset)
+                throw new Error("Invalid backup metadata");
+
+            buffer.set(chunk, offset);
+            offset += chunk.length;
+        }
+        if (offset !== bytes) throw new Error("Invalid backup metadata");
+
+        try {
+            return instanceSecretsSchema.parse(
+                JSON.parse(buffer.toString("utf8")),
+            );
+        } catch {
+            throw new Error("Invalid backup metadata");
+        }
+    } finally {
+        buffer.fill(0);
+    }
+};
+
 /** Validate a complete independent recovery candidate without modifying live data or the source file. */
-export async function prepareRecovery(options: Options) {
+export async function prepareRecovery(
+    options: Options,
+): Promise<PreparedRecovery> {
     const { signal } = options;
     const workDirectory = resolve(options.workDirectory);
     const maxArchive = options.maxArchiveBytes ?? MAX_RECOVERY_UPLOAD_BYTES;
@@ -87,6 +140,16 @@ export async function prepareRecovery(options: Options) {
     let size = 0;
     let encryption: BackupIntegrity["encryption"];
     let manifest: BackupManifest;
+    let databaseDump: StagedRecoveryDump | undefined;
+    let instanceSecrets: InstanceSecrets | undefined;
+    /** Drop the anonymous dump before removing the prepared file tree. */
+    const dispose = async () => {
+        try {
+            await databaseDump?.close();
+        } finally {
+            await rm(staging, { recursive: true, force: true });
+        }
+    };
     try {
         const capturedFile = await open(captured, "wx+", 0o600);
         try {
@@ -193,18 +256,29 @@ export async function prepareRecovery(options: Options) {
                     ),
                     maxFileBytes: Math.min(maxExpanded, 64 * 1024 ** 3),
                 },
+                capture: {
+                    "database.dump": async (stream) => {
+                        databaseDump = await stageRecoveryDump(
+                            join(staging, "database.dump"),
+                            stream,
+                            signal,
+                        );
+                    },
+                    "instance.json": async (stream, bytes) => {
+                        instanceSecrets = await readInstanceMetadata(
+                            stream,
+                            bytes,
+                        );
+                    },
+                },
             }));
         } finally {
             await capturedFile.close();
         }
-        instanceSecretsSchema.parse(
-            await readPrivateJson(join(directory, "instance.json")),
-        );
-        await options.validateDump(
-            join(directory, "database.dump"),
-            staging,
-            signal,
-        );
+        if (!databaseDump || !instanceSecrets)
+            throw new Error("Backup has missing recovery data");
+
+        await options.validateDump(databaseDump, staging, signal);
         signal.throwIfAborted();
 
         return {
@@ -212,12 +286,14 @@ export async function prepareRecovery(options: Options) {
             manifest,
             size,
             encryption,
+            databaseDump,
+            instanceSecrets,
             /** Caller must dispose on completion, cancellation and shutdown; never expose directory paths to browsers. */
-            dispose: () => rm(staging, { recursive: true, force: true }),
+            dispose,
         };
     } catch (error) {
         try {
-            await rm(staging, { recursive: true, force: true });
+            await dispose();
         } catch (cleanup) {
             throw new AggregateError(
                 [error, cleanup],

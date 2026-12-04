@@ -6,6 +6,7 @@ import {
     randomBytes,
 } from "node:crypto";
 import { createWriteStream } from "node:fs";
+import { open, unlink } from "node:fs/promises";
 import { PassThrough, type Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -15,6 +16,16 @@ const DUMP_CONTEXT = Buffer.from("stash:backup:staging:database");
 export type DatabaseDumpSource =
     | string
     | { path: string; decipher: DecipherChaCha20Poly1305 };
+
+/** Replay a staged native archive without furnishing a plaintext file path. */
+export interface RecoveryDumpInput {
+    size: number;
+    stream(signal?: AbortSignal): AsyncIterable<Buffer>;
+}
+
+export interface StagedRecoveryDump extends RecoveryDumpInput {
+    close(): Promise<void>;
+}
 
 /** Create a single-use staging key and clear its JavaScript bytes after copying. */
 const ephemeralKey = () => {
@@ -26,6 +37,31 @@ const ephemeralKey = () => {
     }
 };
 
+/** Encrypt one staging stream and make its authenticated bytes available to independent readers. */
+const createDumpSeal = () => {
+    const key = ephemeralKey();
+    const nonce = randomBytes(12);
+    const options = { authTagLength: AUTH_TAG_LENGTH };
+    const cipher = createCipheriv("chacha20-poly1305", key, nonce, options);
+    cipher.setAAD(DUMP_CONTEXT);
+
+    const finalize = () => {
+        const tag = cipher.getAuthTag();
+        return () => {
+            const decipher = createDecipheriv(
+                "chacha20-poly1305",
+                key,
+                nonce,
+                options,
+            );
+            decipher.setAAD(DUMP_CONTEXT);
+            decipher.setAuthTag(tag);
+            return decipher;
+        };
+    };
+    return { cipher, finalize };
+};
+
 /** Stage a native dump without persisting plaintext for an encrypted backup. */
 export const stageDatabaseDump = async (
     path: string,
@@ -34,17 +70,8 @@ export const stageDatabaseDump = async (
     signal: AbortSignal,
 ): Promise<DatabaseDumpSource> => {
     signal.throwIfAborted();
-    const key = encrypted ? ephemeralKey() : undefined;
-    const nonce = key ? randomBytes(12) : undefined;
-    const cipher =
-        key && nonce
-            ? createCipheriv("chacha20-poly1305", key, nonce, {
-                  authTagLength: AUTH_TAG_LENGTH,
-              })
-            : undefined;
-    cipher?.setAAD(DUMP_CONTEXT);
-
-    const output = cipher ?? new PassThrough();
+    const seal = encrypted ? createDumpSeal() : undefined;
+    const output = seal?.cipher ?? new PassThrough();
     const stored = pipeline(
         output,
         createWriteStream(path, { flags: "wx", mode: 0o600, flush: true }),
@@ -60,18 +87,61 @@ export const stageDatabaseDump = async (
         const result = await stored;
         if (!result.ok) throw result.error;
 
-        if (!key || !nonce || !cipher) return path;
-
-        // Ciphertext has the dump's original byte length. Only memory holds the key, nonce and tag.
-        const decipher = createDecipheriv("chacha20-poly1305", key, nonce, {
-            authTagLength: AUTH_TAG_LENGTH,
-        });
-        decipher.setAAD(DUMP_CONTEXT);
-        decipher.setAuthTag(cipher.getAuthTag());
-
-        return { path, decipher };
+        return seal ? { path, decipher: seal.finalize()() } : path;
     } finally {
         output.destroy();
         await stored;
+    }
+};
+
+/** Seal the extracted dump in a private file and replay it from the same descriptor. */
+export const stageRecoveryDump = async (
+    path: string,
+    source: AsyncIterable<Uint8Array>,
+    signal: AbortSignal,
+): Promise<StagedRecoveryDump> => {
+    signal.throwIfAborted();
+    const file = await open(path, "wx+", 0o600);
+    try {
+        // Remove the directory entry before writing ciphertext. Closing the descriptor discards it.
+        await unlink(path);
+        const seal = createDumpSeal();
+        const encrypted = async function* () {
+            for await (const chunk of source) {
+                signal.throwIfAborted();
+                yield seal.cipher.update(chunk);
+            }
+            yield seal.cipher.final();
+        };
+        await file.writeFile(encrypted(), { signal });
+        const { size } = await file.stat();
+        const createDecipher = seal.finalize();
+
+        /** Each native tool gets its own position and authenticated stream. */
+        const stream = async function* (readSignal?: AbortSignal) {
+            const decipher = createDecipher();
+            const buffer = Buffer.alloc(256 * 1024);
+            let position = 0;
+            while (position < size) {
+                readSignal?.throwIfAborted();
+                const { bytesRead } = await file.read(
+                    buffer,
+                    0,
+                    Math.min(buffer.length, size - position),
+                    position,
+                );
+                if (!bytesRead) throw new Error("Recovery dump changed");
+
+                position += bytesRead;
+                yield decipher.update(buffer.subarray(0, bytesRead));
+            }
+            readSignal?.throwIfAborted();
+            yield decipher.final();
+        };
+
+        return { size, stream, close: () => file.close() };
+    } catch (error) {
+        await file.close();
+        throw error;
     }
 };

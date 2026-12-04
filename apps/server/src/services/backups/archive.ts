@@ -423,6 +423,12 @@ export async function extractArchive(options: {
     stagingDirectory: string;
     limits?: Partial<ArchiveLimits>;
     signal?: AbortSignal;
+    capture?: Partial<
+        Record<
+            "database.dump" | "instance.json",
+            (stream: AsyncIterable<Uint8Array>, size: number) => Promise<void>
+        >
+    >;
 }): Promise<{ manifest: BackupManifest; files: number; bytes: number }> {
     const limits = limitsFor(options.limits);
     const counted = counter(limits);
@@ -483,33 +489,46 @@ export async function extractArchive(options: {
                 // Admit the declared file before creating it, then recheck during long writes.
                 await checkExtractionSpace(staging, size);
                 const target = join(staging, ...name.split("/"));
-                await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-                let pending = 0;
-                const space = new Transform({
-                    transform(chunk: Buffer, _encoding, done) {
+                /** Recheck free space as a writer consumes the bounded entry. */
+                const contents = async function* () {
+                    let pending = 0;
+                    for await (const chunk of entry) {
+                        options.signal?.throwIfAborted();
+                        if (!(chunk instanceof Uint8Array))
+                            throw new Error("Invalid archive payload");
+
                         pending += chunk.length;
-                        if (pending < storageCheckBytes)
-                            return done(null, chunk);
-                        pending = 0;
-                        void checkExtractionSpace(
-                            staging,
-                            storageCheckBytes,
-                        ).then(
-                            () => done(null, chunk),
-                            (error: Error) => done(error),
-                        );
-                    },
-                });
-                await pipeline(
-                    entry,
-                    space,
-                    createWriteStream(target, {
-                        flags: "wx",
-                        mode: 0o600,
-                        flush: true,
-                    }),
-                    { signal: options.signal },
-                );
+                        if (pending >= storageCheckBytes) {
+                            pending = 0;
+                            await checkExtractionSpace(
+                                staging,
+                                storageCheckBytes,
+                            );
+                        }
+                        yield chunk;
+                    }
+                };
+                const capture =
+                    name === "database.dump" || name === "instance.json"
+                        ? options.capture?.[name]
+                        : undefined;
+                if (capture) {
+                    await capture(contents(), size);
+                } else {
+                    await mkdir(dirname(target), {
+                        recursive: true,
+                        mode: 0o700,
+                    });
+                    await pipeline(
+                        Readable.from(contents(), { objectMode: false }),
+                        createWriteStream(target, {
+                            flags: "wx",
+                            mode: 0o600,
+                            flush: true,
+                        }),
+                        { signal: options.signal },
+                    );
+                }
                 if (name === "database.dump") database = true;
             }
         }

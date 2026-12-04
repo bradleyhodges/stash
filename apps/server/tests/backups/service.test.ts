@@ -13,6 +13,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, type Writable } from "node:stream";
+import { text } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import type { LogDetails } from "@repo/observability/log-record";
@@ -128,15 +129,10 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
                 (await readdir(prepared.directory)).includes("recovery.json"),
                 false,
             );
-            assert.deepEqual(
-                JSON.parse(
-                    await readFile(
-                        join(prepared.directory, "instance.json"),
-                        "utf8",
-                    ),
-                ),
-                { version: 1, encryptionKey: "a1".repeat(32) },
-            );
+            assert.deepEqual(prepared.instanceSecrets, {
+                version: 1,
+                encryptionKey: "a1".repeat(32),
+            });
         },
     );
     assert.equal(
@@ -171,11 +167,8 @@ test("encrypted backup capture protects the database dump before writing it to d
     await service.withPreparedRestore(
         backup.id,
         key.key,
-        async ({ directory }) => {
-            assert.equal(
-                await readFile(join(directory, "database.dump"), "utf8"),
-                "PGDMP-fixture",
-            );
+        async ({ databaseDump }) => {
+            assert.equal(await text(databaseDump.stream()), "PGDMP-fixture");
         },
     );
 });
@@ -205,11 +198,8 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
     await f.service.withPreparedRestore(
         backup.id,
         key.key,
-        async ({ directory }) => {
-            assert.equal(
-                await readFile(join(directory, "database.dump"), "utf8"),
-                "PGDMP-fixture",
-            );
+        async ({ databaseDump }) => {
+            assert.equal(await text(databaseDump.stream()), "PGDMP-fixture");
         },
     );
 
@@ -226,11 +216,8 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
     await otherInstance.withPreparedRestore(
         backup.id,
         key.key,
-        async ({ directory }) => {
-            assert.equal(
-                await readFile(join(directory, "database.dump"), "utf8"),
-                "PGDMP-fixture",
-            );
+        async ({ databaseDump }) => {
+            assert.equal(await text(databaseDump.stream()), "PGDMP-fixture");
         },
     );
 });

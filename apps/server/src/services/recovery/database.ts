@@ -14,6 +14,7 @@ import {
     writePrivateJson,
 } from "../backups/private-files.js";
 import { runBackupProcess } from "../backups/process.js";
+import type { RecoveryDumpInput } from "../backups/staged-dump.js";
 
 import {
     cleanupDatabaseResources,
@@ -61,7 +62,7 @@ export interface RecoveryMigration {
 }
 
 interface Options {
-    input: string;
+    input: string | RecoveryDumpInput;
     workingDirectory: string;
     env?: Environment;
     signal: AbortSignal;
@@ -310,6 +311,7 @@ const withDatabaseSizeLimit = async (
 export const restoreRecoveryDatabase = async (
     options: Options,
 ): Promise<RecoveryDatabaseCandidate> => {
+    const { input } = options;
     const env = options.env ?? process.env;
     let config: ReturnType<typeof configuration>;
     const timeoutMs = options.timeoutMs ?? 15 * 60_000;
@@ -320,7 +322,7 @@ export const restoreRecoveryDatabase = async (
     try {
         config = configuration(env);
         if (
-            !isAbsolute(options.input) ||
+            (typeof input === "string" && !isAbsolute(input)) ||
             !isAbsolute(options.workingDirectory) ||
             workingDirectory === parse(workingDirectory).root ||
             !Number.isSafeInteger(timeoutMs) ||
@@ -345,12 +347,14 @@ export const restoreRecoveryDatabase = async (
     }
     if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
     try {
-        const input = await lstat(options.input);
+        const metadata = typeof input === "string" ? await lstat(input) : null;
+        const size = typeof input === "string" ? metadata?.size : input.size;
         if (
-            !input.isFile() ||
-            input.isSymbolicLink() ||
-            input.size < 5 ||
-            input.size > 64 * 1024 ** 3
+            (metadata && (!metadata.isFile() || metadata.isSymbolicLink())) ||
+            size === undefined ||
+            !Number.isSafeInteger(size) ||
+            size < 5 ||
+            size > 64 * 1024 ** 3
         )
             throw new RecoveryDatabaseError("invalid_dump");
     } catch {
@@ -433,12 +437,16 @@ export const restoreRecoveryDatabase = async (
                                 "--exit-on-error",
                                 "--no-password",
                                 `--dbname=${childEnv.PGDATABASE}`,
-                                options.input,
+                                ...(typeof input === "string" ? [input] : []),
                             ],
                             env: {
                                 ...childEnv,
                                 PGAPPNAME: "stash-recovery-restore",
                             },
+                            input:
+                                typeof input === "string"
+                                    ? undefined
+                                    : (signal) => input.stream(signal),
                             signal: restoreSignal,
                             timeoutMs,
                         }),

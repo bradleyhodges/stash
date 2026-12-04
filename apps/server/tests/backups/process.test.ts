@@ -9,7 +9,7 @@ import fsPromises, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Writable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 import { test } from "node:test";
 import { safeErrorDetails } from "@repo/observability/log-record";
 
@@ -40,6 +40,85 @@ test("database processes stream stdout and drain bounded diagnostics without exp
     assert.equal(await readFile(output, "utf8"), "complete-dump");
     assert.equal(result.hasWarnings, true);
     assert.equal(JSON.stringify(result).includes("private-secret"), false);
+});
+
+test("database processes stream binary stdin and discard output if the input fails", async (t) => {
+    const output = await fixture(t);
+    const args = ["-e", "process.stdin.pipe(process.stdout)"];
+    const bytes = Buffer.from([0, 255, 1, 0]);
+    await runBackupProcess({
+        executable: process.execPath,
+        args,
+        env: {},
+        input: () => Readable.from([bytes]),
+        output,
+        timeoutMs: 5000,
+    });
+    assert.deepEqual(await readFile(output), bytes);
+    await rm(output);
+
+    const input = async function* () {
+        yield bytes;
+        throw new Error("Input authentication failed");
+    };
+    await assert.rejects(
+        runBackupProcess({
+            executable: process.execPath,
+            args,
+            env: {},
+            input,
+            output,
+            timeoutMs: 5000,
+        }),
+        { code: "input_failed" },
+    );
+    await assert.rejects(stat(output), { code: "ENOENT" });
+});
+
+test("an early native exit preserves a failure code and cannot imply authenticated EOF", async () => {
+    for (const exitCode of [0, 7])
+        await assert.rejects(
+            runBackupProcess({
+                executable: process.execPath,
+                args: ["-e", `process.exit(${exitCode})`],
+                env: {},
+                input: () => Readable.from([Buffer.alloc(2 * 1024 ** 2)]),
+                timeoutMs: 5000,
+            }),
+            exitCode
+                ? { code: "command_failed", exitCode }
+                : { code: "input_failed" },
+        );
+});
+
+test("timeout does not wait for a stalled stdin producer", async (t) => {
+    let release: (() => void) | undefined;
+    const stalled = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    t.after(() => release?.());
+    const input = async function* () {
+        yield Buffer.from("first bytes");
+        await stalled;
+    };
+    const restored = runBackupProcess({
+        executable: process.execPath,
+        args: ["-e", "process.stdin.resume()"],
+        env: {},
+        input,
+        timeoutMs: 100,
+    });
+    const watchdog = new Promise<never>((_, reject) => {
+        const timer = setTimeout(
+            () => reject(new Error("Restore stalled")),
+            1000,
+        );
+        timer.unref();
+        t.after(() => clearTimeout(timer));
+    });
+    await assert.rejects(Promise.race([restored, watchdog]), {
+        code: "timeout",
+    });
 });
 
 test("failed processes discard partial dump and return safe diagnostic codes", async (t) => {
