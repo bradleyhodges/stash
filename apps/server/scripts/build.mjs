@@ -39,6 +39,7 @@ await Promise.all([
         { recursive: true },
     ),
     ...[
+        "credential-cipher-migration.mjs",
         "migrations.mjs",
         "instance-config-migration.mjs",
         "pro-product-key-migration.mjs",
@@ -49,19 +50,23 @@ await Promise.all([
         ),
     ),
 ]);
-// The unchanged migration dynamically imports this workspace package. Bundle its
+// Migration companions dynamically import this workspace package. Bundle its
 // complete dependency graph beside the migration instead of shipping TS or links.
 const cryptoPackage = new URL("dist/database/node_modules/@repo/crypto/", root);
 await mkdir(cryptoPackage, { recursive: true });
 await build({
-    entryPoints: [
-        fileURLToPath(new URL("../../packages/crypto/index.ts", root)),
-    ],
-    outfile: fileURLToPath(new URL("index.js", cryptoPackage)),
+    entryPoints: {
+        index: fileURLToPath(new URL("../../packages/crypto/index.ts", root)),
+        encryption: fileURLToPath(
+            new URL("../../packages/crypto/encryption.ts", root),
+        ),
+    },
+    outdir: fileURLToPath(cryptoPackage),
     platform: "node",
     target: "node22",
     format: "esm",
     bundle: true,
+    splitting: true,
     conditions: ["react-server"],
     sourcemap: true,
     legalComments: "linked",
@@ -73,7 +78,10 @@ await writeFile(
             name: "@repo/crypto",
             private: true,
             type: "module",
-            exports: { ".": { "react-server": "./index.js" } },
+            exports: {
+                ".": { "react-server": "./index.js" },
+                "./encryption": { "react-server": "./encryption.js" },
+            },
         },
         null,
         2,

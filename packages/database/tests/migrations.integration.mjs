@@ -74,7 +74,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 22);
+    assert.equal(manifest.length, 23);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -168,6 +168,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0020-property-valuation-cooldown.sql",
                 "0021-transaction-annotation-budget-owner.sql",
                 "0022-stripe-credential-envelope.sql",
+                "0023-credential-cipher-upgrade.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -924,6 +925,189 @@ function legacyEnvelope(value, purpose, prefix = "v1:") {
         )
     );
 }
+
+/** Independently produce the versioned AES-GCM envelope written before the cipher upgrade. */
+const versionOneCredential = (plaintext) => {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv(
+        "aes-256-gcm",
+        Buffer.from(process.env.STASH_ENCRYPTION_KEY, "hex"),
+        nonce,
+    );
+    cipher.setAAD(Buffer.from("@repo/crypto:v1:aes-256-gcm"));
+    const ciphertext = Buffer.concat([
+        cipher.update(plaintext),
+        cipher.final(),
+    ]);
+
+    return ["v1", nonce, cipher.getAuthTag(), ciphertext]
+        .map((part) =>
+            typeof part === "string" ? part : part.toString("base64url"),
+        )
+        .join(".");
+};
+
+const beforeCipherUpgrade = "0022-stripe-credential-envelope.sql";
+const cipherUpgrade = "0023-credential-cipher-upgrade.sql";
+
+test("upgrading an existing instance moves authenticated credentials to ChaCha without rewriting current envelopes", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, { through: beforeCipherUpgrade });
+        const { encrypt, decrypt } = await import("@repo/crypto");
+        const user = "cipher-upgrade-owner";
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$1)',
+            [user, "cipher-upgrade@example.invalid"],
+        );
+
+        const configColumns = [
+            "stash_api_key",
+            "redbark_api_key",
+            "coinmarketcap_api_key",
+            "brandfetch_api_key",
+            "goldapi_api_key",
+            "stash_pro_product_key",
+            "notify_email_resend_api_key",
+            "notify_sms_twilio_auth_token",
+            "notify_webpush_vapid_private_key",
+        ];
+        const configText = configColumns.map((column) =>
+            JSON.stringify({
+                purpose: `instance-config:${column}`,
+                value: `preserve ${column} ✓`,
+            }),
+        );
+        const current = encrypt(
+            JSON.stringify({
+                purpose: "instance-config:openai_api_key",
+                value: "current",
+            }),
+        );
+        await database.query(
+            `UPDATE stash.instance_config SET ${configColumns.map((column, index) => `${column}=$${index + 2}`).join(",")}, openai_api_key=$1, version=23`,
+            [current, ...configText.map(versionOneCredential)],
+        );
+        const stripe = `{"purpose":"stash:stripe:${user}", "value":"rk_test_0123456789abcdefghijklmnop"}`;
+        const discord = `{"purpose":"stash:notifications:discord:${user}", "value":"https://example.invalid/hook"}`;
+        const push = JSON.stringify({
+            purpose: `stash:notifications:push:${user}`,
+            value: JSON.stringify({ endpoint: "https://example.invalid/push" }),
+        });
+        await database.query(
+            'INSERT INTO stash.user_preferences("user",stripe_api_key) VALUES($1,$2)',
+            [user, versionOneCredential(stripe)],
+        );
+        await database.query(
+            'INSERT INTO stash.notification_preference("user",discord_webhook) VALUES($1,$2)',
+            [user, versionOneCredential(discord)],
+        );
+        await database.query(
+            `INSERT INTO stash.push_subscription ("user", endpoint_hash, subscription, label)
+            SELECT $1, 'fixture-' || index, $2, 'Device' FROM generate_series(1,101) index`,
+            [user, versionOneCredential(push)],
+        );
+
+        await migrateDatabase(database);
+        const config = (
+            await database.query("SELECT * FROM stash.instance_config")
+        ).rows[0];
+        assert.equal(config.openai_api_key, current);
+        assert.equal(config.version, 23);
+        for (const [index, column] of configColumns.entries()) {
+            assert.equal(config[column].slice(0, 3), "v2.");
+            assert.equal(decrypt(config[column]), configText[index]);
+        }
+        for (const [query, text, count] of [
+            [
+                "SELECT stripe_api_key AS value FROM stash.user_preferences",
+                stripe,
+                1,
+            ],
+            [
+                "SELECT discord_webhook AS value FROM stash.notification_preference",
+                discord,
+                1,
+            ],
+            [
+                "SELECT subscription AS value FROM stash.push_subscription",
+                push,
+                101,
+            ],
+        ]) {
+            const { rows } = await database.query(query);
+            assert.equal(rows.length, count);
+            for (const { value } of rows) {
+                assert.equal(value.slice(0, 3), "v2.");
+                assert.equal(decrypt(value), text);
+            }
+        }
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (await database.query("SELECT * FROM stash.instance_config"))
+                .rows[0],
+            config,
+        );
+    });
+});
+
+test("a wrong-owner legacy credential aborts the cipher upgrade and leaves prior ciphertext intact", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, { through: beforeCipherUpgrade });
+        const valid = versionOneCredential(
+            JSON.stringify({
+                purpose: "instance-config:redbark_api_key",
+                value: "provider-fixture",
+            }),
+        );
+        const misplaced = versionOneCredential(
+            JSON.stringify({
+                purpose: "stash:notifications:discord:other-owner",
+                value: "wrong-owner-fixture",
+            }),
+        );
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$1)',
+            ["cipher-owner", "cipher-owner@example.invalid"],
+        );
+        await database.query(
+            "UPDATE stash.instance_config SET redbark_api_key=$1",
+            [valid],
+        );
+        await database.query(
+            'INSERT INTO stash.notification_preference("user",discord_webhook) VALUES($1,$2)',
+            ["cipher-owner", misplaced],
+        );
+
+        await assert.rejects(migrateDatabase(database), {
+            message: "Stored credential could not be upgraded.",
+        });
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT redbark_api_key FROM stash.instance_config",
+                )
+            ).rows[0].redbark_api_key,
+            valid,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT discord_webhook FROM stash.notification_preference",
+                )
+            ).rows[0].discord_webhook,
+            misplaced,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT 1 FROM stash.schema_migration WHERE name=$1",
+                    [cipherUpgrade],
+                )
+            ).rowCount,
+            0,
+        );
+    });
+});
 
 async function assertSecret(envelope, purpose, value) {
     const { decrypt } = await import("@repo/crypto");

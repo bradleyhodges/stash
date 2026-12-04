@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
+import { migrateCredentialCipher } from "./credential-cipher-migration.mjs";
 import { migrateInstanceConfig } from "./instance-config-migration.mjs";
 import { migrateProProductKey } from "./pro-product-key-migration.mjs";
 
@@ -64,6 +65,10 @@ const migrations = [
         "../drizzle/bootstrap/0022-stripe-credential-envelope.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0023-credential-cipher-upgrade.sql",
+        import.meta.url,
+    ),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the
@@ -81,6 +86,16 @@ const companions = new Map([
         {
             source: new URL("./pro-product-key-migration.mjs", import.meta.url),
             apply: migrateProProductKey,
+        },
+    ],
+    [
+        "0023-credential-cipher-upgrade.sql",
+        {
+            source: new URL(
+                "./credential-cipher-migration.mjs",
+                import.meta.url,
+            ),
+            apply: migrateCredentialCipher,
         },
     ],
 ]);

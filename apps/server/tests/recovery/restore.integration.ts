@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import {
     mkdir,
     mkdtemp,
@@ -24,6 +24,23 @@ import { dumpDatabase } from "../../src/services/backups/database.js";
 import { hasRecoveryCommit } from "../../src/services/recovery/commit.js";
 import { restoreArchive } from "../../src/services/recovery/restore.js";
 import { roundTripProBackup } from "./pro-backup-fixture.js";
+
+/** Model a credential from a real pre-upgrade database with its original instance key. */
+const legacyCredential = (key: string, plaintext: string): string => {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv(
+        "aes-256-gcm",
+        Buffer.from(key, "hex"),
+        nonce,
+    );
+    cipher.setAAD(Buffer.from("@repo/crypto:v1:aes-256-gcm"));
+    const ciphertext = Buffer.concat([
+        cipher.update(plaintext, "utf8"),
+        cipher.final(),
+    ]);
+
+    return `v1.${nonce.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${ciphertext.toString("base64url")}`;
+};
 
 test("a real encrypted older backup restores through isolated schemas with new credentials and atomic files", async (t) => {
     const proCheckout = process.env.STASH_PRO_CHECKOUT;
@@ -102,7 +119,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
         );
         await source.query(
             "UPDATE stash.instance_config SET redbark_api_key=$1,is_setup_complete=true",
-            [createEncryption(sourceKey).encrypt(secret)],
+            [legacyCredential(sourceKey, secret)],
         );
         await source.query(
             `INSERT INTO stash.holding("user",name,symbol,type,units,current_price,currency,price_date) VALUES('restored-admin','Exact holding','TEST','share',123456.12345678,0.12345678,'AUD','2026-10-30')`,
@@ -277,6 +294,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
                 "SELECT redbark_api_key,is_setup_complete FROM stash.instance_config",
             )
         ).rows[0];
+        assert.equal(config.redbark_api_key.slice(0, 3), "v2.");
         assert.equal(
             createEncryption(destinationKey).decrypt(config.redbark_api_key),
             secret,

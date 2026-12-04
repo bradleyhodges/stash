@@ -16,7 +16,7 @@ New recovery key files are version 2. Their identifier is the first 32 bytes of 
 
 | Surface | Compatibility and scope |
 | --- | --- |
-| Application-managed sensitive fields | New writes use a versioned ChaCha20-Poly1305 envelope with a domain-separated HKDF-SHA-512 key. Both repositories read existing AES-GCM values. Restoring and rekeying writes the current format. |
+| Application-managed sensitive fields | New writes use a versioned ChaCha20-Poly1305 envelope with a domain-separated HKDF-SHA-512 key. Stash upgrades stored instance, Stripe, and notification credentials in migration `0023`. Restore also reads AES-GCM credentials from older backups and rekeys them into the current format. |
 | Setup, signup, password recovery and billing proofs | Application-issued proofs move to HMAC-SHA-512 or HS512. Readers honor compatible proofs already issued. |
 | Stash Pro licence identity and API abuse controls | New hosted bearer digests, activation retry proofs and limiter keys use SHA-512. Existing SHA-256 activations can still verify, and a successful activation retry upgrades both digests in place. The on-wire version 1 fingerprint and Stash's saved product key identifiers keep their existing format. |
 | Passwords and managed authentication | Stash password verification uses scrypt. NextAuth session envelopes, Supabase access tokens, OAuth, TOTP and browser WebAuthn/passkeys rely on their protocol and provider implementations. |
@@ -34,6 +34,8 @@ PCC has no defined control set in either repository. This change provides an app
 2. Apply the Stash Pro migrations, then release its entitlement and heartbeat Workers and portal. Verify the readers before releasing the activation Worker so new SHA-512 licence credentials work at every endpoint. Keep both digest generations available for queued jobs and current backups.
 3. Release the Stash instance update. Verify the next scheduled run reaches `complete`, appears as **Post-quantum encrypted** in Pro, downloads with SHA-512 metadata and restores on a disposable instance using the existing recovery key.
 4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the recovery key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives or credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.
+
+Migration `0023` runs during Stash startup. It authenticates the stored credentials against their field and owner, then reseals their exact payload in one transaction using the existing instance key. A wrong key or mismatched credential rolls back the migration. Existing backup files retain their original encryption and remain readable for recovery.
 
 ### Local verification across both branches
 
