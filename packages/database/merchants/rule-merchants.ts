@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Rule } from "@repo/txn-merchant";
+import { acceptedCatalogueVersions, type Rule } from "@repo/txn-merchant";
 
 import type { Transaction } from "../transaction";
 import type { MerchantCatalogue } from "./rules";
@@ -34,12 +34,13 @@ export async function persistRuleMerchants(
     const byKey = new Map(
         merchants.map((merchant) => [merchant.lookup_key, merchant]),
     );
+    const versions = acceptedCatalogueVersions(catalogue.version);
     const updates = rules.flatMap((rule) => {
         const merchant = byKey.get(`rule:${rule.id}`);
         if (!merchant) throw new Error("catalogue_merchant_missing");
         ids.set(rule.id, merchant.id);
-        if (merchant.identity?.catalogue_version === catalogue.version)
-            return [];
+        const version = merchant.identity?.catalogue_version;
+        if (version && versions.includes(version)) return [];
         const icon = catalogue.icons[rule.id];
         const identity = {
             ...rule.identity,

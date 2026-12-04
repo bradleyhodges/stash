@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,6 +46,42 @@ test("catalogue accepts YAML without examples and checks optional icons and dete
         const first = await loadCatalogue(root);
         assert.equal(first.rules[0].id, "example");
         assert.equal(first.icons.example.content_type, "image/png");
+        const iconDigest = createHash("sha512").update(image).digest("hex");
+        assert.equal(first.icons.example.sha512, iconDigest);
+        assert.equal(
+            first.version,
+            createHash("sha512")
+                .update(
+                    JSON.stringify({
+                        format: 2,
+                        release: first.release,
+                        rules: first.rules,
+                        icons: [["example", iconDigest]],
+                    }),
+                )
+                .digest("hex")
+                .slice(0, 64),
+        );
+        assert.equal(
+            first.legacyVersion,
+            createHash("sha256")
+                .update(
+                    JSON.stringify({
+                        format: 1,
+                        release: first.release,
+                        rules: first.rules,
+                        icons: [
+                            [
+                                "example",
+                                createHash("sha256")
+                                    .update(image)
+                                    .digest("hex"),
+                            ],
+                        ],
+                    }),
+                )
+                .digest("hex"),
+        );
         assert.notEqual(first.version, withoutIcon.version);
         assert.equal(first.version, (await loadCatalogue(root)).version);
         await writeFile(join(root, "icons/example.png"), "not an image");

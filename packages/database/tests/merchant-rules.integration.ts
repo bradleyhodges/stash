@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
-import { catalogueVersion, createMatcher, rules } from "@repo/txn-merchant";
+import {
+    acceptedCatalogueVersions,
+    catalogueVersion,
+    createMatcher,
+    rules,
+} from "@repo/txn-merchant";
 import { icons } from "@repo/txn-merchant/icons";
 import postgres from "postgres";
 import { claimMerchant } from "../merchants/claim";
@@ -232,6 +237,23 @@ async function main() {
                     await sql`select merchant_rule_version from stash.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
                 )[0].merchant_rule_version,
                 catalogueVersion,
+            );
+
+            // Previous stamps for identical rules must stay eligible without reprocessing.
+            const [, legacyVersion] = acceptedCatalogueVersions();
+            assert.ok(legacyVersion);
+            assert.notEqual(legacyVersion, catalogueVersion);
+            await sql`update stash.redbark_transaction set merchant_rule_version=${legacyVersion}
+                where user_redbark_id=${ownerA} and remote_id='small'`;
+            const upgraded = await applyMerchantRules(sql as Transaction, 100);
+            assert.equal(upgraded.processed, 0);
+            assert.equal(upgraded.remaining, false);
+            assert.equal(
+                await merchantRulesReady(
+                    sql as Transaction,
+                    original.merchant_id,
+                ),
+                true,
             );
 
             // A catalogue merchant cannot be overwritten by a provider identity.
