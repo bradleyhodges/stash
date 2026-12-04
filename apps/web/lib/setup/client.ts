@@ -1,6 +1,7 @@
 import { proActivationTransportMessage } from "@repo/setup/license";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
 import type { SetupInput } from "@repo/setup/schema";
+import type { SetupCredentialOperation } from "@repo/shared/recovery-key-transport.ts";
 import { z } from "zod";
 
 const openStatusSchema = z.object({
@@ -28,9 +29,11 @@ export type OpenSetupStatus = z.infer<typeof openStatusSchema>;
 export type SetupResult = z.infer<typeof provisionSchema>;
 const messages = {
     invalid_input: "Check the setup fields and try again.",
+    insecure_setup_transport:
+        "Open Stash over HTTPS or on localhost to use encrypted setup.",
     insecure_pro_activation_transport: proActivationTransportMessage,
     credential_recipient_expired:
-        "The secure activation request expired. Try again.",
+        "The secure setup request expired. Try again.",
     configured: "This instance is already configured. Sign in to continue.",
     csrf_invalid:
         "Your setup security token expired. Check setup status, then try again.",
@@ -70,6 +73,7 @@ export async function setupRequest<T>(
         method: token === undefined ? "GET" : "POST",
         credentials: "same-origin",
         cache: "no-store",
+        redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
         ...(token === undefined
             ? {}
@@ -101,37 +105,53 @@ export async function setupRequest<T>(
 export const readSetupStatus = (signal: AbortSignal) =>
     setupRequest("status", statusSchema, signal);
 
-/** Keep the product key out of the provision request body until it has been sealed. */
-export const prepareSetupProvision = async (
-    input: SetupInput,
+/** Keep setup credentials out of the request body on HTTPS and localhost. */
+const prepareSetupCredentials = async (
+    operation: SetupCredentialOperation,
+    input: unknown,
     token: string,
     signal: AbortSignal,
-) => {
-    if (input.servicesMode === "manual") return input;
-    if (!isSecureRecoveryOrigin(location.origin))
-        throw new SetupRequestError("insecure_pro_activation_transport", 400);
-    const { credentialRecipient, sealCredentials } = await import(
-        "@repo/shared/recovery-key-transport.ts"
-    );
+): Promise<unknown> => {
+    if (!isSecureRecoveryOrigin(location.origin)) return input;
+    const { credentialRecipient, sealCredentials, setupCredentialEnvelope } =
+        await import("@repo/shared/recovery-key-transport.ts");
     signal.throwIfAborted();
     const recipient = await setupRequest(
-        "provision/recipient",
+        "credentials/recipient",
         credentialRecipient,
         signal,
         token,
-        {},
+        { operation },
     );
     const sealed = await sealCredentials(
-        "setup-pro",
+        `setup-${operation}`,
         recipient,
-        input.stashProProductKey,
+        input,
     );
     signal.throwIfAborted();
 
-    return { ...input, stashProProductKey: sealed };
+    if (!setupCredentialEnvelope[operation].safeParse(sealed).success)
+        throw new SetupRequestError("invalid_input", 413);
+    return sealed;
 };
 
-export const validateSetupRedbark = (
+/** Preserve manual LAN setup and require HTTPS or loopback for Pro activation. */
+export const prepareSetupProvision = (
+    input: SetupInput,
+    token: string,
+    signal: AbortSignal,
+): Promise<unknown> => {
+    if (
+        input.servicesMode === "stash-pro" &&
+        !isSecureRecoveryOrigin(location.origin)
+    )
+        throw new SetupRequestError("insecure_pro_activation_transport", 400);
+
+    return prepareSetupCredentials("provision", input, token, signal);
+};
+
+/** Verify a candidate Redbark key through the same transport as provisioning. */
+export const validateSetupRedbark = async (
     apiKey: string,
     token: string,
     signal: AbortSignal,
@@ -141,5 +161,5 @@ export const validateSetupRedbark = (
         z.object({ valid: z.literal(true) }),
         signal,
         token,
-        { apiKey },
+        await prepareSetupCredentials("redbark", { apiKey }, token, signal),
     );

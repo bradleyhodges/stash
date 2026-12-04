@@ -4,10 +4,6 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { closeDatabase } from "@repo/database/transaction";
-import {
-    credentialRecipient,
-    sealCredentials,
-} from "@repo/shared/recovery-key-transport.ts";
 import pg from "pg";
 
 import { readConfig } from "../../src/config.js";
@@ -20,7 +16,7 @@ import {
 import { validateSetupRedbark } from "../../src/setup/redbark.js";
 import { setupRoutes } from "../../src/setup/routes.js";
 import { createSetupService } from "../../src/setup/service.js";
-import { redbarkAccount, setupInput } from "./fixtures.js";
+import { redbarkAccount, sealedSetupBody, setupInput } from "./fixtures.js";
 
 test("first-run provisioning rolls back configuration failures and creates exactly one encrypted administrator atomically", {
     timeout: 60_000,
@@ -162,25 +158,14 @@ test("first-run provisioning rolls back configuration failures and creates exact
             cookie: status.headers.get("set-cookie")?.split(";")[0] ?? "",
             "x-stash-setup-token": initial.csrfToken,
         };
-        const issuance = await fetch(
-            `${origin}/_core/setup/provision/recipient`,
-            {
-                method: "POST",
-                headers,
-                body: "{}",
-            },
-        );
-        assert.equal(issuance.status, 200);
-        const recipient = credentialRecipient.parse(await issuance.json());
         const productKey = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
-        const key = await sealCredentials("setup-pro", recipient, productKey);
         const created = await fetch(`${origin}/_core/setup/provision`, {
             method: "POST",
             headers,
-            body: JSON.stringify({
+            body: await sealedSetupBody(origin, headers, "provision", {
                 ...setupInput,
                 servicesMode: "stash-pro",
-                stashProProductKey: key,
+                stashProProductKey: productKey,
             }),
         });
         assert.equal(created.status, 201);

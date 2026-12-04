@@ -1,6 +1,11 @@
-import { licenseKeySchema } from "@repo/setup/license";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
-import { credentialEnvelope } from "@repo/shared/recovery-key-transport.ts";
+import {
+    type SetupCredentialOperation,
+    setupCredentialBodyLimit,
+    setupCredentialEnvelope,
+    setupCredentialPlaintextLimit,
+    setupCredentialRequest,
+} from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -31,6 +36,12 @@ declare module "fastify" {
     }
 }
 
+const redbarkInput = z.strictObject({ apiKey: z.string().max(8192) });
+const provisionMode = z.object({
+    servicesMode: z.enum(["manual", "stash-pro"]),
+    stashProProductKey: z.unknown().optional(),
+});
+
 /** Anonymous first-run endpoints are same-origin, signed-CSRF protected and globally bounded. */
 export function setupRoutes(options: Options): FastifyPluginAsync {
     return async (scope) => {
@@ -52,6 +63,35 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
 
             return lifetime.signal;
         }
+
+        /** Open a setup body before it can reach validation, database writes or providers. */
+        const readCredentials = async (
+            request: FastifyRequest,
+            operation: SetupCredentialOperation,
+        ): Promise<unknown> => {
+            const body: unknown = request.body;
+            if (!isSecureRecoveryOrigin(security.origin(request))) {
+                // Manual setup remains available to instances initially opened over LAN HTTP.
+                const bytes = Buffer.byteLength(JSON.stringify(body) ?? "");
+                if (bytes > setupCredentialPlaintextLimit[operation])
+                    throw new SetupError("invalid_input", 413);
+                return body;
+            }
+
+            const envelope = setupCredentialEnvelope[operation].safeParse(body);
+            if (!envelope.success) throw new SetupError("invalid_input");
+            const opened = await recipients.open(
+                security.requireCsrf(request),
+                `setup-${operation}`,
+                envelope.data,
+            );
+            if (opened.status === "expired")
+                throw new SetupError("credential_recipient_expired", 409);
+            if (opened.status !== "opened")
+                throw new SetupError("invalid_input");
+
+            return opened.value;
+        };
         scope.setErrorHandler((error, _request, reply) => {
             const clientStatus =
                 typeof error === "object" &&
@@ -151,27 +191,33 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
 
             return { ...status, csrfToken: token, recoveryAvailable };
         });
-        scope.post("/redbark", { bodyLimit: 16_384 }, async (request) => {
-            const parsed = z
-                .strictObject({ apiKey: z.string().max(8192) })
-                .safeParse(request.body);
-            if (!parsed.success) throw new SetupError("invalid_input");
-
-            return options.service.validateRedbark(
-                parsed.data.apiKey,
-                signal(request),
-            );
-        });
         scope.post(
-            "/provision/recipient",
+            "/redbark",
+            { bodyLimit: setupCredentialBodyLimit("redbark") },
+            async (request) => {
+                const parsed = redbarkInput.safeParse(
+                    await readCredentials(request, "redbark"),
+                );
+                if (!parsed.success) throw new SetupError("invalid_input");
+
+                return options.service.validateRedbark(
+                    parsed.data.apiKey,
+                    signal(request),
+                );
+            },
+        );
+        scope.post(
+            "/credentials/recipient",
             { bodyLimit: 1024, config: { setupCredentialRecipient: true } },
             async (request) => {
                 if (!isSecureRecoveryOrigin(security.origin(request)))
-                    throw new SetupError("insecure_pro_activation_transport");
+                    throw new SetupError("insecure_setup_transport");
+                const input = setupCredentialRequest.safeParse(request.body);
+                if (!input.success) throw new SetupError("invalid_input");
                 const owner = security.requireCsrf(request);
                 const recipient = await recipients.issue(
                     owner,
-                    "setup-pro",
+                    `setup-${input.data.operation}`,
                     signal(request),
                 );
                 if (!recipient) throw new SetupError("rate_limited", 429);
@@ -180,49 +226,24 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
         );
         scope.post(
             "/provision",
-            { bodyLimit: 49_152 },
+            { bodyLimit: setupCredentialBodyLimit("provision") },
             async (request, reply) => {
-                const submitted = z
-                    .looseObject({
-                        servicesMode: z.enum(["manual", "stash-pro"]),
-                        stashProProductKey: z.unknown().optional(),
-                    })
-                    .safeParse(request.body);
+                const input = await readCredentials(request, "provision");
+                const submitted = provisionMode.safeParse(input);
                 if (!submitted.success) throw new SetupError("invalid_input");
 
-                // Unseal only the product key, then let provisioning validate the complete input.
-                const input = submitted.data;
-                if (input.servicesMode === "stash-pro") {
-                    if (!isSecureRecoveryOrigin(security.origin(request)))
-                        throw new SetupError(
-                            "insecure_pro_activation_transport",
-                        );
-                    const sealed = credentialEnvelope.safeParse(
-                        input.stashProProductKey,
-                    );
-                    if (!sealed.success) throw new SetupError("invalid_input");
-                    const owner = security.requireCsrf(request);
-                    const opened = await recipients.open(
-                        owner,
-                        "setup-pro",
-                        sealed.data,
-                    );
-                    if (opened.status === "expired")
-                        throw new SetupError(
-                            "credential_recipient_expired",
-                            409,
-                        );
-                    const key = licenseKeySchema.safeParse(
-                        opened.status === "opened" ? opened.value : null,
-                    );
-                    if (!key.success) throw new SetupError("invalid_input");
-                    input.stashProProductKey = key.data;
-                } else if (
-                    input.stashProProductKey !== undefined &&
-                    input.stashProProductKey !== ""
-                ) {
+                if (
+                    submitted.data.servicesMode === "stash-pro" &&
+                    !isSecureRecoveryOrigin(security.origin(request))
+                )
+                    throw new SetupError("insecure_pro_activation_transport");
+                if (
+                    submitted.data.servicesMode === "manual" &&
+                    submitted.data.stashProProductKey !== undefined &&
+                    submitted.data.stashProProductKey !== ""
+                )
                     throw new SetupError("invalid_input");
-                }
+
                 const result = await options.service.provision(
                     input,
                     signal(request),

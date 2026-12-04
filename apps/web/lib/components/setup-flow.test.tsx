@@ -2,7 +2,8 @@ import { randomUUID, webcrypto } from "node:crypto";
 
 import {
     createCredentialRecipient,
-    credentialEnvelope,
+    setupCredentialEnvelope,
+    setupCredentialRequest,
 } from "@repo/shared/recovery-key-transport.ts";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -67,31 +68,49 @@ const values = {
     manualServices: {
         coinmarketcapApiKey: "",
         goldapiApiKey: "",
-        openaiApiKey: "",
+        openaiApiKey: "fixture-openai-key",
     },
 };
 const response = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status });
 
-/** Receive the product key with the same HPKE handshake as the setup API. */
-const mockProtectedSetup = async (
-    fetcher: (url: string) => Promise<Response>,
+/** Open actual setup envelopes before returning the fixture's response. */
+const mockProtectedSetup = (
+    fetcher: (url: string, options?: RequestInit) => Promise<Response>,
 ) => {
     vi.stubGlobal("crypto", webcrypto);
-    const receiver = await createCredentialRecipient("setup-pro", randomUUID());
+    const receivers = new Map<
+        string,
+        Awaited<ReturnType<typeof createCredentialRecipient>>
+    >();
     const submitted = vi.fn();
     vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
-        if (url.endsWith("/provision/recipient"))
-            return response(receiver.recipient);
-        if (url.endsWith("/provision")) {
-            const body = String(options?.body);
-            const envelope = credentialEnvelope.parse(
-                JSON.parse(body).stashProProductKey,
+        if (url.endsWith("/credentials/recipient")) {
+            const { operation } = setupCredentialRequest.parse(
+                JSON.parse(String(options?.body)),
             );
-            expect(envelope.recipientId).toBe(receiver.recipient.recipientId);
+            const receiver = await createCredentialRecipient(
+                `setup-${operation}`,
+                randomUUID(),
+            );
+            receivers.set(receiver.recipient.recipientId, receiver);
+            return response(receiver.recipient);
+        }
+        const operation = url.split("/").at(-1);
+        if (operation === "provision" || operation === "redbark") {
+            const body = String(options?.body);
+            const envelope = setupCredentialEnvelope[operation].parse(
+                JSON.parse(body),
+            );
+            const receiver = receivers.get(envelope.recipientId);
+            if (!receiver)
+                throw new Error(
+                    "Setup recipient was not issued or was already used.",
+                );
+            receivers.delete(envelope.recipientId);
             submitted(body, await receiver.open(envelope));
         }
-        return fetcher(url);
+        return fetcher(url, options);
     });
     return submitted;
 };
@@ -181,7 +200,7 @@ it("gates setup on real status and redirects an already configured instance with
 });
 
 it("uses setup CSRF, preserves password spaces, signs in after creation, and clears transient form secrets", async () => {
-    const request = vi.fn(async (url: string) =>
+    const request = vi.fn(async (url: string, _options?: RequestInit) =>
         response(
             url.endsWith("/provision")
                 ? { created: true, pro: "not_requested" }
@@ -189,7 +208,7 @@ it("uses setup CSRF, preserves password spaces, signs in after creation, and cle
             url.endsWith("/provision") ? 201 : 200,
         ),
     );
-    vi.stubGlobal("fetch", request);
+    const submitted = mockProtectedSetup(request);
     signIn.mockResolvedValue({ ok: true, error: null });
     await render(
         <SetupForm>
@@ -198,24 +217,27 @@ it("uses setup CSRF, preserves password spaces, signs in after creation, and cle
     );
     await visible("Setup fields");
     await click("Fill setup");
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await act(async () => {
         await vi.waitFor(() => expect(signIn).toHaveBeenCalled());
     });
-    const call = request.mock.calls.find(([url]) =>
-        url.endsWith("/provision"),
-    ) as unknown as [string, RequestInit];
-    expect(call[1].headers).toMatchObject({
+    const call = request.mock.calls.find(([url]) => url.endsWith("/provision"));
+    expect(call?.[1]?.headers).toMatchObject({
         "X-Stash-Setup-Token": "setup-token",
     });
-    expect(JSON.parse(String(call[1].body))).toMatchObject({
+    const [wire, payload] = submitted.mock.calls[0];
+    expect(payload).toMatchObject({
         password: values.password,
         yearOfBirth: 1990,
         email: values.email,
+        manualServices: { openaiApiKey: values.manualServices.openaiApiKey },
     });
-    expect(JSON.parse(String(call[1].body))).not.toHaveProperty(
-        "confirmPassword",
-    );
+    expect(payload).not.toHaveProperty("confirmPassword");
+    expect(wire).not.toContain(values.password);
+    expect(wire).not.toContain(values.email);
+    expect(wire).not.toContain(values.manualServices.openaiApiKey);
     expect(signIn).toHaveBeenCalledWith(
         "credentials",
         expect.objectContaining({
@@ -240,7 +262,7 @@ it("validates a saved Redbark key explicitly and ignores a late response after t
               })
             : response(open),
     );
-    vi.stubGlobal("fetch", request);
+    const submitted = mockProtectedSetup(request);
     await render(
         <SetupForm>
             <RedBarkStep />
@@ -250,9 +272,12 @@ it("validates a saved Redbark key explicitly and ignores a late response after t
     expect(
         request.mock.calls.filter(([url]) => url.endsWith("/redbark")),
     ).toHaveLength(0);
-    await click("Validate API key");
-    const call = request.mock.calls.find(([url]) => url.endsWith("/redbark"));
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ apiKey: "" });
+    await click("Validate API key", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
+    const [wire, payload] = submitted.mock.calls[0];
+    expect(payload).toEqual({ apiKey: "" });
+    expect(wire).not.toContain("apiKey");
     const input = container.querySelector<HTMLInputElement>(
         'input[name="redbarkApiKey"]',
     );
@@ -270,7 +295,7 @@ it("validates a saved Redbark key explicitly and ignores a late response after t
 });
 
 it("keeps the created account usable when Pro activation needs attention", async () => {
-    const submitted = await mockProtectedSetup(async (url) =>
+    const submitted = mockProtectedSetup(async (url) =>
         url.endsWith("/provision")
             ? response({ created: true, pro: "needs_attention" })
             : response(open),
@@ -287,9 +312,11 @@ it("keeps the created account usable when Pro activation needs attention", async
         vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
     );
     await visible("Your account was created. Stash Pro needs attention");
-    const [body, key] = submitted.mock.calls[0];
-    expect(key).toBe("ABCDE-FGHIJ-KLMNO-PQRST-UVWXY");
-    expect(body).not.toContain(key);
+    const [body, payload] = submitted.mock.calls[0];
+    expect(payload).toMatchObject({
+        stashProProductKey: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    });
+    expect(body).not.toContain("ABCDE-FGHIJ-KLMNO-PQRST-UVWXY");
     expect(replace).not.toHaveBeenCalled();
     expect(
         container.querySelector('a[href="/settings/application#pro"]'),
@@ -332,7 +359,7 @@ it("recovers a lost creation response using status and sign-in without sending a
 
         return response(configured ? { configured: true } : open);
     });
-    vi.stubGlobal("fetch", request);
+    const submitted = mockProtectedSetup(request);
     signIn.mockResolvedValue({ ok: true });
     await render(
         <SetupForm>
@@ -341,7 +368,9 @@ it("recovers a lost creation response using status and sign-in without sending a
     );
     await visible("Setup fields");
     await click("Fill setup");
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await visible("This instance is configured and you are signed in");
     await click("Create instance");
     expect(
@@ -349,6 +378,45 @@ it("recovers a lost creation response using status and sign-in without sending a
     ).toHaveLength(1);
     expect(signIn).toHaveBeenCalledOnce();
     expect(container.textContent).not.toContain("private provider failure");
+});
+
+it("keeps the setup draft editable when a recipient cannot be issued", async () => {
+    const requested = vi.fn(async (url: string) =>
+        url.endsWith("/credentials/recipient")
+            ? response(
+                  { code: "unavailable", error: "private preflight detail" },
+                  503,
+              )
+            : response(open),
+    );
+    vi.stubGlobal("fetch", requested);
+    await render(
+        <SetupForm>
+            <Probe />
+        </SetupForm>,
+    );
+    await visible("Setup fields");
+    await click("Fill setup");
+    await click("Create instance", () =>
+        vi.waitFor(() =>
+            expect(
+                requested.mock.calls.some(([url]) =>
+                    url.endsWith("/credentials/recipient"),
+                ),
+            ).toBe(true),
+        ),
+    );
+
+    await visible("Setup is temporarily unavailable");
+    expect(
+        requested.mock.calls.some(([url]) => url.endsWith("/provision")),
+    ).toBe(false);
+    expect(signIn).not.toHaveBeenCalled();
+    expect(
+        container.querySelector<HTMLInputElement>('input[name="password"]')
+            ?.value,
+    ).toBe(values.password);
+    expect(container.textContent).not.toContain("private preflight detail");
 });
 
 it("requires status recovery after an unknown outcome and refreshes the CSRF token without losing the draft", async () => {
@@ -365,7 +433,7 @@ it("requires status recovery after an unknown outcome and refreshes the CSRF tok
             ? response({ error: "private database error" }, 503)
             : response({ ...open, csrfToken: "new-token" });
     });
-    vi.stubGlobal("fetch", request);
+    const submitted = mockProtectedSetup(request);
     await render(
         <SetupForm>
             <Probe />
@@ -373,7 +441,9 @@ it("requires status recovery after an unknown outcome and refreshes the CSRF tok
     );
     await visible("Setup fields");
     await click("Fill setup");
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await visible("We could not confirm whether setup completed");
     await click("Create instance");
     expect(writes).toBe(1);
@@ -384,7 +454,9 @@ it("requires status recovery after an unknown outcome and refreshes the CSRF tok
         container.querySelector<HTMLInputElement>('input[name="password"]')
             ?.value,
     ).toBe(values.password);
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(2)),
+    );
     const posts = request.mock.calls.filter(([url]) =>
         url.endsWith("/provision"),
     );
@@ -397,15 +469,12 @@ it("requires status recovery after an unknown outcome and refreshes the CSRF tok
 
 it("does not sign in or navigate after leaving while provisioning is pending", async () => {
     let finish: ((value: Response) => void) | undefined;
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) =>
-            url.endsWith("/provision")
-                ? new Promise<Response>((resolve) => {
-                      finish = resolve;
-                  })
-                : response(open),
-        ),
+    const submitted = mockProtectedSetup(async (url: string) =>
+        url.endsWith("/provision")
+            ? new Promise<Response>((resolve) => {
+                  finish = resolve;
+              })
+            : response(open),
     );
     await render(
         <SetupForm>
@@ -414,7 +483,9 @@ it("does not sign in or navigate after leaving while provisioning is pending", a
     );
     await visible("Setup fields");
     await click("Fill setup");
-    await click("Create instance");
+    await click("Create instance", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await act(async () => root?.unmount());
     root = undefined;
     await act(async () =>
@@ -458,7 +529,7 @@ it("validates an environment-managed saved key with blank input and prevents dup
               })
             : response({ ...open, redbarkManaged: true }),
     );
-    vi.stubGlobal("fetch", request);
+    const submitted = mockProtectedSetup(request);
     await render(
         <SetupForm>
             <RedBarkStep />
@@ -469,13 +540,15 @@ it("validates an environment-managed saved key with blank input and prevents dup
         container.querySelector<HTMLInputElement>('input[name="redbarkApiKey"]')
             ?.disabled,
     ).toBe(true);
-    await click("Validate API key");
+    await click("Validate API key", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await click("Validating API key…");
     const posts = request.mock.calls.filter(([url]) =>
         url.endsWith("/redbark"),
     );
     expect(posts).toHaveLength(1);
-    expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ apiKey: "" });
+    expect(submitted.mock.calls[0]?.[1]).toEqual({ apiKey: "" });
     await act(async () => finish?.(response({ valid: true })));
     await visible("API key verified");
     expect(useSetupStore.getState().nextButtonDisabled).toBe(false);
@@ -495,7 +568,7 @@ it("refreshes an expired Redbark setup token without discarding the entered key"
             ? response({ valid: true })
             : response({ code: "csrf_invalid", error: "private cookie" }, 403);
     });
-    vi.stubGlobal("fetch", request);
+    const submitted = mockProtectedSetup(request);
     await render(
         <SetupForm>
             <RedBarkStep />
@@ -512,14 +585,21 @@ it("refreshes an expired Redbark setup token without discarding the entered key"
         )?.set?.call(input, "entered_key");
         input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click("Validate API key");
+    await click("Validate API key", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce()),
+    );
     await act(async () => {
         await vi.waitFor(() => expect(reads).toBe(2));
     });
     expect(input?.value).toBe("entered_key");
     expect(container.textContent).not.toContain("private cookie");
-    await click("Validate API key");
+    await click("Validate API key", () =>
+        vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(2)),
+    );
     await visible("API key verified");
+    const [wire, payload] = submitted.mock.calls[1];
+    expect(payload).toEqual({ apiKey: "entered_key" });
+    expect(wire).not.toContain("entered_key");
 });
 
 it("shows sign-in recovery after confirmed creation when automatic authentication fails", async () => {
@@ -530,7 +610,7 @@ it("shows sign-in recovery after confirmed creation when automatic authenticatio
                 : open,
         ),
     );
-    const submitted = await mockProtectedSetup(request);
+    const submitted = mockProtectedSetup(request);
     signIn.mockResolvedValue({
         ok: false,
         status: 401,

@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
     credentialRecipient,
+    type SetupCredentialOperation,
     sealCredentials,
 } from "@repo/shared/recovery-key-transport.ts";
 import Fastify from "fastify";
@@ -64,11 +65,34 @@ async function fixture(origin = "https://stash.example.test") {
         cookie: cookie.split(";")[0],
         "x-stash-setup-token": status.json().csrfToken,
     };
+    /** Request a fresh recipient with the same signed setup cookie as the write. */
+    const issue = (operation: SetupCredentialOperation) =>
+        server.inject({
+            method: "POST",
+            url: "/_core/setup/credentials/recipient",
+            headers,
+            payload: { operation },
+        });
+    const seal = async (
+        operation: SetupCredentialOperation,
+        payload: unknown,
+    ) => {
+        const response = await issue(operation);
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.headers["cache-control"], "private, no-store");
+        return sealCredentials(
+            `setup-${operation}`,
+            credentialRecipient.parse(response.json()),
+            payload,
+        );
+    };
 
     return {
         server,
         status,
         headers,
+        issue,
+        seal,
         writes: () => writes,
         provisioned: () => provisioned,
         expire: () => {
@@ -112,7 +136,7 @@ test("anonymous setup requires same-origin signed cookie and never reopens after
             method: "POST",
             url: "/_core/setup/provision",
             headers: f.headers,
-            payload: setupInput,
+            payload: await f.seal("provision", setupInput),
         });
         assert.equal(response.statusCode, 201);
         assert.equal(response.json().created, true);
@@ -147,7 +171,7 @@ test("setup requests bound size, credential checks, token age and cross-site sta
             method: "POST",
             url: "/_core/setup/redbark",
             headers: f.headers,
-            payload: { apiKey: "s".repeat(20_000) },
+            payload: { apiKey: "s".repeat(26_000) },
         });
         assert.equal(huge.statusCode, 413);
         assert.equal(f.writes(), 0);
@@ -156,7 +180,7 @@ test("setup requests bound size, credential checks, token age and cross-site sta
                 method: "POST",
                 url: "/_core/setup/redbark",
                 headers: f.headers,
-                payload: { apiKey: "test" },
+                payload: await f.seal("redbark", { apiKey: "test" }),
             });
             assert.equal(response.statusCode, 200);
         }
@@ -181,7 +205,25 @@ test("setup requests bound size, credential checks, token age and cross-site sta
     }
 });
 
-test("first-run setup accepts only a Stash Pro key sealed for the current setup token", async (t) => {
+test("secure setup rejects plaintext provisioning and Redbark validation", async (t) => {
+    const f = await fixture();
+    t.after(() => f.server.close());
+    for (const [operation, payload] of [
+        ["provision", setupInput],
+        ["redbark", { apiKey: "fixture-key" }],
+    ] as const) {
+        const response = await f.server.inject({
+            method: "POST",
+            url: `/_core/setup/${operation}`,
+            headers: f.headers,
+            payload,
+        });
+        assert.equal(response.statusCode, 400);
+    }
+    assert.equal(f.writes(), 0);
+});
+
+test("first-run setup accepts only an envelope for the operation and setup token that issued it", async (t) => {
     const f = await fixture();
     t.after(() => f.server.close());
 
@@ -190,6 +232,7 @@ test("first-run setup accepts only a Stash Pro key sealed for the current setup 
         ...setupInput,
         servicesMode: "stash-pro",
         stashProProductKey: productKey,
+        redbarkApiKey: "rbk_setup_test".repeat(400),
     };
     const plaintext = await f.server.inject({
         method: "POST",
@@ -200,17 +243,24 @@ test("first-run setup accepts only a Stash Pro key sealed for the current setup 
     assert.equal(plaintext.statusCode, 400);
     assert.equal(f.writes(), 0);
 
-    const issued = await f.server.inject({
-        method: "POST",
-        url: "/_core/setup/provision/recipient",
-        headers: f.headers,
-    });
-    assert.equal(issued.statusCode, 200);
-    assert.equal(issued.headers["cache-control"], "private, no-store");
-    const recipient = credentialRecipient.parse(issued.json());
-    const sealed = await sealCredentials("setup-pro", recipient, productKey);
-    const encrypted = { ...payload, stashProProductKey: sealed };
+    const encrypted = await f.seal("provision", payload);
     assert.equal(JSON.stringify(encrypted).includes(productKey), false);
+    assert.equal(JSON.stringify(encrypted).includes(payload.password), false);
+    assert.equal(
+        JSON.stringify(encrypted).includes(payload.redbarkApiKey),
+        false,
+    );
+
+    // A recipient issued for provisioning cannot admit a Redbark validation call.
+    const shortProvision = await f.seal("provision", { apiKey: "fixture-key" });
+    const wrongPurpose = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/redbark",
+        headers: f.headers,
+        payload: shortProvision,
+    });
+    assert.equal(wrongPurpose.statusCode, 409);
+    assert.equal(f.writes(), 0);
 
     const other = await f.server.inject({ url: "/_core/setup/status" });
     const changedHeaders = {
@@ -237,17 +287,32 @@ test("first-run setup accepts only a Stash Pro key sealed for the current setup 
     assert.deepEqual(f.provisioned(), payload);
 });
 
-test("remote HTTP keeps manual setup available and denies Pro key recipients", async (t) => {
+test("remote HTTP keeps manual setup available and requires HTTPS or loopback for Pro", async (t) => {
     const f = await fixture("http://stash.example.test");
     t.after(() => f.server.close());
 
-    const denied = await f.server.inject({
-        method: "POST",
-        url: "/_core/setup/provision/recipient",
-        headers: f.headers,
-    });
+    const denied = await f.issue("provision");
     assert.equal(denied.statusCode, 400);
-    assert.equal(denied.json().code, "insecure_pro_activation_transport");
+    assert.equal(denied.json().code, "insecure_setup_transport");
+    const pro = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/provision",
+        headers: f.headers,
+        payload: {
+            ...setupInput,
+            servicesMode: "stash-pro",
+            stashProProductKey: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+        },
+    });
+    assert.equal(pro.statusCode, 400);
+    assert.equal(pro.json().code, "insecure_pro_activation_transport");
+    const redbark = await f.server.inject({
+        method: "POST",
+        url: "/_core/setup/redbark",
+        headers: f.headers,
+        payload: { apiKey: "fixture-key" },
+    });
+    assert.equal(redbark.statusCode, 200);
     const manual = await f.server.inject({
         method: "POST",
         url: "/_core/setup/provision",

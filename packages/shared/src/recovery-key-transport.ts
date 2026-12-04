@@ -36,11 +36,49 @@ export const credentialEnvelope = recoveryKeyExportResponse.extend({
     recipientId: z.uuid(),
 });
 
-const encode = (bytes: ArrayBuffer): string =>
-    btoa(String.fromCharCode(...new Uint8Array(bytes)))
+export const setupCredentialRequest = z.strictObject({
+    operation: z.enum(["provision", "redbark"]),
+});
+
+export type SetupCredentialOperation = z.infer<
+    typeof setupCredentialRequest
+>["operation"];
+
+// Retain the JSON size limits from setup before accounting for the tag and envelope.
+export const setupCredentialPlaintextLimit = {
+    provision: 49_152,
+    redbark: 16_384,
+} as const;
+
+const setupCiphertextLimit = (operation: SetupCredentialOperation): number =>
+    Math.ceil(((setupCredentialPlaintextLimit[operation] + 16) * 4) / 3);
+
+/** Include the encapsulation, recipient identifier and JSON framing in the wire limit. */
+export const setupCredentialBodyLimit = (
+    operation: SetupCredentialOperation,
+): number => setupCiphertextLimit(operation) + 2304;
+
+const setupEnvelope = (operation: SetupCredentialOperation) =>
+    credentialEnvelope.extend({
+        ciphertext: z.base64url().min(24).max(setupCiphertextLimit(operation)),
+    });
+
+export const setupCredentialEnvelope = {
+    provision: setupEnvelope("provision"),
+    redbark: setupEnvelope("redbark"),
+};
+
+/** Encode larger setup ciphertexts without exceeding a browser's argument limit. */
+const encode = (bytes: ArrayBuffer): string => {
+    const data = new Uint8Array(bytes);
+    let binary = "";
+    for (let offset = 0; offset < data.length; offset += 8192)
+        binary += String.fromCharCode(...data.subarray(offset, offset + 8192));
+    return btoa(binary)
         .replaceAll("+", "-")
         .replaceAll("/", "_")
         .replace(/=+$/, "");
+};
 
 const decode = (value: string): Uint8Array =>
     Uint8Array.from(
@@ -50,8 +88,8 @@ const decode = (value: string): Uint8Array =>
 
 export type CredentialPurpose =
     | "recovery-start"
-    | "setup-pro"
-    | "pro-activation";
+    | "pro-activation"
+    | `setup-${SetupCredentialOperation}`;
 
 /** Bind the HPKE context to the operation and recipient that issued it. */
 const credentialInfo = (purpose: CredentialPurpose, recipientId: string) =>

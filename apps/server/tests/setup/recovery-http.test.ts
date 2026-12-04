@@ -21,6 +21,7 @@ import {
     RecoveryServiceError,
 } from "../../src/services/recovery/service-contract.js";
 import { setupRoutes } from "../../src/setup/routes.js";
+import { sealedSetupBody } from "./fixtures.js";
 
 /** Exercise actual Node sockets, core maintenance gates and injected orchestration. */
 const fixture = async (
@@ -476,21 +477,27 @@ test("only an authenticated admitted upload receives the extended body deadline"
         403,
     );
     assert.equal(f.counts().chunks, before);
+    const late = await sealedSetupBody(f.origin, f.headers, "redbark", {
+        apiKey: "test",
+    });
     assert.equal(
         await upload(
             `${f.origin}/_core/setup/redbark`,
             { ...f.headers, "content-type": "application/json" },
-            ['{"apiKey":"', 'test"}'],
+            [late.slice(0, 20), late.slice(20)],
             80,
             "POST",
         ),
         408,
     );
+    const prompt = await sealedSetupBody(f.origin, f.headers, "redbark", {
+        apiKey: "test",
+    });
     assert.equal(
         await upload(
             `${f.origin}/_core/setup/redbark`,
             { ...f.headers, "content-type": "application/json" },
-            ['{"apiKey":"', 'test"}'],
+            [prompt.slice(0, 20), prompt.slice(20)],
             10,
             "POST",
         ),

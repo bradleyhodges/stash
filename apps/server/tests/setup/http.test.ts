@@ -6,7 +6,7 @@ import Fastify from "fastify";
 
 import { setupRoutes } from "../../src/setup/routes.js";
 import type { createSetupService } from "../../src/setup/service.js";
-import { setupInput } from "./fixtures.js";
+import { sealedSetupBody, setupInput } from "./fixtures.js";
 
 type Service = ReturnType<typeof createSetupService>;
 async function fixture(overrides: Partial<Service> = {}, timeout = 1000) {
@@ -66,14 +66,21 @@ test("real HTTP POST body completion does not cancel asynchronous setup", {
         const validation = await fetch(`${f.origin}/_core/setup/redbark`, {
             method: "POST",
             headers: f.headers,
-            body: JSON.stringify({ apiKey: "test" }),
+            body: await sealedSetupBody(f.origin, f.headers, "redbark", {
+                apiKey: "test",
+            }),
         });
         assert.equal(validation.status, 200);
         assert.deepEqual(await validation.json(), { valid: true });
         const provision = await fetch(`${f.origin}/_core/setup/provision`, {
             method: "POST",
             headers: f.headers,
-            body: JSON.stringify(setupInput),
+            body: await sealedSetupBody(
+                f.origin,
+                f.headers,
+                "provision",
+                setupInput,
+            ),
         });
         assert.equal(provision.status, 201);
         assert.deepEqual(await provision.json(), {
@@ -116,7 +123,9 @@ test("real client disconnect cancels the setup operation after its body was cons
         const response = fetch(`${f.origin}/_core/setup/redbark`, {
             method: "POST",
             headers: f.headers,
-            body: JSON.stringify({ apiKey: "test" }),
+            body: await sealedSetupBody(f.origin, f.headers, "redbark", {
+                apiKey: "test",
+            }),
             signal: controller.signal,
         });
         const rejected = assert.rejects(response);
