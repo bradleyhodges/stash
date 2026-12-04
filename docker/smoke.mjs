@@ -231,6 +231,22 @@ const smoke = async (image) => {
             "x-portal-csrf-token": csrf,
             "content-type": "application/json",
         };
+        const upgraded = await get("/api/auth/session", { headers });
+        assert.equal((await upgraded.json()).user.id, "smoke-admin");
+        const upgradedCookie = responseCookies(upgraded);
+        assert.match(
+            upgradedCookie,
+            /next-auth\.session-token=stash-session\.v2\./,
+        );
+        assert.equal(
+            (
+                await get("/_core/admin/jobs", {
+                    headers: { cookie: upgradedCookie, origin },
+                })
+            ).status,
+            200,
+            "Core refused the upgraded session",
+        );
         const recoveryResponse = await get(
             "/_core/admin/backups/recovery-key",
             { method: "POST", headers, body: "{}" },
@@ -395,16 +411,24 @@ const smoke = async (image) => {
             ),
             "0001ff63",
         );
-        assert.equal(
-            (await get("/_core/admin/jobs", { headers })).status,
-            401,
-            "Restoration accepted a cookie signed before the restore",
-        );
-        assert.deepEqual(
-            await (await get("/api/auth/session", { headers })).json(),
-            {},
-            "Next authentication accepted a cookie signed before the restore",
-        );
+        for (const cookie of [headers.cookie, upgradedCookie]) {
+            assert.equal(
+                (
+                    await get("/_core/admin/jobs", {
+                        headers: { cookie, origin },
+                    })
+                ).status,
+                401,
+                "Core accepted a cookie issued before the restore",
+            );
+            assert.deepEqual(
+                await (
+                    await get("/api/auth/session", { headers: { cookie } })
+                ).json(),
+                {},
+                "Next authentication accepted a cookie issued before the restore",
+            );
+        }
         assert.equal(
             (await (await get("/_core/setup/status")).json()).configured,
             true,
@@ -424,16 +448,23 @@ const smoke = async (image) => {
                 csrfToken: authCsrf.csrfToken,
                 username: "smoke-admin",
                 password,
+                staySignedIn: "false",
                 callbackUrl: `${origin}/dashboard`,
                 json: "true",
             }),
         });
         assert.ok([200, 302].includes(signedIn.status));
         const restoredCookie = responseCookies(signedIn);
-        assert.ok(
-            restoredCookie.includes("next-auth.session-token="),
-            "Fresh sign-in did not return a session",
+        const sessionHeader = signedIn.headers
+            .getSetCookie()
+            .find((value) => value.startsWith("next-auth.session-token="));
+        assert.match(
+            restoredCookie,
+            /next-auth\.session-token=stash-session\.v2\./,
+            "Fresh sign-in did not return a ChaCha20-Poly1305 session",
         );
+        assert.ok(sessionHeader);
+        assert.doesNotMatch(sessionHeader, /;(?:\s*)(?:Expires|Max-Age)=/i);
         assert.equal(
             (
                 await get("/_core/admin/jobs", {

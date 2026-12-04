@@ -9,6 +9,7 @@
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
+        "@repo/crypto": "workspace:*",
         "@repo/database": "workspace:*",
         "@t3-oss/env-nextjs": "^0.13.11",
         "next-auth": "4.24.15",

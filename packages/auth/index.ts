@@ -131,7 +131,7 @@ export const config = {
     session: {
         strategy: "jwt",
     },
-    jwt: { decode: restoreEpochAuth.decode },
+    jwt: { decode: restoreEpochAuth.decode, encode: restoreEpochAuth.encode },
     pages: authPages,
     callbacks: {
         jwt: restoreEpochAuth.jwt,

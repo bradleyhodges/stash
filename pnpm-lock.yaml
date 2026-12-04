@@ -623,6 +623,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@repo/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@repo/database':
         specifier: workspace:*
         version: link:../database
