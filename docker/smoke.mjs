@@ -38,7 +38,7 @@ const availablePort = async () => {
     return port;
 };
 
-/** Run the fixture against a PostgreSQL server that requires ML-KEM-1024 and ChaCha. */
+/** Require post-quantum key exchange and authenticate PostgreSQL with an ML-DSA-87 chain. */
 const postQuantumPostgres = async (image, directory) => {
     await execute(
         "docker",
@@ -48,28 +48,26 @@ const postQuantumPostgres = async (image, directory) => {
             "--user",
             "0:0",
             "--entrypoint",
-            "openssl",
+            "sh",
             "--mount",
             `type=bind,source=${directory},target=/fixture`,
             image,
-            "req",
-            "-x509",
-            "-newkey",
-            "ec",
-            "-pkeyopt",
-            "ec_paramgen_curve:P-256",
-            "-sha512",
-            "-noenc",
-            "-days",
-            "2",
-            "-subj",
-            "/CN=postgres",
-            "-addext",
-            "subjectAltName=DNS:postgres",
-            "-keyout",
-            "/fixture/server.key",
-            "-out",
-            "/fixture/server.crt",
+            "-ec",
+            String.raw`
+                umask 077
+                cd /fixture
+                openssl req -x509 -newkey ML-DSA-87 -noenc -days 2 -subj '/CN=Stash smoke CA' \
+                    -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' \
+                    -keyout ca.key -out ca.crt
+                openssl req -new -newkey ML-DSA-87 -noenc -subj /CN=postgres \
+                    -addext 'subjectAltName=DNS:postgres' -addext 'extendedKeyUsage=serverAuth' \
+                    -keyout server.key -out server.csr
+                openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -days 2 \
+                    -copy_extensions copy -out server.crt
+                openssl verify -CAfile ca.crt -verify_hostname postgres server.crt
+                chmod 0644 ca.crt server.crt
+                rm ca.key server.csr
+            `,
         ],
         { timeout: 30_000, windowsHide: true },
     );
@@ -81,10 +79,8 @@ const postQuantumPostgres = async (image, directory) => {
     return {
         client: {
             DATABASE_SSL: "true",
-            DATABASE_SSL_CA: await readFile(
-                join(directory, "server.crt"),
-                "utf8",
-            ),
+            DATABASE_SSL_CA: await readFile(join(directory, "ca.crt"), "utf8"),
+            STASH_PG_CHANNEL_BINDING: "disable",
         },
         server: {
             // PostgreSQL 18 on Debian Trixie ships with OpenSSL 3.5.
@@ -286,7 +282,7 @@ const smoke = async (image, requirePostQuantumPostgres) => {
                 "TLS_CHACHA20_POLY1305_SHA256",
             );
             console.log(
-                "PostgreSQL requires ML-KEM-1024 and ChaCha20-Poly1305",
+                "PostgreSQL requires ML-KEM-1024, ChaCha20-Poly1305 and ML-DSA-87 authentication",
             );
         }
         assert.equal(await compose("exec", "-T", "stash", "id", "-u"), "1000");

@@ -167,6 +167,7 @@ test("TLS is verified and temporary certificate/password files are removed even 
                     DATABASE_URL:
                         "postgres://owner:private@db.example.test/example?gssencmode=prefer",
                     DATABASE_SSL_CA: "test\\ncertificate",
+                    STASH_PG_CHANNEL_BINDING: "disable",
                 },
             },
             async (env) => {
@@ -174,6 +175,12 @@ test("TLS is verified and temporary certificate/password files are removed even 
                 assert.equal(
                     new URL(env.PGDATABASE ?? "").searchParams.get(
                         "gssencmode",
+                    ),
+                    "disable",
+                );
+                assert.equal(
+                    new URL(env.PGDATABASE ?? "").searchParams.get(
+                        "channel_binding",
                     ),
                     "disable",
                 );
@@ -187,6 +194,29 @@ test("TLS is verified and temporary certificate/password files are removed even 
         ),
         /operation failed/,
     );
+    assert.deepEqual(await readdir(root), []);
+});
+
+test("explicit native channel binding requires verified TLS and agrees with the URL", async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "stash-db-channel-binding-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const env = {
+        DATABASE_URL: "postgres://owner:private@db.example.test/example",
+        STASH_PG_CHANNEL_BINDING: "disable",
+    };
+    for (const invalid of [
+        { ...env, STASH_PG_CHANNEL_BINDING: "invalid" },
+        { ...env, DATABASE_SSL: "false" },
+        { ...env, DATABASE_URL: `${env.DATABASE_URL}?channel_binding=require` },
+    ]) {
+        await assert.rejects(
+            withDatabaseEnvironment(
+                { workingDirectory: root, env: invalid },
+                async () => assert.fail("must not run without a valid policy"),
+            ),
+            /STASH_PG_CHANNEL_BINDING/,
+        );
+    }
     assert.deepEqual(await readdir(root), []);
 });
 

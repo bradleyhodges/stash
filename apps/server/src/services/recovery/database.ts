@@ -428,6 +428,7 @@ export const restoreRecoveryDatabase = async (
                     DATABASE_URL: restrictedURL.href,
                     DATABASE_SSL: env.DATABASE_SSL,
                     DATABASE_SSL_CA: env.DATABASE_SSL_CA,
+                    STASH_PG_CHANNEL_BINDING: env.STASH_PG_CHANNEL_BINDING,
                 },
             },
             (childEnv, passwordDescriptor) =>

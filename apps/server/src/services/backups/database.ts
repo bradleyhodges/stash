@@ -143,6 +143,27 @@ export async function withDatabaseEnvironment<T>(
     // libpq can choose GSS encryption ahead of TLS unless the connection disables it.
     if (database.ssl) connection.searchParams.set("gssencmode", "disable");
 
+    const channelBinding = source.STASH_PG_CHANNEL_BINDING;
+    if (channelBinding) {
+        if (!["disable", "prefer", "require"].includes(channelBinding))
+            throw new Error(
+                "STASH_PG_CHANNEL_BINDING must be disable, prefer or require",
+            );
+        if (!database.ssl)
+            throw new Error("STASH_PG_CHANNEL_BINDING requires verified TLS");
+        if (
+            connection.searchParams
+                .getAll("channel_binding")
+                .some((policy) => policy !== channelBinding)
+        )
+            throw new Error(
+                "STASH_PG_CHANNEL_BINDING conflicts with the database URL",
+            );
+
+        // Preserve verified TLS when libpq needs plain SCRAM for a hashless certificate signature.
+        connection.searchParams.set("channel_binding", channelBinding);
+    }
+
     const directory = await mkdtemp(
         join(resolve(options.workingDirectory), ".database-"),
     );
