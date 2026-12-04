@@ -5,6 +5,7 @@ import {
     randomBytes,
     randomUUID,
 } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
 import {
     mkdir,
     mkdtemp,
@@ -15,6 +16,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 
 import { createEncryption } from "@repo/crypto/encryption";
@@ -29,7 +31,28 @@ import { dumpDatabase } from "../../src/services/backups/database.js";
 import { stageDatabaseDump } from "../../src/services/backups/staged-dump.js";
 import { hasRecoveryCommit } from "../../src/services/recovery/commit.js";
 import { restoreArchive } from "../../src/services/recovery/restore.js";
-import { roundTripProBackup } from "./pro-backup-fixture.js";
+import {
+    fixtureBackupLimit,
+    roundTripProBackup,
+} from "./pro-backup-fixture.js";
+
+const mebibyte = 1024 * 1024;
+
+/** Add an incompressible attachment with enough headroom for the database and archive headers. */
+const writeNearLimitAttachment = async (path: string): Promise<string> => {
+    const digest = createHash("sha512");
+    const payloadBytes = fixtureBackupLimit - mebibyte;
+    function* chunks(): Generator<Buffer> {
+        for (let written = 0; written < payloadBytes; written += mebibyte) {
+            const bytes = randomBytes(mebibyte);
+            digest.update(bytes);
+            yield bytes;
+        }
+    }
+    await pipeline(chunks(), createWriteStream(path, { flags: "wx" }));
+
+    return digest.digest("hex");
+};
 
 /** Model a credential from a real pre-upgrade database with its original instance key. */
 const legacyCredential = (key: string, plaintext: string): string => {
@@ -51,9 +74,14 @@ const legacyCredential = (key: string, plaintext: string): string => {
 test("a real encrypted older backup restores through isolated schemas with new credentials and atomic files", async (t) => {
     const proCheckout = process.env.STASH_PRO_CHECKOUT;
     const supabase = process.env.STASH_PRO_SUPABASE_URL;
+    const nearLimit = process.env.STASH_PRO_TEST_NEAR_LIMIT === "1";
     assert.ok(
         !supabase || proCheckout,
         "Set STASH_PRO_CHECKOUT to exercise local Supabase",
+    );
+    assert.ok(
+        !nearLimit || supabase,
+        "The near-limit test requires the disposable Supabase stack",
     );
     const ownerUrl = proCheckout
         ? process.env.MIGRATION_DATABASE_URL
@@ -157,6 +185,10 @@ test("a real encrypted older backup restores through isolated schemas with new c
             join(storage, "photo.webp"),
             Buffer.from([0, 1, 255, 99]),
         );
+        const attachment = "near-limit-attachment.bin";
+        const expectedAttachment = nearLimit
+            ? await writeNearLimitAttachment(join(storage, attachment))
+            : null;
         await writeFile(
             join(application, "settings.json"),
             "restored-app-data",
@@ -165,6 +197,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
             join(application, "pro", "state.json"),
             "old-pro-identity",
         );
+        const captureStarted = performance.now();
         const dump = join(root, "database.dump");
         const dumpSignal = AbortSignal.timeout(30_000);
         const databaseDump = await stageDatabaseDump(
@@ -185,7 +218,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
         );
         const encrypted = join(root, "archive.stashbackup");
         const archiveKey = randomBytes(32);
-        await createArchive({
+        const archive = await createArchive({
             destination: encrypted,
             databaseDump,
             recoveryKey: archiveKey,
@@ -204,6 +237,13 @@ test("a real encrypted older backup restores through isolated schemas with new c
                 { path: application, prefix: "application" },
             ],
         });
+        if (nearLimit) {
+            assert.ok(archive.size >= fixtureBackupLimit - mebibyte);
+            assert.ok(archive.size <= fixtureBackupLimit);
+            t.diagnostic(
+                `Captured ${(archive.size / mebibyte).toFixed(2)} MiB in ${Math.round(performance.now() - captureStarted)} ms`,
+            );
+        }
         const restoreInput = proCheckout
             ? await roundTripProBackup({
                   checkout: proCheckout,
@@ -211,6 +251,9 @@ test("a real encrypted older backup restores through isolated schemas with new c
                   root,
                   archive: encrypted,
                   recoveryKey: archiveKey,
+                  diagnostic: nearLimit
+                      ? (message) => t.diagnostic(message)
+                      : undefined,
               })
             : { source: encrypted };
         if (proCheckout)
@@ -317,7 +360,12 @@ test("a real encrypted older backup restores through isolated schemas with new c
             },
         );
         phases.length = 0;
+        const restoreStarted = performance.now();
         await restoreArchive(options);
+        if (nearLimit)
+            t.diagnostic(
+                `Restored the verified Pro archive in ${Math.round(performance.now() - restoreStarted)} ms`,
+            );
         assert.deepEqual(phases, [
             "restoring",
             "paused",
@@ -371,6 +419,14 @@ test("a real encrypted older backup restores through isolated schemas with new c
             await readFile(join(data, "storage", "photo.webp")),
             Buffer.from([0, 1, 255, 99]),
         );
+        if (expectedAttachment !== null) {
+            const restored = createReadStream(
+                join(data, "storage", attachment),
+            );
+            const digest = createHash("sha512");
+            for await (const chunk of restored) digest.update(chunk);
+            assert.equal(digest.digest("hex"), expectedAttachment);
+        }
         await assert.rejects(readFile(join(data, "storage", "old.txt")), {
             code: "ENOENT",
         });

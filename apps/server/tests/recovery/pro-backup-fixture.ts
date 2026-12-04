@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -58,6 +59,7 @@ interface BackupFixtureOptions {
     root: string;
     archive: string;
     recoveryKey: Uint8Array;
+    diagnostic?: (message: string) => void;
 }
 
 interface BackupWorkers {
@@ -92,7 +94,25 @@ const applyProMigrations = async (
     return user;
 };
 
-const fixtureBackupLimit = 50 * 1024 * 1024;
+export const fixtureBackupLimit = 50 * 1024 * 1024;
+
+/** Check the stored bytes independently of the client without loading the archive into memory. */
+const checkArchiveBytes = async (
+    path: string,
+): Promise<{ size: number; sha512: string }> => {
+    const digest = createHash("sha512");
+    const magic = Buffer.alloc(8);
+    let size = 0;
+    for await (const chunk of createReadStream(path)) {
+        if (size < magic.length)
+            chunk.copy(magic, size, 0, magic.length - size);
+        size += chunk.length;
+        digest.update(chunk);
+    }
+    assert.equal(magic.toString("ascii"), "STASHBK2");
+
+    return { size, sha512: digest.digest("hex") };
+};
 
 /** Exercise the same Stash client flow against either real Storage or the in-process fixture. */
 const exerciseBackup = async (
@@ -117,16 +137,14 @@ const exerciseBackup = async (
         backupPollWait: verifyPending,
     });
     try {
-        const archive = await readFile(options.archive);
-        assert.equal(archive.subarray(0, 8).toString("ascii"), "STASHBK2");
+        const archive = await checkArchiveBytes(options.archive);
         const now = Date.now();
         const record: BackupRecord = {
             version: 1,
             id: `${now}-${randomUUID()}`,
             createdAt: new Date(now).toISOString(),
             sequence: 1,
-            size: archive.length,
-            sha512: createHash("sha512").update(archive).digest("hex"),
+            ...archive,
             recoveryKeyId: createHash("sha512")
                 .update(options.recoveryKey)
                 .digest("hex")
@@ -148,7 +166,11 @@ const exerciseBackup = async (
             ),
             { code: "payload_too_large" },
         );
+        const uploadStarted = performance.now();
         await service.uploadBackup(record, options.archive);
+        options.diagnostic?.(
+            `Uploaded and verified in ${Math.round(performance.now() - uploadStarted)} ms`,
+        );
         const first = await service.getRemoteBackup();
         assert.ok(first);
         assert.equal(first.sha512, record.sha512);
@@ -168,9 +190,13 @@ const exerciseBackup = async (
         if (retireFailedUpload) await retireFailedUpload(first);
 
         const source = join(options.root, "downloaded.stashbackup");
+        const downloadStarted = performance.now();
         const expected = await service.downloadRemote(source);
+        options.diagnostic?.(
+            `Downloaded and verified the checksum in ${Math.round(performance.now() - downloadStarted)} ms`,
+        );
         assert.deepEqual(expected, first);
-        assert.deepEqual(await readFile(source), archive);
+        assert.deepEqual(await checkArchiveBytes(source), archive);
 
         return { source, expected };
     } finally {
