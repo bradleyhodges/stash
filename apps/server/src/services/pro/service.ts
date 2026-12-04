@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { BackupRecord } from "../backups/contracts.js";
 import { createProClient } from "./client.js";
 import type {
@@ -16,7 +18,7 @@ import { createRemoteBackupTransport, type RemoteOptions } from "./remote.js";
 import {
     type Credentials,
     createProStateStore,
-    digest,
+    legacyProDigest,
     newCredentials,
     type ProIssue,
     type ProState,
@@ -267,20 +269,33 @@ export function createProService(options: ProServiceOptions) {
                 if (!parsed.success) throw new ProError("invalid_request");
 
                 return store.locked(async (state, write, lockSignal) => {
-                    const keyHash = digest(parsed.data);
+                    const keyHash = createHash("sha512")
+                        .update(parsed.data)
+                        .digest("hex");
+                    const legacyHash =
+                        state.pending?.keyHash.length === 64 ||
+                        state.active?.keyHash.length === 64
+                            ? legacyProDigest(parsed.data)
+                            : undefined;
+                    const matchesKey = (record: Credentials) =>
+                        record.keyHash === keyHash ||
+                        record.keyHash === legacyHash;
                     if (
                         state.pending &&
-                        state.pending.keyHash !== keyHash &&
+                        !matchesKey(state.pending) &&
                         !settings.replacePending
                     )
                         throw new ProError("activation_pending");
                     readyToRetry(state);
+
+                    // Upgrade the identifier while retaining the original retry credentials.
                     const credentials =
-                        state.pending?.keyHash === keyHash
+                        state.pending && matchesKey(state.pending)
                             ? state.pending
-                            : state.active?.keyHash === keyHash
+                            : state.active && matchesKey(state.active)
                               ? state.active
                               : newCredentials(keyHash);
+                    credentials.keyHash = keyHash;
                     state.pending =
                         credentials === state.active ? null : credentials;
                     await write();

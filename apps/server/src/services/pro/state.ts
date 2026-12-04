@@ -13,7 +13,7 @@ import { cancelled, ProError, proErrorCodes } from "./errors.js";
 
 const credentialsSchema = z
     .strictObject({
-        keyHash: hexSecret,
+        keyHash: z.string().regex(/^(?:[a-f0-9]{64}|[a-f0-9]{128})$/),
         credential: hexSecret,
         activationProof: hexSecret,
     })
@@ -43,7 +43,8 @@ const stateSchema = z.strictObject({
 });
 export type ProState = z.infer<typeof stateSchema>;
 export type Credentials = z.infer<typeof credentialsSchema>;
-export const digest = (value: string) =>
+/** Retain the version 1 fingerprint and match earlier local product key identifiers. */
+export const legacyProDigest = (value: string): string =>
     createHash("sha256").update(value).digest("hex");
 export function newCredentials(keyHash: string): Credentials {
     return {
@@ -90,7 +91,7 @@ async function initialState(): Promise<ProState> {
         version: 1,
         identity: {
             installationId,
-            fingerprint: digest(
+            fingerprint: legacyProDigest(
                 JSON.stringify(["stash-pro", 1, installationId, hostId]),
             ),
             fingerprintVersion: 1,

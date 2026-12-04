@@ -43,7 +43,7 @@ export const createCredentialAttemptLimit = (
             isIP(forwardedFor)
                 ? forwardedFor.toLowerCase()
                 : "";
-        const account = createHash("sha256").update(username).digest("hex");
+        const account = createHash("sha512").update(username).digest("hex");
         const accountAttempts = accounts.get(account) ?? 0;
         const sourceAttempts = sources.get(source) ?? 0;
 

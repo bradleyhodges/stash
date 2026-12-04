@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fsPromises, {
     mkdtemp,
     readFile,
@@ -79,11 +80,15 @@ async function fixture(t: TestContext, fetch: typeof globalThis.fetch) {
 
 test("activation persists distinct secrets before IO, retries a lost response after restart, and exposes no secrets", async (t) => {
     const sent: Record<string, unknown>[] = [];
+    const expectedHash = createHash("sha512")
+        .update(productKey.toUpperCase())
+        .digest("hex");
     let fail = true;
     const f = await fixture(t, async (_url, init) => {
         const request = JSON.parse(String(init?.body));
         sent.push(request);
         const saved = await readProFixtureState(f.dataDirectory);
+        assert.equal(saved.pending?.keyHash, expectedHash);
         assert.equal(saved.pending?.credential, request.credential);
         assert.equal(saved.pending?.activationProof, request.activationProof);
         assert.equal(saved.identity.fingerprint, request.fingerprint);
@@ -103,6 +108,10 @@ test("activation persists distinct secrets before IO, retries a lost response af
     f.advance();
     fail = false;
     const legacy = await readProFixtureState(f.dataDirectory);
+    assert.ok(legacy.pending);
+    legacy.pending.keyHash = createHash("sha256")
+        .update(productKey.toUpperCase())
+        .digest("hex");
     const stored = join(f.dataDirectory, "pro", "state.json");
     await writeFile(stored, JSON.stringify(legacy));
     const restarted = createProService(f.options);
@@ -111,6 +120,10 @@ test("activation persists distinct secrets before IO, retries a lost response af
     );
     assert.deepEqual(sent[0], sent[1]);
     assert.equal(status.state, "active");
+    assert.equal(
+        (await readProFixtureState(f.dataDirectory)).active?.keyHash,
+        expectedHash,
+    );
     assert.deepEqual(status.features, entitlement.entitlement.features);
     const encrypted = await readFile(stored, "utf8");
     const wrongKey = createProService({
