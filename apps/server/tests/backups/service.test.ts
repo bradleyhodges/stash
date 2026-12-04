@@ -362,6 +362,45 @@ test("failed new backups preserve the previous complete archives", async (t) => 
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
 });
 
+test("insufficient staging space preserves the prior encrypted backup during capture and archive write", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    const good = await f.service.create();
+    const stored = join(
+        f.directory,
+        "archives",
+        good.backup.id,
+        "archive.stash",
+    );
+    const goodBytes = await readFile(stored);
+    const disk = await fsPromises.statfs(f.directory, { bigint: true });
+
+    for (const [stage, failAt] of [
+        ["database_dump", 1],
+        ["archive", 2],
+    ] as const) {
+        let checks = 0;
+        t.mock.method(fsPromises, "statfs", async () => ({
+            ...disk,
+            bavail: ++checks >= failAt ? 0n : disk.bavail,
+        }));
+        syncBuiltinESMExports();
+        try {
+            await assert.rejects(
+                f.service.create(),
+                /insufficient.*disk space/i,
+            );
+            assert.equal(f.failures.at(-1)?.context?.stage, stage);
+            assert.deepEqual(await f.service.list(), [good.backup]);
+            assert.deepEqual(await readFile(stored), goodBytes);
+            assert.deepEqual(await readdir(join(f.directory, "work")), []);
+        } finally {
+            t.mock.restoreAll();
+            syncBuiltinESMExports();
+        }
+    }
+});
+
 test("final archive limits include encryption overhead and preserve previous backups before upload or retention", async (t) => {
     // Tar timestamps and the manifest are stable so exact byte boundaries use real archive output.
     const now = Date.parse("2026-10-28T10:00:00Z");

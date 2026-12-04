@@ -7,6 +7,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import type { Environment } from "../../config.js";
+import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "../backups/contracts.js";
 import { withDatabaseEnvironment } from "../backups/database.js";
 import {
     privateDirectory,
@@ -364,7 +365,7 @@ export const restoreRecoveryDatabase = async (
             size === undefined ||
             !Number.isSafeInteger(size) ||
             size < 5 ||
-            size > 64 * 1024 ** 3
+            size > MAX_BACKUP_ARCHIVE_ENTRY_BYTES
         )
             throw new RecoveryDatabaseError("invalid_dump");
     } catch {

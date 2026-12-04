@@ -7,7 +7,6 @@ import {
     opendir,
     realpath,
     rm,
-    statfs,
     unlink,
 } from "node:fs/promises";
 import {
@@ -26,6 +25,12 @@ import { createGunzip, createGzip } from "node:zlib";
 import { extract, pack } from "tar-stream";
 
 import { encryptArchiveChunks } from "./archive-crypto.js";
+import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "./contracts.js";
+import {
+    BACKUP_STORAGE_CHECK_BYTES,
+    backupWriteBudget,
+    checkExtractionSpace,
+} from "./private-files.js";
 import type { DatabaseDumpSource } from "./staged-dump.js";
 
 export interface BackupManifest {
@@ -44,22 +49,10 @@ export interface ArchiveLimits {
 
 const defaultLimits: ArchiveLimits = {
     maxFiles: 100_000,
-    maxFileBytes: 64 * 1024 ** 3,
+    maxFileBytes: MAX_BACKUP_ARCHIVE_ENTRY_BYTES,
     maxTotalBytes: 128 * 1024 ** 3,
 };
 const manifestLimit = 16 * 1024;
-const storageReserveBytes = 64 * 1024 ** 2;
-const storageCheckBytes = 8 * 1024 ** 2;
-
-/** Leave room for other services and filesystem metadata before writing staging data. */
-const checkExtractionSpace = async (
-    directory: string,
-    bytes: number,
-): Promise<void> => {
-    const { bavail, bsize } = await statfs(directory, { bigint: true });
-    if (bavail * bsize < BigInt(bytes + storageReserveBytes))
-        throw new Error("Insufficient backup extraction space");
-};
 
 function hasControlCharacters(value: string): boolean {
     return [...value].some(
@@ -267,23 +260,24 @@ export const createArchive = async (options: {
     });
     // Measure the exact output, including the envelope, before writing bytes past the restore limit.
     const digest = createHash("sha512");
+    const checkSpace = backupWriteBudget(dirname(destination));
     let size = 0;
-    const meter = new Transform({
-        transform(chunk: Buffer, _encoding, done) {
+    const meter = async function* (chunks: AsyncIterable<Buffer>) {
+        for await (const chunk of chunks) {
             size += chunk.length;
             if (
                 options.maxStoredBytes !== undefined &&
                 size > options.maxStoredBytes
             )
-                return done(
-                    new Error(
-                        "Backup exceeds the supported restore archive limit",
-                    ),
+                throw new Error(
+                    "Backup exceeds the supported restore archive limit",
                 );
+
+            await checkSpace(chunk.length);
             digest.update(chunk);
-            done(null, chunk);
-        },
-    });
+            yield chunk;
+        }
+    };
     const protect = (source: AsyncIterable<Buffer>): AsyncIterable<Buffer> =>
         options.recoveryKey
             ? encryptArchiveChunks(source, options.recoveryKey, options.signal)
@@ -535,9 +529,12 @@ export const meterArchiveFile = async (
                 throw new Error("Backup file size changed");
 
             pending += chunk.length;
-            if (pending >= storageCheckBytes) {
+            if (pending >= BACKUP_STORAGE_CHECK_BYTES) {
                 pending = 0;
-                await checkExtractionSpace(directory, storageCheckBytes);
+                await checkExtractionSpace(
+                    directory,
+                    BACKUP_STORAGE_CHECK_BYTES,
+                );
             }
             yield chunk;
         }

@@ -1,11 +1,57 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { chmod, lstat, mkdir, open, rename, rm } from "node:fs/promises";
+import {
+    chmod,
+    lstat,
+    mkdir,
+    open,
+    rename,
+    rm,
+    statfs,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import lockfile from "proper-lockfile";
 
 export const PRIVATE_JSON_LIMIT = 32_768;
+export const BACKUP_STORAGE_CHECK_BYTES = 8 * 1024 ** 2;
+const storageReserveBytes = 64n * 1024n ** 2n;
+
+/** Measure the space available to this process above the backup filesystem reserve. */
+const availableBackupSpace = async (directory: string): Promise<bigint> => {
+    const { bavail, bsize } = await statfs(directory, { bigint: true });
+    return bavail * bsize - storageReserveBytes;
+};
+
+/** Require disk headroom for an extraction write of a known size. */
+export const checkExtractionSpace = async (
+    directory: string,
+    bytes: number,
+): Promise<void> => {
+    if ((await availableBackupSpace(directory)) < BigInt(bytes))
+        throw new Error("Insufficient backup extraction space");
+};
+
+/** Recheck available space as a staging stream consumes its write budget. */
+export const backupWriteBudget = (
+    directory: string,
+): ((bytes: number) => Promise<void>) => {
+    let remaining = 0;
+
+    return async (bytes: number): Promise<void> => {
+        if (bytes > remaining) {
+            const available = await availableBackupSpace(directory);
+            if (available < BigInt(bytes))
+                throw new Error("Insufficient disk space to create a backup");
+
+            // Limit the next write window even when the filesystem has ample space.
+            const window = Math.max(bytes, BACKUP_STORAGE_CHECK_BYTES);
+            remaining = available < BigInt(window) ? Number(available) : window;
+        }
+
+        remaining -= bytes;
+    };
+};
 
 /** Restrict each service-owned directory and reject symbolic-link replacements. */
 export async function privateDirectory(path: string): Promise<void> {

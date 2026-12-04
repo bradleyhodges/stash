@@ -83,6 +83,39 @@ test("a changed sealed database dump cannot finish an archive", async (t) => {
     await assert.rejects(stat(f.destination), { code: "ENOENT" });
 });
 
+test("database capture rejects a dump as soon as it exceeds the archive entry limit", async (t) => {
+    const f = await fixture(t);
+    const signal = new AbortController().signal;
+
+    for (const encrypted of [false, true]) {
+        const path = join(f.directory, encrypted ? "sealed" : "plaintext");
+        const exactPath = `${path}-at-limit`;
+        await stageDatabaseDump(
+            exactPath,
+            encrypted,
+            (output) => pipeline(Readable.from([Buffer.alloc(8)]), output),
+            signal,
+            8,
+        );
+        assert.equal((await stat(exactPath)).size, 8);
+
+        await assert.rejects(
+            stageDatabaseDump(
+                path,
+                encrypted,
+                (output) =>
+                    pipeline(
+                        Readable.from([Buffer.alloc(8), Buffer.alloc(1)]),
+                        output,
+                    ),
+                signal,
+                8,
+            ),
+            /database dump exceeds the supported backup entry limit/i,
+        );
+    }
+});
+
 test("extraction preserves free-space reserve and leaves no staging directory", async (t) => {
     const f = await fixture(t);
     await createArchive({ ...f, directories: [], manifest });

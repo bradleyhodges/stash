@@ -5,6 +5,8 @@ import {
 } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
 
+export const MAX_BACKUP_ARCHIVE_ENTRY_BYTES = 64 * 1024 ** 3;
+
 export const backupId = z
     .string()
     .regex(

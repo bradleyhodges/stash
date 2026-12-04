@@ -7,8 +7,12 @@ import {
 } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { open, unlink } from "node:fs/promises";
+import { dirname } from "node:path";
 import { PassThrough, type Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+
+import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "./contracts.js";
+import { backupWriteBudget } from "./private-files.js";
 
 const AUTH_TAG_LENGTH = 16;
 const DUMP_CONTEXT = Buffer.from("stash:backup:staging:database");
@@ -62,20 +66,50 @@ const createDumpSeal = () => {
     return { cipher, finalize };
 };
 
-/** Stage a native dump without persisting plaintext for an encrypted backup. */
+/** Stage a restorable native dump, sealing the stream before disk writes when encrypted. */
 export const stageDatabaseDump = async (
     path: string,
     encrypted: boolean,
     capture: (output: Writable) => Promise<void>,
     signal: AbortSignal,
+    maxBytes: number = MAX_BACKUP_ARCHIVE_ENTRY_BYTES,
 ): Promise<DatabaseDumpSource> => {
     signal.throwIfAborted();
+    if (
+        !Number.isSafeInteger(maxBytes) ||
+        maxBytes < 1 ||
+        maxBytes > MAX_BACKUP_ARCHIVE_ENTRY_BYTES
+    )
+        throw new Error("Invalid database dump staging limit");
+
+    const checkSpace = backupWriteBudget(dirname(path));
+    const bound = async function* (chunks: AsyncIterable<Buffer>) {
+        let bytes = 0;
+
+        // A larger dump would be rejected as an archive entry even after compression.
+        for await (const chunk of chunks) {
+            bytes += chunk.length;
+            if (bytes > maxBytes)
+                throw new Error(
+                    "Database dump exceeds the supported backup entry limit",
+                );
+
+            await checkSpace(chunk.length);
+            yield chunk;
+        }
+    };
+
     const seal = encrypted ? createDumpSeal() : undefined;
-    const output = seal?.cipher ?? new PassThrough();
-    const stored = pipeline(
-        output,
-        createWriteStream(path, { flags: "wx", mode: 0o600, flush: true }),
-        { signal },
+    const output = new PassThrough();
+    const destination = createWriteStream(path, {
+        flags: "wx",
+        mode: 0o600,
+        flush: true,
+    });
+    const stored = (
+        seal
+            ? pipeline(output, bound, seal.cipher, destination, { signal })
+            : pipeline(output, bound, destination, { signal })
     ).then(
         () => ({ ok: true }) as const,
         (error: unknown) => ({ ok: false, error }) as const,

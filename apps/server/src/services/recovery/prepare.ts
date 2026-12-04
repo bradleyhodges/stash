@@ -25,6 +25,7 @@ import {
     type BackupIntegrity,
     type InstanceSecrets,
     instanceSecretsSchema,
+    MAX_BACKUP_ARCHIVE_ENTRY_BYTES,
 } from "../backups/contracts.js";
 import {
     PRIVATE_JSON_LIMIT,
@@ -270,7 +271,7 @@ export async function prepareRecovery(
 
         const limits = {
             maxTotalBytes: maxExpanded,
-            maxFileBytes: Math.min(maxExpanded, 64 * 1024 ** 3),
+            maxFileBytes: Math.min(maxExpanded, MAX_BACKUP_ARCHIVE_ENTRY_BYTES),
         };
         let hasRecoveryFiles = false;
         const { manifest } = await readArchive(
