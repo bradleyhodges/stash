@@ -75,6 +75,7 @@ export const merchantNameHash = (
 };
 
 const legacyAliasMiss = Symbol("legacy merchant alias lookup is available");
+const logoValidatorHeader = "X-Stash-Logo-Validator";
 type LogoLookupResult = Logo | null | typeof legacyAliasMiss;
 
 /** Only the earlier Worker's validation response permits a legacy write retry. */
@@ -352,7 +353,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                         redirect: "error",
                         cache: "no-store",
                         signal: requestSignal,
-                        headers: { accept: "image/webp" },
+                        headers: {
+                            accept: "image/webp",
+                            [logoValidatorHeader]: "sha512",
+                        },
                     },
                 );
                 if (!response.ok) {
@@ -395,16 +399,22 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 )
                     throw new Error("invalid_response");
 
-                // A present representation digest must verify before we cache or proxy the bytes.
+                // A Worker that selected SHA-512 must supply both current integrity fields.
                 const sha512 = createHash("sha512").update(bytes).digest();
+                const checksum = sha512.toString("hex");
                 const representation = response.headers.get("repr-digest");
+                const tag = response.headers.get("etag");
+                const modern =
+                    response.headers.get(logoValidatorHeader) === "sha512";
                 const validDigest =
                     representation === null
-                        ? response.headers.get("etag") ===
-                          `"${createHash("sha256").update(bytes).digest("hex")}"`
+                        ? !modern &&
+                          tag ===
+                              `"${createHash("sha256").update(bytes).digest("hex")}"`
                         : representation ===
                           `sha-512=:${sha512.toString("base64")}:`;
-                if (!validDigest) throw new Error("invalid_response");
+                if (!validDigest || (modern && tag !== `"${checksum}"`))
+                    throw new Error("invalid_response");
 
                 const cacheControl =
                     response.headers.get("cache-control") ?? "";
@@ -429,7 +439,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                         : 0;
                 const logo: Logo = {
                     bytes,
-                    sha512: sha512.toString("hex"),
+                    sha512: checksum,
                     contentType: "image/webp",
                     cacheSeconds: ttl / 1000,
                 };

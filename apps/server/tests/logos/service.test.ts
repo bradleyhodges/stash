@@ -68,6 +68,13 @@ test("uses a valid SHA-512 representation digest or the older worker ETag", asyn
         (await baseline.service.lookup("example.com", signal()))?.sha512,
         digest.toString("hex"),
     );
+    assert.equal(
+        new Headers(baseline.calls[0]?.init?.headers).get(
+            "X-Stash-Logo-Validator",
+        ),
+        "sha512",
+    );
+    assert.equal(baseline.calls.length, 1);
     await baseline.service.close();
 
     const current = fixture({
@@ -87,6 +94,36 @@ test("uses a valid SHA-512 representation digest or the older worker ETag", asyn
         digest.toString("hex"),
     );
     await current.service.close();
+});
+
+test("requires a SHA-512 ETag and representation digest after the Worker selects SHA-512", async () => {
+    const digest = createHash("sha512").update(image).digest();
+    const currentTag = `"${digest.toString("hex")}"`;
+    const representation = `sha-512=:${digest.toString("base64")}:`;
+    for (const [tag, repr, accepted] of [
+        [currentTag, representation, true],
+        [etag, representation, false],
+        [etag, null, false],
+        [currentTag, null, false],
+    ] as const) {
+        const { service, issues } = fixture({
+            fetch: async () => {
+                const response = raster();
+                response.headers.set("X-Stash-Logo-Validator", "sha512");
+                response.headers.set("ETag", tag);
+                if (repr) response.headers.set("Repr-Digest", repr);
+
+                return response;
+            },
+        });
+        const logo = await service.lookup("example.com", signal());
+        assert.equal(
+            logo?.sha512 ?? null,
+            accepted ? digest.toString("hex") : null,
+        );
+        assert.deepEqual(issues, accepted ? [] : ["invalid_response"]);
+        await service.close();
+    }
 });
 
 test("rejects a malformed or mismatched SHA-512 digest even with a valid older ETag", async () => {
