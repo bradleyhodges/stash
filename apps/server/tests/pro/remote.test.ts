@@ -433,6 +433,59 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
     await service.close();
 });
 
+test("an oversized remote archive cannot strand a later smaller upload", async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "stash-pro-oversize-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const larger = archive(Buffer.alloc(4096));
+    const smaller = archive(Buffer.alloc(2048));
+    const path = join(directory, "archive.stash");
+    const journal = join(directory, "pro", "remote", "upload.json");
+    const requests: number[] = [];
+    const options = {
+        dataDirectory: directory,
+        encryptionKey: proFixtureKey,
+        metadata: async () => metadata,
+        fetch: async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+            const address = String(url);
+            if (address.endsWith("/activate")) return json(entitlement);
+            if (address.endsWith("/reserve")) {
+                const { size } = JSON.parse(String(init?.body));
+                requests.push(size);
+                return size > smaller.size
+                    ? remoteError("payload_too_large", 413)
+                    : json({
+                          apiVersion: "1",
+                          backupId: remoteId,
+                          status: "complete",
+                          upload: null,
+                      });
+            }
+            if (address.endsWith(`/backups/${remoteId}`))
+                return json(complete());
+            throw new Error("Unexpected provider request");
+        },
+    };
+    const client = createProService(options);
+    t.after(() => client.close());
+    await client.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+    await assert.rejects(client.uploadBackup(larger, path), {
+        code: "payload_too_large",
+    });
+    await assert.rejects(client.uploadBackup(larger, path), {
+        code: "payload_too_large",
+    });
+    assert.deepEqual(requests, [larger.size]);
+
+    // Releases before the size check left rejected backups pending without a lease ID.
+    const legacy = JSON.parse(await readFile(journal, "utf8"));
+    delete legacy.failure;
+    await writeFile(journal, JSON.stringify({ ...legacy, status: "pending" }));
+    const restarted = createProService(options);
+    t.after(() => restarted.close());
+    await restarted.uploadBackup(smaller, path);
+    assert.deepEqual(requests, [larger.size, larger.size, smaller.size]);
+});
+
 test("service pause aborts and drains an active upload while status remains available", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-pause-"));
     t.after(() => rm(directory, { recursive: true, force: true }));

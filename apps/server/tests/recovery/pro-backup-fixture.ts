@@ -35,6 +35,7 @@ const allowedArguments = new Set(["p_auth", "p_policy", "p_request"]);
 const procedures = new Set([
     "stash_pro_activate",
     "stash_pro_backup_reserve",
+    "stash_pro_backup_reserve_v2",
     "stash_pro_backup_status",
     "stash_pro_backup_complete",
     "stash_pro_backup_current",
@@ -90,6 +91,8 @@ const applyProMigrations = async (
     return user;
 };
 
+const fixtureBackupLimit = 50 * 1024 * 1024;
+
 /** Exercise the same Stash client flow against either real Storage or the in-process fixture. */
 const exerciseBackup = async (
     options: BackupFixtureOptions,
@@ -133,6 +136,17 @@ const exerciseBackup = async (
             postgresVersion: "18",
         };
         await service.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+        await assert.rejects(
+            service.uploadBackup(
+                {
+                    ...record,
+                    id: `${now}-${randomUUID()}`,
+                    size: fixtureBackupLimit + 1,
+                },
+                options.archive,
+            ),
+            { code: "payload_too_large" },
+        );
         await service.uploadBackup(record, options.archive);
         const first = await service.getRemoteBackup();
         assert.ok(first);
@@ -489,7 +503,7 @@ export const roundTripProBackup = async (
                 id: "stash_backup",
                 name: "stash_backup",
                 public: false,
-                file_size_limit: 536870912,
+                file_size_limit: fixtureBackupLimit,
                 allowed_mime_types: [mime],
             }),
             redirect: "error",
@@ -601,7 +615,7 @@ export const roundTripProBackup = async (
                     return Response.json({
                         id: "stash_backup",
                         public: false,
-                        file_size_limit: 536870912,
+                        file_size_limit: fixtureBackupLimit,
                         allowed_mime_types: [mime],
                     });
                 for (const prefix of [uploadPrefix, downloadPrefix]) {
