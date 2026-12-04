@@ -52,7 +52,10 @@ export const reconcileRecoveryFiles = async (options: {
         // Ordinary startup still needs no recovery database configuration when the journal is absent.
         if ((await readPrivateJson(join(directory, "files.json"))) === null)
             return "none";
-        const files = await openRecoveryFiles(recoveryFileConfiguration(env));
+        const files = await openRecoveryFiles({
+            ...recoveryFileConfiguration(env),
+            legacyBinding: liveRecoveryIdentity(env, "sha256"),
+        });
         if (!files) return "none";
         const committed =
             options.committed ??

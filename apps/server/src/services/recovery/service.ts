@@ -62,6 +62,12 @@ const recordSchema = z.discriminatedUnion("version", [
         version: z.literal(2),
         tokenHash: z.string().regex(/^[a-f0-9]{128}$/),
     }),
+    z.strictObject({
+        ...recordFields,
+        version: z.literal(3),
+        binding: z.string().regex(/^[a-f0-9]{128}$/),
+        tokenHash: z.string().regex(/^[a-f0-9]{128}$/),
+    }),
 ]);
 type Record = z.infer<typeof recordSchema>;
 interface Upload {
@@ -168,7 +174,7 @@ export const createRecoveryService = (
     let saved: Record | undefined;
     let writes = Promise.resolve();
     const workspace = (id: string) => join(directory, "operations", id);
-    /** Preserve browser ownership across a restart on either durable record version. */
+    /** Preserve browser ownership across a restart on all durable record versions. */
     const tokenHash = (token: string, version: Record["version"]): string => {
         if (!/^[a-f0-9]{64}$/.test(token))
             throw new RecoveryServiceError("access_denied");
@@ -181,6 +187,10 @@ export const createRecoveryService = (
             Buffer.from(record.tokenHash, "hex"),
             Buffer.from(tokenHash(token, record.version), "hex"),
         );
+    /** Check the database binding with the digest used by the writer. */
+    const matchesDatabase = (record: Record): boolean =>
+        record.binding ===
+        liveRecoveryIdentity(env, record.version === 3 ? "sha512" : "sha256");
     const persist = (record: Record) => {
         const next = writes.then(() => writePrivateJson(metadata, record));
         writes = next.catch(() => {});
@@ -212,7 +222,7 @@ export const createRecoveryService = (
                     const raw = await readPrivateJson(metadata);
                     if (raw !== null) {
                         const record = recordSchema.parse(raw);
-                        if (record.binding !== liveRecoveryIdentity(env))
+                        if (!matchesDatabase(record))
                             throw new Error(
                                 "Recovery operation belongs to a different database",
                             );
@@ -261,7 +271,7 @@ export const createRecoveryService = (
         async begin(raw, token, signal) {
             signal.throwIfAborted();
             if (!available()) throw new RecoveryServiceError("unavailable");
-            const digest = tokenHash(token, 2);
+            const digest = tokenHash(token, 3);
             const input = recoveryInputSchema.safeParse(raw);
             if (!input.success) throw new RecoveryServiceError("invalid_input");
             if (current) {
@@ -270,7 +280,7 @@ export const createRecoveryService = (
                 throw new RecoveryServiceError("busy");
             }
             const record: Record = {
-                version: 2,
+                version: 3,
                 binding: liveRecoveryIdentity(env),
                 tokenHash: digest,
                 commitStarted: false,
@@ -376,8 +386,7 @@ export const createRecoveryService = (
                                         recordSchema.safeParse(previous);
                                     if (
                                         !parsed.success ||
-                                        parsed.data.binding !==
-                                            liveRecoveryIdentity(env)
+                                        !matchesDatabase(parsed.data)
                                     )
                                         throw new RecoveryServiceError(
                                             "recovery_required",

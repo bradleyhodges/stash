@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -437,7 +437,7 @@ test("the actual restore login cannot read another database and cancellation cle
     );
 });
 
-test("cleanup rejects mismatched ownership markers and is safe when repeated concurrently after restart", {
+test("cleanup rejects mismatched ownership markers and resumes a legacy cluster journal after restart", {
     timeout: 30_000,
 }, async (t) => {
     const f = await fixture(t);
@@ -449,6 +449,12 @@ test("cleanup rejects mismatched ownership markers and is safe when repeated con
         signal: new AbortController().signal,
     });
     const original = await readFile(candidate.metadataPath, "utf8");
+    const url = new URL(f.env.MIGRATION_DATABASE_URL);
+    const clusterAddress = `${url.hostname}:${url.port || "5432"}`;
+    assert.equal(
+        JSON.parse(original).cluster,
+        createHash("sha512").update(clusterAddress).digest("hex"),
+    );
     await writeFile(
         candidate.metadataPath,
         JSON.stringify({ ...JSON.parse(original), token: "0".repeat(64) }),
@@ -478,6 +484,7 @@ test("cleanup rejects mismatched ownership markers and is safe when repeated con
         candidate.metadataPath,
         JSON.stringify({
             ...JSON.parse(original),
+            cluster: createHash("sha256").update(clusterAddress).digest("hex"),
             roleOid: null,
             databaseOid: null,
         }),

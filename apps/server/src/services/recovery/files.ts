@@ -36,13 +36,8 @@ const entrySchema = z.strictObject({
     previous: identitySchema.nullable(),
     replacement: identitySchema.nullable(),
 });
-const journalSchema = z.strictObject({
-    version: z.literal(1),
+const journalFields = {
     id: operationId,
-    binding: z
-        .string()
-        .regex(/^[a-f0-9]{64}$/)
-        .nullable(),
     phase: z.enum([
         "preparing",
         "prepared",
@@ -61,7 +56,25 @@ const journalSchema = z.strictObject({
         )
         .min(1)
         .max(4),
-});
+};
+const journalSchema = z.discriminatedUnion("version", [
+    z.strictObject({
+        ...journalFields,
+        version: z.literal(1),
+        binding: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .nullable(),
+    }),
+    z.strictObject({
+        ...journalFields,
+        version: z.literal(2),
+        binding: z
+            .string()
+            .regex(/^[a-f0-9]{128}$/)
+            .nullable(),
+    }),
+]);
 type Identity = z.infer<typeof identitySchema>;
 type Entry = z.infer<typeof entrySchema>;
 type Journal = z.infer<typeof journalSchema>;
@@ -96,6 +109,8 @@ interface Options {
     roots: readonly RecoveryFileRoot[];
     /** Hash of the caller's database identity, so configuration changes cannot reverse the wrong restore. */
     binding?: string;
+    /** The same database binding used by older journals during startup reconciliation. */
+    legacyBinding?: string;
 }
 export interface RecoveryFileTransaction {
     readonly id: string;
@@ -160,11 +175,17 @@ const validName = (name: string): string => {
 };
 const workspace = (target: string, id: string): string =>
     join(target, `.stash-restore-${id}`);
-const entryPath = (root: string, name: string): string =>
+const entryPath = (
+    root: string,
+    name: string,
+    version: Journal["version"],
+): string =>
     join(
         root,
         "entries",
-        `${createHash("sha256").update(name).digest("hex")}.json`,
+        `${createHash(version === 1 ? "sha256" : "sha512")
+            .update(name)
+            .digest("hex")}.json`,
     );
 
 /** Use portable case folding so an archive spelling cannot replace a preserved root on Windows. */
@@ -210,14 +231,18 @@ const configuration = (options: Options): Options => {
                 )
                     throw new Error("Recovery file roots overlap");
     if (
-        options.binding !== undefined &&
-        !/^[a-f0-9]{64}$/.test(options.binding)
+        (options.binding !== undefined &&
+            !/^[a-f0-9]{128}$/.test(options.binding)) ||
+        (options.legacyBinding !== undefined &&
+            (options.binding === undefined ||
+                !/^[a-f0-9]{64}$/.test(options.legacyBinding)))
     )
         throw new Error("Invalid recovery file binding");
     return {
         journalDirectory: resolve(options.journalDirectory),
         roots,
         binding: options.binding,
+        legacyBinding: options.legacyBinding,
     };
 };
 
@@ -347,7 +372,13 @@ const validateJournal = async (
     options: Options,
     journal: Journal,
 ): Promise<void> => {
-    if (journal.binding !== (options.binding ?? null))
+    const binding =
+        journal.version === 1 ? options.legacyBinding : options.binding;
+    if (
+        journal.binding === null
+            ? options.binding !== undefined
+            : journal.binding !== binding
+    )
         throw new Error("Recovery database configuration changed");
     if (journal.roots.length !== options.roots.length)
         throw new Error("Recovery file roots changed");
@@ -391,15 +422,23 @@ const validateJournal = async (
 };
 
 /** Iterate bounded entry records rather than loading a potentially large storage listing into memory. */
-async function* entries(root: string): AsyncGenerator<Entry> {
+async function* entries(
+    root: string,
+    version: Journal["version"],
+): AsyncGenerator<Entry> {
+    const filename =
+        version === 1 ? /^[a-f0-9]{64}\.json$/ : /^[a-f0-9]{128}\.json$/;
     for await (const file of await opendir(join(root, "entries"))) {
-        if (!/^[a-f0-9]{64}\.json$/.test(file.name) || !file.isFile())
+        if (!filename.test(file.name) || !file.isFile())
             throw new Error("Invalid recovery file journal");
         const entry = entrySchema.parse(
             await readPrivateJson(join(root, "entries", file.name)),
         );
         validName(entry.name);
-        if (entryPath(root, entry.name) !== join(root, "entries", file.name))
+        if (
+            entryPath(root, entry.name, version) !==
+            join(root, "entries", file.name)
+        )
             throw new Error("Invalid recovery file journal");
         yield entry;
     }
@@ -453,7 +492,7 @@ const transaction = (
                 for (const root of journal.roots) {
                     signal.throwIfAborted();
                     const work = workspace(root.target, journal.id);
-                    for await (const entry of entries(work)) {
+                    for await (const entry of entries(work, journal.version)) {
                         signal.throwIfAborted();
                         if (
                             !same(
@@ -478,7 +517,7 @@ const transaction = (
                             continue;
                         if (
                             (await readPrivateJson(
-                                entryPath(work, current.name),
+                                entryPath(work, current.name, journal.version),
                             )) === null
                         )
                             throw new Error(
@@ -488,7 +527,7 @@ const transaction = (
                 }
                 for (const root of journal.roots) {
                     const work = workspace(root.target, journal.id);
-                    for await (const entry of entries(work)) {
+                    for await (const entry of entries(work, journal.version)) {
                         signal.throwIfAborted();
                         if (entry.previous)
                             await move(
@@ -518,7 +557,10 @@ const transaction = (
                 ) {
                     for (const root of journal.roots) {
                         const work = workspace(root.target, journal.id);
-                        for await (const entry of entries(work)) {
+                        for await (const entry of entries(
+                            work,
+                            journal.version,
+                        )) {
                             const live = join(root.target, entry.name);
                             const saved = join(work, "old", entry.name);
                             const incoming = join(work, "new", entry.name);
@@ -565,6 +607,7 @@ const transaction = (
                     for (const root of journal.roots)
                         for await (const entry of entries(
                             workspace(root.target, journal.id),
+                            journal.version,
                         ))
                             if (
                                 !same(
@@ -671,7 +714,7 @@ export const prepareRecoveryFiles = async (
     if ((await readPrivateJson(path)) !== null)
         throw new Error("A recovery file operation already exists");
     const journal: Journal = {
-        version: 1,
+        version: 2,
         id,
         binding: options.binding ?? null,
         phase: "preparing",
@@ -768,7 +811,7 @@ export const prepareRecoveryFiles = async (
             }
             for (const name of names) {
                 input.signal.throwIfAborted();
-                await writePrivateJson(entryPath(work, name), {
+                await writePrivateJson(entryPath(work, name, journal.version), {
                     name,
                     previous: await inspect(join(root.target, name)),
                     replacement: await inspect(join(work, "new", name)),

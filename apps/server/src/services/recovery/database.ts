@@ -20,7 +20,9 @@ import {
     cleanupDatabaseResources,
     configuration,
     createDatabaseResources,
+    matchesRecoveryCluster,
     RecoveryDatabaseError,
+    recoveryClusterDigest,
     resources,
     session,
     withDatabaseResources,
@@ -41,7 +43,7 @@ export const cleanupRecoveryDatabase = (options: {
 const metadataSchema = z.strictObject({
     version: z.literal(1),
     token: z.string().regex(/^[a-f0-9]{64}$/),
-    cluster: z.string().regex(/^[a-f0-9]{64}$/),
+    cluster: recoveryClusterDigest,
     lockKey: z.tuple([
         z.number().int().min(-2147483648).max(2147483647),
         z.number().int().min(-2147483648).max(2147483647),
@@ -129,7 +131,7 @@ export const readRecoveryDatabase = async <T>(
             !["untrusted", "reading"].includes(metadata.phase) ||
             metadata.databaseOid === null ||
             metadata.roleOid === null ||
-            config.cluster !== metadata.cluster ||
+            !matchesRecoveryCluster(config, metadata.cluster) ||
             decodeURIComponent(config.url.pathname.slice(1)) ===
                 metadata.database ||
             !Number.isSafeInteger(timeoutMs) ||

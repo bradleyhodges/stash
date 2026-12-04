@@ -24,7 +24,9 @@ import {
     cleanupDatabaseResources,
     configuration,
     createDatabaseResources,
+    matchesRecoveryCluster,
     RecoveryDatabaseError,
+    recoveryClusterDigest,
     sealCandidate,
     session,
     withDatabaseResources,
@@ -34,7 +36,7 @@ const targetSchema = z.strictObject({
     version: z.literal(1),
     kind: z.literal("trusted-target"),
     token: z.string().regex(/^[a-f0-9]{64}$/),
-    cluster: z.string().regex(/^[a-f0-9]{64}$/),
+    cluster: recoveryClusterDigest,
     lockKey: z.tuple([
         z.number().int().min(-2147483648).max(2147483647),
         z.number().int().min(-2147483648).max(2147483647),
@@ -244,7 +246,7 @@ export const withRecoveryTarget = async <T>(
             !["ready", "working"].includes(metadata.phase) ||
             metadata.databaseOid === null ||
             metadata.roleOid === null ||
-            metadata.cluster !== config.cluster ||
+            !matchesRecoveryCluster(config, metadata.cluster) ||
             decodeURIComponent(config.url.pathname.slice(1)) ===
                 metadata.database
         )

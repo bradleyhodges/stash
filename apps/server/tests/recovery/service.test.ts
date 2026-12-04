@@ -176,7 +176,11 @@ test("admission is cookie-owned and idempotent, streams exact bytes, and persist
     await reopened.initialize(signal());
     assert.equal((await reopened.status(token, signal()))?.phase, "completed");
     const stored = JSON.parse(record);
-    assert.equal(stored.version, 2);
+    assert.equal(stored.version, 3);
+    assert.equal(
+        stored.binding,
+        createHash("sha512").update("localhost:5432/stash").digest("hex"),
+    );
     assert.equal(
         stored.tokenHash,
         createHash("sha512").update(token).digest("hex"),
@@ -258,6 +262,9 @@ test("restart cleans interrupted uploads and closes new admission on configured 
     const record = JSON.parse(await readFile(metadata, "utf8"));
     await f.service.close();
     record.version = 1;
+    record.binding = createHash("sha256")
+        .update("localhost:5432/stash")
+        .digest("hex");
     record.tokenHash = createHash("sha256").update(token).digest("hex");
     record.status.phase = "receiving";
     const partial = join(f.data, "recovery", "operations", started.id);
@@ -286,6 +293,21 @@ test("restart cleans interrupted uploads and closes new admission on configured 
         ),
         { code: "configured" },
     );
+
+    // The intermediate format used SHA-512 for the owner with a SHA-256 binding.
+    await reopened.close();
+    await writeFile(
+        metadata,
+        JSON.stringify({
+            ...record,
+            version: 2,
+            tokenHash: createHash("sha512").update(token).digest("hex"),
+        }),
+    );
+    const intermediate = createRecoveryService(f.options);
+    t.after(() => intermediate.close());
+    await intermediate.initialize(signal());
+    assert.equal((await intermediate.status(token, signal()))?.id, started.id);
 });
 
 test("Pro recovery activates the supplied key, checks capacity and passes verified download metadata", async (t) => {
