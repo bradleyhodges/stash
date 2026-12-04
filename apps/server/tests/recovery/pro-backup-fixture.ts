@@ -42,6 +42,7 @@ const procedures = new Set([
     "stash_pro_backup_download",
     "stash_pro_monitor",
     "stash_pro_jobs_claim",
+    "stash_pro_backup_verify_claim",
     "stash_pro_job_ready",
     "stash_pro_job_finish",
 ]);
