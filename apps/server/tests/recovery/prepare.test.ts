@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
-import { text } from "node:stream/consumers";
+import { buffer, text } from "node:stream/consumers";
 import { test } from "node:test";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
@@ -106,22 +106,32 @@ test("independent uploaded and remote recovery archives preserve originals and v
             expected: { size: before.length, ...checksum },
             validateDump: async (input, directory) => {
                 assert.equal(await text(input.stream()), "PGDMP-fixture");
-                assert.deepEqual(await readdir(directory), ["contents"]);
-                assert.deepEqual(await readdir(join(directory, "contents")), [
-                    "storage",
-                ]);
+                assert.deepEqual(await readdir(directory), []);
                 validated = true;
             },
         });
         assert.equal(validated, true);
         assert.deepEqual(result.manifest, f.manifest);
-        assert.deepEqual(
-            await readFile(join(result.directory, "storage/photo.webp")),
-            Buffer.from([0, 1, 255, 100]),
+        assert.deepEqual(await readFile(source), before);
+        const replacement = Buffer.from(
+            "caller replaced the source after verification",
         );
+        for (let replay = 0; replay < 2; replay++) {
+            if (replay === 1) await writeFile(source, replacement);
+
+            const entries: string[] = [];
+            await result.replayFiles(async (entry) => {
+                entries.push(`${entry.root}/${entry.path}`);
+                assert.deepEqual(
+                    await buffer(entry.stream),
+                    Buffer.from([0, 1, 255, 100]),
+                );
+            }, new AbortController().signal);
+            assert.deepEqual(entries, ["storage/photo.webp"]);
+        }
         assert.equal(result.instanceSecrets.encryptionKey, "a".repeat(64));
         assert.equal(await text(result.databaseDump.stream()), "PGDMP-fixture");
-        assert.deepEqual(await readFile(source), before);
+        assert.deepEqual(await readFile(source), replacement);
         await result.dispose();
         await result.dispose();
         assert.deepEqual(await readdir(f.workDirectory), []);

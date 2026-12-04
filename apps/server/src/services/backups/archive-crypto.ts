@@ -148,14 +148,14 @@ export const encryptArchive = async (
 };
 
 /**
- * Authenticate the entire encrypted payload before returning a plaintext reader.
- * The caller must hold the private file handle and leave its contents unchanged until replay completes.
+ * Authenticate the entire encrypted payload before allowing the caller to replay it.
+ * The caller must hold the private file handle and leave its contents unchanged for every replay.
  */
-export const readAuthenticatedArchive = async (
+export const openAuthenticatedArchive = async (
     file: FileHandle,
     key: Uint8Array,
     signal?: AbortSignal,
-): Promise<AsyncIterable<Buffer>> => {
+): Promise<(signal?: AbortSignal) => AsyncIterable<Buffer>> => {
     signal?.throwIfAborted();
     const recovery = recoverySecret(key);
     const metadata = await file.stat();
@@ -211,7 +211,7 @@ export const readAuthenticatedArchive = async (
     const nonce = header.subarray(headerBytes - NONCE_BYTES);
     const options = { authTagLength: TAG_BYTES };
 
-    /** Confirm that both passes read the same owned ciphertext. */
+    /** Confirm that every pass reads the same owned ciphertext. */
     const checkUnchanged = async () => {
         const current = await file.stat();
         if (
@@ -223,8 +223,8 @@ export const readAuthenticatedArchive = async (
     };
 
     /** Stream the exact payload range without transferring ownership of the file handle. */
-    const readPayload = async function* () {
-        signal?.throwIfAborted();
+    const readPayload = async function* (readSignal = signal) {
+        readSignal?.throwIfAborted();
         await checkUnchanged();
         const decipher =
             encryption === PQ_BACKUP_ENCRYPTION
@@ -241,7 +241,7 @@ export const readAuthenticatedArchive = async (
         const ciphertext = Buffer.alloc(256 * 1024);
         let position = headerBytes;
         while (position < payloadEnd) {
-            signal?.throwIfAborted();
+            readSignal?.throwIfAborted();
             const { bytesRead } = await file.read(
                 ciphertext,
                 0,
@@ -253,7 +253,7 @@ export const readAuthenticatedArchive = async (
             position += bytesRead;
             yield decipher.update(ciphertext.subarray(0, bytesRead));
         }
-        signal?.throwIfAborted();
+        readSignal?.throwIfAborted();
         const final = decipher.final();
         await checkUnchanged();
         yield final;
@@ -262,5 +262,5 @@ export const readAuthenticatedArchive = async (
     // Clear the plaintext from the verification pass without sending it to the archive parser.
     for await (const chunk of readPayload()) chunk.fill(0);
 
-    return readPayload();
+    return readPayload;
 };

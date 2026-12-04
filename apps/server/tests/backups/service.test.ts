@@ -117,18 +117,13 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
     await f.service.withPreparedRestore(
         result.backup.id,
         key.key,
-        async (prepared) => {
-            assert.equal(
-                await readFile(
-                    join(prepared.directory, "storage/logo.webp"),
-                    "utf8",
-                ),
-                "image",
-            );
-            assert.equal(
-                (await readdir(prepared.directory)).includes("recovery.json"),
-                false,
-            );
+        async (prepared, signal) => {
+            const files: string[] = [];
+            await prepared.replayFiles(async (entry) => {
+                files.push(`${entry.root}/${entry.path}`);
+                assert.equal(await text(entry.stream), "image");
+            }, signal);
+            assert.deepEqual(files, ["storage/logo.webp"]);
             assert.deepEqual(prepared.instanceSecrets, {
                 version: 1,
                 encryptionKey: "a1".repeat(32),
@@ -246,11 +241,13 @@ test("new backups exclude installation-local Pro credentials in both encryption 
             await f.service.withPreparedRestore(
                 backup.id,
                 recoveryKey,
-                async ({ directory }) => {
-                    assert.deepEqual(
-                        await readdir(join(directory, "application")),
-                        ["preferences.json"],
-                    );
+                async ({ replayFiles }, signal) => {
+                    const names: string[] = [];
+                    await replayFiles(async (entry) => {
+                        if (entry.root === "application")
+                            names.push(entry.path);
+                    }, signal);
+                    assert.deepEqual(names, ["preferences.json"]);
                 },
             );
         });

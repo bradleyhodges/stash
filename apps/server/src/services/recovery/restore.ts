@@ -1,4 +1,3 @@
-import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -25,24 +24,6 @@ import {
     type RecoveryTarget,
     withRecoveryTarget,
 } from "./target.js";
-
-/** Empty archive roots mean empty replacement directories, never an inferred host path. */
-const archiveRoot = async (path: string): Promise<string | null> => {
-    try {
-        const entry = await lstat(path);
-        if (!entry.isDirectory() || entry.isSymbolicLink())
-            throw new Error("Invalid recovery archive root");
-        return path;
-    } catch (error) {
-        if (
-            error instanceof Error &&
-            "code" in error &&
-            error.code === "ENOENT"
-        )
-            return null;
-        throw error;
-    }
-};
 
 /**
  * Authenticate an archive, reconstruct its data through installed schemas, and
@@ -146,16 +127,11 @@ export const restoreArchive = async (options: {
         );
         options.signal.throwIfAborted();
         await options.restoring();
-        const preparedDirectory = prepared.directory;
         await promoteRecovery({
             id: options.id,
             env: options.env,
             targetMetadataPath: target.metadataPath,
-            sources: await Promise.all(
-                ["storage", "application"].map((root) =>
-                    archiveRoot(join(preparedDirectory, root)),
-                ),
-            ),
+            sources: prepared.replayFiles,
             snapshot: options.snapshot,
             signal: options.signal,
             committing: options.committing,

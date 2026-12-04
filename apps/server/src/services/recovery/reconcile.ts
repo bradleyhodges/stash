@@ -23,8 +23,12 @@ export const recoveryFileConfiguration = (
         journalDirectory: join(paths.data, "recovery"),
         binding: liveRecoveryIdentity(env),
         roots: [
-            { target: paths.storage },
-            { target: paths.application, preserve: [PRO_STATE_DIRECTORY] },
+            { target: paths.storage, archiveRoot: "storage" },
+            {
+                target: paths.application,
+                archiveRoot: "application",
+                preserve: [PRO_STATE_DIRECTORY],
+            },
         ],
     };
 };

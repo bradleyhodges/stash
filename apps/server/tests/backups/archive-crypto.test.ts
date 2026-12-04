@@ -23,7 +23,7 @@ import { test } from "node:test";
 
 import {
     encryptArchive,
-    readAuthenticatedArchive,
+    openAuthenticatedArchive,
 } from "../../src/services/backups/archive-crypto.js";
 
 async function fixture(t: { after: (cleanup: () => Promise<void>) => void }) {
@@ -42,9 +42,9 @@ async function fixture(t: { after: (cleanup: () => Promise<void>) => void }) {
 const readArchive = async (path: string, key: Buffer, signal?: AbortSignal) => {
     const file = await open(path, "r");
     try {
-        const source = await readAuthenticatedArchive(file, key, signal);
+        const replay = await openAuthenticatedArchive(file, key, signal);
         const chunks: Buffer[] = [];
-        for await (const chunk of source) chunks.push(chunk);
+        for await (const chunk of replay()) chunks.push(chunk);
         return Buffer.concat(chunks);
     } finally {
         await file.close();
@@ -240,7 +240,7 @@ test("a change between authentication and replay rejects before yielding plainte
 
     const file = await open(f.archive, "r");
     try {
-        const plaintext = await readAuthenticatedArchive(file, key);
+        const replay = await openAuthenticatedArchive(file, key);
         const metadata = await file.stat();
         const modified = await readFile(f.archive);
         modified[modified.length - 17] ^= 1;
@@ -252,7 +252,7 @@ test("a change between authentication and replay rejects before yielding plainte
         );
         assert.equal((await file.stat()).size, metadata.size);
         await assert.rejects(async () => {
-            for await (const _chunk of plaintext)
+            for await (const _chunk of replay())
                 assert.fail("Unexpected plaintext");
         }, /Recovery archive changed/);
     } finally {

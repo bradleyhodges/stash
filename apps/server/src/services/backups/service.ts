@@ -647,7 +647,7 @@ export function createBackupService(options: BackupServiceOptions) {
             operation: (
                 archive: Pick<
                     PreparedRecovery,
-                    | "directory"
+                    | "replayFiles"
                     | "manifest"
                     | "databaseDump"
                     | "instanceSecrets"
@@ -684,7 +684,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                     locked.throwIfAborted();
                                     result = await operation(
                                         {
-                                            directory: archive.directory,
+                                            replayFiles: archive.replayFiles,
                                             manifest: archive.manifest,
                                             databaseDump: archive.databaseDump,
                                             instanceSecrets:

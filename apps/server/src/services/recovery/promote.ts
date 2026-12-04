@@ -5,6 +5,7 @@ import { recordRecoveryCommit, resolveRecoveryCommit } from "./commit.js";
 import {
     openRecoveryFiles,
     prepareRecoveryFiles,
+    type RecoveryFileSources,
     type RecoveryFileTransaction,
 } from "./files.js";
 import { withLiveRecoveryDatabase } from "./live-database.js";
@@ -22,7 +23,7 @@ export const promoteRecovery = async (options: {
     id: string;
     env: Environment;
     targetMetadataPath: string;
-    sources: readonly (string | null)[];
+    sources: RecoveryFileSources;
     signal: AbortSignal;
     snapshot: BackupServiceOptions["snapshot"];
     committing(): Promise<void>;

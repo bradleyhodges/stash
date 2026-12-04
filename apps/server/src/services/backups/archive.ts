@@ -414,31 +414,29 @@ export const createArchive = async (options: {
     }
 };
 
-/**
- * Validate and extract into an exclusively created staging directory. The caller
- * may restore only after this resolves; it never modifies application data.
- */
-export async function extractArchive(options: {
-    source: string | AsyncIterable<Buffer>;
-    stagingDirectory: string;
+export interface ArchiveFile {
+    name: string;
+    size: number;
+    stream: AsyncIterable<Uint8Array>;
+}
+
+interface ArchiveInput {
+    source: string | AsyncIterable<Uint8Array>;
     limits?: Partial<ArchiveLimits>;
     signal?: AbortSignal;
-    capture?: Partial<
-        Record<
-            "database.dump" | "instance.json",
-            (stream: AsyncIterable<Uint8Array>, size: number) => Promise<void>
-        >
-    >;
-}): Promise<{ manifest: BackupManifest; files: number; bytes: number }> {
+}
+
+/** Parse bounded tar entries in order, consuming skipped files before reading the next header. */
+export const readArchive = async (
+    options: ArchiveInput,
+    receive: (file: ArchiveFile) => Promise<void>,
+): Promise<{ manifest: BackupManifest; files: number; bytes: number }> => {
     const limits = limitsFor(options.limits);
     const counted = counter(limits);
-    const staging = resolve(options.stagingDirectory);
     options.signal?.throwIfAborted();
-    await checkExtractionSpace(dirname(staging), 0);
-    await mkdir(staging, { mode: 0o700 });
     const archive = extract();
     let expanded = 0;
-    // Includes padding/extended headers, so hostile metadata cannot bypass payload limits.
+    // Include padding and extended headers so they cannot bypass the expansion limit.
     const expansionLimit = limits.maxTotalBytes + limits.maxFiles * 8192;
     const bound = new Transform({
         transform(chunk: Buffer, _encoding, done) {
@@ -463,6 +461,7 @@ export async function extractArchive(options: {
     ).catch((error) => {
         pumpError = error;
     });
+
     let manifest: BackupManifest | undefined;
     let database = false;
     try {
@@ -473,61 +472,30 @@ export async function extractArchive(options: {
             counted.add(name, size);
             if (!manifest && name !== "manifest.json")
                 throw new Error("Backup manifest must be the first entry");
+
+            /** Validate byte chunks and allow cancellation even while an unused entry is drained. */
+            const contents = async function* () {
+                for await (const chunk of entry) {
+                    options.signal?.throwIfAborted();
+                    if (!(chunk instanceof Uint8Array))
+                        throw new Error("Invalid archive payload");
+                    yield chunk;
+                }
+            };
+            const stream = contents();
             if (name === "manifest.json") {
                 if (size > manifestLimit)
                     throw new Error("Backup manifest limit exceeded");
                 const chunks: Buffer[] = [];
-                for await (const chunk of entry) {
-                    if (!(chunk instanceof Uint8Array))
-                        throw new Error("Invalid archive payload");
+                for await (const chunk of stream)
                     chunks.push(Buffer.from(chunk));
-                }
                 manifest = parseManifest(
                     JSON.parse(Buffer.concat(chunks).toString("utf8")),
                 );
             } else {
-                // Admit the declared file before creating it, then recheck during long writes.
-                await checkExtractionSpace(staging, size);
-                const target = join(staging, ...name.split("/"));
-                /** Recheck free space as a writer consumes the bounded entry. */
-                const contents = async function* () {
-                    let pending = 0;
-                    for await (const chunk of entry) {
-                        options.signal?.throwIfAborted();
-                        if (!(chunk instanceof Uint8Array))
-                            throw new Error("Invalid archive payload");
-
-                        pending += chunk.length;
-                        if (pending >= storageCheckBytes) {
-                            pending = 0;
-                            await checkExtractionSpace(
-                                staging,
-                                storageCheckBytes,
-                            );
-                        }
-                        yield chunk;
-                    }
-                };
-                const capture =
-                    name === "database.dump" || name === "instance.json"
-                        ? options.capture?.[name]
-                        : undefined;
-                if (capture) {
-                    await capture(contents(), size);
-                } else {
-                    await mkdir(dirname(target), {
-                        recursive: true,
-                        mode: 0o700,
-                    });
-                    await pipeline(
-                        Readable.from(contents(), { objectMode: false }),
-                        createWriteStream(target, {
-                            flags: "wx",
-                            mode: 0o600,
-                            flush: true,
-                        }),
-                        { signal: options.signal },
-                    );
+                await receive({ name, size, stream });
+                for await (const _chunk of stream) {
+                    // Continue consuming an entry when the caller does not need its contents.
                 }
                 if (name === "database.dump") database = true;
             }
@@ -545,6 +513,72 @@ export async function extractArchive(options: {
                 : new Error("Backup extraction failed"),
         );
         await pumping;
+        throw error;
+    }
+};
+
+/** Admit the declared entry and keep checking the destination during long writes. */
+export const meterArchiveFile = async (
+    file: Pick<ArchiveFile, "size" | "stream">,
+    directory: string,
+    signal?: AbortSignal,
+): Promise<AsyncIterable<Uint8Array>> => {
+    signal?.throwIfAborted();
+    await checkExtractionSpace(directory, file.size);
+    return (async function* () {
+        let written = 0;
+        let pending = 0;
+        for await (const chunk of file.stream) {
+            signal?.throwIfAborted();
+            written += chunk.length;
+            if (written > file.size)
+                throw new Error("Backup file size changed");
+
+            pending += chunk.length;
+            if (pending >= storageCheckBytes) {
+                pending = 0;
+                await checkExtractionSpace(directory, storageCheckBytes);
+            }
+            yield chunk;
+        }
+        if (written !== file.size) throw new Error("Backup file size changed");
+    })();
+};
+
+/** Write a regular file exclusively into an already private directory. */
+export const writeArchiveFile = async (
+    file: Pick<ArchiveFile, "size" | "stream">,
+    destination: string,
+    signal?: AbortSignal,
+): Promise<void> => {
+    const source = await meterArchiveFile(file, dirname(destination), signal);
+    await pipeline(
+        Readable.from(source, { objectMode: false }),
+        createWriteStream(destination, {
+            flags: "wx",
+            mode: 0o600,
+            flush: true,
+        }),
+        { signal },
+    );
+};
+
+/** Validate and extract into an exclusively created staging directory. */
+export const extractArchive = async (
+    options: ArchiveInput & { stagingDirectory: string },
+) => {
+    const staging = resolve(options.stagingDirectory);
+    options.signal?.throwIfAborted();
+    await checkExtractionSpace(dirname(staging), 0);
+    await mkdir(staging, { mode: 0o700 });
+
+    try {
+        return await readArchive(options, async (file) => {
+            const target = join(staging, ...file.name.split("/"));
+            await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+            await writeArchiveFile(file, target, options.signal);
+        });
+    } catch (error) {
         try {
             await rm(staging, { recursive: true, force: true });
         } catch (cleanupError) {
@@ -555,4 +589,4 @@ export async function extractArchive(options: {
         }
         throw error;
     }
-}
+};

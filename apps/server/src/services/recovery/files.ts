@@ -16,6 +16,7 @@ import { pipeline } from "node:stream/promises";
 
 import { z } from "zod";
 
+import { writeArchiveFile } from "../backups/archive.js";
 import {
     privateDirectory,
     readPrivateJson,
@@ -67,9 +68,29 @@ type Journal = z.infer<typeof journalSchema>;
 
 export interface RecoveryFileRoot {
     target: string;
+    /** The archive root that replays into this mount. */
+    archiveRoot?: "storage" | "application";
     /** Existing instance credentials, such as application/pro, must never come from an archive. */
     preserve?: readonly string[];
 }
+
+export interface RecoveryFileEntry {
+    root: NonNullable<RecoveryFileRoot["archiveRoot"]>;
+    path: string;
+    size: number;
+    stream: AsyncIterable<Uint8Array>;
+}
+
+/** Visit archive files sequentially, keeping each stream open until the receiver returns. */
+export type ReplayRecoveryFiles = (
+    receive: (entry: RecoveryFileEntry) => Promise<void>,
+    signal: AbortSignal,
+) => Promise<void>;
+
+export type RecoveryFileSources =
+    | readonly (string | null)[]
+    | ReplayRecoveryFiles;
+
 interface Options {
     journalDirectory: string;
     roots: readonly RecoveryFileRoot[];
@@ -154,6 +175,7 @@ const preserved = (names: readonly string[], name: string): boolean =>
 const configuration = (options: Options): Options => {
     const roots = options.roots.map((root) => ({
         target: resolve(root.target),
+        archiveRoot: root.archiveRoot,
         preserve: [
             ...new Set(
                 (root.preserve ?? [])
@@ -259,6 +281,64 @@ const copyTree = async (
             throw new Error("Recovery source changed");
     } finally {
         await sourceFile.close();
+    }
+};
+
+/** Write the verified replay directly into each journal-owned destination workspace. */
+const writeRecoveryFiles = async (
+    replay: ReplayRecoveryFiles,
+    roots: readonly RecoveryFileRoot[],
+    id: string,
+    signal: AbortSignal,
+    budget: { files: number; bytes: number },
+): Promise<void> => {
+    const directories = new Set<string>();
+    await replay(async (entry) => {
+        signal.throwIfAborted();
+        const root = roots.find(
+            (candidate) => candidate.archiveRoot === entry.root,
+        );
+        if (!root) throw new Error("Invalid recovery archive root");
+
+        const [first, ...rest] = entry.path.split("/");
+        const topLevel = validName(first);
+        if (preserved(root.preserve ?? [], topLevel)) return;
+
+        const segments = [topLevel, ...rest.map(validName)];
+        let parent = join(workspace(root.target, id), "new");
+        for (const segment of segments.slice(0, -1)) {
+            parent = join(parent, segment);
+            if (directories.has(parent)) continue;
+
+            // Match the destination filesystem's case rules, as in the directory-based restore path.
+            const created = await mkdir(parent, {
+                mode: 0o700,
+                recursive: true,
+            });
+            if (created === undefined) {
+                if (!(await inspect(parent))?.directory)
+                    throw new Error("Invalid recovery destination directory");
+            } else if (++budget.files > 100_000)
+                throw new Error("Recovery file count exceeds its limit");
+
+            directories.add(parent);
+        }
+        if (++budget.files > 100_000)
+            throw new Error("Recovery file count exceeds its limit");
+        if (!Number.isSafeInteger(entry.size) || entry.size < 0)
+            throw new Error("Invalid recovery file size");
+        budget.bytes += entry.size;
+        if (budget.bytes > 128 * 1024 ** 3)
+            throw new Error("Recovery file size exceeds its limit");
+
+        const destination = join(parent, segments[segments.length - 1]);
+        await writeArchiveFile(entry, destination, signal);
+    }, signal);
+
+    // Parents were inserted before children. Sync the new tree from its leaves to the root.
+    for (const directory of Array.from(directories).reverse()) {
+        signal.throwIfAborted();
+        await syncDirectory(directory);
     }
 };
 
@@ -527,7 +607,7 @@ export const openRecoveryFiles = async (
 export const prepareRecoveryFiles = async (
     input: Options & {
         id: string;
-        sources: readonly (string | null)[];
+        sources: RecoveryFileSources;
         signal: AbortSignal;
     },
 ): Promise<RecoveryFileTransaction> => {
@@ -535,10 +615,22 @@ export const prepareRecoveryFiles = async (
     const options = configuration(input);
     const id = operationId.parse(input.id);
     if (
-        input.sources.length !== options.roots.length ||
-        input.sources.some((path) => path !== null && !isAbsolute(path))
+        typeof input.sources !== "function" &&
+        (input.sources.length !== options.roots.length ||
+            input.sources.some((path) => path !== null && !isAbsolute(path)))
     )
         throw new Error("Invalid recovery file sources");
+    if (
+        typeof input.sources === "function" &&
+        (options.roots.some(
+            (root) =>
+                root.archiveRoot !== "storage" &&
+                root.archiveRoot !== "application",
+        ) ||
+            new Set(options.roots.map((root) => root.archiveRoot)).size !==
+                options.roots.length)
+    )
+        throw new Error("Invalid recovery archive roots");
 
     // A restore source must be separate from every live tree and from the transaction journal.
     const journalRoot = canonicalServicePath(options.journalDirectory);
@@ -546,29 +638,34 @@ export const prepareRecoveryFiles = async (
     const targets = options.roots.map((root) =>
         canonicalServicePath(root.target),
     );
-    const sources = await Promise.all(
-        input.sources.map(async (source) => {
-            if (source === null) return null;
-            if (!(await inspect(source))?.directory)
-                throw new Error("Invalid recovery source directory");
-            const path = await realpath(source);
-            if (
-                targets.some(
-                    (target) =>
-                        containsPath(target, path) ||
-                        containsPath(path, target),
-                ) ||
-                containsPath(path, journalRoot) ||
-                // Production extracts into a private candidate inside this operation's directory.
-                (containsPath(journalRoot, path) &&
-                    (!containsPath(operationRoot, path) ||
-                        containsPath(path, operationRoot)))
-            )
-                throw new Error("Recovery file sources overlap managed paths");
+    const sources =
+        typeof input.sources === "function"
+            ? input.sources
+            : await Promise.all(
+                  input.sources.map(async (source) => {
+                      if (source === null) return null;
+                      if (!(await inspect(source))?.directory)
+                          throw new Error("Invalid recovery source directory");
+                      const path = await realpath(source);
+                      if (
+                          targets.some(
+                              (target) =>
+                                  containsPath(target, path) ||
+                                  containsPath(path, target),
+                          ) ||
+                          containsPath(path, journalRoot) ||
+                          // Production extracts into a private candidate inside this operation's directory.
+                          (containsPath(journalRoot, path) &&
+                              (!containsPath(operationRoot, path) ||
+                                  containsPath(path, operationRoot)))
+                      )
+                          throw new Error(
+                              "Recovery file sources overlap managed paths",
+                          );
 
-            return path;
-        }),
-    );
+                      return path;
+                  }),
+              );
     await privateDirectory(options.journalDirectory);
     const path = join(options.journalDirectory, "files.json");
     if ((await readPrivateJson(path)) !== null)
@@ -612,10 +709,20 @@ export const prepareRecoveryFiles = async (
             await syncDirectory(root.target);
         }
         const budget = { files: 0, bytes: 0 };
+        if (typeof sources === "function")
+            await writeRecoveryFiles(
+                sources,
+                options.roots,
+                id,
+                input.signal,
+                budget,
+            );
+
         for (const [index, root] of journal.roots.entries()) {
             input.signal.throwIfAborted();
             const work = workspace(root.target, id);
-            const source = sources[index];
+            const source =
+                typeof sources === "function" ? null : sources[index];
             if (source !== null) {
                 if (!(await inspect(source))?.directory)
                     throw new Error("Invalid recovery source directory");

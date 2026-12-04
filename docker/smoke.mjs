@@ -86,7 +86,11 @@ const smoke = async (image) => {
                     image,
                     pull_policy: "never",
                     container_name: `${project}-app`,
-                    volumes: ["smoke-app:/data"],
+                    volumes: [
+                        "smoke-app:/data",
+                        "smoke-storage:/data/storage",
+                        "smoke-application:/data/application",
+                    ],
                     environment: {
                         DATABASE_URL: `postgresql://stash_runtime:${secrets[3]}@postgres:5432/stash`,
                         MIGRATION_DATABASE_URL: `postgresql://stash_admin:${secrets[2]}@postgres:5432/stash`,
@@ -112,7 +116,12 @@ const smoke = async (image) => {
                 },
             },
             secrets: { "runtime-db-password": { file: runtimePasswordFile } },
-            volumes: { "smoke-app": {}, "smoke-postgres": {} },
+            volumes: {
+                "smoke-app": {},
+                "smoke-storage": {},
+                "smoke-application": {},
+                "smoke-postgres": {},
+            },
         }),
     );
     const arguments_ = [
@@ -218,7 +227,15 @@ const smoke = async (image) => {
             "stash",
             "node",
             "-e",
-            "require('node:fs').writeFileSync('/data/storage/smoke-binary',Buffer.from([0,1,255,99]))",
+            [
+                "const fs = require('node:fs')",
+                "const assert = require('node:assert/strict')",
+                "const mounts = fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\\n').map((line) => line.split(' ')[4])",
+                "assert(mounts.includes('/data/storage'))",
+                "assert(mounts.includes('/data/application'))",
+                "fs.writeFileSync('/data/storage/smoke-binary', Buffer.from([0, 1, 255, 99]))",
+                "fs.writeFileSync('/data/application/smoke-settings', 'restored settings')",
+            ].join("; "),
         );
         const token = await encode({
             secret: secrets[1],
@@ -410,6 +427,17 @@ const smoke = async (image) => {
                 "process.stdout.write(require('node:fs').readFileSync('/data/storage/smoke-binary').toString('hex'))",
             ),
             "0001ff63",
+        );
+        assert.equal(
+            await compose(
+                "exec",
+                "-T",
+                "stash",
+                "node",
+                "-e",
+                "process.stdout.write(require('node:fs').readFileSync('/data/application/smoke-settings', 'utf8'))",
+            ),
+            "restored settings",
         );
         for (const cookie of [headers.cookie, upgradedCookie]) {
             assert.equal(
