@@ -101,6 +101,11 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
             .slice(0, 64),
     );
     assert.deepEqual(await f.service.recoveryKey(), key);
+    const stored = await readFile(join(f.directory, "recovery.json"), "utf8");
+    const envelope = JSON.parse(stored);
+    assert.equal(typeof envelope, "string");
+    assert.equal(envelope.slice(0, 3), "v2.");
+    assert.equal(stored.includes(key.key), false);
     const result = await f.service.create();
     assert.equal(result.backup.encryption, "ml-kem-1024-chacha20-poly1305");
     assert.equal(
@@ -154,8 +159,35 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
     });
 
     assert.deepEqual(await f.service.recoveryKey(), key);
+    const protectedKey = await readFile(
+        join(f.directory, "recovery.json"),
+        "utf8",
+    );
+    assert.equal(typeof JSON.parse(protectedKey), "string");
+    assert.equal(protectedKey.includes(key.key), false);
     const { backup } = await f.service.create();
     await f.service.withPreparedRestore(
+        backup.id,
+        key.key,
+        async ({ directory }) => {
+            assert.equal(
+                await readFile(join(directory, "database.dump"), "utf8"),
+                "PGDMP-fixture",
+            );
+        },
+    );
+
+    const otherInstance = createBackupService({
+        ...f.options,
+        encryptionKey: () => "b2".repeat(32),
+    });
+    t.after(() => otherInstance.close());
+    await assert.rejects(otherInstance.recoveryKey(), /authentication/);
+    assert.equal(
+        await readFile(join(f.directory, "recovery.json"), "utf8"),
+        protectedKey,
+    );
+    await otherInstance.withPreparedRestore(
         backup.id,
         key.key,
         async ({ directory }) => {

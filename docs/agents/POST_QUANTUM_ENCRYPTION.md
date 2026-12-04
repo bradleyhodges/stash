@@ -14,6 +14,8 @@ New recovery key files are version 2. Their identifier is the first 32 bytes of 
 
 New archives omit the installation-local `application/pro` directory in both backup modes. Restore preserves the destination's Pro activation and ignores that directory in older archives.
 
+Stash seals its local `backups/recovery.json` with the instance encryption key. An existing plaintext key is resealed on the next encrypted backup or recovery-key download. The downloaded recovery key keeps its existing format and can open the archive on a different instance.
+
 ## Crypto inventory
 
 | Surface | Compatibility and scope |

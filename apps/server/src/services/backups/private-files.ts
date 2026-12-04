@@ -81,7 +81,9 @@ export async function syncDirectory(directory: string): Promise<void> {
 export async function writePrivateJson(
     path: string,
     value: unknown,
+    signal?: AbortSignal,
 ): Promise<void> {
+    signal?.throwIfAborted();
     const bytes = Buffer.from(JSON.stringify(value));
     if (bytes.length > 32_768)
         throw new Error("Backup metadata limit exceeded");
@@ -95,6 +97,7 @@ export async function writePrivateJson(
         } finally {
             await file.close();
         }
+        signal?.throwIfAborted();
         await rename(temporary, path);
         await syncDirectory(dirname(path));
         outcome = { ok: true };

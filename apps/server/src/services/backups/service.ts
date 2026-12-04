@@ -28,6 +28,7 @@ import {
     containsPath,
     PRO_STATE_DIRECTORY,
 } from "../paths.js";
+import { createPrivateStateCodec } from "../private-state-crypto.js";
 import { prepareRecovery } from "../recovery/prepare.js";
 import { type BackupManifest, createArchive } from "./archive.js";
 import {
@@ -203,6 +204,10 @@ export function createBackupService(options: BackupServiceOptions) {
         work = join(options.directory, "work");
     const settingsPath = join(options.directory, "settings.json"),
         keyPath = join(options.directory, "recovery.json");
+    const keyCodec = createPrivateStateCodec(
+        options.encryptionKey,
+        "stash:backups:recovery-key",
+    );
     const stopping = new AbortController();
     const operations = new Set<Promise<unknown>>();
     const streams = new Set<ReadStream>();
@@ -240,10 +245,14 @@ export function createBackupService(options: BackupServiceOptions) {
     async function settings() {
         return { ...(await storedSettings()), ...overrides };
     }
-    async function readKey() {
+    /** Validate existing recovery material and reseal plaintext only while holding the writer lock. */
+    const readKey = async (
+        locked?: AbortSignal,
+    ): Promise<RecoveryKey | null> => {
         const raw = await readPrivateJson(keyPath);
         if (raw === null) return null;
-        const key = recoveryKeyFile.parse(raw);
+        const legacy = typeof raw !== "string";
+        const key = recoveryKeyFile.parse(legacy ? raw : keyCodec.open(raw));
         const material = Buffer.from(key.key, "hex");
         try {
             if (recoveryKeyId(material, key.version) !== key.id)
@@ -251,9 +260,11 @@ export function createBackupService(options: BackupServiceOptions) {
         } finally {
             material.fill(0);
         }
+        if (legacy && locked)
+            await writePrivateJson(keyPath, keyCodec.seal(key), locked);
 
         return key;
-    }
+    };
     async function record(id: string) {
         backupId.parse(id);
         const directory = join(archives, id);
@@ -387,7 +398,7 @@ export function createBackupService(options: BackupServiceOptions) {
                         combined,
                         async (locked) => {
                             await initialize();
-                            const existing = await readKey();
+                            const existing = await readKey(locked);
                             if (existing) return existing;
                             const material = randomBytes(32);
                             let key: RecoveryKey;
@@ -402,7 +413,11 @@ export function createBackupService(options: BackupServiceOptions) {
                                 material.fill(0);
                             }
                             locked.throwIfAborted();
-                            await writePrivateJson(keyPath, key);
+                            await writePrivateJson(
+                                keyPath,
+                                keyCodec.seal(key),
+                                locked,
+                            );
 
                             return key;
                         },
@@ -419,7 +434,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             const config = await settings();
                             await cleanAbandonedWork(locked);
                             const recovery = config.encryption
-                                ? await readKey()
+                                ? await readKey(locked)
                                 : null;
                             if (config.encryption && !recovery)
                                 throw new BackupError("recovery_key_required");
