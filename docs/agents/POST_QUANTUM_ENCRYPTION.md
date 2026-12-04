@@ -60,7 +60,7 @@ PCC has no defined control set in either repository. This change provides an app
 
 ## Rollout and verification
 
-1. Verify the envelope with a legacy AES fixture and an independent native ML-KEM reader. Exercise wrong keys, changed headers and tags, cancellation, archive limits, and restore staging cleanup.
+1. Verify ML-KEM-1024 key generation and encapsulation against NIST ACVP samples. Verify the envelope with a legacy AES fixture and an independent native ML-KEM reader. Exercise wrong keys, changed headers and tags, cancellation, archive limits, and restore staging cleanup.
 2. Apply the Stash Pro migrations, then release its entitlement and heartbeat Workers and portal. Verify the readers before releasing the activation Worker so new SHA-512 licence credentials work at every endpoint. Keep both digest generations available for queued jobs and current backups.
 3. Release the Stash instance update. Verify the next scheduled run reaches `complete`, appears as **Post-quantum encrypted** in Pro, downloads with SHA-512 metadata and restores on a disposable instance using the existing recovery key.
 4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the exported recovery key and instance encryption key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives, encrypted activation state, encrypted recovery-key files or v2 database credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.
@@ -70,6 +70,8 @@ The Stash image upgrades both the web and core session readers together. If you 
 Migration `0023` runs during Stash startup. It authenticates the stored credentials against their field and owner, then reseals their exact payload in one transaction using the existing instance key. A wrong key or mismatched credential rolls back the migration. Existing backup files retain their original encryption and remain readable for recovery.
 
 ### Local verification across both branches
+
+The archive tests include ML-KEM-1024 group 3, case 51 from the NIST ACVP-Server `v1.1.0.43` key generation and encapsulation samples. The fixture keeps exact inputs and the expected 32-byte shared secret. It records SHA-512 digests of the longer expected key and ciphertext bytes. [Key generation sample](https://github.com/usnistgov/ACVP-Server/blob/975de31eb83d87039ec88934fdc47d8c312b892d/gen-val/json-files/ML-KEM-keyGen-FIPS203/internalProjection.json) · [Encapsulation sample](https://github.com/usnistgov/ACVP-Server/blob/975de31eb83d87039ec88934fdc47d8c312b892d/gen-val/json-files/ML-KEM-encapDecap-FIPS203/internalProjection.json)
 
 Install both checkouts and start a fresh disposable PostgreSQL 18 cluster. Put the PostgreSQL 18 client tools on `PATH`, set `MIGRATION_DATABASE_URL` to the disposable cluster's `postgres` superuser using `127.0.0.1` or `[::1]` without query parameters, and set `STASH_PRO_CHECKOUT` to the absolute path to the Pro checkout. From Stash run:
 

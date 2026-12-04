@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
     createCipheriv,
     createDecipheriv,
+    createHash,
     hkdfSync,
     randomBytes,
     webcrypto,
@@ -20,11 +21,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 
 import {
     encryptArchive,
     openAuthenticatedArchive,
 } from "../../src/services/backups/archive-crypto.js";
+import acvp from "./ml-kem-1024-acvp.json" with { type: "json" };
 
 async function fixture(t: { after: (cleanup: () => Promise<void>) => void }) {
     const directory = await mkdtemp(join(tmpdir(), "stash-backup-crypto-"));
@@ -87,6 +90,38 @@ test("existing STASHBK1 AES archives remain recoverable with the original recove
     );
 
     assert.deepEqual(await readArchive(f.archive, key), plaintext);
+});
+
+/** Compare the complete ACVP byte strings while keeping the fixture compact. */
+const sha512 = (bytes: Uint8Array): string =>
+    createHash("sha512").update(bytes).digest("hex");
+
+// NIST ACVP-Server v1.1.0.43, ML-KEM-keyGen-FIPS203 group 3, case 51.
+test("ML-KEM-1024 derives the NIST ACVP sample key pair", () => {
+    const { seed, encapsulationKeySha512, decapsulationKeySha512 } =
+        acvp.keyGeneration;
+    const { publicKey, secretKey } = ml_kem1024.keygen(
+        Buffer.from(seed, "hex"),
+    );
+
+    assert.equal(sha512(publicKey), encapsulationKeySha512);
+    assert.equal(sha512(secretKey), decapsulationKeySha512);
+});
+
+// NIST ACVP-Server v1.1.0.43, ML-KEM-encapDecap-FIPS203 group 3, case 51.
+test("ML-KEM-1024 produces the NIST ACVP sample encapsulation", () => {
+    const { publicKey, randomness, ciphertextSha512, sharedSecret } =
+        acvp.encapsulation;
+    const output = ml_kem1024.encapsulate(
+        Buffer.from(publicKey, "base64"),
+        Buffer.from(randomness, "hex"),
+    );
+
+    assert.equal(sha512(output.cipherText), ciphertextSha512);
+    assert.equal(
+        Buffer.from(output.sharedSecret).toString("hex"),
+        sharedSecret,
+    );
 });
 
 test("the v2 archive interoperates with Node's native ML-KEM-1024 implementation", async (t) => {
