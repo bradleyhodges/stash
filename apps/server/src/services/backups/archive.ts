@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { constants, createReadStream, createWriteStream } from "node:fs";
 import {
     lstat,
@@ -23,6 +24,8 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 
 import { extract, pack } from "tar-stream";
+
+import { encryptArchiveChunks } from "./archive-crypto.js";
 
 export interface BackupManifest {
     format: 1;
@@ -201,16 +204,18 @@ async function* directoryFiles(
     }
 }
 
-/** Stream a gzip-compressed, portable backup into a new private file. */
-export async function createArchive(options: {
+/** Stream a portable backup into a private file and return the size and digest of its stored bytes. */
+export const createArchive = async (options: {
     destination: string;
     manifest: BackupManifest;
     databaseDump: string;
-    instanceMetadata?: string;
+    instanceMetadata?: string | Buffer;
     directories: readonly { path: string; prefix: "storage" | "application" }[];
     limits?: Partial<ArchiveLimits>;
+    maxStoredBytes?: number;
+    recoveryKey?: Uint8Array;
     signal?: AbortSignal;
-}): Promise<void> {
+}): Promise<{ size: number; sha512: string }> => {
     const manifest = Buffer.from(
         JSON.stringify(parseManifest(options.manifest)),
     );
@@ -247,12 +252,55 @@ export async function createArchive(options: {
     output.once("open", () => {
         created = true;
     });
+    // Measure the exact output, including the envelope, before writing bytes past the restore limit.
+    const digest = createHash("sha512");
+    let size = 0;
+    const meter = new Transform({
+        transform(chunk: Buffer, _encoding, done) {
+            size += chunk.length;
+            if (
+                options.maxStoredBytes !== undefined &&
+                size > options.maxStoredBytes
+            )
+                return done(
+                    new Error(
+                        "Backup exceeds the supported restore archive limit",
+                    ),
+                );
+            digest.update(chunk);
+            done(null, chunk);
+        },
+    });
+    const protect = (source: AsyncIterable<Buffer>): AsyncIterable<Buffer> =>
+        options.recoveryKey
+            ? encryptArchiveChunks(source, options.recoveryKey, options.signal)
+            : source;
     let pumpError: unknown;
-    const pumping = pipeline(archive, createGzip({ level: 9 }), output, {
-        signal: options.signal,
-    }).catch((error) => {
+    const pumping = pipeline(
+        archive,
+        createGzip({ level: 9 }),
+        protect,
+        meter,
+        output,
+        { signal: options.signal },
+    ).catch((error) => {
         pumpError = error;
     });
+    /** Add a bounded in-memory entry without staging its contents as a file. */
+    const addBytes = (name: string, bytes: Buffer): Promise<void> => {
+        counted.add(name, bytes.length);
+
+        return pipeline(
+            Readable.from([bytes]),
+            archive.entry({
+                name,
+                size: bytes.length,
+                type: "file",
+                mode: 0o600,
+            }),
+            { signal: options.signal },
+        );
+    };
     const addFile = async (path: string, name: string) => {
         options.signal?.throwIfAborted();
         const info = await lstat(path);
@@ -299,17 +347,12 @@ export async function createArchive(options: {
         }
     };
     try {
-        counted.add("manifest.json", manifest.length);
-        await new Promise<void>((done, fail) =>
-            archive.entry(
-                { name: "manifest.json", mode: 0o600 },
-                manifest,
-                (error) => (error ? fail(error) : done()),
-            ),
-        );
+        await addBytes("manifest.json", manifest);
         await addFile(options.databaseDump, "database.dump");
-        if (options.instanceMetadata)
+        if (typeof options.instanceMetadata === "string")
             await addFile(options.instanceMetadata, "instance.json");
+        else if (options.instanceMetadata)
+            await addBytes("instance.json", options.instanceMetadata);
         for (const directory of options.directories) {
             for await (const file of directoryFiles(
                 directory.path,
@@ -322,6 +365,8 @@ export async function createArchive(options: {
         archive.finalize();
         await pumping;
         if (pumpError) throw pumpError;
+
+        return { size, sha512: digest.digest("hex") };
     } catch (error) {
         archive.destroy(
             error instanceof Error
@@ -339,9 +384,9 @@ export async function createArchive(options: {
                 );
             }
         }
-        throw error;
+        throw pumpError ?? error;
     }
-}
+};
 
 /**
  * Validate and extract into an exclusively created staging directory. The caller

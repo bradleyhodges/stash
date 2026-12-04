@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fsPromises, {
     mkdir,
     mkdtemp,
@@ -128,6 +129,42 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
         JSON.stringify(await f.service.list()).includes("a1".repeat(32)),
         false,
     );
+});
+
+test("encrypted capture stages only the native dump and the authenticated archive", async (t) => {
+    const f = await fixture(t);
+    const work = join(f.directory, "work");
+    const service = createBackupService({
+        ...f.options,
+        snapshot: async <T>(
+            operation: (signal: AbortSignal) => Promise<T>,
+            signal: AbortSignal,
+        ) => {
+            const captured = await operation(signal);
+            const [staging] = await readdir(work);
+            const directory = join(work, staging);
+            assert.deepEqual((await readdir(directory)).sort(), [
+                "archive.stash",
+                "database.dump",
+            ]);
+            const payload = await readFile(join(directory, "archive.stash"));
+            assert.equal(payload.subarray(0, 8).toString("ascii"), "STASHBK2");
+
+            return captured;
+        },
+    });
+    t.after(() => service.close());
+    await service.recoveryKey();
+    const { backup } = await service.create();
+    const payload = await readFile(
+        join(f.directory, "archives", backup.id, "archive.stash"),
+    );
+    assert.equal(backup.size, payload.length);
+    assert.equal(
+        backup.sha512,
+        createHash("sha512").update(payload).digest("hex"),
+    );
+    assert.deepEqual(await readdir(work), []);
 });
 
 test("five successful local backups survive rotation; old IDs cannot be downloaded", async (t) => {

@@ -105,13 +105,12 @@ async function writeExclusive(
     }
 }
 
-/** Stream a v2 archive under a fresh encapsulation and a ChaCha20-Poly1305 nonce. */
-export const encryptArchive = async (
-    input: string,
-    output: string,
+/** Encrypt the compressed stream under a fresh encapsulation and a ChaCha20-Poly1305 nonce. */
+export const encryptArchiveChunks = async function* (
+    source: AsyncIterable<Buffer>,
     key: Uint8Array,
     signal?: AbortSignal,
-): Promise<void> => {
+): AsyncGenerator<Buffer> {
     signal?.throwIfAborted();
     const { publicKey, secretKey } = recipientKeys(recoverySecret(key));
     secretKey.fill(0);
@@ -124,14 +123,30 @@ export const encryptArchive = async (
     });
     cipher.setAAD(header);
 
-    async function* encrypted() {
-        yield header;
-        for await (const chunk of createReadStream(input, { signal }))
-            yield cipher.update(chunk);
-        yield cipher.final();
-        yield cipher.getAuthTag();
+    yield header;
+    for await (const chunk of source) {
+        signal?.throwIfAborted();
+        yield cipher.update(chunk);
     }
-    await writeExclusive(output, encrypted(), signal);
+    yield cipher.final();
+    yield cipher.getAuthTag();
+};
+
+/** Encrypt an existing compressed archive into a newly created private file. */
+export const encryptArchive = async (
+    input: string,
+    output: string,
+    key: Uint8Array,
+    signal?: AbortSignal,
+): Promise<void> => {
+    async function* plaintext() {
+        yield* createReadStream(input, { signal });
+    }
+    await writeExclusive(
+        output,
+        encryptArchiveChunks(plaintext(), key, signal),
+        signal,
+    );
 };
 
 /**

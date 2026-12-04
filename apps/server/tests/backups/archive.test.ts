@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import fs, { createWriteStream } from "node:fs";
 import fsPromises, {
     mkdir,
     mkdtemp,
@@ -146,6 +146,38 @@ test("compressed archives round-trip database, storage and application data", as
         assert.equal((await stat(f.destination)).mode & 0o777, 0o600);
         assert.equal((await stat(f.stagingDirectory)).mode & 0o777, 0o700);
     }
+});
+
+test("cancelling an encrypted archive while its first tar entry is active removes partial output", async (t) => {
+    const f = await fixture(t);
+    const controller = new AbortController();
+    const original = fs.createWriteStream;
+    t.mock.method(
+        fs,
+        "createWriteStream",
+        (...args: Parameters<typeof original>) => {
+            queueMicrotask(() => controller.abort());
+
+            return original(...args);
+        },
+    );
+    syncBuiltinESMExports();
+    t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    });
+
+    await assert.rejects(
+        createArchive({
+            ...f,
+            manifest,
+            directories: [],
+            recoveryKey: randomBytes(32),
+            signal: controller.signal,
+        }),
+        { name: "AbortError" },
+    );
+    await assert.rejects(stat(f.destination), { code: "ENOENT" });
 });
 
 test("extract rejects traversal, absolute, alternate-stream and nonportable paths", async (t) => {

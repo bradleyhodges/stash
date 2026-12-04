@@ -20,7 +20,6 @@ import {
 import pg from "pg";
 
 import { createArchive } from "../../src/services/backups/archive.js";
-import { encryptArchive } from "../../src/services/backups/archive-crypto.js";
 import { dumpDatabase } from "../../src/services/backups/database.js";
 import { hasRecoveryCommit } from "../../src/services/recovery/commit.js";
 import { restoreArchive } from "../../src/services/recovery/restore.js";
@@ -126,16 +125,15 @@ test("a real encrypted older backup restores through isolated schemas with new c
             signal: AbortSignal.timeout(30_000),
             env: { DATABASE_URL: urls[0], MIGRATION_DATABASE_URL: urls[0] },
         });
-        const secrets = join(root, "instance.json");
-        await writeFile(
-            secrets,
-            JSON.stringify({ version: 1, encryptionKey: sourceKey }),
-        );
-        const archive = join(root, "archive.gz");
+        const encrypted = join(root, "archive.stashbackup");
+        const archiveKey = randomBytes(32);
         await createArchive({
-            destination: archive,
+            destination: encrypted,
             databaseDump: dump,
-            instanceMetadata: secrets,
+            recoveryKey: archiveKey,
+            instanceMetadata: Buffer.from(
+                JSON.stringify({ version: 1, encryptionKey: sourceKey }),
+            ),
             manifest: {
                 format: 1,
                 createdAt: new Date().toISOString(),
@@ -148,9 +146,6 @@ test("a real encrypted older backup restores through isolated schemas with new c
                 { path: application, prefix: "application" },
             ],
         });
-        const encrypted = join(root, "archive.stashbackup");
-        const archiveKey = randomBytes(32);
-        await encryptArchive(archive, encrypted, archiveKey);
         const restoreInput = proCheckout
             ? await roundTripProBackup({
                   checkout: proCheckout,

@@ -8,7 +8,6 @@ import {
     readdir,
     rename,
     rm,
-    stat,
     unlink,
 } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
@@ -24,7 +23,6 @@ import { PQ_BACKUP_ENCRYPTION } from "@repo/shared/backup-integrity.ts";
 import { canonicalServicePath, containsPath } from "../paths.js";
 import { prepareRecovery } from "../recovery/prepare.js";
 import { type BackupManifest, createArchive } from "./archive.js";
-import { encryptArchive } from "./archive-crypto.js";
 import {
     type BackupRecord,
     type BackupResult,
@@ -112,24 +110,6 @@ async function regularFile(path: string) {
 
     return file;
 }
-
-/** Hash the complete stored archive without buffering it in memory. */
-const hashFile = async (path: string, signal: AbortSignal): Promise<string> => {
-    const file = await regularFile(path);
-    const digest = createHash("sha512");
-    try {
-        for await (const chunk of file.createReadStream({
-            autoClose: false,
-            signal,
-        }))
-            digest.update(chunk);
-        signal.throwIfAborted();
-
-        return digest.digest("hex");
-    } finally {
-        await file.close();
-    }
-};
 
 /** Local backup controller. HTTP authorization and scheduled execution remain separate adapters. */
 export function createBackupService(options: BackupServiceOptions) {
@@ -433,85 +413,76 @@ export function createBackupService(options: BackupServiceOptions) {
                             let stage = "manifest";
                             try {
                                 const dump = join(temporary, "database.dump"),
-                                    archive = join(temporary, "backup.tar.gz");
+                                    payload = join(temporary, "archive.stash");
                                 const manifest: BackupManifest = {
                                     format: 1,
                                     createdAt,
                                     ...(await options.manifest(locked)),
                                 };
-                                const instanceMetadata = join(
-                                    temporary,
-                                    "instance.json",
-                                );
                                 stage = "instance_metadata";
-                                await writePrivateJson(
-                                    instanceMetadata,
-                                    instanceSecretsSchema.parse({
-                                        version: 1,
-                                        encryptionKey: options.encryptionKey(),
-                                    }),
+                                const instanceMetadata = Buffer.from(
+                                    JSON.stringify(
+                                        instanceSecretsSchema.parse({
+                                            version: 1,
+                                            encryptionKey:
+                                                options.encryptionKey(),
+                                        }),
+                                    ),
                                 );
+                                const recoveryKey = recovery
+                                    ? Buffer.from(recovery.key, "hex")
+                                    : undefined;
                                 stage = "snapshot";
-                                await options.snapshot(
-                                    async (captureSignal) => {
-                                        stage = "database_dump";
-                                        await options.dump(
-                                            dump,
-                                            temporary,
-                                            captureSignal,
-                                        );
-                                        stage = "archive";
-                                        await createArchive({
-                                            destination: archive,
-                                            databaseDump: dump,
-                                            instanceMetadata,
-                                            manifest,
-                                            directories: [
-                                                {
-                                                    path: options.storageDirectory,
-                                                    prefix: "storage",
-                                                },
-                                                {
-                                                    path: options.applicationDirectory,
-                                                    prefix: "application",
-                                                },
-                                            ],
-                                            signal: captureSignal,
-                                        });
-                                    },
-                                    locked,
-                                    context,
-                                );
-                                const payload = join(
-                                    temporary,
-                                    "archive.stash",
-                                );
-                                stage = "encryption";
-                                if (recovery) {
-                                    await encryptArchive(
-                                        archive,
-                                        payload,
-                                        Buffer.from(recovery.key, "hex"),
+                                let captured: Awaited<
+                                    ReturnType<typeof createArchive>
+                                >;
+                                try {
+                                    captured = await options.snapshot(
+                                        async (captureSignal) => {
+                                            stage = "database_dump";
+                                            await options.dump(
+                                                dump,
+                                                temporary,
+                                                captureSignal,
+                                            );
+                                            stage = "archive";
+
+                                            // Protect compressed bytes before they reach disk while the snapshot is held.
+                                            return createArchive({
+                                                destination: payload,
+                                                databaseDump: dump,
+                                                instanceMetadata,
+                                                manifest,
+                                                recoveryKey,
+                                                maxStoredBytes: maxArchiveBytes,
+                                                directories: [
+                                                    {
+                                                        path: options.storageDirectory,
+                                                        prefix: "storage",
+                                                    },
+                                                    {
+                                                        path: options.applicationDirectory,
+                                                        prefix: "application",
+                                                    },
+                                                ],
+                                                signal: captureSignal,
+                                            });
+                                        },
                                         locked,
+                                        context,
                                     );
-                                    await unlink(archive);
-                                } else await rename(archive, payload);
+                                } finally {
+                                    instanceMetadata.fill(0);
+                                    recoveryKey?.fill(0);
+                                }
                                 stage = "publish";
                                 await unlink(dump);
-                                await unlink(instanceMetadata);
-                                // Count the complete encrypted envelope before publishing, uploading or rotating good backups.
-                                const size = (await stat(payload)).size;
-                                if (size > maxArchiveBytes)
-                                    throw new Error(
-                                        "Backup exceeds the supported restore archive limit",
-                                    );
                                 backup = backupSchema.parse({
                                     version: 1,
                                     id,
                                     createdAt,
                                     sequence,
-                                    size,
-                                    sha512: await hashFile(payload, locked),
+                                    ...captured,
                                     encryption: recovery
                                         ? PQ_BACKUP_ENCRYPTION
                                         : "none",
