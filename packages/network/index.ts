@@ -1,24 +1,26 @@
 import "server-only";
 
 import { createNetworkClient } from "./client";
-import { hybridTls } from "./tls";
+import { chaChaTls, hybridTls, type TlsPolicy } from "./tls";
 
 export type { ConfiguredHttpsOptions } from "./client";
 
-// These exact origins support hybrid key agreement and ChaCha on the shipped Node runtime.
-const hybridOrigins = new Set([
-    "https://api.brandfetch.io",
-    "https://api.openai.com",
-    "https://api.redbark.com",
-    "https://api.resend.com",
-    "https://api.twilio.com",
-    "https://brandimage.usestash.net",
-    "https://cdn.brandfetch.io",
-    "https://discord.com",
-    "https://fcm.googleapis.com",
-    "https://ingest.usestash.net",
-    "https://updates.push.services.mozilla.com",
-    "https://www.goldapi.io",
+// Choose from the TLS policies each exact origin supports on the shipped runtime.
+const providerTls = new Map<string, TlsPolicy>([
+    ["https://api.brandfetch.io", hybridTls],
+    ["https://api.openai.com", hybridTls],
+    ["https://api.redbark.com", hybridTls],
+    ["https://api.resend.com", hybridTls],
+    ["https://api.stripe.com", chaChaTls],
+    ["https://api.twilio.com", hybridTls],
+    ["https://brandimage.usestash.net", hybridTls],
+    ["https://cdn.brandfetch.io", hybridTls],
+    ["https://discord.com", hybridTls],
+    ["https://fcm.googleapis.com", hybridTls],
+    ["https://ingest.usestash.net", hybridTls],
+    ["https://updates.push.services.mozilla.com", hybridTls],
+    ["https://web.push.apple.com", chaChaTls],
+    ["https://www.goldapi.io", hybridTls],
 ]);
 
 const client = createNetworkClient(
@@ -31,7 +33,7 @@ const client = createNetworkClient(
         return getInstanceConfig();
     },
     undefined,
-    (origin) => (hybridOrigins.has(origin) ? hybridTls : undefined),
+    (origin) => providerTls.get(origin),
 );
 
 /** Fetch using the current instance DNS policy and an absolute request/body deadline. */

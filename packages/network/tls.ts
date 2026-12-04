@@ -19,9 +19,13 @@ export type TlsPolicySelection =
     | TlsPolicy
     | ((origin: string) => TlsPolicy | undefined);
 
-export const hybridTls = {
+export const chaChaTls = {
     minVersion: "TLSv1.3",
     ciphers: "TLS_CHACHA20_POLY1305_SHA256",
+} as const satisfies TlsPolicy;
+
+export const hybridTls = {
+    ...chaChaTls,
     ecdhCurve: "X25519MLKEM768",
 } as const satisfies TlsPolicy;
 

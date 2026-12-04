@@ -21,7 +21,12 @@ import { promisify } from "node:util";
 
 import { createNetworkClient } from "@repo/network/client";
 import type { NetworkSettings } from "@repo/network/settings";
-import { tlsErrorCause } from "@repo/network/tls";
+import {
+    chaChaTls,
+    hybridTls,
+    type TlsPolicy,
+    tlsErrorCause,
+} from "@repo/network/tls";
 
 import { createProNetwork } from "../src/services/network-policy.js";
 import { ProError } from "../src/services/pro/errors.js";
@@ -202,30 +207,29 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
         ciphers: chacha,
         ecdhCurve: "X25519",
     });
+    const classicalBoth = await listen({
+        ciphers: `${aes}:${chacha}`,
+        ecdhCurve: "X25519",
+    });
     for (const port of [aesOnly, classicalOnly])
         await assert.rejects(
             network.fetch(`https://localhost:${port}`),
             (error: unknown) => /SSL.*HANDSHAKE/.test(tlsErrorCode(error)),
         );
 
-    // Only the selected origin requires a hybrid group and ChaCha in the shared client.
+    // Keep the strict policy on hybrid origins, while classical peers can still use ChaCha.
+    const scopedPolicies = new Map<string, TlsPolicy>([
+        [`https://localhost:${compatible}`, hybridTls],
+        [`https://localhost:${aesOnly}`, hybridTls],
+        [`https://localhost:${classicalBoth}`, chaChaTls],
+    ]);
     const scoped = createNetworkClient(
         async () => ({
             ...settings,
             is_network_use_custom_dns_resolver: false,
         }),
         undefined,
-        (origin: string) =>
-            [
-                `https://localhost:${compatible}`,
-                `https://localhost:${aesOnly}`,
-            ].includes(origin)
-                ? {
-                      minVersion: "TLSv1.3",
-                      ciphers: chacha,
-                      ecdhCurve: hybrid,
-                  }
-                : undefined,
+        (origin) => scopedPolicies.get(origin),
     );
     t.after(scoped.close);
     await assert.rejects(scoped.fetch(`https://localhost:${aesOnly}`), {
@@ -235,6 +239,8 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
         `https://localhost:${classicalOnly}`,
     );
     assert.equal(await otherOrigin.text(), chacha);
+    const classical = await scoped.fetch(`https://localhost:${classicalBoth}`);
+    assert.equal(await classical.text(), chacha);
 
     /** Run an SDK-style HTTPS request using the same policy and certificate verification. */
     const sdkRequest = (port: number): Promise<string> =>
@@ -262,6 +268,7 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
         Boolean(tlsErrorCause(error)),
     );
     assert.equal(await sdkRequest(classicalOnly), chacha);
+    assert.equal(await sdkRequest(classicalBoth), chacha);
 
     const untrusted = await listen({ ciphers: chacha, ecdhCurve: hybrid });
     setDefaultCACertificates(trusted);
