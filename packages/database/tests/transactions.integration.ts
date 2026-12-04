@@ -95,7 +95,8 @@ async function main() {
                     /Transaction is unavailable/,
                 );
                 const suggestion = {
-                    key: "a".repeat(64),
+                    key: "a".repeat(128),
+                    legacyKey: "a".repeat(64),
                     name: "Fixture subscription",
                     accountName: "Fixture",
                     direction: "expense",
@@ -113,6 +114,7 @@ async function main() {
                     action: "recurring.accept" as const,
                     key: suggestion.key,
                 };
+                const legacyCommand = { ...command, key: suggestion.legacyKey };
                 const incomeSeeds: { id: string; version: string }[] = [];
                 for (const date of ["2026-08-15", "2026-09-15", "2026-10-15"]) {
                     const [payment] = await sql<
@@ -126,7 +128,8 @@ async function main() {
                 }
                 const incomeSuggestion = {
                     ...suggestion,
-                    key: "c".repeat(64),
+                    key: "c".repeat(128),
+                    legacyKey: "c".repeat(64),
                     name: "Fixture salary",
                     direction: "income" as const,
                     amount: 500,
@@ -189,10 +192,16 @@ async function main() {
                 await writeTransactionInTransaction(
                     sql,
                     user,
-                    command,
+                    legacyCommand,
                     suggestion,
                 );
                 await writeTransactionInTransaction(sql, user, command);
+                await writeTransactionInTransaction(
+                    sql,
+                    user,
+                    legacyCommand,
+                    suggestion,
+                );
                 const [{ count }] = await sql<
                     { count: number }[]
                 >`select count(*)::int as count from stash.budget where "user"=${user}`;
@@ -202,9 +211,10 @@ async function main() {
                     "Retried recurring decisions cannot create duplicate budgets",
                 );
                 const [decision] = await sql<
-                    { amount: string }[]
-                >`select b.amount from stash.recurring_decision d join stash.budget b on b.id=d.budget_id where d."user"=${user}`;
+                    { amount: string; group_key: string }[]
+                >`select b.amount, d.group_key from stash.recurring_decision d join stash.budget b on b.id=d.budget_id where d."user"=${user}`;
                 assert.equal(decision.amount, "19.99");
+                assert.equal(decision.group_key, suggestion.key);
                 const matching = await readBillRulesInTransaction(sql, user);
                 assert.equal(
                     matching.length,
@@ -263,7 +273,11 @@ async function main() {
                 );
 
                 // A conflict happens after the budget insert and must roll it and its decision back.
-                const conflict = { ...suggestion, key: "b".repeat(64) };
+                const conflict = {
+                    ...suggestion,
+                    key: "b".repeat(128),
+                    legacyKey: "b".repeat(64),
+                };
                 await assert.rejects(
                     () =>
                         sql.savepoint((tx) =>
@@ -306,6 +320,24 @@ async function main() {
                             ),
                         ),
                     /payments have changed/,
+                );
+                await sql`insert into stash.recurring_decision("user",group_key,decision) values(${other},${suggestion.legacyKey},'dismissed')`;
+                await writeTransactionInTransaction(
+                    sql,
+                    other,
+                    command,
+                    suggestion,
+                );
+                const otherDecisions = await sql`
+                    select group_key, decision from stash.recurring_decision where "user"=${other}`;
+                assert.deepEqual(
+                    [...otherDecisions],
+                    [
+                        {
+                            group_key: suggestion.legacyKey,
+                            decision: "dismissed",
+                        },
+                    ],
                 );
                 await writeTransactionInTransaction(
                     sql,
