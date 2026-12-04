@@ -26,6 +26,18 @@ export class BackupProcessError extends Error {
     }
 }
 
+/** Keep executable lookup errors distinct from failures writing the backup. */
+const processStartError = (cause: unknown): BackupProcessError =>
+    new BackupProcessError(
+        cause instanceof Error &&
+            "code" in cause &&
+            (cause.code === "ENOENT" || cause.code === "ENOTDIR")
+            ? "command_not_found"
+            : "command_failed",
+        undefined,
+        { cause },
+    );
+
 /** Run one PostgreSQL tool without a shell, draining its streams and bounding its lifetime. */
 export async function runBackupProcess(options: {
     executable: string;
@@ -96,13 +108,7 @@ export async function runBackupProcess(options: {
         const running = child;
         const ended = new Promise<void>((done) => {
             running.once("error", (error) => {
-                failure ??= new BackupProcessError(
-                    "code" in error && error.code === "ENOENT"
-                        ? "command_not_found"
-                        : "command_failed",
-                    undefined,
-                    { cause: error },
-                );
+                failure ??= processStartError(error);
             });
             running.once("close", (code) => {
                 if (code !== 0)
@@ -180,11 +186,14 @@ export async function runBackupProcess(options: {
                 );
             }
         }
-        throw error instanceof BackupProcessError
-            ? error
-            : new BackupProcessError("output_failed", undefined, {
-                  cause: error,
-              });
+        if (error instanceof BackupProcessError) throw error;
+
+        // Node can throw before returning a child, without emitting a process error.
+        if (!child) throw processStartError(error);
+
+        throw new BackupProcessError("output_failed", undefined, {
+            cause: error,
+        });
     } finally {
         inputAbort.abort();
         if (timeout) clearTimeout(timeout);

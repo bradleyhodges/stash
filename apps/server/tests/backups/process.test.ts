@@ -186,24 +186,32 @@ test("process timeout and caller cancellation stop work and remove partial files
 
 test("missing tools and an existing output are safe failures", async (t) => {
     const output = await fixture(t);
-    await assert.rejects(
-        runBackupProcess({
-            executable: join(output, "missing"),
-            args: [],
-            env: {},
-            output,
-            timeoutMs: 1000,
-        }),
-        (error: unknown) => {
-            assert.ok(error instanceof BackupProcessError);
-            assert.equal(error.code, "command_not_found");
-            assert.ok(error.cause instanceof Error);
-            assert.equal((error.cause as NodeJS.ErrnoException).code, "ENOENT");
+    for (const executable of [`${output}-missing`, join(output, "missing")]) {
+        await assert.rejects(
+            runBackupProcess({
+                executable,
+                args: [],
+                env: {},
+                output,
+                timeoutMs: 1000,
+            }),
+            (error: unknown) => {
+                assert.ok(error instanceof BackupProcessError);
+                assert.equal(error.code, "command_not_found");
+                assert.ok(
+                    error.cause instanceof Error && "code" in error.cause,
+                );
+                assert.ok(
+                    error.cause.code === "ENOENT" ||
+                        error.cause.code === "ENOTDIR",
+                );
 
-            return true;
-        },
-    );
-    await assert.rejects(stat(output), { code: "ENOENT" });
+                return true;
+            },
+        );
+        await assert.rejects(stat(output), { code: "ENOENT" });
+    }
+
     await writeFile(output, "keep");
     await assert.rejects(
         runBackupProcess({
