@@ -78,24 +78,45 @@ export async function registerPush(publicKey: string) {
 
     return { subscription, created: !previous };
 }
-export async function currentPushHash() {
+/** Read the browser's subscription without registering a worker or prompting. */
+const readPushSubscription = async (): Promise<PushSubscription | null> => {
     if (!pushSupported()) return null;
     const registration =
         await navigator.serviceWorker.getRegistration("/push/");
-    const subscription = await registration?.pushManager.getSubscription();
-    if (!subscription) return null;
-    const digest = await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(subscription.endpoint),
-    );
 
-    return Array.from(new Uint8Array(digest), (b) =>
-        b.toString(16).padStart(2, "0"),
-    ).join("");
-}
-export async function unsubscribeCurrentPush() {
-    const registration =
-        await navigator.serviceWorker.getRegistration("/push/");
-    const subscription = await registration?.pushManager.getSubscription();
-    if (subscription) await subscription.unsubscribe();
-}
+    return (await registration?.pushManager.getSubscription()) ?? null;
+};
+
+/** Recognize current and previously saved registrations for the same endpoint. */
+const endpointHashes = async (endpoint: string): Promise<readonly string[]> => {
+    const bytes = new TextEncoder().encode(endpoint);
+    const digests = await Promise.all([
+        crypto.subtle.digest("SHA-512", bytes),
+        crypto.subtle.digest("SHA-256", bytes),
+    ]);
+
+    return digests.map((digest) =>
+        Array.from(new Uint8Array(digest), (byte) =>
+            byte.toString(16).padStart(2, "0"),
+        ).join(""),
+    );
+};
+
+/** Identify the current browser in Stash's registered device list. */
+export const currentPushHashes = async (): Promise<readonly string[]> => {
+    const subscription = await readPushSubscription();
+
+    return subscription ? endpointHashes(subscription.endpoint) : [];
+};
+
+/** Remove only the browser subscription matching the device Stash just removed. */
+export const unsubscribeCurrentPush = async (
+    savedHash: string,
+): Promise<void> => {
+    const subscription = await readPushSubscription();
+    if (
+        subscription &&
+        (await endpointHashes(subscription.endpoint)).includes(savedHash)
+    )
+        await subscription.unsubscribe();
+};

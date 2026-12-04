@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import {
-    currentPushHash,
+    currentPushHashes,
     registerPush,
     unsubscribeCurrentPush,
 } from "@/lib/notifications/push";
@@ -21,12 +21,14 @@ export function usePushDevices(
     { mutation, action, setError, setMessage }: DeviceActions,
 ) {
     const [busy, setBusy] = useState(false);
-    const [currentHash, setCurrentHash] = useState<string | null>(null);
+    const [currentHashes, setCurrentHashes] = useState<ReadonlySet<string>>(
+        () => new Set(),
+    );
     useEffect(() => {
         let active = true;
-        currentPushHash()
-            .then((hash) => {
-                if (active) setCurrentHash(hash);
+        currentPushHashes()
+            .then((hashes) => {
+                if (active) setCurrentHashes(new Set(hashes));
             })
             .catch(() => {});
 
@@ -48,7 +50,7 @@ export function usePushDevices(
                     keys: result.subscription.toJSON().keys,
                 },
             });
-            setCurrentHash(await currentPushHash());
+            setCurrentHashes(new Set(await currentPushHashes()));
             setMessage(
                 "This browser is registered. Choose your alerts and save below.",
             );
@@ -75,14 +77,13 @@ export function usePushDevices(
                 { action: "unsubscribe", id: device.id },
                 "Device removed.",
             );
-            if (!removed || device.endpoint_hash !== currentHash) return;
+            if (!removed || !currentHashes.has(device.endpoint_hash)) return;
 
             // Avoid removing a different subscription if this browser changed it in another tab.
-            if ((await currentPushHash()) === device.endpoint_hash)
-                await unsubscribeCurrentPush();
-            const remaining = await currentPushHash();
-            setCurrentHash(remaining);
-            if (remaining === device.endpoint_hash)
+            await unsubscribeCurrentPush(device.endpoint_hash);
+            const remaining = await currentPushHashes();
+            setCurrentHashes(new Set(remaining));
+            if (remaining.includes(device.endpoint_hash))
                 setError(
                     "Stash removed this device, but the browser kept its subscription.",
                 );
@@ -95,7 +96,7 @@ export function usePushDevices(
         }
     };
 
-    return { busy, currentHash, add, remove };
+    return { busy, currentHashes, add, remove };
 }
 
 function browserLabel(userAgent: string) {

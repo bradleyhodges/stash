@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -25,6 +27,7 @@ import {
 } from "@repo/notifications/schemas";
 import { seal, unseal } from "@repo/notifications/secrets";
 import { deliver, responseResult } from "@repo/notifications/transport";
+import { currentPushHashes, unsubscribeCurrentPush } from "./push";
 
 const snapshot = {
     date: "2026-08-31",
@@ -54,6 +57,41 @@ const app = settingsSchema.parse({
     emailFrom: "stash@example.com",
 });
 describe("notification privacy and validation", () => {
+    it("recognizes the browser's current and older saved endpoint hashes", async () => {
+        const endpoint = "https://web.push.apple.com/fixture-browser";
+        const unsubscribe = vi.fn(async () => true);
+        vi.stubGlobal("window", {
+            isSecureContext: true,
+            PushManager: {},
+            Notification: {},
+        });
+        vi.stubGlobal("navigator", {
+            serviceWorker: {
+                getRegistration: async () => ({
+                    pushManager: {
+                        getSubscription: async () => ({
+                            endpoint,
+                            unsubscribe,
+                        }),
+                    },
+                }),
+            },
+        });
+        try {
+            const hashes = [
+                createHash("sha512").update(endpoint).digest("hex"),
+                createHash("sha256").update(endpoint).digest("hex"),
+            ] as const;
+            expect(await currentPushHashes()).toEqual(hashes);
+            await unsubscribeCurrentPush("a".repeat(128));
+            expect(unsubscribe).not.toHaveBeenCalled();
+            await unsubscribeCurrentPush(hashes[1]);
+            expect(unsubscribe).toHaveBeenCalledOnce();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("rejects unknown keys at every strict notification command boundary", () => {
         const subscription = {
             endpoint: "https://web.push.apple.com/a",

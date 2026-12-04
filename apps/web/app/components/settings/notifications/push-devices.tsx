@@ -28,8 +28,8 @@ export function PushDevices({
                 disabled={!enabled || busy}
                 onClick={push.add}
             >
-                {devices?.some(
-                    (device) => device.endpoint_hash === push.currentHash,
+                {devices?.some((device) =>
+                    push.currentHashes.has(device.endpoint_hash),
                 )
                     ? "Update this browser"
                     : "Enable on this browser"}
@@ -42,7 +42,7 @@ export function PushDevices({
                     >
                         <div className="text-sm">
                             {device.label}
-                            {device.endpoint_hash === push.currentHash && (
+                            {push.currentHashes.has(device.endpoint_hash) && (
                                 <span className="ml-2 text-sm text-primary">
                                     This browser
                                 </span>
