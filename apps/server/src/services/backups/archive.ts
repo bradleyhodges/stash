@@ -182,6 +182,7 @@ async function* directoryFiles(
     prefix: string,
     visit: () => void,
     signal?: AbortSignal,
+    excludeRootEntries: readonly string[] = [],
 ): AsyncGenerator<{ path: string; name: string }> {
     signal?.throwIfAborted();
     visit();
@@ -191,6 +192,13 @@ async function* directoryFiles(
         throw new Error("Backup source directory must not be a link");
     for await (const entry of await opendir(path)) {
         signal?.throwIfAborted();
+        // Match portable names before descending so installation-local state is never read.
+        if (
+            excludeRootEntries.some(
+                (name) => name.toLowerCase() === entry.name.toLowerCase(),
+            )
+        )
+            continue;
         const child = join(path, entry.name);
         const name = `${prefix}/${entry.name}`;
         validPath(name);
@@ -210,7 +218,11 @@ export const createArchive = async (options: {
     manifest: BackupManifest;
     databaseDump: string;
     instanceMetadata?: string | Buffer;
-    directories: readonly { path: string; prefix: "storage" | "application" }[];
+    directories: readonly {
+        path: string;
+        prefix: "storage" | "application";
+        excludeRootEntries?: readonly string[];
+    }[];
     limits?: Partial<ArchiveLimits>;
     maxStoredBytes?: number;
     recoveryKey?: Uint8Array;
@@ -359,6 +371,7 @@ export const createArchive = async (options: {
                 directory.prefix,
                 visit,
                 options.signal,
+                directory.excludeRootEntries,
             ))
                 await addFile(file.path, file.name);
         }

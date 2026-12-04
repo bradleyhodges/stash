@@ -12,6 +12,8 @@ import {
 
 import type { Environment } from "../config.js";
 
+export const PRO_STATE_DIRECTORY = "pro";
+
 /** Compare normalized, absolute paths with the filesystem's platform case convention. */
 export const containsPath = (parent: string, child: string): boolean => {
     const fromParent = relative(parent, child);

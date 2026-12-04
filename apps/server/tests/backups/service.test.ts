@@ -167,6 +167,40 @@ test("a saved version 1 recovery key keeps its identity and still protects new a
     );
 });
 
+test("new backups exclude installation-local Pro credentials in both encryption modes", async (t) => {
+    for (const encryption of [false, true])
+        await t.test(encryption ? "encrypted" : "plaintext", async (child) => {
+            const f = await fixture(child);
+            const privateState = join(f.options.applicationDirectory, "Pro");
+            await mkdir(privateState);
+            await writeFile(
+                join(privateState, "state.json"),
+                '{"credential":"fixture-only"}',
+            );
+            await writeFile(
+                join(f.options.applicationDirectory, "preferences.json"),
+                "portable data",
+            );
+            const settings = await f.service.settings();
+            await f.service.updateSettings(settings.revision, { encryption });
+            const recoveryKey = encryption
+                ? (await f.service.recoveryKey()).key
+                : "";
+
+            const { backup } = await f.service.create();
+            await f.service.withPreparedRestore(
+                backup.id,
+                recoveryKey,
+                async ({ directory }) => {
+                    assert.deepEqual(
+                        await readdir(join(directory, "application")),
+                        ["preferences.json"],
+                    );
+                },
+            );
+        });
+});
+
 test("encrypted capture stages only the native dump and the authenticated archive", async (t) => {
     const f = await fixture(t);
     const work = join(f.directory, "work");

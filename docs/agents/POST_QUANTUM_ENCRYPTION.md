@@ -12,6 +12,8 @@ ML-KEM follows [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). ChaCh
 
 New recovery key files are version 2. Their identifier is the first 32 bytes of SHA-512, encoded as 64 hex characters for the existing backup metadata field. Existing version 1 key files retain their SHA-256 identifier and remain valid. New recovery operations store SHA-512 of the browser's random ownership token. The service can still verify SHA-256 in an existing operation after restart.
 
+New archives omit the installation-local `application/pro` directory in both backup modes. Restore preserves the destination's Pro activation and ignores that directory in older archives.
+
 ## Crypto inventory
 
 | Surface | Compatibility and scope |

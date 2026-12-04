@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import type { Environment } from "../../config.js";
 import { readPrivateJson, withBackupLock } from "../backups/private-files.js";
-import { servicePaths } from "../paths.js";
+import { PRO_STATE_DIRECTORY, servicePaths } from "../paths.js";
 import { resolveRecoveryCommit } from "./commit.js";
 import { openRecoveryFiles, type RecoveryFileRoot } from "./files.js";
 import {
@@ -24,7 +24,7 @@ export const recoveryFileConfiguration = (
         binding: liveRecoveryIdentity(env),
         roots: [
             { target: paths.storage },
-            { target: paths.application, preserve: ["pro"] },
+            { target: paths.application, preserve: [PRO_STATE_DIRECTORY] },
         ],
     };
 };

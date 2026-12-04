@@ -23,7 +23,11 @@ import {
     recoveryKeyFile,
 } from "@repo/shared/backup-integrity.ts";
 
-import { canonicalServicePath, containsPath } from "../paths.js";
+import {
+    canonicalServicePath,
+    containsPath,
+    PRO_STATE_DIRECTORY,
+} from "../paths.js";
 import { prepareRecovery } from "../recovery/prepare.js";
 import { type BackupManifest, createArchive } from "./archive.js";
 import {
@@ -480,6 +484,9 @@ export function createBackupService(options: BackupServiceOptions) {
                                                     {
                                                         path: options.applicationDirectory,
                                                         prefix: "application",
+                                                        excludeRootEntries: [
+                                                            PRO_STATE_DIRECTORY,
+                                                        ],
                                                     },
                                                 ],
                                                 signal: captureSignal,

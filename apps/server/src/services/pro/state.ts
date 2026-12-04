@@ -13,6 +13,7 @@ import { isAbsolute, join } from "node:path";
 import lockfile from "proper-lockfile";
 import { z } from "zod";
 
+import { PRO_STATE_DIRECTORY } from "../paths.js";
 import { entitlementSchema, hexSecret } from "./contracts.js";
 import { cancelled, ProError, proErrorCodes } from "./errors.js";
 
@@ -113,7 +114,7 @@ async function initialState(): Promise<ProState> {
 /** Atomic, private instance state; a compromised lock prevents further writes. */
 export function createProStateStore(dataDirectory: string) {
     if (!isAbsolute(dataDirectory)) throw new ProError("storage_unavailable");
-    const directory = join(dataDirectory, "pro");
+    const directory = join(dataDirectory, PRO_STATE_DIRECTORY);
     const path = join(directory, "state.json");
     async function prepare() {
         await mkdir(directory, { recursive: true, mode: 0o700 });
