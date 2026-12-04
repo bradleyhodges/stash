@@ -176,6 +176,21 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
             tlsErrorCode(error) === "ERR_TLS_CERT_ALTNAME_INVALID",
     );
 
+    // A process-wide TLS override must not disable this client's peer verification.
+    const previousVerification = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+    try {
+        await assert.rejects(
+            network.fetch(`https://127.0.0.1:${compatible}`),
+            (error: unknown) =>
+                tlsErrorCode(error) === "ERR_TLS_CERT_ALTNAME_INVALID",
+        );
+    } finally {
+        if (previousVerification === undefined)
+            delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+        else process.env.NODE_TLS_REJECT_UNAUTHORIZED = previousVerification;
+    }
+
     const aesOnly = await listen({ ciphers: aes, ecdhCurve: hybrid });
     const classicalOnly = await listen({
         ciphers: chacha,

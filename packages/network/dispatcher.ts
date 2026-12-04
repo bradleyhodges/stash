@@ -8,7 +8,7 @@ import type { NetworkPolicy } from "./settings";
 const MAX_ORIGINS = 64;
 const MAX_REQUESTS_PER_ORIGIN = 64;
 
-/** Restrict protocol negotiation without overriding trust or hostname checks. */
+/** Restrict protocol negotiation and require peer verification for HTTPS. */
 export type FetchTlsPolicy = Pick<
     ConnectionOptions,
     "ciphers" | "ecdhCurve" | "minVersion"
@@ -80,6 +80,8 @@ export class NetworkDispatcher extends Dispatcher {
                     minVersion: tls?.minVersion,
                     ciphers: tls?.ciphers,
                     ecdhCurve: tls?.ecdhCurve,
+                    // A process-wide opt-out must not bypass a dedicated TLS policy.
+                    rejectUnauthorized: tls ? true : undefined,
                 },
             });
         }
