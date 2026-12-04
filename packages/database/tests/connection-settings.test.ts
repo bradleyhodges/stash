@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { DEFAULT_CIPHERS } from "node:tls";
 
 import { connectionSettings } from "../connection-settings";
 import { closeDatabase, transactionClient } from "../transaction";
@@ -85,9 +86,13 @@ test("local connections default to no TLS with bounded pool and timeouts", () =>
 });
 test("custom hosts default to verified TLS and accept an explicit opt-out", () => {
     const remote = { DATABASE_URL: "postgresql://db.example.test/stash" };
-    assert.deepEqual(connectionSettings(remote).options.ssl, {
-        rejectUnauthorized: true,
-    });
+    const ssl = connectionSettings(remote).options.ssl;
+    assert.ok(ssl);
+    assert.equal(ssl.rejectUnauthorized, true);
+    assert.match(ssl.ecdhCurve ?? "", /SecP384r1MLKEM1024:DEFAULT$/);
+    const suites = ssl.ciphers?.split(":") ?? [];
+    assert.equal(suites[0], "TLS_CHACHA20_POLY1305_SHA256");
+    assert.deepEqual(new Set(suites), new Set(DEFAULT_CIPHERS.split(":")));
     assert.equal(
         connectionSettings({ ...remote, DATABASE_SSL: "false" }).options.ssl,
         false,
@@ -96,7 +101,7 @@ test("custom hosts default to verified TLS and accept an explicit opt-out", () =
         connectionSettings({
             DATABASE_URL: `${base.DATABASE_URL}?host=db.example.test`,
         }).options.ssl,
-        { rejectUnauthorized: true },
+        ssl,
     );
 });
 test("pool closure shares one drain and prevents reopening until it settles", async () => {
@@ -121,10 +126,10 @@ test("TLS verifies certificates and expands escaped CA newlines", () => {
         DATABASE_SSL: "true",
         DATABASE_SSL_CA: "first\\nsecond",
     });
-    assert.deepEqual(settings.options.ssl, {
-        rejectUnauthorized: true,
-        ca: "first\nsecond",
-    });
+    const ssl = settings.options.ssl;
+    assert.ok(ssl);
+    assert.equal(ssl.rejectUnauthorized, true);
+    assert.equal(ssl.ca, "first\nsecond");
 });
 test("invalid URLs and unsafe pool or timeout values fail without exposing credentials", () => {
     for (const env of [

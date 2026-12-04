@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
     type FileHandle,
     mkdtemp,
@@ -27,6 +28,7 @@ interface DatabaseToolOptions {
 
 const tmpfsMagic = 0x01021994;
 const sharedMemory = "/dev/shm";
+const packagedTlsConfiguration = "/app/docker/postgresql-openssl.cnf";
 const sharedMemoryUnavailable = new Set([
     "EACCES",
     "EDQUOT",
@@ -138,6 +140,9 @@ export async function withDatabaseEnvironment<T>(
             "Database password cannot be represented in a PostgreSQL password file",
         );
     connection.password = "";
+    // libpq can choose GSS encryption ahead of TLS unless the connection disables it.
+    if (database.ssl) connection.searchParams.set("gssencmode", "disable");
+
     const directory = await mkdtemp(
         join(resolve(options.workingDirectory), ".database-"),
     );
@@ -174,6 +179,10 @@ export async function withDatabaseEnvironment<T>(
         };
         // Only OS loader/process necessities are inherited, never application secrets or PG overrides.
         if (database.ssl) {
+            // Apply the image's client preferences without inheriting process-wide OpenSSL overrides.
+            if (existsSync(packagedTlsConfiguration))
+                env.OPENSSL_CONF = packagedTlsConfiguration;
+
             if (database.ssl.ca) {
                 env.PGSSLROOTCERT = join(directory, "root.crt");
                 await writeFile(env.PGSSLROOTCERT, database.ssl.ca, {

@@ -165,12 +165,18 @@ test("TLS is verified and temporary certificate/password files are removed even 
                 workingDirectory: root,
                 env: {
                     DATABASE_URL:
-                        "postgres://owner:private@db.example.test/example",
+                        "postgres://owner:private@db.example.test/example?gssencmode=prefer",
                     DATABASE_SSL_CA: "test\\ncertificate",
                 },
             },
             async (env) => {
                 assert.equal(env.PGSSLMODE, "verify-full");
+                assert.equal(
+                    new URL(env.PGDATABASE ?? "").searchParams.get(
+                        "gssencmode",
+                    ),
+                    "disable",
+                );
                 assert.ok(env.PGSSLROOTCERT);
                 assert.equal(
                     await readFile(env.PGSSLROOTCERT, "utf8"),
