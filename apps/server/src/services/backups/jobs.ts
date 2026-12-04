@@ -54,10 +54,9 @@ export function createBackupJob(service: {
                           succeeded: 1,
                           failed: result.warnings.length,
                       },
-                      errorCode:
-                          result.remote === "failed"
-                              ? "provider_unavailable"
-                              : "work_failed",
+                      errorCode: result.warnings.includes("remote_failed")
+                          ? "provider_unavailable"
+                          : "work_failed",
                   }
                 : {
                       status: "completed",

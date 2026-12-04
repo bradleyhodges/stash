@@ -7,6 +7,10 @@ const failures = {
         status: 409,
         message: "This backup setting is managed by the environment.",
     },
+    remote_encryption_required: {
+        status: 422,
+        message: "Enable encryption to use Stash Pro remote backups.",
+    },
     recovery_key_required: {
         status: 409,
         message:

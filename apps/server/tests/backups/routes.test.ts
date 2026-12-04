@@ -40,7 +40,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
         dump: (output) => pipeline(Readable.from(["fixture"]), output),
         validateDump: async () => {},
     });
-    const status: ProStatus = {
+    let status: ProStatus = {
         state: "unconfigured",
         instanceId: null,
         features: [],
@@ -165,6 +165,25 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     });
     assert.equal(remote.statusCode, 409);
     assert.equal((await backups.settings()).remote, false);
+    status = {
+        ...status,
+        state: "active",
+        instanceId: "instance_1234567890",
+        features: ["market_data", "remote_backups", "uptime_monitoring"],
+        subscriptionStatus: "active",
+    };
+    const unsafe = await app.inject({
+        method: "PATCH",
+        url: "/_core/admin/backups/settings",
+        headers,
+        payload: {
+            revision: 1,
+            changes: { remote: true, encryption: false },
+        },
+    });
+    assert.equal(unsafe.statusCode, 422);
+    assert.equal(unsafe.json().code, "remote_encryption_required");
+    assert.equal((await backups.settings()).revision, 1);
     const invalid = await app.inject({
         method: "POST",
         url: "/_core/admin/pro/activate",

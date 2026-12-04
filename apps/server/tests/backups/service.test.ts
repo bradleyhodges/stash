@@ -347,10 +347,7 @@ test("final archive limits include encryption overhead and preserve previous bac
             };
             const baseline = createBackupService(options);
             child.after(() => baseline.close());
-            await baseline.updateSettings(1, {
-                encryption: false,
-                remote: true,
-            });
+            await baseline.updateSettings(1, { encryption: false });
             for (let count = 0; count < 5; count++) await baseline.create();
             const previous = await baseline.list();
             const plaintextBytes = previous[0].size;
@@ -368,7 +365,10 @@ test("final archive limits include encryption overhead and preserve previous bac
             );
             if (encryption) {
                 await baseline.recoveryKey();
-                await baseline.updateSettings(2, { encryption: true });
+                await baseline.updateSettings(2, {
+                    encryption: true,
+                    remote: true,
+                });
             }
             // Include the magic, encapsulation, nonce and authentication tag.
             const finalBytes =
@@ -385,7 +385,7 @@ test("final archive limits include encryption overhead and preserve previous bac
                 await assert.rejects(limited.create(), /restore.*limit/i);
                 assert.deepEqual(await limited.list(), previous);
                 assert.deepEqual(await readdir(join(f.directory, "work")), []);
-                assert.equal(uploads.length, 5);
+                assert.equal(uploads.length, 0);
                 for (const [index, backup] of previous.entries())
                     assert.deepEqual(
                         await readFile(
@@ -406,8 +406,11 @@ test("final archive limits include encryption overhead and preserve previous bac
             child.after(() => exact.close());
             const accepted = await exact.create();
             assert.equal(accepted.backup.size, finalBytes);
-            assert.equal(accepted.remote, "uploaded");
-            assert.equal(uploads.length, 6);
+            assert.equal(
+                accepted.remote,
+                encryption ? "uploaded" : "not_requested",
+            );
+            assert.equal(uploads.length, encryption ? 1 : 0);
             const retained = await exact.list();
             assert.equal(retained.length, 5);
             assert.equal(retained[0].id, accepted.backup.id);
@@ -471,7 +474,8 @@ test("cross-instance writer locks prevent overlapping backups and settings chang
 
 test("settings reject stale updates and remote failure preserves a local backup", async (t) => {
     const f = await fixture(t);
-    await f.service.updateSettings(1, { encryption: false, remote: true });
+    await f.service.recoveryKey();
+    await f.service.updateSettings(1, { remote: true });
     await assert.rejects(
         f.service.updateSettings(1, { encryption: true }),
         /changed/,
@@ -482,6 +486,95 @@ test("settings reject stale updates and remote failure preserves a local backup"
     assert.equal(f.failures[0]?.operation, "backup.upload");
     assert.equal(f.failures[0]?.context?.backupId, result.backup.id);
     assert.equal(f.failures[0]?.context?.localAvailable, true);
+});
+
+test("remote backups require encryption in the effective settings", async (t) => {
+    const f = await fixture(t);
+    const local = await f.service.updateSettings(1, { encryption: false });
+    const encryptionRequired = { code: "remote_encryption_required" };
+    await assert.rejects(
+        f.service.updateSettings(local.revision, { remote: true }),
+        encryptionRequired,
+    );
+    assert.equal((await f.service.settings()).revision, local.revision);
+
+    const managed = createBackupService({
+        ...f.options,
+        overrides: { encryption: false },
+    });
+    t.after(() => managed.close());
+    await assert.rejects(
+        managed.updateSettings(local.revision, { remote: true }),
+        encryptionRequired,
+    );
+
+    const remote = await f.service.updateSettings(local.revision, {
+        encryption: true,
+        remote: true,
+    });
+    await assert.rejects(
+        f.service.updateSettings(remote.revision, { encryption: false }),
+        encryptionRequired,
+    );
+    assert.equal((await f.service.settings()).encryption, true);
+    assert.equal(
+        (
+            await f.service.updateSettings(remote.revision, {
+                encryption: false,
+                remote: false,
+            })
+        ).encryption,
+        false,
+    );
+});
+
+test("legacy settings and environment overrides cannot send a plaintext archive to the uploader", async (t) => {
+    for (const fromEnvironment of [false, true]) {
+        await t.test(
+            fromEnvironment ? "environment" : "stored",
+            async (child) => {
+                const f = await fixture(child);
+                const upload = child.mock.fn(async () => {});
+                await f.service.updateSettings(1, { encryption: false });
+                if (!fromEnvironment)
+                    await writeFile(
+                        join(f.directory, "settings.json"),
+                        JSON.stringify({
+                            version: 1,
+                            revision: 2,
+                            encryption: false,
+                            remote: true,
+                        }),
+                        { mode: 0o600 },
+                    );
+
+                const service = createBackupService({
+                    ...f.options,
+                    upload,
+                    ...(fromEnvironment ? { overrides: { remote: true } } : {}),
+                });
+                child.after(() => service.close());
+                assert.equal((await service.settings()).remote, true);
+                const local = await service.create();
+                assert.equal(local.backup.encryption, "none");
+                assert.equal(local.remote, "failed");
+                assert.deepEqual(local.warnings, [
+                    "remote_encryption_required",
+                ]);
+                assert.equal(upload.mock.callCount(), 0);
+
+                await service.recoveryKey();
+                await service.updateSettings(2, { encryption: true });
+                const resumed = await service.create();
+                assert.equal(resumed.remote, "uploaded");
+                assert.equal(
+                    resumed.backup.encryption,
+                    "ml-kem-1024-chacha20-poly1305",
+                );
+                assert.equal(upload.mock.callCount(), 1);
+            },
+        );
+    }
 });
 
 test("remote failure retains its cause in diagnostics while the local archive and result stay usable", async (t) => {
@@ -499,7 +592,8 @@ test("remote failure retains its cause in diagnostics while the local archive an
         },
     });
     t.after(() => service.close());
-    await service.updateSettings(1, { encryption: false, remote: true });
+    await service.recoveryKey();
+    await service.updateSettings(1, { remote: true });
     const result = await service.create(undefined, { runId: "backup-job-123" });
     assert.deepEqual(result.warnings, ["remote_failed"]);
     assert.equal(result.remote, "failed");
@@ -649,14 +743,16 @@ test("explicit false environment overrides remain authoritative and cannot be ed
 
 test("editing an unmanaged setting does not persist temporary environment overrides", async (t) => {
     const f = await fixture(t);
+    await f.service.updateSettings(1, { encryption: false });
     const managed = createBackupService({
         ...f.options,
-        overrides: { encryption: false },
+        overrides: { encryption: true },
     });
     t.after(() => managed.close());
-    await managed.updateSettings(1, { remote: true });
-    assert.equal((await managed.settings()).encryption, false);
-    assert.equal((await f.service.settings()).encryption, true);
+    await managed.updateSettings(2, { remote: true });
+    assert.equal((await managed.settings()).encryption, true);
+    assert.equal((await f.service.settings()).encryption, false);
+    assert.equal((await f.service.settings()).remote, true);
 });
 
 test("cancellation at the end of restore validation removes all plaintext staging", async (t) => {

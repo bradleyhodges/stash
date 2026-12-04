@@ -369,7 +369,6 @@ it("preserves backup drafts on revision conflict and honors environment override
             settings: {
                 ...settings,
                 revision,
-                encryption: false,
                 environmentKeys: ["encryption"],
             },
         });
@@ -379,9 +378,6 @@ it("preserves backup drafts on revision conflict and honors environment override
     await visible("Encrypt backups");
     expect(checkbox("Encrypt backups").getAttribute("aria-disabled")).toBe(
         "true",
-    );
-    expect(container.textContent).toContain(
-        "original application encryption key",
     );
     expect(checkbox("Remote backups").getAttribute("aria-disabled")).not.toBe(
         "true",
@@ -401,6 +397,52 @@ it("preserves backup drafts on revision conflict and honors environment override
         revision: 1,
         changes: { remote: true },
     });
+});
+
+it("shows paused uploads and only allows remote settings with encryption", async () => {
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PATCH")
+            return response({
+                ...settings,
+                revision: 2,
+                encryption: false,
+            });
+        if (url.endsWith("/pro")) return response(pro);
+        if (url.includes("/jobs?")) return response(jobs);
+
+        return response({
+            ...backups,
+            settings: { ...settings, remote: true, encryption: false },
+        });
+    });
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Remote uploads are paused");
+    expect(container.textContent).toContain(
+        "original application encryption key",
+    );
+    expect(button("Create backup").disabled).toBe(false);
+    await act(async () => checkbox("Remote backups").click());
+    await click("Save backup settings");
+
+    const patch = request.mock.calls.find(
+        ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+        revision: 1,
+        changes: { remote: false },
+    });
+    expect(checkbox("Remote backups").getAttribute("aria-disabled")).toBe(
+        "true",
+    );
+    await act(async () => checkbox("Encrypt backups").click());
+    expect(checkbox("Remote backups").getAttribute("aria-disabled")).not.toBe(
+        "true",
+    );
+    await act(async () => checkbox("Remote backups").click());
+    expect(button("Save backup settings").disabled).toBe(false);
+    await act(async () => checkbox("Encrypt backups").click());
+    expect(button("Save backup settings").disabled).toBe(true);
 });
 
 it("blocks unconfirmed remote features and shows retained archive downloads and partial outcomes honestly", async () => {

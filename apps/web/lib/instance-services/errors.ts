@@ -14,6 +14,10 @@ const messages = new Map([
         "This setting is managed by the server environment. Reload the latest settings.",
     ],
     [
+        "remote_encryption_required",
+        "Enable encryption to use Stash Pro remote backups.",
+    ],
+    [
         "recovery_key_required",
         "Download the recovery key before creating an encrypted backup or enabling its schedule.",
     ],

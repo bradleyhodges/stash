@@ -45,5 +45,9 @@ export type BackupIntegrity = BackupChecksum & Pick<BackupRecord, "encryption">;
 export interface BackupResult {
     backup: BackupRecord;
     remote: "not_requested" | "uploaded" | "failed";
-    warnings: readonly ("retention_failed" | "remote_failed")[];
+    warnings: readonly (
+        | "retention_failed"
+        | "remote_failed"
+        | "remote_encryption_required"
+    )[];
 }

@@ -385,10 +385,18 @@ export function createBackupService(options: BackupServiceOptions) {
                                 ...changes,
                                 revision: current.revision + 1,
                             });
+
+                            // Validate what the job will actually see, including server overrides.
+                            const effective = { ...next, ...overrides };
+                            if (effective.remote && !effective.encryption)
+                                throw new BackupError(
+                                    "remote_encryption_required",
+                                );
+
                             locked.throwIfAborted();
                             await writePrivateJson(settingsPath, next);
 
-                            return { ...next, ...overrides };
+                            return effective;
                         },
                     ),
                 signal,
@@ -558,14 +566,17 @@ export function createBackupService(options: BackupServiceOptions) {
                                 await removeWorking(temporary, error);
                                 throw error;
                             }
-                            const warnings: (
-                                | "retention_failed"
-                                | "remote_failed"
-                            )[] = [];
+                            const warnings: BackupResult["warnings"][number][] =
+                                [];
                             let remote: BackupResult["remote"] =
                                 "not_requested";
                             if (config.remote) {
                                 try {
+                                    // A legacy configuration can still keep local archives.
+                                    if (backup.encryption === "none")
+                                        throw new BackupError(
+                                            "remote_encryption_required",
+                                        );
                                     if (!options.upload)
                                         throw new Error(
                                             "Remote backup service is unavailable",
@@ -578,7 +589,11 @@ export function createBackupService(options: BackupServiceOptions) {
                                     remote = "uploaded";
                                 } catch (error) {
                                     remote = "failed";
-                                    warnings.push("remote_failed");
+                                    warnings.push(
+                                        backup.encryption === "none"
+                                            ? "remote_encryption_required"
+                                            : "remote_failed",
+                                    );
                                     reportFailure(
                                         error,
                                         "upload",
