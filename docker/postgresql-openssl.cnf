@@ -7,6 +7,6 @@ ssl_conf = stash_tls_configuration
 system_default = stash_postgresql_defaults
 
 [stash_postgresql_defaults]
-# Offer ML-KEM-1024 without adding an extra key share to every ClientHello.
-Groups = SecP384r1MLKEM1024:DEFAULT
+# Offer hybrid and standalone ML-KEM-1024 to PostgreSQL servers.
+Groups = SecP384r1MLKEM1024:MLKEM1024:DEFAULT
 Ciphersuites = TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256

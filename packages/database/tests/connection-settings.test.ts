@@ -89,7 +89,7 @@ test("custom hosts default to verified TLS and accept an explicit opt-out", () =
     const ssl = connectionSettings(remote).options.ssl;
     assert.ok(ssl);
     assert.equal(ssl.rejectUnauthorized, true);
-    assert.match(ssl.ecdhCurve ?? "", /SecP384r1MLKEM1024:DEFAULT$/);
+    assert.equal(ssl.ecdhCurve, "?SecP384r1MLKEM1024:?MLKEM1024:DEFAULT");
     const suites = ssl.ciphers?.split(":") ?? [];
     assert.equal(suites[0], "TLS_CHACHA20_POLY1305_SHA256");
     assert.deepEqual(new Set(suites), new Set(DEFAULT_CIPHERS.split(":")));

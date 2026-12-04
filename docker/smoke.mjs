@@ -38,8 +38,86 @@ const availablePort = async () => {
     return port;
 };
 
+/** Run the fixture against a PostgreSQL server that requires ML-KEM-1024 and ChaCha. */
+const postQuantumPostgres = async (image, directory) => {
+    await execute(
+        "docker",
+        [
+            "run",
+            "--rm",
+            "--user",
+            "0:0",
+            "--entrypoint",
+            "openssl",
+            "--mount",
+            `type=bind,source=${directory},target=/fixture`,
+            image,
+            "req",
+            "-x509",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:P-256",
+            "-sha512",
+            "-noenc",
+            "-days",
+            "2",
+            "-subj",
+            "/CN=postgres",
+            "-addext",
+            "subjectAltName=DNS:postgres",
+            "-keyout",
+            "/fixture/server.key",
+            "-out",
+            "/fixture/server.crt",
+        ],
+        { timeout: 30_000, windowsHide: true },
+    );
+    await writeFile(
+        join(directory, "pg_hba.conf"),
+        "local all all trust\nhostssl all all all scram-sha-256\n",
+    );
+
+    return {
+        client: {
+            DATABASE_SSL: "true",
+            DATABASE_SSL_CA: await readFile(
+                join(directory, "server.crt"),
+                "utf8",
+            ),
+        },
+        server: {
+            // PostgreSQL 18 on Debian Trixie ships with OpenSSL 3.5.
+            image: "postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+            entrypoint: [
+                "sh",
+                "-ec",
+                'install -o postgres -g postgres -m 0600 /fixture/server.key /tmp/stash-server.key; exec docker-entrypoint.sh "$@"',
+                "stash-smoke",
+            ],
+            command: [
+                "postgres",
+                "-c",
+                "hba_file=/fixture/pg_hba.conf",
+                "-c",
+                "ssl=on",
+                "-c",
+                "ssl_cert_file=/fixture/server.crt",
+                "-c",
+                "ssl_key_file=/tmp/stash-server.key",
+                "-c",
+                "ssl_min_protocol_version=TLSv1.3",
+                "-c",
+                "ssl_groups=MLKEM1024",
+                "-c",
+                "ssl_tls13_ciphers=TLS_CHACHA20_POLY1305_SHA256",
+            ],
+        },
+    };
+};
+
 /** Run the published compose topology with disposable names, volumes and synthetic credentials. */
-const smoke = async (image) => {
+const smoke = async (image, requirePostQuantumPostgres) => {
     if (!image || !/^[a-zA-Z0-9][a-zA-Z0-9/_.:@-]+$/.test(image))
         throw new Error(
             "Supply a locally built image, for example: node docker/smoke.mjs stash:october-platform",
@@ -66,6 +144,12 @@ const smoke = async (image) => {
     const override = join(directory, "override.json");
     const initFile = join(directory, "10-stash.sh");
     const runtimePasswordFile = join(directory, "runtime-db-password");
+    const postgresTls = requirePostQuantumPostgres
+        ? await postQuantumPostgres(image, directory).catch(async (error) => {
+              await rm(directory, { recursive: true, force: true });
+              throw error;
+          })
+        : undefined;
     // Use the real role initializer with fixture-only credentials and private test volumes.
     await writeFile(runtimePasswordFile, secrets[3]);
     await writeFile(
@@ -95,12 +179,24 @@ const smoke = async (image) => {
                         DATABASE_URL: `postgresql://stash_runtime:${secrets[3]}@postgres:5432/stash`,
                         MIGRATION_DATABASE_URL: `postgresql://stash_admin:${secrets[2]}@postgres:5432/stash`,
                         STASH_LOG_DIR: "/data/logs",
+                        ...postgresTls?.client,
                     },
                 },
                 postgres: {
+                    ...postgresTls?.server,
                     container_name: `${project}-db`,
                     volumes: [
                         "smoke-postgres:/var/lib/postgresql",
+                        ...(postgresTls
+                            ? [
+                                  {
+                                      type: "bind",
+                                      source: directory,
+                                      target: "/fixture",
+                                      read_only: true,
+                                  },
+                              ]
+                            : []),
                         {
                             type: "bind",
                             source: initFile,
@@ -183,6 +279,16 @@ const smoke = async (image) => {
         await compose("config", "--quiet");
         console.log("Starting disposable app and PostgreSQL containers");
         await compose("up", "--detach", "--wait", "--wait-timeout", "120");
+        if (postgresTls) {
+            assert.equal(await sql("SHOW ssl_groups"), "MLKEM1024");
+            assert.equal(
+                await sql("SHOW ssl_tls13_ciphers"),
+                "TLS_CHACHA20_POLY1305_SHA256",
+            );
+            console.log(
+                "PostgreSQL requires ML-KEM-1024 and ChaCha20-Poly1305",
+            );
+        }
         assert.equal(await compose("exec", "-T", "stash", "id", "-u"), "1000");
         assert.match(
             await compose("exec", "-T", "stash", "pg_dump", "--version"),
@@ -606,4 +712,4 @@ const smoke = async (image) => {
     }
 };
 
-await smoke(process.argv[2]);
+await smoke(process.argv[2], process.argv.includes("--postgres-pq-tls"));

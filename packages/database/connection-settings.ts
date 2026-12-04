@@ -142,7 +142,7 @@ export function connectionSettings(env: Environment = process.env) {
                   rejectUnauthorized: true,
                   ciphers: databaseCiphers,
                   ...(supportsHybridTls
-                      ? { ecdhCurve: "?SecP384r1MLKEM1024:DEFAULT" }
+                      ? { ecdhCurve: "?SecP384r1MLKEM1024:?MLKEM1024:DEFAULT" }
                       : {}),
                   ...(env.DATABASE_SSL_CA
                       ? { ca: env.DATABASE_SSL_CA.replace(/\\n/g, "\n") }
