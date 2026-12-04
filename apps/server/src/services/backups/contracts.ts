@@ -1,5 +1,6 @@
 import {
     backupProtectionFields,
+    type recoveryKeyFile,
     validBackupProtection,
 } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
@@ -9,7 +10,6 @@ export const backupId = z
     .regex(
         /^\d{13}-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
     );
-const digest = z.string().regex(/^[a-f0-9]{64}$/);
 export const instanceSecretsSchema = z.strictObject({
     version: z.literal(1),
     encryptionKey: z.string().regex(/^[a-f0-9]{64}$/i),
@@ -24,13 +24,7 @@ export const settingsPatchSchema = settingsSchema
     .pick({ encryption: true, remote: true })
     .partial();
 export type BackupSettings = z.infer<typeof settingsSchema>;
-export const recoverySchema = z.strictObject({
-    version: z.literal(1),
-    id: digest,
-    key: digest,
-    createdAt: z.iso.datetime(),
-});
-export type RecoveryKey = z.infer<typeof recoverySchema>;
+export type RecoveryKey = z.infer<typeof recoveryKeyFile>;
 export const backupSchema = z
     .strictObject({
         version: z.literal(1),

@@ -92,6 +92,14 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
     assert.deepEqual(await f.service.list(), []);
     const key = await f.service.recoveryKey();
     assert.equal(key.key.length, 64);
+    assert.equal(key.version, 2);
+    assert.equal(
+        key.id,
+        createHash("sha512")
+            .update(Buffer.from(key.key, "hex"))
+            .digest("hex")
+            .slice(0, 64),
+    );
     assert.deepEqual(await f.service.recoveryKey(), key);
     const result = await f.service.create();
     assert.equal(result.backup.encryption, "ml-kem-1024-chacha20-poly1305");
@@ -128,6 +136,34 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
     assert.equal(
         JSON.stringify(await f.service.list()).includes("a1".repeat(32)),
         false,
+    );
+});
+
+test("a saved version 1 recovery key keeps its identity and still protects new archives", async (t) => {
+    const f = await fixture(t);
+    const material = Buffer.alloc(32, 0x71);
+    const key = {
+        version: 1,
+        id: createHash("sha256").update(material).digest("hex"),
+        key: material.toString("hex"),
+        createdAt: "2026-10-28T10:00:00.000Z",
+    };
+    await f.service.settings();
+    await writeFile(join(f.directory, "recovery.json"), JSON.stringify(key), {
+        mode: 0o600,
+    });
+
+    assert.deepEqual(await f.service.recoveryKey(), key);
+    const { backup } = await f.service.create();
+    await f.service.withPreparedRestore(
+        backup.id,
+        key.key,
+        async ({ directory }) => {
+            assert.equal(
+                await readFile(join(directory, "database.dump"), "utf8"),
+                "PGDMP-fixture",
+            );
+        },
     );
 });
 

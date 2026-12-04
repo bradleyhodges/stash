@@ -175,6 +175,12 @@ test("admission is cookie-owned and idempotent, streams exact bytes, and persist
     t.after(() => reopened.close());
     await reopened.initialize(signal());
     assert.equal((await reopened.status(token, signal()))?.phase, "completed");
+    const stored = JSON.parse(record);
+    assert.equal(stored.version, 2);
+    assert.equal(
+        stored.tokenHash,
+        createHash("sha512").update(token).digest("hex"),
+    );
 });
 
 test("upload overrun, truncation and disconnect never reach restore", async (t) => {
@@ -251,6 +257,8 @@ test("restart cleans interrupted uploads and closes new admission on configured 
     const metadata = join(f.data, "recovery", "operation.json");
     const record = JSON.parse(await readFile(metadata, "utf8"));
     await f.service.close();
+    record.version = 1;
+    record.tokenHash = createHash("sha256").update(token).digest("hex");
     record.status.phase = "receiving";
     const partial = join(f.data, "recovery", "operations", started.id);
     await mkdir(partial, { recursive: true });
@@ -266,6 +274,7 @@ test("restart cleans interrupted uploads and closes new admission on configured 
         (await reopened.status(token, signal()))?.errorCode,
         "cancelled",
     );
+    assert.equal(await reopened.status("d".repeat(64), signal()), null);
     await assert.rejects(readFile(join(partial, "input.stashbackup")), {
         code: "ENOENT",
     });

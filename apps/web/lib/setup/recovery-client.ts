@@ -4,6 +4,7 @@ import {
     recoveryPollSchema,
     recoveryStatusSchema,
 } from "@repo/setup/recovery";
+import { recoveryKeyFile } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
 
 const messages: Record<
@@ -123,14 +124,8 @@ export const readRecoveryKey = async (
 ): Promise<string> => {
     if (!file) return "";
     if (file.size > 32_768) throw new RecoveryRequestError("invalid_input");
-    const schema = z.strictObject({
-        version: z.literal(1),
-        id: z.string().regex(/^[a-f0-9]{64}$/),
-        key: z.string().regex(/^[a-f0-9]{64}$/),
-        createdAt: z.iso.datetime(),
-    });
     try {
-        return schema.parse(JSON.parse(await file.text())).key;
+        return recoveryKeyFile.parse(JSON.parse(await file.text())).key;
     } catch {
         throw new RecoveryRequestError("invalid_input");
     }

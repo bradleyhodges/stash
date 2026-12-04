@@ -46,13 +46,23 @@ import {
 } from "./service-contract.js";
 import { RecoveryStateError } from "./state.js";
 
-const recordSchema = z.strictObject({
-    version: z.literal(1),
+const recordFields = {
     binding: z.string().regex(/^[a-f0-9]{64}$/),
-    tokenHash: z.string().regex(/^[a-f0-9]{64}$/),
     status: recoveryStatusSchema,
     commitStarted: z.boolean(),
-});
+};
+const recordSchema = z.discriminatedUnion("version", [
+    z.strictObject({
+        ...recordFields,
+        version: z.literal(1),
+        tokenHash: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
+    z.strictObject({
+        ...recordFields,
+        version: z.literal(2),
+        tokenHash: z.string().regex(/^[a-f0-9]{128}$/),
+    }),
+]);
 type Record = z.infer<typeof recordSchema>;
 interface Upload {
     stream: Readable;
@@ -158,15 +168,18 @@ export const createRecoveryService = (
     let saved: Record | undefined;
     let writes = Promise.resolve();
     const workspace = (id: string) => join(directory, "operations", id);
-    const tokenHash = (token: string) => {
+    /** Preserve browser ownership across a restart on either durable record version. */
+    const tokenHash = (token: string, version: Record["version"]): string => {
         if (!/^[a-f0-9]{64}$/.test(token))
             throw new RecoveryServiceError("access_denied");
-        return createHash("sha256").update(token).digest("hex");
+        return createHash(version === 1 ? "sha256" : "sha512")
+            .update(token)
+            .digest("hex");
     };
     const owns = (record: Record, token: string) =>
         timingSafeEqual(
             Buffer.from(record.tokenHash, "hex"),
-            Buffer.from(tokenHash(token), "hex"),
+            Buffer.from(tokenHash(token, record.version), "hex"),
         );
     const persist = (record: Record) => {
         const next = writes.then(() => writePrivateJson(metadata, record));
@@ -248,7 +261,7 @@ export const createRecoveryService = (
         async begin(raw, token, signal) {
             signal.throwIfAborted();
             if (!available()) throw new RecoveryServiceError("unavailable");
-            const digest = tokenHash(token);
+            const digest = tokenHash(token, 2);
             const input = recoveryInputSchema.safeParse(raw);
             if (!input.success) throw new RecoveryServiceError("invalid_input");
             if (current) {
@@ -257,7 +270,7 @@ export const createRecoveryService = (
                 throw new RecoveryServiceError("busy");
             }
             const record: Record = {
-                version: 1,
+                version: 2,
                 binding: liveRecoveryIdentity(env),
                 tokenHash: digest,
                 commitStarted: false,

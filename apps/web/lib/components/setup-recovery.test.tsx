@@ -97,9 +97,9 @@ const choose = (label: string, file: File): HTMLInputElement => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
     return input;
 };
-const keyFile = () => {
+const keyFile = (version = 1) => {
     const json = JSON.stringify({
-        version: 1,
+        version,
         id: "12".repeat(32),
         key: "ab".repeat(32),
         createdAt: "2026-10-01T00:00:00.000Z",
@@ -144,7 +144,7 @@ it("streams the selected File, keeps keys out of URLs/storage and shows original
     await render();
     const archive = new File(["data"], "backup.stashbackup");
     choose("Stash backup", archive);
-    choose("Recovery key file", keyFile());
+    choose("Recovery key file", keyFile(2));
     await click("Restore backup");
     const begin = requests.find((entry) => entry.url.endsWith("/begin"));
     expect(JSON.parse(String(begin?.init?.body))).toEqual({

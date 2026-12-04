@@ -2,6 +2,17 @@ import { z } from "zod";
 
 export const PQ_BACKUP_ENCRYPTION = "ml-kem-1024-chacha20-poly1305";
 
+const backupKeyHex = z.string().regex(/^[a-f0-9]{64}$/);
+export const recoveryKeyMetadata = z.object({
+    version: z.literal([1, 2]),
+    id: backupKeyHex,
+});
+export const recoveryKeyFile = z.strictObject({
+    ...recoveryKeyMetadata.shape,
+    key: backupKeyHex,
+    createdAt: z.iso.datetime(),
+});
+
 export const backupDigestFields = {
     sha256: z
         .string()
@@ -16,10 +27,7 @@ export const backupDigestFields = {
 export const backupProtectionFields = {
     ...backupDigestFields,
     encryption: z.enum(["none", "aes-256-gcm", PQ_BACKUP_ENCRYPTION]),
-    recoveryKeyId: z
-        .string()
-        .regex(/^[a-f0-9]{64}$/)
-        .nullable(),
+    recoveryKeyId: backupKeyHex.nullable(),
 };
 
 type BackupProtection = z.infer<z.ZodObject<typeof backupProtectionFields>>;

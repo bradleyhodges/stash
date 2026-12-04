@@ -18,7 +18,10 @@ import {
 } from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
-import { PQ_BACKUP_ENCRYPTION } from "@repo/shared/backup-integrity.ts";
+import {
+    PQ_BACKUP_ENCRYPTION,
+    recoveryKeyFile,
+} from "@repo/shared/backup-integrity.ts";
 
 import { canonicalServicePath, containsPath } from "../paths.js";
 import { prepareRecovery } from "../recovery/prepare.js";
@@ -30,7 +33,7 @@ import {
     backupId,
     backupSchema,
     instanceSecretsSchema,
-    recoverySchema,
+    type RecoveryKey,
     settingsPatchSchema,
     settingsSchema,
 } from "./contracts.js";
@@ -89,6 +92,16 @@ const defaultSettings: BackupSettings = {
     encryption: true,
     remote: false,
 };
+
+/** Keep saved version 1 identifiers stable and fit new SHA-512 identifiers in the same wire field. */
+const recoveryKeyId = (
+    key: Uint8Array,
+    version: RecoveryKey["version"],
+): string =>
+    createHash(version === 1 ? "sha256" : "sha512")
+        .update(key)
+        .digest("hex")
+        .slice(0, 64);
 
 async function regularFile(path: string) {
     const expected = await lstat(path);
@@ -226,13 +239,14 @@ export function createBackupService(options: BackupServiceOptions) {
     async function readKey() {
         const raw = await readPrivateJson(keyPath);
         if (raw === null) return null;
-        const key = recoverySchema.parse(raw);
-        if (
-            createHash("sha256")
-                .update(Buffer.from(key.key, "hex"))
-                .digest("hex") !== key.id
-        )
-            throw new Error("Backup recovery key is invalid");
+        const key = recoveryKeyFile.parse(raw);
+        const material = Buffer.from(key.key, "hex");
+        try {
+            if (recoveryKeyId(material, key.version) !== key.id)
+                throw new Error("Backup recovery key is invalid");
+        } finally {
+            material.fill(0);
+        }
 
         return key;
     }
@@ -372,14 +386,17 @@ export function createBackupService(options: BackupServiceOptions) {
                             const existing = await readKey();
                             if (existing) return existing;
                             const material = randomBytes(32);
-                            const key = recoverySchema.parse({
-                                version: 1,
-                                id: createHash("sha256")
-                                    .update(material)
-                                    .digest("hex"),
-                                key: material.toString("hex"),
-                                createdAt: new Date(clock()).toISOString(),
-                            });
+                            let key: RecoveryKey;
+                            try {
+                                key = recoveryKeyFile.parse({
+                                    version: 2,
+                                    id: recoveryKeyId(material, 2),
+                                    key: material.toString("hex"),
+                                    createdAt: new Date(clock()).toISOString(),
+                                });
+                            } finally {
+                                material.fill(0);
+                            }
                             locked.throwIfAborted();
                             await writePrivateJson(keyPath, key);
 

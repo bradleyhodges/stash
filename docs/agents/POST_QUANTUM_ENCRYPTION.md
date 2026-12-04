@@ -10,6 +10,8 @@ Stash streams compressed bytes through encryption before writing an encrypted ba
 
 ML-KEM follows [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). ChaCha20-Poly1305 follows [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439). Archive confidentiality depends on the 256-bit recovery secret as well as the chosen algorithms. Stash protects the secret by keeping it on the trusted restore side. Keep exported recovery keys separate from their archives.
 
+New recovery key files are version 2. Their identifier is the first 32 bytes of SHA-512, encoded as 64 hex characters for the existing backup metadata field. Existing version 1 key files retain their SHA-256 identifier and remain valid. New recovery operations store SHA-512 of the browser's random ownership token. The service can still verify SHA-256 in an existing operation after restart.
+
 ## Crypto inventory
 
 | Surface | Compatibility and scope |
