@@ -36,6 +36,14 @@ export const credentialEnvelope = recoveryKeyExportResponse.extend({
     recipientId: z.uuid(),
 });
 
+// Older databases may contain credentials that predate the current setup field limits.
+export const signInPlaintextLimit = 49_152;
+const signInCiphertextLimit = Math.ceil(((signInPlaintextLimit + 16) * 4) / 3);
+export const signInEnvelope = credentialEnvelope.extend({
+    ciphertext: z.base64url().min(24).max(signInCiphertextLimit),
+});
+export const signInEnvelopeBodyLimit = signInCiphertextLimit + 2304;
+
 export const setupCredentialRequest = z.strictObject({
     operation: z.enum(["provision", "redbark"]),
 });
@@ -89,6 +97,7 @@ const decode = (value: string): Uint8Array =>
 export type CredentialPurpose =
     | "recovery-start"
     | "pro-activation"
+    | "sign-in"
     | `setup-${SetupCredentialOperation}`;
 
 /** Bind the HPKE context to the operation and recipient that issued it. */

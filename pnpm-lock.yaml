@@ -626,6 +626,9 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../database
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@t3-oss/env-nextjs':
         specifier: ^0.13.11
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -1176,6 +1179,9 @@ importers:
 
   packages/setup:
     dependencies:
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../shared
       zod:
         specifier: 4.6.7
         version: 4.6.7

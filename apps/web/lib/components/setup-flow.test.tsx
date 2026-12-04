@@ -4,6 +4,7 @@ import {
     createCredentialRecipient,
     setupCredentialEnvelope,
     setupCredentialRequest,
+    signInEnvelope,
 } from "@repo/shared/recovery-key-transport.ts";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -85,6 +86,14 @@ const mockProtectedSetup = (
     >();
     const submitted = vi.fn();
     vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+        if (url === "/api/auth/credential-recipient") {
+            const receiver = await createCredentialRecipient(
+                "sign-in",
+                randomUUID(),
+            );
+            receivers.set(receiver.recipient.recipientId, receiver);
+            return response(receiver.recipient);
+        }
         if (url.endsWith("/credentials/recipient")) {
             const { operation } = setupCredentialRequest.parse(
                 JSON.parse(String(options?.body)),
@@ -112,7 +121,15 @@ const mockProtectedSetup = (
         }
         return fetcher(url, options);
     });
-    return submitted;
+    const openLogin = async () => {
+        const wire = signIn.mock.lastCall?.[1];
+        const envelope = signInEnvelope.parse(JSON.parse(wire.sealed));
+        const receiver = receivers.get(envelope.recipientId);
+        if (!receiver) throw new Error("Sign-in recipient was not issued.");
+
+        return { wire, credentials: await receiver.open(envelope) };
+    };
+    return Object.assign(submitted, { openLogin });
 };
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -238,14 +255,16 @@ it("uses setup CSRF, preserves password spaces, signs in after creation, and cle
     expect(wire).not.toContain(values.password);
     expect(wire).not.toContain(values.email);
     expect(wire).not.toContain(values.manualServices.openaiApiKey);
-    expect(signIn).toHaveBeenCalledWith(
-        "credentials",
-        expect.objectContaining({
-            username: values.username,
-            password: values.password,
-            redirect: false,
-        }),
-    );
+    const login = await submitted.openLogin();
+    expect(login.wire).toEqual({
+        sealed: expect.any(String),
+        callbackUrl: "/dashboard",
+        redirect: false,
+    });
+    expect(login.credentials).toEqual({
+        username: values.username,
+        password: values.password,
+    });
     expect(replace).toHaveBeenCalledWith("/dashboard");
     expect(
         container.querySelector<HTMLInputElement>('input[name="password"]')

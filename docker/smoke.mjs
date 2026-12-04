@@ -12,7 +12,9 @@ import { promisify } from "node:util";
 
 import {
     createRecoveryKeyRecipient,
+    credentialRecipient,
     recoveryStartRecipient,
+    sealCredentials,
     sealRecoveryStart,
 } from "../packages/shared/src/recovery-key-transport.ts";
 
@@ -640,7 +642,7 @@ const smoke = async (image, requirePostQuantumPostgres) => {
 
         const authCsrfResponse = await get("/api/auth/csrf");
         const authCsrf = await authCsrfResponse.json();
-        const signedIn = await get("/api/auth/callback/credentials", {
+        const plaintextSignIn = await get("/api/auth/callback/credentials", {
             method: "POST",
             headers: {
                 cookie: responseCookies(authCsrfResponse),
@@ -656,7 +658,84 @@ const smoke = async (image, requirePostQuantumPostgres) => {
                 json: "true",
             }),
         });
+        assert.equal(
+            plaintextSignIn.status,
+            401,
+            "Next authentication accepted a plaintext password on a protected origin",
+        );
+        assert.equal(
+            (
+                await get("/api/auth/credential-recipient", {
+                    method: "POST",
+                    headers: { origin: "https://other.invalid" },
+                })
+            ).status,
+            403,
+            "A different origin was allowed to issue a sign-in recipient",
+        );
+
+        const recipientResponse = await get("/api/auth/credential-recipient", {
+            method: "POST",
+            headers: { origin },
+        });
+        assert.equal(recipientResponse.status, 200);
+        assert.ok(
+            recipientResponse.headers
+                .get("cache-control")
+                ?.split(",")
+                .some((directive) => directive.trim() === "no-store"),
+        );
+        const recipientCookie = recipientResponse.headers
+            .getSetCookie()
+            .find((cookie) => cookie.startsWith("stash.credential="));
+        assert.ok(recipientCookie);
+        assert.match(recipientCookie, /;\s*HttpOnly(?:;|$)/i);
+        assert.match(recipientCookie, /;\s*SameSite=strict(?:;|$)/i);
+        const loginRecipient = credentialRecipient.parse(
+            await recipientResponse.json(),
+        );
+        const sealed = JSON.stringify(
+            await sealCredentials("sign-in", loginRecipient, {
+                username: "smoke-admin",
+                password,
+                staySignedIn: false,
+            }),
+        );
+        const csrfCookie = responseCookies(authCsrfResponse);
+        const browserCookie = `${csrfCookie}; ${responseCookies(recipientResponse)}`;
+        const authenticate = (cookie, csrfToken) =>
+            get("/api/auth/callback/credentials", {
+                method: "POST",
+                headers: {
+                    cookie,
+                    origin,
+                    "content-type": "application/x-www-form-urlencoded",
+                },
+                body: new URLSearchParams({
+                    csrfToken,
+                    sealed,
+                    callbackUrl: `${origin}/dashboard`,
+                    json: "true",
+                }),
+            });
+
+        const wrongCsrf = await authenticate(browserCookie, "wrong-csrf-token");
+        assert.doesNotMatch(
+            responseCookies(wrongCsrf),
+            /next-auth\.session-token=/,
+        );
+        assert.equal(
+            (await authenticate(csrfCookie, authCsrf.csrfToken)).status,
+            401,
+            "Next authentication accepted a submission from a browser without the recipient cookie",
+        );
+        const signedIn = await authenticate(browserCookie, authCsrf.csrfToken);
         assert.ok([200, 302].includes(signedIn.status));
+        assert.equal(
+            (await authenticate(browserCookie, authCsrf.csrfToken)).status,
+            401,
+            "Next authentication accepted a replayed sign-in envelope",
+        );
         const restoredCookie = responseCookies(signedIn);
         const sessionHeader = signedIn.headers
             .getSetCookie()

@@ -1,12 +1,12 @@
 "use client";
 
-import { signIn } from "@repo/auth/client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
 import { type FormSchema, setupPayload } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
+import { signInWithPassword } from "@/lib/auth/sign-in";
 
 import {
     type OpenSetupStatus,
@@ -85,11 +85,7 @@ export function useSetupProvision(
                 ? "/settings/application#pro"
                 : "/dashboard";
         try {
-            const login = await signIn("credentials", {
-                ...credentials,
-                callbackUrl: target,
-                redirect: false,
-            });
+            const login = await signInWithPassword(credentials, target, signal);
             signal.throwIfAborted();
             if (!login?.ok || login.error)
                 throw new Error("Sign-in unavailable");

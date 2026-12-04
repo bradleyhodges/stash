@@ -1,6 +1,5 @@
 "use client";
 
-import { signIn } from "@repo/auth/client";
 import { signInSchema } from "@repo/auth/schema";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
@@ -20,6 +19,7 @@ import type { z } from "zod";
 
 import { FieldError } from "@/app/components/wealth/forms/form-state";
 import { InfoPopover } from "@/app/components/wealth/shared/info-popover";
+import { signInWithPassword } from "@/lib/auth/sign-in";
 import Link from "@/lib/link";
 
 const savedUsernameKey = "savedUsername";
@@ -97,13 +97,10 @@ export const LoginForm = ({
         form.clearErrors("root");
         const promise = (async () => {
             const destination = notificationSignInDestination(callbackUrl);
-            const result = await signIn("credentials", {
-                username: credentials.username,
-                password: credentials.password,
-                staySignedIn: credentials.staySignedIn,
-                callbackUrl: destination,
-                redirect: false,
-            }).catch(() => {
+            const result = await signInWithPassword(
+                credentials,
+                destination,
+            ).catch(() => {
                 throw new Error(unavailableMessage);
             });
 
