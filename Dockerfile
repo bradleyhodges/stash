@@ -2,7 +2,7 @@
 
 # Must match packageManager in package.json.
 # renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM_VERSION=12.23.0
+ARG PNPM_VERSION=12.25.1
 
 # Stash All-in-One (AIO) image
 FROM node:24-bookworm-slim AS dependencies
@@ -15,7 +15,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm's install script is what puts its native binary in place. corepack never runs it,
 # and npm 12 blocks it unless allowed, so both leave pnpm's shebang-less fallback shim instead.
-ARG PNPM_VERSION=12.23.0
+ARG PNPM_VERSION
 RUN npm install -g --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 
 # Copy source code and install dependencies
