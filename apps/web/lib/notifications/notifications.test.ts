@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -265,6 +267,101 @@ describe("digest accuracy", () => {
     });
 });
 describe("delivery safety", () => {
+    it("sends a browser payment reminder without the payment dates or amounts", async () => {
+        const push = vi
+            .fn()
+            .mockResolvedValue({ statusCode: 201, headers: {}, body: "" });
+        const details =
+            "Rent of $625 is due on 2027-01-02. The next business day is 2027-01-04.";
+        const result = await deliver(
+            {
+                id: "fixture-delivery",
+                channel: "push",
+                app,
+                payload: {
+                    title: "Payments coming up",
+                    body: details,
+                    path: "/budget",
+                    digest,
+                },
+                recipient: JSON.stringify({
+                    endpoint: "https://fcm.googleapis.com/fixture-browser",
+                    keys: { p256dh: "A".repeat(87), auth: "A".repeat(22) },
+                }),
+                credential: "",
+                pushPrivateKey: "fixture-key",
+            },
+            new AbortController().signal,
+            { request: vi.fn(), push },
+        );
+        expect(result).toEqual({ status: "accepted" });
+        expect(JSON.parse(push.mock.calls[0]?.[1])).toEqual({
+            title: app.title,
+            path: "/budget",
+            tag: "fixture-delivery",
+        });
+    });
+
+    it("opens allowed browser alert destinations inside Stash", async () => {
+        const script = await readFile(
+            new URL("../../public/notification-sw.js", import.meta.url),
+            "utf8",
+        );
+        const handlers = new Map<string, (event: unknown) => void>();
+        const showNotification = vi.fn();
+        const openWindow = vi.fn();
+        const origin = "https://stash.example.test";
+        runInNewContext(script, {
+            URL,
+            self: {
+                addEventListener: (
+                    name: string,
+                    handle: (event: unknown) => void,
+                ) => handlers.set(name, handle),
+                registration: { showNotification },
+                clients: { openWindow },
+                location: { origin },
+            },
+        });
+        for (const [requested, allowed] of [
+            ["/budget", "/budget"],
+            ["/income?section=rental", "/income?section=rental"],
+            ["/settings/application#pro", "/settings/application#pro"],
+            ["https://untrusted.example.test/", "/settings/notifications"],
+        ]) {
+            handlers.get("push")?.({
+                data: {
+                    json: () => ({
+                        path: requested,
+                        body: "Earlier payment details",
+                    }),
+                },
+                waitUntil: vi.fn(),
+            });
+            expect(showNotification.mock.lastCall?.[1].data).toEqual({
+                path: allowed,
+            });
+            expect(showNotification.mock.lastCall?.[1].body).not.toContain(
+                "Earlier payment details",
+            );
+            if (allowed === "/budget")
+                expect(showNotification.mock.lastCall?.[1].body).toBe(
+                    "You have planned payments coming up. Open Budget for details.",
+                );
+            handlers.get("notificationclick")?.({
+                notification: { close: vi.fn(), data: { path: requested } },
+                waitUntil: vi.fn(),
+            });
+            const destination =
+                allowed === "/settings/application#pro"
+                    ? "/settings/application?tab=pro"
+                    : allowed;
+            expect(openWindow).toHaveBeenLastCalledWith(
+                `${origin}${destination}`,
+            );
+        }
+    });
+
     it("retries explicit rate limiting but not ambiguous provider failures", () => {
         expect(responseResult(429, "120")).toMatchObject({
             status: "pending",

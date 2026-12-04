@@ -75,6 +75,7 @@ export interface TransportDependencies {
     push: typeof webpush.sendNotification;
     reportFailure?: NotificationFailureReporter;
 }
+
 /** Only fixed provider hosts are contacted; redirects are never followed. */
 export async function deliver(
     input: DeliveryInput,
@@ -129,9 +130,9 @@ export async function deliver(
             const subscription = subscriptionSchema.parse(
                 JSON.parse(input.recipient),
             );
+            // The service worker renders a fixed preview from the destination.
             const body = JSON.stringify({
                 title: app.title,
-                body: payload.body,
                 path: payload.path,
                 tag: input.id,
             });
