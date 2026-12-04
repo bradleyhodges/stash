@@ -85,6 +85,8 @@ Migration `0023` runs during Stash startup. It authenticates the stored credenti
 
 ### Local verification across both branches
 
+Stash's production image workflow runs the core tests and restores an encrypted archive with PostgreSQL 18. The Stash Pro pull request workflow runs the Worker tests, the native streaming digest test and the database migration fixtures. The joint test below covers the handoff between the projects.
+
 The archive tests include ML-KEM-1024 group 3, case 51 from the NIST ACVP-Server `v1.1.0.43` key generation and encapsulation samples. The fixture keeps exact inputs and the expected 32-byte shared secret. It records SHA-512 digests of the longer expected key and ciphertext bytes. [Key generation sample](https://github.com/usnistgov/ACVP-Server/blob/975de31eb83d87039ec88934fdc47d8c312b892d/gen-val/json-files/ML-KEM-keyGen-FIPS203/internalProjection.json) · [Encapsulation sample](https://github.com/usnistgov/ACVP-Server/blob/975de31eb83d87039ec88934fdc47d8c312b892d/gen-val/json-files/ML-KEM-encapDecap-FIPS203/internalProjection.json)
 
 Install both checkouts and start a fresh disposable PostgreSQL 18 cluster. Put the PostgreSQL 18 client tools on `PATH`, set `MIGRATION_DATABASE_URL` to the disposable cluster's `postgres` superuser using `127.0.0.1` or `[::1]` without query parameters, and set `STASH_PRO_CHECKOUT` to the absolute path to the Pro checkout. From Stash run:
