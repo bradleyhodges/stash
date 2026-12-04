@@ -10,6 +10,8 @@ Stash streams compressed bytes through encryption before writing an encrypted ba
 
 Recovery verifies the authentication tag against a private copy, then streams the same archive into the extractor. The source instance key stays in memory. Recovery seals the extracted PostgreSQL dump with a fresh ChaCha20-Poly1305 key in an anonymous file and streams plaintext to `pg_restore` through standard input for validation and restore. The restored database and staged application and storage files still use their normal formats. [PostgreSQL restore input](https://www.postgresql.org/docs/18/app-pgrestore.html)
 
+On Linux with descriptor paths, the native backup and restore processes inherit an unlinked libpq password file. Stash creates it on the container's memory filesystem when available and uses an unlinked file in the private workspace when shared memory is unavailable or full. Platforms without descriptor paths use a private temporary password file and remove it when the tool exits. [PostgreSQL password files](https://www.postgresql.org/docs/18/libpq-pgpass.html)
+
 Stash Pro verifies the envelope marker, size, digest and immutable Storage object identity. The existing AES-256-GCM envelope and SHA-256 remote metadata remain readable. Stash Pro rejects new plaintext reservations, and a legacy client cannot replace a current post-quantum backup.
 
 The hosted Pro bucket accepts archives up to 50 MiB. The reservation transaction checks the configured limit and rolls back if the archive is too large, leaving later uploads eligible. The rejected archive remains available for local download and restore.

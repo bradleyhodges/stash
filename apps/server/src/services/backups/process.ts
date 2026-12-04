@@ -12,6 +12,7 @@ type FailureCode =
     | "output_failed";
 
 const peerClosedCodes = new Set(["EOF", "EPIPE", "ERR_STREAM_PREMATURE_CLOSE"]);
+export const childPasswordDescriptor = 3;
 
 /** Safe process diagnostics: never carry stderr, connection strings or executable arguments. */
 export class BackupProcessError extends Error {
@@ -31,6 +32,8 @@ export async function runBackupProcess(options: {
     args: readonly string[];
     env: Record<string, string | undefined>;
     input?: (signal: AbortSignal) => AsyncIterable<Uint8Array>;
+    /** Inherit an anonymous PostgreSQL password file at descriptor 3. */
+    passwordDescriptor?: number;
     output?: string | Writable;
     signal?: AbortSignal;
     timeoutMs: number;
@@ -80,7 +83,14 @@ export async function runBackupProcess(options: {
     try {
         child = spawn(options.executable, [...options.args], {
             env: { NODE_ENV: "production", ...options.env },
-            stdio: [options.input ? "pipe" : "ignore", "pipe", "pipe"],
+            stdio: [
+                options.input ? "pipe" : "ignore",
+                "pipe",
+                "pipe",
+                ...(options.passwordDescriptor === undefined
+                    ? []
+                    : [options.passwordDescriptor]),
+            ],
             windowsHide: true,
         });
         const running = child;

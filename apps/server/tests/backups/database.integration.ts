@@ -108,7 +108,7 @@ test("a native PostgreSQL custom dump restores the complete migrated schema and 
                 workingDirectory: root,
                 env: { ...env, DATABASE_URL: restoreURL.href },
             },
-            async (childEnv) => {
+            async (childEnv, passwordDescriptor) => {
                 await runBackupProcess({
                     executable: env.STASH_PG_RESTORE_PATH ?? "pg_restore",
                     args: [
@@ -121,6 +121,7 @@ test("a native PostgreSQL custom dump restores the complete migrated schema and 
                         output,
                     ],
                     env: childEnv,
+                    passwordDescriptor,
                     timeoutMs: 30_000,
                 });
             },

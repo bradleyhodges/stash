@@ -419,7 +419,7 @@ export const restoreRecoveryDatabase = async (
                     DATABASE_SSL_CA: env.DATABASE_SSL_CA,
                 },
             },
-            (childEnv) =>
+            (childEnv, passwordDescriptor) =>
                 withDatabaseSizeLimit(
                     config,
                     databaseOid,
@@ -443,6 +443,7 @@ export const restoreRecoveryDatabase = async (
                                 ...childEnv,
                                 PGAPPNAME: "stash-recovery-restore",
                             },
+                            passwordDescriptor,
                             input:
                                 typeof input === "string"
                                     ? undefined
