@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { createProIssueReporter } from "../../src/services/notifications/pro-issues.js";
 import { createProService } from "../../src/services/pro/service.js";
 import type { ProIssue } from "../../src/services/pro/state.js";
+import { proFixtureKey } from "../pro/state-fixture.js";
 
 const issue: ProIssue = {
     code: "license_revoked",
@@ -84,6 +85,7 @@ test("restart retries the same durable report while retaining confirmed entitlem
     let healthy = true;
     const options = {
         dataDirectory,
+        encryptionKey: proFixtureKey,
         metadata: async () => ({
             isDocker: true,
             os: "linux",

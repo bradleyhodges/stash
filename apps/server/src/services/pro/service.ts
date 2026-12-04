@@ -35,6 +35,8 @@ export interface ProStatus {
 export interface ProServiceOptions extends RemoteOptions {
     /** Absolute persistent application-state root, normally /data/application. */
     dataDirectory: string;
+    /** Existing instance encryption key used to seal durable activation state. */
+    encryptionKey: () => string;
     metadata: (signal: AbortSignal) => Promise<ProMetadata>;
     /** Core/service health only; never customer or financial details. */
     health?: (signal: AbortSignal) => Promise<boolean>;
@@ -69,7 +71,10 @@ function status(state: ProState | null): ProStatus {
 
 /** Durable instance activation and last-confirmed entitlements; no database import. */
 export function createProService(options: ProServiceOptions) {
-    const store = createProStateStore(options.dataDirectory);
+    const store = createProStateStore(
+        options.dataDirectory,
+        options.encryptionKey,
+    );
     const client = createProClient(options);
     const remote = createRemoteBackupTransport(client, options);
     const clock = options.clock ?? Date.now;

@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 
 import lockfile from "proper-lockfile";
 
+const PRIVATE_JSON_LIMIT = 32_768;
+
 /** Restrict each service-owned directory and reject symbolic-link replacements. */
 export async function privateDirectory(path: string): Promise<void> {
     await mkdir(path, { recursive: true, mode: 0o700 });
@@ -14,48 +16,54 @@ export async function privateDirectory(path: string): Promise<void> {
     await chmod(path, 0o700);
 }
 
-/** Read bounded JSON through a verified regular file handle. Missing is distinct from corrupt. */
-export async function readPrivateJson(path: string): Promise<unknown | null> {
+/** Read bounded JSON through a verified file handle, tolerating concurrent atomic writes. */
+export const readPrivateJson = async (
+    path: string,
+): Promise<unknown | null> => {
     try {
-        const expected = await lstat(path);
-        if (
-            !expected.isFile() ||
-            expected.isSymbolicLink() ||
-            expected.size > 32_768
-        )
-            throw new Error("Invalid backup metadata file");
-        const file = await open(
-            path,
-            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-        );
-        try {
-            const actual = await file.stat();
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const expected = await lstat(path);
             if (
-                !actual.isFile() ||
-                actual.size > 32_768 ||
-                actual.dev !== expected.dev ||
-                actual.ino !== expected.ino
+                !expected.isFile() ||
+                expected.isSymbolicLink() ||
+                expected.size > PRIVATE_JSON_LIMIT
             )
                 throw new Error("Invalid backup metadata file");
-            const buffer = Buffer.alloc(32_769);
-            let length = 0;
-            while (length < buffer.length) {
-                const { bytesRead } = await file.read(
-                    buffer,
-                    length,
-                    buffer.length - length,
-                    length,
-                );
-                if (!bytesRead) break;
-                length += bytesRead;
-            }
-            if (length > 32_768)
-                throw new Error("Backup metadata limit exceeded");
 
-            return JSON.parse(buffer.subarray(0, length).toString("utf8"));
-        } finally {
-            await file.close();
+            const file = await open(
+                path,
+                constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+            );
+            try {
+                const actual = await file.stat();
+                if (!actual.isFile() || actual.size > PRIVATE_JSON_LIMIT)
+                    throw new Error("Invalid backup metadata file");
+
+                // An atomic rename can publish a complete replacement while the file opens.
+                if (actual.dev !== expected.dev || actual.ino !== expected.ino)
+                    continue;
+
+                const buffer = Buffer.alloc(PRIVATE_JSON_LIMIT + 1);
+                let length = 0;
+                while (length < buffer.length) {
+                    const { bytesRead } = await file.read(
+                        buffer,
+                        length,
+                        buffer.length - length,
+                        length,
+                    );
+                    if (!bytesRead) break;
+                    length += bytesRead;
+                }
+                if (length > PRIVATE_JSON_LIMIT)
+                    throw new Error("Backup metadata limit exceeded");
+
+                return JSON.parse(buffer.subarray(0, length).toString("utf8"));
+            } finally {
+                await file.close();
+            }
         }
+        throw new Error("Backup metadata changed while opening");
     } catch (error) {
         if (
             error instanceof Error &&
@@ -65,7 +73,7 @@ export async function readPrivateJson(path: string): Promise<unknown | null> {
             return null;
         throw error;
     }
-}
+};
 
 export async function syncDirectory(directory: string): Promise<void> {
     if (process.platform === "win32") return;
@@ -77,15 +85,15 @@ export async function syncDirectory(directory: string): Promise<void> {
     }
 }
 
-/** Publish complete metadata atomically; callers hold the backup lock for replacement. */
-export async function writePrivateJson(
+/** Publish complete metadata atomically while the caller holds its writer lock. */
+export const writePrivateJson = async (
     path: string,
     value: unknown,
     signal?: AbortSignal,
-): Promise<void> {
+): Promise<void> => {
     signal?.throwIfAborted();
     const bytes = Buffer.from(JSON.stringify(value));
-    if (bytes.length > 32_768)
+    if (bytes.length > PRIVATE_JSON_LIMIT)
         throw new Error("Backup metadata limit exceeded");
     const temporary = join(dirname(path), `.metadata-${randomUUID()}.tmp`);
     let outcome: { ok: true } | { ok: false; error: unknown };
@@ -113,7 +121,7 @@ export async function writePrivateJson(
         );
     }
     if (!outcome.ok) throw outcome.error;
-}
+};
 
 /** Serialize backup publication/settings/key changes across processes and abort on lock loss. */
 export async function withBackupLock<T>(

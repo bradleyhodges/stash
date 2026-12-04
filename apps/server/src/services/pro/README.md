@@ -26,7 +26,9 @@ Supply `reportIssue(issue, signal)` to durably enqueue an administrator notifica
 
 ## Durable identity and file handling
 
-`pro/state.json` contains the versioned identity, pending and confirmed credentials, confirmed entitlement, issue notification state and retry deadlines. Fingerprint version 1 hashes a random persistent installation ID with an optional stable mounted host UUID/machine ID. It is generated once, then loaded from disk. MAC addresses, hostname, CPU details and container-local machine IDs do not participate. The old setup fingerprint helper is not used by this service. This is an installation identity and sharing deterrent, not hardware attestation.
+Stash seals `pro/state.json` with ChaCha20-Poly1305 under a key derived from `STASH_ENCRYPTION_KEY`. The file holds the versioned identity, pending and confirmed credentials, confirmed entitlement, issue notification state and retry deadlines. Existing plaintext state is sealed during the next operation that takes the state writer lock, with the same identity and credentials. Keep the instance encryption key when moving the application directory to another host.
+
+Fingerprint version 1 hashes a random persistent installation ID with an optional stable mounted host UUID/machine ID. It is generated once, then loaded from disk. MAC addresses, hostname, CPU details and container-local machine IDs do not participate. The old setup fingerprint helper is not used by this service. This is an installation identity and sharing deterrent, not hardware attestation.
 
 State writes use an exclusive temporary file, file sync, atomic rename and directory sync on POSIX. The directory uses mode 0700 and state files 0600. The application data root must have suitable owner-only ACLs on Windows, where POSIX modes do not provide equivalent access control. Symlinked state files/directories, oversized or invalid state fail closed; the service never silently regenerates a corrupt saved identity. Include this private application directory in encrypted full backups and preserve its access restrictions on restore.
 

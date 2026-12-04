@@ -14,7 +14,9 @@ New recovery key files are version 2. Their identifier is the first 32 bytes of 
 
 New archives omit the installation-local `application/pro` directory in both backup modes. Restore preserves the destination's Pro activation and ignores that directory in older archives.
 
-Stash seals its local `backups/recovery.json` with the instance encryption key. An existing plaintext key is resealed on the next encrypted backup or recovery-key download. The downloaded recovery key keeps its existing format and can open the archive on a different instance.
+Stash seals `backups/recovery.json` and `application/pro/state.json` with keys derived from the instance encryption key. An existing plaintext recovery key is resealed on the next encrypted backup or recovery-key download. Existing plaintext activation state is resealed on the next activation or background refresh that takes the writer lock. These changes preserve the recovery key, licence identity and activation credentials. The downloaded recovery key keeps its existing format and can open the archive on a different instance.
+
+When restoring over an existing installation, keep the destination's instance encryption key to preserve access to its local recovery key and Pro activation. Stash rekeys the restored database credentials for that destination during restore.
 
 ## Crypto inventory
 
@@ -37,7 +39,7 @@ PCC has no defined control set in either repository. This change provides an app
 1. Verify the envelope with a legacy AES fixture and an independent native ML-KEM reader. Exercise wrong keys, changed headers and tags, cancellation, archive limits, and restore staging cleanup.
 2. Apply the Stash Pro migrations, then release its entitlement and heartbeat Workers and portal. Verify the readers before releasing the activation Worker so new SHA-512 licence credentials work at every endpoint. Keep both digest generations available for queued jobs and current backups.
 3. Release the Stash instance update. Verify the next scheduled run reaches `complete`, appears as **Post-quantum encrypted** in Pro, downloads with SHA-512 metadata and restores on a disposable instance using the existing recovery key.
-4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the recovery key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives or credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.
+4. Preserve a pre-upgrade snapshot of the database, application data and local backup directory, plus the exported recovery key and instance encryption key. Restore that entire snapshot if rolling back the binary. Older releases cannot open v2 archives, encrypted activation state, encrypted recovery-key files or v2 database credentials and may reject backup listings with v2 records. Upgrade the restoring instance to read a post-quantum archive downloaded from Pro.
 
 Migration `0023` runs during Stash startup. It authenticates the stored credentials against their field and owner, then reseals their exact payload in one transaction using the existing instance key. A wrong key or mismatched credential rolls back the migration. Existing backup files retain their original encryption and remain readable for recovery.
 

@@ -15,6 +15,7 @@ import type { NetworkSettings } from "@repo/network/settings";
 
 import { createProNetwork } from "../src/services/network-policy.js";
 import { createProService } from "../src/services/pro/service.js";
+import { proFixtureKey } from "./pro/state-fixture.js";
 
 const settings: NetworkSettings = {
     is_network_use_dns_cache: true,
@@ -94,6 +95,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
     const network = createProNetwork(networkOptions);
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: network.fetch,
         health: async () => {
@@ -115,6 +117,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
     const restartedNetwork = createProNetwork(networkOptions);
     const restarted = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: restartedNetwork.fetch,
         health: async () => {

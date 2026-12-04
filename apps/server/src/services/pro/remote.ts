@@ -11,6 +11,7 @@ import {
     withBackupLock,
     writePrivateJson,
 } from "../backups/private-files.js";
+import { PRO_STATE_DIRECTORY } from "../paths.js";
 import type { ProClient } from "./client.js";
 import type { InstanceAuth } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
@@ -62,7 +63,7 @@ export function createRemoteBackupTransport(
 ) {
     if (!isAbsolute(options.dataDirectory))
         throw new ProError("storage_unavailable");
-    const root = join(options.dataDirectory, "pro"),
+    const root = join(options.dataDirectory, PRO_STATE_DIRECTORY),
         directory = join(root, "remote"),
         path = join(directory, "upload.json");
     const clock = options.clock ?? Date.now,

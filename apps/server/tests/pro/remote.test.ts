@@ -15,6 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BackupRecord } from "../../src/services/backups/contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
+import { proFixtureKey } from "./state-fixture.js";
 
 const remoteId = "11111111-1111-4111-8111-111111111111";
 const entitlement = {
@@ -171,6 +172,7 @@ test("remote backup persists reservation before IO and resumes a lost upload res
     };
     const options = {
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: send,
         clock: () => now,
@@ -218,6 +220,7 @@ test("health failure still sends an unhealthy pulse and paused state keeps statu
     let healthy: unknown;
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         health: async () => {
             throw new Error("database unavailable");
@@ -278,6 +281,7 @@ test("lost reservation responses reuse a durable request ID and recover without 
     };
     const options = {
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: send,
         clock: () => now,
@@ -307,6 +311,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
         const replacementId = "instance_replacement";
         const service = createProService({
             dataDirectory: directory,
+            encryptionKey: proFixtureKey,
             metadata: async () => metadata,
             clock: () => now,
             fetch: async (url, init) => {
@@ -380,6 +385,7 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
         now = Date.now();
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         clock: () => now,
         fetch: async (url) => {
@@ -441,6 +447,7 @@ test("service pause aborts and drains an active upload while status remains avai
     let uploadSignal: AbortSignal | null | undefined;
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: async (url, init) => {
             const address = String(url);
@@ -484,6 +491,7 @@ test("service close drains a download and removes its file without waiting for p
     });
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: async (url) => {
             const address = String(url);
@@ -595,6 +603,7 @@ test("current/download methods authenticate each boundary and reject changed gra
     };
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: async (url, init) => {
             const address = String(url),

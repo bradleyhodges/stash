@@ -11,6 +11,7 @@ import type { BackupRecord } from "../../src/services/backups/contracts.js";
 import { ProError } from "../../src/services/pro/errors.js";
 import type { RemoteBackup } from "../../src/services/pro/remote-contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
+import { proFixtureKey } from "../pro/state-fixture.js";
 
 const bindingVars = {
     SUPABASE_URL: "https://povjzlybledcbjhiqwup.supabase.co",
@@ -99,6 +100,7 @@ const exerciseBackup = async (
 ): Promise<{ source: string; expected: RemoteBackup }> => {
     const service = createProService({
         dataDirectory: join(options.root, "pro-client"),
+        encryptionKey: proFixtureKey,
         fetch: fetcher,
         metadata: async () => ({
             isDocker: true,
