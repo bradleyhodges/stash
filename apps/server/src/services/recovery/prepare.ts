@@ -7,9 +7,12 @@ import { pipeline } from "node:stream/promises";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { extractArchive } from "../backups/archive.js";
-import { decryptArchive } from "../backups/archive-crypto.js";
 import {
-    type BackupRecord,
+    archiveEncryption,
+    decryptArchive,
+} from "../backups/archive-crypto.js";
+import {
+    type BackupIntegrity,
     instanceSecretsSchema,
 } from "../backups/contracts.js";
 import { privateDirectory, readPrivateJson } from "../backups/private-files.js";
@@ -31,7 +34,7 @@ interface Options {
     /** Dedicated private recovery workspace outside captured application/storage directories. */
     workDirectory: string;
     key?: string;
-    expected?: Pick<BackupRecord, "sha256" | "size" | "encryption">;
+    expected?: BackupIntegrity;
     signal: AbortSignal;
     validateDump(
         input: string,
@@ -87,7 +90,8 @@ export async function prepareRecovery(options: Options) {
             options.source,
             constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
         );
-        const digest = createHash("sha256");
+        const legacyDigest = options.expected?.sha256 !== undefined;
+        const digest = createHash(legacyDigest ? "sha256" : "sha512");
         let size = 0;
         try {
             const actual = await file.stat();
@@ -129,7 +133,7 @@ export async function prepareRecovery(options: Options) {
         } finally {
             await file.close();
         }
-        const sha256 = digest.digest("hex");
+        const checksum = digest.digest("hex");
         const capturedFile = await open(captured, "r");
         const header = Buffer.alloc(8);
         try {
@@ -137,9 +141,7 @@ export async function prepareRecovery(options: Options) {
         } finally {
             await capturedFile.close();
         }
-        const encryption = header.equals(Buffer.from("STASHBK1"))
-            ? ("aes-256-gcm" as const)
-            : ("none" as const);
+        const encryption = archiveEncryption(header) ?? "none";
         if (
             encryption === "none" &&
             !header.subarray(0, 3).equals(Buffer.from([31, 139, 8]))
@@ -148,12 +150,13 @@ export async function prepareRecovery(options: Options) {
         if (
             options.expected &&
             (options.expected.size !== size ||
-                options.expected.sha256 !== sha256 ||
+                (options.expected.sha512 ?? options.expected.sha256) !==
+                    checksum ||
                 options.expected.encryption !== encryption)
         )
             throw new Error("Recovery archive does not match its metadata");
         let source = captured;
-        if (encryption === "aes-256-gcm") {
+        if (encryption !== "none") {
             if (!options.key || !/^[a-f0-9]{64}$/i.test(options.key))
                 throw new RecoveryArchiveKeyError();
             source = join(staging, "decrypted.tar.gz");
@@ -197,7 +200,6 @@ export async function prepareRecovery(options: Options) {
             directory,
             manifest,
             size,
-            sha256,
             encryption,
             /** Caller must dispose on completion, cancellation and shutdown; never expose directory paths to browsers. */
             dispose: () => rm(staging, { recursive: true, force: true }),

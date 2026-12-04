@@ -1,5 +1,6 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Timestamp } from "@repo/design-system/components/time";
+import { PQ_BACKUP_ENCRYPTION } from "@repo/shared/backup-integrity.ts";
 
 import type { BackupRecord } from "@/lib/instance-services/contracts";
 
@@ -47,7 +48,10 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
                                 >
                                     {record.encryption === "none"
                                         ? "Not encrypted"
-                                        : "Encrypted"}
+                                        : record.encryption ===
+                                            PQ_BACKUP_ENCRYPTION
+                                          ? "Post-quantum encrypted"
+                                          : "Encrypted"}
                                 </Badge>
                             </div>
                             <a

@@ -1,3 +1,7 @@
+import {
+    backupProtectionFields,
+    validBackupProtection,
+} from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
 
 export const backupId = z
@@ -27,20 +31,22 @@ export const recoverySchema = z.strictObject({
     createdAt: z.iso.datetime(),
 });
 export type RecoveryKey = z.infer<typeof recoverySchema>;
-export const backupSchema = z.strictObject({
-    version: z.literal(1),
-    id: backupId,
-    createdAt: z.iso.datetime(),
-    sequence: z.number().int().positive(),
-    size: z.number().int().positive(),
-    sha256: digest,
-    encryption: z.enum(["none", "aes-256-gcm"]),
-    recoveryKeyId: digest.nullable(),
-    appVersion: z.string().min(1).max(128),
-    sourceCommit: z.string().nullable(),
-    postgresVersion: z.string().min(1).max(128),
-});
+export const backupSchema = z
+    .strictObject({
+        version: z.literal(1),
+        id: backupId,
+        createdAt: z.iso.datetime(),
+        sequence: z.number().int().positive(),
+        size: z.number().int().positive(),
+        ...backupProtectionFields,
+        appVersion: z.string().min(1).max(128),
+        sourceCommit: z.string().nullable(),
+        postgresVersion: z.string().min(1).max(128),
+    })
+    .refine(validBackupProtection);
 export type BackupRecord = z.infer<typeof backupSchema>;
+export type BackupChecksum = Pick<BackupRecord, "size" | "sha256" | "sha512">;
+export type BackupIntegrity = BackupChecksum & Pick<BackupRecord, "encryption">;
 export interface BackupResult {
     backup: BackupRecord;
     remote: "not_requested" | "uploaded" | "failed";

@@ -6,7 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { z } from "zod";
-
+import type { BackupChecksum } from "../backups/contracts.js";
 import { syncDirectory } from "../backups/private-files.js";
 import { cancelled, ProError } from "./errors.js";
 import type { RemoteBackup } from "./remote-contracts.js";
@@ -140,9 +140,13 @@ async function smallJson(
         reader.releaseLock();
     }
 }
-function counter(expected: { size: number; sha256: string }) {
+/** Validate the byte count and declared checksum while forwarding the stream. */
+const counter = (expected: BackupChecksum): Transform => {
     let size = 0;
-    const hash = createHash("sha256");
+    const hash = createHash(
+        expected.sha512 !== undefined ? "sha512" : "sha256",
+    );
+    const checksum = expected.sha512 ?? expected.sha256;
 
     return new Transform({
         transform(chunk: Buffer, _encoding, done) {
@@ -157,13 +161,13 @@ function counter(expected: { size: number; sha256: string }) {
         },
         flush(done) {
             done(
-                size === expected.size && hash.digest("hex") === expected.sha256
+                size === expected.size && hash.digest("hex") === checksum
                     ? undefined
                     : new ProError("backup_invalid"),
             );
         },
     });
-}
+};
 function deadline(signal: AbortSignal, timeoutMs: number) {
     const controller = new AbortController(),
         timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -203,7 +207,7 @@ export async function uploadArchive(
     fetcher: typeof fetch,
     url: URL,
     path: string,
-    expected: { size: number; sha256: string },
+    expected: BackupChecksum,
     signal: AbortSignal,
     timeoutMs: number,
 ): Promise<void> {

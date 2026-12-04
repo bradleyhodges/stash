@@ -64,8 +64,8 @@ function archive(bytes: Buffer): BackupRecord {
         createdAt: new Date().toISOString(),
         sequence: 1,
         size: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-        encryption: "aes-256-gcm",
+        sha512: createHash("sha512").update(bytes).digest("hex"),
+        encryption: "ml-kem-1024-chacha20-poly1305",
         recoveryKeyId: "a".repeat(64),
         appVersion: "1",
         sourceCommit: "abc",
@@ -584,7 +584,7 @@ test("current/download methods authenticate each boundary and reject changed gra
     const remote = {
         backupId: remoteId,
         size: backup.size,
-        sha256: backup.sha256,
+        sha512: backup.sha512,
         encryption: backup.encryption,
         recoveryKeyId: backup.recoveryKeyId,
         archiveFormat: 1,
@@ -610,8 +610,10 @@ test("current/download methods authenticate each boundary and reject changed gra
                     /^[a-f0-9]{64}$/,
                 );
                 if (revoked) return remoteError("license_revoked", 403);
-                if (address.endsWith("/current"))
+                if (address.endsWith("/current")) {
+                    assert.equal(headers.get("X-Stash-Backup-Envelope"), "2");
                     return json({ apiVersion: "1", backup: remote });
+                }
                 assert.ok(address.endsWith("/download"));
 
                 return json({

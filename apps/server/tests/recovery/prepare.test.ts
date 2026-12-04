@@ -65,8 +65,11 @@ test("independent uploaded and remote recovery archives preserve originals and v
             signal: new AbortController().signal,
             expected: {
                 size: before.length,
-                sha256: createHash("sha256").update(before).digest("hex"),
-                encryption: source === f.archive ? "none" : "aes-256-gcm",
+                sha512: createHash("sha512").update(before).digest("hex"),
+                encryption:
+                    source === f.archive
+                        ? "none"
+                        : "ml-kem-1024-chacha20-poly1305",
             },
             validateDump: async (input) => {
                 assert.equal(await readFile(input, "utf8"), "PGDMP-fixture");

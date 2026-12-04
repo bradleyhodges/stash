@@ -8,7 +8,7 @@ import {
 
 import type { Environment } from "../../config.js";
 import {
-    type BackupRecord,
+    type BackupIntegrity,
     instanceSecretsSchema,
 } from "../backups/contracts.js";
 import { validateDatabaseDump } from "../backups/database.js";
@@ -59,7 +59,7 @@ export const restoreArchive = async (options: {
     source: string;
     directory: string;
     encryptionKey: string;
-    expected?: Pick<BackupRecord, "sha256" | "size" | "encryption">;
+    expected?: BackupIntegrity;
     env: Environment;
     signal: AbortSignal;
     snapshot: BackupServiceOptions["snapshot"];

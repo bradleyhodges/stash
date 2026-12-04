@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import {
+    createCipheriv,
+    createDecipheriv,
+    hkdfSync,
+    randomBytes,
+    webcrypto,
+} from "node:crypto";
 import { type PathLike, watch } from "node:fs";
 import fsPromises, {
     mkdtemp,
@@ -38,12 +44,97 @@ test("encrypted archives round-trip binary content and use a new nonce each time
     await writeFile(f.input, bytes);
     await encryptArchive(f.input, f.archive, key);
     await encryptArchive(f.input, f.output, key);
-    assert.notDeepEqual(await readFile(f.archive), await readFile(f.output));
+    const first = await readFile(f.archive);
+    const second = await readFile(f.output);
+    assert.equal(first.subarray(0, 8).toString("ascii"), "STASHBK2");
+    assert.equal(first.length, 8 + 1568 + 12 + bytes.length + 16);
+    assert.notDeepEqual(first.subarray(8, 1576), second.subarray(8, 1576));
     await rm(f.output);
     await decryptArchive(f.archive, f.output, key);
     assert.deepEqual(await readFile(f.output), bytes);
     if (process.platform !== "win32")
         assert.equal((await stat(f.output)).mode & 0o777, 0o600);
+});
+
+test("existing STASHBK1 AES archives remain recoverable with the original recovery key", async (t) => {
+    const f = await fixture(t);
+    const key = randomBytes(32);
+    const nonce = Buffer.alloc(12, 7);
+    const plaintext = Buffer.from("Legacy backup content");
+    const header = Buffer.concat([Buffer.from("STASHBK1"), nonce]);
+    const cipher = createCipheriv("aes-256-gcm", key, nonce);
+    cipher.setAAD(header);
+    await writeFile(
+        f.archive,
+        Buffer.concat([
+            header,
+            cipher.update(plaintext),
+            cipher.final(),
+            cipher.getAuthTag(),
+        ]),
+    );
+
+    await decryptArchive(f.archive, f.output, key);
+    assert.deepEqual(await readFile(f.output), plaintext);
+});
+
+test("the v2 archive interoperates with Node's native ML-KEM-1024 implementation", async (t) => {
+    const { subtle } = webcrypto;
+    if (typeof subtle.decapsulateBits !== "function") {
+        t.skip("Native ML-KEM is unavailable on this Node version");
+        return;
+    }
+    const f = await fixture(t);
+    const recovery = Buffer.alloc(32, 42);
+    const plaintext = Buffer.from("Portable archive");
+    await writeFile(f.input, plaintext);
+    await encryptArchive(f.input, f.archive, recovery);
+
+    const bytes = await readFile(f.archive);
+    const header = bytes.subarray(0, 1588);
+    const seed = hkdfSync(
+        "sha512",
+        recovery,
+        "",
+        "stash:backup:v2:ml-kem-1024:recipient",
+        64,
+    );
+    const nativeKey = await subtle.importKey(
+        "raw-seed",
+        seed,
+        "ML-KEM-1024",
+        false,
+        ["decapsulateBits"],
+    );
+    const shared = await subtle.decapsulateBits(
+        "ML-KEM-1024",
+        nativeKey,
+        header.subarray(8, 1576),
+    );
+    const key = Buffer.from(
+        hkdfSync(
+            "sha512",
+            shared,
+            "",
+            "stash:backup:v2:chacha20-poly1305:payload",
+            32,
+        ),
+    );
+    const cipher = createDecipheriv(
+        "chacha20-poly1305",
+        key,
+        header.subarray(1576),
+        { authTagLength: 16 },
+    );
+    cipher.setAAD(header);
+    cipher.setAuthTag(bytes.subarray(-16));
+    assert.deepEqual(
+        Buffer.concat([
+            cipher.update(bytes.subarray(1588, -16)),
+            cipher.final(),
+        ]),
+        plaintext,
+    );
 });
 
 test("an empty archive can be authenticated and decrypted", async (t) => {
@@ -66,7 +157,7 @@ test("wrong keys and modified header, nonce, ciphertext or tag leave no plaintex
     );
     await assert.rejects(stat(f.output), { code: "ENOENT" });
     const original = await readFile(f.archive);
-    for (const position of [0, 8, 20, original.length - 1]) {
+    for (const position of [0, 8, 1576, 1588, original.length - 1]) {
         const changed = Buffer.from(original);
         changed[position] ^= 1;
         await writeFile(f.archive, changed);

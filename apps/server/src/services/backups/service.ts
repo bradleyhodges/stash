@@ -19,6 +19,7 @@ import {
 } from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
+import { PQ_BACKUP_ENCRYPTION } from "@repo/shared/backup-integrity.ts";
 
 import { canonicalServicePath, containsPath } from "../paths.js";
 import { prepareRecovery } from "../recovery/prepare.js";
@@ -112,9 +113,10 @@ async function regularFile(path: string) {
     return file;
 }
 
-async function hashFile(path: string, signal: AbortSignal): Promise<string> {
+/** Hash the complete stored archive without buffering it in memory. */
+const hashFile = async (path: string, signal: AbortSignal): Promise<string> => {
     const file = await regularFile(path);
-    const digest = createHash("sha256");
+    const digest = createHash("sha512");
     try {
         for await (const chunk of file.createReadStream({
             autoClose: false,
@@ -127,7 +129,7 @@ async function hashFile(path: string, signal: AbortSignal): Promise<string> {
     } finally {
         await file.close();
     }
-}
+};
 
 /** Local backup controller. HTTP authorization and scheduled execution remain separate adapters. */
 export function createBackupService(options: BackupServiceOptions) {
@@ -509,9 +511,9 @@ export function createBackupService(options: BackupServiceOptions) {
                                     createdAt,
                                     sequence,
                                     size,
-                                    sha256: await hashFile(payload, locked),
+                                    sha512: await hashFile(payload, locked),
                                     encryption: recovery
-                                        ? "aes-256-gcm"
+                                        ? PQ_BACKUP_ENCRYPTION
                                         : "none",
                                     recoveryKeyId: recovery?.id ?? null,
                                     appVersion: manifest.appVersion,

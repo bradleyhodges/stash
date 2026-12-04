@@ -93,7 +93,7 @@ test("encryption defaults on and cannot create an encrypted backup without a gen
     assert.equal(key.key.length, 64);
     assert.deepEqual(await f.service.recoveryKey(), key);
     const result = await f.service.create();
-    assert.equal(result.backup.encryption, "aes-256-gcm");
+    assert.equal(result.backup.encryption, "ml-kem-1024-chacha20-poly1305");
     assert.equal(
         JSON.stringify(await f.service.list()).includes(key.key),
         false,
@@ -211,8 +211,9 @@ test("final archive limits include encryption overhead and preserve previous bac
                 await baseline.recoveryKey();
                 await baseline.updateSettings(2, { encryption: true });
             }
-            // Format1 adds an 8-byte magic, 12-byte nonce and 16-byte authentication tag.
-            const finalBytes = plaintextBytes + (encryption ? 36 : 0);
+            // Include the magic, encapsulation, nonce and authentication tag.
+            const finalBytes =
+                plaintextBytes + (encryption ? 8 + 1568 + 12 + 16 : 0);
             const rejectedLimits = encryption
                 ? [plaintextBytes, finalBytes - 1]
                 : [finalBytes - 1];
@@ -444,7 +445,10 @@ test("shutdown aborts an active dump, waits for cleanup and releases the writer 
     await slow.close();
     await rejected;
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
-    assert.equal((await f.service.create()).backup.encryption, "aes-256-gcm");
+    assert.equal(
+        (await f.service.create()).backup.encryption,
+        "ml-kem-1024-chacha20-poly1305",
+    );
 });
 
 test("restart preserves key material and retention follows creation order despite clock changes", async (t) => {

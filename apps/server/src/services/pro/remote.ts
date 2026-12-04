@@ -131,19 +131,20 @@ export function createRemoteBackupTransport(
         const {
             size,
             sha256,
+            sha512,
             encryption,
             recoveryKeyId,
             appVersion,
             sourceCommit,
             postgresVersion,
         } = parsed.data;
-        if (encryption !== "aes-256-gcm" || !recoveryKeyId)
+        if (encryption === "none" || !recoveryKeyId)
             throw new ProError("backup_encryption_required");
         fetcher();
         const metadata = {
             apiVersion: "1" as const,
             size,
-            sha256,
+            ...(sha512 !== undefined ? { sha512 } : { sha256 }),
             encryption,
             recoveryKeyId,
             archiveFormat: 1 as const,
@@ -165,7 +166,7 @@ export function createRemoteBackupTransport(
             if (
                 state &&
                 (state.instanceId !== instanceId ||
-                    state.request.encryption !== "aes-256-gcm" ||
+                    state.request.encryption === "none" ||
                     !state.request.recoveryKeyId)
             )
                 state = null;

@@ -36,7 +36,7 @@ Activation and entitlement failures use persisted Retry-After deadlines with bou
 
 ## Remote archives
 
-`uploadBackup(record, absolutePath, signal?)` accepts the local backup controller's `BackupRecord`. The archive must be a regular file, at most 512 MiB, with the exact captured size and SHA-256. Encryption metadata is forwarded unchanged; the digest covers the complete encrypted or plaintext archive. No recovery key is uploaded.
+`uploadBackup(record, absolutePath, signal?)` accepts the local backup controller's encrypted `BackupRecord`. The archive must be a regular file, at most 512 MiB, with the exact captured size and matching checksum. New ML-KEM-1024 and ChaCha20-Poly1305 backups use SHA-512. Legacy AES-256-GCM metadata retains its SHA-256 checksum for compatible uploads and downloads. The checksum covers the complete archive. No recovery key is uploaded.
 
 Before reserving remotely, the service durably records a random request UUID and capture metadata in `pro/remote/upload.json`. A process restart or lost reserve/upload response reuses that UUID and probes completion before repeating the immutable upload. The journal contains no credential, signed URL or token. A separate cross-process lock protects it; a conflicting in-flight local archive returns `backup_conflict`. Retry deadlines persist across restarts. The backend allows six new reservations per user per day and one in-flight reservation; abandoned uploads expire after 24 hours. Retry the same local record to recover an interrupted operation.
 

@@ -206,9 +206,9 @@ export function BackupsPanel() {
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                     <p className="max-w-3xl text-sm text-kumo-subtle">
                         Each archive includes the database, files, application
-                        credentials and original application encryption key.
-                        Archive encryption protects all of them with a separate
-                        recovery key.
+                        credentials and original application encryption key. New
+                        encrypted backups use post-quantum protection. Existing
+                        recovery keys work with the new format.
                     </p>
                     <Button
                         variant="secondary"

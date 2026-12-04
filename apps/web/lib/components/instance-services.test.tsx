@@ -431,6 +431,14 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
         error_code: "provider_unavailable",
         cancel_requested_at: null,
     };
+    const { sha256: _legacyChecksum, ...fields } = record;
+    const modern = {
+        ...fields,
+        id: "1793181600001-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        sequence: 2,
+        sha512: "c".repeat(128),
+        encryption: "ml-kem-1024-chacha20-poly1305",
+    };
     vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) =>
@@ -449,7 +457,7 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
                                 ...settings,
                                 recoveryKeyId: "a".repeat(64),
                             },
-                            backups: [record],
+                            backups: [record, modern],
                         },
             ),
         ),
@@ -465,6 +473,7 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
         `/_core/admin/backups/${id}/download`,
     );
     expect(container.textContent).toContain("Encrypted");
+    expect(container.textContent).toContain("Post-quantum encrypted");
 });
 
 it("recovers from an initial service error without displaying backend text", async () => {

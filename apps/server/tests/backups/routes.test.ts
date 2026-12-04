@@ -146,7 +146,9 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
         String(download.headers["content-disposition"]),
         /^attachment;/,
     );
-    assert.equal(download.rawPayload.subarray(0, 8).toString(), "STASHBK1");
+    assert.equal(download.rawPayload.subarray(0, 8).toString(), "STASHBK2");
+    assert.match(backup.backup.sha512 ?? "", /^[a-f0-9]{128}$/);
+    assert.equal(backup.backup.sha256, undefined);
     const conflict = await app.inject({
         method: "PATCH",
         url: "/_core/admin/backups/settings",

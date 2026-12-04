@@ -240,11 +240,11 @@ const smoke = async (image) => {
         );
         assert.equal(download.status, 200);
         const bytes = Buffer.from(await download.arrayBuffer());
-        assert.equal(bytes.subarray(0, 8).toString(), "STASHBK1");
+        assert.equal(bytes.subarray(0, 8).toString(), "STASHBK2");
         assert.equal(bytes.length, backups[0].size);
         assert.equal(
-            createHash("sha256").update(bytes).digest("hex"),
-            backups[0].sha256,
+            createHash("sha512").update(bytes).digest("hex"),
+            backups[0].sha512,
         );
         assert.equal(
             (await get("/auth")).status,
