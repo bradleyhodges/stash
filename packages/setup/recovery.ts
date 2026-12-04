@@ -3,6 +3,29 @@ import { z } from "zod";
 import { licenseKeySchema } from "./stash-pro/schema";
 
 export const MAX_RECOVERY_UPLOAD_BYTES = 16 * 1024 ** 3;
+export const recoveryTransportMessage =
+    "Open Stash over HTTPS or on localhost to download a recovery key or restore a backup.";
+
+/** Accept HTTPS origins and the loopback names and IPs browsers treat as local. */
+export const isSecureRecoveryOrigin = (origin: string): boolean => {
+    try {
+        const url = new URL(origin);
+        if (origin !== url.origin) return false;
+        if (url.protocol === "https:") return true;
+        if (url.protocol !== "http:") return false;
+
+        const host = url.hostname.replace(/\.$/, "");
+        return (
+            host === "localhost" ||
+            host.endsWith(".localhost") ||
+            host === "[::1]" ||
+            /^127(?:\.\d{1,3}){3}$/.test(host)
+        );
+    } catch {
+        return false;
+    }
+};
+
 const encryptionKey = z.union([
     z.literal(""),
     z.string().regex(/^[a-f0-9]{64}$/i),
@@ -31,6 +54,7 @@ export type RecoveryInput = z.infer<typeof recoveryInputSchema>;
 
 export const recoveryErrorCodeSchema = z.enum([
     "invalid_input",
+    "insecure_recovery_transport",
     "configured",
     "busy",
     "unavailable",

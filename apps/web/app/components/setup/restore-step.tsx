@@ -2,7 +2,12 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
-import { type RecoveryStatus, recoveryFinished } from "@repo/setup/recovery";
+import {
+    isSecureRecoveryOrigin,
+    type RecoveryStatus,
+    recoveryFinished,
+    recoveryTransportMessage,
+} from "@repo/setup/recovery";
 import Link from "next/link";
 
 import { useSetupStore } from "@/app/state/setup";
@@ -150,13 +155,16 @@ const AvailableRestoreStep = ({ source }: RestoreStepProps) => {
     const draft = useRestoreDraft(source, recovery);
     const { operation } = recovery;
     const active = !!operation && !recoveryFinished(operation);
-    const canStart = !active || draft.fields.awaitingUpload;
+    const needsSubmission = !active || draft.fields.awaitingUpload;
+    const canStart = needsSubmission && isSecureRecoveryOrigin(location.origin);
     const error =
-        draft.error ||
-        recovery.error ||
-        (operation?.phase === "failed"
-            ? recoveryFailureMessage(operation.errorCode)
-            : "");
+        needsSubmission && !canStart
+            ? recoveryTransportMessage
+            : draft.error ||
+              recovery.error ||
+              (operation?.phase === "failed"
+                  ? recoveryFailureMessage(operation.errorCode)
+                  : "");
 
     if (operation?.phase === "completed")
         return (

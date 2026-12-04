@@ -1,3 +1,5 @@
+import { recoveryTransportMessage } from "@repo/setup/recovery";
+
 import { SettingsRequestError } from "../notifications/settings-response";
 
 const messages = new Map([
@@ -30,6 +32,7 @@ const messages = new Map([
         "This backup or service is no longer available. Refresh and try again.",
     ],
     ["invalid_request", "Check the product key and try again."],
+    ["insecure_recovery_transport", recoveryTransportMessage],
     ["invalid_credentials", "The saved Pro identity could not be verified."],
     [
         "invalid_license",

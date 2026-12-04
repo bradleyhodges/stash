@@ -111,6 +111,34 @@ const keyFile = (version = 1) => {
     return file;
 };
 
+it.each([
+    { source: "file", step: <RestoreUploadStep /> },
+    { source: "Stash Pro", step: <RestoreProStep /> },
+])(
+    "keeps $source recovery inputs off the remote HTTP page",
+    async ({ step }) => {
+        vi.stubGlobal("location", new URL("http://stash.example.test"));
+        const fetcher = vi.fn(async (url: string) =>
+            url === "/_core/setup/status"
+                ? response(open)
+                : response({ operation: null }),
+        );
+        vi.stubGlobal("fetch", fetcher);
+
+        await render(step);
+        expect(container.querySelector("[role=alert]")?.textContent).toContain(
+            "Open Stash over HTTPS or on localhost",
+        );
+        expect(container.querySelector("input")).toBeNull();
+        await click("Check progress");
+        expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+            "/_core/setup/status",
+            "/_core/setup/recovery/status",
+            "/_core/setup/recovery/status",
+        ]);
+    },
+);
+
 it("streams the selected File, keeps keys out of URLs/storage and shows original-account sign-in", async () => {
     let operation: object | null = null;
     const requests: { url: string; init?: RequestInit }[] = [];

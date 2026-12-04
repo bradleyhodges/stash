@@ -1,5 +1,6 @@
 import type { ServiceAction } from "@repo/database/administration";
 import { JobAccessError } from "@repo/database/jobs/types";
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -179,6 +180,12 @@ export function serviceRoutes(
             },
             async (request, reply) => {
                 try {
+                    const origin = request.headers.origin;
+                    if (
+                        typeof origin !== "string" ||
+                        !isSecureRecoveryOrigin(origin)
+                    )
+                        throw new BackupError("insecure_recovery_transport");
                     if (
                         !z.strictObject({}).safeParse(request.body ?? {})
                             .success

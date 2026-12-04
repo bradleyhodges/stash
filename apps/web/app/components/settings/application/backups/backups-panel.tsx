@@ -4,6 +4,7 @@ import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
@@ -112,6 +113,12 @@ export function BackupsPanel() {
         setMessage("");
         try {
             const keyId = await task.run(async (signal) => {
+                if (!isSecureRecoveryOrigin(location.origin))
+                    throw new ServiceRequestError(
+                        0,
+                        "insecure_recovery_transport",
+                    );
+
                 const response = await fetch(
                     "/_core/admin/backups/recovery-key",
                     {

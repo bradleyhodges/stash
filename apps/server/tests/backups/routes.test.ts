@@ -53,13 +53,14 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     const secret = "instance-administration-test-secret-at-least-32";
     const csrf = "a".repeat(128),
         origin = "https://stash.example.test";
+    let configuredOrigin = origin;
     let admin = true;
     let activationError: Error | undefined;
     const audit: string[] = [];
     const boundary = createAdministratorBoundary({
         secret: () => secret,
         readRestoreEpoch: async () => null,
-        configuredOrigin: async () => origin,
+        configuredOrigin: async () => configuredOrigin,
         checkAdministrator: async (actor) => {
             if (!admin || actor !== "admin")
                 throw new JobAccessError("Administrator access required", 403);
@@ -116,6 +117,21 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     assert.equal(denied.statusCode, 403);
     assert.equal(denied.json().code, "csrf_invalid");
     assert.deepEqual(audit, []);
+    configuredOrigin = "http://stash.example.test";
+    const insecure = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers: {
+            ...headers,
+            origin: configuredOrigin,
+            cookie: `next-auth.session-token=${token}; csrfToken=${csrf}`,
+        },
+        payload: {},
+    });
+    assert.equal(insecure.statusCode, 400);
+    assert.equal(insecure.json().code, "insecure_recovery_transport");
+    assert.deepEqual(audit, []);
+    configuredOrigin = origin;
     const initial = await app.inject({ url: "/_core/admin/backups", headers });
     assert.equal(initial.json().settings.recoveryKeyId, null);
     assert.equal(initial.json().settings.recoveryKeyUnavailable, false);

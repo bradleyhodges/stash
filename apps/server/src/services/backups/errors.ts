@@ -1,4 +1,10 @@
+import { recoveryTransportMessage } from "@repo/setup/recovery";
+
 const failures = {
+    insecure_recovery_transport: {
+        status: 400,
+        message: recoveryTransportMessage,
+    },
     settings_conflict: {
         status: 409,
         message: "Backup settings have changed. Refresh and try again.",

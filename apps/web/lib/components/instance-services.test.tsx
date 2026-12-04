@@ -291,6 +291,29 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
     expect(client.getQueryData(["instance-services", "pro"])).toBeUndefined();
 });
 
+it("explains how to download a recovery key when Stash is open over remote HTTP", async () => {
+    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    const request = vi.fn(async (url: string) =>
+        response(
+            url.endsWith("/pro")
+                ? pro
+                : url.includes("/jobs?")
+                  ? jobs
+                  : backups,
+        ),
+    );
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Generate and download recovery key");
+
+    await click("Generate and download recovery key");
+
+    await visible("Open Stash over HTTPS or on localhost");
+    expect(
+        request.mock.calls.some(([url]) => url.endsWith("/recovery-key")),
+    ).toBe(false);
+});
+
 it("downloads the recovery key without caching secret material before queuing an encrypted backup", async () => {
     let keyReady = false;
     const create = vi.fn(() => "blob:recovery");

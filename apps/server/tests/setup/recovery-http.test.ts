@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import {
     type RecoveryStatus,
+    recoveryPollSchema,
     recoveryStatusSchema,
 } from "@repo/setup/recovery";
 
@@ -22,6 +23,7 @@ const fixture = async (
     options: {
         bodyMs?: number;
         uploadMs?: number;
+        publicOrigin?: string;
         overrides?: Partial<RecoveryService>;
     } = {},
 ) => {
@@ -77,7 +79,7 @@ const fixture = async (
     };
     const app = await buildServer({
         config: {
-            ...readConfig({}),
+            ...readConfig({ CORS_ORIGIN: options.publicOrigin }),
             proxyIdleTimeoutMs: options.bodyMs ?? 1000,
         },
         logger: false,
@@ -95,6 +97,7 @@ const fixture = async (
             close: () => {},
         },
         setup: setupRoutes({
+            origin: options.publicOrigin,
             secret: () => "recovery-tests-auth-secret-at-least-32-characters",
             clock: () => now,
             uploadTimeoutMs: options.uploadMs ?? 1000,
@@ -138,7 +141,7 @@ const fixture = async (
     const cookies = response.headers.getSetCookie();
     assert.equal(cookies.length, 2);
     const headers = {
-        origin,
+        origin: options.publicOrigin ?? origin,
         cookie: cookies.map((cookie) => cookie.split(";")[0]).join("; "),
         "x-stash-setup-token": status.csrfToken,
     };
@@ -220,6 +223,59 @@ test("admission requires signed setup CSRF, origin, operation cookie and empty-i
     assert.equal((await f.begin()).status, 202);
     f.configure();
     assert.equal((await f.begin()).status, 409);
+    assert.equal(f.counts().begins, 1);
+});
+
+test("remote HTTP cannot submit a recovery key or archive", async (t) => {
+    const f = await fixture({ publicOrigin: "http://stash.example.test" });
+    t.after(() => f.server.close());
+
+    const denied = await f.begin(4, { encryptionKey: "a".repeat(64) });
+    assert.equal(denied.status, 400);
+    assert.deepEqual(await denied.json(), {
+        code: "insecure_recovery_transport",
+        error: "Recovery could not complete.",
+    });
+    assert.equal(f.counts().begins, 0);
+
+    const token = f.headers.cookie.match(
+        /\bstashRecovery=([a-f0-9]{64})\b/,
+    )?.[1];
+    assert.ok(token);
+    f.operations.set(token, {
+        id: randomUUID(),
+        source: "upload",
+        phase: "awaiting_upload",
+        totalBytes: 4,
+    });
+    const status = await fetch(`${f.origin}/_core/setup/recovery/status`, {
+        headers: f.headers,
+    });
+    assert.equal(status.status, 200);
+    assert.equal(
+        recoveryPollSchema.parse(await status.json()).operation?.phase,
+        "awaiting_upload",
+    );
+
+    const rejectedUpload = await upload(
+        `${f.origin}/_core/setup/recovery/upload`,
+        {
+            ...f.headers,
+            "content-type": "application/octet-stream",
+            "content-length": "4",
+        },
+        ["test"],
+    );
+    assert.equal(rejectedUpload, 400);
+    assert.equal(f.counts().chunks, 0);
+});
+
+test("accepts the configured public HTTPS origin behind a reverse proxy", async (t) => {
+    const f = await fixture({ publicOrigin: "https://stash.example.test" });
+    t.after(() => f.server.close());
+
+    const admitted = await f.begin(4, { encryptionKey: "a".repeat(64) });
+    assert.equal(admitted.status, 202);
     assert.equal(f.counts().begins, 1);
 });
 

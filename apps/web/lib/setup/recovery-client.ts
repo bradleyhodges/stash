@@ -1,8 +1,10 @@
 import {
+    isSecureRecoveryOrigin,
     type RecoveryErrorCode,
     type RecoveryInput,
     recoveryPollSchema,
     recoveryStatusSchema,
+    recoveryTransportMessage,
 } from "@repo/setup/recovery";
 import { recoveryKeyFile } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
@@ -12,6 +14,7 @@ const messages: Record<
     string
 > = {
     invalid_input: "Check the backup and recovery key, then try again.",
+    insecure_recovery_transport: recoveryTransportMessage,
     configured: "This instance already has an account. Sign in to continue.",
     busy: "Another recovery is in progress. Check its progress before trying again.",
     unavailable:
@@ -72,6 +75,13 @@ const requestRecovery = async <T>(
     signal: AbortSignal,
     init: RequestInit = {},
 ): Promise<T> => {
+    if (
+        (path === "begin" || path === "upload") &&
+        typeof location !== "undefined" &&
+        !isSecureRecoveryOrigin(location.origin)
+    )
+        throw new RecoveryRequestError("insecure_recovery_transport");
+
     const response = await fetch(`/_core/setup/recovery/${path}`, {
         ...init,
         credentials: "same-origin",

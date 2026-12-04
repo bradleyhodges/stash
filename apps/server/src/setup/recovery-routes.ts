@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Readable, Transform } from "node:stream";
 
 import {
+    isSecureRecoveryOrigin,
     MAX_RECOVERY_UPLOAD_BYTES,
     recoveryInputSchema,
     recoveryStatusSchema,
@@ -35,6 +36,13 @@ const accessToken = (request: FastifyRequest): string => {
     const token = readSetupCookie(request, cookieName);
     if (!validToken(token)) throw new RecoveryServiceError("access_denied");
     return token;
+};
+
+/** Setup's origin check runs first; recovery also requires a private transport. */
+const requireRecoveryTransport = (request: FastifyRequest): void => {
+    const origin = request.headers.origin;
+    if (typeof origin !== "string" || !isSecureRecoveryOrigin(origin))
+        throw new RecoveryServiceError("insecure_recovery_transport");
 };
 
 interface Options {
@@ -76,9 +84,12 @@ export const recoveryRoutes =
                 clientStatus ??
                 (code === "access_denied"
                     ? 403
-                    : ["invalid_input", "invalid_backup", "wrong_key"].includes(
-                            code,
-                        )
+                    : [
+                            "invalid_input",
+                            "insecure_recovery_transport",
+                            "invalid_backup",
+                            "wrong_key",
+                        ].includes(code)
                       ? 400
                       : code === "too_large"
                         ? 413
@@ -95,18 +106,26 @@ export const recoveryRoutes =
             "application/octet-stream",
             (_request, payload, done) => done(null, payload),
         );
-        scope.post("/begin", { bodyLimit: 16_384 }, async (request, reply) => {
-            const input = recoveryInputSchema.safeParse(request.body);
-            if (!input.success) throw new RecoveryServiceError("invalid_input");
-            if (!(await options.service.available()))
-                throw new RecoveryServiceError("unavailable");
-            const result = await options.service.begin(
-                input.data,
-                accessToken(request),
-                options.signal(request),
-            );
-            return reply.code(202).send(recoveryStatusSchema.parse(result));
-        });
+        scope.post(
+            "/begin",
+            {
+                bodyLimit: 16_384,
+                onRequest: async (request) => requireRecoveryTransport(request),
+            },
+            async (request, reply) => {
+                const input = recoveryInputSchema.safeParse(request.body);
+                if (!input.success)
+                    throw new RecoveryServiceError("invalid_input");
+                if (!(await options.service.available()))
+                    throw new RecoveryServiceError("unavailable");
+                const result = await options.service.begin(
+                    input.data,
+                    accessToken(request),
+                    options.signal(request),
+                );
+                return reply.code(202).send(recoveryStatusSchema.parse(result));
+            },
+        );
         scope.get(
             "/status",
             { config: { maintenanceRead: true, setupRecoveryAccess: true } },
@@ -154,6 +173,7 @@ export const recoveryRoutes =
                 bodyLimit: MAX_RECOVERY_UPLOAD_BYTES,
                 config: { setupRecoveryAccess: true, recoveryUpload: true },
                 onRequest: async (request) => {
+                    requireRecoveryTransport(request);
                     const token = accessToken(request);
                     const operation = await options.service.status(
                         token,
