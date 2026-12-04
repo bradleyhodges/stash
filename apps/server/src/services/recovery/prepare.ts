@@ -1,14 +1,5 @@
-import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import {
-    type FileHandle,
-    lstat,
-    mkdtemp,
-    open,
-    rm,
-    statfs,
-    unlink,
-} from "node:fs/promises";
+import { constants, type Stats } from "node:fs";
+import { lstat, mkdtemp, open, rm, statfs } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
@@ -17,10 +8,7 @@ import {
     meterArchiveFile,
     readArchive,
 } from "../backups/archive.js";
-import {
-    archiveEncryption,
-    openAuthenticatedArchive,
-} from "../backups/archive-crypto.js";
+import { openAuthenticatedArchive } from "../backups/archive-crypto.js";
 import {
     type BackupIntegrity,
     type InstanceSecrets,
@@ -33,9 +21,13 @@ import {
 } from "../backups/private-files.js";
 import {
     type RecoveryDumpInput,
-    type StagedRecoveryDump,
-    stageRecoveryDump,
+    type StagedRecoveryInput,
+    stageRecoveryInput,
 } from "../backups/staged-dump.js";
+import {
+    type CapturedRecoveryArchive,
+    captureRecoveryArchive,
+} from "./capture.js";
 import type { ReplayRecoveryFiles } from "./files.js";
 
 const reserveBytes = 64 * 1024 ** 2;
@@ -51,7 +43,7 @@ export class RecoveryArchiveKeyError extends Error {
 
 interface Options {
     /** A captured upload or verified Pro download; caller retains ownership of this input. */
-    source: string;
+    source: string | CapturedRecoveryArchive;
     /** Dedicated private recovery workspace outside captured application/storage directories. */
     workDirectory: string;
     key?: string;
@@ -117,16 +109,64 @@ const readInstanceMetadata = async (
     }
 };
 
+/** Pin a file source until its owned, bounded copy has finished capturing. */
+const captureFile = async (
+    source: string,
+    before: Stats,
+    path: string,
+    signal: AbortSignal,
+    legacyDigest: boolean,
+): Promise<CapturedRecoveryArchive> => {
+    const file = await open(
+        source,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+    let capture: CapturedRecoveryArchive | undefined;
+    try {
+        try {
+            const actual = await file.stat();
+            if (
+                !actual.isFile() ||
+                actual.ino !== before.ino ||
+                actual.dev !== before.dev ||
+                actual.size !== before.size
+            )
+                throw new Error("Recovery archive changed");
+
+            capture = await captureRecoveryArchive({
+                stream: file.createReadStream({ autoClose: false, signal }),
+                path,
+                size: actual.size,
+                hash: legacyDigest ? "sha256" : "sha512",
+                signal,
+            });
+            const after = await file.stat();
+            if (
+                after.size !== actual.size ||
+                after.mtimeMs !== actual.mtimeMs ||
+                after.ctimeMs !== actual.ctimeMs
+            )
+                throw new Error("Recovery archive changed");
+        } finally {
+            await file.close();
+        }
+        return capture;
+    } catch (error) {
+        await capture?.close();
+        throw error;
+    }
+};
+
 /** Validate a complete independent recovery candidate without modifying live data or the source file. */
 export async function prepareRecovery(
     options: Options,
 ): Promise<PreparedRecovery> {
-    const { signal } = options;
+    const { signal, source } = options;
     const workDirectory = resolve(options.workDirectory);
     const maxArchive = options.maxArchiveBytes ?? MAX_RECOVERY_UPLOAD_BYTES;
     const maxExpanded = options.maxExpandedBytes ?? expandedLimit;
     if (
-        !isAbsolute(options.source) ||
+        (typeof source === "string" && !isAbsolute(source)) ||
         !isAbsolute(options.workDirectory) ||
         workDirectory === parse(workDirectory).root ||
         maxArchive > MAX_RECOVERY_UPLOAD_BYTES ||
@@ -138,27 +178,27 @@ export async function prepareRecovery(
         throw new Error("Invalid recovery workspace or limits");
     signal.throwIfAborted();
     await privateDirectory(workDirectory);
-    const before = await lstat(options.source);
+    const before = typeof source === "string" ? await lstat(source) : undefined;
+    const sourceSize =
+        typeof source === "string" ? (before?.size ?? 0) : source.size;
     if (
-        !before.isFile() ||
-        before.isSymbolicLink() ||
-        before.size < 3 ||
-        before.size > maxArchive
+        (before && (!before.isFile() || before.isSymbolicLink())) ||
+        sourceSize < 3 ||
+        sourceSize > maxArchive
     )
         throw new Error("Invalid recovery archive");
-    if ((await freeBytes(workDirectory)) < before.size)
+    if (before && (await freeBytes(workDirectory)) < before.size)
         throw new Error("Insufficient recovery workspace");
     const staging = await mkdtemp(join(workDirectory, "candidate-"));
-    const captured = join(staging, "archive.stashbackup");
-    let capturedFile: FileHandle | undefined;
-    let databaseDump: StagedRecoveryDump | undefined;
+    let ownedCapture: CapturedRecoveryArchive | undefined;
+    let databaseDump: StagedRecoveryInput | undefined;
     let instanceSecrets: InstanceSecrets | undefined;
 
     /** Drop the anonymous captures before removing the recovery workspace. */
     const dispose = async () => {
         const results = await Promise.allSettled([
             databaseDump?.close(),
-            capturedFile?.close(),
+            ownedCapture?.close(),
         ]);
         const failures = results.flatMap((result) =>
             result.status === "rejected" ? [result.reason] : [],
@@ -176,64 +216,26 @@ export async function prepareRecovery(
     };
 
     try {
-        const archive = await open(captured, "wx+", 0o600);
-        capturedFile = archive;
-        // This descriptor remains private until the last replay and is never reopened by path.
-        await unlink(captured);
         const legacyDigest = options.expected?.sha256 !== undefined;
-        const digest = createHash(legacyDigest ? "sha256" : "sha512");
-        let size = 0;
-        const file = await open(
-            options.source,
-            constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-        );
-        try {
-            const actual = await file.stat();
-            if (
-                !actual.isFile() ||
-                actual.ino !== before.ino ||
-                actual.dev !== before.dev ||
-                actual.size !== before.size
-            )
-                throw new Error("Recovery archive changed");
+        if (typeof source === "string" && before)
+            ownedCapture = await captureFile(
+                source,
+                before,
+                join(staging, "archive.stashbackup"),
+                signal,
+                legacyDigest,
+            );
 
-            /** Hash the exact bounded bytes written to the private copy. */
-            const capture = async function* () {
-                for await (const chunk of file.createReadStream({
-                    autoClose: false,
-                    signal,
-                })) {
-                    size += chunk.length;
-                    if (size > before.size)
-                        throw new Error("Recovery archive exceeds its limit");
-                    digest.update(chunk);
-                    yield chunk;
-                }
-            };
-            await archive.writeFile(capture(), { signal });
-            const after = await file.stat();
-            if (
-                size !== before.size ||
-                after.size !== before.size ||
-                after.mtimeMs !== actual.mtimeMs ||
-                after.ctimeMs !== actual.ctimeMs
-            )
-                throw new Error("Recovery archive changed");
-        } finally {
-            await file.close();
-        }
-        const checksum = digest.digest("hex");
-        const header = Buffer.alloc(8);
-        await archive.read(header, 0, header.length, 0);
-        const encryption = archiveEncryption(header) ?? "none";
-        if (
-            encryption === "none" &&
-            !header.subarray(0, 3).equals(Buffer.from([31, 139, 8]))
-        )
+        const archive = typeof source === "string" ? ownedCapture : source;
+        if (!archive) throw new Error("Invalid recovery archive");
+
+        const { size, hash, checksum, encryption } = archive;
+        if (encryption === "none" && !archive.gzip)
             throw new Error("Unsupported recovery archive");
         if (
             options.expected &&
             (options.expected.size !== size ||
+                hash !== (legacyDigest ? "sha256" : "sha512") ||
                 (options.expected.sha512 ?? options.expected.sha256) !==
                     checksum ||
                 options.expected.encryption !== encryption)
@@ -242,14 +244,7 @@ export async function prepareRecovery(
 
         let openPayload: (signal?: AbortSignal) => AsyncIterable<Buffer>;
         if (encryption === "none") {
-            openPayload = async function* (readSignal?: AbortSignal) {
-                yield* archive.createReadStream({
-                    start: 0,
-                    end: size - 1,
-                    autoClose: false,
-                    signal: readSignal,
-                });
-            };
+            openPayload = archive.stream;
         } else {
             if (!options.key || !/^[a-f0-9]{64}$/i.test(options.key))
                 throw new RecoveryArchiveKeyError();
@@ -257,7 +252,7 @@ export async function prepareRecovery(
             const key = Buffer.from(options.key, "hex");
             try {
                 openPayload = await openAuthenticatedArchive(
-                    archive,
+                    archive.file,
                     key,
                     signal,
                 );
@@ -278,10 +273,11 @@ export async function prepareRecovery(
             { source: openPayload(signal), limits, signal },
             async (entry) => {
                 if (entry.name === "database.dump") {
-                    databaseDump = await stageRecoveryDump(
+                    databaseDump = await stageRecoveryInput(
                         join(staging, "database.dump"),
                         await meterArchiveFile(entry, staging, signal),
                         signal,
+                        "database",
                     );
                 } else if (entry.name === "instance.json") {
                     instanceSecrets = await readInstanceMetadata(
@@ -296,9 +292,9 @@ export async function prepareRecovery(
 
         await options.validateDump(databaseDump, staging, signal);
         signal.throwIfAborted();
-        if (!hasRecoveryFiles) {
-            await archive.close();
-            capturedFile = undefined;
+        if (!hasRecoveryFiles && ownedCapture) {
+            await ownedCapture.close();
+            ownedCapture = undefined;
         }
 
         /** Decompress the same verified bytes directly into the file transaction's destination writers. */

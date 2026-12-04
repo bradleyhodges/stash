@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -145,6 +146,32 @@ test("real HTTP upload and download stream exact archive bytes without credentia
         ),
     );
     assert.deepEqual(await readFile(target), bytes);
+    await downloadArchive(
+        send,
+        new URL(downloadUrl),
+        async (stream, expected, signal) => {
+            assert.deepEqual(expected, metadata);
+            assert.deepEqual(await buffer(stream), bytes);
+            signal.throwIfAborted();
+        },
+        metadata,
+        new AbortController().signal,
+        3000,
+    );
+    await assert.rejects(
+        downloadArchive(
+            send,
+            new URL(downloadUrl),
+            async (stream) => {
+                await buffer(stream);
+                assert.fail("A bad checksum cannot finish the stream");
+            },
+            { ...metadata, sha256: "0".repeat(64) },
+            new AbortController().signal,
+            3000,
+        ),
+        { code: "backup_invalid" },
+    );
     const invalid = join(directory, "invalid.stash");
     await assert.rejects(
         downloadArchive(

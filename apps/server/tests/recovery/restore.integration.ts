@@ -110,6 +110,9 @@ test("a real encrypted older backup restores through isolated schemas with new c
         () => `stash_restore_pipeline_${randomBytes(10).toString("hex")}`,
     );
     const clients: pg.Client[] = [];
+    let capture:
+        | Awaited<ReturnType<typeof roundTripProBackup>>["source"]
+        | undefined;
     await admin.connect();
     try {
         if (proCheckout) {
@@ -268,6 +271,8 @@ test("a real encrypted older backup restores through isolated schemas with new c
                       : undefined,
               })
             : { source: encrypted };
+        if (typeof restoreInput.source !== "string")
+            capture = restoreInput.source;
         if (proCheckout)
             t.diagnostic(
                 supabase
@@ -497,6 +502,7 @@ test("a real encrypted older backup restores through isolated schemas with new c
             },
         );
     } finally {
+        await capture?.close();
         for (const client of clients) await client.end();
         for (const name of names)
             await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH(FORCE)`);

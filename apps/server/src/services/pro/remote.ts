@@ -23,6 +23,7 @@ import {
     remoteReserveRequest,
 } from "./remote-contracts.js";
 import {
+    type ArchiveDownloadDestination,
     downloadArchive,
     uploadArchive,
     validateSignedUrl,
@@ -389,7 +390,7 @@ export function createRemoteBackupTransport(
         },
         async download(
             auth: InstanceAuth,
-            destination: string,
+            destination: ArchiveDownloadDestination,
             signal: AbortSignal,
         ) {
             try {

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
     mkdir,
     mkdtemp,
+    readdir,
     readFile,
     rm,
     rmdir,
@@ -11,8 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { gzipSync } from "node:zlib";
 
 import type { RecoveryStatus } from "@repo/setup/recovery";
 
@@ -108,6 +111,34 @@ test("recovery diagnostics retain the original failure and operation stage witho
     });
 });
 
+test("legacy uploads only expose a sealed replay across a split gzip header", async (t) => {
+    const bytes = gzipSync("historical backup contents");
+    const f = await fixture(t, {
+        restore: async (options) => {
+            assert.deepEqual(await readdir(options.directory), []);
+            assert(typeof options.source !== "string");
+            assert.equal(options.source.encryption, "none");
+            assert.deepEqual(await buffer(options.source.stream()), bytes);
+            return { cleanupRequired: false };
+        },
+    });
+    await f.service.begin(
+        { source: "upload", encryptionKey: "", archiveSize: bytes.length },
+        token,
+        signal(),
+    );
+    await f.service.upload(
+        token,
+        Readable.from([
+            bytes.subarray(0, 1),
+            bytes.subarray(1, 2),
+            bytes.subarray(2),
+        ]),
+        signal(),
+    );
+    assert.equal((await terminal(f.service)).phase, "completed");
+});
+
 test("admission is cookie-owned and idempotent, streams exact bytes, and persists no keys", async (t) => {
     const bytes = Buffer.from("private archive bytes");
     let restoreStarted = false;
@@ -118,7 +149,9 @@ test("admission is cookie-owned and idempotent, streams exact bytes, and persist
     const f = await fixture(t, {
         restore: async (options) => {
             restoreStarted = true;
-            assert.deepEqual(await readFile(options.source), bytes);
+            assert(typeof options.source !== "string");
+            assert.equal(options.source.encryption, "none");
+            assert.deepEqual(await buffer(options.source.stream()), bytes);
             assert.equal(options.encryptionKey, key);
             await options.restoring();
             await pending;
@@ -351,16 +384,20 @@ test("Pro recovery activates the supplied key, checks capacity and passes verifi
                 order.push("metadata");
                 return remote;
             },
-            downloadRemote: async (path) => {
+            downloadRemote: async (receive) => {
                 order.push("download");
-                await writeFile(path, bytes);
+                assert(typeof receive !== "string");
+                await receive(Readable.from(bytes), remote, signal());
                 return remote;
             },
         },
         restore: async (options) => {
             order.push("restore");
             assert.deepEqual(options.expected, remote);
-            assert.deepEqual(await readFile(options.source), bytes);
+            assert.deepEqual(await readdir(options.directory), []);
+            assert(typeof options.source !== "string");
+            assert.equal(options.source.encryption, "none");
+            assert.deepEqual(await buffer(options.source.stream()), bytes);
             return { cleanupRequired: false };
         },
     });

@@ -310,22 +310,29 @@ export async function uploadArchive(
     }
 }
 
-/** Create an exclusive private archive; a failed download never leaves a restore candidate. */
+export type ArchiveDownloadDestination =
+    | string
+    | ((
+          stream: AsyncIterable<Buffer>,
+          expected: RemoteBackup,
+          signal: AbortSignal,
+      ) => Promise<void>);
+
+/** Deliver a verified stream to a caller or create an exclusive private archive. */
 export async function downloadArchive(
     fetcher: typeof fetch,
     url: URL,
-    destination: string,
+    destination: ArchiveDownloadDestination,
     expected: RemoteBackup,
     signal: AbortSignal,
     timeoutMs: number,
 ): Promise<void> {
-    if (!isAbsolute(destination)) throw new ProError("backup_invalid");
-    const directory = dirname(destination);
-    const staging = join(directory, `.download-${randomUUID()}.tmp`);
+    if (typeof destination === "string" && !isAbsolute(destination))
+        throw new ProError("backup_invalid");
     const limit = deadline(signal, timeoutMs);
     let response: Response | undefined;
     let file: Awaited<ReturnType<typeof open>> | undefined;
-    let created = false;
+    let staging: string | undefined;
     let failure: ProError | undefined;
     let output:
         | ReturnType<Awaited<ReturnType<typeof open>>["createWriteStream"]>
@@ -347,17 +354,32 @@ export async function downloadArchive(
                 response.headers.get("Content-Encoding") !== "identity")
         )
             throw new ProError("invalid_response");
-        file = await open(staging, "wx", 0o600);
-        created = true;
-        output = file.createWriteStream({ autoClose: false });
         const body = response.body;
-        await pipeline(
-            (streamOptions) =>
-                responseChunks(body, streamOptions?.signal ?? limit.signal),
-            counter(expected),
-            output,
-            { signal: limit.signal },
-        );
+        const source = (options?: { signal?: AbortSignal }) =>
+            responseChunks(body, options?.signal ?? limit.signal);
+        if (typeof destination !== "string") {
+            await pipeline(
+                source,
+                counter(expected),
+                async (stream, options) =>
+                    destination(
+                        stream,
+                        expected,
+                        options?.signal ?? limit.signal,
+                    ),
+                { signal: limit.signal },
+            );
+            return;
+        }
+
+        const directory = dirname(destination);
+        const temporary = join(directory, `.download-${randomUUID()}.tmp`);
+        file = await open(temporary, "wx", 0o600);
+        staging = temporary;
+        output = file.createWriteStream({ autoClose: false });
+        await pipeline(source, counter(expected), output, {
+            signal: limit.signal,
+        });
         await file.sync();
         // The stream retains a FileHandle reference until destroyed, even after finish.
         output.destroy();
@@ -379,7 +401,7 @@ export async function downloadArchive(
     // Attempt both cleanup steps and retain the original transfer failure if cleanup also fails.
     const cleanup: unknown[] = [];
     await file?.close().catch((error: unknown) => cleanup.push(error));
-    if (created)
+    if (staging)
         await unlink(staging).catch((error: unknown) => cleanup.push(error));
     if (cleanup.length)
         throw new ProError("storage_unavailable", undefined, undefined, {

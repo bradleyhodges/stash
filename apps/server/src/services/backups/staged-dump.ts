@@ -15,7 +15,10 @@ import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "./contracts.js";
 import { backupWriteBudget } from "./private-files.js";
 
 const AUTH_TAG_LENGTH = 16;
-const DUMP_CONTEXT = Buffer.from("stash:backup:staging:database");
+const STAGING_CONTEXT = {
+    database: Buffer.from("stash:backup:staging:database"),
+    archive: Buffer.from("stash:backup:staging:archive"),
+};
 
 export type DatabaseDumpSource =
     | string
@@ -27,7 +30,7 @@ export interface RecoveryDumpInput {
     stream(signal?: AbortSignal): AsyncIterable<Buffer>;
 }
 
-export interface StagedRecoveryDump extends RecoveryDumpInput {
+export interface StagedRecoveryInput extends RecoveryDumpInput {
     close(): Promise<void>;
 }
 
@@ -42,12 +45,12 @@ const ephemeralKey = () => {
 };
 
 /** Encrypt one staging stream and make its authenticated bytes available to independent readers. */
-const createDumpSeal = () => {
+const createSeal = (context: Buffer) => {
     const key = ephemeralKey();
     const nonce = randomBytes(12);
     const options = { authTagLength: AUTH_TAG_LENGTH };
     const cipher = createCipheriv("chacha20-poly1305", key, nonce, options);
-    cipher.setAAD(DUMP_CONTEXT);
+    cipher.setAAD(context);
 
     const finalize = () => {
         const tag = cipher.getAuthTag();
@@ -58,7 +61,7 @@ const createDumpSeal = () => {
                 nonce,
                 options,
             );
-            decipher.setAAD(DUMP_CONTEXT);
+            decipher.setAAD(context);
             decipher.setAuthTag(tag);
             return decipher;
         };
@@ -99,7 +102,7 @@ export const stageDatabaseDump = async (
         }
     };
 
-    const seal = encrypted ? createDumpSeal() : undefined;
+    const seal = encrypted ? createSeal(STAGING_CONTEXT.database) : undefined;
     const output = new PassThrough();
     const destination = createWriteStream(path, {
         flags: "wx",
@@ -128,18 +131,19 @@ export const stageDatabaseDump = async (
     }
 };
 
-/** Seal the extracted dump in a private file and replay it from the same descriptor. */
-export const stageRecoveryDump = async (
+/** Seal recovery input in a private file and replay it from the same descriptor. */
+export const stageRecoveryInput = async (
     path: string,
     source: AsyncIterable<Uint8Array>,
     signal: AbortSignal,
-): Promise<StagedRecoveryDump> => {
+    purpose: keyof typeof STAGING_CONTEXT,
+): Promise<StagedRecoveryInput> => {
     signal.throwIfAborted();
     const file = await open(path, "wx+", 0o600);
     try {
         // Remove the directory entry before writing ciphertext. Closing the descriptor discards it.
         await unlink(path);
-        const seal = createDumpSeal();
+        const seal = createSeal(STAGING_CONTEXT[purpose]);
         const encrypted = async function* () {
             for await (const chunk of source) {
                 signal.throwIfAborted();
@@ -151,7 +155,7 @@ export const stageRecoveryDump = async (
         const { size } = await file.stat();
         const createDecipher = seal.finalize();
 
-        /** Each native tool gets its own position and authenticated stream. */
+        /** Each reader gets its own position and authenticated stream. */
         const stream = async function* (readSignal?: AbortSignal) {
             const decipher = createDecipher();
             const buffer = Buffer.alloc(256 * 1024);
@@ -164,7 +168,7 @@ export const stageRecoveryDump = async (
                     Math.min(buffer.length, size - position),
                     position,
                 );
-                if (!bytesRead) throw new Error("Recovery dump changed");
+                if (!bytesRead) throw new Error("Recovery staging changed");
 
                 position += bytesRead;
                 yield decipher.update(buffer.subarray(0, bytesRead));

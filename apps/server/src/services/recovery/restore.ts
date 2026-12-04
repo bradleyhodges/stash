@@ -9,6 +9,7 @@ import type { Environment } from "../../config.js";
 import type { BackupIntegrity } from "../backups/contracts.js";
 import { validateDatabaseDump } from "../backups/database.js";
 import type { BackupServiceOptions } from "../backups/service.js";
+import type { CapturedRecoveryArchive } from "./capture.js";
 import {
     type RecoveryDatabaseCandidate,
     readRecoveryDatabase,
@@ -33,7 +34,7 @@ import {
  */
 export const restoreArchive = async (options: {
     id: string;
-    source: string;
+    source: string | CapturedRecoveryArchive;
     directory: string;
     encryptionKey: string;
     expected?: BackupIntegrity;

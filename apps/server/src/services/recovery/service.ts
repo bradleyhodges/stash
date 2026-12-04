@@ -27,6 +27,10 @@ import { servicePaths } from "../paths.js";
 import { ProError } from "../pro/errors.js";
 import type { RemoteBackup } from "../pro/remote-contracts.js";
 import type { ProService } from "../pro/service.js";
+import {
+    type CapturedRecoveryArchive,
+    captureRecoveryArchive,
+} from "./capture.js";
 import { resolveRecoveryCommit } from "./commit.js";
 import { configuration } from "./database-resources.js";
 import {
@@ -318,7 +322,7 @@ export const createRecoveryService = (
                 shutdown.signal,
             ]);
             const workDirectory = workspace(record.status.id);
-            const source = join(workDirectory, "input.stashbackup");
+            const inputPath = join(workDirectory, "input.stashbackup");
             let accepted = false;
             let published = false;
             let inputValue: RecoveryInput | undefined = input.data;
@@ -369,6 +373,7 @@ export const createRecoveryService = (
                                     );
                                 await persist(record);
                             };
+                            let capture: CapturedRecoveryArchive | undefined;
                             try {
                                 signal.throwIfAborted();
                                 if (
@@ -432,9 +437,9 @@ export const createRecoveryService = (
                                         locked,
                                         upload.signal,
                                     ]);
-                                    await captureRecoveryUpload({
+                                    capture = await captureRecoveryUpload({
                                         stream: upload.stream,
-                                        path: source,
+                                        path: inputPath,
                                         size: inputValue.archiveSize,
                                         signal: captureSignal,
                                         progress: (bytes) => {
@@ -461,7 +466,29 @@ export const createRecoveryService = (
                                     record.status.totalBytes = remote.size;
                                     await save();
                                     expected = await options.pro.downloadRemote(
-                                        source,
+                                        async (stream, receipt, signal) => {
+                                            // The current object can change while the client obtains a fresh grant.
+                                            if (receipt.size !== remote.size) {
+                                                await requireRecoverySpace(
+                                                    workDirectory,
+                                                    receipt.size,
+                                                );
+                                                record.status.totalBytes =
+                                                    receipt.size;
+                                            }
+                                            capture =
+                                                await captureRecoveryArchive({
+                                                    stream,
+                                                    size: receipt.size,
+                                                    path: inputPath,
+                                                    hash:
+                                                        receipt.sha256 ===
+                                                        undefined
+                                                            ? "sha512"
+                                                            : "sha256",
+                                                    signal,
+                                                });
+                                        },
                                         locked,
                                     );
                                     record.status.bytesReceived = expected.size;
@@ -469,6 +496,11 @@ export const createRecoveryService = (
                                     throw new RecoveryServiceError(
                                         "invalid_input",
                                     );
+                                if (!capture)
+                                    throw new RecoveryServiceError(
+                                        "invalid_backup",
+                                    );
+
                                 record.status.phase = "validating";
                                 await save();
                                 operation.upload?.resolve({ ...record.status });
@@ -477,7 +509,7 @@ export const createRecoveryService = (
                                     options.restore ?? restoreArchive
                                 )({
                                     id: record.status.id,
-                                    source,
+                                    source: capture,
                                     directory: workDirectory,
                                     encryptionKey: inputValue.encryptionKey,
                                     expected,
@@ -507,6 +539,15 @@ export const createRecoveryService = (
                                 if (published && ownsLock()) await save();
                                 else if (!ownsLock()) initialized = false;
                             } finally {
+                                await capture
+                                    ?.close()
+                                    .catch((error: unknown) =>
+                                        report(
+                                            "storage_unavailable",
+                                            error,
+                                            "cleanup",
+                                        ),
+                                    );
                                 if (ownsLock()) {
                                     try {
                                         await cleanupRecoveryOperation(

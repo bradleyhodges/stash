@@ -12,6 +12,10 @@ import type { BackupRecord } from "../../src/services/backups/contracts.js";
 import { ProError } from "../../src/services/pro/errors.js";
 import type { RemoteBackup } from "../../src/services/pro/remote-contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
+import {
+    type CapturedRecoveryArchive,
+    captureRecoveryArchive,
+} from "../../src/services/recovery/capture.js";
 import { proFixtureKey } from "../pro/state-fixture.js";
 
 const bindingVars = {
@@ -98,12 +102,12 @@ export const fixtureBackupLimit = 50 * 1024 * 1024;
 
 /** Check the stored bytes independently of the client without loading the archive into memory. */
 const checkArchiveBytes = async (
-    path: string,
+    stream: AsyncIterable<Buffer>,
 ): Promise<{ size: number; sha512: string }> => {
     const digest = createHash("sha512");
     const magic = Buffer.alloc(8);
     let size = 0;
-    for await (const chunk of createReadStream(path)) {
+    for await (const chunk of stream) {
         if (size < magic.length)
             chunk.copy(magic, size, 0, magic.length - size);
         size += chunk.length;
@@ -121,7 +125,7 @@ const exerciseBackup = async (
     verifyPending: () => Promise<void>,
     corruptNextUpload: () => void,
     retireFailedUpload?: (backup: RemoteBackup) => Promise<void>,
-): Promise<{ source: string; expected: RemoteBackup }> => {
+): Promise<{ source: CapturedRecoveryArchive; expected: RemoteBackup }> => {
     const service = createProService({
         dataDirectory: join(options.root, "pro-client"),
         encryptionKey: proFixtureKey,
@@ -136,8 +140,11 @@ const exerciseBackup = async (
         }),
         backupPollWait: verifyPending,
     });
+    let capture: CapturedRecoveryArchive | undefined;
     try {
-        const archive = await checkArchiveBytes(options.archive);
+        const archive = await checkArchiveBytes(
+            createReadStream(options.archive),
+        );
         const now = Date.now();
         const record: BackupRecord = {
             version: 1,
@@ -189,16 +196,33 @@ const exerciseBackup = async (
         );
         if (retireFailedUpload) await retireFailedUpload(first);
 
-        const source = join(options.root, "downloaded.stashbackup");
         const downloadStarted = performance.now();
-        const expected = await service.downloadRemote(source);
+        const expected = await service.downloadRemote(
+            async (stream, receipt, signal) => {
+                capture = await captureRecoveryArchive({
+                    stream,
+                    path: join(options.root, "downloaded.stashbackup"),
+                    size: receipt.size,
+                    signal,
+                });
+            },
+        );
         options.diagnostic?.(
             `Downloaded and verified the checksum in ${Math.round(performance.now() - downloadStarted)} ms`,
         );
         assert.deepEqual(expected, first);
-        assert.deepEqual(await checkArchiveBytes(source), archive);
+        assert.ok(capture && capture.encryption !== "none");
+        assert.deepEqual(
+            await checkArchiveBytes(
+                capture.file.createReadStream({ autoClose: false, start: 0 }),
+            ),
+            archive,
+        );
 
-        return { source, expected };
+        return { source: capture, expected };
+    } catch (error) {
+        await capture?.close();
+        throw error;
     } finally {
         await service.close();
     }
@@ -286,7 +310,7 @@ const digestSink = (algorithm: "SHA-256" | "SHA-512"): DigestSink => {
 /** Upload and verify real Stash bytes on the Pro branch, then download the verified archive. */
 export const roundTripProBackup = async (
     options: BackupFixtureOptions,
-): Promise<{ source: string; expected: RemoteBackup }> => {
+): Promise<{ source: CapturedRecoveryArchive; expected: RemoteBackup }> => {
     // The PostgREST and Storage substitutes route only fixture traffic. Require a local cluster.
     const databaseUrl = new URL(options.ownerUrl);
     assert.ok(["127.0.0.1", "[::1]"].includes(databaseUrl.hostname));

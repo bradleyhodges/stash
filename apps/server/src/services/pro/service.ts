@@ -15,6 +15,7 @@ import { metadataSchema, productKeySchema } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import { createRemoteBackupTransport, type RemoteOptions } from "./remote.js";
+import type { ArchiveDownloadDestination } from "./remote-streams.js";
 import {
     type Credentials,
     createProStateStore,
@@ -248,7 +249,10 @@ export function createProService(options: ProServiceOptions) {
                     operationSignal,
                 );
             }, signal),
-        downloadRemote: (destination: string, signal?: AbortSignal) =>
+        downloadRemote: (
+            destination: ArchiveDownloadDestination,
+            signal?: AbortSignal,
+        ) =>
             run(async (operationSignal) => {
                 const state = await store.read();
                 if (!state?.active) throw new ProError("not_activated");
