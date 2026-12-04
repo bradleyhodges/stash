@@ -18,6 +18,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { promisify } from "node:util";
 
+import { createNetworkClient } from "@repo/network/client";
 import type { NetworkSettings } from "@repo/network/settings";
 
 import { createProNetwork } from "../src/services/network-policy.js";
@@ -204,6 +205,31 @@ test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the p
             network.fetch(`https://localhost:${port}`),
             (error: unknown) => /SSL.*HANDSHAKE/.test(tlsErrorCode(error)),
         );
+
+    // Only the selected origin requires a hybrid group and ChaCha in the shared client.
+    const scoped = createNetworkClient(
+        async () => ({
+            ...settings,
+            is_network_use_custom_dns_resolver: false,
+        }),
+        undefined,
+        (origin: string) =>
+            origin === `https://localhost:${aesOnly}`
+                ? {
+                      minVersion: "TLSv1.3",
+                      ciphers: chacha,
+                      ecdhCurve: hybrid,
+                  }
+                : undefined,
+    );
+    t.after(scoped.close);
+    await assert.rejects(scoped.fetch(`https://localhost:${aesOnly}`), {
+        name: "TypeError",
+    });
+    const otherOrigin = await scoped.fetch(
+        `https://localhost:${classicalOnly}`,
+    );
+    assert.equal(await otherOrigin.text(), chacha);
 
     const untrusted = await listen({ ciphers: chacha, ecdhCurve: hybrid });
     setDefaultCACertificates(trusted);

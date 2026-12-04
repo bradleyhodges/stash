@@ -2,6 +2,7 @@ import { isAbsolute, join } from "node:path";
 
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { createNetworkClient } from "@repo/network/client";
+import { fetchTlsErrorCause, hybridFetchTls } from "@repo/network/dispatcher";
 import type { DnsDependencies } from "@repo/network/dns";
 import { type NetworkSettings, networkPolicy } from "@repo/network/settings";
 import { z } from "zod";
@@ -36,19 +37,6 @@ const snapshotSchema = z.strictObject({
     settings: settingsSchema,
 });
 const defaults = instanceConfigFields.parse({});
-// Both Pro's Workers and signed Supabase Storage endpoints support this hybrid group.
-const proFetchTls = {
-    minVersion: "TLSv1.3",
-    ciphers: "TLS_CHACHA20_POLY1305_SHA256",
-    ecdhCurve: "X25519MLKEM768",
-} as const;
-const certificateErrors = new Set([
-    "DEPTH_ZERO_SELF_SIGNED_CERT",
-    "SELF_SIGNED_CERT_IN_CHAIN",
-    "UNABLE_TO_GET_ISSUER_CERT",
-    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-]);
 const unavailableCodes = new Set([
     "ECONNREFUSED",
     "ECONNRESET",
@@ -250,7 +238,7 @@ export function createProNetwork(options: Options) {
 
         return operation;
     }
-    const client = createNetworkClient(load, options.dns, proFetchTls);
+    const client = createNetworkClient(load, options.dns, hybridFetchTls);
 
     return {
         /** Keep TLS failures actionable for API requests and signed backup transfers. */
@@ -261,15 +249,8 @@ export function createProNetwork(options: Options) {
             try {
                 return await client.fetch(input, init);
             } catch (error) {
-                // Native fetch wraps the TLS exception in a TypeError.
-                const cause = error instanceof TypeError ? error.cause : null;
-                if (
-                    cause instanceof Error &&
-                    "code" in cause &&
-                    typeof cause.code === "string" &&
-                    (/^(?:ERR_SSL_|ERR_TLS_|CERT_)/.test(cause.code) ||
-                        certificateErrors.has(cause.code))
-                )
+                const cause = fetchTlsErrorCause(error);
+                if (cause)
                     throw new ProError("pro_tls_failed", undefined, undefined, {
                         cause,
                     });

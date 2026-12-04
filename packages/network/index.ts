@@ -1,17 +1,24 @@
 import "server-only";
 
 import { createNetworkClient } from "./client";
+import { hybridFetchTls } from "./dispatcher";
 
 export type { ConfiguredHttpsOptions } from "./client";
 
-const client = createNetworkClient(async () => {
-    // Liveness and shutdown must work before credentials and database recovery.
-    const { getInstanceConfig } = await import(
-        "@repo/database/instance-config"
-    );
+const client = createNetworkClient(
+    async () => {
+        // Liveness and shutdown must work before credentials and database recovery.
+        const { getInstanceConfig } = await import(
+            "@repo/database/instance-config"
+        );
 
-    return getInstanceConfig();
-});
+        return getInstanceConfig();
+    },
+    undefined,
+    // Redbark's public API carries bank data and supports hybrid TLS with ChaCha.
+    (origin) =>
+        origin === "https://api.redbark.com" ? hybridFetchTls : undefined,
+);
 
 /** Fetch using the current instance DNS policy and an absolute request/body deadline. */
 export const configuredFetch = client.fetch;

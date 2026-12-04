@@ -32,6 +32,8 @@ const messages = {
     rate_limited: "Too many setup attempts. Please try again in a minute.",
     redbark_required: "Enter a Redbark API key to continue.",
     redbark_invalid: "The Redbark API key could not be verified.",
+    redbark_tls_failed:
+        "Stash could not connect securely to Redbark. Check this server’s trusted certificates and TLS proxy settings before retrying.",
     redbark_scopes: "The Redbark API key is missing required permissions.",
     redbark_plan: "Your Redbark account needs API access enabled.",
     unavailable: "Setup is temporarily unavailable. Please try again shortly.",

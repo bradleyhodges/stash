@@ -2,7 +2,7 @@ import type { Agent as HttpsAgent } from "node:https";
 
 import { Dispatcher1Wrapper } from "undici";
 
-import { type FetchTlsPolicy, NetworkDispatcher } from "./dispatcher";
+import { type FetchTls, NetworkDispatcher } from "./dispatcher";
 import { type DnsDependencies, NetworkDns } from "./dns";
 import { NetworkHttpsAgent } from "./https-agent";
 import {
@@ -59,7 +59,7 @@ class NetworkRuntime {
     constructor(
         readonly policy: NetworkPolicy,
         dependencies?: DnsDependencies,
-        fetchTls?: FetchTlsPolicy,
+        fetchTls?: FetchTls,
     ) {
         this.dns = new NetworkDns(policy, dependencies);
         this.dispatcher = new NetworkDispatcher(
@@ -168,7 +168,7 @@ class NetworkRuntime {
 export function createNetworkClient(
     loadSettings: () => Promise<NetworkSettings>,
     dependencies?: DnsDependencies,
-    fetchTls?: FetchTlsPolicy,
+    fetchTls?: FetchTls,
 ) {
     let current: { key: string; runtime: NetworkRuntime } | undefined;
     let loading: Promise<NetworkRuntime> | undefined;
