@@ -1,31 +1,59 @@
 ---
-title: Upgrade a Stash instance
-description: Back up Stash, replace the application image and verify the migrated instance before relying on it.
+title: Upgrade to the latest version
+sidebarTitle: Upgrade Stash
+description: Back up your instance, pull the latest published Stash image or build from stable, and verify the upgrade.
 ---
 
-Upgrade from the directory containing the Compose project you already run. Keep its PostgreSQL and Stash data volumes and the deployment secrets together. Use an image or source revision you have chosen for the upgrade.
+Upgrade the Compose project you already run so the new app uses the same PostgreSQL database, data volumes and secrets. Use the latest published stable image if you can access it. If your installation uses a local image, build the stable source in a separate checkout.
 
 ## Prepare the upgrade
 
-1. Check the running version in **Settings → Application → About** and read the release notes for the target build when available.
-2. [Create an encrypted backup](/features/backups#create-an-encrypted-backup). Download the archive and keep the matching recovery key separately. If the backup protects an important instance, test the restore on disposable volumes.
-3. Keep the original `.env` and record the current image tag. Stop any other Stash app processes using the same database before the new version applies migrations.
+1. Check the running version in **Settings → Application → About** <img src="/images/ui-elements/admin/about-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Read the target release notes for any additional steps. [Stash releases](https://github.com/bradleyhodges/stash/releases)
+2. [Create an encrypted backup](/features/backups#create-an-encrypted-backup). Download the archive and keep the matching recovery key separately. For a restore rehearsal, use a disposable instance and its own volumes.
+3. Keep copies of your deployment files and `.env`. Record the current image tag and image ID so you can identify the old build even if its tag moves. Run the upgrade during a period when users can tolerate a restart. If you run multiple Stash processes against this database, stop the other app processes before the upgrade.
 
-## Replace the Stash container
+## Pull the latest stable image
 
-For a registry image, set `STASH_IMAGE` to the target tag and obtain it before replacing the app.
+Use `ghcr.io/bradleyhodges/stash:latest` for the moving stable tag once a release image is available to you. To choose a specific published release, use its version tag in place of `latest`. In the [Compose installation from this guide](/getting-started/install), set `STASH_IMAGE` in `.env`. If your Compose file sets a literal `image:` for the `stash` service, edit that line.
+
+From the existing Compose project directory, confirm the selected images and pull Stash.
 
 ```bash
+docker compose config --images
 docker compose pull stash
-docker compose up -d --wait stash
 ```
 
-For a source build, build the target revision as described in [Install Stash](/getting-started/install#choose-a-stash-image). Use a distinct local tag if you want to keep both images available. Set `STASH_IMAGE` to the new tag, then run `docker compose up -d --wait stash`. Keep your database version and volumes unless the target release specifically requires a PostgreSQL upgrade.
+Continue to [Replace the app container](#replace-the-app-container) once the pull succeeds. If the registry returns `denied`, `403` or `manifest unknown`, check access to the [Stash package](https://github.com/bradleyhodges/stash/pkgs/container/stash) and whether the target tag is published. Use the source path if you can't pull a release image.
+
+## Build from stable source
+
+Clone Stash into a directory separate from your deployment if you don't already have a source checkout. The `stable` branch is the source for stable builds. If a published release tag exists for the build you want, use that tag in place of `stable` in the following command.
+
+```bash
+git clone --branch stable https://github.com/bradleyhodges/stash.git stash-upgrade
+cd stash-upgrade
+git rev-parse HEAD
+docker build -t stash:upgrade .
+```
+
+Record the revision printed by Git. You can use a new local tag for each build to keep the old image accessible. Back in your existing Compose project, use `stash:upgrade` as `STASH_IMAGE` or as the literal `image:` for the `stash` service. When there is no published release, the stable branch provides a source build whose revision you can record.
+
+## Replace the app container
+
+Confirm PostgreSQL is healthy in `docker compose ps postgres`. From the deployment directory, recreate the Stash service using the image you pulled or built.
+
+```bash
+docker compose up -d --no-deps --wait stash
+```
+
+Use the same project name you used at install time, including any `-p` argument. This command leaves the separate PostgreSQL service running. A PostgreSQL major version upgrade needs its own database migration procedure if the release calls for one.
 
 ## Verify the result
 
-Check `docker compose ps`, sign in at your usual address and confirm the version in **About**. Open **Budget**, check an existing record and review the latest jobs and backups.
+1. Run `docker compose ps stash` and check that Stash is healthy. If startup fails, run `docker compose logs --tail 100 stash` and check the migration or startup error.
+2. Sign in at your usual address. Open **About** again to check the version. For source builds, compare the deployed image with the local tag you built and the revision you recorded.
+3. Open an existing budget or transaction, then check the latest job and backup history. Confirm the instance is reading the data you expected it to keep.
 
-If startup reports a migration failure, preserve the volumes and inspect the error in the container logs. When a newer build has changed the schema, recovering the previous version can require restoring the pre-upgrade backup on a compatible instance. Merely changing the image tag leaves the database at its current schema.
+If an upgrade stops partway through, keep the current volumes and collect the startup error. Returning to the previous image also requires a compatible database schema. If the upgrade changed the schema, use the previous version and [restore your pre-upgrade backup](/features/backups) in a compatible recovery instance.
 
 [Installed version and release notices](/reference/admin/users-and-versions#about-and-releases)

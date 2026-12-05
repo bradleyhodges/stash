@@ -3,16 +3,23 @@ title: Configure integrations
 description: Enable instance integrations, replace saved credentials and check which features each provider supports.
 ---
 
-Open **Settings → Application → Integrations** as an administrator. Choose the integration card, enable it where applicable and enter any credentials it requires. Save and verify its effect in the relevant feature or job history.
+To add a provider after setup, sign in as an administrator and open **Settings → Application → Integrations** <img src="/images/ui-elements/admin/integrations-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. You can manage provider keys here even if you originally chose [Manual setup](/getting-started/set-up#set-up-without-stash-pro).
 
-| Integration | What Stash uses it for |
+| Integration | Use it for |
 | --- | --- |
-| **Redbark** | Required bank connection and cached banking data. Use a live key with the [setup scopes](/getting-started/set-up#before-you-start). |
-| **Stripe** | Instance permission for personal Stripe connections. Each user supplies their own restricted key in [Income](/features/stripe). |
-| **GoldAPI** | Market quotes for supported precious metals. Check the quote date in [Other assets](/features/wealth/other-assets). |
-| **Brandfetch** | Brand data and logos for merchants and connected accounts. Supply the API key and client ID where requested. |
-| **OpenAI** | Merchant identification and transaction enrichment. |
-| **CoinMarketCap** | Stores a key for this integration. Automatic imports through this integration are unavailable. |
+| [Redbark](/operations/integrations/redbark) | Connect banks and import transactions. Required during first-run setup. |
+| [CoinMarketCap](/operations/integrations/coinmarketcap) | Save a key for the provider. Automatic quotes through the key are unavailable in this version. |
+| [Brandfetch](/operations/integrations/brandfetch) | Identify merchants and look up merchant and connected account logos. |
+| [GoldAPI](/operations/integrations/goldapi) | Refresh valuations for eligible precious metal holdings. |
+| [OpenAI](/operations/integrations/openai) | Identify merchants from eligible transaction descriptions. |
+| [Stripe](/operations/integrations/stripe) | Let users connect their own Stripe accounts and import receipts. |
+
+## Save credentials and enable the integration
+
+1. Open Stash using HTTPS or localhost. On the provider's card, select its **Configure** button <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
+2. Enter the credentials for that provider and select **Save credentials**. A key field displays whether a value is configured. Keep the original key in a secret store if you need to use it elsewhere.
+3. Turn on the provider's switch on the card. A saved key and an enabled switch are separate settings. Redbark is always on. Stripe has a switch here and each user enters their own key in **Income**.
+4. Follow the provider's verification steps. For background imports, check the completed run and the date on the record it updated.
 
 ## Replace or pause a connection
 
@@ -21,5 +28,7 @@ To replace a saved credential, enter a new value in the key field and save. A bl
 Turning off an optional integration pauses its work. The saved credentials and cached records remain available to the relevant feature. Disabling Stripe at the instance level prevents new connections and syncs while users can still view cached receipts or disconnect their own account.
 
 Check [Run history](/operations/jobs-and-logs) to distinguish a disabled provider, an invalid key and a run that's still pending. For bank failures, check the connection in [Accounts](/features/accounts) as well as the Redbark key here.
+
+For delivery integrations, see [Configure notification providers](/operations/notification-providers). Use [Stash Pro](/operations/stash-pro) to manage the licence and the services it includes.
 
 [Integration credentials and environment overrides](/reference/admin/integrations)

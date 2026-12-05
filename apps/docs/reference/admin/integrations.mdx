@@ -9,12 +9,12 @@ keywords: [Redbark key, OpenAI, GoldAPI, Brandfetch, CoinMarketCap, Stripe integ
 
 | Provider | Configuration and effect | Environment variables |
 | --- | --- | --- |
-| **Redbark** | Supply a live **Redbark API key** with the setup scopes. Stash uses it for bank imports, and users connect or renew accounts at Redbark. | `STASH_REDBARK_API_KEY` |
-| **CoinMarketCap** | **Enable CoinMarketCap** and **CoinMarketCap API key** save the provider setting. The current integration card stores credentials. Use manual holding prices or supported Stash Pro prices for actual valuation updates. | `STASH_IS_COINMARKETCAP_API_ENABLED`, `STASH_COINMARKETCAP_API_KEY` |
-| **Brandfetch** | **Enable Brandfetch**, **Brandfetch client ID** and **Brandfetch API key** configure merchant and account brand lookup and artwork. | `STASH_IS_BRANDFETCH_API_ENABLED`, `STASH_BRANDFETCH_CLIENT_ID`, `STASH_BRANDFETCH_API_KEY` |
-| **GoldAPI** | **Enable GoldAPI** and **GoldAPI key** enable daily precious metal quotes for eligible assets. Check **Metal prices** in Jobs. | `STASH_IS_GOLDAPI_API_ENABLED`, `STASH_GOLDAPI_API_KEY` |
-| **OpenAI** | **Enable OpenAI** and **OpenAI API key** enable merchant identification and enrichment where the merchant job uses the provider. | `STASH_IS_OPENAI_API_ENABLED`, `STASH_OPENAI_API_KEY` |
-| **Stripe** | **Enable Stripe** lets users connect their own restricted key in **Income → Stripe**. Disabling it pauses imports while leaving saved connections and receipt history available. | `STASH_IS_STRIPE_API_ENABLED` |
+| [Redbark](/operations/integrations/redbark) | Supply a live **Redbark API key** with the setup scopes. Stash uses it for bank imports, and users connect or renew accounts at Redbark. | `STASH_REDBARK_API_KEY` |
+| [CoinMarketCap](/operations/integrations/coinmarketcap) | **Enable CoinMarketCap** and **CoinMarketCap API key** save the provider setting. Use manual holding prices or supported Stash Pro prices for actual valuation updates. | `STASH_IS_COINMARKETCAP_API_ENABLED`, `STASH_COINMARKETCAP_API_KEY` |
+| [Brandfetch](/operations/integrations/brandfetch) | **Enable Brandfetch**, **Brandfetch client ID** and **Brandfetch API key** configure merchant and account brand lookup and artwork. | `STASH_IS_BRANDFETCH_API_ENABLED`, `STASH_BRANDFETCH_CLIENT_ID`, `STASH_BRANDFETCH_API_KEY` |
+| [GoldAPI](/operations/integrations/goldapi) | **Enable GoldAPI** and **GoldAPI key** enable daily precious metal quotes for eligible assets. Check **Metal prices** in Jobs. | `STASH_IS_GOLDAPI_API_ENABLED`, `STASH_GOLDAPI_API_KEY` |
+| [OpenAI](/operations/integrations/openai) | **Enable OpenAI** and **OpenAI API key** enable merchant identification and enrichment where the merchant job uses the provider. | `STASH_IS_OPENAI_API_ENABLED`, `STASH_OPENAI_API_KEY` |
+| [Stripe](/operations/integrations/stripe) | **Enable Stripe** lets users connect their own restricted key in **Income → Stripe**. Disabling it pauses imports while leaving saved connections and receipt history available. | `STASH_IS_STRIPE_API_ENABLED` |
 
 Each connection uses its own credentials. **Stash Pro** is managed under its own tab. For example, a GoldAPI key can provide daily metal prices. Eligible Pro market data is configured through the instance's activation. [Stash Pro activation and entitlements](/reference/admin/stash-pro)
 

@@ -1,0 +1,21 @@
+---
+title: Identify transaction merchants with OpenAI
+sidebarTitle: OpenAI
+description: Add an OpenAI API project key and check merchant enrichment on eligible imported transactions.
+---
+
+Stash can call OpenAI to identify merchants from the descriptions of eligible imported transactions. Merchant enrichment helps make a bank description recognisable in **Transactions**. You can still review a transaction and change its category yourself.
+
+Stash sends the merchant name, a prepared transaction description and the country if known. Bank descriptions can contain personal information even when prepared for matching.
+
+## Set up an OpenAI API key
+
+1. On the OpenAI API platform, select the project you want Stash to use and create an API key. Ensure the project can make Responses API requests using Stash's configured model. API usage is billed through the API project. [OpenAI API developer quickstart](https://developers.openai.com/api/docs/quickstart)
+2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key in **OpenAI API key**. On an existing instance, open **Settings → Application → Integrations**, select **Configure OpenAI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, fill **OpenAI API key** and select **Save credentials**.
+3. Check that **Enable OpenAI** is on. If the key is managed in the deployment, use the [OpenAI environment settings](/reference/admin/integrations).
+
+## Verify an enrichment run
+
+With imported transactions available, check **Merchants** in [Jobs](/operations/jobs-and-logs). Check the run result, then open an affected transaction to review its merchant. A run can finish with nothing eligible to enrich. Cached and catalogue matches can resolve a merchant before Stash calls OpenAI.
+
+For an authentication or quota error, check the project that owns the key, its model access and the project's usage limit. Turning OpenAI off stops new OpenAI lookups. Existing merchant identities remain visible.

@@ -3,7 +3,24 @@ title: Manage instance settings
 description: Configure reporting defaults, display formats, feature switches and outbound DNS on a Stash instance.
 ---
 
-Open **Settings → Application → General** as an administrator. Choose defaults for your instance and select **Save changes**. Verify the saved value there before rechecking the related view.
+Open **Settings → Application** as an administrator. Use **General** to change defaults used across the instance. Open the tab for a specific service when you're changing how that service runs.
+
+| Tab | What you can do there |
+| --- | --- |
+| **General** | [Set reporting and display defaults](#general). |
+| **Integrations** | [Configure bank, pricing, merchant and Stripe providers](/operations/integrations). |
+| **Network** | [Change outbound DNS and request timeouts](/operations/network). |
+| **Notifications** | [Configure delivery providers and digest timing](/operations/notification-providers). |
+| **Jobs** | [Schedule jobs, run them on demand and review outcomes](/operations/jobs-and-logs). |
+| **Backups** | [Create and restore archives or adjust automatic backups](/features/backups). |
+| **Stash Pro** | [Activate or manage the instance's licence](/operations/stash-pro). |
+| **Users** | [Manage access](/operations/users). |
+| **Activity** and **Application logs** | [Investigate a delivery, job or application error](/operations/jobs-and-logs). |
+| **About** | [Check the running version and upgrade](/operations/upgrade). |
+
+## General
+
+Change the fields you need and select **Save changes**. Verify the saved setting there before rechecking the affected view.
 
 | Setting | Effect |
 | --- | --- |
@@ -23,8 +40,6 @@ For a Compose deployment, add an optional override to the Stash service's `envir
 
 ## Configure outbound DNS
 
-Under **Network**, choose whether to cache DNS lookups, use custom DNS resolvers or use IPv4 only. If you resolve private hostnames through the operating system, turn off custom resolvers so the app can use that resolution. Check the request timeout for slow integrations. These controls apply to Stash's configured outbound services. Database connections and browser image requests have their own network paths.
-
-After saving, check the affected integration or job. If it still fails, inspect [Jobs and application logs](/operations/jobs-and-logs) for the request error.
+[Configure outbound network access](/operations/network) for field-level instructions and checks for DNS and timeout failures.
 
 [Instance defaults, DNS ranges and environment variables](/reference/admin/instance-settings)

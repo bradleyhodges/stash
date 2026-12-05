@@ -1,0 +1,28 @@
+---
+title: Configure notification delivery
+sidebarTitle: Notification providers
+description: Enable Resend, browser push, Discord or Twilio and set the instance's monthly digest schedule.
+---
+
+Administrators configure delivery in **Settings → Application → Notifications**. Set up the channels you can support. Each person chooses their own channels and events in [personal notification settings](/features/notifications).
+
+| Channel | What it delivers | Setup |
+| --- | --- | --- |
+| **Email** | Alerts and the full monthly digest to a user's saved email address. | [Resend](/operations/integrations/resend) |
+| **Web push** | Alerts and a link to the monthly digest on a registered browser. | [Browser push](/operations/integrations/browser-push) |
+| **Discord** | Short alerts in a channel the user configures. | [Discord](/operations/integrations/discord) |
+| **SMS** | Short alerts to a user's saved mobile number. | [Twilio](/operations/integrations/twilio) |
+
+## Schedule the monthly digest
+
+Under **Monthly digest schedule**, turn on **Enable monthly digests**, choose **Day of the month** from 1 to 28 and enter **Delivery hour (0–23)**. The defaults are day 2 and hour 18. The report covers the previous calendar month. Stash uses the recipient's delivery time zone for delivery. The delivery hour also applies to daily bill and purchase alerts.
+
+Choose **Save changes**. A user must opt in to the monthly digest and choose an available email or browser push channel. They can preview the report from [Settings → Notifications](/features/notifications#preview-the-digest).
+
+## Check delivery
+
+Save and test one channel at a time. When a user's **Send test** request is queued, check their **Delivery history** after the notification job processes it. In **Settings → Application → Activity**, administrators can check **Notification processing** and **Recent deliveries** for the latest outcomes across the instance. Open **Jobs** to check the worker's schedule or last run.
+
+A channel can be enabled while its provider rejects a credential or destination. Use the outcome in delivery history to decide whether to check the sender, the person’s settings or the job.
+
+[Notification field defaults and environment overrides](/reference/admin/notification-providers)

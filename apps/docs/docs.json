@@ -174,11 +174,33 @@
             "pages": [
               "operations/users",
               "operations/instance-settings",
-              "operations/integrations",
+              "operations/network",
               "operations/stash-pro",
               "features/backups",
               "operations/jobs-and-logs",
               "operations/upgrade"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "operations/integrations",
+              "operations/integrations/redbark",
+              "operations/integrations/coinmarketcap",
+              "operations/integrations/brandfetch",
+              "operations/integrations/goldapi",
+              "operations/integrations/openai",
+              "operations/integrations/stripe"
+            ]
+          },
+          {
+            "group": "Notification delivery",
+            "pages": [
+              "operations/notification-providers",
+              "operations/integrations/resend",
+              "operations/integrations/browser-push",
+              "operations/integrations/discord",
+              "operations/integrations/twilio"
             ]
           },
           {

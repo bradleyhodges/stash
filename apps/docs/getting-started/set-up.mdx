@@ -8,7 +8,7 @@ After [starting the containers](/getting-started/install), open your Stash addre
 
 ## Before you start
 
-Create or obtain a live [Redbark](https://redbark.com/) API key for an account with API access. Grant the key the following scopes, which Stash checks during setup.
+[Create a live Redbark API key](/operations/integrations/redbark#create-a-redbark-key) for an account with API access. Grant the key the following scopes, which Stash checks during setup.
 
 ```text
 account:read
@@ -30,12 +30,27 @@ Use `localhost` for a local installation or your configured HTTPS address remote
 
 ## Choose optional services
 
-On **Pro, or no?**, choose the path that applies.
+### Set up without Stash Pro
 
-| Option | Continue with |
+On **Pro, or no?**, select **Manual setup**. Each field on the next screen is optional. You can leave all three blank and continue with the Redbark key you already verified.
+
+![Manual setup option in the Stash setup wizard](/images/screenshots/setup/manual-setup-card.png)
+
+![Set up provider services manually with optional CoinMarketCap, GoldAPI and OpenAI key fields](/images/screenshots/setup/manual-providers.png)
+
+| Field | When to fill it in |
 | --- | --- |
-| **Manual setup** | Add credentials for the optional providers you use. You can leave them blank and configure them later in **Settings → Application → Integrations**. |
-| **Stash Pro** | Have an unused Stash Pro product key ready. Continue through activation with your product key. Setup requires HTTPS or localhost for this path. |
+| **CoinMarketCap API key** | Leave this blank for a new setup. This version can [store the key](/operations/integrations/coinmarketcap), and holdings still use manual prices or supported Stash Pro pricing. |
+| **GoldAPI key** | Enter a [GoldAPI key](/operations/integrations/goldapi) if you want Stash to refresh eligible precious metal values. |
+| **OpenAI API key** | Enter an [OpenAI API key](/operations/integrations/openai) if you want Stash to use it to identify merchants from transaction descriptions. |
+
+Stash enables the providers whose keys you enter when you create the instance. Later, an administrator can add or change these keys in **Settings → Application → Integrations**. That tab also has [Brandfetch](/operations/integrations/brandfetch) for merchant and account logos and [Stripe](/operations/integrations/stripe) for importing Stripe receipts.
+
+### Set up with Stash Pro
+
+On **Pro, or no?**, select **Stash Pro** and enter an unused product key. Use HTTPS or localhost for activation. See [Activate Stash Pro](/operations/stash-pro) if you need to check your entitlement or activate after setup.
+
+## Finish and sign in
 
 Review the administrator details on **Ready to set up Stash**, then select **Create instance**. Stash verifies the Redbark key again before saving the account and instance settings. On the finish screen, select **Open Stash**, or select **Sign in to Stash** and use the username and password you just created if setup asks you to sign in.
 

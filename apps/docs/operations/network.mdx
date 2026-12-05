@@ -1,0 +1,35 @@
+---
+title: Configure outbound network access
+sidebarTitle: Network
+description: Choose how Stash resolves provider hostnames and troubleshoot DNS, IPv4 and request timeouts.
+---
+
+Open **Settings → Application → Network** <img src="/images/ui-elements/admin/network-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> as an administrator. These settings apply to outbound requests that use Stash's configured network client, such as provider calls. PostgreSQL connections, browser requests and incoming access through your reverse proxy have separate settings.
+
+![Network settings showing the request timeout, DNS cache lifetimes, IPv4 switch and custom resolver addresses](/images/screenshots/admin/network.png)
+
+## Choose how Stash resolves hostnames
+
+| Control | Effect |
+| --- | --- |
+| **Use custom DNS resolvers** | On by default. Stash queries the resolver addresses below. Turn it off to use the system resolver, for example when Docker or your private network resolves internal names. |
+| **Primary IPv4 resolver** and **Secondary IPv4 resolver** | Enter IPv4 addresses reachable from the Stash container. The defaults are 1.1.1.1 and 1.0.0.1. |
+| **Primary IPv6 resolver** and **Secondary IPv6 resolver** | Enter reachable IPv6 addresses if you use IPv6. The defaults are 2606:4700:4700::1111 and 2606:4700:4700::1001. |
+| **Use IPv4 only** | Use only IPv4 addresses and IPv4 custom resolver endpoints. Turn it on if the host has working IPv4 and a broken IPv6 route. Leave it off if Stash needs to reach IPv6-only services. |
+
+If you use custom DNS, supply at least one usable resolver. With **Use IPv4 only** on, at least one must be an IPv4 resolver. Select **Save changes** after editing.
+
+## Set DNS caching and timeouts
+
+**Cache DNS lookups** is on by default. The two lifetime fields set how long Stash may keep an answer. **Minimum DNS lifetime (seconds)** starts at 0, which imposes no additional minimum. **Maximum DNS lifetime (seconds)** starts at −1, which applies no configured maximum. To cap cached answers at five minutes, keep the minimum at 0 and set the maximum to 300. A finite maximum must be at least the minimum. Both finite values accept whole seconds up to 86,400.
+
+**API request timeout** accepts whole seconds from 1 to 300 and defaults to 30. It limits requests that use the instance timeout. Some jobs set their own shorter provider deadline. Increasing it can help when a reachable provider takes longer to respond. A DNS lookup failure or a rejected credential needs a separate fix.
+
+## Check a failing provider
+
+1. Open [Jobs and logs](/operations/jobs-and-logs) and check the latest error. A timeout, hostname lookup failure and unauthorised response need different fixes.
+2. For a hostname only your private network can resolve, turn off **Use custom DNS resolvers**. Check that the container's system resolver can reach your private DNS service.
+3. For a provider that resolves but responds slowly, check whether its job uses the instance timeout before increasing **API request timeout**. For a credential error, use the provider's [setup guide](/operations/integrations).
+4. Save, then repeat the affected request or check the next eligible job run. Use the new run's time and outcome to verify the change.
+
+If a field is environment managed, change its [DNS or timeout override](/reference/admin/instance-settings#requests-and-dns) and recreate Stash.

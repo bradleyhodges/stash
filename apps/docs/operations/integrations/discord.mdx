@@ -1,0 +1,14 @@
+---
+title: Send alerts to a Discord channel
+sidebarTitle: Discord
+description: Enable Discord in Stash, create a channel webhook and check an alert from your personal settings.
+---
+
+Discord delivers short alerts to the channel selected by the user's webhook. Choose a channel whose members can see the information in those alerts.
+
+1. As an administrator, open **Settings → Application → Notifications** and turn on **Enable Discord notifications**. Optionally set **Webhook username** and **Webhook avatar URL**. Select **Save changes**.
+2. In Discord, open the server or channel integration settings. Create a webhook for that channel and copy its URL. You need permission to manage webhooks. Treat the URL like a credential that can post to the channel. [Create a Discord webhook](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks)
+3. In **Settings → Notifications**, paste the URL in the **Discord** channel settings. Choose the alerts you want and select **Save preferences**.
+4. Send a test and check the channel and **Delivery history** after the next processing run.
+
+If a webhook was deleted or moved, create or copy the intended webhook in Discord and replace the saved URL in Stash. The instance's optional role and thread settings are described in the [Discord field reference](/reference/admin/notification-providers#discord-and-sms). Personal webhook alerts suppress mentions.

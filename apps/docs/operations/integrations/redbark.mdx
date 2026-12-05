@@ -1,0 +1,24 @@
+---
+title: Connect Redbark
+sidebarTitle: Redbark
+description: Create a scoped Redbark key, configure it in Stash and check that connected bank accounts import.
+---
+
+Stash uses Redbark to link supported bank accounts and import available balances, transactions and account details. Every instance needs a live Redbark key, including instances that use Stash Pro. Bank authorisation takes place in Redbark.
+
+## Create a Redbark key
+
+1. Sign in to a [Redbark account](https://app.redbark.com/sign-up) with API access. In Redbark's onboarding wizard, choose **API** if it offers an integration choice.
+2. Select **Generate API Key**. On an existing account, open [API & MCP settings](https://app.redbark.com/settings/api-mcp) to create a key.
+3. Choose a live key and grant the six [permissions Stash checks](/getting-started/set-up#before-you-start). Copy the key for setup. When creating a replacement, keep the old key active until the replacement works.
+
+Redbark's API guide explains how connections and bank data relate to the account that created the key. [Redbark developer API](https://redbark.com/blog/build-personal-finance-app-developer-api)
+
+## Add the key to Stash
+
+- During [first-run setup](/getting-started/set-up#create-the-administrator), enter the key in **Redbark API Key** and select **Validate API key** <img src="/images/ui-elements/setup/validate-key.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Continue when Stash shows **API key verified.**
+- On an existing instance, open **Settings → Application → Integrations**. Select **Configure Redbark** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, enter the replacement in **Redbark API key** and select **Save credentials**. If the environment supplies the key, edit [STASH_REDBARK_API_KEY](/reference/admin/integrations) in the deployment and recreate the app.
+
+Open **Accounts**, select **Connect account** and finish bank authorisation in Redbark. If you already connected a bank in Redbark, check **Accounts** after the next sync. Check the latest completed [bank import job](/operations/jobs-and-logs) and look for an account balance and its transaction history. A verified key confirms API access. The bank connection must also be active for imports.
+
+If an existing bank asks you to reauthorise, [renew its connection](/features/accounts) in Redbark. If multiple accounts stopped refreshing together after a key change, check the key's permissions and the Redbark account it belongs to before reconnecting individual banks.
