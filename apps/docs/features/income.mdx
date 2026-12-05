@@ -1,0 +1,26 @@
+---
+title: Track employment, rent and receipts
+sidebarTitle: Income
+description: Add expected income, link a rental agreement to a property and attribute actual receipts.
+---
+
+Use **Income** to tell Stash what you expect to receive and which payments belong to each source. A job or rental agreement is a plan for future income. A receipt is an actual bank or Stripe payment.
+
+## Add a job
+
+1. Open **Income → Employment** and select **Add employment** <img src="/images/ui-elements/income/add-employment.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
+2. Enter the employer and employment details. Enter base **Annual salary before tax** and the actual **Take-home pay** per cycle if you know it.
+3. Choose **Pay cycle** and add the next pay date or the scheduling fields for your cadence. Link a **Receiving bank account** if you want payday funding to use it.
+4. Save. Check the job in **Employment** and review any planned dates in the [Bills calendar](/features/budgeting/bills-calendar).
+
+The budget uses take-home pay. It reports missing amounts or schedule dates separately. Bonuses and employer super have their own fields, so keep them out of the take-home amount for a regular cycle.
+
+## Add rental income
+
+Record the property first in **Land & property**. Then open **Income → Rental income** and add an agreement. Select the **Property**, set the agreement dates, enter the rent per period and choose **First tracked rent due**. Use the receiving account and payer information if you use them for matching. Check the next date and amount on the saved agreement.
+
+## Attribute a receipt
+
+Find the payment in **Income → Receipts**, then use its assignment action to choose the job or rental agreement. Use **Matching rules** for recurring payments. Scope a bank rule to the right account or use the supported Stripe description, customer or metadata field. If multiple rules match, review the receipt yourself. A manual assignment takes precedence.
+
+Use the source filter to review bank and Stripe receipts separately. The net receipt total includes fees and reversals in its date range, including payments awaiting attribution. [Connect Stripe](/features/stripe) explains how to handle a Stripe payout that also appears in your bank.

@@ -1,0 +1,22 @@
+---
+title: Categorise transactions with rules
+sidebarTitle: Categorisation rules
+description: Create rules with AND and OR conditions, and check which rule wins when conditions overlap.
+---
+
+Categorisation rules apply a category or a transfer flag when transaction text matches. For example, use a rule to file regular purchases from a particular merchant under groceries.
+
+## Add a rule
+
+1. Open **Transaction rules → Categorisation** and select **Add rule** <img src="/images/ui-elements/rules/add.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
+2. Enter a **Rule name** and the text to look for in the merchant name or bank description.
+3. Set the category and choose **Applies to**, such as **Money out** for purchases. Select **Mark matching transactions as transfers** only for a rule that should mark transfers.
+4. Keep **Rule is active** selected and save. Check a matching transaction in [Transactions](/features/transactions).
+
+## Combine phrases
+
+Stash matches without regard to capitalisation. **AND** joins phrases that must all match. **OR** starts an alternative group. Check the expression shown below the conditions before saving.
+
+For example, `("corner market" AND "west end") OR "corner market online"` matches the West End location and the online merchant. A charge showing only `corner market north` matches neither group.
+
+Rules run in creation order. The first active match wins, so check earlier rules if a newer one appears to have no effect. A category you saved directly on a transaction takes precedence. Use the **Bill matching** tab for [linking charges to a budget item](/features/budgeting/bill-matching).

@@ -1,0 +1,22 @@
+---
+title: Import Stripe receipts
+sidebarTitle: Connect Stripe
+description: Connect a Stripe account with a restricted key, check the import and keep payouts separate from income.
+---
+
+Stash imports a read-only copy of Stripe payment history. Use it to review receipts, fees and reversals and to attribute a payment to the right income source.
+
+## Connect a Stripe account
+
+1. Ask an administrator to enable Stripe in **Settings → Application → Integrations**. Open your Stash instance over HTTPS or on localhost.
+2. In Stripe, create a restricted key with read access for **Accounts** and **Balance Transaction Sources**. Keep the key in a private location. [Stripe API keys](https://docs.stripe.com/keys)
+3. In **Income**, open the **Stripe** tab and select **Connect Stripe**. Enter the **Restricted API key** and save. The connection shows whether the first import has completed.
+4. Once a completed sync appears, open **Receipts** and choose the Stripe payment source. Check the expected currency, date range and receipt.
+
+A **Test mode** marker identifies a test connection. Use a key for the same Stripe mode as the data you want to review. If the connection needs attention, check its permissions, then use **Manage key** to update it or **Refresh → Queue refresh** to request a new import.
+
+## Review receipts and payouts
+
+Stripe payouts can appear as deposits in your bank feed. Mark those deposits as transfers when you review or categorise them. Review income at the Stripe receipt level so the payout is counted once. To connect a receipt to employment or rent, use the manual assignment or a [matching rule in Income](/features/income#attribute-a-receipt).
+
+Use **Disconnect** to remove the saved key and stop future imports. Cached receipts and their tags remain available.

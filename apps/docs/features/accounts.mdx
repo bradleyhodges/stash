@@ -1,0 +1,21 @@
+---
+title: Connect and review bank accounts
+sidebarTitle: Accounts
+description: Link a bank through Redbark, check account balances and understand how Stash refreshes them.
+---
+
+Stash shows the bank accounts available through the Redbark connection configured for your instance. Linking a bank happens on Redbark. Stash reads the bank data it has saved after synchronisation.
+
+## Connect or renew a bank
+
+1. In **Accounts**, select **Connect more** <img src="/images/ui-elements/accounts/connect.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. This opens Redbark connections in another tab.
+2. Add the bank or renew consent on the existing connection there. Follow the bank's own consent screens and check which accounts you share.
+3. Return to Stash after the bank sync completes. Look under **Connected accounts** for the account, then open it to check its details.
+
+If you're signed into more than one Redbark account, check that the bank is connected to the same account as the key used by your Stash instance.
+
+## Check a balance
+
+Select **Refresh balances** <img src="/images/ui-elements/accounts/refresh.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. This requests the latest saved balance from Stash. Look at the status and observation date to see how recent the bank data is. **Needs attention** can mean the balance is unavailable, the feed marked it stale or more than two days have elapsed since it was observed.
+
+Use the account list filters to narrow the view by account type or balance. Open an account to distinguish its identity and balance from another account at the same institution. Amounts in different currencies are shown separately. Check [Transactions](/features/transactions) for the activity on that account.

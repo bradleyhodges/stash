@@ -30,9 +30,25 @@
         "tab": "Use Stash",
         "groups": [
           {
+            "group": "Money in and out",
+            "pages": [
+              "features/overview",
+              "features/accounts",
+              "features/transactions",
+              "features/payees",
+              "features/income",
+              "features/stripe",
+              "features/transaction-rules"
+            ]
+          },
+          {
             "group": "Budget and bills",
             "pages": [
-              "features/budgeting/priorities"
+              "features/budgeting/editor",
+              "features/budgeting/funding",
+              "features/budgeting/priorities",
+              "features/budgeting/bills-calendar",
+              "features/budgeting/bill-matching"
             ]
           }
         ]
