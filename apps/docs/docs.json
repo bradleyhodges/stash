@@ -82,6 +82,26 @@
         ]
       },
       {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Find a setting",
+            "pages": ["reference/index"]
+          },
+          {
+            "group": "Budget and bills",
+            "pages": [
+              "reference/budget/items",
+              "reference/budget/calculations",
+              "reference/budget/funding",
+              "reference/budget/schedules",
+              "reference/budget/bill-matching",
+              "reference/budget/recurring-suggestions"
+            ]
+          }
+        ]
+      },
+      {
         "tab": "Run Stash",
         "groups": [
           {

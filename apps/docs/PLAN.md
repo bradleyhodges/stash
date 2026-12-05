@@ -2,7 +2,7 @@
 
 Stash brings bank activity, a budget and a record of what you own and owe into one self-hosted application. The docs serve three readers. A first-time operator needs a working installation and a safe way to back it up. A new user needs a short path from sign-in to a useful budget. A returning user needs to understand where a number comes from, change a setting or recover when something fails.
 
-Use the app's sidebar names for feature guides and task names for installation, administration and troubleshooting. Keep an existing public path when it already serves the topic. Use progressive detail within each group so a new reader can follow a working path and an experienced reader can go straight to the relevant rule or setting.
+Use the app's sidebar names for feature guides and task names for installation, administration and troubleshooting. Keep an existing public path when it already serves the topic. Keep common paths in **Get started**, **Use Stash** and **Run Stash**. Put field options, eligibility, defaults, calculations and edge cases in the **Reference** tab and link each guide to the relevant page or heading.
 
 ## Page map
 
@@ -16,6 +16,18 @@ Use the app's sidebar names for feature guides and task names for installation, 
 | Use Stash → Personal settings | **Preferences** covers the personal account, display, calendar and projection options. **Notifications** covers personal delivery channels, reminders, quiet hours and digest preview. | Preferences, Notifications and digest settings, plus preference and delivery tests. |
 | Run Stash → Manage your instance | **Users and access**, **Instance settings**, **Integrations**, **Stash Pro**, **Back up and restore**, **Jobs and logs** and **Upgrade Stash** cover administrator tasks from configuration through verification or recovery. | Application tabs and admin services, release workflow, backup and recovery paths, job runner and notification provider settings. |
 | Run Stash → Reference and troubleshooting | **Deployment settings** gives the supported Compose values, database roles, HTTPS and reverse proxy details. **Troubleshoot setup and sign-in** starts from browser symptoms. **Troubleshoot missing or stale data** distinguishes cache freshness, date filters, account coverage and unsupported totals. | Deployment and runtime code, startup/readiness, setup/auth handling and feature-specific error states. |
+
+## Reference coverage
+
+| App surfaces | Reference coverage | Sources to check |
+| --- | --- | --- |
+| Budget overview and editor, allocations, Bills calendar and bill matching | [Budget items](reference/budget/items.mdx), [calculations](reference/budget/calculations.mdx), [funding](reference/budget/funding.mdx), [schedules](reference/budget/schedules.mdx), [matching](reference/budget/bill-matching.mdx) and [suggestions](reference/budget/recurring-suggestions.mdx). | Budget and bills components, shared schemas, budget plan and match engines, and recurring payment rules. |
+| Overview, Accounts, Transactions, Payees, transaction rules | Check reporting scopes, feed and cash flow filters, account freshness, provider consent, classification order, category options and payee lifecycle. | Overview and account components, transactions client and server, classification schemas, payee writes and Redbark jobs. |
+| Income | Check employment tabs and pay cycles, rental dates and statuses, employer records, receipt totals and attribution, and Stripe import behaviour. | Income forms, shared schemas, receipt rules and Stripe connector. |
+| Wealth and history | Check every add and edit form, valuation source, currency, loan association, lifecycle action and effect on net worth. | Wealth forms, portfolio and loan logic, history, pricing and valuation jobs. |
+| Goals and planning | Check every calculator, input, assumption, result, export and limit. | Planning components, calculation modules and representative fixtures. |
+| Personal settings | Check each preferences and notification tab, including disabled options, delivery and digest scheduling. | Preferences, authentication screens, notification components and delivery jobs. |
+| Setup and application administration | Check each setup and recovery path, application setting, user permission, connector, import/backup job, log and deployment override. | Setup wizard, administrator forms, server jobs, Docker Compose and core runtime. |
 
 ## Verification before merging
 
