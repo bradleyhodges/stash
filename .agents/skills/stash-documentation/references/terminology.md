@@ -17,5 +17,6 @@ Use one name for each concept throughout a page and its neighbouring pages. Read
 ## Names and values
 
 - Format visible controls in bold and copy the label and casing exactly. When useful, show a short path such as **Settings → Application → Backups**, after checking it in the target build.
+- For an icon-only control, use its accessible name or tooltip if it has one, then describe where to find it. Name the badge or state in text even when a screenshot shows it.
 - Put environment variables, commands, flags, file paths and literal values in code font. Define each placeholder where it appears and tell the reader what to substitute.
 - Keep related concepts distinct in worked examples. For a bill, say whether an amount is per payment or a monthly average. For a backup, explain which archive and key belong together. For deployment, name the host, container or public origin as applicable.

@@ -14,6 +14,7 @@ Pick one primary reader need. Keep the page usable on its own by stating essenti
 - Open with the outcome. State the required starting state, permission, deployment or version where it affects the steps.
 - Choose one supported path for a first-time tutorial. For a how-to, include alternatives only when the reader needs to choose. Name the conditions that govern that choice before the steps diverge.
 - Use ordered steps for a sequence. Name where to act and what to enter, choose or run. Include intermediate results when they tell the reader whether they can continue.
+- Show the controls a reader needs to recognise. Put a [control crop or contextual screenshot](screenshots.md) at the step where it helps. Spell out any draft, confirmation or save step that stands between making an edit and applying it.
 - End with a verifiable result such as a calendar entry on the expected date, a completed job or a successful response. Link to recovery guidance when readers commonly get stuck.
 
 ## Reference
