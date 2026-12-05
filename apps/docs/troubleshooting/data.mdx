@@ -9,14 +9,14 @@ Find the symptom below and start with the check you can do in Stash. An administ
 
 | Symptom | Check first |
 | --- | --- |
-| A bank balance is old or unavailable | In [Accounts](/features/accounts#check-a-balance), check the account’s balance status and the **Last updated:** date on its bank group. If the account needs attention, check its authorisation in Redbark and the results of **Bank snapshot** and **Bank queue** in [Jobs](/operations/jobs-and-logs). |
+| A bank balance is old or unavailable | In [Accounts](/features/accounts#check-a-balance), look for **Stale** or **Unavailable** on the account. The bank group’s **Last updated:** date shows the newest balance in that group. Check the affected account’s authorisation in Redbark and the results of **Bank snapshot** and **Bank queue** in [Jobs](/operations/jobs-and-logs). |
 | A transaction is missing | In **Transactions**, choose **Clear filters** to reset the search and show all dates. If the transaction is still missing, check the connected account's latest sync in [Accounts](/features/accounts#check-a-balance). |
 | An income payment is missing | For an expected payday, check the amount and dates on the job or agreement in **Income**. For money that already arrived, check **Payment source**, **Period** and currency in [Receipts](/reference/income/receipts#select-the-receipts-to-review). If the receipt is there without its income source, [assign it](/features/income#attribute-a-receipt). |
 | A bill is missing | Open the item in your budget and check its next due date, how often it repeats, whether it's set to show in the calendar and whether the date is skipped. Save any change, then reopen the [Bills calendar](/features/budgeting/bills-calendar#change-dates-or-reminders) on the expected date. |
 | Planned monthly spending differs from the calendar | Check the reporting currency and the number of dates in view. [**Budget** uses a monthly average](/features/budgeting/editor#reconcile-the-monthly-view). **Bills calendar** adds the amounts due in the selected month. |
 | An account is missing from a total | Compare the account's currency with the reporting currency and check whether it has a known balance. Read any coverage notice on [Overview](/features/overview#read-a-total-in-context). |
 | A property, investment or metal price looks old | Open the holding and check the date and source of its value. If you use automatic prices, check whether the pricing job finished and the provider returned a price in the expected currency. |
-| History has no trend yet | A snapshot is a saved record of your net worth at a point in time. [History](/features/wealth/history) needs a successful snapshot. The chart in **Overview** needs records from two dates. Ask an administrator to check the **Wealth snapshots** job. |
+| History has no trend yet | A snapshot is a saved record of your net worth at a point in time. The chart in **Overview** needs records from two dates. If you see **No snapshots in this period**, choose a longer range. If your [History](/features/wealth/history) is still empty, ask an administrator to check the **Wealth snapshots** job. |
 
 ## The bank job cannot find a local Redbark association
 

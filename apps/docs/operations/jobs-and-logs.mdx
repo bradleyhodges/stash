@@ -11,16 +11,16 @@ Sign in as an administrator, select your avatar and choose **Application setting
 ## Check or run a job
 
 1. Find the job for the work you want to do. If you’re looking for a newly connected account, start with **Bank snapshot**, then check **Bank queue**. For a notification or update to a valuation, find the job in the [catalogue](/reference/admin/jobs#job-responsibilities).
-2. Select the run button <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on that job's row. Its accessible name includes the job name, such as **Run Bank snapshot now**. Stash shows **Run queued** when it accepts the request. Open **Run history** and find the run by its start time. If the job is **Backups**, use **Manage backups** to run it from **Backups** instead.
+2. Select the run button <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on that job's row. Its accessible name includes the job name, such as **Run Bank snapshot now**. When Stash shows **Run queued**, open **Run history** and look for the latest **Queued** entry for that job. Once the run begins, check **Started**. For **Backups**, select **Manage backups** and use **Create backup**.
 3. When the run ends, open its details. If some items failed or were skipped, read the reason and check the service or account involved before retrying. Select **Refresh jobs** if you're waiting for an updated run status.
 
 After a successful import, open the affected page and check the date on the balance, price or other record. The job may have completed successfully and found no newer data to save.
 
 ## Change when a job runs
 
-Select the schedule editor <img src="/images/ui-elements/jobs/edit-schedule.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on the job's row. Turn on **Scheduled runs enabled**, choose a **Schedule preset** or enter a [custom schedule](/reference/admin/jobs#schedule-options) and check the **Timezone**. Select **Save schedule** and look for the new next run time.
+Select the schedule editor <img src="/images/ui-elements/jobs/edit-schedule.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on the job's row. For backups, select **Manage backups**, then **Edit backup schedule**. Turn on **Scheduled runs enabled**, choose a **Schedule preset** or enter a [custom schedule](/reference/admin/jobs#schedule-options) and check the **Timezone**. Select **Save schedule** and look for the new next run time.
 
-Turn off **Scheduled runs enabled** if you want to start the job yourself. If a run is already in progress and has a **Cancel** button, you can request cancellation. Work the job already completed stays in place.
+Turn off **Scheduled runs enabled** to stop future automatic runs. If work is already queued or running, use **Cancel** where available. Work the job already completed stays in place.
 
 ## Investigate a failure
 

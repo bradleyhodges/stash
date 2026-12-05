@@ -11,11 +11,11 @@ Stash uses OpenAI's Responses API with web search for eligible merchant lookups.
 ## Set up an OpenAI API key
 
 1. On the OpenAI API platform, select the project you want Stash to use and create an API key. Ensure the project can make Responses API requests using Stash's configured model. API usage is billed through the API project. [OpenAI API developer quickstart](https://developers.openai.com/api/docs/quickstart)
-2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key in **OpenAI API key**. If Stash is already running, sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations**, select **Configure OpenAI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, fill **OpenAI API key** and select **Save credentials**.
+2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key in **OpenAI API key**. After setup, open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar, then choose **Application settings → Integrations**. Select **Configure OpenAI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, fill **OpenAI API key** and select **Save credentials**.
 3. Check that **Enable OpenAI** is on. If the key is managed in the deployment, use the [OpenAI environment settings](/reference/admin/integrations).
 
 ## Verify an enrichment run
 
-After importing transactions, open **Application settings → Jobs** and check **Merchants**. Open a processed transaction to see its identified merchant. If Stash already knows a business, it can reuse that result. A run can finish with no OpenAI request if it had no eligible payment to look up.
+After importing transactions, open **Application settings → Jobs** and check **Merchants**. In **Transactions**, look for a recent import and compare the merchant name with the original bank description. If Stash already knows a business, it can reuse that result. A run can finish with no OpenAI request if it had no eligible payment to look up.
 
 For an authentication or quota error in **Merchants**, check the API project that owns the key, the model it can use and its usage limits. Turning off **Enable OpenAI** stops future lookups with that provider. Earlier merchant names stay visible.

@@ -19,7 +19,7 @@ Stash keeps the five latest completed archives locally. Download anything you ne
 
 ## Keep a copy in Stash Pro
 
-With Stash Pro active and encryption enabled, turn on **Remote backups** and choose **Save backup settings**. Stash sends a copy after the local backup completes. Your recovery key stays with you.
+With encryption enabled and the **Remote backups** feature active on your [Stash Pro licence](/reference/admin/stash-pro), turn on **Remote backups** and choose **Save backup settings**. Stash sends a copy after the local backup completes. Your recovery key stays with you.
 
 Open **Remote backups** in your Stash Pro account and check the current archive's date and protection status. **Post-quantum encrypted** confirms the archive uses the new format. After an upgrade, the previous archive stays current until Stash Pro verifies a new upload.
 
@@ -27,7 +27,7 @@ If the remote upload fails or the archive exceeds the service's size limit, use 
 
 ## Restore an archive
 
-Use a Stash version that supports the archive. For a post-quantum backup in Stash Pro, start with the version shown on the archive or a compatible newer build. Use a fresh instance with its own volumes for a restore test so your existing installation stays available.
+Whether you're moving Stash or testing an archive, start with a fresh installation with its own database and storage. Open the **Welcome!** screen before creating a user. Use the Stash version shown on the archive or a newer version that supports its format.
 
 1. Download the archive from your previous instance or from **Remote backups** in Stash Pro. Have its matching key ready for an encrypted archive.
 2. On the setup welcome screen, choose **Upload backup**. In **Restore a backup**, choose the file under **Stash backup** and select its **Recovery key file**. Leave the key field blank for an unencrypted archive.

@@ -42,9 +42,11 @@ A reverse proxy receives requests to a public address such as `https://stash.exa
 
 ## Connect an existing PostgreSQL server
 
-Use a PostgreSQL database dedicated to your Stash installation. Create the two logins described in the installation guide and supply their connection URLs to the Stash container. `MIGRATION_DATABASE_URL` uses the database owner login to apply changes to the database structure during upgrades and to back up and restore data. `DATABASE_URL` uses the restricted login for everyday work in the app.
+Use a PostgreSQL database dedicated to your Stash installation. Create the two logins described in the [installation guide](/getting-started/install). In your Compose file, replace both connection URLs under `environment` for the `stash` service. Set `MIGRATION_DATABASE_URL` to the owner login for schema updates, backups and restores. Set `DATABASE_URL` to the restricted login for everyday use. If you'll run only Stash in this Compose project, remove its `depends_on` entry for `postgres` and remove the bundled `postgres` service. Keep any existing database volume until you've verified the data on the new server.
 
-The guide sets `DATABASE_SSL=false` for its private Docker network. For a database elsewhere, use verified TLS with `DATABASE_SSL=true` and supply a trusted PEM CA in `DATABASE_SSL_CA` when the server uses a private CA. Configure TLS through these settings and keep SSL options out of the database URLs. Encode reserved characters in URL usernames or passwords if you use credentials other than the generated hexadecimal values.
+For a database on another server, change `DATABASE_SSL` to `"true"` in the same `environment` block. If the server uses a private CA, set `DATABASE_SSL_CA` to the trusted PEM certificate. Configure TLS through these settings and keep SSL options out of the database URLs. Percent-encode reserved characters in usernames or passwords used in a connection URL.
+
+If this is a move from the bundled database, [back up the original instance and restore the archive on a fresh installation](/features/backups#restore-an-archive).
 
 Keep the PostgreSQL volume, the Stash `/data` volume and the deployment secrets when you move or recreate containers. See [Back up and restore](/features/backups) to create an archive you can restore separately.
 

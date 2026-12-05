@@ -4,14 +4,14 @@ sidebarTitle: Install with Docker Compose
 description: Build and run Stash with PostgreSQL, then open the first-run setup screen.
 ---
 
-You’ll run two Docker containers on the computer you choose. One runs Stash and one runs PostgreSQL, which holds its records. Once both are ready, you can open Stash in your browser and set up your sign-in.
+Use this guide to run Stash and its PostgreSQL database on the same computer. Docker Compose starts both services. When they’re ready, open Stash in your browser and create your sign-in.
 
 Docker puts the database and the app’s files in named volumes. Those volumes survive container replacements. Keep them and the folder with your Compose files so a later upgrade can use the same data.
 
 ## Before you start
 
-- Install [Docker Engine with Compose](https://docs.docker.com/engine/install/) on a Linux host, or Docker Desktop with Linux containers. Open a terminal on that computer and run `docker compose version` to check that Compose is ready.
-- Have a [Redbark account](https://redbark.com/) with API access ready for [first-run setup](/getting-started/set-up). You can start the containers before acquiring the key.
+- Install [Docker Engine with Compose](https://docs.docker.com/engine/install/) on a Linux host, or open Docker Desktop in Linux container mode. Run `docker compose version` in a terminal on that computer to check that Compose is available.
+- Get a live API key from a [Redbark account](https://redbark.com/) with API access. You can start Docker without the key. You’ll need it to finish [first-run setup](/getting-started/set-up).
 - If you're moving an existing instance, keep its data and deployment secrets and follow [Back up and restore](/features/backups). The database initialisation in this guide is for an empty volume.
 
 ## Choose a Stash image
@@ -43,13 +43,13 @@ docker build --build-arg "APP_COMMIT=$stashRevision" --build-arg "PNPM_VERSION=$
 
 </CodeGroup>
 
-These commands create an image named `stash:local`. The Compose file below uses that name by default. If you started with a published image and Docker denies access to it, build the local image and use the default.
+These commands create an image named `stash:local`. The Compose file below uses that name by default. If you switched to a local build after a registry error, remove the published `STASH_IMAGE` value from `.env` so Compose uses `stash:local`.
 
 ## Create the deployment files
 
 Create a folder for the files that run Stash, such as `stash-install`. Keep `.env`, `compose.yaml` and `init-database.sh` together in this folder.
 
-Start with `.env`, which holds your secrets. Run one of the commands below four times to generate a different random value for each line. In the template, replace the text after each `=` with one of those values. Keep the file private.
+Create a plain-text file named `.env` with no file extension. Run one of the commands below four times to generate four different secrets. Replace each placeholder after an `=` in the template with a different output. Keep the file private.
 
 <CodeGroup>
 
@@ -154,7 +154,7 @@ docker compose ps
 
 Open `http://localhost:6350` in a browser on the Docker host. When you see **Welcome!**, choose **Set up your Stash instance** to [create your sign-in](/getting-started/set-up), or **Upload backup** to [recover an existing installation](/features/backups#restore-an-archive).
 
-If the browser runs on another computer and you have SSH access to the Docker host, forward its loopback port before opening the same URL in your local browser. Replace `USER` and `SERVER` with your SSH login and host.
+If you’re on a different computer with SSH access to the Docker host, run this command on the computer with your browser. Replace `USER` and `SERVER` with your SSH login and host. Keep the SSH session open while you visit `http://localhost:6350`.
 
 ```bash
 ssh -N -L 6350:127.0.0.1:6350 USER@SERVER

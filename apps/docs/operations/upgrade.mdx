@@ -54,7 +54,7 @@ docker build --build-arg "APP_COMMIT=$stashRevision" --build-arg "PNPM_VERSION=$
 
 </CodeGroup>
 
-Use a fresh local tag for each upgrade, such as `stash:upgrade` on a first build. If you choose a different tag, use it in the build command as well as `STASH_IMAGE` in your existing deployment. Leaving the previous tag in place gives you its image ID for comparison.
+Use a new local tag for each upgrade so you can tell the two images apart. The commands above build `stash:upgrade`. Back in your existing deployment directory, set `STASH_IMAGE=stash:upgrade` in `.env`. If your Compose file specifies the image directly, update `image:` for the `stash` service. Run `docker compose config --images` and check that it lists the tag you just built before replacing the container.
 
 ## Replace the app container
 

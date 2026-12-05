@@ -17,8 +17,9 @@ If the address still won’t open, list the containers, including any that alrea
 docker compose ps -a
 ```
 
-- If `postgres` is unhealthy, read the database log with `docker compose logs --tail=100 postgres`. On a new installation, check that Docker can read `init-database.sh`, that it has LF line endings and that PostgreSQL can read the runtime password secret. On an existing installation, check the passwords and that the database still uses its original volume.
-- If `postgres` is healthy and `stash` keeps starting or restarting, run `docker compose logs --tail=100 stash`. If the log shows a database connection error, check that both [database URLs](/operations/deployment-settings#database-connection-environment) point to the same database and use the correct logins.
+- If `postgres` is unhealthy or has exited, read the database log with `docker compose logs --tail=100 postgres`. On a new installation, check that Docker can read `init-database.sh`, that it has LF line endings and that PostgreSQL can read the runtime password secret. On an existing installation, check the passwords and that the database still uses its original volume.
+- If `postgres` is healthy and `stash` is stuck starting, restarting or has exited, run `docker compose logs --tail=100 stash`. If the log shows a database connection error, check that both [database URLs](/operations/deployment-settings#database-connection-environment) point to the same database and use the correct logins.
+- If neither service appears, check you’re in the original Compose directory and that you’ve [started the containers](/getting-started/install#start-stash).
 - If both services are healthy, run `docker compose port stash 6350`. An output of `127.0.0.1:7350` means you can use `http://localhost:7350` from that computer. Open `http://localhost:7350/health`. If it returns `OK` but your public address fails, check the [reverse proxy](/operations/deployment-settings#put-stash-behind-https).
 
 If the log shows that Stash couldn't update the database structure, keep the existing volumes, back up the database and record the error before trying a different image. A new empty volume starts a separate installation.
@@ -29,7 +30,7 @@ After fixing the reported problem, run `docker compose ps` again. When both serv
 
 If **Validate API key** reports an access or permissions error, check that the key is live, belongs to a Redbark account with API access and has the [required scopes](/getting-started/set-up#before-you-start). For an environment-managed key, change it in the deployment and recreate the container before validating again.
 
-If Redbark is unavailable, check that the computer running Stash can reach it and retry when the service is back. For a TLS error, check the computer's clock, the certificate chain and the server's outbound TLS settings while keeping certificate verification enabled. Continue setup when you see **API key verified.**
+If Redbark is unavailable, check that the computer running Stash can reach it and retry when the service is back. For a DNS error before setup is complete, check the [DNS environment variables](/reference/admin/instance-settings#requests-and-dns). For a TLS error, check the computer's clock, the certificate chain and the server's outbound TLS settings while keeping certificate verification enabled. Continue setup when you see **API key verified.**
 
 ## Sign-in returns to a different address
 

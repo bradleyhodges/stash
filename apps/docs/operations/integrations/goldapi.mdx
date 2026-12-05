@@ -9,7 +9,7 @@ GoldAPI can refresh the estimated value of gold, silver and platinum in **Other 
 ## Set up GoldAPI
 
 1. Open GoldAPI, create an account and copy the REST API key. Check that your account covers the metals and currency you use. [GoldAPI key and supported quotes](https://www.goldapi.io/)
-2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key into **GoldAPI key**. If Stash is already running, sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations**, select **Configure GoldAPI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, enter **GoldAPI key** and select **Save credentials**.
+2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key into **GoldAPI key**. After setup, open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar, then choose **Application settings → Integrations**. Select **Configure GoldAPI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, enter **GoldAPI key** and select **Save credentials**.
 3. After setup, check that **Enable GoldAPI** is on. [Environment variables](/reference/admin/integrations) can manage the key and switch for a container deployment.
 4. Add or edit an [eligible precious metal asset](/reference/wealth/other-assets). Set its metal under **Type** and enter its weight in **Quantity in grams**.
 

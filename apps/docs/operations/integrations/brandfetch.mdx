@@ -9,12 +9,12 @@ Brandfetch can help match a bank description to a merchant you recognise or find
 ## Set up Brandfetch
 
 1. Create or sign in to a Brandfetch account. Copy the client ID for the Logo API and obtain an API key with Transaction API access if you want merchant identification. [Brandfetch Logo API](https://docs.brandfetch.com/logo-api/overview) · [Brandfetch developer dashboard](https://developers.brandfetch.com/)
-2. In Stash, sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations** and select **Configure Brandfetch** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Paste each value into its matching field and select **Save credentials**.
+2. Open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar and choose **Application settings → Integrations**. Select **Configure Brandfetch** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, paste each value into its matching field and select **Save credentials**.
 3. Turn on **Enable Brandfetch**. The credential fields and switch also have [environment overrides](/reference/admin/integrations).
 
 ## Check logo lookup and enrichment
 
-In **Application settings → Jobs**, check the latest **Merchants** run. Open a transaction from that run to see if Stash recognised the merchant. For instance, it might identify the shop behind `CORNER MKT CITY 042` while keeping the original bank description. For logo lookup, check the logo on the relevant merchant or connected account.
+In **Application settings → Jobs**, check the latest **Merchants** run. Go to **Transactions** and find a recently imported payment from a shop you recognise. Compare the displayed merchant with the original bank description. For instance, Stash might identify the shop behind `CORNER MKT CITY 042`. For logo lookup, check the logo on the merchant or connected account.
 
 For merchant identification, Stash sends Brandfetch a prepared bank description or merchant name, with a country when known. **Share and reuse business logos** in [General settings](/operations/instance-settings#general) controls Stash's separate contributed logo feature.
 
