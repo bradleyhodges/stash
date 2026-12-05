@@ -1,0 +1,26 @@
+---
+title: Payee records
+sidebarTitle: Payees
+description: Look up payee names, search and status filters, consolidation and the effect of archiving.
+keywords: [payee name, archived payee, merge payees, budget payee]
+---
+
+Payees let several budget items use the same name. A bank merchant comes from transaction data. A payee you save can group budget items even when the bank uses several names for the business. [Manage budget payees](/features/payees)
+
+## Names and filters
+
+Enter a **Payee name** up to 160 characters. Stash trims the ends and collapses repeated spaces. If the name already exists, use that payee on the budget item or restore it if it was archived.
+
+**Show** defaults to **Active payees**. Choose **Archived payees**, **Unused payees** or **All payees** to find a record by status. Search matches saved names. Check the linked budget item count before merging or deleting.
+
+## Changes to a saved payee
+
+| Action | Effect |
+| --- | --- |
+| **Rename** | Budget items linked to this payee show the new name. |
+| **Archive** | Removes the name from new payee suggestions and keeps existing budget links. |
+| **Restore** | Returns the payee to the active list and makes it available to link again. |
+| **Merge** | Moves links to the **Payee to keep** and archives the source. If the linked item count changes before confirmation, refresh the list and review the new count. |
+| **Delete** | Permanently removes an unused payee. Move linked items first or archive the name if it is still in use. |
+
+Renaming or merging keeps the original bank merchant and description intact. If a saved bill rule matches a merchant name, review that condition in the rule. [Bill matching rules](/reference/budget/bill-matching)

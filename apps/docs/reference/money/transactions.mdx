@@ -1,0 +1,47 @@
+---
+title: Transaction filters and exports
+sidebarTitle: Transactions
+description: Look up date and account filters, review fields, transaction details and export formats.
+keywords: [transaction date range, transactions CSV, transaction note, transaction review]
+---
+
+**Transactions** reads bank activity already saved in Stash. A transaction keeps the bank's date, amount, currency and description. Your review adds a category, note, transfer flag or budget assignment. [Find, review and export transactions](/features/transactions)
+
+## Find and inspect a transaction
+
+| Control | What it does |
+| --- | --- |
+| **Search transactions** | Submit text to look in merchant names, descriptions and references. Combine the search with account, category and date selections. |
+| **Accounts** | Select one or more connected accounts, or clear the selection to include all available accounts. |
+| **Categories** | Filter by one or more effective categories, including changes from applicable rules and reviews. |
+| Date range | Defaults to **Last 30 days** <img src="/images/ui-elements/transactions/date-range.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Presets also include **Last 24 hours**, **Last 7 days**, **Last 14 days**, **Last 3 months** and **Last 12 months**. Choose start or end times for a custom selection. |
+| **Clear filters** | Resets the view to its default selection. |
+| Rows per page | **10**, **25**, **50** or **100**. The page size doesn't change what the filters select. |
+
+Custom date and time fields use Perth time. Leave one end of the range empty to keep it open or leave both empty for **All time**. A saved filtered URL keeps the selected accounts, categories and range. Cash flow uses the selected calendar days and may ask for a shorter, bounded period. [Cash flow totals](/reference/money/cash-flow)
+
+Open a row to inspect the original description and amount, effective category, account, transfer counterpart where available and linked records. If a merchant has supporting details, its information control can show the business name, ABN, website, help link or phone number supplied in the data.
+
+## Review fields
+
+| Field or action | Behaviour |
+| --- | --- |
+| **Category** | Choose a shared category. A previously saved category can remain on the transaction when it is unavailable for new assignments. |
+| **Note** | Your optional note, up to 1,000 characters. It is included in exports. |
+| **This is a transfer between my accounts** | Marks or unmarks the transaction as a transfer in your review. Transfers are excluded from cash flow and bill matching. |
+| **Budget item for this transaction** | Appears for eligible settled charges. Choose a budget expense or **Use automatic matching**. Marking the charge as a transfer clears its explicit bill assignment. |
+| **Create a rule for similar payments** | Opens a rule draft using details from the transaction. Review the proposed text and direction before applying it to other activity. |
+
+A saved manual category and transfer flag take priority over categorisation rules. Budget assignment and income attribution have their own matching and review controls. [Categorisation rules](/reference/money/categorisation) · [Bill matching rules](/reference/budget/bill-matching) · [Receipts and income attribution](/reference/income/receipts)
+
+## Export formats
+
+Use **Export** <img src="/images/ui-elements/transactions/export.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> after setting the filters. Exports use the filtered selection across pages. Stash can scan up to 10,000 bank records for an export. If the selection is too large, narrow the dates or accounts and export in batches.
+
+| Format | Contents |
+| --- | --- |
+| CSV | A header and comma-separated rows for a spreadsheet. |
+| JSON | An array of records with named fields, numbers and booleans. Missing values can be `null`. |
+| Text | A header and tab-separated rows. Embedded tabs and line breaks are escaped. |
+
+Each row contains the transaction, connection and account IDs, account name, date, merchant, description, signed amount in major currency units, currency, effective category, status, note, transfer flag and how the category was assigned. Text and CSV escape formula-like text so spreadsheet apps read it as text.

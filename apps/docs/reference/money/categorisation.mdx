@@ -1,0 +1,29 @@
+---
+title: Transaction categorisation rules
+sidebarTitle: Categorisation rules
+description: Look up rule fields, literal phrase matching, AND and OR groups, and how manual reviews win.
+keywords: [transaction rules, categorisation, categories, AND OR, transfer flag]
+---
+
+Use **Transaction rules → Categorisation** to apply a shared category or identify transfers from a merchant name and bank description. The first active matching rule wins. A review saved on the transaction takes precedence. [Categorise transactions with rules](/features/transaction-rules)
+
+## Rule fields
+
+| Field | Options and limits |
+| --- | --- |
+| **Rule name** | A name up to 120 characters. |
+| Conditions | Up to 20 text phrases of 2 to 160 characters each. Stash looks for each phrase as literal text in the merchant name and description, ignoring case. |
+| **Category** | The shared category to apply. A saved category unavailable for new rules can remain on an existing rule. |
+| **Applies to** | **Money in or out** by default, **Money in** for positive amounts or **Money out** for negative amounts. |
+| **Mark matching transactions as transfers** | Sets the transfer flag for matching transactions. Leave clear for an ordinary category rule. |
+| **Rule is active** | On by default. Turn off to keep the rule without applying it. |
+
+## Condition groups and order
+
+Use **AND** to add a required phrase to a group. Use **OR** to begin an alternative group. A rule passes its text condition when every phrase in any one group is present. Inspect the expression beneath the editor after reordering conditions so each join still has the effect you want.
+
+For example, `("Corner Market" AND "West End") OR "Corner Market Online"` matches purchases from the West End location and online purchases. A description containing only `Corner Market North` fails that rule.
+
+Rules take priority in creation order. If an earlier broad rule matches a charge, a later, more specific rule cannot take its place. Narrow the earlier rule or pause it. Save a manual review for a single exception. Deleting a rule removes its future effect on saved transactions that relied on it. Bank data and manual reviews remain available.
+
+For linking an expense to the bill it pays, use **Bill matching**. For assigning a deposit to a job or rental agreement, use **Income → Matching rules**. [Bill matching](/reference/budget/bill-matching) · [Income attribution](/reference/income/receipts)

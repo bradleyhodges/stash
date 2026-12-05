@@ -1,0 +1,35 @@
+---
+title: Stripe connection and import
+sidebarTitle: Stripe
+description: Look up key and connection behaviour, import statuses, receipt types and how to avoid counting a payout twice.
+keywords: [Stripe, restricted API key, live mode, test mode, refresh Stripe history, payout]
+---
+
+The **Stripe** tab in **Income** imports a read-only copy of payment history. An administrator needs to enable the integration first. Connect with a Stripe restricted key through HTTPS or localhost. [Import Stripe receipts](/features/stripe)
+
+## Connections and keys
+
+| Action or setting | Effect |
+| --- | --- |
+| **Restricted API key** | Stash verifies the account and access to balance transaction sources. Use the key for the environment whose receipts you want. |
+| **Test mode** | Identifies a test connection. In **Receipts**, use **Stripe mode** to see test payments separately. |
+| **Manage key** | Replace the saved key. A key for the same Stripe account and mode reconnects that existing history. A different account or mode disables the previous connection while keeping its cached receipts. |
+| **Refresh → Queue refresh** | Queues a background import. It becomes available when the connection is enabled and a refresh is available. Large histories may take several batches. |
+| **Disconnect** | Removes the saved key and stops future imports. Receipts in the cache and their attribution remain available. |
+
+## Import status
+
+| Status | What it tells you |
+| --- | --- |
+| **Connected** | The account is enabled. Check the completed-sync time to tell whether the cache is current. |
+| **Import in progress** | Stash is processing a background import. |
+| **First import has not completed** | The connection has no completed sync yet. Check for a completion time before relying on its history. |
+| **Needs attention. Retry or check the key permissions.** | A sync attempt failed. Check that the key is current and has the required read access, then queue a refresh. |
+| **Disconnected** | Future imports are stopped for this connection. |
+| **Disabled** | The instance integration is unavailable. Ask an administrator to review its setting. |
+
+## Which entries count as receipts
+
+Stash reads Stripe payment and charge entries, associated refunds or reversals, disputes and fees. Open **Receipts** to review gross, fee and net amounts. When a reversal has a link to an imported original charge, Stash can use that relationship for attribution. Check the receipt when the relationship or its amount needs review.
+
+A Stripe payout moves accumulated funds to a bank account. If you import the individual receipts, treat the later bank credit as a transfer. For example, ten $100 payments and a $970 payout after fees represent $1,000 of gross Stripe receipts and a $970 movement to the bank. Mark the bank payout as a transfer where you reconcile it to avoid counting that money twice. [Categorisation rules](/reference/money/categorisation) · [Receipts and income attribution](/reference/income/receipts)

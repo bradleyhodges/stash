@@ -89,6 +89,25 @@
             "pages": ["reference/index"]
           },
           {
+            "group": "Bank activity",
+            "pages": [
+              "reference/money/accounts",
+              "reference/money/transactions",
+              "reference/money/cash-flow",
+              "reference/money/categorisation",
+              "reference/money/payees"
+            ]
+          },
+          {
+            "group": "Income",
+            "pages": [
+              "reference/income/employment",
+              "reference/income/rental",
+              "reference/income/receipts",
+              "reference/income/stripe"
+            ]
+          },
+          {
             "group": "Budget and bills",
             "pages": [
               "reference/budget/items",
