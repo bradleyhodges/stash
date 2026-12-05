@@ -23,7 +23,7 @@ Write with the precision of Stripe, the approachability of Tracearr and the tech
 - Keep explanations that change the reader's decision. Cut any sentence that merely repeats the heading, retells the preceding step or advertises the feature.
 - Use descriptive links for concepts, prerequisites or the next task. Include follow-up material only when it helps the reader continue.
 
-## Example
+## Example 1
 
 **Draft**
 
@@ -31,4 +31,26 @@ Write with the precision of Stripe, the approachability of Tracearr and the tech
 
 **Revision**
 
-> If you pay AUD 600 in rent every fortnight, enter AUD 600 as the amount for each payment. Set the frequency to **Fortnightly** and enter the next due date. Stash uses that date to schedule payments every 14 days.
+> If you pay $600 in rent every fortnight, enter $600 as the amount for each payment. Set the frequency to **Fortnightly** and enter the next due date. Stash uses that date to schedule payments every 14 days.
+
+## Example 2
+
+**Draft**
+
+> Add your expenses as budget items.
+
+**Revision**
+
+> Next, we'll go through adding your regular expenses to your Budget. 
+> 
+> While still in [Edit mode](/features/budget/editor#edit-mode), click the ![Add new item](/images/ui-elements/budget/add-new-item.png) button in the top right to open the **Add budget item** dialog:
+>
+> ![Screenshot of the 'Add budget item' dialog](/images/screenshots/budget/add-new-item/dialog-details-page.png)
+> 
+> Here, enter the name of the expense, the budgeted amount, and other information information about the expense.
+> 
+> For example, if you pay $600 in rent every fortnight, you'll set `Budgeted amount` to $600, and `Cadence` to **Fortnightly**. 
+> 
+> For `Next due date`, make sure to provide the date that you next expect the payment to come out of your account - even if a payment came out today (the same day you're entering your rent budget item into Stash). Stash uses that date to track payments every 14 days.
+>
+> If you're not sure what any of the other fields are for, a full breakdown of each option, what it means, and what it does is available below. Anything marked ![Optional](/images/ui-elements/shared/input-label-optional.png) can safely be left out if you don't know, or don't want to use the connected feature(s).
