@@ -15,4 +15,8 @@ Start with the view that displays the number. Stash can show a recorded value, a
 | A property, investment or metal price looks old | Check the saved valuation date and source. Where a provider is configured, check whether its latest lookup completed and supplied a valid quote in the expected currency. |
 | History has no trend yet | [History](/features/wealth/history) needs a successful snapshot, and Overview needs two dated records for the chart. Check the **Wealth snapshots** job. |
 
+## The bank job cannot find a local Redbark association
+
+A new installation can verify a Redbark key during setup and still fail to import bank data. If **Bank snapshot** fails, open its result and check **Application logs**. **Redbark account has no local association** means Stash could read the Redbark account profile but couldn't find the local link it needs to import data. Check that the key belongs to your intended Redbark account. If the error persists, include the job error and your Stash version when asking for help. You can still [add planned expenses](/getting-started/first-budget) and record assets manually while the bank feed is unavailable.
+
 If the problem persists, record the date range, affected view, currency and relevant job result. Use a fictional account or merchant name when sharing the example.

@@ -14,7 +14,14 @@ This guide starts a new Stash instance and a private PostgreSQL service. At the 
 
 ## Choose a Stash image
 
-If you have a published image for the version you want, put its registry and tag in `STASH_IMAGE` in your deployment's `.env`. If you're installing from source, open the root of your [Stash source checkout](https://github.com/bradleyhodges/stash) and build the local image. Use a source revision that includes the features you want to use.
+If you have a published image for the version you want, put its registry and tag in `STASH_IMAGE` in your deployment's `.env`. For a source build, get a checkout with Git.
+
+```bash
+git clone https://github.com/bradleyhodges/stash.git
+cd stash
+```
+
+From the root of the checkout, select the source revision you intend to run and build the local image.
 
 <CodeGroup>
 
@@ -33,7 +40,19 @@ The Compose file in this guide uses `stash:local` unless you set `STASH_IMAGE`. 
 
 ## Create the deployment files
 
-Make a new directory for the Compose project. In that directory, create `.env` with four independent random hexadecimal values. For each value, run `openssl rand -hex 32` separately, then replace the corresponding placeholder. Keep this file private.
+Make a new directory for the Compose project. In that directory, create `.env` with four independent random hexadecimal values. Run one of the following commands separately for each placeholder, then paste the generated value into the file. Keep the file private.
+
+<CodeGroup>
+
+```bash OpenSSL
+openssl rand -hex 32
+```
+
+```powershell PowerShell 7
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+```
+
+</CodeGroup>
 
 ```dotenv .env
 STASH_ENCRYPTION_KEY=APP_ENCRYPTION_KEY_HEX

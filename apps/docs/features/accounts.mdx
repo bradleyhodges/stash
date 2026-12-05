@@ -14,6 +14,8 @@ Stash shows the bank accounts available through the Redbark connection configure
 
 If you're signed into more than one Redbark account, check that the bank is connected to the same account as the key used by your Stash instance.
 
+If **Bank snapshot** reports **Redbark account has no local association** even though setup verified your key, see [the bank import troubleshooting steps](/troubleshooting/data#the-bank-job-cannot-find-a-local-redbark-association).
+
 ## Check a balance
 
 Select **Refresh balances** <img src="/images/ui-elements/accounts/refresh.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. This requests the latest saved balance from Stash. Look at the status and observation date to see how recent the bank data is. **Needs attention** can mean the balance is unavailable, the feed marked it stale or more than two days have elapsed since it was observed.
