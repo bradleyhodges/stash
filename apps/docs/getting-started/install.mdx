@@ -1,0 +1,135 @@
+---
+title: Install Stash with Docker Compose
+sidebarTitle: Install with Docker Compose
+description: Build and run Stash with PostgreSQL, then open the first-run setup screen.
+---
+
+This guide starts a new Stash instance and a private PostgreSQL service. At the end you'll see the Stash welcome screen. Keep the Compose project and its two data volumes together for future upgrades.
+
+## Before you start
+
+- Install [Docker Engine with Compose](https://docs.docker.com/engine/install/) on a Linux host, or Docker Desktop with Linux containers. Check that `docker compose version` works.
+- Have a [Redbark account](https://redbark.com/) with API access ready for [first-run setup](/getting-started/set-up). You can start the containers before acquiring the key.
+- If you're moving an existing instance, keep its data and deployment secrets and follow [Back up and restore](/features/backups). The database initialisation in this guide is for an empty volume.
+
+## Choose a Stash image
+
+If you have a published image for the version you want, put its registry and tag in `STASH_IMAGE` in your deployment's `.env`. If you're installing from source, open the root of your [Stash source checkout](https://github.com/bradleyhodges/stash) and build the local image. Use a source revision that includes the features you want to use.
+
+<CodeGroup>
+
+```bash Bash
+docker build --build-arg "APP_COMMIT=$(git rev-parse HEAD)" -t stash:local .
+```
+
+```powershell PowerShell
+$stashRevision = git rev-parse HEAD
+docker build --build-arg "APP_COMMIT=$stashRevision" -t stash:local .
+```
+
+</CodeGroup>
+
+The Compose file in this guide uses `stash:local` unless you set `STASH_IMAGE`.
+
+## Create the deployment files
+
+Make a new directory for the Compose project. In that directory, create `.env` with four independent random hexadecimal values. For each value, run `openssl rand -hex 32` separately, then replace the corresponding placeholder. Keep this file private.
+
+```dotenv .env
+STASH_ENCRYPTION_KEY=APP_ENCRYPTION_KEY_HEX
+AUTH_SECRET=SESSION_SECRET_HEX
+PG_PASSWORD=DATABASE_OWNER_PASSWORD_HEX
+DB_PASSWORD=DATABASE_RUNTIME_PASSWORD_HEX
+```
+
+Save the following file as `compose.yaml` in the same directory.
+
+```yaml compose.yaml
+services:
+  postgres:
+    image: postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    environment:
+      POSTGRES_DB: stash
+      POSTGRES_USER: stash_admin
+      POSTGRES_PASSWORD: "${PG_PASSWORD:?Set PG_PASSWORD in .env}"
+      STASH_DB_PASSWORD_FILE: /run/secrets/runtime-db-password
+    secrets:
+      - runtime-db-password
+    volumes:
+      - database:/var/lib/postgresql
+      - ./init-database.sh:/docker-entrypoint-initdb.d/10-stash.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "stash_admin", "-d", "stash"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  stash:
+    image: "${STASH_IMAGE:-stash:local}"
+    environment:
+      STASH_ENCRYPTION_KEY: "${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY in .env}"
+      AUTH_SECRET: "${AUTH_SECRET:?Set AUTH_SECRET in .env}"
+      DATABASE_URL: "postgresql://stash_runtime:${DB_PASSWORD:?Set DB_PASSWORD in .env}@postgres:5432/stash"
+      MIGRATION_DATABASE_URL: "postgresql://stash_admin:${PG_PASSWORD}@postgres:5432/stash"
+      DATABASE_SSL: "false"
+      STASH_INSTANCE_URL: "${STASH_INSTANCE_URL:-http://localhost:6350}"
+      STASH_LOG_DIR: /data/logs
+      TRUST_PROXY: "${TRUST_PROXY:-}"
+    ports:
+      - "127.0.0.1:${STASH_WEB_PORT:-6350}:6350"
+    volumes:
+      - app-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+secrets:
+  runtime-db-password:
+    environment: DB_PASSWORD
+
+volumes:
+  database:
+  app-data:
+```
+
+Save this PostgreSQL initialiser as `init-database.sh` with LF line endings. PostgreSQL runs it once when it creates the database volume. It gives the app a restricted runtime login and leaves migrations with the separate owner login.
+
+```sh init-database.sh
+#!/bin/sh
+set -eu
+STASH_DB_PASSWORD="$(cat "${STASH_DB_PASSWORD_FILE:?Set STASH_DB_PASSWORD_FILE}")"
+[ -n "$STASH_DB_PASSWORD" ] || { echo "The runtime database password is empty" >&2; exit 1; }
+psql --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set=ON_ERROR_STOP=1 --set=runtime_password="$STASH_DB_PASSWORD" <<'SQL'
+SELECT 'CREATE ROLE stash_app NOLOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stash_app')
+\gexec
+SELECT format('CREATE ROLE stash_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD %L', :'runtime_password')
+\gexec
+GRANT stash_app TO stash_runtime;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+SQL
+```
+
+## Start Stash
+
+From the deployment directory, start the containers and wait for them to become healthy.
+
+```bash
+docker compose up -d --wait
+docker compose ps
+```
+
+Open `http://localhost:6350` on the Docker host. You should see **Welcome!** and **Set up your Stash instance**. Continue with [Set up your instance](/getting-started/set-up), or use the restore option if you have an existing archive.
+
+If the browser runs on another computer and you have SSH access to the Docker host, forward its loopback port before opening the same URL in your local browser. Replace `USER` and `SERVER` with your SSH login and host.
+
+```bash
+ssh -N -L 6350:127.0.0.1:6350 USER@SERVER
+```
+
+For a permanent remote address or a different host port, see [Deployment settings](/operations/deployment-settings). If one service fails to become healthy, start with [Setup and sign-in troubleshooting](/troubleshooting/setup).

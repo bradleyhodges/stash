@@ -1,0 +1,31 @@
+---
+title: Troubleshoot setup and sign-in
+description: Diagnose a Stash container that is not ready, a Redbark key that fails setup or a sign-in that returns to the wrong address.
+---
+
+Start with the symptom you see. Run the Docker commands from the same project directory you used to [install Stash](/getting-started/install).
+
+## The browser cannot open Stash
+
+```bash
+docker compose ps
+docker compose logs --tail=100 postgres stash
+```
+
+- If `postgres` is unhealthy, check its log before changing the app. On a new volume, confirm the initialiser is mounted, has LF line endings and can read the runtime password secret. On an existing volume, check the saved passwords and mount rather than creating a new volume.
+- If `postgres` is healthy and `stash` is starting or restarting, check for a database connection or migration error. Confirm the owner and runtime connection URLs point to the same intended database. Keep a backup before making recovery changes.
+- If both services are healthy, verify the host port with `docker compose port stash 6350`. The install guide binds to the Docker host's loopback interface. Use the host browser, the documented SSH forward or the configured HTTPS proxy.
+
+If the schema upgrade fails, preserve the volumes and record the error before trying a different image. A clean volume starts a new instance.
+
+## Redbark validation stops first-run setup
+
+Select **Validate API key** after entering the live key. Check that the key has all [required scopes](/getting-started/set-up#before-you-start), and that its account has API access. A key managed through the server environment must be replaced there and the app recreated before it can be validated again.
+
+If the message indicates the service is unavailable, check outbound connectivity from the host or container and retry once it recovers. If it reports a TLS problem, check the host clock, certificate chain and outbound TLS policy. Keep endpoint verification enabled.
+
+## Sign-in returns to a different address
+
+Compare the full origin in the address bar with `STASH_INSTANCE_URL`, including `http` or `https` and any port. If you use a reverse proxy, verify the forwarded host and scheme and the [trusted proxy setting](/operations/deployment-settings#put-stash-behind-https). Recreate the container after an environment change, then open only the intended address.
+
+For **Incorrect username or password**, check the Stash username you created during setup. If the deployment already has an administrator, use that account or ask the operator. Stash closes first-run setup once it has been configured or already has users.

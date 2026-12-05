@@ -2,16 +2,59 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "Stash",
-  "colors": { "primary": "#114DF7" },
+  "colors": {
+    "primary": "#114DF7"
+  },
   "logo": {
     "light": "/images/wordmark-light.svg",
     "dark": "/images/wordmark-dark.svg"
   },
   "favicon": "/images/favicon.svg",
   "navigation": {
-    "groups": [
-      { "group": "Getting started", "pages": ["index", "features/backups"] },
-      { "group": "Budgeting", "pages": ["features/budgeting/priorities"] }
+    "tabs": [
+      {
+        "tab": "Get started",
+        "groups": [
+          {
+            "group": "First steps",
+            "pages": [
+              "index",
+              "getting-started/install",
+              "getting-started/set-up",
+              "getting-started/first-budget"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Use Stash",
+        "groups": [
+          {
+            "group": "Budget and bills",
+            "pages": [
+              "features/budgeting/priorities"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Run Stash",
+        "groups": [
+          {
+            "group": "Manage your instance",
+            "pages": [
+              "features/backups"
+            ]
+          },
+          {
+            "group": "Reference and troubleshooting",
+            "pages": [
+              "operations/deployment-settings",
+              "troubleshooting/setup"
+            ]
+          }
+        ]
+      }
     ]
   },
   "redirects": [

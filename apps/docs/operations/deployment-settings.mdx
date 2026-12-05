@@ -1,0 +1,47 @@
+---
+title: Deployment settings
+description: Look up the Stash web port, public address, secret values, database roles and reverse proxy settings.
+---
+
+These settings apply to the [Docker Compose installation](/getting-started/install). Set them in the project directory's `.env` or through the environment used by Compose. A value exported in the launching shell takes precedence over the same value in `.env`. Use the same project directory and project name when recreating the containers so Compose reuses their volumes. [Docker Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
+
+| Setting | Default in the guide | Effect |
+| --- | --- | --- |
+| `STASH_IMAGE` | `stash:local` | Chooses the built image or registry tag to run. |
+| `STASH_WEB_PORT` | `6350` | Changes the port on the Docker host. The app still listens on port `6350` inside its container. |
+| `STASH_INSTANCE_URL` | `http://localhost:6350` | Sets the browser origin Stash uses for sign-in and origin checks, including its scheme and any non-default port. |
+| `STASH_ENCRYPTION_KEY` | Required | A random 32-byte value encoded as 64 hexadecimal characters. Keep it with your deployment records so Stash can still open its encrypted settings. A backup recovery key is separate. |
+| `AUTH_SECRET` | Required | An independent secret used to protect signed sessions. |
+| `PG_PASSWORD` | Required | Password for the PostgreSQL owner used for migrations and full backups. |
+| `DB_PASSWORD` | Required | Password for the restricted login the app uses for ordinary reads and writes. |
+| `TRUST_PROXY` | Empty | Identifies the trusted reverse proxy by address or CIDR. Empty suits a direct loopback connection. |
+
+After changing a value that Compose passes to a container, run `docker compose up -d` from the deployment directory. PostgreSQL creates both logins on the first startup of its data volume. Keep the original database passwords on redeploy. Updating a value in `.env` alone leaves the password stored in PostgreSQL as it was.
+
+## Use another local port
+
+For example, change both values in `.env` to use port `7350`.
+
+```dotenv
+STASH_WEB_PORT=7350
+STASH_INSTANCE_URL=http://localhost:7350
+```
+
+Run `docker compose up -d` and sign in at `http://localhost:7350`.
+
+## Put Stash behind HTTPS
+
+Configure a reverse proxy to terminate HTTPS and send requests to Stash. A proxy running directly on the Docker host can target `http://127.0.0.1:6350` with the guide's defaults. A proxy on a Docker network shared with Stash can target the Stash service on port `6350`.
+
+1. Set `STASH_INSTANCE_URL` to the exact browser origin, such as `https://stash.example.com`.
+2. Set `TRUST_PROXY` to the IP address or CIDR of the proxy peer as seen by Stash. Docker network addresses can differ from the proxy host address.
+3. Configure the proxy to set the forwarded host and scheme for the public address and replace forwarded client-address headers with its own trusted values.
+4. Recreate Stash and open the HTTPS address. Sign in there and check that navigation stays on that origin.
+
+## Connect an existing PostgreSQL server
+
+Use a PostgreSQL database dedicated to your Stash instance. Replicate the separate owner and runtime roles in the installation guide and supply `MIGRATION_DATABASE_URL` and `DATABASE_URL` to the Stash container. The owner connection applies migrations and supports backups and recovery. The runtime connection is available to the web app and handles ordinary requests.
+
+The guide sets `DATABASE_SSL=false` for its private Docker network. For a database elsewhere, use verified TLS with `DATABASE_SSL=true` and supply a trusted PEM CA in `DATABASE_SSL_CA` when the server uses a private CA. Configure TLS through these settings and keep SSL options out of the database URLs. Encode reserved characters in URL usernames or passwords if you use credentials other than the generated hexadecimal values.
+
+Keep the PostgreSQL volume, the Stash `/data` volume and a copy of your deployment secrets. Full Stash archives include data and files needed for recovery. See [Back up and restore](/features/backups).

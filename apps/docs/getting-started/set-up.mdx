@@ -1,0 +1,42 @@
+---
+title: Set up your Stash instance
+sidebarTitle: Set up your instance
+description: Create the first administrator, verify a Redbark key and choose how to configure optional services.
+---
+
+After [starting the containers](/getting-started/install), open your Stash address in a browser. On a new instance, **Welcome!** offers a fresh setup and two ways to restore. If you already have a backup, follow [Back up and restore](/features/backups).
+
+## Before you start
+
+Create or obtain a live [Redbark](https://redbark.com/) API key for an account with API access. Grant the key the following scopes, which Stash checks during setup.
+
+```text
+account:read
+connections:read
+connections:write
+data:read
+categories:read
+events:read
+```
+
+Use `localhost` for a local installation or your configured HTTPS address remotely. Keep the Redbark key available even if you plan to use Stash Pro for optional providers.
+
+## Create the administrator
+
+1. Select **Set up your Stash instance** <img src="/images/ui-elements/setup/start.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Read to the end of the terms, then select the acceptance checkbox and **Continue**. If the terms scroll inside a panel, scroll that panel to the end to unlock the checkbox.
+2. Enter your **First name**, **Username** and **Email**. Choose a password of at least 12 characters and confirm it. You'll use your username and password to sign in.
+3. Choose your **Currency**, **Year of birth**, **Timezone** and **Country of residence**. Select a **State** if it applies. The currency sets a default for new records and reporting. Your location provides the holiday calendar used for payment-date guidance.
+4. Enter your **Redbark API Key**, then select **Validate API key** <img src="/images/ui-elements/setup/validate-key.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Wait for **API key verified.** before continuing. If the server already manages this key, validate the configured key using the same button.
+
+## Choose optional services
+
+On **Pro, or no?**, choose the path that applies.
+
+| Option | Continue with |
+| --- | --- |
+| **Manual setup** | Add credentials for the optional providers you use. You can leave them blank and configure them later in **Settings → Application → Integrations**. |
+| **Stash Pro** | Have an unused Stash Pro product key ready. Continue through activation with your product key. Setup requires HTTPS or localhost for this path. |
+
+Review the administrator details on **Ready to set up Stash**, then select **Create instance**. Stash verifies the Redbark key again before saving the account and instance settings. On the finish screen, select **Open Stash**, or select **Sign in to Stash** and use the username and password you just created if setup asks you to sign in.
+
+Once you're signed in, [build your first budget](/getting-started/first-budget). If setup or sign-in stops at an error, see [Setup and sign-in troubleshooting](/troubleshooting/setup).
