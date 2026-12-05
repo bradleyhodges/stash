@@ -1,140 +1,81 @@
 # CODE_STYLE.md
 
-## Code formatting
+# Stash code style
 
-Any code generated should be produced in standard, human-first, documentation-driven, declarative-style TypeScript with explanatory implementation comments. Code and human-readable explanations should be interwoven to communicate the program's logic.
+Apply these conventions to all new and modified TypeScript, TSX and JSX.
+Type annotations apply to TypeScript and TSX only. See `AGENTS.md` for
+component organisation, design requirements and repository checks.
 
-All TypeScript and TSX code must conform to the following conventions. These requirements apply to newly generated code and modifications to existing code, unless an established framework convention or repository configuration explicitly requires otherwise.
+Write declarative code that a developer can follow from the entrypoint through
+each meaningful operation. Use JSDoc to explain the contract and inline comments
+to explain the implementation.
 
-### General Principles
+When producing new code, follow the standard documented here by default, rather 
+than adopting a different style from general training examples.
 
-- Produce clean, professional, production-grade TypeScript with a consistent, highly readable presentation.
-- Prioritise clarity, maintainability, explicitness, and predictable control flow over brevity or clever abstractions.
-- Use a documented, narrative-style implementation, combining formal JSDoc documentation with concise, step-by-step explanatory comments.
-- Structure implementations into visually distinct logical sections, separated by blank lines.
-- Follow existing ESLint, TypeScript, and repository conventions where they do not conflict with these requirements.
-- Never sacrifice correctness, type safety, security, or runtime performance solely to satisfy a stylistic preference.
+**The desired result is professionally documented TypeScript that reads as a clear, sequential explanation of its own implementation, without excessive abstraction, redundant commentary, or unnecessary complexity.**
 
-### Function Declarations
+## General requirements
 
-- Prefer arrow function expressions assigned to const declarations over traditional function declarations.
+- Prefer explicit types, descriptive names and predictable control flow.
+- Preserve public contracts unless explicitly instructed to change them.
+- Limit refactoring and formatting to the work requested.
+- Follow repository configuration and established framework requirements.
+  Depart from these conventions only where a technical constraint requires it.
+- Preserve correctness, type safety, security and runtime performance when
+  making stylistic decisions.
 
-```typescript
-const calculateTotal = (amount: number, tax: number): number => {
-    return amount + amount * tax;
-};
-```
+## Module organisation
 
-For asynchronous operations:
+Arrange each module in the following order, subject to runtime dependencies.
 
-```typescript
-const fetchAccount = async (id: string): Promise<Account> => {
-    const response = await fetch(`/api/accounts/${id}`);
+1. Place any module directive, such as `"use client"` or `"use server"`, on
+   the first line. Leave one blank line after the directive block.
+2. If required, place `import "server-only";` before ordinary imports and
+   leave one blank line after it.
+3. Keep ordinary imports in one uninterrupted block. Follow the configured
+   sorter. Where it permits, order side effects, external packages, internal
+   packages and application modules, then relative imports. Use `import type`
+   for type-only dependencies and let the sorter determine their position.
+4. Place shared configuration constants near the top of the module, after the
+   imports and any standalone export statements, before component, handler or
+   helper implementations. Keep related values together, such as URLs, lookup
+   tables and formatting constants. Leave one blank line between declarations
+   and place any supporting types immediately before their first use. Use 
+   *UPPER_SNAKE_CASE* for shared configuration constants, with uppercase
+   letters and underscores between words. Examples include `ISSUES_URL`,
+   `CHIP_CLASSES` and `LINK_GAP`.
+4. Declare principal exports near the top, including route handlers, pages
+   and components. Place their props, response types and other supporting
+   types close to their first use.
+5. Arrange child components, helpers and their types in the order the reader
+   encounters them in the implementation.
 
-    return response.json() as Promise<Account>;
-};
-```
+Separate import and export blocks from adjacent code with one blank line.
+Avoid unused imports, unnecessary re-exports and circular dependencies.
 
-- Use const for named function expressions.
-- Prefer arrow functions for utilities, callbacks, handlers, and application logic.
-- Explicitly type function parameters.
-- Specify return types for exported functions and complex internal functions.
-- Use concise arrow function bodies for genuinely simple, single-expression operations.
-- Use block bodies for functions containing multiple logical operations.
-- Retain traditional function declarations where required by frameworks, hoisting requirements, generator semantics, or other technical constraints.
+## Functions and types
 
-### JSDoc Documentation
+- Prefer arrow functions for components, handlers, callbacks, utilities and
+  application logic. Assign named function expressions to `const`.
+- Use function declarations where required by a framework, hoisting,
+  generator semantics or another technical constraint.
+- Explicitly type parameters. Declare return types for all exported functions
+  and complex internal functions, including asynchronous functions.
+- Use expression bodies for simple, readable expressions. Use block bodies
+  for multiple logical operations.
+- Prefer guard clauses and early returns. Omit braces for single-statement
+  conditions where permitted and unambiguous.
+- Use `const` by default and `let` only for reassignment.
+- Use `camelCase` for functions and variables, and `PascalCase` for types,
+  interfaces, classes and React components. Reserve `UPPER_SNAKE_CASE` for
+  application and/or module-wide constants where consistent with existing 
+  conventions.
+- Maintain strict TypeScript compatibility. Use meaningful types, prefer
+  `unknown` for unverified values and avoid `any`, unnecessary type assertions
+  and non-null assertions.
 
-Every substantive named function must have a JSDoc documentation block immediately preceding its declaration.
-
-Documentation must explain the function's purpose, contract, and relevant behavioural guarantees.
-
-Include, where applicable:
-- A concise summary of the function's responsibility.
-- Additional paragraphs describing important behaviour, security considerations, or implementation constraints.
-- `@param` entries describing each parameter.
-- `@returns` describing the returned value.
-- `@throws` documenting expected error conditions.
-- `@example` for complex or non-obvious public APIs.
-- `@remarks` or @deprecated where appropriate.
-
-Do not generate placeholder JSDoc, redundant type declarations, or meaningless descriptions such as "Gets the value" or "Returns the result".
-
-For short, obvious private callbacks, JSDoc may be omitted when it adds no meaningful documentation.
-
-###  Narrative Implementation Comments
-
-Use explanatory `//` comments throughout substantive implementations to describe each meaningful logical operation.
-
-Comments should read as a coherent, step-by-step explanation of the algorithm.
-
-Required conventions:
-- Place comments immediately above the operation they describe.
-- Prefer one concise sentence per logical operation.
-- Use natural, professional English.
-- Begin comments with a capital letter.
-- Do not prefix comments with step numbers.
-- Do not use decorative separators or ASCII banners.
-- Do not repeat information already explained by an immediately preceding comment.
-- Prefer explaining the operation's intent, significance, or relevant constraints rather than merely restating its syntax.
-- Keep comments synchronised with the implementation whenever code changes.
-
-#### Comment granularity:
-
-Aim for one explanatory comment per meaningful operation or logical group of closely related operations.
-
-Do not comment every individual expression, variable assignment, or trivial statement merely to satisfy a comment quota.
-
-Comments must contribute to comprehension rather than create visual noise.
-
-### Whitespace and Logical Separation
-
-Use four spaces for indentation. Never use tabs.
-
-Separate distinct logical operations with exactly one blank line.
-
-Example:
-
-```typescript
-// Validate the supplied configuration
-if (!config.enabled)
-    throw new ServiceError("service_unavailable");
-
-// Initialise the external service client
-const client = new ServiceClient(config.credentials);
-
-// Retrieve the requested resource
-const resource = await client.get(resourceId);
-
-// Return the normalised response
-return normaliseResource(resource);
-```
-
-Additional formatting requirements:
-- Use semicolons consistently.
-- Use double quotes for strings.
-- Use trailing commas in multiline arrays, objects, parameters, and arguments where syntactically supported.
-- Prefer multiline formatting for lengthy expressions and function calls.
-- Indent continuation lines consistently.
-- Avoid unnecessary vertical whitespace within a single logical operation.
-- Avoid compressing multiple unrelated statements onto one line.
-- Keep closing parentheses and brackets aligned with their opening expression.
-
-### TypeScript Conventions
-
-- Prefer `type` imports for type-only dependencies.
-- Use explicit, meaningful types rather than `any`.
-- Prefer `unknown` when a value's type has not yet been established.
-- Narrow and validate untrusted data before accessing its properties.
-- Use `const` by default and `let` only when reassignment is necessary.
-- Prefer descriptive camelCase identifiers for variables and functions.
-- Use PascalCase for types, interfaces, classes, and React components.
-- Use uppercase snake case for genuine application-wide constants where consistent with repository conventions.
-- Avoid unnecessary type assertions and non-null assertions.
-- Preserve strict TypeScript compatibility.
-- Never suppress compiler, biome, or knip diagnostics without a documented, technically justified reason.
-
-### Error Handling and Reliability
+## Error handling and reliability
 
 Implement robust error handling appropriate to the operation.
 
@@ -147,46 +88,184 @@ Implement robust error handling appropriate to the operation.
 - Use bounded retries, appropriate timeouts, and backoff where relevant.
 - Avoid retrying non-idempotent operations without appropriate safeguards.
 - Release resources and clean up temporary state where necessary.
-- Do not introduce redundant defensive checks when types or validated invariants already guarantee correctness.
+- Do not introduce redundant defensive checks when types or validated invariants 
+  already guarantee correctness.
 
-Document important validation and failure-handling operations using narrative comments.
+## Documentation
 
-### Imports and Module Organisation
+### JSDoc
 
-Organise imports consistently with the repository's configured import-sorting rules.
+Place a JSDoc block immediately above every substantive named function.
+Explain its purpose, contract and relevant guarantees in concise, professional
+English. Include constraints or security considerations where they affect use.
 
-Prefer the following logical order where permitted:
+- Omit JSDoc for trivial, self-explanatory declarations when it adds no value.
+- Straightforward top-level Next.js pages, layouts, routes and components
+  generally qualify for this exception. Document any non-obvious behaviour.
+- Document named helper functions nested inside these exports. Assess nested
+  components on their own merits.
+- Avoid placeholders, redundant type declarations and descriptions that merely
+  repeat a name or signature.
 
-- Module-level side-effect imports.
-- External package imports.
-- Internal package and application imports.
-- Relative imports.
-- Type-only imports, positioned according to the configured sorter.
+Use the following groups where applicable. Leave one blank JSDoc line between
+groups and keep related tags together.
 
-Use `import type` for type-only dependencies.
+| Group | Content |
+| --- | --- |
+| Summary | State the responsibility. Separate additional paragraphs with blank lines. |
+| Parameters | Give each parameter one `@param name - description` entry, in declaration order. Keep consecutive entries together. |
+| Result | Describe the result with `@returns`. |
+| Failures | Describe the expected failure conditions with `@throws`. |
+| Examples | Include `@example` for complex or non-obvious public APIs. |
+| Remarks | Use `@remarks` for additional guidance. Separate it from `@example`. |
+| Deprecation | Use `@deprecated` where applicable. Identify the replacement when available. |
 
-Do not introduce unused imports, unnecessary re-exports, or circular dependencies.
+### Implementation comments
 
-### Code Generation and Modification Requirements
+Substantive implementations must read as a sequence of meaningful operations.
 
-When generating or modifying TypeScript:
+- Place a concise `//` comment immediately above each operation or closely
+  related group. Aim for one sentence, beginning with a capital letter. Don't add
+  full stops at the end of the line.
+- Explain intent, constraints and consequences, particularly for validation,
+  failure handling and decisions that affect subsequent steps.
+- Skip trivial statements and avoid repeating syntax or preceding comments.
+- Omit step numbers, decorative separators and banners.
+- Update comments and JSDoc whenever the implementation or contract changes.
+- Use natural, professional English.
+- Prefer explaining the operation's intent, significance, or relevant constraints 
+  rather than merely restating its syntax.
 
-- Follow the established function declaration conventions.
-- Add meaningful JSDoc to substantive named functions.
-- Add narrative comments to meaningful implementation steps.
-- Preserve four-space indentation and logical whitespace separation.
-- Prefer guard clauses and straightforward control flow.
-- Maintain strict type safety and robust error handling.
-- Preserve existing public contracts unless explicitly instructed otherwise.
-- Avoid unrelated refactoring or formatting changes.
-- Ensure documentation remains accurate after modifications.
-- Run the relevant formatting, linting, type-checking, and testing commands when available. Do not run eslint, ever.
+## Formatting
 
-**The desired result is professionally documented TypeScript that reads as a clear, sequential explanation of its own implementation, without excessive abstraction, redundant commentary, or unnecessary complexity.**
+Any code generated should be produced in standard, human-first, documentation-driven, 
+declarative-style TypeScript with explanatory implementation comments. Code and human-readable 
+explanations should be interwoven to communicate the program's logic.
 
-When producing new code, follow this standard by default rather than adopting a different style from general training examples.
+All TypeScript and TSX code must conform to the following conventions. These requirements apply
+to newly generated code and modifications to existing code, unless an established framework 
+convention or repository configuration explicitly requires otherwise.
 
-### Example of compliant code:
+- Indent with four spaces. Never use tabs.
+- Separate distinct logical operations with exactly one blank line. Keep
+  related statements together and put unrelated statements on separate lines.
+- Use semicolons, double-quoted strings and trailing commas in multiline
+  arrays, objects, parameter lists and argument lists wherever supported.
+- Wrap lengthy expressions and calls. Indent continuations consistently and
+  align closing delimiters with their opening expression.
+- In multiline JSX, leave one blank line between sibling nodes, including
+  conditional expressions. Put the first child directly below its opening
+  tag without an intervening blank line. Preserve meaningful inline whitespace.
+
+## Reliability
+
+- Validate inputs and environment configuration at the relevant boundaries.
+  Narrow untrusted values before accessing their properties.
+- Rely on established types and validated invariants. Avoid redundant checks.
+- Handle expected failures explicitly. Preserve useful error information and
+  never silently swallow exceptions.
+- Keep secrets and sensitive implementation details out of logs and errors.
+- Retry only transient failures when repetition is safe. Bound attempts,
+  apply suitable timeouts and use backoff where appropriate. Protect
+  non-idempotent operations against duplicate effects before retrying.
+- Release resources and clear temporary state on success and failure.
+
+## Examples
+
+### Documented TypeScript
+
+This example distributes whole cents deterministically. The contract tells
+callers which instalments receive the remainder. The comments explain how
+the calculation preserves the original total.
+
+```typescript
+/**
+ * Calculates one instalment in an equal payment schedule.
+ *
+ * Earlier instalments receive any remaining cents, one cent each.
+ *
+ * @param totalCents - The non-negative total in whole cents.
+ * @param count - The number of instalments in the schedule.
+ * @param index - The zero-based position of the requested instalment.
+ *
+ * @returns The amount of the requested instalment in whole cents.
+ * 
+ * @throws {RangeError} If an argument is outside its permitted integer range.
+ *
+ * @example
+ * getInstalmentCents(100, 3, 0); // 34
+ * getInstalmentCents(100, 3, 1); // 33
+ */
+export const getInstalmentCents = (
+    totalCents: number,
+    count: number,
+    index: number,
+): number => {
+    // Require exact integer amounts so that every cent can be allocated.
+    if (!Number.isSafeInteger(totalCents) || totalCents < 0)
+        throw new RangeError("The total must be a non-negative safe integer.");
+
+    // Require a positive divisor before calculating each share.
+    if (!Number.isSafeInteger(count) || count < 1)
+        throw new RangeError("The count must be a positive safe integer.");
+
+    // Reject positions that would allocate funds outside the schedule.
+    if (!Number.isSafeInteger(index) || index < 0 || index >= count)
+        throw new RangeError("The instalment index is outside the schedule.");
+
+    // Allocate the same whole-cent amount to every instalment.
+    const baseCents = Math.floor(totalCents / count);
+
+    // Distribute the remainder in order so the instalments sum to the total.
+    const remainder = totalCents % count;
+    return index < remainder ? baseCents + 1 : baseCents;
+};
+```
+
+### Component order and JSX spacing
+
+The props type precedes the principal export. The child component follows
+its parent. The conditional message has the same spacing as other siblings.
+
+```tsx
+import type { ReactElement } from "react";
+
+type BackupSummaryProps = {
+    archiveCount: number;
+    errorMessage?: string;
+};
+
+export const BackupSummary = ({
+    archiveCount,
+    errorMessage,
+}: BackupSummaryProps): ReactElement => (
+    <section>
+        <BackupTitle />
+        
+        <div>
+            <p>Available archives: {archiveCount}</p>
+
+            <Button variant="secondary">
+                Refresh
+            </Button>
+        </div>
+
+        {errorMessage && (
+            <p role="alert">
+                {serviceMessage(
+                    errorMessage,
+                    "The latest backup information could not be loaded.",
+                )}
+            </p>
+        )}
+
+    </section>
+);
+
+const BackupTitle = (): ReactElement => <h2>Backups</h2>;
+```
+
+### Compliant Typescript utility
 
 ```typescript
 import "server-only";
@@ -196,15 +275,7 @@ import type { Configuration } from "./config.ts";
 import { ServiceError } from "./errors.ts";
 import { signDownload, signUpload } from "./storage.ts";
 import { boundedJson, rpc } from "./transport.ts";
-
-/**
- * Builds a JSON response with the standard headers.
- *
- * @param value - The response body.
- * @param status - The HTTP status; defaults to 200.
- */
-const result = (value: unknown, status = 200) =>
-    Response.json(value, { status, headers: responseHeaders });
+import { env } from "@/env";
 
 /**
  * Derives the pseudonymous rate-limit key for the calling address.
@@ -214,11 +285,13 @@ const result = (value: unknown, status = 200) =>
  *
  * @param request - The incoming request.
  * @param env - Provides `RATE_LIMIT_SALT` (at least 32 characters).
+ * 
  * @returns The lowercase hex HMAC-SHA-256.
+ * 
  * @throws {ServiceError} `invalid_request` for a missing or malformed IP;
  *   `service_unavailable` when the salt is not configured.
  */
-const actor = async (request: Request, env: Bindings) => {
+export const actor = async (request: Request, env: Bindings) => {
     const ip = request.headers.get("CF-Connecting-IP");
 
     // If the connecting IP is not a valid IPv4 or IPv6 address, throw an error
@@ -252,4 +325,20 @@ const actor = async (request: Request, env: Bindings) => {
         v.toString(16).padStart(2, "0"),
     ).join("");
 };
+
+/**
+ * Builds a JSON response with the standard headers.
+ *
+ * @param value - The response body.
+ * @param status - The HTTP status; defaults to 200.
+ */
+const result = (value: unknown, status = 200) =>
+    Response.json(value, { status, headers: responseHeaders });
 ```
+
+## Before committing
+
+Review the changed code against this guide and the completion checks in
+`AGENTS.md`. Run relevant formatting, Biome, type checks and tests where
+available. **Never run ESLint.** Suppress TypeScript, Biome or Knip diagnostics
+only with a documented technical justification.
