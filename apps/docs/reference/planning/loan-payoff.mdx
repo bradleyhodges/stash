@@ -1,0 +1,35 @@
+---
+title: Loan payoff calculation
+sidebarTitle: Loan payoff
+description: Look up the fixed-rate loan scenario, monthly fees, payoff limits and repayment schedule columns.
+keywords: [loan payoff, amortisation, extra payment, monthly fee, projection limit]
+---
+
+**Planning → Loan payoff** compares a regular monthly payment with the same payment plus an extra amount. The scenario uses your input amounts and leaves saved debts and budget payments alone. [Compare monthly loan payments](/features/planning/scenarios#compare-monthly-loan-payments)
+
+## Inputs
+
+| Field | What to enter |
+| --- | --- |
+| **Current balance** | Principal still owing. A zero balance is already paid off. |
+| **Annual interest rate** | Annual nominal rate from 0 to 100%. |
+| **Monthly payment** | The total regular payment including interest, fees and principal. |
+| **Extra monthly payment** | A non-negative amount to add to the regular payment in the comparison. |
+| **Monthly fee** | Optional fee charged before each payment. The default is zero. |
+| **Projection limit (months)** | Whole months from 1 to 1,200. The default is 600 months. |
+
+## Monthly calculation
+
+1. Stash computes interest as the opening balance × annual rate ÷ 12, with the rate entered as a fraction. It rounds interest to cents.
+2. It adds the monthly fee, then subtracts the payment. Payment minus interest and fees is the principal reduction. The final payment is capped at what remains owing.
+3. It repeats the process until the balance reaches zero, the payment stops reducing principal or the projection reaches its limit.
+
+For a $10,000 balance at 6% with a $10 fee and a $550 payment, the first month's interest is $50. Principal falls by $490 and the closing balance is $9,510. An extra $100 brings the same month's closing balance to $9,410.
+
+## Results
+
+**Payoff** gives the number of months where the projected balance reaches zero. **Total interest** and **Total fees** add the simulated charges. **Interest saved** compares the extra-payment result with the regular-payment baseline when the comparison can be calculated.
+
+**Repayment schedule** shows each month's opening balance, payment, interest, fees, principal and closing balance, 12 months at a time. If the payment is no greater than interest and fees, Stash reports that it doesn't reduce the balance. A result that reaches the projection limit shows the remaining balance without a payoff month.
+
+To use an actual liability's dates, rate scenarios and Budget extra payments, open its performance view. [Liability balances and forecasts](/reference/wealth/liabilities#liability-performance)

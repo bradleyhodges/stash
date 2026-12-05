@@ -1,0 +1,34 @@
+---
+title: Financial independence assumptions
+sidebarTitle: Financial independence
+description: Look up accessible portfolio sources, income assumptions, real returns, super and the FIRE projection.
+keywords: [FIRE, withdrawal rate, real return, target age, accessible assets, super]
+---
+
+**Planning → Financial independence** estimates when accessible savings could reach a chosen spending target. Super can have its own projected balance. The accessible target is based on assets available before super. [Compare financial independence and loan scenarios](/features/planning/scenarios)
+
+## Inputs
+
+| Field | Options and defaults |
+| --- | --- |
+| **Income and spending source** | **Use my connected budget** uses annual planned income and expenses from a complete budget in the same currency. **Enter a scenario** opens **Annual take-home income** and **Annual spending**. |
+| **Accessible portfolio source** | **Enter an accessible amount** or use **Tracked [currency] investable assets**. The tracked option needs a complete portfolio in the scenario currency. Stash leaves primary residence, vehicles and super outside that figure. |
+| **Current age**, **Target age** | Start at 30 and 60. Use whole ages from 18 to 100. The target must be at or after the current age. |
+| **Expected nominal return (%/year)** | Annual return before inflation. The default is 7%. Enter a percentage from −20 to 30. |
+| **Inflation (%/year)** | Annual inflation assumption, 0 to 20%. The default is 2.5%. |
+| **Withdrawal rate (%/year)** | Divisor for the target. The default is 4%. Enter 0.1% to 20%. |
+| **Show super separately in the projection** | For an AUD scenario, enter **Current super balance (AUD)** and **Annual net super contribution (AUD)**. The accessible portfolio and target are calculated separately. |
+
+Use manual inputs when the budget or portfolio can't provide complete figures. If the reporting currency changes while the tool is open, reopen **Planning** to use the new currency.
+
+## Read the projection
+
+Stash calculates the real return as (1 + nominal return) ÷ (1 + inflation) − 1. At 7% and 2.5%, that is about 4.39%. The **Accessible FIRE target** is annual spending divided by the withdrawal rate. At $60,000 and 4%, the target is $1.5 million in today's purchasing power.
+
+**Annual saving** is take-home income minus spending. Each year, Stash grows the balance at the constant real return, then adds that year's saving. A shortfall reduces the projected balance, down to zero. **Projected FIRE age** is the first age at which the accessible balance meets the target. **Target age** also has its own projected values for comparison.
+
+The model projects up to 100 years under the same assumptions. Taxes on investment returns, market swings and changes in spending or contributions are outside the accumulation model. It doesn't simulate a drawdown schedule after the target is reached.
+
+## Save assumptions
+
+**Save assumptions** stores the annual income, spending, ages, return, inflation, withdrawal rate, currency and super display choice. Manual starting portfolio, starting super and super contribution amounts are temporary inputs. **Load saved assumptions** restores the stored values into a manual income and spending scenario in the same currency.

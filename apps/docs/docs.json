@@ -129,6 +129,18 @@
               "reference/wealth/superannuation",
               "reference/wealth/net-worth"
             ]
+          },
+          {
+            "group": "Planning",
+            "pages": [
+              "reference/planning/savings-goals",
+              "reference/planning/financial-independence",
+              "reference/planning/loan-payoff",
+              "reference/planning/salary-tax",
+              "reference/planning/payroll",
+              "reference/planning/family-tax-benefit",
+              "reference/planning/fifo"
+            ]
           }
         ]
       },

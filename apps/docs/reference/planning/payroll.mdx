@@ -1,0 +1,46 @@
+---
+title: Payroll and salary targets
+sidebarTitle: Payroll and salary targets
+description: Look up regular-pay withholding, payroll declaration fields, year-to-date forecasts and salary for a target.
+keywords: [PAYG, withholding, payslip, TFN, year to date, salary target]
+---
+
+Expand **Pay and year-to-date tools** in **Planning → Salary & tax** for regular-pay withholding, a forecast from a payslip, or the salary needed for a take-home target. The annual scenario supplies the tax category and year. [Salary and tax inputs](/reference/planning/salary-tax)
+
+## Payslip withholding
+
+| Field | What to enter |
+| --- | --- |
+| **Taxable cash pay each period (AUD)** | Regular cash pay after pre-tax payroll deductions and before withholding. **Use regular pay from annual scenario** can fill a suggested starting amount. |
+| **Payroll frequency** | **Weekly**, **Fortnightly**, **Monthly** or **Quarterly**. When you change it, Stash converts the current amount to keep the same annual equivalent. |
+| **Payroll payment date** | The date of the regular payment in the selected financial year. Stash chooses the withholding rules for the year and date. |
+| **TFN supplied, exempt, or application within the permitted period** | Whether the employer can use the applicable regular withholding scale. |
+| **Claim the tax-free threshold from this employer** | The declaration for this payer, when available for the category. |
+| **Employer registered to employ working holiday makers**, **This employer's taxable pay before this payment (AUD)** | For a working holiday maker, supply the employer registration and taxable pay already paid by that employer in the year. |
+| **Study loan declared to this employer** | Include the corresponding withholding component where the declaration applies. |
+| **Declared Medicare levy exemption** | **No exemption**, **Half exemption** or **Full exemption**. |
+| **Declared senior or pensioner offset**, **Other declared tax offsets (AUD/year)** | Payroll declarations for the applicable offset. |
+| **Eligible low-family-income Medicare variation declared**, **Dependent children on Medicare declaration** | Use the employee's applicable declaration, including the number of dependants when requested. |
+| **Study-loan exemption for low family income declared on Medicare variation** | Apply the relevant declared exception when the scenario offers it. |
+| **Extra tax withheld each pay (AUD)** | Additional withholding to include per pay. |
+
+The output shows **PAYG tax withheld**, **Study-loan withholding**, **Total withheld per pay** and **Cash after withholding**. It uses one employer's regular pay. Employer super, personal deductions and investment income belong in the annual estimate. A withholding figure can differ from the final annual assessment. [ATO regular-pay withholding formulas](https://www.ato.gov.au/tax-rates-and-codes/payg-withholding-schedule-1-statement-of-formulas-for-calculating-amounts-to-be-withheld)
+
+## Project actual year-to-date pay
+
+| Field | What to enter |
+| --- | --- |
+| **Year-to-date figures through** | The date covered by the payslip totals, within the financial year. |
+| **Next expected pay date** | The first future payday after the date of the actuals. |
+| **Actual taxable pay to date (AUD)** | Taxable pay already received for the year. |
+| **Actual tax withheld to date (AUD)** | The tax already withheld. Use the pay record for the same period. |
+| **Actual post-tax deductions to date (AUD)** | Post-tax deductions already taken from those payments. |
+| **Post-tax deductions each future pay (AUD)** | Expected deduction after withholding from each forecast pay. |
+
+Stash generates remaining pay dates through the end of the selected year using the cadence and next expected date. It keeps the actuals you entered and adds the estimated future taxable pay, withholding and deductions. The cash forecast equals projected taxable pay minus withholding and post-tax deductions. A different pay date or pay frequency can change the number of remaining payments.
+
+## Salary for a take-home target
+
+Enter **Target take-home pay (AUD)** and select **Annually**, **Monthly average**, **Fortnightly average** or **Weekly average**. Stash converts the target to an annual amount and varies the base salary using the annual scenario's other assumptions. The result shows **Annual base salary** and **Resulting annual take-home**.
+
+For example, a $5,000 monthly average is a $60,000 annual target. The calculation looks for a supported salary that reaches it. If the current inputs prevent a solution, such as a contribution limit, Stash shows the reason. Review the pay period and assumptions before using a result elsewhere.

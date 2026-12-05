@@ -1,0 +1,77 @@
+---
+title: Salary and tax inputs
+sidebarTitle: Salary and tax
+description: Look up the Australian annual estimate's pay, income, deduction, Medicare and super fields.
+keywords: [salary, tax, gross pay, take-home pay, Medicare, study loan, super contributions]
+---
+
+**Planning → Salary & tax** estimates annual tax, cash after tax and super for an AUD scenario. You can compare annual results with weekly, fortnightly or monthly averages. Use the separate payroll estimator for the tax withheld from a particular regular payment. [Estimate salary and tax](/features/planning/salary-tax) · [Payroll and salary targets](/reference/planning/payroll)
+
+## Year, pay and working pattern
+
+| Field | Options and effect |
+| --- | --- |
+| **Financial year** | **2025–26** or **2026–27**. The form starts in 2026–27. **Calculation assumptions** identifies the rules used. |
+| **Tax category** | **Australian resident**, **Foreign resident** or **Working holiday maker**. The selection applies to the full year in the model. |
+| **Salary or pay rate (AUD)** and **Pay period** | **Annually**, **Monthly**, **Fortnightly**, **Weekly**, **Daily** or **Hourly**. The entered rate is annualised before the working pattern adjustments. |
+| **Salary includes employer super** | Treats the entered amount as a package including employer super. Stash estimates the cash component before applying deductions. |
+| **I have a HELP, VSL, SSL, TSL or other study loan** | Includes an estimated compulsory repayment. Enter **Outstanding repayable study debt (AUD)** so the estimate can cap the repayment at the amount owed. |
+| **Paid weeks per year**, **Full-time hours per week**, **Working days per week** | Start at 52, 38 and 5. Weekly and fortnightly pay use the paid weeks. Daily and hourly pay also use days or hours per week. |
+| **Part-time proportion (%)**, **Purchased unpaid leave (weeks)** | Scale the annualised salary for work fraction and leave. The defaults are 100% and zero weeks. |
+
+For example, $40 per hour at 30 hours per week for 48 paid weeks is $57,600 before adjustments. If those 30 hours already describe your actual schedule, use a 100% proportion for that scenario so the hours aren't reduced twice.
+
+## Bonus, overtime and allowances
+
+| Field | Effect |
+| --- | --- |
+| **Bonus amount (AUD)** and **Bonus frequency** | Enter the amount per occurrence. Choose **Once a year**, **Every quarter**, **Every month**, **Every fortnight** or **Every week**. |
+| **Bonus includes employer super** and **Bonus attracts employer super** | Use the first when the quoted bonus includes employer contributions. Use the second when cash bonus pay is eligible for employer super in the scenario. |
+| **Salary sacrifice the cash bonus to super** | Moves the estimated cash bonus into the pre-tax super contribution. |
+| Overtime **Hours per week**, **Overtime rate (AUD)** and **Weeks worked** | Enter each overtime pattern separately. Stash multiplies the three values. Use **This overtime attracts employer super** for eligible overtime. Up to 20 entries. |
+| **Annual allowances (AUD)** | Enter a yearly total. **Allowances are taxable** and **Allowances attract employer super** independently control how Stash uses it. |
+
+## Deductions, other income and packaging
+
+Enter annual AUD amounts in these sections. Use the same financial year as your pay inputs.
+
+| Fields | Effect on the estimate |
+| --- | --- |
+| **Apply the 2026–27 standard work deduction where eligible**, **Work-related deductions**, **Other tax deductions** | Apply the selected deduction rules to taxable income. Enter the deductions the scenario should use. |
+| **Other employment income**, **Other taxable cash income** | Add other taxable cash amounts. |
+| **Interest income**, **Cash dividends**, **Eligible franking credits**, **Financial investment deductions** | Separate investment cash, taxable credits and eligible deductions. |
+| **Net taxable capital gains** | The taxable amount you supply after applying relevant tax adjustments. Review your disposal lots separately. [FIFO scenario calculations](/reference/planning/fifo) |
+| **Rental income**, **Deductible rental cash expenses**, **Rental depreciation & capital works** | Separate actual rental cash flows from non-cash deductions. |
+| **Business receipts excluding GST**, **Business expenses excluding GST**, **Allowable business loss against other income** | Enter business cash flows and the loss amount eligible to apply to other income. |
+| **Exempt foreign employment income** | Stash flags a separate assessment when you enter an amount that needs foreign income adjustments. |
+| **Other pre-tax salary packaging**, **Lease deduction before tax**, **Lease deduction after tax** | Apply pre-tax deductions or reduce after-tax cash according to their type. |
+| **Reportable fringe benefits**, **Reportable benefits from an exempt employer** | Record these separately so the applicable study loan, surcharge or household income test can use them. |
+| **Other verified non-refundable offsets**, **Verified foreign income tax offset**, **Other verified refundable offsets** | Apply amounts you've established for this scenario. |
+| **Tax withheld and instalments for the year** | Compares tax already paid with the estimated annual liability to show an estimated refund or amount still due. |
+
+## Medicare, household and senior offset
+
+| Fields | Effect on the estimate |
+| --- | --- |
+| **I have a spouse or de facto partner for the full year**, **Spouse taxable income**, **Spouse income for Medicare surcharge** | Use the full-year household and the appropriate spouse income for each test. |
+| **My spouse is entitled to the senior Medicare threshold**, **My spouse is exempt from Medicare for the full year** | Specify the applicable spouse conditions. |
+| **I am a tax resident liable for Medicare while on a working holiday visa** | Available for the working holiday category. Enables the model's Medicare treatment for that scenario. |
+| **Eligible dependent children**, **Days with appropriate hospital cover** | Used by the relevant family, levy and surcharge calculations. The default cover is 365 days. |
+| **Full Medicare exemption days**, **Half Medicare exemption days** | Periods for the corresponding exemption. Keep their combined day count within the year. |
+| **Confirmed SAPTO eligibility** | **Not eligible**, eligible single, eligible couple or illness-separated. Use the conditional spouse rebate income and exempt pension fields to model the eligible transfer, or enter the **Verified unused SAPTO base transferred from spouse**. |
+
+## Super contributions and offsets
+
+| Fields | Effect on the estimate |
+| --- | --- |
+| **Employer super rate (%)**, **Employer applies the maximum super contribution base** | Enter the employer rate and whether to apply the model's contribution base cap. The form starts at 12% with the cap option selected. |
+| **Additional salary sacrifice to super**, **Deductible personal contributions**, **After-tax super contributions** | Separate amounts by how they're paid and taxed. |
+| **Eligible unused concessional cap** | Include a carry-forward amount you've confirmed is available. A scenario exceeding its available concessional cap needs separate assessment. |
+| LISTO and co-contribution eligibility | Confirm each condition separately to include the corresponding government contribution estimate. |
+| **Contributions to spouse’s super**, **Spouse income for contribution offset**, spouse offset eligibility | Enter the separate spouse contribution and eligibility inputs. The amount directed to your spouse's fund stays outside your own super total. |
+
+## Read the results
+
+**Where your earnings go** shows cash and contributions. **Annual tax calculation** explains taxable income, Medicare, offsets and study loan repayment income. **Annual super calculation** shows contribution totals, tax and the cap used. Amounts like franking credits and taxable capital gains affect tax without adding that same amount to cash. Stash shows Division 293 separately in the super result. [ATO income tests calculator](https://www.ato.gov.au/calculators-and-tools/income-tests-calculator)
+
+When Stash can't calculate the scenario, read the reason beside the inputs. Examples include mixed working holiday income, some foreign resident investment income, unsupported foreign earnings adjustments and contributions over the entered cap. Review **Calculation assumptions** before copying, downloading or printing the figures. The exported estimate includes personal figures and calculation assumptions. [ATO income tax calculator](https://www.ato.gov.au/calculators-and-tools/income-tax-estimator)
