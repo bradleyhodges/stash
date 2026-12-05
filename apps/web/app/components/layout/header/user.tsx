@@ -51,6 +51,7 @@ export const HeaderUser = () => {
                     <input type="hidden" name="csrfToken" value={csrfToken} />
                 )}
             </form>
+
             <DropdownMenu>
                 <DropdownMenuTrigger
                     render={
@@ -127,7 +128,7 @@ export const HeaderUser = () => {
                             render={
                                 <button type="submit" form={signoutFormId} />
                             }
-                            className="font-medium hover:bg-red-600/5 hover:text-red-700"
+                            className="h-8! w-full font-medium hover:bg-red-600/5 hover:text-red-700"
                             variant="destructive"
                         >
                             <IconLogout size={16} aria-hidden="true" />

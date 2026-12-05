@@ -49,6 +49,8 @@
         "animate.css": "^4.1.1",
         "cn": "^0.5.2",
         "cnfast": "^0.2.0",
+        "cron-validate": "^1.5.3",
+        "cronstrue": "^3.51.0",
         "currency-codes-ts": "^3.0.0",
         "date-fns": "^4.4.0",
         "dayjs": "^1.11.23",

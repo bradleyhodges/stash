@@ -10,8 +10,8 @@ import { type JobSchedule, jobRequestError } from "@/lib/jobs/model";
 import { SettingsRequestError } from "@/lib/notifications/settings-response";
 
 import { ConfigSubsectionHeader } from "../config-section";
-import { JobHistory } from "../jobs/job-history";
-import { JobScheduleDialog } from "../jobs/job-schedule-dialog";
+import { RunHistoryTable } from "../jobs/job-history";
+import { JobScheduleDialog } from "../jobs/job-schedules/dialog";
 
 export function BackupJobControls({
     query,
@@ -104,7 +104,7 @@ export function BackupJobControls({
             )}
             <ConfigSubsectionHeader title="Recent backup runs" />
             {query.data?.runs.length ? (
-                <JobHistory
+                <RunHistoryTable
                     runs={query.data.runs.slice(0, 5)}
                     schedules={query.data.schedules}
                     busy={busy}

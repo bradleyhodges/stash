@@ -136,6 +136,20 @@ describe("parseTemporal", () => {
         expect(parsed("2026-04-01T18:12:03.243").epochMs % 1000).toBe(243);
     });
 
+    it("preserves PostgreSQL hour-only offsets and truncates fractional seconds to milliseconds", () => {
+        expect(parsed("2026-12-05 11:55:01.123456+08")).toEqual({
+            epochMs: Date.parse("2026-12-05T03:55:01.123Z"),
+            kind: "instant",
+            sourceOffsetMinutes: 480,
+        });
+
+        expect(parsed("2026-12-04 19:55:01.12345-08")).toEqual({
+            epochMs: Date.parse("2026-12-05T03:55:01.123Z"),
+            kind: "instant",
+            sourceOffsetMinutes: -480,
+        });
+    });
+
     it("reads dates and epoch numbers as instants with no stated offset", () => {
         expect(parsed(new Date(0))).toEqual({
             epochMs: 0,

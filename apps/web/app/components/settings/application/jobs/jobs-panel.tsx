@@ -7,19 +7,20 @@ import { cn } from "@repo/design-system/lib/utils";
 import type { JobCommand } from "@repo/shared/jobs/schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-
 import { jobsQueryKey, useJobCommand, useJobs } from "@/lib/jobs/client";
 import { jobRequestError } from "@/lib/jobs/model";
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
-
 import styles from "../../../wealth/shared/workspace-motion.module.css";
-import { ConfigSectionContent, ConfigSectionHeader } from "../config-section";
-import { JobHistoryPanel } from "./job-history-panel";
-import { JobScheduleDialog } from "./job-schedule-dialog";
+import {
+    ConfigSectionContent,
+    ConfigSubsectionHeader,
+} from "../config-section";
+import { JobHistoryPanel } from "./job-history";
 import { JobSchedules } from "./job-schedules";
+import { JobScheduleDialog } from "./job-schedules/dialog";
 
 export function JobsPanel() {
     const client = useQueryClient();
@@ -99,10 +100,13 @@ export function JobsPanel() {
                 page to continue.
             </p>
         );
-    if (latest.isPending)
+    if (latest.isPending && !latest.data)
         return (
-            <p role="status" className="flex items-center gap-2 py-6">
-                <Spinner className="size-4" />
+            <p
+                role="status"
+                className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-kumo-line p-6 py-6 font-semibold text-kumo-subtle"
+            >
+                <Spinner className="size-4 text-primary" />
                 Loading jobs…
             </p>
         );
@@ -130,16 +134,13 @@ export function JobsPanel() {
             className={cn("mt-0! space-y-4 p-0!", styles.section)}
             data-slot="panel"
         >
-            <ConfigSectionHeader
-                title="Jobs"
-                description="Manage automatic work, run a job when needed, and review its recent progress."
-            />
             <ConfigSectionContent>
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                {/* <div className="flex flex-wrap items-start justify-between gap-3">
                     <p className="max-w-3xl text-sm text-kumo-subtle">
                         Manual runs work even when scheduling is off.
                         Integration settings and provider limits still apply.
                     </p>
+
                     <Button
                         variant="secondary"
                         disabled={latest.isFetching || history.isFetching}
@@ -147,7 +148,9 @@ export function JobsPanel() {
                     >
                         Refresh jobs
                     </Button>
-                </div>
+                </div> */}
+                <ConfigSubsectionHeader title="Configured jobs" />
+
                 {latest.error && (
                     <p role="alert" className="mt-3 text-sm">
                         {jobRequestError(
@@ -156,6 +159,7 @@ export function JobsPanel() {
                         )}
                     </p>
                 )}
+
                 {error && (
                     <div
                         role="alert"
@@ -175,11 +179,13 @@ export function JobsPanel() {
                         )}
                     </div>
                 )}
+
                 {message && (
                     <p role="status" className="mt-3 text-sm text-primary">
                         {message}
                     </p>
                 )}
+
                 <JobSchedules
                     schedules={latest.data.schedules}
                     busy={busy}
@@ -193,6 +199,7 @@ export function JobsPanel() {
                     }}
                     edit={setEditing}
                 />
+
                 <JobHistoryPanel
                     history={history}
                     schedules={latest.data.schedules}
@@ -213,6 +220,7 @@ export function JobsPanel() {
                     }
                 />
             </ConfigSectionContent>
+
             <Dialog
                 open={!!job}
                 onOpenChange={(open) => {

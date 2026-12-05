@@ -9,7 +9,8 @@ export const jobCountKeys = [
     "uncertain",
     "claimed",
 ] as const;
-export type JobCounts = Partial<Record<(typeof jobCountKeys)[number], number>>;
+export type JobCountKey = (typeof jobCountKeys)[number];
+export type JobCounts = Partial<Record<JobCountKey, number>>;
 export type JobOutcome =
     | "completed"
     | "deferred"

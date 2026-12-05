@@ -30,9 +30,11 @@ export interface ParsedTemporal {
     sourceOffsetMinutes: number | null;
 }
 
+// PostgreSQL also emits whole-hour offsets without minutes, such as +08.
 const ISO_PATTERN =
-    /^(\d{4,6})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?$/i;
+    /^(\d{4,6})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}(?::?\d{2})?)?$/i;
 
+/** Convert an explicit offset to signed minutes, including hour-only offsets. */
 const parseOffset = (raw: string) => {
     if (raw.toUpperCase() === "Z") {
         return 0;
@@ -40,12 +42,11 @@ const parseOffset = (raw: string) => {
 
     const sign = raw.startsWith("-") ? -1 : 1;
     const digits = raw.slice(1).replace(":", "");
+    const hours = Number.parseInt(digits.slice(0, 2), 10);
+    const minutes =
+        digits.length === 4 ? Number.parseInt(digits.slice(2), 10) : 0;
 
-    return (
-        sign *
-        (Number.parseInt(digits.slice(0, 2), 10) * 60 +
-            Number.parseInt(digits.slice(2, 4), 10))
-    );
+    return sign * (hours * 60 + minutes);
 };
 
 const parseFraction = (raw: string | undefined) =>

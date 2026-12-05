@@ -11,13 +11,11 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/components/kumo/utils/cn";
 import { TabsContent } from "@repo/design-system/components/tabs";
 import { useState } from "react";
-
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
-
 import {
     AppFormProvider,
     focusFormError,

@@ -8,8 +8,9 @@ import {
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { JobCommand } from "@repo/shared/jobs/schema";
+import cron from "cron-validate";
+import cronstrue from "cronstrue";
 import { useRef, useState } from "react";
-
 import {
     type JobSchedule,
     jobRequestError,
@@ -18,15 +19,17 @@ import {
     schedulePresets,
 } from "@/lib/jobs/model";
 import { SettingsRequestError } from "@/lib/notifications/settings-response";
-
-import { Field } from "../../../wealth/forms/field";
+import { Field } from "../../../../wealth/forms/field";
 import {
     AppFormProvider,
     focusFormError,
     useAppForm,
-} from "../../../wealth/forms/form-state";
-import { SelectField } from "../../../wealth/forms/select-field";
-import { ToggleRow } from "../../shared/toggle-row";
+} from "../../../../wealth/forms/form-state";
+import {
+    SelectField,
+    TimezoneSelectField,
+} from "../../../../wealth/forms/select-field";
+import { ToggleRow } from "../../../shared/toggle-row";
 
 export function JobScheduleDialog({
     job,
@@ -53,6 +56,8 @@ export function JobScheduleDialog({
     const stale = conflict || snapshot.version !== job.version;
     const disabled = busy || reloading;
     const form = useAppForm(() => scheduleErrors(values));
+    const isScheduleValid =
+        values.schedule !== "" && cron(values?.schedule ?? "").isValid();
 
     function change<K extends keyof ScheduleDraft>(
         key: K,
@@ -155,6 +160,7 @@ export function JobScheduleDialog({
                         schedule off.
                     </p>
                 )}
+
                 <SelectField
                     label="Schedule preset"
                     value={
@@ -173,6 +179,7 @@ export function JobScheduleDialog({
                         ...schedulePresets,
                     ]}
                 />
+
                 <Field
                     label="Schedule"
                     name="schedule"
@@ -183,20 +190,24 @@ export function JobScheduleDialog({
                     maxLength={100}
                     spellCheck={false}
                     autoComplete="off"
-                    hint="Five fields: minute, hour, day of month, month, day of week. For example, */5 * * * * runs every five minutes."
+                    aria-invalid={!isScheduleValid}
+                    hint={
+                        isScheduleValid
+                            ? cronstrue.toString(values.schedule)
+                            : ""
+                    }
                 />
-                <Field
+
+                <TimezoneSelectField
                     label="Timezone"
                     name="timezone"
                     value={values.timezone}
                     onValueChange={(value) => change("timezone", value)}
                     disabled={disabled}
                     required
-                    maxLength={64}
-                    spellCheck={false}
                     autoComplete="off"
-                    hint="Use UTC or a timezone such as Australia/Perth. Daylight saving follows the selected timezone."
                 />
+
                 {stale && (
                     <div className="space-y-2 rounded-lg border border-kumo-line p-3">
                         <p className="text-sm">
@@ -214,6 +225,7 @@ export function JobScheduleDialog({
                         </Button>
                     </div>
                 )}
+
                 {error && (
                     <p
                         role="alert"
@@ -222,6 +234,7 @@ export function JobScheduleDialog({
                         {error}
                     </p>
                 )}
+
                 <DialogFooter>
                     <Button
                         type="button"

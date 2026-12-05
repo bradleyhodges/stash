@@ -1,7 +1,6 @@
 import type { DurableJobStore } from "@repo/database/jobs";
-import { jobCountKeys } from "@repo/database/jobs/types";
-
-import { SettingsRequestError } from "../notifications/settings-response";
+import { SettingsRequestError } from "../../notifications/settings-response";
+import type { RawJobCounts } from "./jobCounts";
 
 export type JobsPage = Awaited<ReturnType<DurableJobStore["read"]>>;
 export type JobSchedule = JobsPage["schedules"][number];
@@ -10,6 +9,7 @@ export type ScheduleDraft = Pick<
     JobSchedule,
     "enabled" | "schedule" | "timezone"
 >;
+export * from "./jobCounts";
 
 const statuses = new Map([
     ["queued", "Queued"],
@@ -48,7 +48,36 @@ export const schedulePresets = [
     { label: "Mondays at 9 am", value: "0 9 * * 1" },
     { label: "Monthly on the 1st at 9 am", value: "0 9 1 * *" },
 ];
-export function jobStatus(status: string) {
+export function jobStatus(status: string, counts: RawJobCounts) {
+    const resolved = statuses.get(status) ?? "Unknown status";
+
+    // If the status is resolving as "Deferred", but actually has both successful and deferred counts, return it as "Partially completed"
+    if (
+        resolved === "Deferred" &&
+        counts?.length > 0 &&
+        counts.some((count) => count.key === "succeeded" && count.count > 0)
+    )
+        return "Completed";
+
+    // If the status is resolving as "Deferred", but no work completed at all, and there are no failures, then return it as "Completed"
+    if (
+        resolved === "Deferred" &&
+        counts?.length > 0 &&
+        counts
+            .filter((count) => count.key !== "deferred")
+            .every((count) => count.count === 0)
+    )
+        return "Completed";
+
+    // If the status is resolving as "Deferred", but no work completed at all, and there are failures, then return it as "Failed"
+    if (
+        resolved === "Deferred" &&
+        counts?.length > 0 &&
+        counts.some((count) => count.key === "failed" && count.count > 0)
+    )
+        return "Failed";
+
+    // Otherwise, return the resolved status.
     return statuses.get(status) ?? "Unknown status";
 }
 export function jobRunError(code: string | null) {
@@ -56,19 +85,6 @@ export function jobRunError(code: string | null) {
 }
 export function activeRun(run: JobRun) {
     return run.status === "queued" || run.status === "running";
-}
-export function jobCounts(run: JobRun) {
-    return jobCountKeys
-        .flatMap((key) => {
-            const count = run.counts[key];
-
-            return Number.isSafeInteger(count) &&
-                count >= 0 &&
-                count <= 1_000_000_000
-                ? [`${count.toLocaleString()} ${key}`]
-                : [];
-        })
-        .join(" · ");
 }
 
 /** Never surface provider, proxy or transport error text in administrator feedback. */

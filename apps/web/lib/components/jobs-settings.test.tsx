@@ -8,9 +8,6 @@ import { JobsPanel } from "@/app/components/settings/application/jobs/jobs-panel
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "job-csrf" }),
 }));
-vi.mock("@repo/design-system/components/time", () => ({
-    Timestamp: ({ value }: { value: string }) => <time>{value}</time>,
-}));
 
 const runId = "01JAAAAAAAAAAAAAAAAAAAAAAA";
 const job = {
