@@ -1,0 +1,25 @@
+---
+title: Run jobs and inspect application logs
+sidebarTitle: Jobs and logs
+description: Check scheduled work, request a run and investigate failures in Stash.
+---
+
+Use **Settings → Application → Jobs** to see the work Stash performs in the background. Schedules, current runs and run results answer different questions. A saved schedule tells you when work should start. **Run history** tells you what actually happened.
+
+## Check or run a job
+
+1. Find the relevant job. For bank data, **Bank snapshot** discovers and refreshes connected information. **Bank queue** continues saved import work.
+2. Use the run action for the job. Its accessible name starts with **Run** and ends with **now**. Check **Run history** for the requested run and wait for a result.
+3. If the run only partially completes, open its details. Review the failed or skipped items, then check the relevant provider or account before retrying.
+
+Other jobs handle backups, wealth snapshots, market prices, notification delivery and Stripe imports where configured. A successful run can leave a provider-specific record unchanged when that record has no newer valid data.
+
+## Change when a job runs
+
+Open the job's schedule editor. Set **Scheduled runs enabled**, choose a **Schedule preset** or enter a **Schedule**, and confirm the **Timezone** before saving. Check the next run time in the schedule list. Turning off the schedule stops future scheduled runs. Use the run's own cancellation action when you need to stop queued or interruptible work.
+
+## Investigate a failure
+
+Open **Application logs** for timestamped events around the failure. Use **Refresh** to fetch current entries or **Pause updates** to keep the current view in place while you read. **Activity** contains administrator actions, which can help you connect a settings change to a later job result.
+
+Record the job name, time, status and visible error if you need help. Remove credentials, private hostnames and financial data from any logs you share.

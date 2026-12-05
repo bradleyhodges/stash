@@ -29,7 +29,7 @@ docker build --build-arg "APP_COMMIT=$stashRevision" -t stash:local .
 
 </CodeGroup>
 
-The Compose file in this guide uses `stash:local` unless you set `STASH_IMAGE`.
+The Compose file in this guide uses `stash:local` unless you set `STASH_IMAGE`. If the registry denies access to the published image, use the source build.
 
 ## Create the deployment files
 

@@ -1,0 +1,29 @@
+---
+title: Upgrade a Stash instance
+description: Back up Stash, replace the application image and verify the migrated instance before relying on it.
+---
+
+Upgrade from the directory containing the Compose project you already run. Keep its PostgreSQL and Stash data volumes and the deployment secrets together. Use an image or source revision you have chosen for the upgrade.
+
+## Prepare the upgrade
+
+1. Check the running version in **Settings → Application → About** and read the release notes for the target build when available.
+2. [Create an encrypted backup](/features/backups#create-an-encrypted-backup). Download the archive and keep the matching recovery key separately. If the backup protects an important instance, test the restore on disposable volumes.
+3. Keep the original `.env` and record the current image tag. Stop any other Stash app processes using the same database before the new version applies migrations.
+
+## Replace the Stash container
+
+For a registry image, set `STASH_IMAGE` to the target tag and obtain it before replacing the app.
+
+```bash
+docker compose pull stash
+docker compose up -d --wait stash
+```
+
+For a source build, build the target revision as described in [Install Stash](/getting-started/install#choose-a-stash-image). Use a distinct local tag if you want to keep both images available. Set `STASH_IMAGE` to the new tag, then run `docker compose up -d --wait stash`. Keep your database version and volumes unless the target release specifically requires a PostgreSQL upgrade.
+
+## Verify the result
+
+Check `docker compose ps`, sign in at your usual address and confirm the version in **About**. Open **Budget**, check an existing record and review the latest jobs and backups.
+
+If startup reports a migration failure, preserve the volumes and inspect the error in the container logs. When a newer build has changed the schema, recovering the previous version can require restoring the pre-upgrade backup on a compatible instance. Merely changing the image tag leaves the database at its current schema.

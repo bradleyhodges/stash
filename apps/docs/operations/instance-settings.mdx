@@ -1,0 +1,28 @@
+---
+title: Manage instance settings
+description: Configure reporting defaults, display formats, feature switches and outbound DNS on a Stash instance.
+---
+
+Open **Settings → Application → General** as an administrator. Choose defaults for your instance and select **Save changes**. Verify the saved value there before rechecking the related view.
+
+| Setting | Effect |
+| --- | --- |
+| **Application name** and **Application URL** | Name the instance and set the origin for links and browser access. When Compose supplies `STASH_INSTANCE_URL`, change it in the deployment configuration. |
+| **Country** and **State or region** | Set the holiday location used for payment-date guidance. |
+| **Default currency** | Sets the reporting currency and defaults for new records, planning scenarios and new metal quotes. Existing records keep their currency. |
+| **Default time zone** | Supplies a default for notification schedules. Displayed timestamps follow the relevant view and browser context. |
+| **Date format** and **Time format** | Choose the displayed numeric date and 12- or 24-hour format. Inputs still use the formats expected by their fields. |
+| **Check for new versions** | Enables release checks and version notices. Install an update through your deployment. |
+| **Share and reuse business logos** | Controls participation in contributed business logos. |
+
+## Understand environment overrides
+
+An environment variable can manage a setting instead of the saved UI value. For example, `STASH_INSTANCE_URL` overrides **Application URL**, and `STASH_DATE_FORMAT` overrides the saved date format. A managed field shows that it comes from the server environment.
+
+For a Compose deployment, add an optional override to the Stash service's `environment` block. Use the supported value and recreate the app. Merely adding an optional variable to `.env` makes it available to Compose and requires a corresponding service environment entry. Remove the override and recreate the app to return to the saved value. An empty string explicitly clears a string setting when that value is supported.
+
+## Configure outbound DNS
+
+Under **Network**, choose whether to cache DNS lookups, use custom DNS resolvers or use IPv4 only. If you resolve private hostnames through the operating system, turn off custom resolvers so the app can use that resolution. Check the request timeout for slow integrations. These controls apply to Stash's configured outbound services. Database connections and browser image requests have their own network paths.
+
+After saving, check the affected integration or job. If it still fails, inspect [Jobs and application logs](/operations/jobs-and-logs) for the request error.

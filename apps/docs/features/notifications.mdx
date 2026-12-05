@@ -1,0 +1,36 @@
+---
+title: Set up notifications and the monthly digest
+sidebarTitle: Notifications
+description: Choose how to receive reminders and account alerts, preview a completed month's digest and check delivery.
+---
+
+Open **Settings → Notifications** to choose which alerts you want and where they go. **Available** means the administrator has configured the provider. You can save your selections before a provider is enabled.
+
+## Choose a channel
+
+| Channel | What you need to do |
+| --- | --- |
+| **Email** | Check that the email on your Stash account is the intended recipient. The digest includes financial details. |
+| **Web push** | Select **Enable on this browser** on each device and grant permission. On iPhone or iPad, open Stash from your Home Screen. |
+| **Discord** | Add a webhook created for your private Discord channel. |
+| **SMS** | Enter your mobile number with its country code before opting in. |
+
+Select the events to receive and choose **Save preferences** <img src="/images/ui-elements/notifications/save-preferences.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Set **Delivery time zone**, **Large purchase threshold** and **Bill reminder lead time** under **Timing and amounts**. A lead time from 0 to 14 days applies to items with reminders enabled. Your reminder indicates an expected due date, so use the actual payment or match to check whether you've paid.
+
+To check an enabled channel, use its **Send test** action after saving. Stash queues the test using saved details. Look in **Delivery history** after the next processing run. Each user can queue one test every ten minutes, and SMS charges can apply.
+
+## Preview the digest
+
+Choose **Preview monthly digest** and select a completed month. The preview reads your saved data without sending a message. The reporting month uses Australia/Perth. The delivery hour uses your selected time zone. Email delivers the full digest, while web push links back to Stash.
+
+## Configure providers as an administrator
+
+In **Settings → Application → Notifications**, enable the providers you want users to choose.
+
+- **Email** uses a **Sender email** and **Resend API key**. Use a sender authorised by your Resend configuration.
+- **Browser push** uses VAPID signing credentials. Set the contact details and generate or supply the signing keys before registering browsers.
+- **Discord** uses each person's private channel webhook. Instance settings control the available delivery configuration.
+- **SMS** uses a **Twilio account SID**, sender number and auth token.
+- **Monthly digest** controls whether the digest runs and sets its day of the month and delivery hour.
+
+Save the instance settings before testing from your personal notification page. Then check the delivery status for that channel.

@@ -4,18 +4,18 @@ sidebarTitle: Backups and recovery
 description: Create encrypted backups, keep your recovery key, and restore your data from a local archive or Stash Pro.
 ---
 
-An encrypted backup contains your Stash accounts, data and files. Keep a copy of the archive and its matching recovery key in separate places you can access if your server is lost.
+An encrypted Stash backup contains account records, financial data and files needed for recovery. Keep a downloaded archive and its matching recovery key in separate places you can access if the server is lost. The backup recovery key and your deployment's application encryption key serve different purposes.
 
-To download a recovery key or restore a backup, open Stash at its HTTPS address or on localhost. If you access Stash remotely through a reverse proxy, configure the instance URL to match the HTTPS address you open in your browser.
+Open Stash over HTTPS or on localhost to download a recovery key or use the restore wizard. If you access Stash through a reverse proxy, [match the instance URL to the browser origin](/operations/deployment-settings#put-stash-behind-https).
 
 ## Create an encrypted backup
 
-1. Open **Settings → Application → Backups** and check that **Encrypt backups** is enabled.
-2. Under **Recovery key**, choose **Download recovery key** or **Generate and download recovery key**. Once you've stored the file, confirm **I have safely stored the current recovery key**. You can also confirm an existing copy of the current key.
-3. Save any settings changes, then choose **Create backup** or enable a backup schedule.
-4. Use **Download backup** to save a copy of the completed archive outside your Stash server.
+1. As an administrator, open **Settings → Application → Backups**. Check **Encrypt backups** and save any change using **Save backup settings**.
+2. Under **Recovery key**, choose **Download recovery key** or **Generate and download recovery key** <img src="/images/ui-elements/backups/generate-key.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Store the file separately and make sure **I have safely stored the current recovery key** is selected. If you already have the current key saved, confirm that copy.
+3. Select **Create backup** <img src="/images/ui-elements/backups/create.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and wait for **Completed** in **Recent backup runs**. Use **Edit backup schedule** to set up future runs.
+4. Under **Local backups**, choose **Download backup** for the completed archive and save it away from the Stash server. The entry shows its date, size, Stash version and protection status.
 
-Stash uses ML-KEM-1024 and ChaCha20-Poly1305 for new encrypted backups. You can still restore older encrypted archives with their matching recovery key.
+Stash keeps the latest five completed archives locally. Download any archive you need to keep beyond that window. New encrypted backups use ML-KEM-1024 and ChaCha20-Poly1305. Keep older keys for archives encrypted before a key change. Anyone who can open an unencrypted archive can read its data and credentials, including the original application encryption key.
 
 ## Keep a copy in Stash Pro
 
@@ -27,10 +27,11 @@ Stash Pro accepts archives up to 50 MiB. If an upload fails or the archive excee
 
 ## Restore an archive
 
-Use a Stash version that supports the archive. For a post-quantum backup in Stash Pro, the version shown with the archive or a newer release supports that format.
+Use a Stash version that supports the archive. For a post-quantum backup in Stash Pro, start with the version shown on the archive or a compatible newer build. Use a fresh instance with its own volumes for a restore test so your existing installation stays available.
 
-1. Download the archive from your previous instance or from **Remote backups** in Stash Pro.
-2. In Stash setup, choose **Restore a backup**. Select the archive and its matching **Recovery key file**.
-3. Start the restore. When Stash confirms it has restored your data, sign in with an account and password from your original instance.
+1. Download the archive from your previous instance or from **Remote backups** in Stash Pro. Have its matching key ready for an encrypted archive.
+2. On the setup welcome screen, choose **Upload backup**. In **Restore a backup**, choose the file under **Stash backup** and select its **Recovery key file**. Leave the key field blank for an unencrypted archive.
+3. Select **Restore backup** <img src="/images/ui-elements/backups/restore.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and follow the progress through upload, verification and application. When you see **Your Stash is restored**, sign in with an account and password from the original instance.
+4. Open a known budget item and check your files or recorded values. That verifies you can read the recovered data before you depend on the new instance.
 
-You can also choose **Restore from Stash Pro** in setup and enter the Stash Pro product key and matching recovery key file. If you're moving to a new instance, the direct Pro restore uses a new, unused product key from the same account after the old instance is revoked. To test a restore without changing your Pro activation, download the archive and restore it from the file on a separate instance.
+For direct Pro recovery, select **Stash Pro** on the welcome screen and supply the product key and matching recovery key in **Restore from Stash Pro**. If you're moving to a new instance, the direct path uses an unused product key from the same account after revoking the old instance. To test without changing the activation, download the archive and restore it from the file on a separate instance.

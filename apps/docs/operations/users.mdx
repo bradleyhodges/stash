@@ -1,0 +1,17 @@
+---
+title: Manage users and administrator access
+sidebarTitle: Users and access
+description: Review application users and change who can administer a Stash instance.
+---
+
+The first account created through [setup](/getting-started/set-up) is an administrator. Administrators manage shared settings, integrations, jobs, backups and user roles. The **User** role is for ordinary use of Stash.
+
+## Change an existing user's role
+
+1. As an administrator, open **Settings → Application → Users**.
+2. Under **People and permissions**, find the person by name or email. Choose **User** or **Admin** in their **Role** field.
+3. Select the save icon on that row. Its accessible name starts with **Update role for** and includes the username. Look for **Role updated.** and verify the saved role.
+
+The row marked **You** shows your own current role. Another administrator handles a change to that row. Use **Activity** to review recorded administrator changes. If your administrator access has been removed, reload the workspace with your current permissions.
+
+Users sign in at the instance address using their Stash username and password. If an operator has moved or restored the instance, give users the correct new address and check that it matches [the configured browser origin](/operations/deployment-settings#put-stash-behind-https).

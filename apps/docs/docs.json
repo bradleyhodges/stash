@@ -71,6 +71,13 @@
               "features/planning/scenarios",
               "features/planning/fifo"
             ]
+          },
+          {
+            "group": "Personal settings",
+            "pages": [
+              "features/preferences",
+              "features/notifications"
+            ]
           }
         ]
       },
@@ -80,14 +87,21 @@
           {
             "group": "Manage your instance",
             "pages": [
-              "features/backups"
+              "operations/users",
+              "operations/instance-settings",
+              "operations/integrations",
+              "operations/stash-pro",
+              "features/backups",
+              "operations/jobs-and-logs",
+              "operations/upgrade"
             ]
           },
           {
             "group": "Reference and troubleshooting",
             "pages": [
               "operations/deployment-settings",
-              "troubleshooting/setup"
+              "troubleshooting/setup",
+              "troubleshooting/data"
             ]
           }
         ]

@@ -1,0 +1,18 @@
+---
+title: Troubleshoot missing or stale financial data
+description: Find why a balance, transaction, bill or value is missing from a Stash view.
+---
+
+Start with the view that displays the number. Stash can show a recorded value, a cached provider value or a projection. Each one has a different source and update path.
+
+| Symptom | Check first |
+| --- | --- |
+| A bank balance is old or unavailable | Check [Accounts](/features/accounts#check-a-balance) for its observation date and status. Verify the connection is still authorised in Redbark. An administrator can inspect **Bank snapshot** and **Bank queue** in [Jobs](/operations/jobs-and-logs). |
+| A transaction is missing | Widen the [transaction date range](/features/transactions#find-a-payment). Clear the search, account and category filters, then check whether the latest sync succeeded. |
+| A bill is missing | Check the saved budget item, due date, cadence, visibility and skipped dates in the [Bills calendar guide](/features/budgeting/bills-calendar#change-dates-or-reminders). |
+| Planned monthly spending differs from the calendar | Check the number of dated occurrences and currency. [The budget uses an average](/features/budgeting/editor#reconcile-the-monthly-view), while the calendar uses the dates in one month. |
+| An account is missing from a total | Compare the account's currency with the reporting currency and check whether it has a known balance. Read any coverage notice on [Overview](/features/overview#read-a-total-in-context). |
+| A property, investment or metal price looks old | Check the saved valuation date and source. Where a provider is configured, check whether its latest lookup completed and supplied a valid quote in the expected currency. |
+| History has no trend yet | [History](/features/wealth/history) needs a successful snapshot, and Overview needs two dated records for the chart. Check the **Wealth snapshots** job. |
+
+If the problem persists, record the date range, affected view, currency and relevant job result. Use a fictional account or merchant name when sharing the example.
