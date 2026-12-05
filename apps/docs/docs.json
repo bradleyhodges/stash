@@ -141,6 +141,27 @@
               "reference/planning/family-tax-benefit",
               "reference/planning/fifo"
             ]
+          },
+          {
+            "group": "Personal settings",
+            "pages": [
+              "reference/settings/preferences",
+              "reference/settings/notifications"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "reference/admin/setup",
+              "reference/admin/instance-settings",
+              "operations/deployment-settings",
+              "reference/admin/integrations",
+              "reference/admin/notification-providers",
+              "reference/admin/stash-pro",
+              "reference/admin/backups",
+              "reference/admin/jobs",
+              "reference/admin/users-and-versions"
+            ]
           }
         ]
       },
@@ -160,9 +181,8 @@
             ]
           },
           {
-            "group": "Reference and troubleshooting",
+            "group": "Troubleshooting",
             "pages": [
-              "operations/deployment-settings",
               "troubleshooting/setup",
               "troubleshooting/data"
             ]

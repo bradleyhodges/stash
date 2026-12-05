@@ -1,0 +1,40 @@
+---
+title: Notification providers
+description: Look up all instance notification fields, sender credentials, digest defaults and provider prerequisites.
+keywords: [Resend, VAPID, Twilio, Discord webhook, digest day, delivery hour]
+---
+
+Use **Settings → Application → Notifications** to configure delivery providers. Each person chooses which channels and events to receive in **Settings → Notifications**. The providers start disabled. [Notification events and delivery](/reference/settings/notifications)
+
+## Monthly digest
+
+| Field | Default and accepted values | Environment variable |
+| --- | --- | --- |
+| **Enable monthly digests** | Off. Sends a review of the previous month to opted-in users. | `STASH_IS_DIGEST_ENABLED` |
+| **Day of the month** | 2. Choose 1 through 28. | `STASH_DIGEST_DAY` |
+| **Delivery hour (0–23)** | 18. Uses the recipient's delivery time zone. Daily bill and purchase alerts also use this hour. | `STASH_DIGEST_HOUR` |
+
+Recipients need an enabled provider and their own digest selection. Email sends the full report and push links to it. Discord and SMS handle brief alerts.
+
+## Email and browser push
+
+| Field | What to configure | Environment variable |
+| --- | --- | --- |
+| **Enable email notifications** | Turn on after configuring a Resend sender and API key. | `STASH_IS_NOTIFY_EMAIL_PROVIDER_ENABLED` |
+| **Sender email** | Email address on a domain authorised in Resend. | `STASH_NOTIFY_EMAIL_SENDER_EMAIL` |
+| **Resend API key** | Secret for sending mail with your Resend account. | `STASH_NOTIFY_EMAIL_RESEND_API_KEY` |
+| **Enable browser notifications** | Turn on after configuring a VAPID key pair and contact. | `STASH_IS_NOTIFY_WEBPUSH_PROVIDER_ENABLED` |
+| **VAPID contact email**, **VAPID subject** | Email for push service contact. An explicit `mailto:` subject takes precedence over the email. | `STASH_NOTIFY_WEBPUSH_VAPID_CONTACT_EMAIL`, `STASH_NOTIFY_WEBPUSH_VAPID_SUBJECT` |
+| **VAPID public key**, **VAPID private key** | Matching signing key pair. Keep the pair with the instance so existing browsers can retain their registrations. Use the key generation action for a new pair if needed, and register devices again after a key replacement. | `STASH_NOTIFY_WEBPUSH_VAPID_PUBLIC_KEY`, `STASH_NOTIFY_WEBPUSH_VAPID_PRIVATE_KEY` |
+
+## Discord and SMS
+
+| Field | What to configure | Environment variable |
+| --- | --- | --- |
+| **Enable Discord notifications** | Allows users to save and use their private channel webhook. | `STASH_IS_NOTIFY_DISCORD_PROVIDER_ENABLED` |
+| **Webhook username**, **Webhook avatar URL** | Optional display name and image. The name uses the application name when blank. | `STASH_NOTIFY_DISCORD_BOT_USERNAME`, `STASH_NOTIFY_DISCORD_BOT_AVATAR_URL` |
+| **Mention the configured role**, **Discord role ID**, **Discord thread ID** | Instance defaults for deliveries that use configured Discord mentions or threads. IDs use 15 to 22 digits. Personal webhook alerts have mentions disabled. | `STASH_IS_NOTIFY_DISCORD_USE_MENTIONS`, `STASH_NOTIFY_DISCORD_MENTION_ROLE_ID`, `STASH_NOTIFY_DISCORD_USE_THREAD_ID` |
+| **Enable SMS notifications** | Allows users to opt in after setting up Twilio. | `STASH_IS_NOTIFY_SMS_PROVIDER_ENABLED` |
+| **Twilio account SID**, **Twilio sending number**, **Twilio auth token** | The account ID starting with `AC`, sender in international format and the account's secret auth token. | `STASH_NOTIFY_SMS_TWILIO_ACCOUNT_SID`, `STASH_NOTIFY_SMS_TWILIO_SENDER_NUMBER`, `STASH_NOTIFY_SMS_TWILIO_AUTH_TOKEN` |
+
+Save the settings and run a test through your personal notification settings. **Activity → Notification processing** can help identify a provider problem. Check **Delivery history** for the individual attempt. [Background jobs and logs](/reference/admin/jobs)

@@ -1,0 +1,37 @@
+---
+title: First-run setup options
+sidebarTitle: First-run setup
+description: Look up first-run modes, administrator fields, location, Redbark verification and optional provider choices.
+keywords: [setup wizard, initial administrator, Redbark scopes, manual setup, Stash Pro, restore]
+---
+
+The setup screen appears on an instance ready for first-time configuration or restore. Choose the path that matches the data you have. Use the expected instance origin over HTTPS or localhost for browser features that handle credentials. [Set up your Stash instance](/getting-started/set-up)
+
+| Welcome option | Use it for |
+| --- | --- |
+| **Set up your Stash instance** | A new instance and its first administrator. |
+| **Upload backup** | A Stash archive already on your computer, with its key if encrypted. |
+| **Stash Pro** | Direct restore of an eligible archive from your Stash Pro account. [Backup and recovery options](/reference/admin/backups) |
+
+## Administrator and defaults
+
+Read the terms to the end to enable the acceptance checkbox. Then supply the following fields for a new instance.
+
+| Field | Accepted values and effect |
+| --- | --- |
+| **First name** | 1 to 100 characters after trimming. |
+| **Username** | 4 to 100 characters using letters, digits, periods, underscores or hyphens. Stash saves it in lowercase. |
+| **Email** | A valid address up to 254 characters. Email alerts use this account address. |
+| **Password**, **Confirm password** | A password from 12 to 1,024 characters, entered twice. Spaces inside the password are preserved. |
+| **Currency** | The instance reporting currency and starting currency for new records. |
+| **Year of birth** | Choose a year for an adult user. The setup form explains its connection to planning. |
+| **Timezone** | The instance's default time zone. Personal calendar and notification settings can supply their own zone. |
+| **Country of residence**, **State** | Holiday location. Choose a state where the selected country offers state-level calendars. |
+
+## Redbark and optional services
+
+Redbark is required. Enter a live **Redbark API Key** with account, connection, banking data, category and event access. Setup lists the permissions used to validate it. If the environment supplies the key, use the validation control to check that configured credential. [Connect and review bank accounts](/features/accounts) · [Required Redbark scopes](/getting-started/set-up#before-you-start)
+
+**Manual setup** accepts optional CoinMarketCap, GoldAPI and OpenAI keys. Blank fields leave those providers for later configuration. **Stash Pro** requires an eligible product key and activation for this instance. The Stash Pro path still uses Redbark for bank data. [Integration settings](/reference/admin/integrations) · [Stash Pro activation and entitlements](/reference/admin/stash-pro)
+
+**Create instance** validates the submitted setup and saves your administrator and configuration. Once set up, use the sign-in screen for the existing instance. If an error interrupts creation, check the recovery or validation message before trying again. [Troubleshoot setup and sign-in](/troubleshooting/setup)

@@ -1,0 +1,33 @@
+---
+title: Users, access and versions
+sidebarTitle: Users and versions
+description: Look up sign-in options, administrator roles, installed version, release notices and upgrade checks.
+keywords: [administrator, user role, stay signed in, permissions, releases, version history]
+---
+
+The first user created in setup is an **Admin**. Use **Settings → Application → Users** to review existing users and their permissions. [Manage users and administrator access](/operations/users)
+
+## Sign-in and roles
+
+Sign in with your Stash **Username** and **Password** at the address provided by the operator. **Stay signed in** keeps your session for up to 30 days and remembers your username on this device. Leave it clear when using a shared device. After restoring a backup, use credentials from the source instance.
+
+| Role or control | Effect |
+| --- | --- |
+| **User** | Uses the finance workspaces and manages personal preferences and alert selections. |
+| **Admin** | Can administer the instance, including credentials, jobs, backups, provider settings, version information and role changes. |
+| **You** | Marks the current administrator. Another administrator must change this role. Stash requires an administrator to remain. |
+| **Update role for [username]** | Saves the selected role on that user's row. Check **Role updated.** and the **Activity** tab for a record of the change. |
+
+If a sign-in fails, check the instance address and username before changing any deployment settings. The **Forgot your password?** link opens Stash help. Contact the instance administrator if you need access or the sign-in details are unavailable. [Forgot password help](https://docs.usestash.net/forgot-password) · [Troubleshoot setup and sign-in](/troubleshooting/setup)
+
+## About and releases
+
+In **Settings → Application → About**, check **Installed version**, **Storage directory** and **Logs directory**. These identify the running app and its paths on the server. **Releases** lists available published versions. **Current** marks the release that matches the installed version when it is listed. **Latest** marks the newest available entry in the list.
+
+**Check for new versions** controls version notices. Read release information and check your backup before replacing the application image. Release information can be unavailable when Stash can't reach its source. The installed version is still the version to report when asking for help. [Instance settings and overrides](/reference/admin/instance-settings#general-settings)
+
+## Upgrading and restoring
+
+Choose a target version and follow its release notes for database or configuration requirements. Reuse your existing project and volumes for a normal upgrade. If a failed upgrade changed the database schema, use a compatible pre-upgrade archive when recovering the prior version on a separate instance.
+
+After an upgrade, verify container readiness, sign-in, an existing financial record and the jobs that normally keep it current. If you generate a new archive, confirm the backup job result and matching key. [Upgrade a Stash instance](/operations/upgrade) · [Backup and recovery options](/reference/admin/backups)

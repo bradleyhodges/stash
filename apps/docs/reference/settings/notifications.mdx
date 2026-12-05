@@ -1,0 +1,51 @@
+---
+title: Notification events and delivery
+sidebarTitle: Notifications
+description: Look up channel requirements, events, timing, digest previews, tests and delivery statuses.
+keywords: [notification preferences, email, push, Discord, SMS, missed rent, monthly digest]
+---
+
+**Settings → Notifications** lets you choose each event separately for each channel. **Available** means the provider is configured. You can save preferences before an administrator enables the provider. [Set up notifications and the monthly digest](/features/notifications)
+
+## Channel options
+
+| Channel | Requirements and behaviour |
+| --- | --- |
+| **Email** | Uses the email on your Stash account. The monthly digest includes financial details. Other alerts direct you back to Stash. |
+| **Web push** | Enable each browser or installed Home Screen app and grant permission on that device. Use HTTPS or localhost. Remove a device from the saved list when it should stop receiving alerts. |
+| **Discord** | Enter a **Private channel webhook** from that channel. Enter a new one to replace it, or clear its event selections and use **Remove saved webhook**. Alerts are generic and use no mentions. |
+| **SMS** | Enter your **Mobile number** in international format with a leading plus and country code. Enable an event to opt in and clear its selection to stop it. SMS provider charges can apply. |
+
+## Events
+
+| Event | What triggers delivery |
+| --- | --- |
+| **Monthly digest** | A completed month summary on the administrator's configured day and local delivery hour. Email sends the full digest. Web push links to the summary in Stash. |
+| **Upcoming bills** | Scheduled items with reminders enabled come into the selected lead-time window. Check the schedule and any matched charge separately when you need to confirm payment. |
+| **Large purchases** | Qualifying posted bank expenses from the previous day exceed your threshold. Transfers are excluded. |
+| **Missed rent** | Matched settled receipts fall short after the scheduled due date. Refunds and reversals can reduce coverage. Source or attribution problems can pause the alerts while Stash needs review. |
+| **Stash Pro issues** | Administrator alerts when a licence or entitlement check needs attention. The same issue alert is limited to one per channel within six hours. |
+
+Discord and SMS offer the brief alerts. The monthly digest is available through email and web push.
+
+## Timing and preview
+
+| Field | Options and defaults |
+| --- | --- |
+| **Delivery time zone** | An IANA time zone, such as `Australia/Perth`. Used for local notification timing. |
+| **Large purchase threshold** | Whole amount from 1 to 10,000,000. The default displayed value is 500. |
+| **Bill reminder lead time** | Zero to 14 days. The default is three. Zero checks due dates on the day. |
+
+Choose **Save preferences** <img src="/images/ui-elements/notifications/save-preferences.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> after editing. **Preview monthly digest** lets you choose a completed reporting month without sending a message. The report month is based on Australia/Perth. The delivery hour follows your selected delivery time zone. [Notification providers](/reference/admin/notification-providers)
+
+## Delivery history
+
+Use **Send test** on an available channel after saving its settings. A user can queue one test every ten minutes. Check **Delivery history** after the next notification processing run.
+
+| Status | What it means |
+| --- | --- |
+| **Queued** or **Sending** | The request is waiting or currently being processed. |
+| **Accepted by provider** | The provider accepted the request. Check the receiving device or inbox for arrival. |
+| **Needs attention** | Read the provider or configuration reason. A rate-limit response can schedule a retry. |
+| **Delivery unconfirmed** | Stash couldn't confirm the result. Check the destination before sending a new test. |
+| **Cancelled** | The delivery stopped before sending. Check that the channel and event are still enabled. |

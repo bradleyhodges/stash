@@ -1,0 +1,25 @@
+---
+title: Integration settings
+sidebarTitle: Integrations
+description: Look up provider switches, required credentials, optional imports and per-user Stripe connections.
+keywords: [Redbark key, OpenAI, GoldAPI, Brandfetch, CoinMarketCap, Stripe integration]
+---
+
+**Settings → Application → Integrations** lists the provider connections an administrator can configure. Redbark is required. The other providers are optional and start disabled. [Configure integrations](/operations/integrations)
+
+| Provider | Configuration and effect | Environment variables |
+| --- | --- | --- |
+| **Redbark** | Supply a live **Redbark API key** with the setup scopes. Stash uses it for bank imports, and users connect or renew accounts at Redbark. | `STASH_REDBARK_API_KEY` |
+| **CoinMarketCap** | **Enable CoinMarketCap** and **CoinMarketCap API key** save the provider setting. The current integration card stores credentials. Use manual holding prices or supported Stash Pro prices for actual valuation updates. | `STASH_IS_COINMARKETCAP_API_ENABLED`, `STASH_COINMARKETCAP_API_KEY` |
+| **Brandfetch** | **Enable Brandfetch**, **Brandfetch client ID** and **Brandfetch API key** configure merchant and account brand lookup and artwork. | `STASH_IS_BRANDFETCH_API_ENABLED`, `STASH_BRANDFETCH_CLIENT_ID`, `STASH_BRANDFETCH_API_KEY` |
+| **GoldAPI** | **Enable GoldAPI** and **GoldAPI key** enable daily precious metal quotes for eligible assets. Check **Metal prices** in Jobs. | `STASH_IS_GOLDAPI_API_ENABLED`, `STASH_GOLDAPI_API_KEY` |
+| **OpenAI** | **Enable OpenAI** and **OpenAI API key** enable merchant identification and enrichment where the merchant job uses the provider. | `STASH_IS_OPENAI_API_ENABLED`, `STASH_OPENAI_API_KEY` |
+| **Stripe** | **Enable Stripe** lets users connect their own restricted key in **Income → Stripe**. Disabling it pauses imports while leaving saved connections and receipt history available. | `STASH_IS_STRIPE_API_ENABLED` |
+
+Each connection uses its own credentials. **Stash Pro** is managed under its own tab. For example, a GoldAPI key can provide daily metal prices. Eligible Pro market data is configured through the instance's activation. [Stash Pro activation and entitlements](/reference/admin/stash-pro)
+
+## Credential changes
+
+Edit the provider's credential with the instance open on HTTPS or localhost. The form shows whether a secret is configured. Enter a replacement to change it. For an optional credential that offers a removal action, use the removal control and save. If an environment override supplies the value, change or remove it in the deployment and recreate the app.
+
+Check the relevant job after updating credentials. Saved bank, receipt and valuation data may stay visible after a provider is disabled or stops refreshing. Check the observation date and last completed run before using a value. [Background jobs and logs](/reference/admin/jobs)

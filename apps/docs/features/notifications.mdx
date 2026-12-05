@@ -21,16 +21,8 @@ To check an enabled channel, use its **Send test** action after saving. Stash qu
 
 ## Preview the digest
 
-Choose **Preview monthly digest** and select a completed month. The preview reads your saved data without sending a message. The reporting month uses Australia/Perth. The delivery hour uses your selected time zone. Email delivers the full digest, while web push links back to Stash.
+Choose **Preview monthly digest** <img src="/images/ui-elements/notifications/preview-digest.png" alt="" className="inline-block my-0 h-[1.3em] w-auto align-middle" noZoom /> and select a completed month. The preview reads your saved data without sending a message. The reporting month uses Australia/Perth. The delivery hour uses your selected time zone. Email delivers the full digest, while web push links back to Stash.
 
-## Configure providers as an administrator
+Administrators can configure providers and the digest schedule in **Settings → Application → Notifications**. [Notification providers](/reference/admin/notification-providers)
 
-In **Settings → Application → Notifications**, enable the providers you want users to choose.
-
-- **Email** uses a **Sender email** and **Resend API key**. Use a sender authorised by your Resend configuration.
-- **Browser push** uses VAPID signing credentials. Set the contact details and generate or supply the signing keys before registering browsers.
-- **Discord** uses each person's private channel webhook. Instance settings control the available delivery configuration.
-- **SMS** uses a **Twilio account SID**, sender number and auth token.
-- **Monthly digest** controls whether the digest runs and sets its day of the month and delivery hour.
-
-Save the instance settings before testing from your personal notification page. Then check the delivery status for that channel.
+[Notification events, timing and delivery statuses](/reference/settings/notifications)

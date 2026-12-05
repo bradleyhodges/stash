@@ -1,0 +1,50 @@
+---
+title: Background jobs and logs
+sidebarTitle: Jobs and logs
+description: Look up job responsibilities, default schedules, run states, operator actions and application logs.
+keywords: [job schedules, cron, Bank snapshot, Stripe imports, backups, activity logs]
+---
+
+**Settings → Application → Jobs** lists the scheduled work this instance can run. The next-run time comes from the schedule. Open **Run history** to see what work took place. [Run jobs and inspect application logs](/operations/jobs-and-logs)
+
+## Job responsibilities
+
+These are the initial UTC schedules. Use the current schedule shown on your instance after editing.
+
+| Job | Default schedule | What it does |
+| --- | --- | --- |
+| **Bank snapshot** | Hourly on the hour | Discovers and refreshes connected Redbark information. |
+| **Bank queue** | Every five minutes | Continues bank import work saved by the earlier runs. |
+| **Merchants** | Every five minutes starting at minute 2 | Matches merchants and updates details and artwork where available. |
+| **Metal prices** | Daily at 00:05 | Checks daily precious metal prices. |
+| **Wealth snapshots** | Hourly at minute 15 | Captures a daily total and detailed monthly snapshots when due. |
+| **Stripe imports** | Every five minutes | Continues queued Stripe imports. |
+| **Notifications** | Every five minutes | Prepares and sends deliveries whose conditions are satisfied. |
+| **Property values** | Every five minutes starting at minute 3 | Checks due monthly Stash Pro property valuations. |
+| **Market prices** | Hourly at minute 7 | Refreshes Pro currency, cryptocurrency and precious metal observations. |
+| **Pro license** | Hourly on the hour | Checks entitlements and records issues. |
+| **Pro heartbeat** | Every minute | Reports health when Pro uptime monitoring is available. |
+| **Backups** | Daily at 03:00, initially disabled | Creates local archives and uploads to Pro when enabled and eligible. |
+
+Jobs that rely on providers need valid configuration and eligible work to process. A run can complete without producing a new value when no account, valuation or file is due. Check counters, details and observation dates before deciding whether to retry.
+
+## Schedule options
+
+Open a job's schedule editor <img src="/images/ui-elements/jobs/edit-schedule.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. **Scheduled runs enabled** controls future automatic runs. **Schedule preset** offers **Daily at 9 am**, **Mondays at 9 am**, **Monthly on the 1st at 9 am** and **Custom schedule**.
+
+Use five-field cron for a custom schedule. The order is minute, hour, day of month, month and day of week. For example, `30 6 * * 1-5` runs at 06:30 on weekdays in the selected **Timezone**. Save and verify the next run. Stash calculates future times in that zone and coalesces missed schedules during downtime.
+
+## Run states and actions
+
+| State or action | What to check |
+| --- | --- |
+| **Run … now** | Requests work outside the schedule. Check the new history entry and its status. |
+| **Queued**, **Running** | Waiting or in progress. A job can be blocked by work using the same service. |
+| **Cancel** | Requests cancellation when available. Review the saved status and any result produced before cancellation. |
+| **Completed**, **Partially completed** | Check the processed, succeeded, skipped, deferred and failed counts. Some work can be deferred or skipped even if the overall job completes. |
+| **Skipped**, **Deferred**, **Busy** | The prerequisites weren't present, work needs a later attempt or another operation already holds the resource. Read details for the reason. |
+| **Failed**, **Timed out**, **Interrupted** | Open the run and check error details and surrounding log entries. Confirm the provider or instance is ready before requesting another run. |
+
+## Activity and application logs
+
+**Activity** shows notification processing and recorded administrator changes. **Application logs** shows service events. Use **Pause updates** to hold the list, **Follow live** to resume, or **Refresh** to retry a missing stream. Expand an entry to inspect its context. When you're tracking an import problem, use the job's timestamp and status to find matching service events. [Troubleshoot missing or stale data](/troubleshooting/data)
