@@ -16,7 +16,7 @@ Open **Bills calendar** to see when Stash expects bills, loan repayments, take-h
 
 For example, a monthly item beginning on 31 January 2027 falls on 28 February, 31 March and 30 April. A fortnightly item beginning on 8 January recurs on 22 January and 5 February.
 
-Stash uses calendar dates. If a provider brings forward a payment for a public holiday, enter the new date in **Additional payment dates** and the regular date in **Skipped payment dates**. Those fields accept up to 100 dates each and use `YYYY-MM-DD`. Skips take precedence over additions and regular dates.
+Stash follows the calendar days you enter. If a $50 bill normally falls on 26 December but the provider will take it on 24 December, add the 24th under **Additional payment dates** and put the 26th under **Skipped payment dates**. Both fields accept up to 100 dates in `YYYY-MM-DD` format. A skipped date takes precedence if it also appears among additional or regular payments.
 
 The date for a manual item starts its regular recurrence. An additional date can cover a one-off payment before it. Linked income is bounded by its start and end dates. When you move a regular anchor forward, earlier occurrences can disappear from the schedule. The transaction feed retains actual payments.
 
@@ -27,10 +27,10 @@ The date for a manual item starts its regular recurrence. An additional date can
 | **Dated outgoings** | Planned expense occurrences in the displayed month and reporting currency. |
 | **Dated income** | Planned income occurrences in the displayed month and reporting currency. |
 | **Scheduled payments** | Number of visible occurrences in the displayed month across all currencies. |
-| **Past scheduled payment** | Its date is earlier than today. Check bill history or the bank feed for settlement. |
+| **Past scheduled payment** | The planned date has passed. Use the bank feed or a matched bank charge to check whether you paid it. |
 | Missing schedule notice | A visible source that overlaps the month needs an amount or schedule, or has an issue. Review the affected item in **Budget**. |
 
-An item needs a schedule, a non-zero amount and **Show in the bills calendar** turned on. When a linked source has a known amount and no date, its amount can still contribute to the budget average. The start of the calendar week follows your preference. [Preferences](/features/preferences)
+To appear in the calendar, an item needs a schedule, a non-zero amount and **Show in the bills calendar** turned on. If the schedule comes from a job, rental or loan, correct the missing amount or dates on that record. When Stash has the amount but needs a date, the amount can still count towards the monthly budget. Set which day is first in the calendar week in **Preferences**. [Personal preferences](/features/preferences)
 
 ## Income and outgoings by month
 
@@ -38,11 +38,11 @@ This chart covers the last three months, this month and the next 12 months. It a
 
 ## Calendar visibility and reminders
 
-You can edit both switches on a budget item's **Notifications** tab. If its payment is already visible in the calendar, you can save the same preference from the payment detail. The change applies to every occurrence of that item.
+Open a scheduled payment in the calendar to change whether its series appears and whether Stash can send reminders for it. You can also edit both on the budget item’s **Notifications** tab. The change applies across the series, including past and future dates.
 
 | Switch | Effect |
 | --- | --- |
 | **Show in the bills calendar** | Hiding a series removes all its occurrences from the calendar and displayed totals. The item stays in the budget. |
 | **Notify me about upcoming payments** | Enables reminders for this item when your personal notification settings and delivery channel allow them. Hidden series can still produce reminders. |
 
-If you can't open a hidden item from the calendar, open its row in **Budget items**. For reminder lead times, quiet hours and delivery options, see [Notifications](/features/notifications).
+To make a hidden item visible again, open its row in **Budget items** and turn on **Show in the bills calendar**. Set reminder lead time and delivery channels in [Notifications](/features/notifications).

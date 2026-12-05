@@ -3,7 +3,7 @@ title: Configure integrations
 description: Enable instance integrations, replace saved credentials and check which features each provider supports.
 ---
 
-Integrations let Stash use outside services, for example to bring in bank balances or look up the price of gold. Redbark is required during setup. You can add the other services later, as you need them.
+Open **Integrations** to set up the services Stash uses for bank data, payments, prices and merchant names. Redbark is required during setup. Add any of the other providers when you want the feature it supports.
 
 To open these settings, sign in as an administrator, select your avatar in the header and choose **Application settings**. Open **Integrations** <img src="/images/ui-elements/admin/integrations-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
 
@@ -21,13 +21,13 @@ To open these settings, sign in as an administrator, select your avatar in the h
 An API key is a secret from a provider that gives Stash access to that service. If you're enabling Stripe, use the [Stripe guide](/operations/integrations/stripe). Each person enters their own key in **Income**.
 
 1. Open Stash at its HTTPS address or on `localhost`. On the provider's card, select **Configure** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
-2. Enter the keys or IDs listed in that provider's guide and select **Save credentials**. The key field shows whether a value is configured.
+2. Enter the keys or IDs listed in the provider’s guide and select **Save credentials**. Look for the saved message, such as **GoldAPI settings saved.**
 3. For an optional service, turn on its switch. Redbark stays on after setup.
-4. Follow the provider's verification steps. For an import that runs in the background, open [Jobs and logs](/operations/jobs-and-logs), check that the run finished and look for the updated date on the relevant record.
+4. Follow the provider guide to check the first import or lookup. For work that runs in the background, check the [job result](/operations/jobs-and-logs) and the date on the affected record.
 
 ## Replace or pause a connection
 
-To replace a saved key, enter the new value and save. Leaving the replacement field blank keeps the saved key. Use the removal control to clear it. If the field says **Managed by** and names an environment variable, change that value where you run Stash and recreate the container. [Environment overrides](/operations/instance-settings#understand-environment-overrides)
+To replace a key, enter the new value and save. An empty replacement field keeps the existing key. For optional fields, the removal button is named **Remove** followed by that field’s label. If you see **Managed by**, change or clear the named variable where you run Stash. [Environment overrides](/operations/instance-settings#understand-environment-overrides)
 
 Turning off an optional integration pauses future requests. Stash keeps the saved credentials and data it already retrieved. Turning off Stripe prevents new connections and imports. People can still see earlier receipts and disconnect their own Stripe account.
 

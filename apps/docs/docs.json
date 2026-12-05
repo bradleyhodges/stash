@@ -236,6 +236,16 @@
       "source": "/budget/item/priority",
       "destination": "/features/budgeting/priorities",
       "permanent": true
+    },
+    {
+      "source": "/features/budgeting/matching",
+      "destination": "/features/budgeting/bill-matching",
+      "permanent": true
+    },
+    {
+      "source": "/troubleshooting/logs",
+      "destination": "/operations/jobs-and-logs#investigate-a-failure",
+      "permanent": true
     }
   ]
 }

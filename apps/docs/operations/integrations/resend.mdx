@@ -4,13 +4,13 @@ sidebarTitle: Resend
 description: Authorise a sending domain, add your Resend API key and test email from Stash.
 ---
 
-Stash uses Resend to email alerts and the full monthly digest. To set it up, you need a Resend account and a domain you can verify for sending email. Stash sends messages to the email address saved on each person's Stash account.
+Use Resend if you want Stash to send email alerts or the full monthly digest. You verify the domain Stash sends from and give it a key that can send mail. Recipients get messages at the email address saved on their Stash account.
 
 1. In Resend, add the domain you want to send from and publish the required DNS records. Wait for the domain to show as verified. [Resend domain setup](https://resend.com/docs/dashboard/domains/introduction)
 2. Create a Resend API key with sending access for that domain. Copy it when Resend displays it. [Resend API key permissions](https://resend.com/changelog/new-api-key-permissions)
 3. In Stash, sign in as an administrator, select your avatar and choose **Application settings**. Open **Notifications**, enter a **Sender email** on the verified domain and paste the **Resend API key**. Turn on **Enable email notifications** and select **Save changes**.
-4. Select your avatar and choose **Notifications** to open your personal settings. Check your email address and enable **Email** for an event. Save your preferences and select **Send test email**. Check your inbox and **Delivery history** after the notification job runs.
+4. In your avatar menu, open **Notifications**. Confirm your account email address and select **Send test email**. Once the notification job runs, check your inbox. When you know it arrived, pick the alerts you want by **Email** and save your preferences.
 
-If Resend rejects a message, check that your sender matches the verified domain and that the key permits sending from it. If Stash records the message as sent and you can't find it, check the recipient address and the provider's delivery event.
+If **Delivery history** reports a rejection, confirm the **Sender email** uses the verified domain and the key has sending access there. If Stash says **Accepted by provider** but the message hasn’t arrived, check the account’s email address, spam folder and the delivery event in Resend.
 
 [Email settings and environment variables](/reference/admin/notification-providers#email-and-browser-push)

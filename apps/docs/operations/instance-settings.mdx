@@ -3,7 +3,7 @@ title: Manage instance settings
 description: Configure reporting defaults, display formats, feature switches and outbound DNS on a Stash instance.
 ---
 
-Application settings apply to everyone who uses your Stash installation. Sign in as an administrator, select your avatar in the header and choose **Application settings**. Open **General** to change shared defaults such as currency or date format.
+Sign in as an administrator, select your avatar and open **Application settings** to change defaults, integrations or background work for everyone on this installation. **General** is where you set reporting currency and display formats. Your own theme and alerts belong under [Preferences](/features/preferences) and [Notifications](/features/notifications).
 
 | Tab | What you can do there |
 | --- | --- |
@@ -20,7 +20,7 @@ Application settings apply to everyone who uses your Stash installation. Sign in
 
 ## General
 
-Change the fields you need and select **Save changes**. Verify the saved setting there before rechecking the affected view.
+Change the fields you need and select **Save changes**. Wait for **Application settings saved.** If you change **Country**, choose **State or region** again where available. Stash clears the previous region when you change the country.
 
 | Setting | Effect |
 | --- | --- |
@@ -30,16 +30,16 @@ Change the fields you need and select **Save changes**. Verify the saved setting
 | **Default time zone** | Supplies a default for notification schedules. Displayed timestamps follow the relevant view and browser context. |
 | **Date format** and **Time format** | Choose the displayed numeric date and 12- or 24-hour format. Inputs still use the formats expected by their fields. |
 | **Check for new versions** | Enables release checks and version notices. Install an update through your deployment. |
-| **Share and reuse business logos** | Controls participation in contributed business logos. |
+| **Share and reuse business logos** | Lets Stash use the shared logo cache. On installations without Stash Pro, contributions use business domains and hashed brand names. Stash keeps transaction details and credentials out of the contribution. |
 
 ## Understand environment overrides
 
-If a field says **Managed by** and names a setting like `STASH_INSTANCE_URL`, the server supplies that value at startup. To change it, edit the settings where you run Stash. In a Docker Compose installation, these settings usually come from the values in `.env` that the Compose file passes to the Stash container.
+If a field says **Managed by** and names a variable such as `STASH_INSTANCE_URL`, its current value comes from the server environment. In Compose, `.env` supplies values to the Compose file. The container only sees variables the service passes through. Change the value at that source and recreate the Stash container.
 
 For a new override, add the variable to the Stash service's `environment` block in your Compose file. Use a supported value, then run `docker compose up -d` from your deployment directory. To use the value you saved in Stash again, remove the override from the service environment and recreate the container. For text settings that accept an empty value, an empty variable clears the setting.
 
 ## Configure outbound DNS
 
-[Configure outbound network access](/operations/network) for field-level instructions and checks for DNS and timeout failures.
+If Stash can’t reach a provider, use [Network](/operations/network) to check DNS and request timeouts.
 
 [Instance defaults, DNS ranges and environment variables](/reference/admin/instance-settings)

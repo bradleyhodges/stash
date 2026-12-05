@@ -5,7 +5,7 @@ description: Look up provider switches, required credentials, optional imports a
 keywords: [Redbark key, OpenAI, GoldAPI, Brandfetch, CoinMarketCap, Stripe integration]
 ---
 
-Open your avatar menu, choose **Application settings**, then open **Integrations**. This is where administrators manage the services Stash connects to. Redbark is required. The other integrations start disabled and can be set up when you need them. [Configure integrations](/operations/integrations)
+As an administrator, open your avatar menu and choose **Application settings → Integrations** to see the providers this instance can use. Redbark is required. Optional integrations can be enabled later or supplied during first-run setup. [Configure integrations](/operations/integrations)
 
 | Provider | Configuration and effect | Environment variables |
 | --- | --- | --- |
@@ -14,12 +14,12 @@ Open your avatar menu, choose **Application settings**, then open **Integrations
 | [Brandfetch](/operations/integrations/brandfetch) | **Enable Brandfetch**, **Brandfetch client ID** and **Brandfetch API key** configure merchant and account brand lookup and artwork. | `STASH_IS_BRANDFETCH_API_ENABLED`, `STASH_BRANDFETCH_CLIENT_ID`, `STASH_BRANDFETCH_API_KEY` |
 | [GoldAPI](/operations/integrations/goldapi) | **Enable GoldAPI** and **GoldAPI key** enable daily precious metal quotes for eligible assets. Check **Metal prices** in Jobs. | `STASH_IS_GOLDAPI_API_ENABLED`, `STASH_GOLDAPI_API_KEY` |
 | [OpenAI](/operations/integrations/openai) | **Enable OpenAI** and **OpenAI API key** enable merchant identification and enrichment where the merchant job uses the provider. | `STASH_IS_OPENAI_API_ENABLED`, `STASH_OPENAI_API_KEY` |
-| [Stripe](/operations/integrations/stripe) | **Enable Stripe** lets users connect their own restricted key in **Income → Stripe**. Disabling it pauses imports while leaving saved connections and receipt history available. | `STASH_IS_STRIPE_API_ENABLED` |
+| [Stripe](/operations/integrations/stripe) | **Enable Stripe** lets users connect their own restricted key in **Income → Stripe integration**. Disabling it pauses imports while leaving saved connections and receipt history available. | `STASH_IS_STRIPE_API_ENABLED` |
 
-Each connection uses its own credentials. **Stash Pro** is managed under its own tab. For example, a GoldAPI key can provide daily metal prices. Eligible Pro market data is configured through the instance's activation. [Stash Pro activation and entitlements](/reference/admin/stash-pro)
+Use the provider’s credentials for a direct connection. For example, **GoldAPI key** enables quotes through your GoldAPI account. To use prices through Pro, activate the installation on the **Stash Pro** tab and check for the **Market data** entitlement. [Stash Pro activation and entitlements](/reference/admin/stash-pro)
 
 ## Credential changes
 
-Edit the provider's credential with the instance open on HTTPS or localhost. The form shows whether a secret is configured. Enter a replacement to change it. For an optional credential that offers a removal action, use the removal control and save. If an environment override supplies the value, change or remove it in the deployment and recreate the app.
+Edit the provider's credentials over HTTPS or on `localhost`. Each field can show whether something is already saved, without revealing the key. Enter a replacement to change it. If the field has a button named **Remove** followed by the field's label, use it to clear that credential and save. If an environment override supplies the value, change or remove it in the deployment and recreate the app.
 
-Check the relevant job after updating credentials. Saved bank, receipt and valuation data may stay visible after a provider is disabled or stops refreshing. Check the observation date and last completed run before using a value. [Background jobs and logs](/reference/admin/jobs)
+After updating a credential, check the relevant job result and the observation date on the affected record. An older bank balance, receipt or valuation can still appear after its provider stops sending updates. [Background jobs and logs](/reference/admin/jobs)

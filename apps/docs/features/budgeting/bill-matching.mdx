@@ -4,7 +4,13 @@ sidebarTitle: Bill matching
 description: Link actual charges to planned expenses manually or with a rule, then check what Stash matched.
 ---
 
-Bill matching connects a settled bank charge with the budget expense it pays for. Link a charge yourself when you know where it belongs. Create a rule when you want Stash to recognise future charges for the same expense.
+Match a charge to a bill when you want to see which payment went towards that planned expense. If you entered $60 for internet and the provider charged $64, the match links the $64 charge to the item. Your plan keeps its $60 amount. Assign a single charge yourself or set up a rule for future ones.
+
+## Assign a charge yourself
+
+1. In **Transactions**, select the pencil action on the charge to open **Review transaction**.
+2. In **Budget item for this transaction**, choose the expense and save. Reopen the transaction and check that it names the bill. Stash uses your assignment before checking rules.
+3. To undo the assignment and check the current rules again, reopen the transaction, choose **Use automatic matching** and save.
 
 ## Set up automatic matching
 
@@ -19,11 +25,11 @@ Choose a starting point based on what you have at hand.
 ### Use past payments as examples
 
 1. In the rule, choose **Prefill with past payments** <img src="/images/ui-elements/budget/prefill-bill.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Use **Search past payments** to find payments by merchant or description and select examples for this bill. Choose **Use selected payments** to prefill the conditions.
-2. Review each condition. For example, a $60 internet charge with **Allow plus or minus** set to $5 admits $55 through $65. Add the known merchant or a distinctive **Words or phrases** entry to distinguish another bill with a similar price.
+2. Review each condition. If your internet provider usually charges $60, setting **Allow plus or minus** to $5 gives a range of $55 to $65. Add the merchant name or distinctive **Words or phrases** so a different $60 payment doesn’t qualify.
 3. From the budget editor, choose **Use this rule**. If Stash offers **Use past payment details?**, check only the changes you want. **Use rule only** keeps the current budget details. **Use selected details** also applies the checked values. The suggested budgeted amount is the average of the selected charges plus 10%. The matching amount uses the median of the selected charges and a separate tolerance.
 4. Choose **Apply to budget** and then **Save**. From the transaction or rules list, use **Save matching rule** to save directly. Check a reference payment in **Transactions**.
 
-Choose at least two dates from the same series if you want a schedule suggestion. With irregular gaps, Stash can leave the cadence and due date as entered. A selected payment is reserved for its rule. Check the selection if an unrelated charge starts showing up against the bill.
+To get a proposed cadence and due date, choose at least two regular payments from the same bill. Stash may leave those fields alone if the dates are irregular. Choosing a payment also reserves it for this rule. If an unrelated charge starts matching, check the selected examples as well as the conditions.
 
 ### Enter conditions yourself
 
@@ -32,12 +38,6 @@ Skip prefill if you don't have past payments. Turn on **Merchant name**, **Purch
 ![Set up bill matching with Purchase amount enabled for a $500 charge and a $10 tolerance](/images/screenshots/budget/bill-rule.png)
 
 Use **Time since the last charge** when you have selected past payments to anchor the rule and the bill has a regular interval. For a recurring charge roughly every 30 days, use 30 in **Days between charges** and a tolerance that covers its normal variation. A missed cycle can put the next charge outside that window. Add a newer reference payment or adjust the condition.
-
-## Assign a charge yourself
-
-1. In **Transactions**, select the pencil action on the charge to open **Review transaction**.
-2. In **Budget item for this transaction**, choose the expense and save. Stash uses that assignment before checking rules.
-3. To undo the assignment and check the current rules again, reopen the transaction, choose **Use automatic matching** and save.
 
 ## Resolve a missing or overlapping match
 

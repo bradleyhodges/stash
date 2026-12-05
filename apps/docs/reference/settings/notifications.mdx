@@ -5,7 +5,7 @@ description: Look up channel requirements, events, timing, digest previews, test
 keywords: [notification preferences, email, push, Discord, SMS, missed rent, monthly digest]
 ---
 
-Select your avatar and choose **Notifications** to decide which alerts you want and where Stash should send them. **Available** means the delivery service is configured. You can pick your preferences before your administrator turns the service on. [Set up notifications and the monthly digest](/features/notifications)
+Select your avatar and choose **Notifications** to see what Stash can send to you. An event defines what to look for, such as a bill coming due. A channel defines where to send it. **Available** means an administrator has enabled the channel. Save your event choices and any destination details there. [Set up notifications and the monthly digest](/features/notifications)
 
 ## Channel options
 
@@ -13,15 +13,15 @@ Select your avatar and choose **Notifications** to decide which alerts you want 
 | --- | --- |
 | **Email** | Uses the email on your Stash account. The monthly digest includes financial details. Other alerts direct you back to Stash. |
 | **Web push** | Enable each browser or installed Home Screen app and grant permission on that device. Use HTTPS or localhost. Remove a device from the saved list when it should stop receiving alerts. |
-| **Discord** | Enter a **Private channel webhook** from that channel. Enter a new one to replace it, or clear its event selections and use **Remove saved webhook**. Alerts are generic and use no mentions. |
+| **Discord** | Enter a **Private channel webhook** from that channel. Enter a new one to replace it, or clear its event selections and use **Remove saved webhook**. Stash can use the role mention or thread configured by an administrator. [Discord delivery settings](/reference/admin/notification-providers#discord-and-sms) |
 | **SMS** | Enter your **Mobile number** in international format with a leading plus and country code. Enable an event to opt in and clear its selection to stop it. SMS provider charges can apply. |
 
 ## Events
 
 | Event | What triggers delivery |
 | --- | --- |
-| **Monthly digest** | A completed month summary on the administrator's configured day and local delivery hour. Email sends the full digest. Web push links to the summary in Stash. |
-| **Upcoming bills** | Scheduled items with reminders enabled come into the selected lead-time window. Check the schedule and any matched charge separately when you need to confirm payment. |
+| **Monthly digest** | Sends the previous month’s report using the day set by the administrator and the recipient’s delivery time zone. Email contains the full report. Web push opens a link to it. |
+| **Upcoming bills** | A scheduled item with reminders on reaches the lead-time window you chose. For example, with a three-day lead time, a bill due Friday is eligible for a reminder on Tuesday. Check the bank feed or matched charge separately to see if the bill was paid. |
 | **Large purchases** | Qualifying posted bank expenses from the previous day exceed your threshold. Transfers are excluded. |
 | **Missed rent** | Matched settled receipts fall short after the scheduled due date. Refunds and reversals can reduce coverage. Source or attribution problems can pause the alerts while Stash needs review. |
 | **Stash Pro issues** | Administrator alerts when a licence or entitlement check needs attention. The same issue alert is limited to one per channel within six hours. |
@@ -40,7 +40,7 @@ Choose **Save preferences** <img src="/images/ui-elements/notifications/save-pre
 
 ## Delivery history
 
-Use **Send test** on an available channel after saving its settings. A user can queue one test every ten minutes. Check **Delivery history** after the next notification processing run.
+Save your preferences and any required destination, then use the channel’s test action. After the **Notifications** job runs, find the test in **Delivery history**. Each user can queue one test every ten minutes.
 
 | Status | What it means |
 | --- | --- |

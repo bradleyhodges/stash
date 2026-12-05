@@ -4,9 +4,9 @@ sidebarTitle: OpenAI
 description: Add an OpenAI API project key and check merchant enrichment on eligible imported transactions.
 ---
 
-Stash can use OpenAI to work out which business appears in the bank's description of an imported payment. That gives you a more recognisable name in **Transactions**. You can still [review the transaction](/features/transactions) and choose its category yourself.
+Turn on OpenAI if you want Stash to look up businesses it can’t already recognise from bank transactions. When it identifies a match, **Transactions** can show a recognisable merchant name. You can still see the original bank description and choose the category yourself.
 
-Stash sends the merchant name, a prepared transaction description and the country if known. Bank descriptions can contain personal information even when prepared for matching.
+Stash uses OpenAI's Responses API with web search for eligible merchant lookups. A request can include the merchant name, a prepared bank description, the country when known and possible matches from Brandfetch. Prepared descriptions can still contain personal information.
 
 ## Set up an OpenAI API key
 
@@ -16,6 +16,6 @@ Stash sends the merchant name, a prepared transaction description and the countr
 
 ## Verify an enrichment run
 
-Once you have imported transactions, check **Merchants** in [Jobs](/operations/jobs-and-logs). Check the run result, then open an affected transaction and look for its merchant name. Stash checks for businesses it already recognises before sending a request to OpenAI. If the job had no payments to look up, it can finish without calling OpenAI.
+After importing transactions, open **Application settings → Jobs** and check **Merchants**. Open a processed transaction to see its identified merchant. If Stash already knows a business, it can reuse that result. A run can finish with no OpenAI request if it had no eligible payment to look up.
 
-For an authentication or quota error, check the project that owns the key, its model access and the project's usage limit. Turning OpenAI off stops new OpenAI lookups. Existing merchant identities remain visible.
+For an authentication or quota error in **Merchants**, check the API project that owns the key, the model it can use and its usage limits. Turning off **Enable OpenAI** stops future lookups with that provider. Earlier merchant names stay visible.

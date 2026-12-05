@@ -5,7 +5,7 @@ description: Look up the Stash web port, public address, secret values, database
 
 Use this page if you need to change where Stash runs, how you open it or which database it uses. If you followed the [Docker Compose installation guide](/getting-started/install), start in the directory where you saved `compose.yaml` and `.env`.
 
-The Compose file tells Docker how to run Stash and PostgreSQL. The `.env` file supplies values such as passwords and the web address. A value set in the shell you run Compose from takes precedence over the same value in `.env`. Keep using the same project directory and project name so Docker reconnects the containers to their saved data. [Docker Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
+`compose.yaml` says which services Docker runs, what it passes in and where it stores their data. `.env` supplies values such as passwords and the browser address to that file. A value in the shell takes precedence over the value with the same name in `.env`. Reuse the project directory and project name when you update a running instance so Compose uses the same volumes. [Docker Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
 
 | Setting | Default in the guide | Effect |
 | --- | --- | --- |
@@ -29,11 +29,11 @@ STASH_WEB_PORT=7350
 STASH_INSTANCE_URL=http://localhost:7350
 ```
 
-Run `docker compose up -d` and sign in at `http://localhost:7350`.
+Run `docker compose up -d`, then `docker compose port stash 6350` to confirm Docker publishes the new host port. Open `http://localhost:7350/health` and check for `OK` before signing in.
 
 ## Put Stash behind HTTPS
 
-If you want to use an HTTPS address such as `https://stash.example.com`, configure a reverse proxy. It receives the browser's HTTPS requests and forwards them to Stash. A proxy running on the same computer as Docker can forward to `http://127.0.0.1:6350` with the guide's defaults. A proxy on a Docker network shared with Stash can forward to the Stash service on port `6350`.
+A reverse proxy receives requests to a public address such as `https://stash.example.com` and forwards them to Stash. On the Docker host, the proxy can forward to `http://127.0.0.1:6350` with the guide’s defaults. On a shared Docker network, it can use the Stash service name and port `6350`.
 
 1. Set `STASH_INSTANCE_URL` to the address you open in the browser, including `https://` and any port. Use the base address without a path such as `/auth`.
 2. Set `TRUST_PROXY` to the IP address or CIDR of the proxy peer as seen by Stash. Docker network addresses can differ from the proxy host address.
@@ -46,7 +46,7 @@ Use a PostgreSQL database dedicated to your Stash installation. Create the two l
 
 The guide sets `DATABASE_SSL=false` for its private Docker network. For a database elsewhere, use verified TLS with `DATABASE_SSL=true` and supply a trusted PEM CA in `DATABASE_SSL_CA` when the server uses a private CA. Configure TLS through these settings and keep SSL options out of the database URLs. Encode reserved characters in URL usernames or passwords if you use credentials other than the generated hexadecimal values.
 
-Keep the PostgreSQL volume, the Stash `/data` volume and a copy of your deployment secrets. Full Stash archives include data and files needed for recovery. See [Back up and restore](/features/backups).
+Keep the PostgreSQL volume, the Stash `/data` volume and the deployment secrets when you move or recreate containers. See [Back up and restore](/features/backups) to create an archive you can restore separately.
 
 ## Database connection environment
 

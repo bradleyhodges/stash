@@ -4,15 +4,15 @@ sidebarTitle: Jobs and logs
 description: Check scheduled work, request a run and investigate failures in Stash.
 ---
 
-Stash runs jobs in the background to keep information up to date and perform work such as backups. If a bank balance looks old or an alert hasn't arrived, you can check when the relevant job ran and what happened.
+A job is work Stash does in the background, such as importing bank activity or creating a backup. If you just connected a bank, **Bank snapshot** checks the connection and queues work. **Bank queue** then processes it. You can check each job separately to find where a refresh stopped.
 
 Sign in as an administrator, select your avatar and choose **Application settings**, then open **Jobs**. Each job's schedule shows when it's due to run. **Run history** shows what happened when it last ran.
 
 ## Check or run a job
 
-1. Find the relevant job. **Bank snapshot** checks connected accounts for bank data. **Bank queue** continues imports already waiting to be processed. The [job catalogue](/reference/admin/jobs#job-responsibilities) explains what each other job does.
-2. Select the run button <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on that job's row. Its accessible name includes the job name, such as **Run Bank snapshot now**. Open **Run history** and find the run by its start time.
-3. When the run ends, open its details. If some items failed or were skipped, read the reason and check the service or account involved before retrying.
+1. Find the job for the work you want to do. If you’re looking for a newly connected account, start with **Bank snapshot**, then check **Bank queue**. For a notification or update to a valuation, find the job in the [catalogue](/reference/admin/jobs#job-responsibilities).
+2. Select the run button <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on that job's row. Its accessible name includes the job name, such as **Run Bank snapshot now**. Stash shows **Run queued** when it accepts the request. Open **Run history** and find the run by its start time. If the job is **Backups**, use **Manage backups** to run it from **Backups** instead.
+3. When the run ends, open its details. If some items failed or were skipped, read the reason and check the service or account involved before retrying. Select **Refresh jobs** if you're waiting for an updated run status.
 
 After a successful import, open the affected page and check the date on the balance, price or other record. The job may have completed successfully and found no newer data to save.
 
@@ -24,8 +24,8 @@ Turn off **Scheduled runs enabled** if you want to start the job yourself. If a 
 
 ## Investigate a failure
 
-Note when the job failed, then open **Application logs** and look for an entry around that time. Select the entry to read its details. Use **Pause updates** to keep the list still, **Follow live** to resume and **Refresh** if the log stops loading. Open **Activity** if you need to check whether an administrator changed a setting before the job ran.
+Start with the failure time in **Run history**. Then open **Application logs** and inspect the entry around that time. For example, a failed bank import may report an invalid key or a link it couldn’t find. Use **Pause updates** to read without new entries moving the list, **Follow live** to resume and **Refresh** if the stream stops. Check **Activity** if you need to see whether the configuration changed before the failure.
 
-Record the job name, time, status and visible error if you need help. Remove credentials, private hostnames and financial data from any logs you share.
+If you need help, share the job name, run time, status and relevant error. Before sharing an entry, remove credentials, private hostnames and financial data.
 
 [Job catalogue, default schedules and run states](/reference/admin/jobs)

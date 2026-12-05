@@ -4,16 +4,16 @@ sidebarTitle: Users and access
 description: Review application users and change who can administer a Stash instance.
 ---
 
-The first Stash sign-in account you create during [setup](/getting-started/set-up) is an administrator. Choose **Admin** for someone who needs to manage shared settings, service connections, backups or user access. Choose **User** for someone who uses Stash to manage their finances.
+The account created during [setup](/getting-started/set-up) is an administrator. A **User** can work with their finances and personal preferences. An **Admin** can also manage services, backups, jobs and other people’s roles.
 
 ## Change an existing user's role
 
 1. Sign in as an administrator. Select your avatar in the header, choose **Application settings** and open **Users**.
-2. Under **People and permissions**, find the person by name or email. Choose **User** or **Admin** in their **Role** field.
+2. Under **People and permissions**, find the existing account by name or email. Use **Previous** or **Next** if it’s on another page. Choose the new **Role** on that row.
 3. Select the save icon on that row. Its accessible name starts with **Update role for** and includes the username. Look for **Role updated.** and verify the saved role.
 
-The row marked **You** shows your own current role. Another administrator handles a change to that row. Use **Activity** to review recorded administrator changes. If your administrator access has been removed, reload the workspace with your current permissions.
+The row marked **You** shows your own role. Ask another administrator to change it if needed. Stash keeps at least one administrator, and changes take effect without requiring the person to sign out. You can check the change later under **Activity**.
 
-Give people the web address where you run Stash. They sign in there with their Stash username and password. If you've moved or restored the installation, check that the address you share matches [the address Stash uses for sign-in](/operations/deployment-settings#put-stash-behind-https).
+People who already have a Stash username and password sign in at your instance’s web address. If you’ve moved or restored it, check that [the address you share](/operations/deployment-settings#put-stash-behind-https) matches the one Stash uses for sign-in.
 
 [User roles, sign-in options and instance versions](/reference/admin/users-and-versions)

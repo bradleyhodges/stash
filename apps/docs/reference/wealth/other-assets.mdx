@@ -22,10 +22,10 @@ keywords: [other assets, precious metals, gold, silver, platinum, GoldAPI, valua
 
 ## Metal estimates
 
-Stash multiplies pure grams by the cached price per gram in the asset's currency and rounds to two decimal places. At $98.50 per gram, 10 grams gives $985. Dealer margins and collectible premiums stay outside the quote. Check the **Price date** before using the result.
+Stash multiplies the pure metal weight in grams by the saved price per gram in the asset’s currency and rounds to two decimal places. At $98.50 per gram, 10 grams gives $985. The quote excludes dealer margins and collectible premiums.
 
-Quotes come from a configured market data integration, such as GoldAPI or an eligible Stash Pro subscription. A cached quote can remain usable when a refresh fails. If no price is available, enter a dated estimate. Stash may check again for a price when you save. [Integrations](/operations/integrations)
+GoldAPI and eligible Stash Pro market data can supply the price. Stash keeps the previous price if a refresh fails, so check **Price date**. You can enter a manual value when there’s no usable quote. A later quote can update it if the metal and currency match and its date is newer. [Configure integrations](/operations/integrations)
 
 ## Valuations and archiving
 
-For a later manual valuation, use the asset's valuation action and enter a date on or after its latest saved observation. Review old values in **History → Asset values**. Archive a sold or disposed asset to remove it from the current portfolio while keeping its recorded history.
+For an asset of type **Other**, open its actions menu and choose **Record asset valuation**. Enter a date on or after the last saved value. Check earlier ones under **History → Asset values**. Archive a sold or disposed asset to take it out of your current net worth while keeping its history.

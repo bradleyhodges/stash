@@ -9,6 +9,10 @@ Open **Income → Receipts** to see payments recorded by your bank or Stripe. To
 
 ## Select the receipts to review
 
+<Frame>
+  <img src="/images/screenshots/income/received-payments.png" alt="Receipts tab with payment source and period filters above AUD totals and a bank deposit marked Unassigned" />
+</Frame>
+
 | Control | Options |
 | --- | --- |
 | **Payment source** | **Bank feeds** or **Stripe**. |
@@ -18,11 +22,11 @@ Open **Income → Receipts** to see payments recorded by your bank or Stripe. To
 | **Search this page** | Search the loaded page by description, account, source or customer. |
 | **Attribution on this page** | **All receipts**, **Unassigned or needs review** or **Matched to income**. **Clear review filters** resets the page-level filters. |
 
-Expand a receipt for the payment and its current attribution. The totals cover the selected provider, mode and period across pages. Searching or narrowing attribution on the current page leaves the period totals in place.
+Begin with **Payment source** and **Period** if the list is long. **Search this page** and **Attribution on this page** only narrow the loaded rows. To find a receipt on another page, move through the results or pick closer dates. The totals use the whole selected period, source and mode.
 
 ## Totals and reversals
 
-Stash shows each currency separately. **Received** groups income payments. Refunds and reversals reduce **Net**, and fees are deducted where the data provides them. A $100 receipt with a $3 processing fee gives $97 net before reversals. Transfer and ignored attributions stay outside receipt totals. Unassigned and ambiguous receipts can still contribute.
+Stash shows separate totals by currency, such as **Receipts · AUD**. **Refunds & reversals** and **Fees** reduce **Net receipts**. A $100 payment with a $3 fee contributes $97 net before reversals. **Unassigned** or **Needs review** receipts can still count in this total. Assign them to see which job or agreement they belong to.
 
 A bank debit can be reviewed as a reversal of income from the **Debits to review for reversals** view. Check the original source before assigning it. A reversal reduces the total for its attributed income. Stripe can carry the original charge relationship through to refunds and related reversals where that relationship is available in the import. [Stripe connection and import](/reference/income/stripe)
 
@@ -47,6 +51,6 @@ For example, a bank rule for the rent account can look for a description contain
 
 1. Stash uses a valid manual assignment first. **Ignore this receipt** and **Transfer — exclude from income** are manual choices that remove the payment from receipt totals.
 2. Without a valid manual assignment, Stash applies a single eligible rule. Its target must use the same currency. For a bank receipt, the target's linked bank account, if any, must match. Automatic rental matching also checks agreement dates.
-3. When several eligible rules match, Stash shows the attribution as ambiguous. A payment without an eligible rule remains unassigned.
+3. When several eligible rules match, Stash shows **Needs review**, even if they point to the same source. If there’s no eligible rule, the receipt stays **Unassigned**.
 
-An employment assignment or rental attribution changes your actual receipt totals for that source. Planned income still uses the pay or rent recorded in **Income**. [Budget calculations](/reference/budget/calculations)
+A manual **Other income** item in **Budget** contributes to what you plan to receive. The assignment dialog takes employment, rental, transfer or ignore choices. When you link a receipt to a job or rental, the amount and dates already in the plan still apply. [Budget calculations](/reference/budget/calculations)

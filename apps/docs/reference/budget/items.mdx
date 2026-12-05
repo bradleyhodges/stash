@@ -4,7 +4,7 @@ description: Look up budget item fields, linked records, draft behaviour and tab
 keywords: [budget editor, budget fields, budget columns, archive budget item]
 ---
 
-**Budget → Budget items** combines items you enter yourself with employment pay, rent and loan repayments from the rest of Stash. The source of a row determines which values you can change in the budget. [Edit your budget](/features/budgeting/editor)
+If you added an expense or other income in **Budget → Budget items**, change the amount and dates there. Rows for employment pay, rent and loan repayments get those fields from **Income** or **Liabilities**. You can still change how a linked row appears in the budget and calendar. [Edit your budget](/features/budgeting/editor)
 
 ## Details fields
 
@@ -17,13 +17,13 @@ keywords: [budget editor, budget fields, budget columns, archive budget item]
 | **Item name** | The name in the budget and calendar. Enter up to 160 characters. For linked rows, change the name on the source record. |
 | **Budgeted amount** | The amount of one payment, in the item's currency. Enter a value from zero to 1 billion with up to two decimal places. A zero amount contributes zero to the plan and produces no calendar occurrence. |
 | **Cadence** | The interval between payments. Manual items offer **Weekly**, **Fortnightly**, **Monthly**, **Every two months**, **Quarterly** and **Yearly**. New items start at **Monthly**. [Cadence and payment dates](/reference/budget/schedules#cadence) |
-| **Type** | **Expense** or **Other income**. New items start as expenses. Remove an existing bill matching rule in **Transaction rules → Bill matching** before changing its expense to income. |
+| **Type** | **Expense** or **Other income**. Use **Other income** for an amount you plan to receive outside a job or rental agreement, such as a regular stipend. New items start as expenses. Remove an existing bill matching rule in **Transaction rules → Bill matching** before changing an expense to income. |
 | **Next due date** | The first date of the regular schedule. A new item starts with the plan's current date. Update it to the date you expect the next payment. |
 | **Additional payment dates** | One-off payments at the same budgeted amount. Enter up to 100 distinct dates in `YYYY-MM-DD` format. Separate dates with commas. |
 | **Skipped payment dates** | Dates to leave out, such as a fortnight you prepaid. Enter up to 100 distinct dates in the same format. A skip wins if a date appears in both fields. |
 | **Category** | The group the item appears in. New items in the main editor start as **Uncategorised**. Items added from a category start in that group. |
 | **Priority** | **Essential**, **Important**, **Flexible** or **Optional**. New items begin as **Flexible**. The priority helps you review and sort items. Amounts, dates and funding continue to use the payment and funding fields. [Budgeting priorities](/features/budgeting/priorities) |
-| **Payee** | An optional person or business to associate with the item. The payee helps identify the row. An automatic bill rule has its own merchant conditions. [Payees](/features/payees) |
+| **Payee** | A person or business attached to the budget item. Use it to identify who you pay. A bill matching rule uses its own merchant conditions. [Payees](/features/payees) |
 | **Pay from account** | The paying account for an expense or receiving account for manual income. The list uses accounts in the item's currency. Employment and rental rows inherit their receiving accounts from **Income**. |
 | **Funded by** | Expenses can use **Share across all income** or a particular income source. [Funding sources](/reference/budget/funding#expense-funding) |
 | **Automatic payment matching** | Use past bank payments to set up the rule for this expense. Review any suggested changes before applying them to the budget draft. [Bill matching rules](/reference/budget/bill-matching) |
@@ -36,7 +36,7 @@ keywords: [budget editor, budget fields, budget columns, archive budget item]
 | Rental income | **Income → Rental income** for the rent, cadence, dates and the receiving account. | The same organisation and calendar settings as employment. |
 | Liability | **Liabilities** for the balance, regular repayment, cadence and date. | Category, priority, payee, paying account and funding where offered, matching, calendar settings, description and tags. Eligible loans also show **Accelerated payoff**. |
 
-An existing manual item stays in the budget when a new source is linked. If both represent the same payment, archive the manual item. To remove a linked row, manage its source in **Income** or **Liabilities**.
+If you plan the same repayment manually and link the loan later, both rows stay in the plan. Once you’ve checked the linked row’s amount and date, archive the earlier manual row. To remove a linked row, change the source in **Income** or **Liabilities**.
 
 ## Notifications and additional details
 
@@ -61,7 +61,7 @@ The comparison shows the lender or configured minimum, the saved budget and the 
 
 ## Edit, save and archive
 
-**Apply to budget** <img src="/images/ui-elements/budget/apply-to-budget.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> updates the draft. **Save** <img src="/images/ui-elements/budget/save.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on **Budget items** applies pending changes. If some changes save while others need attention, the remaining changes stay in edit mode. Resolve the affected rows and save again. **Discard changes** drops the remaining draft.
+**Apply to budget** <img src="/images/ui-elements/budget/apply-to-budget.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> adds one item to the draft. **Save** <img src="/images/ui-elements/budget/save.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on **Budget items** saves it to your plan. If you see **Some budget changes still need attention**, fix the rows left in edit mode and save again. **Discard changes** drops what’s still in the draft.
 
 Use the three-dot menu <img src="/images/ui-elements/budget/row-actions.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> in the row to **Modify** or **Archive**. Archiving a manual item removes its plan after you save. Past bank transactions remain in the transaction feed. In edit mode, select rows to change their **Category** or **Priority** together. **Delete** is available when every selected row is a manual item. **Clear selection** leaves the draft as it is.
 

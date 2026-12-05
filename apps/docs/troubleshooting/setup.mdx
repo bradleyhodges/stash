@@ -3,7 +3,7 @@ title: Troubleshoot setup and sign-in
 description: Diagnose a Stash container that is not ready, a Redbark key that fails setup or a sign-in that returns to the wrong address.
 ---
 
-If Stash won't open after installation, start by checking the address you entered. If Stash opens and you get stuck there, find the heading below that matches what you see.
+Start with what you can see. If the browser can’t reach your Stash address, check Docker and the port below. If you’re on **Welcome!** or the sign-in screen, use the section for the message you see.
 
 If someone else set up Stash for you, use the web address they gave you. The Docker commands on this page are for the person who runs the installation. Run them in the directory where you saved your [Compose file](/getting-started/install#create-the-deployment-files).
 
@@ -11,15 +11,15 @@ If someone else set up Stash for you, use the web address they gave you. The Doc
 
 With the default installation, open `http://localhost:6350` on the computer running Docker. Here, `localhost` means the computer running your browser. To open Stash from another computer, use the [SSH forwarding instructions](/getting-started/install#start-stash) or the [HTTPS address you set up](/operations/deployment-settings#put-stash-behind-https).
 
-If the address still won't open, check whether both Docker services are ready.
+If the address still won’t open, list the containers, including any that already exited.
 
 ```bash
-docker compose ps
+docker compose ps -a
 ```
 
 - If `postgres` is unhealthy, read the database log with `docker compose logs --tail=100 postgres`. On a new installation, check that Docker can read `init-database.sh`, that it has LF line endings and that PostgreSQL can read the runtime password secret. On an existing installation, check the passwords and that the database still uses its original volume.
 - If `postgres` is healthy and `stash` keeps starting or restarting, run `docker compose logs --tail=100 stash`. If the log shows a database connection error, check that both [database URLs](/operations/deployment-settings#database-connection-environment) point to the same database and use the correct logins.
-- If both services are healthy, run `docker compose port stash 6350`. Open the listed port on the computer running Docker. For example, an output of `127.0.0.1:7350` means you can use `http://localhost:7350` from that computer.
+- If both services are healthy, run `docker compose port stash 6350`. An output of `127.0.0.1:7350` means you can use `http://localhost:7350` from that computer. Open `http://localhost:7350/health`. If it returns `OK` but your public address fails, check the [reverse proxy](/operations/deployment-settings#put-stash-behind-https).
 
 If the log shows that Stash couldn't update the database structure, keep the existing volumes, back up the database and record the error before trying a different image. A new empty volume starts a separate installation.
 
@@ -27,7 +27,7 @@ After fixing the reported problem, run `docker compose ps` again. When both serv
 
 ## Redbark validation stops first-run setup
 
-If **Validate API key** returns an error during setup, check that you copied a live key from a Redbark account with API access. Check the [permissions Stash needs](/getting-started/set-up#before-you-start). If the key comes from the server environment, update it there and recreate the Stash container before validating it again.
+If **Validate API key** reports an access or permissions error, check that the key is live, belongs to a Redbark account with API access and has the [required scopes](/getting-started/set-up#before-you-start). For an environment-managed key, change it in the deployment and recreate the container before validating again.
 
 If Redbark is unavailable, check that the computer running Stash can reach it and retry when the service is back. For a TLS error, check the computer's clock, the certificate chain and the server's outbound TLS settings while keeping certificate verification enabled. Continue setup when you see **API key verified.**
 
@@ -35,7 +35,7 @@ If Redbark is unavailable, check that the computer running Stash can reach it an
 
 Compare the base address you entered with `STASH_INSTANCE_URL`, including `http` or `https` and any port. If you use a reverse proxy, check which address and scheme it reports to Stash and check [which proxy Stash trusts](/operations/deployment-settings#put-stash-behind-https). After editing the server settings, run `docker compose up -d`. Try signing in again and check that the browser stays on the intended address.
 
-For **Incorrect username or password**, check the Stash username you created during setup. If the deployment already has an administrator, use that account or ask the operator. Stash closes first-run setup once it has been configured or already has users.
+If you see **Incorrect username or password. Check your credentials and try again.**, check that you entered your Stash username. This is the username for that installation, which you or its operator set up. If the installation is already configured, you’ll see sign-in in place of the first-run setup screen.
 
 ## Forgotten username or password
 

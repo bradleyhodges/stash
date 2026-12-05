@@ -5,7 +5,7 @@ description: Understand which payments qualify as recurring and how accepting or
 keywords: [suggested regular payments, recurring transactions, confidence, add to calendar]
 ---
 
-Open **Bills calendar** and choose **Suggested regular payments** to see payments that might repeat. Stash checks your most recent 5,000 posted transactions for patterns. It looks at each bank connection, account, currency and payment direction separately. It groups payments by an identified merchant, a consistent merchant name or a consistent bank description.
+Open **Bills calendar → Suggested regular payments** to look for repeat payments you might want in your plan. Stash checks up to 5,000 recent posted transactions. It looks for patterns separately for each bank connection, account, currency and direction. A group uses a shared merchant identity, merchant name or bank description.
 
 ## What qualifies
 
@@ -14,7 +14,7 @@ Open **Bills calendar** and choose **Suggested regular payments** to see payment
 - Each amount must be within 10% of the median or one currency unit, whichever allows more variation. The amounts have to fit the budget's two decimal places.
 - The latest payment must be recent enough for that cadence. Stash drops the pattern once the newest payment is more than two and a half typical intervals old.
 
-Three or four payments show **medium** confidence. Five or more show **high** confidence. The suggestion uses the median amount and estimates the next payment from the most recent date and detected cadence. For income, Stash uses up to the last 50 payments in the pattern as evidence.
+Stash gives a pattern **medium** confidence after three or four payments and **high** confidence after five or more. It uses the middle amount (the median) and estimates the next date from the last payment and the detected cadence. For income, it uses up to 50 of the latest payments in the pattern as evidence.
 
 ## What the decision does
 
@@ -22,7 +22,7 @@ Three or four payments show **medium** confidence. Five or more show **high** co
 | --- | --- |
 | **Review** | Inspect the proposed amount and cadence, first and last dates, next due date, payment count and confidence. |
 | **Add to calendar** for an expense | Creates a budget expense and a bill matching rule from observed payments. You can edit the budget and matching conditions after saving. |
-| **Add to calendar** for income | Creates an **Other income** budget item. Check **Income** for an existing pay or rent schedule before accepting it. |
+| **Add to calendar** for income | Creates an **Other income** item in the budget. If the payments are already planned through a job or rental agreement, use that schedule and assign the actual payments in **Income → Receipts**. |
 | **Dismiss** | Hides that pattern. Accepted patterns also disappear from the list. Existing bank transactions remain available. |
 
-Suppose three $45 internet charges post about 30 days apart. Review the source account, the next date and the amount, then check for a budget item that already covers it. If you accept a duplicate, archive the redundant manual item in **Budget items**. [Budget items](/reference/budget/items)
+If Stash finds three $45 internet charges roughly 30 days apart, check the proposed next date and whether you already budget for the same bill. If it's new, accept it and check the new row under **Budget items** and the date under **Bills calendar**. Archive the extra manual item if you created a duplicate. [Budget items](/reference/budget/items)

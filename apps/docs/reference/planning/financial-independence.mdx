@@ -5,7 +5,7 @@ description: Look up accessible portfolio sources, income assumptions, real retu
 keywords: [FIRE, withdrawal rate, real return, target age, accessible assets, super]
 ---
 
-Open **Planning and tax → Financial independence** to estimate when you could cover your spending from savings and investments you can access before super. You can also project your super balance separately. [Compare financial independence and loan scenarios](/features/planning/scenarios)
+Open **Planning and tax → Financial independence** to estimate when savings and investments you can access could cover your spending. FIRE stands for financial independence, retire early. You can also model your super balance separately. [Compare financial independence and loan scenarios](/features/planning/scenarios)
 
 ## Inputs
 
@@ -19,15 +19,15 @@ Open **Planning and tax → Financial independence** to estimate when you could 
 | **Withdrawal rate (%/year)** | Divisor for the target. The default is 4%. Enter 0.1% to 20%. |
 | **Show super separately in the projection** | For an AUD scenario, enter **Current super balance (AUD)** and **Annual net super contribution (AUD)**. The accessible portfolio and target are calculated separately. |
 
-Use manual inputs when the budget or portfolio can't provide complete figures. If the reporting currency changes while the tool is open, reopen **Planning** to use the new currency.
+Choose **Enter a scenario** if you want to try different pay or spending amounts, or if your budget can’t supply a complete figure. Choose **Enter an accessible amount** if your tracked portfolio is incomplete. If you change the reporting currency while the calculator is open, reopen **Planning and tax** to use it.
 
 ## Read the projection
 
-Stash calculates the real return as (1 + nominal return) ÷ (1 + inflation) − 1. At 7% and 2.5%, that is about 4.39%. The **Accessible FIRE target** is annual spending divided by the withdrawal rate. At $60,000 and 4%, the target is $1.5 million in today's purchasing power.
+The real return is what your money can buy after inflation. Stash calculates it as (1 + nominal return) ÷ (1 + inflation) − 1. An assumed 7% return and 2.5% inflation gives about 4.39%. The **Accessible FIRE target** divides annual spending by the chosen withdrawal rate. At $60,000 and 4%, that gives $1.5 million in today’s purchasing power.
 
-**Annual saving** is take-home income minus spending. Each year, Stash grows the balance at the constant real return, then adds that year's saving. A shortfall reduces the projected balance, down to zero. **Projected FIRE age** is the first age at which the accessible balance meets the target. **Target age** also has its own projected values for comparison.
+**Annual saving** is take-home income minus spending. Stash grows the portfolio for the year using the real return, then adds the saving. If you spend more than you receive, the shortfall reduces the balance, down to zero. **Projected FIRE age** shows when the portfolio first reaches the target. Use **Target age** to see the projected value at a particular age.
 
-The model projects up to 100 years under the same assumptions. Taxes on investment returns, market swings and changes in spending or contributions are outside the accumulation model. It doesn't simulate a drawdown schedule after the target is reached.
+Stash projects up to 100 years from the starting point under the same assumptions. It uses a constant return and spending amount for accumulation. It leaves taxes on investment growth, market swings and withdrawals after the target outside this model.
 
 ## Save assumptions
 

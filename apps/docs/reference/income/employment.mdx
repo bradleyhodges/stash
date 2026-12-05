@@ -31,16 +31,16 @@ Open an employer name where it's linked to see the saved name, ABN and website d
 
 | Field | Options and effect |
 | --- | --- |
-| **Annual salary before tax** | Your base salary for a full year before tax or deductions. Record bonuses separately. |
+| **Annual salary before tax** | Required. Use the full-year base salary before tax or deductions. Enter **Take-home pay** separately for the budget. |
 | **Take-home pay** | The amount that reaches your bank account on a regular payday. Stash uses it in your budget and calendar. Leave it blank if you’re unsure. Stash will flag the missing amount in your plan. |
 | **Pay cycle** | **Weekly**, **Fortnightly**, **Monthly**, **Every two months**, **Every four weeks** or **Twice a month**. New employment starts with fortnightly pay. |
-| **Next pay date** | The next day you expect to be paid. For pay cycles based on one date, Stash schedules later payments from this date. |
-| **Pay weekday** | For weekly pay, Stash can use this weekday with the employment start when there is no explicit next pay date. |
-| **Pay day of month** | Day 1 to 31. For monthly pay, this supplies a schedule if the next pay date is blank. |
+| **Next pay date** | Required in the employment form. Stash uses it as the schedule anchor for pay cycles based on one date. For twice-monthly pay, the two pay days govern the schedule. |
+| **Pay weekday** | For an existing weekly record without an explicit next pay date, Stash can use the weekday and employment start to work out pay dates. |
+| **Pay day of month** | Day 1 to 31. This is the first pay day for **Twice a month**. For an older monthly record with no next pay date, this day can supply the schedule. |
 | **Second monthly pay day** | Required with **Twice a month**. Choose a different day from the first. Stash uses both days and moves either to month-end when it exceeds the month's length. |
 | **Receiving bank account** | The account where your pay arrives. Stash uses it to plan what to set aside and check which bank deposits can be assigned to this job. |
 
-A job can have a monthly budget amount without a calendar schedule. If dates are missing, check its pay cycle and corresponding date fields. [Cadence and payment dates](/reference/budget/schedules#cadence)
+If the job counts in **Budget** and no payments show in **Bills calendar**, open its **Pay** tab. Check the next pay date or, for **Twice a month**, both days under **Additional details**. An older record can have enough information for a monthly average without a usable schedule. [Cadence and payment dates](/reference/budget/schedules#cadence)
 
 ## Bonuses
 
@@ -57,4 +57,4 @@ These fields are available for AUD employment. For another currency, enter actua
 | **Salary sacrifice contributions** | Enable to enter a positive **Salary sacrifice super amount** and **Contribution frequency**. The cycle starts with the employment pay cycle, or fortnightly for a new record. |
 | **Voluntary super contributions** | Enable to enter a positive **Annual voluntary super contributions** amount. |
 
-These fields store assumptions. To estimate how changing them affects pay, use the planning tools and check the tax year and results. [Salary and tax](/features/planning/salary-tax)
+These fields record the tax and super settings for the job. Update **Take-home pay** from your payslip if it changes. To try a change before you update the job, enter the figures in [**Salary & tax**](/features/planning/salary-tax).

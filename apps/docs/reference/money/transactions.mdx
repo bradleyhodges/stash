@@ -15,10 +15,10 @@ Open **Transactions** to see bank activity Stash has already imported. Each entr
 | **Accounts** | Select one or more connected accounts, or clear the selection to include all available accounts. |
 | **Categories** | Filter by one or more effective categories, including changes from applicable rules and reviews. |
 | Date range | Defaults to **Last 30 days** <img src="/images/ui-elements/transactions/date-range.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Presets also include **Last 24 hours**, **Last 7 days**, **Last 14 days**, **Last 3 months** and **Last 12 months**. Choose start or end times for a custom selection. |
-| **Clear filters** | Resets the view to its default selection. |
+| **Clear filters** | Clears search, account and category selections and sets the range to **All time**. A new visit with no saved filters starts on **Last 30 days**. |
 | Rows per page | **10**, **25**, **50** or **100**. The page size doesn't change what the filters select. |
 
-Custom date and time fields use Perth time. Leave one end of the range empty to keep it open or leave both empty for **All time**. A saved filtered URL keeps the selected accounts, categories and range. Cash flow uses the selected calendar days and may ask for a shorter, bounded period. [Cash flow totals](/reference/money/cash-flow)
+Custom dates and times use Perth time. To find all activity since a date, choose a start and leave the end empty. For **Cash flow at a glance**, supply both dates and keep them within 366 days. Bookmark the filtered URL if you use the same selection often. [Cash flow totals](/reference/money/cash-flow)
 
 Open a row to inspect the original description and amount, effective category, account, transfer counterpart where available and linked records. If a merchant has supporting details, its information control can show the business name, ABN, website, help link or phone number supplied in the data.
 
@@ -36,7 +36,7 @@ A saved manual category and transfer flag take priority over categorisation rule
 
 ## Export formats
 
-Use **Export** <img src="/images/ui-elements/transactions/export.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> after setting the filters. Exports use the filtered selection across pages. Stash can scan up to 10,000 bank records for an export. If the selection is too large, narrow the dates or accounts and export in batches.
+Use **Export** <img src="/images/ui-elements/transactions/export.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> after setting the filters. The export includes matching transactions from all pages. If the 10,000-record scan limit is reached, narrow the dates or accounts and export in batches.
 
 | Format | Contents |
 | --- | --- |

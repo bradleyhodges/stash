@@ -4,9 +4,9 @@ sidebarTitle: Install with Docker Compose
 description: Build and run Stash with PostgreSQL, then open the first-run setup screen.
 ---
 
-Use this guide to run Stash on a computer you manage. Docker runs two containers. One serves the Stash app in your browser, and the other runs PostgreSQL, the database that stores your records.
+You’ll run two Docker containers on the computer you choose. One runs Stash and one runs PostgreSQL, which holds its records. Once both are ready, you can open Stash in your browser and set up your sign-in.
 
-You’ll choose how to get the app image, create three files in one folder, then start both containers and open the Stash welcome screen. Keep that folder and the Docker volumes that hold your data for future upgrades.
+Docker puts the database and the app’s files in named volumes. Those volumes survive container replacements. Keep them and the folder with your Compose files so a later upgrade can use the same data.
 
 ## Before you start
 
@@ -16,26 +16,29 @@ You’ll choose how to get the app image, create three files in one folder, then
 
 ## Choose a Stash image
 
-An image contains the app Docker will run. If you have access to a [published Stash image](/operations/upgrade#pull-the-latest-stable-image) for the version you want, add `STASH_IMAGE` with its full name and tag to the `.env` file you’ll create in the next section. Then go to [Create the deployment files](#create-the-deployment-files).
+Docker runs an image, a package that contains the app. If you can pull a [published Stash image](/operations/upgrade#pull-the-latest-stable-image), add `STASH_IMAGE` with its full name and tag to the `.env` file in the next section. Otherwise, follow the build steps below.
 
-To build an image on your computer, use Git to download the Stash source code.
+If you don’t have a published image, install Git on the Docker host and use it to download the stable source.
 
 ```bash
-git clone https://github.com/bradleyhodges/stash.git
+git clone --branch stable https://github.com/bradleyhodges/stash.git
 cd stash
 ```
 
-Choose the source revision you want to run. From the downloaded `stash` directory, build the image for your shell with one of these commands.
+From the downloaded `stash` directory, use the commands for your shell. They build with the pnpm version pinned by that checkout and include the source revision in the image.
 
 <CodeGroup>
 
 ```bash Bash
-docker build --build-arg "APP_COMMIT=$(git rev-parse HEAD)" -t stash:local .
+stashRevision=$(git rev-parse HEAD)
+stashPnpmVersion=$(sed -nE 's/^[[:space:]]*"packageManager": "pnpm@([^"]+)".*/\1/p' package.json)
+docker build --build-arg "APP_COMMIT=$stashRevision" --build-arg "PNPM_VERSION=$stashPnpmVersion" -t stash:local .
 ```
 
 ```powershell PowerShell
 $stashRevision = git rev-parse HEAD
-docker build --build-arg "APP_COMMIT=$stashRevision" -t stash:local .
+$stashPnpmVersion = (Get-Content -Raw package.json | ConvertFrom-Json).packageManager -replace '^pnpm@', ''
+docker build --build-arg "APP_COMMIT=$stashRevision" --build-arg "PNPM_VERSION=$stashPnpmVersion" -t stash:local .
 ```
 
 </CodeGroup>
@@ -142,14 +145,14 @@ SQL
 
 ## Start Stash
 
-In your terminal, change to the folder with the three files. Run these commands to start Stash and check that Docker reports both services as healthy.
+In a terminal, open the folder with `.env`, `compose.yaml` and `init-database.sh`. Start the containers and check that both services are healthy.
 
 ```bash
 docker compose up -d --wait
 docker compose ps
 ```
 
-Open `http://localhost:6350` on the Docker host. You should see **Welcome!** and **Set up your Stash instance**. Continue with [Set up your instance](/getting-started/set-up), or use the restore option if you have an existing archive.
+Open `http://localhost:6350` in a browser on the Docker host. When you see **Welcome!**, choose **Set up your Stash instance** to [create your sign-in](/getting-started/set-up), or **Upload backup** to [recover an existing installation](/features/backups#restore-an-archive).
 
 If the browser runs on another computer and you have SSH access to the Docker host, forward its loopback port before opening the same URL in your local browser. Replace `USER` and `SERVER` with your SSH login and host.
 

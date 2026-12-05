@@ -19,11 +19,11 @@ A bill matching rule tells Stash which bank charges pay a budget expense or sche
 | **Time since the last charge** | **Days between charges** can be 1 to 730 whole days. **Allow plus or minus days** can be 0 to 60 and must be shorter than the interval. Choose at least one past payment to establish an earlier charge. |
 | **Description words** | Enter up to 12 **Words or phrases**, 2 to 100 characters each. Every entry must occur in the transaction description, ignoring letter case. A phrase matches the text in that order. |
 
-Turn on at least one merchant, purchase amount or description condition. When several condition types are on, a charge must satisfy all of them. For an interval rule, the anchor is the most recent charge that rule matched. A gap outside the tolerance can prevent subsequent matches until you select a newer past payment.
+Turn on at least one of **Merchant name**, **Purchase amount** or **Description words**. A charge must pass all conditions you turn on. If you also check the gap between payments, Stash counts from the most recent payment the rule matched. After a missed cycle, choose a newer past payment or adjust the gap so the next charge can match.
 
 ## Suggested conditions and item updates
 
-Stash looks for merchant information in common, uses the median charge amount and suggests a tolerance that spans the examples. When dates show a useful interval, it can suggest days and tolerance too. Check that the conditions isolate the bill from other purchases with the same merchant.
+Stash looks for a common merchant and uses the median amount of the examples. The suggested tolerance covers their amounts. A regular set of dates can also give it a gap and tolerance in days. Check those conditions against other purchases from the same business. For instance, your internet provider might charge you once for a modem as well as monthly for the service.
 
 For manual budget items, you can also choose which proposed **Amount**, **Payee**, **Cadence** and **Next due** values to apply. Accepting the matching rule alone leaves existing budget values as they are. When editing from **Budget items**, the rule and any item updates take effect after you apply the item and save the budget.
 
@@ -35,6 +35,6 @@ For manual budget items, you can also choose which proposed **Amount**, **Payee*
 
 ## Pause or remove a rule
 
-Pausing stops the rule from automatically matching charges. Its selected examples stay reserved, so another rule cannot automatically claim them while it is paused. Removing the rule releases its selected examples and removes the rule's automatic links. The underlying bank records and separately assigned transactions remain available.
+Pausing stops automatic matches while keeping the rule’s selected examples reserved. Removing a rule releases those examples to other rules and removes its automatic matches. The original bank records and your manual assignments stay available.
 
 If a charge uses another currency, is pending or was classified as a transfer, check the bank transaction before editing the rule. A close merchant name or a matching amount by itself can still fail another enabled condition. [Transactions](/features/transactions)

@@ -5,7 +5,7 @@ description: Look up first-run modes, administrator fields, location, Redbark ve
 keywords: [setup wizard, initial administrator, Redbark scopes, manual setup, Stash Pro, restore]
 ---
 
-The first time you open your Stash address, the welcome screen offers to set up a new installation or recover one from a backup. Use your regular Stash address over HTTPS, or use localhost if you’re opening Stash on the same computer. The setup screen uses that connection to handle credentials. [Set up your Stash instance](/getting-started/set-up)
+On the first visit, use **Set up your Stash instance** for a new installation or choose a recovery option below. Stash Pro and backup recovery require HTTPS or `localhost`. If you’re setting up manually on a trusted local network, the manual path can use HTTP. [Set up your Stash instance](/getting-started/set-up)
 
 | Welcome option | Use it for |
 | --- | --- |
@@ -24,17 +24,17 @@ Read the terms to the end to enable the acceptance checkbox. Then supply the fol
 | **Email** | A valid address up to 254 characters. Email alerts use this account address. |
 | **Password**, **Confirm password** | A password from 12 to 1,024 characters, entered twice. Spaces inside the password are preserved. |
 | **Currency** | The instance reporting currency and starting currency for new records. |
-| **Year of birth** | Choose a year for an adult user. The setup form explains its connection to planning. |
+| **Year of birth** | From 1900 to the current UTC year minus 18. Stash uses the year to check the minimum age at setup. |
 | **Timezone** | The instance's default time zone. Personal calendar and notification settings can supply their own zone. |
 | **Country of residence**, **State** | Holiday location. Choose a state where the selected country offers state-level calendars. |
 
 ## Year of birth
 
-Choose a birth year for an adult user. Stash saves it with your account. Enter the ages you want to model in **Financial independence** and the applicable year and eligibility details in **Salary & tax**. [Financial independence assumptions](/reference/planning/financial-independence) · [Salary and tax inputs](/reference/planning/salary-tax)
+Stash saves the birth year to the administrator’s account during setup. To model a different age, enter it in [**Financial independence**](/reference/planning/financial-independence). The tax scenario uses its own year and eligibility fields in [**Salary & tax**](/reference/planning/salary-tax).
 
 ## Redbark and optional services
 
-Redbark is required. Enter a live **Redbark API Key** with account, connection, banking data, category and event access. Setup lists the permissions used to validate it. If the environment supplies the key, use the validation control to check that configured credential. [Connect and review bank accounts](/features/accounts) · [Required Redbark scopes](/getting-started/set-up#before-you-start)
+Setup checks that a live **Redbark API Key** has the [required scopes](/getting-started/set-up#before-you-start). If the environment supplies the key, select **Validate API key** to check it. After sign-in, [connect the bank accounts](/features/accounts) you want Redbark to share.
 
 **Manual setup** accepts optional CoinMarketCap, GoldAPI and OpenAI keys. Blank fields leave those providers for later configuration. **Stash Pro** requires an eligible product key and activation for this instance. The Stash Pro path still uses Redbark for bank data. [Set up without Stash Pro](/getting-started/set-up#set-up-without-stash-pro) · [Stash Pro activation and entitlements](/reference/admin/stash-pro)
 

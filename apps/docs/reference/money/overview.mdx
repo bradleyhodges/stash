@@ -5,7 +5,7 @@ description: Trace the dashboard's spending, savings rate, cash buffer, upcoming
 keywords: [overview, dashboard, spending pace, savings rate, cash buffer, coming up, financial quarter]
 ---
 
-**Overview** brings together recent bank activity, what you own and owe, and payments due soon. Each panel uses the dates and information it needs for that figure. **Refresh** reloads the data already saved in Stash. To see how recent your bank balances are, open **Accounts** and check the dates beside them. [Read your Overview](/features/overview)
+If a number on **Overview** looks different from what you expected, find the panel name below. A balance, a spending total and a calendar entry can use different dates. **Refresh** loads the latest data Stash has already saved. To check when a bank balance was last received, open **Accounts**. [Read your Overview](/features/overview)
 
 ## Spending and available cash
 
@@ -15,23 +15,23 @@ keywords: [overview, dashboard, spending pace, savings rate, cash buffer, coming
 | **Spending this month** | Compares cumulative spending with the same days of the previous month. The month-end estimate adds the rest of last month's spending to what you've already spent this month. |
 | Typical category spending | Averages the prior three complete months, adjusted for the amount of bank history available in that period. Categories with limited data may have no comparison. |
 | **Savings rate** | For the available baseline period, divides inflow minus outflow by inflow. At least a month of history is needed, and the rate is unavailable when inflow is zero. |
-| **Cash buffer** | Divides positive cash in standalone bank accounts by typical monthly spending. If there's less than a month of history or no usable spending total, it shows available cash. The tile uses a six-month target for context. |
+| **Cash buffer** | Estimates how many months of typical expenses you could cover with positive cash in standalone bank accounts. With less than a month of history or no usable spending total, it shows available cash. The tile compares the result with a six-month target. |
 | **Recent transactions** | Shows up to 15 recent transactions in the date window starting 14 days ago, excluding zero amounts. Open **Transactions** for a longer range. |
 
-For example, if you spent $1,100 by the 10th and last month you spent $900 by the same day and $2,600 overall, the month-end estimate is $2,800. Stash adds the $1,700 that fell after the 10th last month. The budget's pace indicator uses a different comparison against your planned expenses. [Savings target and spending pace](/reference/budget/calculations#savings-target-and-spending-pace)
+Say you’ve spent $1,100 by the 10th. Last month you spent $900 by the 10th and $2,600 in total. Stash adds last month’s remaining $1,700 to this month’s $1,100 for an estimate of $2,800. The [budget pace indicator](/reference/budget/calculations#savings-target-and-spending-pace) compares your bank spending with the amount you planned.
 
 ## Scheduled payments, wealth and goals
 
 | Panel | What it shows |
 | --- | --- |
-| **Coming up** | Visible scheduled income and outgoings over 14 days beginning on the plan's current date. The totals use the reporting currency. Verify actual payments in the bank feed or bill matches. |
-| **Net worth** and **What you own** | Current values, assets and debts plus saved trend points. Review freshness and excluded currencies before comparing amounts. |
+| **Coming up** | Shows visible scheduled income and outgoings for today and the next 13 days. For example, on 5 December the window runs through 18 December. Totals use your reporting currency. Check the bank feed or bill matches for amounts actually received or paid. |
+| **Your net worth**, **What you own** and **What you owe** | The latest values, debts and saved totals. Review freshness and excluded currencies before comparing amounts. |
 | **Debts** | Same-currency liabilities with outstanding balances, ordered by rate. The weighted rate gives larger balances more weight. Estimated annual interest uses current balances × rates. |
 | **Goals** | Prioritises goals needing attention. The outlook uses enabled planned contributions and recorded progress. |
 | Financial quarter | Days through the quarter based on the financial calendar saved in **Preferences**. |
 
 **Worth a look** shows up to four observations from the available data. These can include dated outgoings exceeding cash and scheduled income, stale bank balances, above-typical spending, a predicted missed goal date, a nearly completed goal or a high-rate debt. The observations link back to the records you can check. A panel can still be usable when another source is missing.
 
-A spending pace observation needs at least seven days in the current month and 100 currency units spent by that day last month. The gap must be at least 50 units and 10%. The category observation compares spending with its usual monthly amount and requires a difference of at least 50 units or 15%, whichever is larger.
+The spending comparison in **Worth a look** needs seven days of the current month and at least 100 units of your reporting currency spent by the same day last month. To show a change, the gap must be at least 50 units and 10%. A change in one category must reach 50 units or 15% of the category’s usual monthly amount, whichever is greater.
 
 [Cash flow totals](/reference/money/cash-flow) · [Net worth and snapshots](/reference/wealth/net-worth) · [Savings goals](/reference/planning/savings-goals)

@@ -9,7 +9,7 @@ The first user created during setup is an **Admin**. To see which accounts have 
 
 ## Sign-in and roles
 
-Sign in with your Stash **Username** and **Password** at the address provided by the operator. **Stay signed in** keeps your session for up to 30 days and remembers your username on this device. Leave it clear when using a shared device. After restoring a backup, use credentials from the source instance.
+At your Stash address, enter your **Username** and **Password**. **Stay signed in** remembers your username on that device and keeps the session for up to 30 days. On a shared device, leave it clear. After a restore, use the sign-in details from the earlier installation.
 
 | Role or control | Effect |
 | --- | --- |
@@ -24,10 +24,10 @@ If a sign-in fails, check the instance address and username before changing any 
 
 Open **Application settings → About** to check **Installed version**, **Storage directory** and **Logs directory**. These tell you which version you’re running and where Stash stores data and logs on the server. In **Releases**, **Current** marks the version you’ve installed if it’s in the list. **Latest** marks the newest available version.
 
-**Check for new versions** controls version notices. Read release information and check your backup before replacing the application image. Release information can be unavailable when Stash can't reach its source. The installed version is still the version to report when asking for help. [Instance settings and overrides](/reference/admin/instance-settings#general-settings)
+**Check for new versions** controls **Update available**, **Up to date** and **Update check failed** notices. Select **Changelog** to read about a release. To install it, use your deployment’s upgrade steps. If you’re asking for help before or after an upgrade, report **Installed version**. [Instance settings and overrides](/reference/admin/instance-settings#general-settings)
 
 ## Upgrading and restoring
 
 Choose a target version and follow its release notes for database or configuration requirements. Reuse your existing project and volumes for a normal upgrade. If a failed upgrade changed the database schema, use a compatible pre-upgrade archive when recovering the prior version on a separate instance.
 
-After an upgrade, verify container readiness, sign-in, an existing financial record and the jobs that normally keep it current. If you generate a new archive, confirm the backup job result and matching key. [Upgrade a Stash instance](/operations/upgrade) · [Backup and recovery options](/reference/admin/backups)
+After an upgrade, check that the container is healthy, sign in and open a record you recognise. Check the jobs you rely on and confirm the last backup result. [Upgrade a Stash instance](/operations/upgrade) · [Backup and recovery options](/reference/admin/backups)

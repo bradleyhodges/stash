@@ -5,7 +5,7 @@ description: Look up rental agreement fields, advance payment windows, rent stat
 keywords: [rent, rental agreement, rent due, advance payment, arrears]
 ---
 
-A rental agreement connects planned rent to a property and gives Stash a schedule to compare with receipts. Each agreement tracks one payment provider. Record the property first. [Record land and property](/features/wealth/property)
+A rental agreement gives Stash the amount and dates you expect for a property. The amount goes into **Budget** and the dates go into **Bills calendar**. On the agreement, compare the rent already due with payments you’ve assigned to it. [Record land and property](/features/wealth/property)
 
 ## Agreement and payment fields
 
@@ -21,11 +21,11 @@ A rental agreement connects planned rent to a property and gives Stash a schedul
 | **Include payments received from** | Optional earlier date for advance rent. Leave blank to start checking from the first tracked due date. The date must be on or before that due date. |
 | **Receiving bank account** | Helps scope bank receipts to the account that receives rent. This also identifies the receiving account for the budget's payday plan. |
 
-For example, an agreement starts on 1 February and the first $500 weekly payment is due on 5 February. If the tenant pays on 29 January, set **Include payments received from** to 29 January and attribute that payment to the agreement. The 5 February due date stays in place.
+For example, an agreement starts on 1 February and the first $500 weekly payment is due on 5 February. If the tenant pays on 29 January, set **Include payments received from** to 29 January and assign that payment to the agreement. The due date is still 5 February. If the earlier date is missing, a receipt can be assigned to the agreement and still fall outside the window Stash checks for covered rent.
 
 ## Payment coverage
 
-Stash applies matched receipts to the oldest due rent first. Refunds and reversals reduce coverage. Processing fees leave the rent paid unchanged. The details show how much was received against how much was scheduled, the dates that were checked and any source sync information.
+Expand the rent status to see which payments Stash counted. It applies receipts to the oldest rent due first, then uses any remainder for later dates. On a $500 Stripe payment with $15 deducted in fees, **Receipts** shows $485 net. The agreement credits $500 towards the rent because that’s what the tenant paid. Refunds and reversals reduce the covered amount. If it’s overdue, check **Oldest unpaid due date**.
 
 | Status | What to check |
 | --- | --- |
@@ -35,7 +35,7 @@ Stash applies matched receipts to the oldest due rent first. Refunds and reversa
 | **Overdue** | A due date has passed with rent still outstanding. |
 | **Matched payments need review** | Stash couldn't rely on matching or source coverage. Review the reason in the agreement's payment details. Missed-rent notifications pause until the issue is resolved. |
 
-If no payment source has been set for an older agreement, edit it to start tracking payments. Missing or stale sync evidence can cause a review even when the amounts in the cache look correct.
+If an older agreement needs a payment source, edit it and choose **Track payments from**. If it shows **Matched payments need review**, read the reason, then check **Oldest completed source sync**, the receiving account and the receipt dates. Missed-rent reminders need a completed sync today within the last 24 hours.
 
 ## Change rent or record arrears
 

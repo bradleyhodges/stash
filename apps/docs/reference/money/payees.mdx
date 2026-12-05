@@ -5,11 +5,11 @@ description: Look up payee names, search and status filters, consolidation and t
 keywords: [payee name, archived payee, merge payees, budget payee]
 ---
 
-Payees let several budget items use the same name. A bank merchant comes from transaction data. A payee you save can group budget items even when the bank uses several names for the business. [Manage budget payees](/features/payees)
+A payee is a reusable name for the person or business a budget item pays. You can use the same name across bills with different descriptions from your bank. [Manage budget payees](/features/payees)
 
 ## Names and filters
 
-Enter a **Payee name** up to 160 characters. Stash trims the ends and collapses repeated spaces. If the name already exists, use that payee on the budget item or restore it if it was archived.
+Enter a **Payee name** up to 160 characters. During the duplicate check, Stash ignores capitalisation, trims spaces at both ends and treats repeated spaces as one. For example, `Northside Energy` and `northside energy` count as the same name. Reuse the saved payee or restore it from **Archived payees**.
 
 **Show** defaults to **Active payees**. Choose **Archived payees**, **Unused payees** or **All payees** to find a record by status. Search matches saved names. Check the linked budget item count before merging or deleting.
 
@@ -23,4 +23,4 @@ Enter a **Payee name** up to 160 characters. Stash trims the ends and collapses 
 | **Merge** | Moves links to the **Payee to keep** and archives the source. If the linked item count changes before confirmation, refresh the list and review the new count. |
 | **Delete** | Permanently removes an unused payee. Move linked items first or archive the name if it is still in use. |
 
-Renaming or merging keeps the original bank merchant and description intact. If a saved bill rule matches a merchant name, review that condition in the rule. [Bill matching rules](/reference/budget/bill-matching)
+After a merge, **Archived payees** holds the old name. Restoring it makes the name available again. The bills you merged still point to the **Payee to keep**. For a straightforward name change, use **Rename** to keep all the links and update them together.

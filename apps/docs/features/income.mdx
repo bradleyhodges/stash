@@ -4,16 +4,22 @@ sidebarTitle: Income
 description: Add expected income, link a rental agreement to a property and attribute actual receipts.
 ---
 
-Open **Income** under **Your money** in the sidebar. Start with **Employment** or **Rental income** to plan future payments. Use **Receipts** to review actual bank or Stripe payments and connect each one to the source that earned it.
+Open **Income** under **Your money** when you want to plan around your next pay or check what’s come in. Add a job under **Employment** or a rental agreement under **Rental income**. Once a bank or Stripe payment arrives, you can link it back to the record it came from.
+
+## How Income works
+
+Suppose you normally take home $2,400 every fortnight and you’re next due to be paid on 8 January. Enter the regular pay and date on your job. **Bills calendar** puts $2,400 on 8 and 22 January. **Budget** treats it as $5,200 a month on average. If your employer pays $2,340 a day early, **Receipts** shows $2,340 on 7 January. Link it to the job to keep a record of what you received. The plan still uses the pay and dates you originally entered.
+
+Rental agreements work the same way for the rent you expect, and you can check each agreement to see which due periods its payments have covered. If you want to plan for money outside a job or rental, such as a regular stipend, add an **Other income** item under [Budget items](/reference/budget/items#details-fields).
 
 ## Add a job
 
 1. Open **Income → Employment** and select **Add employment** <img src="/images/ui-elements/income/add-employment.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
-2. Enter the employer and employment details. Enter base **Annual salary before tax** and the actual **Take-home pay** per cycle if you know it.
-3. Choose **Pay cycle** and add the next pay date or the scheduling fields for your cadence. Link a **Receiving bank account** if you want payday funding to use it.
+2. Enter the details on **Employer**. On **Pay**, enter your base **Annual salary before tax** and, if you know it, your regular **Take-home pay** for one pay cycle.
+3. Choose **Pay cycle** and enter **Next pay date**. If you’re paid twice a month, also enter both pay days under **Additional details**. Choose a **Receiving bank account** if you want Stash to use it for the payday plan and bank receipt matching.
 4. Save. Check the job in **Employment** and review any planned dates in the [Bills calendar](/features/budgeting/bills-calendar).
 
-The budget uses take-home pay. It reports missing amounts or schedule dates separately. Bonuses and employer super have their own fields, so keep them out of the take-home amount for a regular cycle.
+Use the amount from a regular payslip for **Take-home pay**. Record bonuses and employer super in their own fields. Those entries are separate from the amount you set aside to cover the bills.
 
 [Set up employment pay](/features/employment) for paydays, bonuses and Australian tax and superannuation.
 
@@ -27,9 +33,16 @@ When the rent or payment cycle changes, record the end date of the old agreement
 
 ## Attribute a receipt
 
-Find the payment in **Income → Receipts**, then use its assignment action to choose the job or rental agreement. Use **Matching rules** for recurring payments. Scope a bank rule to the right account or use the supported Stripe description, customer or metadata field. If multiple rules match, review the receipt yourself. A manual assignment takes precedence.
+1. In **Income**, select **Receipts** <img src="/images/ui-elements/income/receipts-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and expand a payment you recognise.
+2. Under **Connect this payment**, select **Tag** <img src="/images/ui-elements/income/tag-receipt.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> if it’s unassigned, or **Resolve** if multiple rules match.
+3. In **Attribute receipt**, use **Attribute to** to choose the job or rental agreement and select **Save**.
+4. Check the income source next to the receipt and look for **Manually assigned**.
 
-Use the source filter to review bank and Stripe receipts separately. The net receipt total includes fees and reversals in its date range, including payments awaiting attribution. [Connect Stripe](/features/stripe) explains how to handle a Stripe payout that also appears in your bank.
+<Frame>
+  <img src="/images/screenshots/income/attribute-receipt.png" alt="Attribute receipt dialog with Harbour Bookshop selected as the income source for fortnightly pay and Save in the footer" />
+</Frame>
+
+For a payment that repeats, open **Matching rules**. Use the bank account and a description you recognise, or an identifier such as the customer ID on a Stripe receipt. In **Receipts**, the totals follow your selected period, payment source and currency. A receipt can still count in those totals while it’s waiting for you to assign it. [Review Stripe receipts and payouts](/features/stripe#review-receipts-and-payouts)
 
 [Manage income matching rules](/features/manage-rules#manage-income-matching-rules) · [Match Stripe payments to income](/features/stripe-matching)
 

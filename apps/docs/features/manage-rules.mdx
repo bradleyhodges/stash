@@ -4,19 +4,19 @@ sidebarTitle: Manage rules
 description: Find categorisation, bill and income rules, check priority and edit, pause or remove rules safely.
 ---
 
-You can use rules to file similar purchases under a category, link charges to a bill or recognise deposits from a job or rental. Find **Transaction rules** in the sidebar under **Plan ahead** and **Income** under **Your money**. Choose the tab for the kind of rule you want to check.
+Start with the payment you want to fix. Change its category if it’s filed as shopping and belongs under groceries. Change its bill match if it’s linked to the wrong budget item. Change its income assignment if a deposit from your job shows against a rental agreement.
 
 | To change | Where to look | How Stash chooses |
 | --- | --- | --- |
-| The category or transfer flag on a bank transaction | **Transaction rules → Categorisation** | The first active match in creation order applies after any manual review. |
-| The budget expense a bank charge pays for | **Transaction rules → Bill matching** | An explicit assignment takes precedence, followed by eligible reserved past payments. Other charges require one qualifying automatic rule. |
+| The category or transfer flag on a bank transaction | **Transaction rules → Categorisation** | Stash uses your manual review when there is one. Otherwise the first active match in creation order applies. |
+| The budget expense a bank charge pays for | **Transaction rules → Bill matching** | Stash uses a manual assignment first, then checks past payments already selected for a rule. Other charges need one matching rule. |
 | The job or rental agreement that earned a receipt | **Income → Matching rules** | A manual choice takes precedence. Multiple eligible rules leave a receipt for review. |
 
 ## Manage categorisation rules
 
 Open **Transaction rules → Categorisation** and use the pencil action beside the rule. Check **Applies to**, the **AND** and **OR** expression and the effect on transfers. Use **Rule is active** to pause or resume it and save the edit.
 
-When a new rule appears to do nothing, check older active rules first. If an older rule matches broadly, narrow its conditions or pause it. A manual category or transfer review on an individual bank transaction takes precedence. For an obsolete rule, use its delete action and review the affected transactions afterwards.
+If a new rule seems to do nothing, look for an older active rule that matches the same payment. Pause the older one or give it more specific conditions. Check the same payment again after saving. If you reviewed that payment by hand, its saved category and transfer status come first. Use the delete action when you no longer need the rule.
 
 [Create a categorisation rule](/features/transaction-rules) · [Categorisation rule conditions](/reference/money/categorisation)
 
@@ -24,7 +24,7 @@ When a new rule appears to do nothing, check older active rules first. If an old
 
 Open **Transaction rules → Bill matching**. Find the rule by its budget item and use its row edit action. Check the references to past payments and each enabled condition. Use **Enable this rule** to pause or resume the rule, then choose **Save matching rule**.
 
-Pausing keeps the rule and its reservations. **Remove rule** releases its references and automatic matches. The bank payments and manual assignments remain available. One budget expense can have one rule, so edit its existing rule when you want to change the conditions. If a rule shows **Needs review** because its item was removed or changed currency, check the item, then remove the old rule and set it up again.
+**Remove rule** frees the past payments that were selected as examples and removes the rule’s automatic matches. Pausing keeps the examples reserved. Both actions leave the bank payments and manual assignments available. Edit the existing rule to change an expense’s conditions. If the rule shows **Needs review** after you remove its budget item or change its currency, check the item before setting up a replacement.
 
 If a charge qualifies for two rules, compare the condition sets and narrow them where they overlap. Fix a single payment in [Review transaction](/features/budgeting/bill-matching#assign-a-charge-yourself) when its bill is clear and the rule should remain broad.
 

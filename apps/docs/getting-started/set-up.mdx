@@ -4,11 +4,11 @@ sidebarTitle: Set up your instance
 description: Create the first administrator, verify a Redbark key and choose how to configure optional services.
 ---
 
-After [starting the containers](/getting-started/install), open your Stash address in a browser. The **Welcome!** screen is where you create the first administrator account and set up your connection to Redbark, the service Stash uses to read bank data. If you're moving an existing installation, use one of the [restore options](/features/backups#restore-an-archive) on that screen.
+On **Welcome!**, choose **Set up your Stash instance** to create the first administrator. You’ll also verify the Redbark key Stash uses for bank data. If you’re recovering an existing installation, choose **Upload backup** for an archive file or **Stash Pro** to restore directly from your account. [Restore a backup](/features/backups#restore-an-archive)
 
 ## Before you start
 
-Have a live Redbark API key ready. The key is what lets Stash connect to your Redbark account. When you create it, choose the permissions below. Redbark calls these permissions scopes, and Stash checks them during setup. [Create a Redbark API key](/operations/integrations/redbark#create-a-redbark-key)
+Have a live Redbark API key ready. Redbark is how Stash gets bank balances and transactions. The key lets Stash use your Redbark account. You’ll choose which bank accounts to share later, when you connect them. When you create the key, give it these permissions, which Redbark calls scopes. [Create a Redbark API key](/operations/integrations/redbark#create-a-redbark-key)
 
 ```text
 account:read
@@ -23,12 +23,14 @@ Use `localhost` for a local installation or your configured HTTPS address remote
 
 ## Create the administrator
 
-1. Select **Set up your Stash instance** <img src="/images/ui-elements/setup/start.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Read to the end of the terms, then select the acceptance checkbox and **Continue**. If the terms scroll inside a panel, scroll that panel to the end to unlock the checkbox.
+1. Select **Set up your Stash instance** <img src="/images/ui-elements/setup/start.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Scroll to the end of the terms panel, then select the acceptance checkbox and **Continue**.
 2. Enter your **First name**, **Username** and **Email**. Choose a password of at least 12 characters and confirm it. You'll use your username and password to sign in.
 3. Choose your **Currency**, **Year of birth**, **Timezone** and **Country of residence**. Select a **State** if it applies. The currency sets a default for new records and reporting. Your location provides the holiday calendar used for payment-date guidance.
 4. Enter your **Redbark API Key**, then select **Validate API key** <img src="/images/ui-elements/setup/validate-key.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Wait for **API key verified.** before continuing. If the server already manages this key, validate the configured key using the same button.
 
 ## Choose optional services
+
+You can run Stash without Pro. Choose **Manual setup** to use your own optional provider accounts or skip them today. Choose **Stash Pro** if you have a product key and want to activate its services during setup. [What Stash Pro adds](/operations/stash-pro)
 
 ### Set up without Stash Pro
 
@@ -44,7 +46,7 @@ On **Pro, or no?**, select **Manual setup**. Each field on the next screen is op
 | **GoldAPI key** | Enter a [GoldAPI key](/operations/integrations/goldapi) if you want Stash to refresh eligible precious metal values. |
 | **OpenAI API key** | Enter an [OpenAI API key](/operations/integrations/openai) if you want Stash to use it to identify merchants from transaction descriptions. |
 
-Stash enables the providers whose keys you enter when you create the instance. You can add or change them after signing in. Open the avatar menu at the top right, choose **Application settings** and open **Integrations**. That tab also has [Brandfetch](/operations/integrations/brandfetch) for merchant and account logos and [Stripe](/operations/integrations/stripe) for importing Stripe receipts.
+On the manual path, Stash enables the relevant providers when you supply their keys. To add one after setup, open your avatar menu and choose **Application settings → Integrations**. You can also set up [Brandfetch](/operations/integrations/brandfetch) for logo or merchant lookup and enable [Stripe](/operations/integrations/stripe) for receipt imports there.
 
 ### Set up with Stash Pro
 
@@ -52,8 +54,10 @@ On **Pro, or no?**, select **Stash Pro** and enter an unused product key. Use HT
 
 ## Finish and sign in
 
-Review the administrator details on **Ready to set up Stash**, then select **Create instance**. Stash verifies the Redbark key again before saving the account and instance settings. On the finish screen, select **Open Stash**, or select **Sign in to Stash** and use the username and password you just created if setup asks you to sign in.
+On **Ready to set up Stash**, review your details and select **Create instance**. Stash verifies the Redbark key again as it saves the account and settings. When it finishes, choose **Open Stash**. If you see **Sign in to Stash** instead, use the username and password you just created.
 
-Once you're signed in, [find your way around Stash](/getting-started/find-your-way) or [plan your first bill](/getting-started/first-budget). If setup or sign-in stops at an error, see [Setup and sign-in troubleshooting](/troubleshooting/setup).
+You’re ready to use Stash when you land on **Overview**. Start with [one bill in your budget](/getting-started/first-budget) or [connect a bank](/features/accounts#connect-or-renew-a-bank) to see balances and activity.
+
+If you can’t reach the sign-in screen or your key fails validation, use the error on screen to pick the right check. [Setup and sign-in troubleshooting](/troubleshooting/setup)
 
 [First-run setup options and administrator fields](/reference/admin/setup)

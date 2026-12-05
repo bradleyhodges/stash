@@ -20,10 +20,10 @@ Use **Transaction rules → Categorisation** to apply a shared category or ident
 
 ## Condition groups and order
 
-Use **AND** to add a required phrase to a group. Use **OR** to begin an alternative group. A rule passes its text condition when every phrase in any one group is present. Inspect the expression beneath the editor after reordering conditions so each join still has the effect you want.
+Add **AND** for an extra phrase that must appear in the same payment. Use **OR** to start a separate group. The rule matches when a payment contains every phrase from at least one group. After reordering conditions, read the expression beneath the editor to check which phrases belong together.
 
 For example, `("Corner Market" AND "West End") OR "Corner Market Online"` matches purchases from the West End location and online purchases. A description containing only `Corner Market North` fails that rule.
 
-Rules take priority in creation order. If an earlier broad rule matches a charge, a later, more specific rule cannot take its place. Narrow the earlier rule or pause it. Save a manual review for a single exception. Deleting a rule removes its future effect on saved transactions that relied on it. Bank data and manual reviews remain available.
+Stash checks the current rules in creation order, including when you open older transactions. A rule for `Market` can match before a later one for `Corner Market`. Narrow, pause or delete the earlier rule and the next eligible rule can apply to existing payments. Your manual review, if there is one, still wins. The bank’s original description, date and amount stay with the transaction.
 
-For linking an expense to the bill it pays, use **Bill matching**. For assigning a deposit to a job or rental agreement, use **Income → Matching rules**. [Bill matching](/reference/budget/bill-matching) · [Income attribution](/reference/income/receipts)
+Use [**Bill matching**](/reference/budget/bill-matching) to link a charge to a planned expense. Use [**Income → Matching rules**](/reference/income/receipts) to assign a deposit to a job or rental agreement.

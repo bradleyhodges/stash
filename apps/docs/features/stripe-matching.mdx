@@ -4,12 +4,12 @@ sidebarTitle: Stripe matching
 description: Recognise Stripe receipts by metadata, customer ID or description, and review refunds, transfers and matching conflicts.
 ---
 
-After [connecting Stripe](/features/stripe), use **Income → Receipts** to check what Stripe imported. A matching rule associates a payment with a saved income source. It can also mark a receipt as a transfer when that is how you want to report it.
+If you regularly receive Stripe payments for a job or rental, set up a rule to match them to that income. You can match a customer ID, a description, or metadata, which is extra information attached to the Stripe payment. If one customer pays for several things, choose a value specific to the payments you want. [Connect Stripe first](/features/stripe)
 
 ## Find an example receipt
 
 1. In **Income → Receipts**, set **Payment source** to **Stripe** and choose the matching **Stripe mode** and **Period**.
-2. Expand a payment you recognise. Check its description, customer ID or **Stripe metadata** in the receipt details. For a recurring match, choose a value that identifies the intended income across multiple payments.
+2. Expand a payment you recognise. Look at its description or **Stripe customer**, or expand **Payment metadata** to see any extra fields Stripe supplied. Pick a value that identifies the payments you want to group.
 3. Choose **Create rule** under **Connect this payment** to start with the selected receipt. You can also open **Income → Matching rules** and select **Add rule**.
 
 ## Match a Stripe metadata value
@@ -19,7 +19,7 @@ Suppose Stripe payments for Wren Studio carry metadata with the key `invoice_gro
 1. Enter a **Rule name** such as **Wren Studio Stripe receipts**. Choose **Stripe** for **Receipt provider**. Select a **Connection** to limit the rule to one Stripe account or use **Any Stripe connection** when the condition should apply across accounts.
 2. Set **Match on** to **Stripe metadata**, **Metadata key** to `invoice_group`, **Comparison** to **Equals** and **Value to match** to `studio-payments`. Copy the case exactly.
 3. Under **Attribute to**, select the saved income source, **Wren Studio** in this example. Leave **Apply this rule automatically** on and select **Save**.
-4. Open **Receipts** with the same filters and check the payment's attribution. Stash applies saved rules to eligible cached payments as well as new imports.
+4. Open **Receipts** <img src="/images/ui-elements/income/receipts-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> with the same filters. Check that the receipt shows the source you chose and **Automatically matched**. A saved rule can apply to earlier payments Stash already imported as well as new ones.
 
 ![Income rule for Stripe metadata with invoice_group equal to studio-payments and Wren Studio selected as the income source](/images/screenshots/income/stripe-metadata-rule.png)
 
@@ -27,7 +27,7 @@ For payments from one Stripe customer, use **Stripe customer ID** and the full I
 
 ## Review conflicts and reversals
 
-If several rules qualify, open the receipt and assign the correct source under **Connect this payment**. Refine overlapping rules in **Matching rules** to prevent future conflicts. A manual assignment takes precedence. Use **Reset assignment** on that receipt when you want saved rules to evaluate it again.
+**Needs review** means more than one rule could take the receipt, even if the rules point to the same source. Expand it, then choose **Resolve** under **Connect this payment**. Select the right source in **Attribute receipt** and choose **Save**. Narrow the rules under **Matching rules** to avoid future overlap. To give the current rules another try on a manually assigned receipt, use **Reset assignment**.
 
 A refund or reversal can inherit attribution through its linked original Stripe charge. Check the original receipt and the relationship before manually assigning an unexpected reversal. For a later payout into your bank account, review the bank deposit as a transfer so it doesn't also count as income.
 

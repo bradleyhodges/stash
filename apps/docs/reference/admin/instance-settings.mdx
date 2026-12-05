@@ -21,7 +21,7 @@ From your avatar menu, open **Application settings** as an administrator. Use **
 | **Check for new versions** | On by default. Enables version check notices. Applying a release is a deployment operation. | `STASH_IS_VERSION_CHECK_ENABLED` |
 | **Share and reuse business logos** | On by default. Controls contributed business logo sharing and reuse. | `STASH_IS_LOGO_CONTRIBUTION_ENABLED` |
 
-Changing date and time formats changes the display where those defaults apply. Follow the accepted format shown by each input. Changing currency leaves existing record amounts and currencies intact. [Net worth and snapshots](/reference/wealth/net-worth)
+Date and time formats control how values appear in views that use these defaults. Currency sets the reporting total and starting currency for new records. If you change from AUD to USD, the original AUD record still shows in AUD. Only figures available in USD count in the new reporting total. [Net worth and snapshots](/reference/wealth/net-worth)
 
 ## Requests and DNS
 
@@ -36,10 +36,10 @@ Changing date and time formats changes the display where those defaults apply. F
 | **Primary IPv4 resolver**, **Secondary IPv4 resolver** | `1.1.1.1` and `1.0.0.1` by default. Enter IPv4 addresses. | `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_PRIMARY`, `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_SECONDARY` |
 | **Primary IPv6 resolver**, **Secondary IPv6 resolver** | `2606:4700:4700::1111` and `2606:4700:4700::1001` by default. Enter IPv6 addresses. | `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_PRIMARY`, `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_SECONDARY` |
 
-The custom configuration needs a usable resolver for the families you've enabled. Apply these controls to Stash's outbound requests. Database TLS and browser connections use their own settings. [Configure outbound network access](/operations/network) · [Deployment settings](/operations/deployment-settings)
+Supply a working custom resolver for the IP versions Stash can use. These settings affect Stash’s outgoing requests to services such as providers. For browser access or database TLS, use [deployment settings](/operations/deployment-settings).
 
 ## Saving and precedence
 
-Stash combines defaults, saved fields and overrides, with the environment taking precedence. Use lowercase `true` or `false` for boolean overrides and whole numbers for number fields. A supported empty string explicitly clears a string value. An invalid or incompatible override can prevent Stash from loading the configuration. Check its name and accepted value in the error.
+An environment override wins over a saved value, and a saved value wins over the app default. Use lowercase `true` or `false` for boolean overrides and whole numbers for number fields. A supported empty string clears a text value. If an override prevents configuration from loading, check the name and allowed value in the error.
 
-**Save changes** applies eligible edits. If another administrator saved first, reload the current settings, review your draft and save again. If you remove an environment override, recreate Stash to use the saved field again. [Integration settings](/reference/admin/integrations) · [Notification providers](/reference/admin/notification-providers)
+**Save changes** applies eligible edits. If another administrator saved first, choose **Reload and keep draft** to review your edits against the updated settings, or **Discard draft and reload** to start from the saved values. If you remove an environment override, recreate Stash to use the saved field again. [Integration settings](/reference/admin/integrations) · [Notification providers](/reference/admin/notification-providers)

@@ -5,18 +5,18 @@ description: Look up bank connection scope, saved balances, freshness, account f
 keywords: [Redbark, bank accounts, balance status, bank snapshot, nickname]
 ---
 
-Open **Accounts** to see the balances Stash most recently received from Redbark, the service that connects to your bank. **Connect more** <img src="/images/ui-elements/accounts/connect.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> opens Redbark so you can choose a bank and authorise what to share. Stash can see accounts linked to the Redbark account that supplied the key used during setup. [Connect and review bank accounts](/features/accounts)
+If you’ve renewed consent but the balance looks old, check what happened at each step. Redbark is the service that can read the bank accounts you authorise. Stash imports those accounts from the Redbark account used during setup. **Refresh balances** then reloads the values Stash has saved. [Connect and review bank accounts](/features/accounts)
 
 ## The bank feed and the display
 
 | Action | What changes |
 | --- | --- |
 | Connect or renew a bank in Redbark | Changes the accounts Redbark can read under that connection. Complete the bank's consent flow before expecting its accounts or activity in Stash. |
-| Run **Bank snapshot** | The scheduled job asks Redbark for bank accounts, balances and activity and saves the result. An administrator can check or run it in **Application settings → Jobs**. [Jobs and logs](/operations/jobs-and-logs) |
+| Run **Bank snapshot** | Checks which Redbark accounts and connections are available and queues import work. **Bank queue** processes that work. An administrator can check both under **Application settings → Jobs**. [Jobs and logs](/operations/jobs-and-logs) |
 | **Refresh balances** <img src="/images/ui-elements/accounts/refresh.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> | Re-reads Stash's saved data. Check the observation date after refreshing to see if a newer balance has arrived. |
 | Set a **Nickname** | Changes the name shown in Stash for that account. An empty nickname restores the provider name. |
 
-Bank counts and account groups use the connected accounts returned to Stash. The destination account you choose for a budget or savings goal helps organise a plan. Set up any real bank transfer through your bank.
+Connection groups reflect the accounts Redbark returns to Stash. Selecting an account for a budget item or savings goal tells Stash where you plan for the money to go. Arrange any transfer with your bank.
 
 ## Balance statuses
 
@@ -27,7 +27,7 @@ Bank counts and account groups use the connected accounts returned to Stash. The
 | **Unavailable** | No balance is available or the feed reports it unavailable. |
 | **Connected** / **Out of sync** | A group is **Connected** when every displayed account in it has a recent balance. If any needs attention, the group is **Out of sync**. |
 
-Open the account to see the saved identity and balance details. Stash displays balances in their original currency. A reporting total can leave out an account whose currency or balance doesn't qualify. [Net worth and history](/features/wealth/history)
+**Last updated:** on the bank group shows the newest observation across its accounts. An individual account can still be **Stale** or **Unavailable**, so check the status on its row. For an unavailable balance, check Redbark’s account permissions and the most recent bank job. Select the row to open that account’s transactions. [How balances count towards net worth](/reference/wealth/net-worth)
 
 ## List filters
 

@@ -12,7 +12,7 @@ Sign in as an administrator, select your avatar and choose **Application setting
 
 ## Choose how Stash resolves hostnames
 
-DNS looks up the IP address for a name such as `api.example.com`. A DNS resolver is the server that answers that lookup. Leave the defaults in place unless your network needs different resolvers or you're diagnosing a lookup problem.
+When Stash calls a provider, it uses DNS to turn the provider’s hostname into an IP address. Its default public resolvers can look up public names. If you run a service under a name available only on your network, switch to system DNS so Stash can use the host or container network’s resolver.
 
 | Control | Effect |
 | --- | --- |
@@ -25,9 +25,9 @@ If you use custom DNS, supply at least one usable resolver. With **Use IPv4 only
 
 ## Set DNS caching and timeouts
 
-**Cache DNS lookups** is on by default. It lets Stash reuse a DNS answer for a short time. **Minimum DNS lifetime (seconds)** starts at 0. **Maximum DNS lifetime (seconds)** starts at −1. Together these defaults use the lifetime of the DNS answer as it comes from the resolver. To keep answers for at most five minutes, leave the minimum at 0 and set the maximum to 300. Enter whole seconds up to 86,400 and keep the maximum at or above the minimum when you set both.
+With **Cache DNS lookups** enabled, Stash can reuse an address lookup. The answer supplies the starting cache lifetime with custom DNS. System DNS uses 60 seconds. The defaults of 0 for **Minimum DNS lifetime (seconds)** and −1 for **Maximum DNS lifetime (seconds)** leave that lifetime as it came. To set bounds, use whole seconds from 0 to 86,400 and keep any finite maximum at or above the minimum.
 
-**API request timeout** accepts whole seconds from 1 to 300 and defaults to 30. It limits requests that use the instance timeout. Some jobs set their own shorter provider deadline. Increasing it can help when a reachable provider takes longer to respond. A DNS lookup failure or a rejected credential needs a separate fix.
+**API request timeout** is how long Stash waits on requests that use this setting. It defaults to 30 seconds and accepts whole seconds from 1 to 300. Some jobs use a shorter deadline of their own. Use the latest job error to tell whether the service is slow, its name couldn’t be found or its key was rejected.
 
 ## Check a failing provider
 
