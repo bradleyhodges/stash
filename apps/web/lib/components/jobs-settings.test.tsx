@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { JobsPanel } from "@/app/components/settings/application/jobs/jobs-panel";
+import { JobsPanel } from "@/app/components/settings/application/jobs";
 
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "job-csrf" }),

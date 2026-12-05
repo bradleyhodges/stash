@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { LoanProjectionPreferences } from "../../app/components/settings/preferences/loan-projection-preferences";
+import { LoanProjectionPreferences } from "../../app/components/settings/preferences/loan-projection";
 
 const api = vi.hoisted(() => ({ query: vi.fn(), save: vi.fn() }));
 vi.mock("@/lib/wealth/preferences", () => ({

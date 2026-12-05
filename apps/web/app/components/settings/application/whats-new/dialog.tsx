@@ -14,10 +14,8 @@ import type { ReleaseNotesFile } from "@repo/shared/release-notes";
 import { getBaseVersion, normalizeVersion } from "@repo/shared/release-version";
 import { IconExternalLink, IconPackageOff } from "@tabler/icons-react";
 import Link from "next/link";
-import { type ReactNode, useRef } from "react";
-
+import { type ReactElement, type ReactNode, useRef } from "react";
 import type { WhatsNewSections } from "@/lib/releaseNotes";
-
 import { ReleaseSection } from "./releases";
 
 const RELEASES_URL = "https://github.com/bradleyhodges/stash/releases";
@@ -33,15 +31,7 @@ interface WhatsNewDialogProps {
     dismissing?: boolean;
 }
 
-function GroupLabel({ children }: { children: string | ReactNode }) {
-    return (
-        <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {children}
-        </p>
-    );
-}
-
-export function WhatsNewDialog({
+export const WhatsNewDialog = ({
     open,
     onOpenChange,
     mode,
@@ -50,7 +40,7 @@ export function WhatsNewDialog({
     sinceVersion,
     latestVersion,
     dismissing = false,
-}: WhatsNewDialogProps) {
+}: WhatsNewDialogProps): ReactElement => {
     const contentRef = useRef<HTMLDivElement>(null);
     const version = `v${runningVersion}`;
     const description =
@@ -90,6 +80,7 @@ export function WhatsNewDialog({
                     <DialogTitle className="text-[18px] font-semibold">
                         What's new
                     </DialogTitle>
+
                     <DialogDescription className="text-base">
                         {description}
                     </DialogDescription>
@@ -100,6 +91,7 @@ export function WhatsNewDialog({
                         <p className="flex flex-col items-center justify-center rounded-xl border border-gray-300/50 bg-accent/80 px-8 py-12 text-center text-sm text-muted-foreground">
                             <span className="flex flex-col items-center gap-2">
                                 <IconPackageOff className="size-6" stroke={2} />
+
                                 <span className="font-medium">
                                     No release notes
                                 </span>
@@ -116,6 +108,7 @@ export function WhatsNewDialog({
                             <GroupLabel>
                                 Since {sections.since ?? ""}
                             </GroupLabel>
+
                             {sections.patches.map((notes) =>
                                 section(notes, false),
                             )}
@@ -127,6 +120,7 @@ export function WhatsNewDialog({
                             <GroupLabel>
                                 Before {sections.since ?? ""}
                             </GroupLabel>
+
                             {sections.earlier.map((notes) =>
                                 section(notes, false),
                             )}
@@ -161,4 +155,16 @@ export function WhatsNewDialog({
             </DialogContent>
         </Dialog>
     );
-}
+};
+
+const GroupLabel = ({
+    children,
+}: {
+    children: string | ReactNode;
+}): ReactElement => {
+    return (
+        <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            {children}
+        </p>
+    );
+};

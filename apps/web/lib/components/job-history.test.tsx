@@ -2,7 +2,7 @@ import { TimeZoneProvider } from "@repo/design-system/components/time";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { RunHistoryTable } from "@/app/components/settings/application/jobs/job-history";
+import { RunHistoryTable } from "@/app/components/settings/application/jobs/history";
 import type { JobRun, JobSchedule } from "@/lib/jobs/model";
 
 const schedule: JobSchedule = {

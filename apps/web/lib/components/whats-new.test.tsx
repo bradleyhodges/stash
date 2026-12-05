@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { WhatsNewAutoOpen } from "../../app/components/settings/application/whats-new/auto-open";
+import { WhatsNewAutoOpen } from "../../app/components/settings/application/whats-new";
 import { WHATS_NEW_KEY } from "../../app/hooks/queries/useWhatsNew";
 
 const toastError = vi.hoisted(() => vi.fn());

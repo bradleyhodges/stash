@@ -9,8 +9,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ConfigField } from "../../app/components/settings/application/config-field";
-import { resolveConfigFieldState } from "../../app/components/settings/application/config-field-state";
-import { InstanceConfigForm } from "../../app/components/settings/application/instance-config-form";
+import { resolveConfigFieldState } from "../../app/components/settings/application/config-field/state";
+import { InstanceConfigForm } from "../../app/components/settings/application/configuration";
 import {
     AppFormProvider,
     useAppForm,

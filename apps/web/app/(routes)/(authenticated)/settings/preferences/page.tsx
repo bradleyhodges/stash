@@ -1,7 +1,7 @@
 import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 
-import { PreferencesPage } from "@/app/components/settings/preferences/preferences-page";
+import { PreferencesPage } from "@/app/components/settings/preferences";
 
 export const metadata: Metadata = createPrivateMetadata({
     title: "Preferences",

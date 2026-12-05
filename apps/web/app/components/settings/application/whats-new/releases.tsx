@@ -17,7 +17,7 @@ import {
 import { parseVersion } from "@repo/shared/release-version";
 import { IconChevronRight, IconExternalLink } from "@tabler/icons-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 
 const ISSUES_URL = "https://github.com/bradleyhodges/stash/issues";
 
@@ -29,42 +29,8 @@ const CHIP_CLASSES: Record<ReleaseChangeType, string> = {
     note: "bg-secondary text-secondary-foreground",
 };
 
-// Two no-break spaces glue a link to the last word, so a link never wraps onto a line by itself.
+// Two no-break spaces glue a link to the last word, so a link never wraps onto a line by itself
 const LINK_GAP = "  ";
-
-/** Versioned notes can repeat content. Number equal entries without tying identities to position. */
-const releaseEntries = <T,>(
-    items: readonly T[],
-): { item: T; key: string }[] => {
-    const occurrences = new Map<string, number>();
-    return items.map((item) => {
-        const content = JSON.stringify(item);
-        const occurrence = (occurrences.get(content) ?? 0) + 1;
-        occurrences.set(content, occurrence);
-
-        return { item, key: `${content}:${occurrence}` };
-    });
-};
-
-function withInlineCode(text: string): ReactNode[] {
-    const parts: ReactNode[] = [];
-    let cursor = 0;
-    for (const match of text.matchAll(/`([^`]+)`/g)) {
-        parts.push(text.slice(cursor, match.index));
-        parts.push(
-            <code
-                key={match.index}
-                className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]"
-            >
-                {match[1]}
-            </code>,
-        );
-        cursor = match.index + match[0].length;
-    }
-    parts.push(text.slice(cursor));
-
-    return parts;
-}
 
 interface ReleaseSectionProps {
     notes: ReleaseNotesFile;
@@ -73,12 +39,12 @@ interface ReleaseSectionProps {
     latest: boolean;
 }
 
-export function ReleaseSection({
+export const ReleaseSection = ({
     notes,
     defaultOpen,
     installed,
     latest,
-}: ReleaseSectionProps) {
+}: ReleaseSectionProps): ReactElement => {
     const [open, setOpen] = useState(defaultOpen);
     const parsed = parseVersion(notes.version);
     const date = dayjs(notes.date).format("D MMM YYYY");
@@ -103,30 +69,39 @@ export function ReleaseSection({
                         open && "rotate-90",
                     )}
                 />
+
                 <span className="font-semibold tabular-nums">
                     v{notes.version}
                 </span>
+
                 {installed && <Badge variant="secondary">Installed</Badge>}
+
                 {latest && <Badge>Latest</Badge>}
+
                 <span className="text-xs text-muted-foreground">
                     {count}
+
                     <span className="sm:hidden"> · {date}</span>
                 </span>
+
                 <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
                     {date}
                 </span>
             </CollapsibleTrigger>
+
             <CollapsibleContent className="space-y-4 px-6 pb-5">
                 {notes.headline && (
                     <div className="py-4 text-center">
                         <p className="text-xs font-medium tracking-wide text-primary uppercase">
                             {`${parsed.major}.${parsed.minor}`}
                         </p>
+
                         <p className="mt-1.5 text-lg font-semibold text-balance">
                             {notes.headline}
                         </p>
                     </div>
                 )}
+
                 {notes.highlights && (
                     <div className="grid gap-3 sm:grid-cols-2">
                         {releaseEntries(notes.highlights).map(
@@ -138,9 +113,11 @@ export function ReleaseSection({
                                     <h3 className="text-sm font-medium">
                                         {highlight.title}
                                     </h3>
+
                                     <p className="mt-1 max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">
                                         {withInlineCode(highlight.body)}
                                     </p>
+
                                     {highlight.docs && (
                                         <a
                                             href={highlight.docs}
@@ -153,6 +130,7 @@ export function ReleaseSection({
                                             ) === "GitHub"
                                                 ? "Source"
                                                 : "Docs"}
+
                                             <IconExternalLink
                                                 aria-hidden="true"
                                                 className="size-3"
@@ -164,6 +142,7 @@ export function ReleaseSection({
                         )}
                     </div>
                 )}
+
                 <ul className="space-y-2">
                     {releaseEntries(changes).map(({ item: change, key }) => (
                         <li
@@ -178,12 +157,15 @@ export function ReleaseSection({
                             >
                                 {change.type}
                             </Badge>
+
                             <p className="inline min-w-0 text-sm leading-6 wrap-anywhere sm:block sm:leading-5">
                                 {withInlineCode(change.text)}
+
                                 {releaseEntries(change.refs ?? []).map(
                                     ({ item: ref, key }) => (
                                         <span key={key}>
                                             {LINK_GAP}
+
                                             <a
                                                 href={`${ISSUES_URL}/${ref.slice(1)}`}
                                                 target="_blank"
@@ -195,9 +177,11 @@ export function ReleaseSection({
                                         </span>
                                     ),
                                 )}
+
                                 {change.docs && (
                                     <span>
                                         {LINK_GAP}
+
                                         <Link
                                             href={change.docs}
                                             target="_blank"
@@ -208,6 +192,7 @@ export function ReleaseSection({
                                             "GitHub"
                                                 ? "Source"
                                                 : "Docs"}
+
                                             <IconExternalLink
                                                 aria-hidden="true"
                                                 className="size-3"
@@ -222,4 +207,45 @@ export function ReleaseSection({
             </CollapsibleContent>
         </Collapsible>
     );
-}
+};
+
+/** Versioned notes can repeat content. Number equal entries without tying identities to position. */
+const releaseEntries = <T,>(
+    items: readonly T[],
+): { item: T; key: string }[] => {
+    const occurrences = new Map<string, number>();
+    return items.map((item) => {
+        const content = JSON.stringify(item);
+        const occurrence = (occurrences.get(content) ?? 0) + 1;
+        occurrences.set(content, occurrence);
+
+        return { item, key: `${content}:${occurrence}` };
+    });
+};
+
+/**
+ * Renders backtick-delimited release text as inline code while preserving the surrounding copy.
+ *
+ * @param text - The release note text to display.
+ *
+ * @returns The sequence of plain text and code nodes.
+ */
+const withInlineCode = (text: string): ReactNode[] => {
+    const parts: ReactNode[] = [];
+    let cursor = 0;
+    for (const match of text.matchAll(/`([^`]+)`/g)) {
+        parts.push(text.slice(cursor, match.index));
+        parts.push(
+            <code
+                key={match.index}
+                className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]"
+            >
+                {match[1]}
+            </code>,
+        );
+        cursor = match.index + match[0].length;
+    }
+    parts.push(text.slice(cursor));
+
+    return parts;
+};
