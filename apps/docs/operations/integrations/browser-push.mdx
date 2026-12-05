@@ -4,13 +4,13 @@ sidebarTitle: Browser push
 description: Configure VAPID keys, register a browser and verify that Stash can deliver push alerts.
 ---
 
-Browser push sends reminders and short alerts to devices the user registers. It can also link to the full monthly digest in Stash. Open Stash over HTTPS for a deployed instance.
+Browser push shows a reminder or short alert on a device if its browser has given Stash permission. It can also send a link to the full monthly digest. Open Stash at its HTTPS address to set this up on a deployed installation.
 
-1. In **Settings → Application → Notifications**, enter a **VAPID contact email** or the **VAPID subject** as a mailto: address. The explicit subject takes precedence. Save any pending changes first.
-2. Select **Generate push keys**. If you already operate this instance with a key pair, keep its public and private keys together. You can enter the matching pair in **VAPID public key** and **VAPID private key**.
+1. Sign in as an administrator, select your avatar and choose **Application settings**. Open **Notifications** and enter a **VAPID contact email**. This gives push services a contact address for your Stash installation. If you set **VAPID subject**, use a value such as `mailto:admin@example.com`. That value takes precedence over the contact email. Select **Save changes**.
+2. Select **Generate push keys** so Stash can sign the notifications it sends. If you already use a key pair for this installation, keep it and enter the matching values in **VAPID public key** and **VAPID private key**.
 3. Turn on **Enable browser notifications** and select **Save changes**.
-4. In **Settings → Notifications**, select **Enable on this browser** and grant the browser permission. On iPhone or iPad, add Stash to the Home Screen and open it from there. Repeat registration on each device you want to receive alerts.
-5. Save your event choices, then send a test and check **Delivery history**.
+4. Select your avatar and choose **Notifications** to open your personal settings. Select **Enable on this browser** and grant the browser permission. On iPhone or iPad, add Stash to the Home Screen and open it from there. Repeat this on each device where you want alerts.
+5. Save your event choices, then send a test. Look for the alert on the device and check its status in **Delivery history**.
 
 If the browser denied permission, allow notifications for the Stash site in that browser, then try registration again. After replacing a VAPID key pair, register existing browsers again. If Stash says the keys are incomplete, supplying the public key that matches the saved private key preserves existing registrations.
 

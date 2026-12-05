@@ -11,38 +11,45 @@
   },
   "favicon": "/images/favicon.svg",
   "navigation": {
-    "tabs": [
+    "groups": [
       {
-        "tab": "Get started",
-        "groups": [
+        "group": "Getting started",
+        "pages": [
+          "index",
+          "getting-started/find-your-way",
+          "getting-started/first-budget",
           {
-            "group": "First steps",
+            "group": "Install and set up Stash",
             "pages": [
-              "index",
               "getting-started/install",
-              "getting-started/set-up",
-              "getting-started/find-your-way",
-              "getting-started/first-budget"
+              "getting-started/set-up"
             ]
           }
         ]
       },
       {
-        "tab": "Use Stash",
-        "groups": [
+        "group": "Using Stash",
+        "pages": [
+          "features/overview",
           {
-            "group": "Money in and out",
+            "group": "Bank accounts and transactions",
             "pages": [
-              "features/overview",
               "features/accounts",
               "features/transactions",
               "features/payees",
-              "features/income",
-              "features/employment",
-              "features/stripe",
-              "features/stripe-matching",
               "features/transaction-rules",
-              "features/manage-rules"
+              "features/manage-rules",
+              {
+                "group": "Banking details and calculations",
+                "pages": [
+                  "reference/money/overview",
+                  "reference/money/accounts",
+                  "reference/money/transactions",
+                  "reference/money/cash-flow",
+                  "reference/money/categorisation",
+                  "reference/money/payees"
+                ]
+              }
             ]
           },
           {
@@ -53,11 +60,40 @@
               "features/budgeting/priorities",
               "features/budgeting/bills-calendar",
               "features/budgeting/bill-matching",
-              "features/budgeting/accelerated-payoff"
+              "features/budgeting/accelerated-payoff",
+              {
+                "group": "Budget details and calculations",
+                "pages": [
+                  "reference/budget/items",
+                  "reference/budget/calculations",
+                  "reference/budget/funding",
+                  "reference/budget/schedules",
+                  "reference/budget/bill-matching",
+                  "reference/budget/recurring-suggestions"
+                ]
+              }
             ]
           },
           {
-            "group": "Wealth",
+            "group": "Income",
+            "pages": [
+              "features/income",
+              "features/employment",
+              "features/stripe",
+              "features/stripe-matching",
+              {
+                "group": "Income fields and matching",
+                "pages": [
+                  "reference/income/employment",
+                  "reference/income/rental",
+                  "reference/income/receipts",
+                  "reference/income/stripe"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "What you own and owe",
             "pages": [
               "features/wealth/property",
               "features/wealth/vehicles",
@@ -65,129 +101,72 @@
               "features/wealth/liabilities",
               "features/wealth/investments",
               "features/wealth/superannuation",
-              "features/wealth/history"
+              "features/wealth/history",
+              {
+                "group": "Valuation and record details",
+                "pages": [
+                  "reference/wealth/property",
+                  "reference/wealth/vehicles",
+                  "reference/wealth/other-assets",
+                  "reference/wealth/liabilities",
+                  "reference/wealth/investments",
+                  "reference/wealth/superannuation",
+                  "reference/wealth/net-worth"
+                ]
+              }
             ]
           },
           {
-            "group": "Plan ahead",
+            "group": "Goals and planning",
             "pages": [
               "features/planning/goals",
               "features/planning/salary-tax",
               "features/planning/scenarios",
-              "features/planning/fifo"
+              "features/planning/fifo",
+              {
+                "group": "Planning inputs and calculations",
+                "pages": [
+                  "reference/planning/savings-goals",
+                  "reference/planning/financial-independence",
+                  "reference/planning/loan-payoff",
+                  "reference/planning/salary-tax",
+                  "reference/planning/payroll",
+                  "reference/planning/family-tax-benefit",
+                  "reference/planning/fifo"
+                ]
+              }
             ]
           },
           {
             "group": "Personal settings",
             "pages": [
               "features/preferences",
-              "features/notifications"
+              "features/notifications",
+              {
+                "group": "Preference and notification details",
+                "pages": [
+                  "reference/settings/preferences",
+                  "reference/settings/notifications"
+                ]
+              }
             ]
           }
         ]
       },
       {
-        "tab": "Reference",
-        "groups": [
+        "group": "Running Stash",
+        "pages": [
           {
-            "group": "Find a setting",
-            "pages": ["reference/index"]
-          },
-          {
-            "group": "Bank activity",
+            "group": "Manage your installation",
             "pages": [
-              "reference/money/overview",
-              "reference/money/accounts",
-              "reference/money/transactions",
-              "reference/money/cash-flow",
-              "reference/money/categorisation",
-              "reference/money/payees"
-            ]
-          },
-          {
-            "group": "Income",
-            "pages": [
-              "reference/income/employment",
-              "reference/income/rental",
-              "reference/income/receipts",
-              "reference/income/stripe"
-            ]
-          },
-          {
-            "group": "Budget and bills",
-            "pages": [
-              "reference/budget/items",
-              "reference/budget/calculations",
-              "reference/budget/funding",
-              "reference/budget/schedules",
-              "reference/budget/bill-matching",
-              "reference/budget/recurring-suggestions"
-            ]
-          },
-          {
-            "group": "Wealth and history",
-            "pages": [
-              "reference/wealth/property",
-              "reference/wealth/vehicles",
-              "reference/wealth/other-assets",
-              "reference/wealth/liabilities",
-              "reference/wealth/investments",
-              "reference/wealth/superannuation",
-              "reference/wealth/net-worth"
-            ]
-          },
-          {
-            "group": "Planning",
-            "pages": [
-              "reference/planning/savings-goals",
-              "reference/planning/financial-independence",
-              "reference/planning/loan-payoff",
-              "reference/planning/salary-tax",
-              "reference/planning/payroll",
-              "reference/planning/family-tax-benefit",
-              "reference/planning/fifo"
-            ]
-          },
-          {
-            "group": "Personal settings",
-            "pages": [
-              "reference/settings/preferences",
-              "reference/settings/notifications"
-            ]
-          },
-          {
-            "group": "Administration",
-            "pages": [
-              "reference/admin/setup",
-              "reference/admin/instance-settings",
-              "operations/deployment-settings",
-              "reference/admin/integrations",
-              "reference/admin/notification-providers",
-              "reference/admin/stash-pro",
-              "reference/admin/backups",
-              "reference/admin/jobs",
-              "reference/admin/users-and-versions"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "Run Stash",
-        "groups": [
-          {
-            "group": "Manage your instance",
-            "pages": [
-              "operations/users",
               "operations/instance-settings",
+              "operations/users",
               "operations/network",
-              "operations/stash-pro",
-              "features/backups",
-              "operations/jobs-and-logs",
-              "operations/upgrade"
+              "operations/stash-pro"
             ]
           },
           {
-            "group": "Integrations",
+            "group": "Bank and other connections",
             "pages": [
               "operations/integrations",
               "operations/integrations/redbark",
@@ -209,12 +188,35 @@
             ]
           },
           {
-            "group": "Troubleshooting",
+            "group": "Backups, updates and maintenance",
             "pages": [
-              "troubleshooting/setup",
-              "troubleshooting/data"
+              "features/backups",
+              "operations/upgrade",
+              "operations/jobs-and-logs"
+            ]
+          },
+          {
+            "group": "Administrator settings and defaults",
+            "pages": [
+              "reference/admin/setup",
+              "reference/admin/instance-settings",
+              "operations/deployment-settings",
+              "reference/admin/integrations",
+              "reference/admin/notification-providers",
+              "reference/admin/stash-pro",
+              "reference/admin/backups",
+              "reference/admin/jobs",
+              "reference/admin/users-and-versions"
             ]
           }
+        ]
+      },
+      {
+        "group": "Help",
+        "pages": [
+          "troubleshooting/setup",
+          "troubleshooting/data",
+          "reference/index"
         ]
       }
     ]

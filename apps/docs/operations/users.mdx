@@ -4,16 +4,16 @@ sidebarTitle: Users and access
 description: Review application users and change who can administer a Stash instance.
 ---
 
-The first account created through [setup](/getting-started/set-up) is an administrator. Administrators manage shared settings, integrations, jobs, backups and user roles. The **User** role is for ordinary use of Stash.
+The first Stash sign-in account you create during [setup](/getting-started/set-up) is an administrator. Choose **Admin** for someone who needs to manage shared settings, service connections, backups or user access. Choose **User** for someone who uses Stash to manage their finances.
 
 ## Change an existing user's role
 
-1. As an administrator, open **Settings → Application → Users**.
+1. Sign in as an administrator. Select your avatar in the header, choose **Application settings** and open **Users**.
 2. Under **People and permissions**, find the person by name or email. Choose **User** or **Admin** in their **Role** field.
 3. Select the save icon on that row. Its accessible name starts with **Update role for** and includes the username. Look for **Role updated.** and verify the saved role.
 
 The row marked **You** shows your own current role. Another administrator handles a change to that row. Use **Activity** to review recorded administrator changes. If your administrator access has been removed, reload the workspace with your current permissions.
 
-Users sign in at the instance address using their Stash username and password. If an operator has moved or restored the instance, give users the correct new address and check that it matches [the configured browser origin](/operations/deployment-settings#put-stash-behind-https).
+Give people the web address where you run Stash. They sign in there with their Stash username and password. If you've moved or restored the installation, check that the address you share matches [the address Stash uses for sign-in](/operations/deployment-settings#put-stash-behind-https).
 
 [User roles, sign-in options and instance versions](/reference/admin/users-and-versions)

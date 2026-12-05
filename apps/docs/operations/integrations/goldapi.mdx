@@ -4,17 +4,17 @@ sidebarTitle: GoldAPI
 description: Set up a GoldAPI key and check the currency and date on automatic precious metal valuations.
 ---
 
-Stash uses GoldAPI for daily gold, silver and platinum quotes in **Wealth → Other assets**. A record with a manual valuation keeps that valuation until you select automatic pricing. Stash requests prices in your instance's default currency.
+Stash can use daily gold, silver and platinum prices from GoldAPI to update the value of your holdings. Open **Other assets** in the sidebar to see those holdings. If you entered the value yourself, Stash keeps using it until you choose automatic pricing. Stash requests prices in the installation's default currency.
 
 ## Set up GoldAPI
 
 1. Open GoldAPI, create an account and copy the REST API key. Check that your account covers the metals and currency you use. [GoldAPI key and supported quotes](https://www.goldapi.io/)
-2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key into **GoldAPI key**. On an existing instance, open **Settings → Application → Integrations**, select **Configure GoldAPI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, enter **GoldAPI key** and select **Save credentials**.
+2. During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), paste the key into **GoldAPI key**. If Stash is already running, sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations**, select **Configure GoldAPI** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, enter **GoldAPI key** and select **Save credentials**.
 3. After setup, check that **Enable GoldAPI** is on. [Environment variables](/reference/admin/integrations) can manage the key and switch for a container deployment.
 4. Add or edit an [eligible precious metal asset](/reference/wealth/other-assets). Supply its metal, weight and other details required for a market valuation. Check that it uses automatic pricing.
 
 ## Check the first quote
 
-In **Settings → Application → Jobs**, find **Metal prices**. Let it run on schedule or [run it now](/operations/jobs-and-logs). After it finishes, reopen the asset and check its pricing source, quote date and value. Stash can reuse a cached quote for the same metal and currency.
+In **Application settings**, open **Jobs** and find **Metal prices**. Let it run on schedule or [run it now](/operations/jobs-and-logs). When it finishes, reopen the holding and check where the price came from, the price date and the value. Stash can reuse a price it already has for the same metal and currency.
 
 If the run reports a credential error, check both the key and the provider switch. Stash reserves a daily attempt for each requested metal and currency, even if the request fails. After correcting a key or quota problem, check the next eligible run. If one holding still uses a manual value, check its valuation settings and whether its metal and currency are supported.

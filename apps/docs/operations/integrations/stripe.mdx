@@ -4,17 +4,17 @@ sidebarTitle: Stripe
 description: Let users connect their own Stripe accounts and confirm an import without sharing an instance-wide API key.
 ---
 
-Stripe imports let a user see their Stripe payments, fees and reversals in **Income**. Enable the provider once for the instance. Each user connects their own Stripe account with a restricted key.
+If you receive payments through Stripe, you can bring those payments, fees and reversals into **Income**. A Stash administrator turns on the integration for everyone. Each person who uses it connects their own Stripe account with a key that grants Stash limited access.
 
 ## Enable Stripe for your instance
 
-1. As an administrator, open **Settings → Application → Integrations** and turn on **Enable Stripe** on the Stripe card. If the switch is environment managed, set the [Stripe override](/reference/admin/integrations) in the deployment and recreate Stash.
+1. Sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations** and turn on **Enable Stripe** on the Stripe card. If the switch says **Managed by**, change the [Stripe setting](/reference/admin/integrations) where you run Stash and recreate the container.
 2. In Stripe, the user creates a restricted key with read access for **Accounts** and **Balance Transaction Sources**. Use a live-mode key for live receipts or a test-mode key for testing. [Create a Stripe restricted API key](https://docs.stripe.com/keys#create-a-restricted-api-key)
-3. In Stash, the user opens **Income → Stripe integration** and follows [Connect Stripe](/features/stripe#connect-a-stripe-account). They paste the restricted key over HTTPS or on localhost.
-4. After the first successful sync, open **Income → Receipts** and filter to the Stripe source. Compare a known receipt's date, currency and amount.
+3. In Stash, the person who owns the Stripe account opens **Income** in the sidebar and selects **Stripe**. Follow [Connect a Stripe account](/features/stripe#connect-a-stripe-account) to enter the restricted key over HTTPS or on `localhost`.
+4. After the first successful import, open **Income**, select **Receipts** and filter by Stripe. Find a payment you recognise and compare its date, currency and amount with Stripe.
 
 ## Pause access
 
-Turning the instance switch off pauses syncs and prevents new connections. Users keep access to their cached receipts and can disconnect a saved account. To stop or replace a single account, manage that connection in **Income → Stripe integration**.
+Turning **Enable Stripe** off pauses imports and prevents new connections. Users can still view receipts Stash already imported or disconnect a saved account. To stop or replace one account, open **Income → Stripe** and manage that connection.
 
 For missing history, check the connection's mode and last sync before changing the receipt filters. Stripe payouts are transfers of funds already received. See [Stripe receipt types and sync](/reference/income/stripe) for how they appear in Stash.

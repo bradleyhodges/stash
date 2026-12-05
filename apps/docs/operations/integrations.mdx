@@ -3,7 +3,9 @@ title: Configure integrations
 description: Enable instance integrations, replace saved credentials and check which features each provider supports.
 ---
 
-To add a provider after setup, sign in as an administrator and open **Settings → Application → Integrations** <img src="/images/ui-elements/admin/integrations-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. You can manage provider keys here even if you originally chose [Manual setup](/getting-started/set-up#set-up-without-stash-pro).
+Integrations let Stash use outside services, for example to bring in bank balances or look up the price of gold. Redbark is required during setup. You can add the other services later, as you need them.
+
+To open these settings, sign in as an administrator, select your avatar in the header and choose **Application settings**. Open **Integrations** <img src="/images/ui-elements/admin/integrations-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
 
 | Integration | Use it for |
 | --- | --- |
@@ -16,19 +18,21 @@ To add a provider after setup, sign in as an administrator and open **Settings �
 
 ## Save credentials and enable the integration
 
-1. Open Stash using HTTPS or localhost. On the provider's card, select its **Configure** button <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
-2. Enter the credentials for that provider and select **Save credentials**. A key field displays whether a value is configured. Keep the original key in a secret store if you need to use it elsewhere.
-3. Turn on the provider's switch on the card. A saved key and an enabled switch are separate settings. Redbark is always on. Stripe has a switch here and each user enters their own key in **Income**.
-4. Follow the provider's verification steps. For background imports, check the completed run and the date on the record it updated.
+An API key is a secret from a provider that gives Stash access to that service. If you're enabling Stripe, use the [Stripe guide](/operations/integrations/stripe). Each person enters their own key in **Income**.
+
+1. Open Stash at its HTTPS address or on `localhost`. On the provider's card, select **Configure** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
+2. Enter the keys or IDs listed in that provider's guide and select **Save credentials**. The key field shows whether a value is configured.
+3. For an optional service, turn on its switch. Redbark stays on after setup.
+4. Follow the provider's verification steps. For an import that runs in the background, open [Jobs and logs](/operations/jobs-and-logs), check that the run finished and look for the updated date on the relevant record.
 
 ## Replace or pause a connection
 
-To replace a saved credential, enter a new value in the key field and save. A blank replacement field keeps a saved key. Use the separate removal control when you intend to clear it. If the field is environment managed, change its override and recreate the app instead.
+To replace a saved key, enter the new value and save. Leaving the replacement field blank keeps the saved key. Use the removal control to clear it. If the field says **Managed by** and names an environment variable, change that value where you run Stash and recreate the container. [Environment overrides](/operations/instance-settings#understand-environment-overrides)
 
-Turning off an optional integration pauses its work. The saved credentials and cached records remain available to the relevant feature. Disabling Stripe at the instance level prevents new connections and syncs while users can still view cached receipts or disconnect their own account.
+Turning off an optional integration pauses future requests. Stash keeps the saved credentials and data it already retrieved. Turning off Stripe prevents new connections and imports. People can still see earlier receipts and disconnect their own Stripe account.
 
 Check [Run history](/operations/jobs-and-logs) to distinguish a disabled provider, an invalid key and a run that's still pending. For bank failures, check the connection in [Accounts](/features/accounts) as well as the Redbark key here.
 
-For delivery integrations, see [Configure notification providers](/operations/notification-providers). Use [Stash Pro](/operations/stash-pro) to manage the licence and the services it includes.
+For services that send alerts or emails, see [Configure notification delivery](/operations/notification-providers). For services included with your licence, see [Stash Pro](/operations/stash-pro).
 
 [Integration credentials and environment overrides](/reference/admin/integrations)

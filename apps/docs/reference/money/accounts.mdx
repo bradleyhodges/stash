@@ -5,14 +5,14 @@ description: Look up bank connection scope, saved balances, freshness, account f
 keywords: [Redbark, bank accounts, balance status, bank snapshot, nickname]
 ---
 
-**Accounts** shows the accounts and balances Stash has saved from Redbark. **Connect more** <img src="/images/ui-elements/accounts/connect.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> opens Redbark, where you choose banks, grant consent and select what to share. A bank linked to a different Redbark identity is outside the key's scope. [Connect and review bank accounts](/features/accounts)
+Open **Accounts** to see the balances Stash most recently received from Redbark, the service that connects to your bank. **Connect more** <img src="/images/ui-elements/accounts/connect.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> opens Redbark so you can choose a bank and authorise what to share. Stash can see accounts linked to the Redbark account that supplied the key used during setup. [Connect and review bank accounts](/features/accounts)
 
 ## The bank feed and the display
 
 | Action | What changes |
 | --- | --- |
 | Connect or renew a bank in Redbark | Changes the accounts Redbark can read under that connection. Complete the bank's consent flow before expecting its accounts or activity in Stash. |
-| Run **Bank snapshot** | The scheduled job asks Redbark for bank account, balance and activity data and saves the result. An administrator can check or run the job in **Settings → Application**. [Jobs and logs](/operations/jobs-and-logs) |
+| Run **Bank snapshot** | The scheduled job asks Redbark for bank accounts, balances and activity and saves the result. An administrator can check or run it in **Application settings → Jobs**. [Jobs and logs](/operations/jobs-and-logs) |
 | **Refresh balances** <img src="/images/ui-elements/accounts/refresh.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> | Re-reads Stash's saved data. Check the observation date after refreshing to see if a newer balance has arrived. |
 | Set a **Nickname** | Changes the name shown in Stash for that account. An empty nickname restores the provider name. |
 

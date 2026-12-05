@@ -5,7 +5,7 @@ description: See how expenses and savings allocations are split across income so
 keywords: [funded by, savings allocations, payday, receiving account, remainder]
 ---
 
-A funding source answers which income covers the expense. The associated account answers where you want to keep the money for it. If your salary goes into Everyday and your electricity bill comes out of Bills, your employment is the funding source and Bills is the paying account. [Organise budget categories and funding](/features/budgeting/funding)
+When you edit an expense in **Budget → Budget items**, **Funded by** tells Stash which income covers it. **Pay from account** tells Stash where the bill comes out. For example, if your salary goes into Everyday and your electricity bill comes out of Bills, choose your job under **Funded by** and Bills under **Pay from account**. Stash uses both choices to work out what to set aside on payday. [Organise budget categories and funding](/features/budgeting/funding)
 
 ## Expense funding
 
@@ -33,7 +33,9 @@ The **Cash savings**, **Emergency fund**, **Holiday savings** and **Investment s
 | **Linked savings goal (optional)** | A goal in the same currency. An allocation is capped at the goal's target minus what you've recorded as saved. A goal already linked to another allocation can't be chosen again. |
 | **Contribution status** | **Active** includes the allocation in the plan. **Paused** keeps the configuration and contributes zero. |
 
-Only one active allocation in a currency can use **Remaining income**. It receives the amount left after expenses and the active fixed and percentage allocations, with a floor of zero. For example, $4,000 in monthly income and $3,200 in expenses leave $800. A 10% allocation claims $400 and a fixed allocation claims $250. The remainder receives $150. If its linked goal only needs $90, $60 stays unallocated.
+Only one active allocation per currency can use **Remaining income**. It gets what’s left after expenses and other savings allocations, or zero if there’s nothing left.
+
+If you earn $4,000 a month and plan to spend $3,200, you have $800 to set aside. An allocation of 10% of income reserves $400, and a fixed allocation of $250 leaves $150 for **Remaining income**. If its linked goal only needs another $90, the allocation reserves $90 and $60 stays unallocated.
 
 Review goal links if **Unallocated** is unavailable. A deleted or ineligible goal can leave the budget unable to determine how much a linked allocation should reserve. Use the allocation's edit action to choose another goal or remove the link. Archive an allocation to remove its future amount from the budget. [Financial goals](/features/planning/goals)
 

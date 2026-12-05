@@ -4,17 +4,17 @@ sidebarTitle: Brandfetch
 description: Add a Brandfetch client ID and API key for logo lookup and merchant identification in Stash.
 ---
 
-Brandfetch can look up a logo for a domain and help identify some transactions whose merchant Stash couldn't resolve. The **Brandfetch client ID** is for logo and brand search requests. The **Brandfetch API key** authorises Transaction API requests. To use both, add both credentials.
+Brandfetch can find a logo from a company's website address and help Stash recognise the business behind some bank transactions. Use the **Brandfetch client ID** for logos and brand search. Use the **Brandfetch API key** for identifying businesses from transaction details. Add both if you want Stash to use both services.
 
 ## Set up Brandfetch
 
 1. Create or sign in to a Brandfetch account. Copy the client ID for the Logo API and obtain an API key with Transaction API access if you want merchant identification. [Brandfetch Logo API](https://docs.brandfetch.com/logo-api/overview) · [Brandfetch developer dashboard](https://developers.brandfetch.com/)
-2. In Stash, open **Settings → Application → Integrations** and select **Configure Brandfetch** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Paste each value into its corresponding field and select **Save credentials**.
+2. In Stash, sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations** and select **Configure Brandfetch** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Paste each value into its matching field and select **Save credentials**.
 3. Turn on **Enable Brandfetch**. The credential fields and switch also have [environment overrides](/reference/admin/integrations).
 
 ## Check logo lookup and enrichment
 
-Look for an updated logo after a connection or merchant refresh. In **Settings → Application → Jobs**, check **Merchants** to see whether eligible transactions were processed. Stash can reuse a known merchant or a cached logo, and some eligible descriptions may still need manual classification.
+After refreshing an account connection or a merchant, look for the logo on the corresponding record. To check whether Stash identified any businesses from payments, open **Jobs** in **Application settings** and check the **Merchants** job. Stash can reuse earlier results. If a payment still shows the original bank description, you can [review it yourself](/features/transactions).
 
 The Transaction API receives the transaction description prepared for merchant lookup and other fields the request needs, including its country and currency when available. Check the provider's terms for your use. **Share and reuse business logos** in [General settings](/operations/instance-settings#general) controls Stash's separate contributed logo feature.
 

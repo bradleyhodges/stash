@@ -4,11 +4,11 @@ sidebarTitle: Set up your instance
 description: Create the first administrator, verify a Redbark key and choose how to configure optional services.
 ---
 
-After [starting the containers](/getting-started/install), open your Stash address in a browser. On a new instance, **Welcome!** offers a fresh setup and two ways to restore. If you already have a backup, follow [Back up and restore](/features/backups).
+After [starting the containers](/getting-started/install), open your Stash address in a browser. The **Welcome!** screen is where you create the first administrator account and set up your connection to Redbark, the service Stash uses to read bank data. If you're moving an existing installation, use one of the [restore options](/features/backups#restore-an-archive) on that screen.
 
 ## Before you start
 
-[Create a live Redbark API key](/operations/integrations/redbark#create-a-redbark-key) for an account with API access. Grant the key the following scopes, which Stash checks during setup.
+Have a live Redbark API key ready. The key is what lets Stash connect to your Redbark account. When you create it, choose the permissions below. Redbark calls these permissions scopes, and Stash checks them during setup. [Create a Redbark API key](/operations/integrations/redbark#create-a-redbark-key)
 
 ```text
 account:read
@@ -44,7 +44,7 @@ On **Pro, or no?**, select **Manual setup**. Each field on the next screen is op
 | **GoldAPI key** | Enter a [GoldAPI key](/operations/integrations/goldapi) if you want Stash to refresh eligible precious metal values. |
 | **OpenAI API key** | Enter an [OpenAI API key](/operations/integrations/openai) if you want Stash to use it to identify merchants from transaction descriptions. |
 
-Stash enables the providers whose keys you enter when you create the instance. Later, an administrator can add or change these keys in **Settings → Application → Integrations**. That tab also has [Brandfetch](/operations/integrations/brandfetch) for merchant and account logos and [Stripe](/operations/integrations/stripe) for importing Stripe receipts.
+Stash enables the providers whose keys you enter when you create the instance. You can add or change them after signing in. Open the avatar menu at the top right, choose **Application settings** and open **Integrations**. That tab also has [Brandfetch](/operations/integrations/brandfetch) for merchant and account logos and [Stripe](/operations/integrations/stripe) for importing Stripe receipts.
 
 ### Set up with Stash Pro
 
@@ -54,6 +54,6 @@ On **Pro, or no?**, select **Stash Pro** and enter an unused product key. Use HT
 
 Review the administrator details on **Ready to set up Stash**, then select **Create instance**. Stash verifies the Redbark key again before saving the account and instance settings. On the finish screen, select **Open Stash**, or select **Sign in to Stash** and use the username and password you just created if setup asks you to sign in.
 
-Once you're signed in, [build your first budget](/getting-started/first-budget). If setup or sign-in stops at an error, see [Setup and sign-in troubleshooting](/troubleshooting/setup).
+Once you're signed in, [find your way around Stash](/getting-started/find-your-way) or [plan your first bill](/getting-started/first-budget). If setup or sign-in stops at an error, see [Setup and sign-in troubleshooting](/troubleshooting/setup).
 
 [First-run setup options and administrator fields](/reference/admin/setup)

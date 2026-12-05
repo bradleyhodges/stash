@@ -4,24 +4,28 @@ sidebarTitle: Install with Docker Compose
 description: Build and run Stash with PostgreSQL, then open the first-run setup screen.
 ---
 
-This guide starts a new Stash instance and a private PostgreSQL service. At the end you'll see the Stash welcome screen. Keep the Compose project and its two data volumes together for future upgrades.
+Use this guide to run Stash on a computer you manage. Docker runs two containers. One serves the Stash app in your browser, and the other runs PostgreSQL, the database that stores your records.
+
+You’ll choose how to get the app image, create three files in one folder, then start both containers and open the Stash welcome screen. Keep that folder and the Docker volumes that hold your data for future upgrades.
 
 ## Before you start
 
-- Install [Docker Engine with Compose](https://docs.docker.com/engine/install/) on a Linux host, or Docker Desktop with Linux containers. Check that `docker compose version` works.
+- Install [Docker Engine with Compose](https://docs.docker.com/engine/install/) on a Linux host, or Docker Desktop with Linux containers. Open a terminal on that computer and run `docker compose version` to check that Compose is ready.
 - Have a [Redbark account](https://redbark.com/) with API access ready for [first-run setup](/getting-started/set-up). You can start the containers before acquiring the key.
 - If you're moving an existing instance, keep its data and deployment secrets and follow [Back up and restore](/features/backups). The database initialisation in this guide is for an empty volume.
 
 ## Choose a Stash image
 
-If you have a published image for the version you want, put its registry and tag in `STASH_IMAGE` in your deployment's `.env`. For a source build, get a checkout with Git.
+An image contains the app Docker will run. If you have access to a [published Stash image](/operations/upgrade#pull-the-latest-stable-image) for the version you want, add `STASH_IMAGE` with its full name and tag to the `.env` file you’ll create in the next section. Then go to [Create the deployment files](#create-the-deployment-files).
+
+To build an image on your computer, use Git to download the Stash source code.
 
 ```bash
 git clone https://github.com/bradleyhodges/stash.git
 cd stash
 ```
 
-From the root of the checkout, select the source revision you intend to run and build the local image.
+Choose the source revision you want to run. From the downloaded `stash` directory, build the image for your shell with one of these commands.
 
 <CodeGroup>
 
@@ -36,11 +40,13 @@ docker build --build-arg "APP_COMMIT=$stashRevision" -t stash:local .
 
 </CodeGroup>
 
-The Compose file in this guide uses `stash:local` unless you set `STASH_IMAGE`. If the registry denies access to the published image, use the source build.
+These commands create an image named `stash:local`. The Compose file below uses that name by default. If you started with a published image and Docker denies access to it, build the local image and use the default.
 
 ## Create the deployment files
 
-Make a new directory for the Compose project. In that directory, create `.env` with four independent random hexadecimal values. Run one of the following commands separately for each placeholder, then paste the generated value into the file. Keep the file private.
+Create a folder for the files that run Stash, such as `stash-install`. Keep `.env`, `compose.yaml` and `init-database.sh` together in this folder.
+
+Start with `.env`, which holds your secrets. Run one of the commands below four times to generate a different random value for each line. In the template, replace the text after each `=` with one of those values. Keep the file private.
 
 <CodeGroup>
 
@@ -61,7 +67,7 @@ PG_PASSWORD=DATABASE_OWNER_PASSWORD_HEX
 DB_PASSWORD=DATABASE_RUNTIME_PASSWORD_HEX
 ```
 
-Save the following file as `compose.yaml` in the same directory.
+Save the following as `compose.yaml` in the same folder. It tells Docker which images and settings to use and where to keep the app and database data.
 
 ```yaml compose.yaml
 services:
@@ -117,7 +123,7 @@ volumes:
   app-data:
 ```
 
-Save this PostgreSQL initialiser as `init-database.sh` with LF line endings. PostgreSQL runs it once when it creates the database volume. It gives the app a restricted runtime login and leaves migrations with the separate owner login.
+Save the last file as `init-database.sh` in the same folder. In your text editor, use LF line endings. PostgreSQL runs this script when it creates the database for the first time. It sets up a login for everyday app access and keeps the owner login for database updates.
 
 ```sh init-database.sh
 #!/bin/sh
@@ -136,7 +142,7 @@ SQL
 
 ## Start Stash
 
-From the deployment directory, start the containers and wait for them to become healthy.
+In your terminal, change to the folder with the three files. Run these commands to start Stash and check that Docker reports both services as healthy.
 
 ```bash
 docker compose up -d --wait

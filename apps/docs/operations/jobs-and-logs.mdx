@@ -4,23 +4,27 @@ sidebarTitle: Jobs and logs
 description: Check scheduled work, request a run and investigate failures in Stash.
 ---
 
-Use **Settings → Application → Jobs** to see the work Stash performs in the background. Schedules, current runs and run results answer different questions. A saved schedule tells you when work should start. **Run history** tells you what actually happened.
+Stash runs jobs in the background to keep information up to date and perform work such as backups. If a bank balance looks old or an alert hasn't arrived, you can check when the relevant job ran and what happened.
+
+Sign in as an administrator, select your avatar and choose **Application settings**, then open **Jobs**. Each job's schedule shows when it's due to run. **Run history** shows what happened when it last ran.
 
 ## Check or run a job
 
-1. Find the relevant job. For bank data, **Bank snapshot** discovers and refreshes connected information. **Bank queue** continues saved import work.
-2. Use the run action <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> for the job. Its accessible name starts with **Run** and ends with **now**. Check **Run history** for the requested run and wait for a result.
-3. If the run only partially completes, open its details. Review the failed or skipped items, then check the relevant provider or account before retrying.
+1. Find the relevant job. **Bank snapshot** checks connected accounts for bank data. **Bank queue** continues imports already waiting to be processed. The [job catalogue](/reference/admin/jobs#job-responsibilities) explains what each other job does.
+2. Select the run button <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on that job's row. Its accessible name includes the job name, such as **Run Bank snapshot now**. Open **Run history** and find the run by its start time.
+3. When the run ends, open its details. If some items failed or were skipped, read the reason and check the service or account involved before retrying.
 
-Other jobs handle backups, wealth snapshots, market prices, notification delivery and Stripe imports where configured. A successful run can leave a provider-specific record unchanged when that record has no newer valid data.
+After a successful import, open the affected page and check the date on the balance, price or other record. The job may have completed successfully and found no newer data to save.
 
 ## Change when a job runs
 
-Open the job's schedule editor <img src="/images/ui-elements/jobs/edit-schedule.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Set **Scheduled runs enabled**, choose a **Schedule preset** or enter a **Schedule**, and confirm the **Timezone**. Select **Save schedule** and check the next run time. Turning off the schedule stops future scheduled runs while leaving the manual run action available. Use **Cancel** on an active run when that action is available.
+Select the schedule editor <img src="/images/ui-elements/jobs/edit-schedule.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on the job's row. Turn on **Scheduled runs enabled**, choose a **Schedule preset** or enter a [custom schedule](/reference/admin/jobs#schedule-options) and check the **Timezone**. Select **Save schedule** and look for the new next run time.
+
+Turn off **Scheduled runs enabled** if you want to start the job yourself. If a run is already in progress and has a **Cancel** button, you can request cancellation. Work the job already completed stays in place.
 
 ## Investigate a failure
 
-Open **Application logs** for timestamped events around the failure. Select an entry to see its details. Use **Pause updates** to hold the view in place and **Follow live** to resume. If the stream is reconnecting or unavailable, use **Refresh** to retry. **Activity** records administrator actions, which can help you connect a settings change to a later job result.
+Note when the job failed, then open **Application logs** and look for an entry around that time. Select the entry to read its details. Use **Pause updates** to keep the list still, **Follow live** to resume and **Refresh** if the log stops loading. Open **Activity** if you need to check whether an administrator changed a setting before the job ran.
 
 Record the job name, time, status and visible error if you need help. Remove credentials, private hostnames and financial data from any logs you share.
 

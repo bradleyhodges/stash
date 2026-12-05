@@ -8,9 +8,9 @@ Stash imports a read-only copy of Stripe payment history. Use it to review recei
 
 ## Connect a Stripe account
 
-1. Ask an administrator to enable Stripe in **Settings → Application → Integrations**. Open your Stash instance over HTTPS or on localhost.
+1. Open Stash over HTTPS or on localhost. An administrator must enable Stripe on the **Integrations** tab in **Application settings**, which opens from the avatar menu at the top right.
 2. In Stripe, create a restricted key with read access for **Accounts** and **Balance Transaction Sources**. Keep the key in a private location. [Stripe API keys](https://docs.stripe.com/keys)
-3. In **Income**, open the **Stripe integration** tab and select **Connect Stripe** <img src="/images/ui-elements/income/connect-stripe.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Enter the **Restricted API key** and select **Verify and connect**. The connection shows whether the first import has completed.
+3. In the sidebar under **Your money**, open **Income**. On the **Stripe** tab, select **Connect Stripe** <img src="/images/ui-elements/income/connect-stripe.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Enter the **Restricted API key** and select **Verify and connect**. The connection shows whether the first import has completed.
 4. Once a completed sync appears, open **Receipts** and choose the Stripe payment source. Check the expected currency, date range and receipt.
 
 ![Connect Stripe dialog showing the restricted API key field and Verify and connect button](/images/screenshots/income/stripe-connection.png)

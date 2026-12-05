@@ -3,20 +3,24 @@ title: Troubleshoot missing or stale financial data
 description: Find why a balance, transaction, bill or value is missing from a Stash view.
 ---
 
-Start with the view that displays the number. Stash can show a recorded value, a cached provider value or a projection. Each one has a different source and update path.
+If a number looks wrong, first check where it comes from. A bill on the calendar comes from the date and amount in your budget. A bank balance comes from the last data Stash received from the bank connection. An estimate, such as a loan payoff date, comes from the details you entered and the assumptions shown in the app.
+
+Find the symptom below and start with the check you can do in Stash. An administrator can review background jobs if the problem affects imported data.
 
 | Symptom | Check first |
 | --- | --- |
-| A bank balance is old or unavailable | Check [Accounts](/features/accounts#check-a-balance) for its observation date and status. Verify the connection is still authorised in Redbark. An administrator can inspect **Bank snapshot** and **Bank queue** in [Jobs](/operations/jobs-and-logs). |
+| A bank balance is old or unavailable | In [Accounts](/features/accounts#check-a-balance), look for the balance date and connection status. If the connection needs attention, check its authorisation in Redbark. An administrator can check **Bank snapshot** and **Bank queue** in [Jobs](/operations/jobs-and-logs). |
 | A transaction is missing | Widen the [transaction date range](/features/transactions#find-a-payment). Clear the search, account and category filters, then check whether the latest sync succeeded. |
-| A bill is missing | Check the saved budget item, due date, cadence, visibility and skipped dates in the [Bills calendar guide](/features/budgeting/bills-calendar#change-dates-or-reminders). |
+| A bill is missing | Open the item in your budget and check its next due date, how often it repeats, whether it's set to show in the calendar and whether the date is skipped. Save any change, then reopen the [Bills calendar](/features/budgeting/bills-calendar#change-dates-or-reminders) on the expected date. |
 | Planned monthly spending differs from the calendar | Check the number of dated occurrences and currency. [The budget uses an average](/features/budgeting/editor#reconcile-the-monthly-view), while the calendar uses the dates in one month. |
 | An account is missing from a total | Compare the account's currency with the reporting currency and check whether it has a known balance. Read any coverage notice on [Overview](/features/overview#read-a-total-in-context). |
-| A property, investment or metal price looks old | Check the saved valuation date and source. Where a provider is configured, check whether its latest lookup completed and supplied a valid quote in the expected currency. |
-| History has no trend yet | [History](/features/wealth/history) needs a successful snapshot, and Overview needs two dated records for the chart. Check the **Wealth snapshots** job. |
+| A property, investment or metal price looks old | Open the holding and check the date and source of its value. If you use automatic prices, check whether the pricing job finished and the provider returned a price in the expected currency. |
+| History has no trend yet | A snapshot is a saved record of your net worth at a point in time. [History](/features/wealth/history) needs a successful snapshot. The chart in **Overview** needs records from two dates. Ask an administrator to check the **Wealth snapshots** job. |
 
 ## The bank job cannot find a local Redbark association
 
-A new installation can verify a Redbark key during setup and still fail to import bank data. If **Bank snapshot** fails, open its result and check **Application logs**. **Redbark account has no local association** means Stash could read the Redbark account profile but couldn't find the local link it needs to import data. Check that the key belongs to your intended Redbark account. If the error persists, include the job error and your Stash version when asking for help. You can still [add planned expenses](/getting-started/first-budget) and record assets manually while the bank feed is unavailable.
+A verified Redbark key gives Stash access to the Redbark account. Importing also requires Stash to have a saved link to that account. If **Bank snapshot** fails and **Application logs** shows **Redbark account has no local association**, check that the key belongs to the Redbark account you intended to use. On the next run, check [Jobs and logs](/operations/jobs-and-logs) for the result and **Accounts** for an updated balance date.
 
-If the problem persists, record the date range, affected view, currency and relevant job result. Use a fictional account or merchant name when sharing the example.
+If you keep seeing the same error, include the job error and your Stash version when asking for help. While the bank connection is unavailable, you can [add planned expenses](/getting-started/first-budget) and record assets manually.
+
+For help with any missing data, record the affected page, date range, currency and any job result. Use a fictional account or merchant name when sharing the example.

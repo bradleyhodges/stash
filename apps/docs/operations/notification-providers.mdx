@@ -4,7 +4,7 @@ sidebarTitle: Notification providers
 description: Enable Resend, browser push, Discord or Twilio and set the instance's monthly digest schedule.
 ---
 
-Administrators configure delivery in **Settings → Application → Notifications**. Set up the channels you can support. Each person chooses their own channels and events in [personal notification settings](/features/notifications).
+If you run Stash, you can choose how it sends alerts, such as bill reminders. Sign in as an administrator, select your avatar in the header and choose **Application settings**. Open **Notifications** to make a delivery method available. Each person then chooses what to receive and where it goes in their [personal notification settings](/features/notifications).
 
 | Channel | What it delivers | Setup |
 | --- | --- | --- |
@@ -15,14 +15,14 @@ Administrators configure delivery in **Settings → Application → Notification
 
 ## Schedule the monthly digest
 
-Under **Monthly digest schedule**, turn on **Enable monthly digests**, choose **Day of the month** from 1 to 28 and enter **Delivery hour (0–23)**. The defaults are day 2 and hour 18. The report covers the previous calendar month. Stash uses the recipient's delivery time zone for delivery. The delivery hour also applies to daily bill and purchase alerts.
+The monthly digest is a report for the previous calendar month. Under **Monthly digest schedule**, turn on **Enable monthly digests** and choose **Day of the month** from 1 to 28. Set **Delivery hour (0–23)** using the 24-hour clock. The defaults send the digest on the second day of the month at 6 pm in the recipient's delivery time zone. The same hour applies to daily bill and purchase alerts.
 
-Choose **Save changes**. A user must opt in to the monthly digest and choose an available email or browser push channel. They can preview the report from [Settings → Notifications](/features/notifications#preview-the-digest).
+Choose **Save changes**. Each person can opt in and choose an available email or browser push channel. They can also [preview the digest](/features/notifications#preview-the-digest) from their own notification settings.
 
 ## Check delivery
 
-Save and test one channel at a time. When a user's **Send test** request is queued, check their **Delivery history** after the notification job processes it. In **Settings → Application → Activity**, administrators can check **Notification processing** and **Recent deliveries** for the latest outcomes across the instance. Open **Jobs** to check the worker's schedule or last run.
+Save and test one channel at a time. After using **Send test** in your personal notification settings, check the destination, such as your inbox. If the test doesn't arrive, check **Delivery history** once the notification job has run. In **Application settings**, open **Activity** to see **Notification processing** and **Recent deliveries** across the installation. Open **Jobs** to see when Stash last tried to deliver notifications.
 
-A channel can be enabled while its provider rejects a credential or destination. Use the outcome in delivery history to decide whether to check the sender, the person’s settings or the job.
+If the provider rejected the delivery, use the result to check the sender credentials or the recipient address. If the test is still waiting, check the notification job's latest run.
 
 [Notification field defaults and environment overrides](/reference/admin/notification-providers)

@@ -3,7 +3,7 @@ title: Manage instance settings
 description: Configure reporting defaults, display formats, feature switches and outbound DNS on a Stash instance.
 ---
 
-As an administrator, select your avatar and choose **Application settings**. Use **General** to change defaults used across the instance. Open the tab for a specific service when you're changing how that service runs.
+Application settings apply to everyone who uses your Stash installation. Sign in as an administrator, select your avatar in the header and choose **Application settings**. Open **General** to change shared defaults such as currency or date format.
 
 | Tab | What you can do there |
 | --- | --- |
@@ -24,9 +24,9 @@ Change the fields you need and select **Save changes**. Verify the saved setting
 
 | Setting | Effect |
 | --- | --- |
-| **Application name** and **Application URL** | Name the instance and set the origin for links and browser access. When Compose supplies `STASH_INSTANCE_URL`, change it in the deployment configuration. |
+| **Application name** and **Application URL** | Name the installation and set the base address people use to open it. Include `http://` or `https://` and any port shown in the browser, such as `http://localhost:6350`. When Compose supplies `STASH_INSTANCE_URL`, change it in the [deployment settings](/operations/deployment-settings). |
 | **Country** and **State or region** | Set the holiday location used for payment-date guidance. |
-| **Default currency** | Sets the reporting currency and defaults for new records, planning scenarios and new metal quotes. Existing records keep their currency. |
+| **Default currency** | Sets the currency Stash uses for reporting and offers on new records, planning scenarios and metal quotes. Existing records keep the currency you entered. |
 | **Default time zone** | Supplies a default for notification schedules. Displayed timestamps follow the relevant view and browser context. |
 | **Date format** and **Time format** | Choose the displayed numeric date and 12- or 24-hour format. Inputs still use the formats expected by their fields. |
 | **Check for new versions** | Enables release checks and version notices. Install an update through your deployment. |
@@ -34,9 +34,9 @@ Change the fields you need and select **Save changes**. Verify the saved setting
 
 ## Understand environment overrides
 
-An environment variable can manage a setting instead of the saved UI value. For example, `STASH_INSTANCE_URL` overrides **Application URL**, and `STASH_DATE_FORMAT` overrides the saved date format. A managed field shows that it comes from the server environment.
+If a field says **Managed by** and names a setting like `STASH_INSTANCE_URL`, the server supplies that value at startup. To change it, edit the settings where you run Stash. In a Docker Compose installation, these settings usually come from the values in `.env` that the Compose file passes to the Stash container.
 
-For a Compose deployment, add an optional override to the Stash service's `environment` block. Use the supported value and recreate the app. Merely adding an optional variable to `.env` makes it available to Compose and requires a corresponding service environment entry. Remove the override and recreate the app to return to the saved value. An empty string explicitly clears a string setting when that value is supported.
+For a new override, add the variable to the Stash service's `environment` block in your Compose file. Use a supported value, then run `docker compose up -d` from your deployment directory. To use the value you saved in Stash again, remove the override from the service environment and recreate the container. For text settings that accept an empty value, an empty variable clears the setting.
 
 ## Configure outbound DNS
 
