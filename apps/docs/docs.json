@@ -37,8 +37,11 @@
               "features/transactions",
               "features/payees",
               "features/income",
+              "features/employment",
               "features/stripe",
-              "features/transaction-rules"
+              "features/stripe-matching",
+              "features/transaction-rules",
+              "features/manage-rules"
             ]
           },
           {
@@ -48,7 +51,8 @@
               "features/budgeting/funding",
               "features/budgeting/priorities",
               "features/budgeting/bills-calendar",
-              "features/budgeting/bill-matching"
+              "features/budgeting/bill-matching",
+              "features/budgeting/accelerated-payoff"
             ]
           },
           {

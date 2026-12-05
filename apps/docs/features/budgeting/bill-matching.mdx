@@ -4,21 +4,46 @@ sidebarTitle: Bill matching
 description: Link actual charges to planned expenses manually or with a rule, then check what Stash matched.
 ---
 
-Bill matching connects a settled charge with the budget expense it belongs to. Use it to compare what you planned with what you actually spent. It leaves the schedule and underlying bank transaction in place.
+Bill matching connects a settled bank charge with the budget expense it pays for. Link a charge yourself when you know where it belongs. Create a rule when you want Stash to recognise future charges for the same expense.
 
 ## Set up automatic matching
 
-1. Open the expense in **Budget → Budget items** and choose **Set up automatic payment matching** <img src="/images/ui-elements/budget/set-up-matching.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> in **Details**. You can also manage saved rules in **Transaction rules → Bill matching**.
-2. Choose past payments for the same bill if they are available. Review the suggested merchant, words or phrases, charge amount and tolerances. All active condition types constrain the match.
-3. Review any suggested changes to the budgeted amount, cadence and next date. Keep only the values you want to apply. Apply the rule to the draft, then apply the item and save the budget.
-4. Review the linked payments for the item. If two automatic rules match the same charge, Stash leaves it ambiguous for review. Tighten the conditions or assign the transaction yourself.
+Choose a starting point based on what you have at hand.
 
-For example, a charge amount of $60 with **Allow plus or minus** set to $5 admits amounts from $55 to $65 before merchant, currency and other enabled conditions are checked. Set a tolerance that covers the differences you expect for that bill.
+| Start with | Open |
+| --- | --- |
+| A bill you are adding or editing | **Budget → Budget items → Edit budget**. In the item's **Details**, choose **Set up automatic payment matching** <img src="/images/ui-elements/budget/set-up-matching.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. |
+| An existing expense without a rule | **Transaction rules → Bill matching**. Select **Add rule** <img src="/images/ui-elements/rules/add-bill-rule.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and choose the **Budget item**. |
+| A settled charge you recognise | **Transactions → Review transaction**. Choose **Match future payments to a budget item** if an expense in that currency still needs a rule. Stash starts with the charge selected. |
+
+### Use past payments as examples
+
+1. In the rule, choose **Prefill with past payments** <img src="/images/ui-elements/budget/prefill-bill.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Use **Search past payments** to find payments by merchant or description and select examples for this bill. Choose **Use selected payments** to prefill the conditions.
+2. Review each condition. For example, a $60 internet charge with **Allow plus or minus** set to $5 admits $55 through $65. Add the known merchant or a distinctive **Words or phrases** entry to distinguish another bill with a similar price.
+3. From the budget editor, choose **Use this rule**. If Stash offers **Use past payment details?**, check only the changes you want. **Use rule only** keeps the current budget details. **Use selected details** also applies the checked values. The suggested budgeted amount is the average of the selected charges plus 10%. The matching amount uses the median of the selected charges and a separate tolerance.
+4. Choose **Apply to budget** and then **Save**. From the transaction or rules list, use **Save matching rule** to save directly. Check a reference payment in **Transactions**.
+
+Choose at least two dates from the same series if you want a schedule suggestion. With irregular gaps, Stash can leave the cadence and due date as entered. A selected payment is reserved for its rule. Check the selection if an unrelated charge starts showing up against the bill.
+
+### Enter conditions yourself
+
+Skip prefill if you don't have past payments. Turn on **Merchant name**, **Purchase amount** or **Description words** and enter at least one usable condition. **Match any of these names...** accepts whole merchant names. Press Enter after each name or phrase you want to keep. Every description phrase must occur in the bank description. When you enable several condition types, they must all pass.
+
+![Set up bill matching with Purchase amount enabled for a $500 charge and a $10 tolerance](/images/screenshots/budget/bill-rule.png)
+
+Use **Time since the last charge** when you have selected past payments to anchor the rule and the bill has a regular interval. For a recurring charge roughly every 30 days, use 30 in **Days between charges** and a tolerance that covers its normal variation. A missed cycle can put the next charge outside that window. Add a newer reference payment or adjust the condition.
 
 ## Assign a charge yourself
 
-In **Transactions**, use the pencil action to open **Review transaction**. Choose **Budget item for this transaction**, then save. Stash uses an explicit assignment before automatic matching. To clear that assignment, choose **Use automatic matching** and save. The item, if any, that the rules identify can then change.
+1. In **Transactions**, select the pencil action on the charge to open **Review transaction**.
+2. In **Budget item for this transaction**, choose the expense and save. Stash uses that assignment before checking rules.
+3. To undo the assignment and check the current rules again, reopen the transaction, choose **Use automatic matching** and save.
 
-Transfers and pending charges are outside bill matching. Use the [Bills calendar](/features/budgeting/bills-calendar) to check when a payment was scheduled.
+## Resolve a missing or overlapping match
 
-[Bill matching conditions, limits and precedence](/reference/budget/bill-matching)
+- Check that the charge is settled, is money out, uses the bill's currency and is eligible after transfer classification.
+- Check whether the transaction is already assigned manually or reserved as a past payment for another rule.
+- If more than one rule qualifies, narrow the rules in **Transaction rules → Bill matching** or assign the right budget item on the transaction.
+- Compare the payment with the bill's [scheduled date](/features/budgeting/bills-calendar). Link a charge that belongs to that bill even if the bank booked it on a different day.
+
+[Bill matching conditions, limits and precedence](/reference/budget/bill-matching) · [Pause, edit or remove a rule](/features/manage-rules#manage-bill-matching-rules)

@@ -1,0 +1,41 @@
+---
+title: Plan extra repayments in your budget
+sidebarTitle: Accelerated payoff
+description: Compare the minimum, saved and updated repayments on a tracked loan before adding a monthly extra to your budget.
+---
+
+Use **Accelerated payoff** to see how an extra monthly amount would affect a loan already in **Liabilities**. The comparison uses the tracked loan's current balance, rate and repayment schedule. It updates as you change the draft.
+
+## Open the repayment in your budget
+
+1. Open the loan in **Liabilities**. Check the current balance, interest rate, scheduled repayment and cadence. The loan needs a scheduled repayment before Stash can show the payoff tab.
+2. Open **Budget → Budget items** and select **Edit budget** <img src="/images/ui-elements/budget/edit-budget.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. On the loan's recurring repayment row, open its **Actions** menu <img src="/images/ui-elements/budget/row-actions.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and choose **Modify**. Select **Accelerated payoff** <img src="/images/ui-elements/budget/payoff-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
+3. Enter an amount in **Extra each month** or use the slider. The extra is a monthly amount even when your scheduled payment is weekly or fortnightly.
+
+## Compare the payments
+
+| Row | What Stash projects |
+| --- | --- |
+| **Lender minimum** or **Configured minimum** | The available minimum from the connected lender or the loan's configured repayment. |
+| **Saved budget** | The scheduled repayment plus the extra monthly amount currently saved in the budget. |
+| **New budget** | The scheduled repayment plus the extra amount in your draft. |
+
+For example, the loan below has a $10,000 balance at 6% a year and a $500 monthly repayment. Entering $100 in **Extra each month** changes **New budget** to $600. **Paid off in** moves from 1 year 10 months to 1 year 6 months, and the estimate shows $95 less interest than the saved budget.
+
+![Accelerated payoff estimating $95 less interest on a $10,000 balance when the monthly payment rises from $500 to $600](/images/screenshots/budget/payoff-comparison.png)
+
+Move across the chart to compare projected balances at the same date. Choose **+5%**, **+10%** or **+20%** under the payment comparisons to try an amount based on the greater of your saved payment and the minimum. Those suggestions report interest saved against the minimum. The line below the main table compares interest with your saved plan.
+
+## Save the extra in your budget
+
+Select **Apply to budget** <img src="/images/ui-elements/budget/apply-to-budget.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, then **Save** <img src="/images/ui-elements/budget/save.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Reopen the repayment and check the changed monthly total under **Saved budget**. The lender still needs to receive the payment through your usual payment arrangement.
+
+To return to the regular repayment, enter 0 in **Extra each month**, apply and save.
+
+## When a payoff date is unavailable
+
+If the tab is missing, check that you're editing the loan's linked repayment row and that **Liabilities** has a scheduled amount and cadence. For a payoff forecast, the loan also needs a current balance and interest rate. You can still budget an extra payment for revolving credit or interest-only debt while Stash leaves the payoff date unavailable.
+
+**Not paying down** means the projected payment is too small to reduce the balance. **Over 50 years** means payoff falls beyond the preview horizon. Stash can also warn when the proposed budget falls below the minimum or projects payoff after the contractual end date.
+
+The model holds the current rate constant and excludes offset savings. Check the assumptions shown below the chart. For a separate fixed-rate scenario without a linked liability, use [Planning → Loan payoff](/features/planning/scenarios#compare-monthly-loan-payments). [Liability balances and forecasts](/reference/wealth/liabilities)
