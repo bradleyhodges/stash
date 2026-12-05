@@ -10,11 +10,11 @@ Upgrade the Compose project you already run so the new app uses the same Postgre
 
 1. Check the running version in **Settings → Application → About** <img src="/images/ui-elements/admin/about-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Read the target release notes for any additional steps. [Stash releases](https://github.com/bradleyhodges/stash/releases)
 2. [Create an encrypted backup](/features/backups#create-an-encrypted-backup). Download the archive and keep the matching recovery key separately. For a restore rehearsal, use a disposable instance and its own volumes.
-3. Keep copies of your deployment files and `.env`. Record the current image tag and image ID so you can identify the old build even if its tag moves. Run the upgrade during a period when users can tolerate a restart. If you run multiple Stash processes against this database, stop the other app processes before the upgrade.
+3. Keep copies of your deployment files and `.env`. Run `docker compose images stash` to record the current image tag and ID. Run the upgrade during a period when users can tolerate a restart. If you run multiple Stash processes against this database, stop the other app processes before the upgrade.
 
 ## Pull the latest stable image
 
-Use `ghcr.io/bradleyhodges/stash:latest` for the moving stable tag once a release image is available to you. To choose a specific published release, use its version tag in place of `latest`. In the [Compose installation from this guide](/getting-started/install), set `STASH_IMAGE` in `.env`. If your Compose file sets a literal `image:` for the `stash` service, edit that line.
+Use `ghcr.io/bradleyhodges/stash:latest` for the moving stable tag once a release image is available to you. To pin a published release, use its exact version tag in place of `latest`. In the [Compose installation from this guide](/getting-started/install), set `STASH_IMAGE` in `.env`. If your Compose file sets a literal `image:` for the `stash` service, edit that line.
 
 From the existing Compose project directory, confirm the selected images and pull Stash.
 
@@ -32,11 +32,25 @@ Clone Stash into a directory separate from your deployment if you don't already 
 ```bash
 git clone --branch stable https://github.com/bradleyhodges/stash.git stash-upgrade
 cd stash-upgrade
-git rev-parse HEAD
-docker build -t stash:upgrade .
 ```
 
-Record the revision printed by Git. You can use a new local tag for each build to keep the old image accessible. Back in your existing Compose project, use `stash:upgrade` as `STASH_IMAGE` or as the literal `image:` for the `stash` service. When there is no published release, the stable branch provides a source build whose revision you can record.
+Build a new local image with the source commit as build metadata.
+
+<CodeGroup>
+
+```bash Bash
+stashRevision=$(git rev-parse HEAD)
+docker build --build-arg "APP_COMMIT=$stashRevision" -t stash:upgrade .
+```
+
+```powershell PowerShell
+$stashRevision = git rev-parse HEAD
+docker build --build-arg "APP_COMMIT=$stashRevision" -t stash:upgrade .
+```
+
+</CodeGroup>
+
+Use a new local tag for each build to keep the old image accessible. Back in your existing Compose project, use `stash:upgrade` as `STASH_IMAGE` or as the literal `image:` for the `stash` service.
 
 ## Replace the app container
 
