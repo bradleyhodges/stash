@@ -47,7 +47,7 @@ WORKDIR /app
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
 # no root is required for installation.
 # renovate: datasource=deb depName=tailscale
-ARG TAILSCALE_VERSION=1.106.3
+ARG TAILSCALE_VERSION=1.106.4
 RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
