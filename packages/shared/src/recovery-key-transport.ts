@@ -98,6 +98,7 @@ export type CredentialPurpose =
     | "recovery-start"
     | "pro-activation"
     | "sign-in"
+    | "stripe-connect"
     | `setup-${SetupCredentialOperation}`;
 
 /** Bind the HPKE context to the operation and recipient that issued it. */

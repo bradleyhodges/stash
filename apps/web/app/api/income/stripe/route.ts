@@ -20,7 +20,10 @@ import {
     stripeEncryptionReady,
 } from "@repo/database/stripe/credentials";
 import { configuredFetch } from "@repo/network";
+import { createCredentialRecipients } from "@repo/shared/credential-recipients.ts";
 import { fromPublicId, publicIdSchema } from "@repo/shared/records/identifiers";
+import { credentialEnvelope } from "@repo/shared/recovery-key-transport.ts";
+import { isSecureOrigin } from "@repo/shared/secure-origin.ts";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 
@@ -35,14 +38,18 @@ import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+const recipients = createCredentialRecipients({ sourceLimit: 4 });
+const stripeSecret = z.strictObject({
+    key: z
+        .string()
+        .max(320)
+        .refine(isRestrictedKey, "Use a restricted Stripe key"),
+});
 const commandSchema = z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("prepare-connect") }),
     z.strictObject({
         action: z.literal("connect"),
-        key: z
-            .string()
-            .max(320)
-            .refine(isRestrictedKey, "Use a restricted Stripe key")
-            .optional(),
+        sealedKey: credentialEnvelope.optional(),
     }),
     z.strictObject({
         action: z.enum(["sync", "disconnect"]),
@@ -51,17 +58,17 @@ const commandSchema = z.discriminatedUnion("action", [
 ]);
 
 /** Only explicit connection verification contacts Stripe; all ordinary portal reads use the cache. */
-export async function POST(request: NextRequest) {
+export const POST = async (request: NextRequest): Promise<NextResponse> => {
     try {
         const user = await requireWealthUser();
+        const csrf = request.cookies.get(CSRF_COOKIE_NAME)?.value;
         if (
+            !csrf ||
             !(await validConfiguredWealthOrigin(request)) ||
-            !validWealthCsrf(
-                request.cookies.get(CSRF_COOKIE_NAME)?.value,
-                request.headers.get(PORTAL_CSRF_HEADER),
-            )
+            !validWealthCsrf(csrf, request.headers.get(PORTAL_CSRF_HEADER))
         )
             throw new WealthAccessError("Reload the page and try again", 403);
+
         const parsed = commandSchema.safeParse(await readWealthJson(request));
         if (!parsed.success)
             throw new WealthAccessError(
@@ -77,14 +84,66 @@ export async function POST(request: NextRequest) {
                 "Stripe is disabled by the administrator",
                 409,
             );
-        if (command.action === "connect") {
+        if (
+            command.action === "prepare-connect" ||
+            command.action === "connect"
+        ) {
             if (!stripeEncryptionReady())
                 throw new WealthAccessError(
                     "The administrator must configure STASH_ENCRYPTION_KEY before connecting Stripe",
                     503,
                 );
+            const owner = `${user}:${csrf}`;
+            if (
+                (command.action === "prepare-connect" || command.sealedKey) &&
+                !isSecureOrigin(request.headers.get("origin") ?? "")
+            )
+                throw new WealthAccessError(
+                    "Open Stash over HTTPS or on this computer to add a Stripe key",
+                    403,
+                );
+
+            if (command.action === "prepare-connect") {
+                const recipient = await recipients.issue(
+                    owner,
+                    "stripe-connect",
+                    request.signal,
+                    user,
+                );
+                if (!recipient)
+                    throw new WealthAccessError(
+                        "Wait a minute before requesting another Stripe key exchange",
+                        429,
+                    );
+
+                return NextResponse.json(recipient, { headers });
+            }
+
+            let key: string | undefined;
+            if (command.sealedKey) {
+                // Consume the recipient only for the browser and owner that requested it.
+                const opened = await recipients.open(
+                    owner,
+                    "stripe-connect",
+                    command.sealedKey,
+                );
+                if (opened.status === "expired")
+                    throw new WealthAccessError(
+                        "The Stripe key exchange expired. Try again",
+                        409,
+                    );
+                const secret = stripeSecret.safeParse(
+                    opened.status === "opened" ? opened.value : null,
+                );
+                if (!secret.success)
+                    throw new WealthAccessError(
+                        "Use a restricted Stripe key",
+                        400,
+                    );
+                key = secret.data.key;
+            }
+
             await authorizeStripeAttempt(user);
-            let key = command.key;
             if (!key) {
                 let stored: { stripe_api_key: string | null } | null;
                 try {
@@ -169,4 +228,4 @@ export async function POST(request: NextRequest) {
             { status: 503, headers },
         );
     }
-}
+};
