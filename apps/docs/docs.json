@@ -50,6 +50,27 @@
               "features/budgeting/bills-calendar",
               "features/budgeting/bill-matching"
             ]
+          },
+          {
+            "group": "Wealth",
+            "pages": [
+              "features/wealth/property",
+              "features/wealth/vehicles",
+              "features/wealth/other-assets",
+              "features/wealth/liabilities",
+              "features/wealth/investments",
+              "features/wealth/superannuation",
+              "features/wealth/history"
+            ]
+          },
+          {
+            "group": "Plan ahead",
+            "pages": [
+              "features/planning/goals",
+              "features/planning/salary-tax",
+              "features/planning/scenarios",
+              "features/planning/fifo"
+            ]
           }
         ]
       },
