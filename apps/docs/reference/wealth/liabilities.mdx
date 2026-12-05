@@ -1,0 +1,48 @@
+---
+title: Liability balances and forecasts
+sidebarTitle: Liabilities
+description: Look up debt types, terms, balance sources, repayments and the assumptions behind liability performance.
+keywords: [liability, automatic balance, credit card minimum, loan terms, repayment projection]
+---
+
+**Liabilities** tracks a debt's balance, terms and repayments. The current balance comes from your manual record or the latest saved observation from a linked bank account. The repayment schedule also contributes to **Budget**. [Track liabilities and repayments](/features/wealth/liabilities)
+
+## Debt fields
+
+<Frame caption="The fields for a new manually tracked liability">
+  <img src="/images/screenshots/wealth/add-liability.png" alt="Add new liability form showing the linked account, starting and current balances, interest rate and repayment schedule." />
+</Frame>
+
+| Field | Options and behaviour |
+| --- | --- |
+| **Liability nickname** | The name in the liabilities list, asset links and budget, up to 160 characters. |
+| **Debt type** | **Mortgage**, **Vehicle finance**, **Personal loan**, **Credit card** or **Other**. The type changes the terms the form asks for. |
+| **Linked loan account** | An eligible saved loan or card account, or **No bank account — track manually**. Use the account that carries the debt. |
+| **Currency** | The debt currency. For a linked account, use its currency. |
+| **Original amount borrowed** / **Credit limit** | The starting principal for a loan or the limit for revolving credit. |
+| **Current balance owing** | What remains owed. If you use automatic tracking, the linked bank account supplies the balance. |
+| **Interest rate** | The annual interest rate as a percentage. |
+| **Rate type** | **Variable**, **Fixed** or **Not specified**. Stash uses it to determine which rate scenarios it can show. |
+| **Loan start date** | The original loan start. It helps place the balance and terms in historical views. |
+| **Minimum payment** and frequency | The lender's scheduled amount for one period. Choose weekly, fortnightly, monthly, every two months, quarterly or yearly for a manual loan. |
+| **Next repayment date** | The anchor for scheduled dates in **Bills calendar**. |
+| **Repayment type** | **Principal and interest**, **Interest only** or **Not specified**. The choice affects which payoff estimates Stash can make. |
+| **Contractual end date** | The agreed loan end date, if known. It must be on or after the start. |
+
+For a credit card, enter the monthly **Percentage** of the balance owing and optionally a **Baseline floor**. Stash uses the greater of those amounts, up to the amount owed. For example, 2% of $500 gives $10. With a $25 floor, the planned minimum is $25. A $12 balance caps it at $12.
+
+## Balance and term sources
+
+- **Manual — update with recorded repayments** uses your saved balance and principal entries. When recording a repayment, enter **Principal paid**, **Interest paid**, **Fees paid** and **Payment date** from the statement. Only the principal lowers the balance. For $500 split into $350 principal, $140 interest and $10 fees, the balance drops by $350.
+- **Automatic — use the linked bank account** uses the latest saved bank balance. A stale or unavailable feed can leave the value out of date or unknown. Bank payment activity is available in **Transactions**. A manual principal, interest and fee breakdown requires manual tracking.
+- A linked bank account can supply terms even when you choose the balance source separately. Use the field's sync or unlock control for **Original amount borrowed**, **Interest rate**, **Rate type**, **Loan start date**, **Minimum payment**, **Repayment type** and **Contractual end date** when the provider supplies them. Use manual values for terms you want to manage.
+
+Archiving a liability takes it out of the active plan. If a property, vehicle or asset still depends on the link, review its finance relationship first. Recorded repayments remain in **History → Repayments**.
+
+## Liability performance
+
+**Explore repayments** separates saved balances and payments from modelled values. A loan needs a known balance, rate and regular repayment terms to project payoff. Revolving credit and interest-only loans lack the principal repayment terms for this estimate. A repayment that doesn't cover interest can leave the debt unpaid at the 50-year horizon.
+
+The current-rate forecast holds the rate constant, uses the saved frequency and dates, and includes any separately scheduled monthly extra from Budget. If the next date is missing, Stash can estimate it from the cadence. Check the assumptions and interest details before comparing with a lender statement.
+
+For eligible variable-rate AUD mortgages, the lower and higher cases use the historical 10th and 90th percentiles of rolling 12-month changes. They move to their adjusted rates over the first 365 days and hold them thereafter. These cases show how results respond to different rates. The dates remain estimates and don't predict the next rate decision. [Accelerated payoff](/reference/budget/items#accelerated-payoff)

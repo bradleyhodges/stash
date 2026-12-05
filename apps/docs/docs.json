@@ -117,6 +117,18 @@
               "reference/budget/bill-matching",
               "reference/budget/recurring-suggestions"
             ]
+          },
+          {
+            "group": "Wealth and history",
+            "pages": [
+              "reference/wealth/property",
+              "reference/wealth/vehicles",
+              "reference/wealth/other-assets",
+              "reference/wealth/liabilities",
+              "reference/wealth/investments",
+              "reference/wealth/superannuation",
+              "reference/wealth/net-worth"
+            ]
           }
         ]
       },

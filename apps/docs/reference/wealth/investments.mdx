@@ -1,0 +1,44 @@
+---
+title: Holdings, trades and distributions
+sidebarTitle: Investments
+description: Look up investment types, trade limits, valuation sources and dividend details.
+keywords: [portfolio, holdings, trades, ETF, market price, brokerage, dividends]
+---
+
+**Investments** tracks units held, a dated price and separate records of trades and distributions. A holding's value in net worth is units held × current price per unit. [Record trades and investment income](/features/wealth/investments)
+
+## Holding and trade fields
+
+| Field | Options and behaviour |
+| --- | --- |
+| **Holding name** | A name up to 160 characters for a new holding. |
+| **Exchange and symbol** | The symbol that identifies the holding, up to 32 characters. Include the exchange when needed to distinguish it. |
+| **Holding type** | **ETF** by default, **Share**, **Managed fund**, **Cryptocurrency** or **Other**. |
+| **Currency** | The currency of the holding's amounts and price. Trades must match the existing holding's symbol, type and currency. |
+| **Trade type** | **Buy** adds units. **Sell** reduces units on an existing holding. A sale can't exceed the units held. |
+| **Trade date** | Use a date on or after the latest recorded trade for that holding. Enter historical transactions oldest first. |
+| **Units** | Positive number of units with up to eight decimal places. |
+| **Price per unit** | The price for one unit, with up to eight decimal places. On the first purchase this also supplies the holding's opening price and date. |
+| **Brokerage and fees** | The transaction costs in the holding's currency. They remain recorded on the trade. |
+
+If you buy 10 units at $14.50 for $145 plus $5 brokerage, the trade records 10 units, $14.50 per unit and $5 in fees. An updated valuation of $16 per unit gives a holding value of $160. Use the **Trades** view for transaction history and the **Holdings** view for current units and value.
+
+## Holding prices
+
+| **Price source** | How the value is set |
+| --- | --- |
+| **Enter a price** | Enter **Price per unit** and **Price date**. The date can't precede the current price date. Saving selects the manual source. |
+| **Stash Pro** | Available for eligible holdings with market data enabled. BTC and ETH cryptocurrency holdings support this option. Check the provider observation and exchange rate date where shown. |
+
+After a price refresh, check the observation date. Cached prices remain usable if no new quote is available. In the wealth summary, an open holding's price needs attention when it's missing a date or older than seven days. [Net worth and snapshots](/reference/wealth/net-worth)
+
+## Dividends and distributions
+
+| Field | What it records |
+| --- | --- |
+| **Gross distribution** | The payment before withholding. |
+| **Payment date** | The payment's date. |
+| **Tax withheld** | The tax deducted from the payment. For $100 gross and $15 withheld, the cash payment is $85. |
+| **Franking credits** | The credit amount shown on the statement. Record it separately from the cash payment. |
+
+A distribution leaves the holding's units unchanged. If you reinvest it, also record the purchase adding the new units. The independent FIFO calculator matches disposal units to purchase lots when you enter a sequence for analysis. [FIFO scenarios](/features/planning/fifo)

@@ -1,0 +1,44 @@
+---
+title: Net worth and snapshots
+sidebarTitle: Net worth and history
+description: Reconcile the net worth calculation, missing balances, stale values and what Stash saves in a snapshot.
+keywords: [net worth, snapshots, reporting currency, incomplete balances, investable assets]
+---
+
+Stash calculates net worth as assets plus superannuation minus liabilities, in one reporting currency. **Overview** uses current saved records. **History** shows totals and observations saved on earlier dates. [Understand net worth and history](/features/wealth/history)
+
+## Calculation
+
+| Component | Included amounts |
+| --- | --- |
+| Assets | Positive bank balances, recorded property, vehicle and other asset values, and current investment units × price. A linked, automatically tracked credit account with a positive balance also contributes the credit. |
+| Superannuation | Saved super statement balances. Contribution entries stay in their own history. |
+| Liabilities | Effective debt balances and negative bank balances without a linked liability. A bank account linked to a liability is included through that record to avoid double counting. |
+| Investable assets | The accessible asset figure used for planning. It includes cash, investments and eligible other assets. Vehicles, primary residences and superannuation are outside this figure. |
+
+For example, $620,000 in property, $25,000 in cash, $45,000 in investments and $70,000 in super, less a $330,000 mortgage, gives $430,000. Linking the mortgage to the property shows $290,000 of equity for the property. The mortgage appears once in the overall calculation.
+
+Stash leaves records in other currencies out of a reporting total and lists the excluded currencies. A property or market quote can be converted when an eligible data feed saves it in the record's currency. The summary then uses that saved amount.
+
+## Coverage and freshness
+
+| Record | When it can make the total incomplete |
+| --- | --- |
+| Bank account or automatically tracked liability | A missing balance or date, a stale or unavailable provider observation, or an observation older than two days. |
+| Property, vehicle or other asset | A missing valuation date or one older than 90 days. |
+| Investment with units held | A missing price date or one older than seven days. |
+| Super account | A missing balance date or one older than 90 days. |
+
+Old recorded values can still appear in the total. Missing values contribute no amount and are flagged. Review the record date and the **Incomplete balances** notice before comparing totals.
+
+## Overview and History
+
+The **Net worth** chart has **1M**, **3M**, **1Y** and **All**. The period ends at the latest saved snapshot in the reporting currency. With two or more complete points, Stash compares the first and last visible amounts. An incomplete point can appear in the chart while change figures are unavailable. For a start value of zero, the change amount is available without a percentage.
+
+| **History** view | What it keeps |
+| --- | --- |
+| **Net worth** | Automatic daily totals. The first day of the month can include a breakdown of the recorded assets, bank accounts, investments, super and liabilities. Open that day's monthly breakdown to check the individual values. |
+| **Asset values** | Dated valuations for individual assets. A newer value changes the current asset record and adds another observation. |
+| **Repayments** | Recorded principal, interest and fees for liability payments. |
+
+A snapshot records the values Stash knew on capture day. Later price, balance and classification updates affect later totals. If the chart is empty, check the reporting currency and wait for the scheduled snapshot when your data is ready. [Jobs and logs](/operations/jobs-and-logs)
