@@ -99,7 +99,21 @@ export type CredentialPurpose =
     | "pro-activation"
     | "sign-in"
     | "stripe-connect"
+    | "instance-settings"
+    | "notification-settings"
+    | "admin-notification-settings"
     | `setup-${SetupCredentialOperation}`;
+
+// Settings patches retain their existing 16 KiB application limit.
+export const settingsCredentialPlaintextLimit = 16_384;
+const settingsCredentialCiphertextLimit = Math.ceil(
+    ((settingsCredentialPlaintextLimit + 16) * 4) / 3,
+);
+export const settingsCredentialBodyLimit =
+    settingsCredentialCiphertextLimit + 2304;
+export const settingsCredentialEnvelope = credentialEnvelope.extend({
+    ciphertext: z.base64url().min(24).max(settingsCredentialCiphertextLimit),
+});
 
 /** Bind the HPKE context to the operation and recipient that issued it. */
 const credentialInfo = (purpose: CredentialPurpose, recipientId: string) =>

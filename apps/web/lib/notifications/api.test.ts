@@ -1,7 +1,12 @@
 import { InstanceConfigError } from "@repo/database/instance-config/resolve";
+import {
+    credentialRecipient,
+    sealCredentials,
+} from "@repo/shared/recovery-key-transport.ts";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/instance-config", () => ({
     getInstanceConfig: async () => ({ instance_url: "" }),
 }));
@@ -14,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     read: vi.fn(),
     write: vi.fn(),
     adminRead: vi.fn(),
+    requireAdmin: vi.fn(),
     adminWrite: vi.fn(),
     report: vi.fn(),
 }));
@@ -33,6 +39,7 @@ vi.mock("@repo/notifications/store", () => ({
     readUserSettings: mocks.read,
     updateUserSettings: mocks.write,
     readAdminSettings: mocks.adminRead,
+    requireAdmin: mocks.requireAdmin,
     updateAdminSettings: mocks.adminWrite,
 }));
 const { notificationRoute } = await import("./api");
@@ -42,6 +49,7 @@ const personal = notificationRoute(false),
     admin = notificationRoute(true);
 const token = "a".repeat(128);
 const body = { action: "preferences", version: 0, preferences: {} };
+const fixtureWebhook = `https://discord.com/api/webhooks/${"0".repeat(17)}/${"a".repeat(40)}`;
 const request = (
     payload: unknown = body,
     headers: Record<string, string> = {},
@@ -61,6 +69,60 @@ describe("notification API boundaries", () => {
     beforeEach(() => {
         vi.resetAllMocks();
         mocks.user.mockResolvedValue("verified-user");
+        mocks.requireAdmin.mockResolvedValue(undefined);
+    });
+    it("refuses a new personal webhook outside the credential exchange", async () => {
+        const response = await personal.POST(
+            request({
+                ...body,
+                discordWebhook: fixtureWebhook,
+            }),
+        );
+        expect(response.status).toBe(400);
+        expect(mocks.write).not.toHaveBeenCalled();
+    });
+    it("keeps browser push credentials sealed and binds the exchange to the notification route", async () => {
+        const input = {
+            action: "subscribe",
+            label: "Fixture browser",
+            subscription: {
+                endpoint: "https://fcm.googleapis.com/fcm/send/fixture",
+                keys: { p256dh: "a".repeat(87), auth: "b".repeat(22) },
+            },
+        };
+        expect((await personal.POST(request(input))).status).toBe(400);
+        const issued = await personal.POST(
+            request({ requestCredentialRecipient: true }),
+        );
+        expect(issued.status).toBe(200);
+        const recipient = credentialRecipient.parse(await issued.json());
+        const sealedCredentials = await sealCredentials(
+            "notification-settings",
+            recipient,
+            input,
+        );
+        expect((await admin.POST(request({ sealedCredentials }))).status).toBe(
+            400,
+        );
+        expect(mocks.adminWrite).not.toHaveBeenCalled();
+        expect(
+            (await personal.POST(request({ sealedCredentials }))).status,
+        ).toBe(200);
+        expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
+            "verified-user",
+            input,
+        );
+    });
+    it("checks the live administrator role before issuing a notification recipient", async () => {
+        mocks.requireAdmin.mockRejectedValue(
+            new NotificationError("Administrator access required", 403),
+        );
+        const response = await admin.POST(
+            request({ requestCredentialRecipient: true }),
+        );
+        expect(response.status).toBe(403);
+        expect(await response.json()).not.toHaveProperty("publicKey");
+        expect(mocks.adminWrite).not.toHaveBeenCalled();
     });
     it("requires authentication before any settings access", async () => {
         mocks.user.mockRejectedValue(new WealthAccessError("Sign in", 401));
