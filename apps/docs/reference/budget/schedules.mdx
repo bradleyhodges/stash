@@ -12,7 +12,7 @@ The **Bills calendar** combines dated budget items, take-home pay, rental income
 | --- | --- |
 | **Weekly**, **Fortnightly**, **Every four weeks** | Every 7, 14 or 28 days from the scheduled starting date. A weekly employment record can use its configured weekday when there's no explicit next pay date. |
 | **Monthly**, **Every two months**, **Quarterly**, **Yearly** | The chosen day of the month every 1, 2, 3 or 12 months. When that day is missing, Stash uses the last day of that month. The original day returns in subsequent months where it exists. |
-| **Twice monthly** | Two configured days within each month. Both paydays are required. A payday beyond the length of a short month falls on its last day. |
+| **Twice monthly** | Two configured days within each month. Both paydays are required. A payday beyond the length of a short month falls on its last day. If both fall on the same date after this adjustment, Stash counts both payment slots. |
 
 For example, a monthly item beginning on 31 January 2027 falls on 28 February, 31 March and 30 April. A fortnightly item beginning on 8 January recurs on 22 January and 5 February.
 
@@ -31,6 +31,10 @@ The date for a manual item starts its regular recurrence. An additional date can
 | Missing schedule notice | A visible source that overlaps the month needs an amount or schedule, or has an issue. Review the affected item in **Budget**. |
 
 An item needs a schedule, a non-zero amount and **Show in the bills calendar** turned on. When a linked source has a known amount and no date, its amount can still contribute to the budget average. The start of the calendar week follows your preference. [Preferences](/features/preferences)
+
+## Income and outgoings by month
+
+This chart covers the last three months, this month and the next 12 months. It adds scheduled payments in the reporting currency, using their saved dates and calendar visibility. Historical totals use available schedules. For a past bank movement, check **Transactions**. Use **View monthly amounts** for the table of scheduled income, outgoings and differences.
 
 ## Calendar visibility and reminders
 

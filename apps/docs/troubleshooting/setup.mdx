@@ -29,3 +29,9 @@ If the message indicates the service is unavailable, check outbound connectivity
 Compare the full origin in the address bar with `STASH_INSTANCE_URL`, including `http` or `https` and any port. If you use a reverse proxy, verify the forwarded host and scheme and the [trusted proxy setting](/operations/deployment-settings#put-stash-behind-https). Recreate the container after an environment change, then open only the intended address.
 
 For **Incorrect username or password**, check the Stash username you created during setup. If the deployment already has an administrator, use that account or ask the operator. Stash closes first-run setup once it has been configured or already has users.
+
+## Forgotten username or password
+
+Check the instance address before looking up the saved credential. If you're still signed in on another device, keep that session open while checking **Settings → Preferences → Your account** and any saved login on the device. An administrator can check the username and role under **Settings → Application → Users**.
+
+After restoring an archive, use a username and password from the source instance. If nobody has the credential, preserve the existing volumes and archives and ask the operator for help with the instance. A fresh setup starts a different instance. [Users and access](/operations/users) · [Backup and recovery options](/reference/admin/backups)

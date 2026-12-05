@@ -91,6 +91,7 @@
           {
             "group": "Bank activity",
             "pages": [
+              "reference/money/overview",
               "reference/money/accounts",
               "reference/money/transactions",
               "reference/money/cash-flow",
@@ -192,6 +193,16 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/setup",
+      "destination": "/reference/admin/setup",
+      "permanent": true
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/troubleshooting/setup#forgotten-username-or-password",
+      "permanent": true
+    },
     {
       "source": "/budget/item/priority",
       "destination": "/features/budgeting/priorities",
