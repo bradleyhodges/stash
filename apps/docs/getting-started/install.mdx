@@ -13,171 +13,176 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
 - You will need a Linux host with both [Docker Engine](https://docs.docker.com/engine/install/ubuntu/) and [Docker Compose](https://docs.docker.com/compose/install/linux/#install-using-the-repository) installed. If you prefer to use [Docker Desktop on Windows](https://docs.docker.com/desktop/setup/install/windows-install/), you can do so by running it in Linux container mode.
 - Sign up for a [Redbark account](https://redbark.com/) and select a plan with API access (the [Developer plan](https://redbark.com/pricing) is available for A$16/month). You'll need it to finish [first-run setup](/getting-started/set-up).
 
-## Create the Stash data folders
+## Get started
 
-First, go to the folder that you want Stash to run in. If you don't have one, or you're not sure where to put it, create a new folder in your home directory called `stash`:
+<Steps titleSize="h3">
+  <Step title="Create the Stash data folders" id="create-folders">
+    First, go to the folder that you want Stash to run in. If you don't have one, or you're not sure where to put it, create a new folder in your home directory called `stash`:
 
-<CodeGroup>
-```bash bash
-mkdir -p ~/stash && cd ~/stash
-```
+    <CodeGroup>
+    ```bash bash
+    mkdir -p ~/stash && cd ~/stash
+    ```
 
-```powershell PowerShell 7
-New-Item -ItemType Directory -Path ~/.stash -Force
-Set-Location ~/.stash
-```
-</CodeGroup>
+    ```powershell PowerShell 7
+    New-Item -ItemType Directory -Path ~/.stash -Force
+    Set-Location ~/.stash
+    ```
+    </CodeGroup>
 
-Create the folders that Stash will use to store its data and restrict access to them:
+    Then, while still inside the `stash` folder, create the folders that Stash will use to store its data and restrict access to them:
 
-<CodeGroup>
-```bash bash
-mkdir -p data/{postgres,stash} data/stash/{storage,logs}
-chmod 700 data/postgres data/stash data/stash/storage data/stash/logs
-```
+    <CodeGroup>
+    ```bash bash
+    mkdir -p data/{postgres,stash} data/stash/{storage,logs}
+    chmod 700 data/postgres data/stash data/stash/storage data/stash/logs
+    ```
 
-```powershell PowerShell 7
-New-Item -ItemType Directory -Path data/postgres -Force
-New-Item -ItemType Directory -Path data/stash -Force
-New-Item -ItemType Directory -Path data/stash/storage -Force
-New-Item -ItemType Directory -Path data/stash/logs -Force
-```
-</CodeGroup>
+    ```powershell PowerShell 7
+    New-Item -ItemType Directory -Path data/postgres -Force
+    New-Item -ItemType Directory -Path data/stash -Force
+    New-Item -ItemType Directory -Path data/stash/storage -Force
+    New-Item -ItemType Directory -Path data/stash/logs -Force
+    ```
+    </CodeGroup>
+  </Step>
 
-## Generate your secrets
+  <Step title="Generate your secrets" id="generate-secrets">
+    Create a plain-text file named `.env` with no file extension. This is where you will store the secrets required by Stash.
 
-Create a plain-text file named `.env` with no file extension. This is where you will store the secrets required by Stash.
+    <CodeGroup>
+    ```bash bash
+    cat >> .env <<EOF
+    STASH_ENCRYPTION_KEY=$(openssl rand -hex 32)
+    AUTH_SECRET=$(openssl rand -hex 32)
+    PG_PASSWORD=$(openssl rand -hex 32)
+    DB_PASSWORD=$(openssl rand -hex 32)
+    EOF
+    ```
 
-<CodeGroup>
-```bash bash
-cat >> .env <<EOF
-STASH_ENCRYPTION_KEY=$(openssl rand -hex 32)
-AUTH_SECRET=$(openssl rand -hex 32)
-PG_PASSWORD=$(openssl rand -hex 32)
-DB_PASSWORD=$(openssl rand -hex 32)
-EOF
-```
+    ```powershell PowerShell 7
+    @"
+    STASH_ENCRYPTION_KEY=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
+    AUTH_SECRET=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
+    PG_PASSWORD=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
+    DB_PASSWORD=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
+    "@ | Add-Content -Path .env -Encoding utf8
+    ```
+    </CodeGroup>
 
-```powershell PowerShell 7
-@"
-STASH_ENCRYPTION_KEY=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
-AUTH_SECRET=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
-PG_PASSWORD=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
-DB_PASSWORD=$([Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant())
-"@ | Add-Content -Path .env -Encoding utf8
-```
-</CodeGroup>
+    Restrict access to your `.env` file so that other users on your system cannot read or modify your secrets.
 
-Restrict access to your `.env` file so that other users on your system cannot read or modify your secrets.
+    <CodeGroup>
+    ```bash bash
+    chmod 600 .env
+    ```
 
-<CodeGroup>
-```bash bash
-chmod 600 .env
-```
+    ```powershell PowerShell 7
+    icacls .env /inheritance:r /grant:r "${env:USERNAME}:(R,W)" "SYSTEM:(F)" "BUILTIN\Administrators:(F)"
+    ```
+    </CodeGroup>
 
-```powershell PowerShell 7
-icacls .env /inheritance:r /grant:r "${env:USERNAME}:(R,W)" "SYSTEM:(F)" "BUILTIN\Administrators:(F)"
-```
-</CodeGroup>
+    <Warning>
+      Keep your `.env` file secure and retain a secure backup. In particular, losing or changing your `STASH_ENCRYPTION_KEY` may render previously encrypted data permanently inaccessible.
+    </Warning>
+  </Step>
 
-<Warning>
-  Keep your `.env` file secure and retain a secure backup. In particular, losing or changing your `STASH_ENCRYPTION_KEY` may render previously encrypted data permanently inaccessible.
-</Warning>
+  <Step title="Create the Docker Compose file" id="create-compose-file">
+    Next, create a file named `docker-compose.yaml` in the same folder. This file tells Docker which images and settings to use and where to keep the app and database data:
 
-## Create the Docker Compose file
+    <CodeGroup>
+    ```bash bash
+    touch docker-compose.yaml
+    ```
 
-Next, create a file named `docker-compose.yaml` in the same folder. This file tells Docker which images and settings to use and where to keep the app and database data:
+    ```powershell PowerShell 7
+    New-Item -ItemType File -Path docker-compose.yaml -Force
+    ```
+    </CodeGroup>
 
-<CodeGroup>
-```bash bash
-touch docker-compose.yaml
-```
+    Then, edit the `docker-compose.yaml` file and paste the following content into it:
 
-```powershell PowerShell 7
-New-Item -ItemType File -Path docker-compose.yaml -Force
-```
-</CodeGroup>
+    ```yaml docker-compose.yaml
+    services:
+      stash:
+        image: ghcr.io/bradleyhodges/stash:latest
+        container_name: stash
+        ports:
+          - "${STASH_WEB_PORT:-6350}:6350"
+        stop_grace_period: 30s
+        security_opt: ["no-new-privileges:true"]
+        cap_drop: ["ALL"]
+        environment:
+          STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
+          AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
+          STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
+          STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
+          DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
+          PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
+        depends_on:
+          postgres:
+            condition: service_healthy
+        volumes:
+          - ./data/stash:/data
+        restart: unless-stopped
+        networks:
+            - stash-network
 
-Finally, edit the `docker-compose.yaml` file and paste the following content into it:
-
-```yaml docker-compose.yaml
-services:
-  stash:
-    image: ghcr.io/bradleyhodges/stash:latest
-    container_name: stash
-    ports:
-      - "${STASH_WEB_PORT:-6350}:6350"
-    stop_grace_period: 30s
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: ["ALL"]
-    environment:
-      STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
-      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
-      STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
-      STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
-      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
-    depends_on:
       postgres:
-        condition: service_healthy
-    volumes:
-      - ./data/stash:/data
-    restart: unless-stopped
+          image: postgres:18-bookworm@latest
+          container_name: stash-db
+          networks:
+            - stash-network
+          shm_size: 512mb
+          ulimits:
+            nofile:
+                soft: 65536
+                hard: 65536
+          environment:
+            POSTGRES_USER: stash_admin
+            POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex value}
+            STASH_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a different random hex value}
+            POSTGRES_DB: stash
+          secrets:
+            - runtime-db-password
+          volumes:
+            - ./data/postgres:/var/lib/postgresql
+          healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U stash_admin -d stash"]
+            interval: 5s
+            timeout: 5s
+            retries: 12
+          restart: unless-stopped
+
     networks:
-        - stash-network
+      stash-network:
+        driver: bridge
+    ```
+  </Step>
+  
+  <Step title="Start the containers" id="start-containers">
+    In the same terminal window, start the containers and check that both services are healthy:
 
-  postgres:
-      image: postgres:18-bookworm@latest
-      container_name: stash-db
-      networks:
-        - stash-network
-      shm_size: 512mb
-      ulimits:
-        nofile:
-            soft: 65536
-            hard: 65536
-      environment:
-        POSTGRES_USER: stash_admin
-        POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex value}
-        STASH_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a different random hex value}
-        POSTGRES_DB: stash
-      secrets:
-        - runtime-db-password
-      volumes:
-        - ./data/postgres:/var/lib/postgresql
-      healthcheck:
-        test: ["CMD-SHELL", "pg_isready -U stash_admin -d stash"]
-        interval: 5s
-        timeout: 5s
-        retries: 12
-      restart: unless-stopped
+    <CodeGroup>
+    ```bash bash
+    docker compose up -d
+    ```
+    </CodeGroup>
 
-networks:
-  stash-network:
-    driver: bridge
-```
+    On Windows, you can use the Docker Desktop GUI to start the containers.
+  </Step>
 
-## Start Stash
+  
+  <Step title="Open the Stash web interface" id="open-web-interface">
+    Finally, open `http://<your-docker-host>:6350` in a browser on the Docker host (replace `<your-docker-host>` with the hostname or IP address of the Docker host). 
 
-In the same terminal window, start the containers and check that both services are healthy:
+    The first time you start Stash, it may take a few minutes to initialize the database and finish starting up. Once the web interface is ready, you'll see a Welcome screen with options on how to continue.
 
-<CodeGroup>
-```bash bash
-docker compose up -d
-```
-</CodeGroup>
+    You can either choose *Set up your Stash instance* to [create your sign-in](/getting-started/set-up), or *Upload backup* to [recover or restore an existing installation](/features/backups#restore-an-archive).
 
-On Windows, you can use the Docker Desktop GUI to start the containers.
-
-## Open the Stash web interface
-
-Open `http://<your-docker-host>:6350` in a browser on the Docker host (replace `<your-docker-host>` with the hostname or IP address of the Docker host). 
-
-The first time you start Stash, it may take a few minutes to initialize the database and finish starting up. Once the web interface is ready, you'll see a Welcome screen with options on how to continue.
-
-You can either choose *Set up your Stash instance* to [create your sign-in](/getting-started/set-up), or *Upload backup* to [recover or restore an existing installation](/features/backups#restore-an-archive).
-
-<Tip>For a permanent remote address or a different host port, see [Deployment settings](/operations/deployment-settings).</Tip>
+    <Tip>For a permanent remote address or a different host port, see [Deployment settings](/operations/deployment-settings).</Tip>
+  </Step>
+</Steps>
 
 ## Troubleshooting
 
