@@ -485,11 +485,11 @@ importers:
         specifier: ^5.108.1
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@ui-sdk/core':
-        specifier: 0.1.0-beta.17
-        version: 0.1.0-beta.17
+        specifier: 0.1.0-beta.20
+        version: 0.1.0-beta.20
       '@ui-sdk/react':
-        specifier: 0.1.0-beta.17
-        version: 0.1.0-beta.17(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.1.0-beta.20
+        version: 0.1.0-beta.20(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.20)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       animate.css:
         specifier: ^4.1.1
         version: 4.1.1
@@ -805,11 +805,11 @@ importers:
         specifier: ^3.52.0
         version: 3.53.0(react@19.3.1)
       '@ui-sdk/core':
-        specifier: 0.1.0-beta.17
-        version: 0.1.0-beta.17
+        specifier: 0.1.0-beta.20
+        version: 0.1.0-beta.20
       '@ui-sdk/react':
-        specifier: 0.1.0-beta.17
-        version: 0.1.0-beta.17(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.1.0-beta.20
+        version: 0.1.0-beta.20(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.20)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       canvas-confetti:
         specifier: ^1.9.4
         version: 1.9.4
@@ -5986,14 +5986,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@ui-sdk/core@0.1.0-beta.17':
-    resolution: {integrity: sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg==}
+  '@ui-sdk/core@0.1.0-beta.20':
+    resolution: {integrity: sha512-LuC5Ks+chWV5vEpjZFPWsYVnngIkZQFUC3HHGNVdRQyLVKfSZv/Hd7zotzRa0pnoN2BWcNk33ipe2G7dZYzZxg==}
 
-  '@ui-sdk/react@0.1.0-beta.17':
-    resolution: {integrity: sha512-oAJu+/e8woA5gboO28nm3aiO2qZbjccGc8hukCijSz3biX71AYBw8mo14HkMAZUuPlbSnzVAuNYQMaW0z8vsrw==}
+  '@ui-sdk/react@0.1.0-beta.20':
+    resolution: {integrity: sha512-5Wko7qSDgKwbg40ynHDCt1VgYo1nZlmHOj+VSJruTOyJqRnvJ3sHUV21Bz6epsgAh0BapCGjpIoc3qdQviJ4ig==}
     peerDependencies:
       '@types/react': 19.3.3
-      '@ui-sdk/core': ^0.1.0-beta.17
+      '@ui-sdk/core': ^0.1.0-beta.20
       react: '>=19'
       react-dom: '>=19'
     peerDependenciesMeta:
@@ -15629,11 +15629,11 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@ui-sdk/core@0.1.0-beta.17': {}
+  '@ui-sdk/core@0.1.0-beta.20': {}
 
-  '@ui-sdk/react@0.1.0-beta.17(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.17)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ui-sdk/react@0.1.0-beta.20(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.20)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ui-sdk/core': 0.1.0-beta.17
+      '@ui-sdk/core': 0.1.0-beta.20
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
