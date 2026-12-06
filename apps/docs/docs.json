@@ -1,19 +1,75 @@
 {
-  "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "Stash",
   "colors": {
-    "primary": "#114DF7"
+    "primary": "#114DF7",
+    "light": "#5699FF",
+    "dark": "#1533B8"
   },
   "logo": {
-    "light": "/images/wordmark-light.svg",
-    "dark": "/images/wordmark-dark.svg"
+    "light": "/images/logo@colour.svg",
+    "dark": "/images/logo@white.svg"
+  },
+  "favicon": {
+    "light": "/images/icon@colour.svg",
+    "dark": "/images/icon@white.svg"
+  },
+  "background": {
+    "decoration": "windows"
+  },
+  "navbar": {
+    "primary": {
+      "type": "button",
+      "label": "Stash Pro",
+      "href": "https://usestash.net/#pro"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/bradleyhodges/stash"
+    }
+  },
+  "fonts": {
+    "heading": {
+      "family": "Poppins",
+      "weight": 700
+    },
+    "body": {
+      "family": "Inter"
+    }
   },
   "icons": {
     "library": "tabler"
   },
-  "favicon": "/images/favicon.svg",
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "mcp",
+      "cursor",
+      "vscode"
+    ],
+    "display": "header"
+  },
+  "$schema": "https://mintlify.com/docs.json",
   "navigation": {
+    "global": {
+      "anchors": [
+        {
+          "anchor": "About Stash",
+          "icon": "book-2",
+          "href": "https://usestash.net/"
+        },
+        {
+          "anchor": "GitHub",
+          "icon": "brand-github",
+          "href": "https://github.com/bradleyhodges/stash"
+        }
+      ]
+    },
     "groups": [
       {
         "group": "Getting started",
