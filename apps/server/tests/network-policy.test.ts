@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import type {
     RecordWithTtl,
     ResolveOptions,
@@ -6,15 +7,31 @@ import type {
 } from "node:dns";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import {
+    createServer as createHttpsServer,
+    get as httpsGet,
+    type ServerOptions,
+} from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
+import { promisify } from "node:util";
 
+import { createNetworkClient } from "@repo/network/client";
 import type { NetworkSettings } from "@repo/network/settings";
+import {
+    chaChaTls,
+    hybridTls,
+    type TlsPolicy,
+    tlsErrorCause,
+} from "@repo/network/tls";
 
 import { createProNetwork } from "../src/services/network-policy.js";
+import { ProError } from "../src/services/pro/errors.js";
 import { createProService } from "../src/services/pro/service.js";
+import { proFixtureKey } from "./pro/state-fixture.js";
 
 const settings: NetworkSettings = {
     is_network_use_dns_cache: true,
@@ -52,6 +69,226 @@ const entitlement = {
         checkedAt: "2026-10-28T00:00:00Z",
     },
 };
+
+test("Pro HTTPS requires ChaCha20 and hybrid key agreement while verifying the peer identity", async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "stash-pro-tls-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const keyPath = join(directory, "localhost.key");
+    const certPath = join(directory, "localhost.crt");
+    try {
+        await promisify(execFile)(
+            "openssl",
+            [
+                "req",
+                "-new",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-batch",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+                "-addext",
+                "subjectAltName=DNS:localhost",
+                "-keyout",
+                keyPath,
+                "-out",
+                certPath,
+            ],
+            { windowsHide: true },
+        );
+    } catch (error) {
+        if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "ENOENT"
+        ) {
+            t.skip(
+                "OpenSSL is unavailable to generate a disposable test certificate",
+            );
+            return;
+        }
+        throw error;
+    }
+
+    const [key, cert] = await Promise.all([
+        readFile(keyPath, "utf8"),
+        readFile(certPath, "utf8"),
+    ]);
+    const trusted = getCACertificates("default");
+    setDefaultCACertificates([...trusted, cert]);
+    t.after(() => setDefaultCACertificates(trusted));
+
+    const network = createProNetwork({
+        dataDirectory: directory,
+        env: {},
+        loadSettings: async () => ({
+            ...settings,
+            is_network_use_custom_dns_resolver: false,
+            is_network_api_request_timeout_secs: 3,
+        }),
+    });
+    t.after(() => network.close());
+
+    /** Listen on loopback with the selected cipher suites and supported groups. */
+    const listen = async (options: ServerOptions): Promise<number> => {
+        let cipher: string | undefined;
+        const server = createHttpsServer(
+            {
+                cert,
+                key,
+                minVersion: "TLSv1.3",
+                honorCipherOrder: true,
+                ...options,
+            },
+            (_request, response) => {
+                response.setHeader("Connection", "close");
+                response.end(cipher);
+            },
+        );
+        server.on("secureConnection", (socket) => {
+            cipher = socket.getCipher().standardName;
+        });
+        t.after(() => {
+            server.closeAllConnections();
+            server.close();
+        });
+        await new Promise<void>((ready) =>
+            server.listen(0, "127.0.0.1", ready),
+        );
+        const address = server.address();
+        assert.ok(address && typeof address !== "string");
+
+        return address.port;
+    };
+
+    const chacha = "TLS_CHACHA20_POLY1305_SHA256";
+    const aes = "TLS_AES_256_GCM_SHA384";
+    const hybrid = "X25519MLKEM768";
+    const tlsErrorCode = (error: unknown): string => {
+        assert.ok(error instanceof ProError && error.retryable);
+        assert.equal(error.code, "pro_tls_failed");
+        const cause = error.cause;
+        return cause instanceof Error && "code" in cause
+            ? String(cause.code)
+            : "";
+    };
+    const compatible = await listen({
+        ciphers: `${aes}:${chacha}`,
+        ecdhCurve: `${hybrid}:X25519`,
+    });
+    const response = await network.fetch(`https://localhost:${compatible}`);
+    assert.equal(await response.text(), chacha);
+    await assert.rejects(
+        network.fetch(`https://127.0.0.1:${compatible}`),
+        (error: unknown) =>
+            tlsErrorCode(error) === "ERR_TLS_CERT_ALTNAME_INVALID",
+    );
+
+    // A process-wide TLS override must not disable this client's peer verification.
+    const previousVerification = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+    try {
+        await assert.rejects(
+            network.fetch(`https://127.0.0.1:${compatible}`),
+            (error: unknown) =>
+                tlsErrorCode(error) === "ERR_TLS_CERT_ALTNAME_INVALID",
+        );
+    } finally {
+        if (previousVerification === undefined)
+            delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+        else process.env.NODE_TLS_REJECT_UNAUTHORIZED = previousVerification;
+    }
+
+    const aesOnly = await listen({ ciphers: aes, ecdhCurve: hybrid });
+    const classicalOnly = await listen({
+        ciphers: chacha,
+        ecdhCurve: "X25519",
+    });
+    const classicalBoth = await listen({
+        ciphers: `${aes}:${chacha}`,
+        ecdhCurve: "X25519",
+    });
+    for (const port of [aesOnly, classicalOnly])
+        await assert.rejects(
+            network.fetch(`https://localhost:${port}`),
+            (error: unknown) => /SSL.*HANDSHAKE/.test(tlsErrorCode(error)),
+        );
+
+    // Keep the strict policy on hybrid origins, while classical peers can still use ChaCha.
+    const scopedPolicies = new Map<string, TlsPolicy>([
+        [`https://localhost:${compatible}`, hybridTls],
+        [`https://localhost:${aesOnly}`, hybridTls],
+        [`https://localhost:${classicalBoth}`, chaChaTls],
+    ]);
+    const scoped = createNetworkClient(
+        async () => ({
+            ...settings,
+            is_network_use_custom_dns_resolver: false,
+        }),
+        undefined,
+        (origin) => scopedPolicies.get(origin),
+    );
+    t.after(scoped.close);
+    await assert.rejects(scoped.fetch(`https://localhost:${aesOnly}`), {
+        name: "TypeError",
+    });
+    const otherOrigin = await scoped.fetch(
+        `https://localhost:${classicalOnly}`,
+    );
+    assert.equal(await otherOrigin.text(), chacha);
+    const classical = await scoped.fetch(`https://localhost:${classicalBoth}`);
+    assert.equal(await classical.text(), chacha);
+
+    /** Run an SDK-style HTTPS request using the same policy and certificate verification. */
+    const sdkRequest = (port: number): Promise<string> =>
+        scoped.withHttpsAgent(
+            ({ agent }) =>
+                new Promise((resolve, reject) => {
+                    const request = httpsGet(
+                        `https://localhost:${port}`,
+                        { agent },
+                        (incoming) => {
+                            let text = "";
+                            incoming.setEncoding("utf8");
+                            incoming.on("data", (chunk: string) => {
+                                text += chunk;
+                            });
+                            incoming.on("end", () => resolve(text));
+                            incoming.on("error", reject);
+                        },
+                    );
+                    request.on("error", reject);
+                }),
+        );
+    assert.equal(await sdkRequest(compatible), chacha);
+    await assert.rejects(sdkRequest(aesOnly), (error: unknown) =>
+        Boolean(tlsErrorCause(error)),
+    );
+    assert.equal(await sdkRequest(classicalOnly), chacha);
+    assert.equal(await sdkRequest(classicalBoth), chacha);
+
+    const untrusted = await listen({ ciphers: chacha, ecdhCurve: hybrid });
+    setDefaultCACertificates(trusted);
+    await assert.rejects(
+        network.fetch(`https://localhost:${untrusted}`),
+        (error: unknown) =>
+            tlsErrorCode(error) === "DEPTH_ZERO_SELF_SIGNED_CERT",
+    );
+    const savedVerification = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+    try {
+        await assert.rejects(sdkRequest(compatible), {
+            code: "DEPTH_ZERO_SELF_SIGNED_CERT",
+        });
+    } finally {
+        if (savedVerification === undefined)
+            delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+        else process.env.NODE_TLS_REJECT_UNAUTHORIZED = savedVerification;
+    }
+});
 
 test("an active Pro heartbeat reaches HTTP with healthy false during database outage and after restart", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-network-"));
@@ -94,6 +331,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
     const network = createProNetwork(networkOptions);
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: network.fetch,
         health: async () => {
@@ -115,6 +353,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
     const restartedNetwork = createProNetwork(networkOptions);
     const restarted = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: restartedNetwork.fetch,
         health: async () => {

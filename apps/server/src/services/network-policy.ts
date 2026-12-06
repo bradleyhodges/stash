@@ -4,6 +4,7 @@ import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { createNetworkClient } from "@repo/network/client";
 import type { DnsDependencies } from "@repo/network/dns";
 import { type NetworkSettings, networkPolicy } from "@repo/network/settings";
+import { hybridTls, tlsErrorCause } from "@repo/network/tls";
 import { z } from "zod";
 
 import type { Environment } from "../config.js";
@@ -237,10 +238,26 @@ export function createProNetwork(options: Options) {
 
         return operation;
     }
-    const client = createNetworkClient(load, options.dns);
+    const client = createNetworkClient(load, options.dns, hybridTls);
 
     return {
-        fetch: client.fetch,
+        /** Keep TLS failures actionable for API requests and signed backup transfers. */
+        async fetch(
+            input: Parameters<typeof client.fetch>[0],
+            init?: RequestInit,
+        ): Promise<Response> {
+            try {
+                return await client.fetch(input, init);
+            } catch (error) {
+                const cause = tlsErrorCause(error);
+                if (cause)
+                    throw new ProError("pro_tls_failed", undefined, undefined, {
+                        cause,
+                    });
+
+                throw error;
+            }
+        },
         /** Gate and drain policy writers, including loaders whose original caller already canceled. */
         async pause(settings: { signal?: AbortSignal } = {}) {
             cancelled(settings.signal);

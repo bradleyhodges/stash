@@ -2,12 +2,64 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 
-import { encode } from "next-auth/jwt";
+import { decode as decodeLegacy, encode } from "next-auth/jwt";
 
 import { createRestoreEpochAuth } from "../restore-epoch";
 
 const secret = randomBytes(32).toString("hex");
 const epoch = randomUUID();
+
+test("new sessions use a distinct authenticated format and retain the existing claims", async () => {
+    const auth = createRestoreEpochAuth(async () => epoch);
+    const claims = {
+        sub: "admin",
+        stashRestoreEpoch: epoch,
+        stashSessionOnly: true,
+    };
+    const token = await auth.encode({ secret, token: claims });
+    const second = await auth.encode({ secret, token: claims });
+    assert.match(token, /^stash-session\.v2\./);
+    assert.notEqual(token, second);
+    await assert.rejects(decodeLegacy({ secret, token }));
+
+    const decoded = await auth.decode({ secret, token });
+    assert.equal(decoded?.sub, claims.sub);
+    assert.equal(decoded?.stashRestoreEpoch, epoch);
+    assert.equal(decoded?.stashSessionOnly, true);
+    assert.equal(Number(decoded?.exp) - Number(decoded?.iat), 30 * 86400);
+    assert.equal(typeof decoded?.jti, "string");
+});
+
+test("expired, tampered and cross-purpose cookies cannot authenticate", async () => {
+    let readCount = 0;
+    const auth = createRestoreEpochAuth(async () => {
+        readCount++;
+        return null;
+    });
+    const expired = await auth.encode({
+        secret,
+        token: { sub: "admin" },
+        maxAge: -120,
+    });
+    const future = await auth.encode({
+        secret,
+        token: { sub: "admin", nbf: Math.floor(Date.now() / 1000) + 120 },
+    });
+    const token = await auth.encode({ secret, token: { sub: "admin" } });
+    const parts = token.split(".");
+    parts[3] = (parts[3].startsWith("a") ? "b" : "a") + parts[3].slice(1);
+    const tampered = parts.join(".");
+    const auxiliary = await auth.encode({
+        secret,
+        salt: "auxiliary-cookie",
+        token: { sub: "admin" },
+    });
+    for (const rejected of [expired, future, tampered, auxiliary])
+        assert.equal(await auth.decode({ secret, token: rejected }), null);
+
+    assert.equal(await auth.decode({ secret: "wrong", token }), null);
+    assert.equal(readCount, 0);
+});
 
 test("legacy tokens survive no-restore and require an immutable matching epoch after restore", async () => {
     let current: string | null = null;
@@ -24,7 +76,7 @@ test("legacy tokens survive no-restore and require an immutable matching epoch a
     });
     assert.equal(stamped.stashRestoreEpoch, epoch);
     assert.equal(stamped.sub, "admin");
-    const valid = await encode({ secret, token: stamped });
+    const valid = await auth.encode({ secret, token: stamped });
     assert.equal((await auth.decode({ secret, token: valid }))?.sub, "admin");
     const updated = await auth.jwt({
         token: stamped,
@@ -37,7 +89,7 @@ test("legacy tokens survive no-restore and require an immutable matching epoch a
     assert.equal(
         await auth.decode({
             secret,
-            token: await encode({ secret, token: updated }),
+            token: await auth.encode({ secret, token: updated }),
         }),
         null,
     );

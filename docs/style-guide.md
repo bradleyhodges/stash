@@ -10,7 +10,7 @@ The name is **Stash**. Use **Stash Pro** when referring to Pro membership or
 activation. Stash blue is `#114df7`, the fill of the colour mark and the app's
 `--primary` value. [Stash assets](../packages/design-system/branding/stash/) ·
 [Web stylesheet](../apps/web/app/styles.css) ·
-[Pro settings](../apps/web/app/components/settings/application/pro/pro-panel.tsx)
+[Pro settings](../apps/web/app/components/settings/application/pro/index.tsx)
 
 | Asset                                                                       | Use                                                                                                                                                                                                            |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -46,7 +46,7 @@ defaults to light and supports the device setting. Settings exposes **Use device
 setting**, **Light** and **Dark**. The Tailwind `dark:` variant follows `.dark`.
 The portal's dark palette uses `:root[data-mode="dark"]`, while Kumo also
 resolves `light-dark()` through the active `color-scheme`.
-[Colour theme preference](../apps/web/app/components/settings/preferences/theme-preference.tsx)
+[Colour theme preference](../apps/web/app/components/settings/preferences/theme.tsx)
 ·
 [Kumo binding](../packages/design-system/components/kumo/styles/kumo-binding.css)
 
@@ -267,7 +267,7 @@ surrounding settings. The shared Switch uses a `primary` track when checked, an
 position. The shared Checkbox uses a check mark as well as a `primary` fill when
 checked. Both reduce opacity when disabled. Keep the reason for an unavailable
 setting visible when the user can resolve it.
-[Integrations settings](../apps/web/app/components/settings/application/integrations-panel.tsx)
+[Integrations settings](../apps/web/app/components/settings/application/integrations/index.tsx)
 · [Toggle row](../apps/web/app/components/settings/shared/toggle-row.tsx) ·
 [Switch](../packages/design-system/components/ui/switch.tsx) ·
 [Checkbox](../packages/design-system/components/ui/checkbox.tsx)
@@ -403,7 +403,7 @@ Use plain, sentence-case labels and follow the app's Australian English wording,
 such as **Colour theme**. Start actions with a verb and name the object when it
 helps, as in **Delete payee**. In confirmation copy, state what happens to the
 record and its history.
-[Colour theme preference](../apps/web/app/components/settings/preferences/theme-preference.tsx)
+[Colour theme preference](../apps/web/app/components/settings/preferences/theme.tsx)
 · [Delete payee](../apps/web/app/components/wealth/payees/payee-dialog.tsx) ·
 [Archive asset](../apps/web/app/components/wealth/assets/archive-asset.tsx)
 

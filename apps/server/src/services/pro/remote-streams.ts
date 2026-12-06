@@ -6,7 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { z } from "zod";
-
+import type { BackupChecksum } from "../backups/contracts.js";
 import { syncDirectory } from "../backups/private-files.js";
 import { cancelled, ProError } from "./errors.js";
 import type { RemoteBackup } from "./remote-contracts.js";
@@ -140,9 +140,13 @@ async function smallJson(
         reader.releaseLock();
     }
 }
-function counter(expected: { size: number; sha256: string }) {
+/** Validate the byte count and declared checksum while forwarding the stream. */
+const counter = (expected: BackupChecksum): Transform => {
     let size = 0;
-    const hash = createHash("sha256");
+    const hash = createHash(
+        expected.sha512 !== undefined ? "sha512" : "sha256",
+    );
+    const checksum = expected.sha512 ?? expected.sha256;
 
     return new Transform({
         transform(chunk: Buffer, _encoding, done) {
@@ -157,13 +161,13 @@ function counter(expected: { size: number; sha256: string }) {
         },
         flush(done) {
             done(
-                size === expected.size && hash.digest("hex") === expected.sha256
+                size === expected.size && hash.digest("hex") === checksum
                     ? undefined
                     : new ProError("backup_invalid"),
             );
         },
     });
-}
+};
 function deadline(signal: AbortSignal, timeoutMs: number) {
     const controller = new AbortController(),
         timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -203,7 +207,7 @@ export async function uploadArchive(
     fetcher: typeof fetch,
     url: URL,
     path: string,
-    expected: { size: number; sha256: string },
+    expected: BackupChecksum,
     signal: AbortSignal,
     timeoutMs: number,
 ): Promise<void> {
@@ -261,6 +265,18 @@ export async function uploadArchive(
         response = await send(fetcher, url, init, limit.signal);
         // A lost earlier response may leave an immutable object. Only the authenticated complete RPC can accept it.
         if (response.status === 409) return;
+        if (response.status === 400) {
+            // Storage can wrap the duplicate status in its JSON error response.
+            const duplicate = z
+                .object({
+                    statusCode: z.literal("409"),
+                    error: z.literal("Duplicate"),
+                })
+                .safeParse(
+                    await smallJson(response, limit.signal).catch(() => null),
+                );
+            if (duplicate.success) return;
+        }
         if (response.status !== 200)
             throw new ProError(
                 response.status === 413
@@ -274,6 +290,7 @@ export async function uploadArchive(
                     `stash_backup/${url.pathname.split("/stash_backup/")[1]}`,
                 ),
                 Id: z.uuid().optional(),
+                version: z.uuid().optional(),
             })
             .safeParse(await smallJson(response, limit.signal));
         if (!parsed.success) throw new ProError("invalid_response");
@@ -293,22 +310,29 @@ export async function uploadArchive(
     }
 }
 
-/** Create an exclusive private archive; a failed download never leaves a restore candidate. */
+export type ArchiveDownloadDestination =
+    | string
+    | ((
+          stream: AsyncIterable<Buffer>,
+          expected: RemoteBackup,
+          signal: AbortSignal,
+      ) => Promise<void>);
+
+/** Deliver a verified stream to a caller or create an exclusive private archive. */
 export async function downloadArchive(
     fetcher: typeof fetch,
     url: URL,
-    destination: string,
+    destination: ArchiveDownloadDestination,
     expected: RemoteBackup,
     signal: AbortSignal,
     timeoutMs: number,
 ): Promise<void> {
-    if (!isAbsolute(destination)) throw new ProError("backup_invalid");
-    const directory = dirname(destination);
-    const staging = join(directory, `.download-${randomUUID()}.tmp`);
+    if (typeof destination === "string" && !isAbsolute(destination))
+        throw new ProError("backup_invalid");
     const limit = deadline(signal, timeoutMs);
     let response: Response | undefined;
     let file: Awaited<ReturnType<typeof open>> | undefined;
-    let created = false;
+    let staging: string | undefined;
     let failure: ProError | undefined;
     let output:
         | ReturnType<Awaited<ReturnType<typeof open>>["createWriteStream"]>
@@ -330,17 +354,32 @@ export async function downloadArchive(
                 response.headers.get("Content-Encoding") !== "identity")
         )
             throw new ProError("invalid_response");
-        file = await open(staging, "wx", 0o600);
-        created = true;
-        output = file.createWriteStream({ autoClose: false });
         const body = response.body;
-        await pipeline(
-            (streamOptions) =>
-                responseChunks(body, streamOptions?.signal ?? limit.signal),
-            counter(expected),
-            output,
-            { signal: limit.signal },
-        );
+        const source = (options?: { signal?: AbortSignal }) =>
+            responseChunks(body, options?.signal ?? limit.signal);
+        if (typeof destination !== "string") {
+            await pipeline(
+                source,
+                counter(expected),
+                async (stream, options) =>
+                    destination(
+                        stream,
+                        expected,
+                        options?.signal ?? limit.signal,
+                    ),
+                { signal: limit.signal },
+            );
+            return;
+        }
+
+        const directory = dirname(destination);
+        const temporary = join(directory, `.download-${randomUUID()}.tmp`);
+        file = await open(temporary, "wx", 0o600);
+        staging = temporary;
+        output = file.createWriteStream({ autoClose: false });
+        await pipeline(source, counter(expected), output, {
+            signal: limit.signal,
+        });
         await file.sync();
         // The stream retains a FileHandle reference until destroyed, even after finish.
         output.destroy();
@@ -362,7 +401,7 @@ export async function downloadArchive(
     // Attempt both cleanup steps and retain the original transfer failure if cleanup also fails.
     const cleanup: unknown[] = [];
     await file?.close().catch((error: unknown) => cleanup.push(error));
-    if (created)
+    if (staging)
         await unlink(staging).catch((error: unknown) => cleanup.push(error));
     if (cleanup.length)
         throw new ProError("storage_unavailable", undefined, undefined, {

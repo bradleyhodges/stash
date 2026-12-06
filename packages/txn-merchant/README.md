@@ -95,8 +95,10 @@ Run `pnpm --filter @repo/txn-merchant icons:optimize` independently, or use
 without processing the default scopes. Add `--apple-icon` for 180x180 output,
 `--dry-run` to preview, or `--check` to verify without writing images.
 
-Catalogue releases ship with the application. `catalogueVersion` is a content hash
-covering rules, icon hashes and package version; it drives transaction rematching.
+Catalogue releases ship with the application. `catalogueVersion` uses the first
+32 bytes of a SHA-512 digest covering rules, icon digests and package version.
+Bundled icons use full SHA-512 digests. The equivalent SHA-256 version remains
+valid for existing transactions evaluated with the same catalogue.
 Increment the package version when releasing changed matcher semantics. Rule/icon
 edits automatically change the hash. Production never fetches executable rules.
 

@@ -32,7 +32,7 @@ it("requires a session before reading any employer artwork", async () => {
     expect(mocks.logo).not.toHaveBeenCalled();
 });
 it("rechecks employer ownership before honouring a cached ETag", async () => {
-    const hash = "a".repeat(64);
+    const hash = "a".repeat(128);
     const request = new Request(
         "https://stash.test/api/employers/employer/logo",
         { headers: { "if-none-match": `"${hash}"` } },
@@ -41,7 +41,7 @@ it("rechecks employer ownership before honouring a cached ETag", async () => {
         merchantId: id,
         content: `\\x${"aa".repeat(12)}`,
         content_type: "image/png",
-        sha256: hash,
+        sha512: hash,
     });
     const allowed = await GET(request, context);
     expect(allowed.status).toBe(304);
@@ -65,7 +65,7 @@ it("catches corrupt artwork rejected asynchronously by private image serving", a
         merchantId: id,
         content: "invalid",
         content_type: "image/png",
-        sha256: "a".repeat(64),
+        sha512: "a".repeat(128),
     });
     const response = await GET(
         new Request("https://stash.test/api/employers/employer/logo"),

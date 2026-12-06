@@ -55,7 +55,8 @@ test("large unpaginated responses checkpoint in bounded batches with fenced revi
     await consume({
         store,
         client,
-        credentialId: "a".repeat(64),
+        credentialId: "a".repeat(128),
+        legacyCredentialId: "b".repeat(64),
         baseUrl: "https://api.redbark.com/v2",
         enqueue: false,
         signal: new AbortController().signal,

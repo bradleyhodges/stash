@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { migrationManifest } from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
 
 import { createDatabaseDependencies } from "../src/database.js";
@@ -92,7 +93,7 @@ test("core migrates an isolated PostgreSQL database and reads first-admin state"
                     "SELECT count(*)::int AS count FROM stash.schema_migration",
                 )
             ).rows[0].count,
-            10,
+            (await migrationManifest()).length,
         );
     } finally {
         if (child && child.exitCode === null) {

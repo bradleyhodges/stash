@@ -49,6 +49,8 @@ tombstone missing rows. Failed or skipped work retains the previous cache.
 Late categories and institutions resolve without invented parent records.
 Database-clock leases and task revisions fence stale workers; ambiguous database
 responses stop the invocation so the next run reloads durable state.
+Newly planned tasks use SHA-512 identities. During an upgrade, rediscovery of
+the same request in an active cycle keeps its existing task and checkpoint.
 
 Runs are bounded to 240 seconds. Cancellation reaches upstream requests and
 pacing waits. An HTTP 429 saves Redbark's retry deadline in PostgreSQL and

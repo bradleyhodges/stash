@@ -21,6 +21,9 @@ const failure = (error: unknown, reply: FastifyReply) => {
                 error instanceof JobAccessError
                     ? error.message
                     : "Jobs are temporarily unavailable",
+            ...(error instanceof JobAccessError && error.code
+                ? { code: error.code }
+                : {}),
         });
 };
 

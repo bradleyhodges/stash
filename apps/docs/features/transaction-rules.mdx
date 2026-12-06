@@ -1,0 +1,26 @@
+---
+title: Categorise transactions with rules
+sidebarTitle: Categorisation rules
+description: Create rules with AND and OR conditions, and check which rule wins when conditions overlap.
+---
+
+A category groups bank payments so you can see what you spend on groceries, fuel or anything else you track. If you always put purchases at your supermarket in **Groceries**, make a rule to choose the category for you. Start with one payment you recognise so you can test the result.
+
+## Add a rule
+
+1. Under **Plan ahead** in the sidebar, open **Transaction rules**. On the **Categorisation** tab, select **Add rule** <img src="/images/ui-elements/rules/add.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
+2. Enter a **Rule name**. In the conditions, enter text that appears on the payment you want to use as an example.
+3. Set the category and choose **Applies to**, such as **Money out** for purchases. Select **Mark matching transactions as transfers** only for a rule that should mark transfers.
+4. Leave **Rule is active** selected and save. In **Transactions**, check that the example has the new category. Check a similar payment too, so you know the rule is as specific as you intended.
+
+If you already have the example open, go to **Review transaction** and select **Create a rule for similar payments**. Check the suggested text and direction before saving.
+
+## Combine phrases
+
+Use **AND** when an extra phrase distinguishes the payment you want. Use **OR** when the description can appear in more than one form. Stash ignores capitalisation and shows how the conditions fit together below the fields.
+
+For example, `("corner market" AND "west end") OR "corner market online"` matches the West End location and the online merchant. A charge showing only `corner market north` matches neither group.
+
+Rules run in creation order. The first active match wins, so check earlier rules if a newer one appears to have no effect. A category you saved directly on a transaction takes precedence. Use the **Bill matching** tab for [linking charges to a budget item](/features/budgeting/bill-matching).
+
+[Categorisation rule fields and limits](/reference/money/categorisation) · [Review and manage matching rules](/features/manage-rules)

@@ -60,7 +60,7 @@ test("shared cached logo precedes external artwork while the Brandfetch cache ga
             return {
                 bytes: Buffer.from("cached"),
                 contentType: "image/webp",
-                sha256: "a".repeat(64),
+                sha512: "a".repeat(128),
                 cacheSeconds: 300,
             };
         },
@@ -371,7 +371,7 @@ test("logo cache rejects HTML and SVG, checks signatures, and stores binary once
     });
     const logo = await providers.logo(identity, signal);
     assert.equal(logo.base64, bytes.toString("base64"));
-    assert.equal(logo.sha256.length, 64);
+    assert.equal(logo.sha512.length, 128);
     const invalid = createProviders(config, async (url) =>
         String(url).startsWith("https://api.brandfetch.io/")
             ? searchLogo()

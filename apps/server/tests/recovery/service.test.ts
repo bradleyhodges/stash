@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
     mkdir,
     mkdtemp,
+    readdir,
     readFile,
     rm,
     rmdir,
@@ -11,11 +12,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { gzipSync } from "node:zlib";
 
 import type { RecoveryStatus } from "@repo/setup/recovery";
 
+import { ProError } from "../../src/services/pro/errors.js";
 import { createRecoveryService } from "../../src/services/recovery/service.js";
 
 const token = "b".repeat(64);
@@ -107,6 +111,34 @@ test("recovery diagnostics retain the original failure and operation stage witho
     });
 });
 
+test("legacy uploads only expose a sealed replay across a split gzip header", async (t) => {
+    const bytes = gzipSync("historical backup contents");
+    const f = await fixture(t, {
+        restore: async (options) => {
+            assert.deepEqual(await readdir(options.directory), []);
+            assert(typeof options.source !== "string");
+            assert.equal(options.source.encryption, "none");
+            assert.deepEqual(await buffer(options.source.stream()), bytes);
+            return { cleanupRequired: false };
+        },
+    });
+    await f.service.begin(
+        { source: "upload", encryptionKey: "", archiveSize: bytes.length },
+        token,
+        signal(),
+    );
+    await f.service.upload(
+        token,
+        Readable.from([
+            bytes.subarray(0, 1),
+            bytes.subarray(1, 2),
+            bytes.subarray(2),
+        ]),
+        signal(),
+    );
+    assert.equal((await terminal(f.service)).phase, "completed");
+});
+
 test("admission is cookie-owned and idempotent, streams exact bytes, and persists no keys", async (t) => {
     const bytes = Buffer.from("private archive bytes");
     let restoreStarted = false;
@@ -117,7 +149,9 @@ test("admission is cookie-owned and idempotent, streams exact bytes, and persist
     const f = await fixture(t, {
         restore: async (options) => {
             restoreStarted = true;
-            assert.deepEqual(await readFile(options.source), bytes);
+            assert(typeof options.source !== "string");
+            assert.equal(options.source.encryption, "none");
+            assert.deepEqual(await buffer(options.source.stream()), bytes);
             assert.equal(options.encryptionKey, key);
             await options.restoring();
             await pending;
@@ -175,6 +209,16 @@ test("admission is cookie-owned and idempotent, streams exact bytes, and persist
     t.after(() => reopened.close());
     await reopened.initialize(signal());
     assert.equal((await reopened.status(token, signal()))?.phase, "completed");
+    const stored = JSON.parse(record);
+    assert.equal(stored.version, 3);
+    assert.equal(
+        stored.binding,
+        createHash("sha512").update("localhost:5432/stash").digest("hex"),
+    );
+    assert.equal(
+        stored.tokenHash,
+        createHash("sha512").update(token).digest("hex"),
+    );
 });
 
 test("upload overrun, truncation and disconnect never reach restore", async (t) => {
@@ -251,6 +295,11 @@ test("restart cleans interrupted uploads and closes new admission on configured 
     const metadata = join(f.data, "recovery", "operation.json");
     const record = JSON.parse(await readFile(metadata, "utf8"));
     await f.service.close();
+    record.version = 1;
+    record.binding = createHash("sha256")
+        .update("localhost:5432/stash")
+        .digest("hex");
+    record.tokenHash = createHash("sha256").update(token).digest("hex");
     record.status.phase = "receiving";
     const partial = join(f.data, "recovery", "operations", started.id);
     await mkdir(partial, { recursive: true });
@@ -266,6 +315,7 @@ test("restart cleans interrupted uploads and closes new admission on configured 
         (await reopened.status(token, signal()))?.errorCode,
         "cancelled",
     );
+    assert.equal(await reopened.status("d".repeat(64), signal()), null);
     await assert.rejects(readFile(join(partial, "input.stashbackup")), {
         code: "ENOENT",
     });
@@ -277,6 +327,21 @@ test("restart cleans interrupted uploads and closes new admission on configured 
         ),
         { code: "configured" },
     );
+
+    // The intermediate format used SHA-512 for the owner with a SHA-256 binding.
+    await reopened.close();
+    await writeFile(
+        metadata,
+        JSON.stringify({
+            ...record,
+            version: 2,
+            tokenHash: createHash("sha512").update(token).digest("hex"),
+        }),
+    );
+    const intermediate = createRecoveryService(f.options);
+    t.after(() => intermediate.close());
+    await intermediate.initialize(signal());
+    assert.equal((await intermediate.status(token, signal()))?.id, started.id);
 });
 
 test("Pro recovery activates the supplied key, checks capacity and passes verified download metadata", async (t) => {
@@ -319,16 +384,20 @@ test("Pro recovery activates the supplied key, checks capacity and passes verifi
                 order.push("metadata");
                 return remote;
             },
-            downloadRemote: async (path) => {
+            downloadRemote: async (receive) => {
                 order.push("download");
-                await writeFile(path, bytes);
+                assert(typeof receive !== "string");
+                await receive(Readable.from(bytes), remote, signal());
                 return remote;
             },
         },
         restore: async (options) => {
             order.push("restore");
             assert.deepEqual(options.expected, remote);
-            assert.deepEqual(await readFile(options.source), bytes);
+            assert.deepEqual(await readdir(options.directory), []);
+            assert(typeof options.source !== "string");
+            assert.equal(options.source.encryption, "none");
+            assert.deepEqual(await buffer(options.source.stream()), bytes);
             return { cleanupRequired: false };
         },
     });
@@ -345,6 +414,35 @@ test("Pro recovery activates the supplied key, checks capacity and passes verifi
         ).includes(productKey),
         false,
     );
+});
+
+test("Pro recovery exposes the fixed TLS failure without internal certificate details", async (t) => {
+    const f = await fixture(t, {
+        pro: {
+            activate: async () => {
+                throw new ProError("pro_tls_failed", undefined, undefined, {
+                    cause: new Error("internal certificate details"),
+                });
+            },
+            getRemoteBackup: async () => null,
+            downloadRemote: async () => {
+                assert.fail("A failed TLS connection cannot reach download");
+            },
+        },
+    });
+    await f.service.begin(
+        {
+            source: "pro",
+            encryptionKey: "",
+            productKey: "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA",
+        },
+        token,
+        signal(),
+    );
+    const status = await terminal(f.service);
+    assert.equal(status.phase, "failed");
+    assert.equal(status.errorCode, "pro_tls_failed");
+    assert.doesNotMatch(JSON.stringify(status), /internal certificate details/);
 });
 
 test("a second initialized manager cannot replace a durable operation whose resource cleanup failed", async (t) => {

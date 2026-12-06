@@ -4,9 +4,17 @@ import { isAbsolute } from "node:path";
 
 import { connectionSettings } from "@repo/database/connection-settings";
 import pg from "pg";
+import { z } from "zod";
 
 import type { Environment } from "../../config.js";
 import { readPrivateJson, writePrivateJson } from "../backups/private-files.js";
+
+export const recoveryClusterDigest = z
+    .string()
+    .regex(/^[a-f0-9]{64}(?:[a-f0-9]{64})?$/);
+
+const clusterAddress = (url: URL): string =>
+    `${url.hostname}:${url.port || "5432"}`;
 
 /** Private journal identity shared by source candidates and trusted schema targets. */
 export interface DatabaseResourceMetadata {
@@ -58,15 +66,23 @@ export const configuration = (
 
     return {
         url,
-        cluster: createHash("sha256")
-            .update(`${url.hostname}:${url.port || "5432"}`)
-            .digest("hex"),
+        cluster: createHash("sha512").update(clusterAddress(url)).digest("hex"),
         ssl:
             typeof settings.options.ssl === "object"
                 ? settings.options.ssl
                 : false,
     };
 };
+
+/** Recognize a journal created for this cluster before or after the digest upgrade. */
+export const matchesRecoveryCluster = (
+    config: ReturnType<typeof configuration>,
+    digest: string,
+): boolean =>
+    digest.length === 64
+        ? digest ===
+          createHash("sha256").update(clusterAddress(config.url)).digest("hex")
+        : digest === config.cluster;
 
 /** Bound every control/validation connection and close it on cancellation, including idle errors. */
 export const session = async <T>(
@@ -331,7 +347,7 @@ export const cleanupDatabaseResources = async (options: {
         const metadata = options.parseMetadata(value);
         const config = configuration(options.env ?? process.env);
         if (
-            config.cluster !== metadata.cluster ||
+            !matchesRecoveryCluster(config, metadata.cluster) ||
             decodeURIComponent(config.url.pathname.slice(1)) ===
                 metadata.database
         )

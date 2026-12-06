@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
@@ -109,6 +110,16 @@ test("operation allowlist agrees with official paths, scopes and rate tiers", ()
     }
     for (const root of roots()) assert.ok(operations[root.operation]);
     assert.equal(new Set(roots().map((j) => j.key)).size, roots().length);
+});
+
+test("new discovery jobs use SHA-512 identities", () => {
+    const input = { query: { limit: 100, "include[]": ["accounts"] } };
+    const expected = createHash("sha512")
+        .update(JSON.stringify(["list_connections", input, "connection", ""]))
+        .digest("hex");
+
+    assert.equal(job("list_connections", input, "connection").key, expected);
+    assert.ok(roots().every(({ key }) => /^[a-f0-9]{128}$/.test(key)));
 });
 
 test("banking, document and brokerage discovery requests complete appropriate feeds", () => {
@@ -498,7 +509,8 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
         options: {
             store,
             client,
-            credentialId: "a".repeat(64),
+            credentialId: "a".repeat(128),
+            legacyCredentialId: "b".repeat(64),
             baseUrl: "https://api.redbark.com/v2",
             enqueue: true,
             signal: controller.signal,
@@ -511,6 +523,11 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
 test("worker commits progress and releases its lease", async () => {
     const h = harness([roots()[0]]);
     assert.equal((await consume(h.options)).status, "succeeded");
+    assert.deepEqual(h.calls.find((call) => call.action === "profile")?.data, {
+        credential: h.options.credentialId,
+        legacy_credential: h.options.legacyCredentialId,
+        enqueue: true,
+    });
     assert.deepEqual(
         h.calls.map((c) => c.action),
         [

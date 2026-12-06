@@ -33,7 +33,7 @@ export function BudgetSavingsHeading() {
                 </HelpCallout>
             </div>
             <SectionDescription>
-                Reserve money for the things you’re working towards.
+                Reserve money for the things you're working towards.
             </SectionDescription>
         </div>
     );

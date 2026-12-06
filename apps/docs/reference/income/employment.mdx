@@ -1,0 +1,60 @@
+---
+title: Employment records
+sidebarTitle: Employment
+description: Look up work and employer details, pay cycles, bonuses and Australian tax and super settings.
+keywords: [employment, employer, take-home pay, pro rata, salary sacrifice, pay cycle]
+---
+
+When you add a job under **Income → Employment**, its regular take-home pay goes into **Budget**, and the pay dates go into **Bills calendar**. You can also link deposits to the job to see what you were actually paid. For regular pay, enter what you expect to receive after tax and deductions on a normal payday. [Set up employment pay](/features/employment)
+
+## Employer
+
+| Field | Options and effect |
+| --- | --- |
+| **Employer name** | Required, up to 160 characters. Use a name you can recognise in the income and receipt views. |
+| **Employment type** | **Full time**, **Part time**, **Casual**, **Contractor**, **Subcontractor**, **Temporary**, **Intern**, **Self-employed** or **Other**. |
+| **Pro-rata / part-time hours** | Enter a number with up to one decimal place, choose **hours** or **days**, then **week**, **fortnight** or **month**. Required for part-time roles and available for other non-full-time roles. |
+| **Status** | **Employed**, **Starting soon**, **Resigned**, **Ended**, **Extended leave** or **Other**. Leave and other uncertain statuses need review before their pay can contribute to the budget. |
+| **Currency** | The job's pay currency. Budget totals use jobs in the reporting currency. |
+| **Start date**, **Resignation date**, **End date** | The start date governs when the job can contribute. When available, use the resignation field for notice and the end date for the last day of employment. Neither date may precede the start. Stash uses the end date to stop scheduled income. |
+| **Employer ABN**, **Employer website domain** | Optional employer details. Use the ABN or domain for the business you work for. |
+
+For a future job, enter the real start date even if you already know its pay amounts. For a resigned or ended job, record the end date to keep its period defined. Stash leaves ended jobs without an end date out of the budget.
+
+Open an employer name where it's linked to see the saved name, ABN and website domain. Use the employment form to edit these details on the record you manage. **Archive** removes the employment from active planning. Review any matching rules using that source after archiving.
+
+## Pay
+
+<Frame caption="The Pay tab for a new employment record">
+  <img src="/images/screenshots/income/employment-pay.png" alt="Employment pay tab with annual salary, optional take-home pay, cadence, pay date and receiving bank account fields." />
+</Frame>
+
+| Field | Options and effect |
+| --- | --- |
+| **Annual salary before tax** | Required. Use the full-year base salary before tax or deductions. Enter **Take-home pay** separately for the budget. |
+| **Take-home pay** | The amount that reaches your bank account on a regular payday. Stash uses it in your budget and calendar. Leave it blank if you're unsure. Stash will flag the missing amount in your plan. |
+| **Pay cycle** | **Weekly**, **Fortnightly**, **Monthly**, **Every two months**, **Every four weeks** or **Twice a month**. New employment starts with fortnightly pay. |
+| **Next pay date** | Required in the employment form. Stash uses it as the schedule anchor for pay cycles based on one date. For twice-monthly pay, the two pay days govern the schedule. |
+| **Pay weekday** | For an existing weekly record without an explicit next pay date, Stash can use the weekday and employment start to work out pay dates. |
+| **Pay day of month** | Day 1 to 31. This is the first pay day for **Twice a month**. For an older monthly record with no next pay date, this day can supply the schedule. |
+| **Second monthly pay day** | Required with **Twice a month**. Choose a different day from the first. Stash uses both days and moves either to month-end when it exceeds the month's length. |
+| **Receiving bank account** | The account where your pay arrives. Stash uses it to plan what to set aside and check which bank deposits can be assigned to this job. |
+
+If the job counts in **Budget** and no payments show in **Bills calendar**, open its **Pay** tab. Check the next pay date or, for **Twice a month**, both days under **Additional details**. An older record can have enough information for a monthly average without a usable schedule. [Cadence and payment dates](/reference/budget/schedules#cadence)
+
+## Bonuses
+
+Turn on **This employer pays bonuses** to record a **Fixed amount** or **Percentage**. Enter the **Bonus amount** or a **Bonus percentage** between 0 and 100. **Bonus frequency** offers **Annually**, **Monthly**, **Fortnightly**, **Weekly**, **Daily** and **Percentage**. Turning the switch off clears the bonus details on save. The regular-pay budget still uses **Take-home pay**.
+
+## Tax & Super
+
+These fields are available for AUD employment. For another currency, enter actual take-home pay on **Pay**. Previously saved Australian settings are retained.
+
+| Field | What to enter |
+| --- | --- |
+| **Claim the tax-free threshold** | The election you want saved for this employment. |
+| **Employer super contributions** | Your employer contribution percentage from 0 to 100. The new form starts at 12%. |
+| **Salary sacrifice contributions** | Enable to enter a positive **Salary sacrifice super amount** and **Contribution frequency**. The cycle starts with the employment pay cycle, or fortnightly for a new record. |
+| **Voluntary super contributions** | Enable to enter a positive **Annual voluntary super contributions** amount. |
+
+These fields record the tax and super settings for the job. Update **Take-home pay** from your payslip if it changes. To try a change before you update the job, enter the figures in [**Salary & tax**](/features/planning/salary-tax).

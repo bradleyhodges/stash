@@ -13,6 +13,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
@@ -95,6 +96,135 @@ test("recovery sources must be separate from live roots and the recovery journal
             /sources overlap/,
         );
     assert.deepEqual(await readdir(f.options.journalDirectory), []);
+});
+
+test("streamed files go directly into the journal workspace and preserve the live Pro state on rollback", async (t) => {
+    const f = await fixture(t);
+    const id = randomUUID();
+    const asset = Buffer.from([4, 5, 6, 0, 255]);
+    const transaction = await prepareRecoveryFiles({
+        ...f.options,
+        roots: [
+            { target: f.storage, archiveRoot: "storage" },
+            {
+                target: f.application,
+                archiveRoot: "application",
+                preserve: ["pro"],
+            },
+        ],
+        id,
+        sources: async (receive) => {
+            await receive({
+                root: "storage",
+                path: "photos/restored.png",
+                size: asset.length,
+                stream: Readable.from([asset]),
+            });
+            await receive({
+                root: "application",
+                path: "PRO/.stash-restore-legacy/identity.json",
+                size: 8,
+                stream: Readable.from([Buffer.from("archived")]),
+            });
+        },
+        signal: AbortSignal.timeout(5000),
+    });
+    const pending = join(f.storage, `.stash-restore-${id}`, "new");
+    assert.deepEqual(
+        await readFile(join(pending, "photos/restored.png")),
+        asset,
+    );
+    assert.equal(
+        await readFile(join(f.application, "pro/identity.json"), "utf8"),
+        "current-instance",
+    );
+    await transaction.install(AbortSignal.timeout(5000));
+    assert.deepEqual(
+        await readFile(join(f.storage, "photos/restored.png")),
+        asset,
+    );
+    await transaction.rollback();
+    assert.equal(await openRecoveryFiles(f.options), null);
+    assert.deepEqual(
+        await readFile(join(f.storage, "photos/old.png")),
+        Buffer.from([1, 2, 3]),
+    );
+});
+
+test("portable archives keep separate nested directory names on case-sensitive storage", async (t) => {
+    const f = await fixture(t);
+    const id = randomUUID();
+    // A different spelling must not be treated as a collision on Linux.
+    const replay = await prepareRecoveryFiles({
+        ...f.options,
+        roots: [
+            { target: f.storage, archiveRoot: "storage" },
+            { target: f.application, archiveRoot: "application" },
+        ],
+        id,
+        sources: async (receive) => {
+            for (const [path, value] of [
+                ["photos/Folder/first.txt", "first"],
+                ["photos/folder/second.txt", "second"],
+            ]) {
+                const contents = Buffer.from(value);
+                await receive({
+                    root: "storage",
+                    path,
+                    size: contents.length,
+                    stream: Readable.from([contents]),
+                });
+            }
+        },
+        signal: AbortSignal.timeout(5000),
+    });
+    const pending = join(f.storage, `.stash-restore-${id}`, "new/photos");
+    assert.equal(
+        await readFile(join(pending, "Folder/first.txt"), "utf8"),
+        "first",
+    );
+    assert.equal(
+        await readFile(join(pending, "folder/second.txt"), "utf8"),
+        "second",
+    );
+    await replay.rollback();
+});
+
+test("a failed archive replay discards files it already staged and leaves live data alone", async (t) => {
+    const f = await fixture(t);
+    const id = randomUUID();
+    const bytes = Buffer.from("new content");
+    await assert.rejects(
+        prepareRecoveryFiles({
+            ...f.options,
+            roots: [
+                { target: f.storage, archiveRoot: "storage" },
+                { target: f.application, archiveRoot: "application" },
+            ],
+            id,
+            sources: async (receive) => {
+                await receive({
+                    root: "storage",
+                    path: "remove.txt",
+                    size: bytes.length,
+                    stream: Readable.from([bytes]),
+                });
+                throw new Error("Recovery archive authentication failed");
+            },
+            signal: new AbortController().signal,
+        }),
+        /archive authentication failed/,
+    );
+
+    assert.equal(await openRecoveryFiles(f.options), null);
+    assert.deepEqual((await readdir(f.storage)).sort(), [
+        "photos",
+        "remove.txt",
+    ]);
+    assert.equal(
+        await readFile(join(f.storage, "remove.txt"), "utf8"),
+        "previous",
+    );
 });
 
 test("service paths reject overlapping roots through an existing directory alias", async (t) => {

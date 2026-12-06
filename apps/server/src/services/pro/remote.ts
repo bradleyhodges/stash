@@ -11,16 +11,19 @@ import {
     withBackupLock,
     writePrivateJson,
 } from "../backups/private-files.js";
+import { PRO_STATE_DIRECTORY } from "../paths.js";
 import type { ProClient } from "./client.js";
 import type { InstanceAuth } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import {
+    MAX_REMOTE_BYTES,
     type RemoteStatus,
     remoteId,
     remoteReserveRequest,
 } from "./remote-contracts.js";
 import {
+    type ArchiveDownloadDestination,
     downloadArchive,
     uploadArchive,
     validateSignedUrl,
@@ -33,6 +36,7 @@ const stateSchema = z.strictObject({
     request: remoteReserveRequest,
     backupId: remoteId.nullable(),
     status: z.enum(["pending", "verifying", "complete", "failed"]),
+    failure: z.literal("payload_too_large").optional(),
     retryAt: z.number().int().nonnegative().max(8640000000000000),
 });
 type UploadState = z.infer<typeof stateSchema>;
@@ -62,7 +66,7 @@ export function createRemoteBackupTransport(
 ) {
     if (!isAbsolute(options.dataDirectory))
         throw new ProError("storage_unavailable");
-    const root = join(options.dataDirectory, "pro"),
+    const root = join(options.dataDirectory, PRO_STATE_DIRECTORY),
         directory = join(root, "remote"),
         path = join(directory, "upload.json");
     const clock = options.clock ?? Date.now,
@@ -131,19 +135,24 @@ export function createRemoteBackupTransport(
         const {
             size,
             sha256,
+            sha512,
             encryption,
             recoveryKeyId,
             appVersion,
             sourceCommit,
             postgresVersion,
         } = parsed.data;
-        if (encryption !== "aes-256-gcm" || !recoveryKeyId)
+        if (encryption === "none" || !recoveryKeyId)
             throw new ProError("backup_encryption_required");
+
+        // An archive beyond the protocol ceiling needs no reservation or retry state.
+        if (size > MAX_REMOTE_BYTES) throw new ProError("payload_too_large");
+
         fetcher();
         const metadata = {
             apiVersion: "1" as const,
             size,
-            sha256,
+            ...(sha512 !== undefined ? { sha512 } : { sha256 }),
             encryption,
             recoveryKeyId,
             archiveFormat: 1 as const,
@@ -165,7 +174,7 @@ export function createRemoteBackupTransport(
             if (
                 state &&
                 (state.instanceId !== instanceId ||
-                    state.request.encryption !== "aes-256-gcm" ||
+                    state.request.encryption === "none" ||
                     !state.request.recoveryKeyId)
             )
                 state = null;
@@ -174,22 +183,34 @@ export function createRemoteBackupTransport(
             if (state && state.localId !== backup.id) {
                 if (state.status !== "complete" && state.status !== "failed") {
                     if (!state.backupId) {
-                        const previous = await client.reserveBackup(
+                        const previous = await client
+                            .reserveBackup(auth, state.request, lockSignal)
+                            .catch((error: unknown) => {
+                                // Older clients could leave a size rejection pending without a reservation ID.
+                                if (
+                                    error instanceof ProError &&
+                                    error.code === "payload_too_large"
+                                )
+                                    return null;
+                                throw error;
+                            });
+                        if (previous) {
+                            state.backupId = previous.backupId;
+                            state.status = previous.status;
+                            await write(state);
+                        } else {
+                            state.status = "failed";
+                        }
+                    }
+                    if (state.backupId) {
+                        const previous = await client.backupStatus(
                             auth,
-                            state.request,
+                            state.backupId,
                             lockSignal,
                         );
-                        state.backupId = previous.backupId;
                         state.status = previous.status;
                         await write(state);
                     }
-                    const previous = await client.backupStatus(
-                        auth,
-                        state.backupId,
-                        lockSignal,
-                    );
-                    state.status = previous.status;
-                    await write(state);
                     if (
                         state.status !== "complete" &&
                         state.status !== "failed"
@@ -220,7 +241,7 @@ export function createRemoteBackupTransport(
             const current = state;
             if (current.status === "complete") return;
             if (current.status === "failed")
-                throw new ProError("verification_failed");
+                throw new ProError(current.failure ?? "verification_failed");
             const timeout = new AbortController(),
                 timer = setTimeout(() => timeout.abort(), completionTimeout),
                 combined = AbortSignal.any([lockSignal, timeout.signal]);
@@ -344,10 +365,13 @@ export function createRemoteBackupTransport(
                       : safeError(raw);
                 if (
                     error.code === "verification_failed" ||
-                    error.code === "upload_expired"
+                    error.code === "upload_expired" ||
+                    error.code === "payload_too_large"
                 ) {
                     current.status = "failed";
                 }
+                if (error.code === "payload_too_large")
+                    current.failure = error.code;
                 if (error.retryable)
                     current.retryAt = clock() + error.retryAfterMs;
                 if (!lockSignal.aborted) await write(current);
@@ -366,7 +390,7 @@ export function createRemoteBackupTransport(
         },
         async download(
             auth: InstanceAuth,
-            destination: string,
+            destination: ArchiveDownloadDestination,
             signal: AbortSignal,
         ) {
             try {

@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+    acceptedCatalogueVersions,
     catalogueVersion,
     fromRedbark,
     type MatchResult,
@@ -51,9 +52,11 @@ export async function merchantRulesReady(
     id: string,
     version = catalogueVersion,
 ) {
+    const versions = sql(acceptedCatalogueVersions(version));
     const [row] = await sql<{ ready: boolean }[]>`select
         exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null)
-        and not exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null and merchant_rule_version is distinct from ${version}) as ready`;
+        and not exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null
+            and (merchant_rule_version is null or merchant_rule_version not in ${versions})) as ready`;
 
     return row?.ready === true;
 }
@@ -78,10 +81,12 @@ export async function applyMerchantRules(
             remaining: false,
             version: catalogue.version,
         };
+    const versions = sql(acceptedCatalogueVersions(catalogue.version));
     const rows = await sql<
         RuleRow[]
     >`select t.user_redbark_id,t.account_id,t.id,t.description,t.amount::text,t.currency,t.merchant_id,t.merchant_rule_id
-        from stash.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}
+        from stash.redbark_transaction t where t.deleted_at is null
+        and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}) ${scoped}
         order by t.merchant_rule_version nulls first,t.user_redbark_id,t.account_id,t.id limit ${limit} for update of t skip locked`;
     const result: RulePassResult = {
         processed: rows.length,
@@ -157,7 +162,8 @@ export async function applyMerchantRules(
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id`;
     const [pending] = await sql<
         { remaining: boolean }[]
-    >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}) as remaining`;
+    >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null
+        and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}) ${scoped}) as remaining`;
     result.remaining = pending?.remaining === true;
 
     return result;

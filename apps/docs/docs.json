@@ -1,23 +1,315 @@
 {
-  "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "Stash",
-  "colors": { "primary": "#114DF7" },
-  "logo": {
-    "light": "/images/wordmark-light.svg",
-    "dark": "/images/wordmark-dark.svg"
+  "colors": {
+    "primary": "#114DF7",
+    "light": "#5699FF",
+    "dark": "#1533B8"
   },
-  "favicon": "/images/favicon.svg",
+  "logo": {
+    "light": "/images/logo@colour.svg",
+    "dark": "/images/logo@white.svg"
+  },
+  "favicon": {
+    "light": "/images/icon@colour.svg",
+    "dark": "/images/icon@white.svg"
+  },
+  "background": {
+    "decoration": "windows"
+  },
+  "navbar": {
+    "primary": {
+      "type": "button",
+      "label": "Stash Pro",
+      "href": "https://usestash.net/#pro"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/bradleyhodges/stash"
+    }
+  },
+  "fonts": {
+    "heading": {
+      "family": "Poppins",
+      "weight": 700
+    },
+    "body": {
+      "family": "Inter"
+    }
+  },
+  "icons": {
+    "library": "tabler"
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "mcp",
+      "cursor",
+      "vscode"
+    ],
+    "display": "header"
+  },
+  "$schema": "https://mintlify.com/docs.json",
   "navigation": {
+    "global": {
+      "anchors": [
+        {
+          "anchor": "About Stash",
+          "icon": "book-2",
+          "href": "https://usestash.net/"
+        },
+        {
+          "anchor": "GitHub",
+          "icon": "brand-github",
+          "href": "https://github.com/bradleyhodges/stash"
+        }
+      ]
+    },
     "groups": [
-      { "group": "Getting started", "pages": ["index"] },
-      { "group": "Budgeting", "pages": ["features/budgeting/priorities"] }
+      {
+        "group": "Getting started",
+        "pages": [
+          "index",
+          {
+            "group": "Quick start",
+            "icon": "bolt",
+            "pages": [
+              "getting-started/install",
+              "getting-started/set-up",
+              "getting-started/find-your-way",
+              "getting-started/first-budget"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "Using Stash",
+        "pages": [
+          "features/overview",
+          {
+            "group": "Bank accounts and transactions",
+            "pages": [
+              "features/accounts",
+              "features/transactions",
+              "features/payees",
+              "features/transaction-rules",
+              "features/manage-rules",
+              {
+                "group": "Banking details and calculations",
+                "pages": [
+                  "reference/money/overview",
+                  "reference/money/accounts",
+                  "reference/money/transactions",
+                  "reference/money/cash-flow",
+                  "reference/money/categorisation",
+                  "reference/money/payees"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Budget and bills",
+            "pages": [
+              "features/budgeting/editor",
+              "features/budgeting/funding",
+              "features/budgeting/priorities",
+              "features/budgeting/bills-calendar",
+              "features/budgeting/bill-matching",
+              "features/budgeting/accelerated-payoff",
+              {
+                "group": "Budget details and calculations",
+                "pages": [
+                  "reference/budget/items",
+                  "reference/budget/calculations",
+                  "reference/budget/funding",
+                  "reference/budget/schedules",
+                  "reference/budget/bill-matching",
+                  "reference/budget/recurring-suggestions"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Income",
+            "pages": [
+              "features/income",
+              "features/employment",
+              "features/stripe",
+              "features/stripe-matching",
+              {
+                "group": "Income fields and matching",
+                "pages": [
+                  "reference/income/employment",
+                  "reference/income/rental",
+                  "reference/income/receipts",
+                  "reference/income/stripe"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "What you own and owe",
+            "pages": [
+              "features/wealth/property",
+              "features/wealth/vehicles",
+              "features/wealth/other-assets",
+              "features/wealth/liabilities",
+              "features/wealth/investments",
+              "features/wealth/superannuation",
+              "features/wealth/history",
+              {
+                "group": "Valuation and record details",
+                "pages": [
+                  "reference/wealth/property",
+                  "reference/wealth/vehicles",
+                  "reference/wealth/other-assets",
+                  "reference/wealth/liabilities",
+                  "reference/wealth/investments",
+                  "reference/wealth/superannuation",
+                  "reference/wealth/net-worth"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Goals and planning",
+            "pages": [
+              "features/planning/goals",
+              "features/planning/salary-tax",
+              "features/planning/scenarios",
+              "features/planning/fifo",
+              {
+                "group": "Planning inputs and calculations",
+                "pages": [
+                  "reference/planning/savings-goals",
+                  "reference/planning/financial-independence",
+                  "reference/planning/loan-payoff",
+                  "reference/planning/salary-tax",
+                  "reference/planning/payroll",
+                  "reference/planning/family-tax-benefit",
+                  "reference/planning/fifo"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Personal settings",
+            "pages": [
+              "features/preferences",
+              "features/notifications",
+              {
+                "group": "Preference and notification details",
+                "pages": [
+                  "reference/settings/preferences",
+                  "reference/settings/notifications"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "group": "Running Stash",
+        "pages": [
+          {
+            "group": "Manage your installation",
+            "pages": [
+              "operations/instance-settings",
+              "operations/users",
+              "operations/network",
+              "operations/stash-pro"
+            ]
+          },
+          {
+            "group": "Bank and other connections",
+            "pages": [
+              "operations/integrations",
+              "operations/integrations/redbark",
+              "operations/integrations/coinmarketcap",
+              "operations/integrations/brandfetch",
+              "operations/integrations/goldapi",
+              "operations/integrations/openai",
+              "operations/integrations/stripe"
+            ]
+          },
+          {
+            "group": "Notification delivery",
+            "pages": [
+              "operations/notification-providers",
+              "operations/integrations/resend",
+              "operations/integrations/browser-push",
+              "operations/integrations/discord",
+              "operations/integrations/twilio"
+            ]
+          },
+          {
+            "group": "Backups, updates and maintenance",
+            "pages": [
+              "features/backups",
+              "operations/upgrade",
+              "operations/jobs-and-logs"
+            ]
+          },
+          {
+            "group": "Administrator settings and defaults",
+            "pages": [
+              "reference/admin/setup",
+              "reference/admin/instance-settings",
+              "operations/deployment-settings",
+              "reference/admin/integrations",
+              "reference/admin/notification-providers",
+              "reference/admin/stash-pro",
+              "reference/admin/backups",
+              "reference/admin/jobs",
+              "reference/admin/users-and-versions"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "Help",
+        "pages": [
+          "troubleshooting/setup",
+          "troubleshooting/data",
+          "reference/index"
+        ]
+      }
     ]
   },
   "redirects": [
     {
+      "source": "/quickstart",
+      "destination": "/getting-started/install",
+      "permanent": true
+    },
+    {
+      "source": "/setup",
+      "destination": "/reference/admin/setup",
+      "permanent": true
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/troubleshooting/setup#forgotten-username-or-password",
+      "permanent": true
+    },
+    {
       "source": "/budget/item/priority",
       "destination": "/features/budgeting/priorities",
+      "permanent": true
+    },
+    {
+      "source": "/features/budgeting/matching",
+      "destination": "/features/budgeting/bill-matching",
+      "permanent": true
+    },
+    {
+      "source": "/troubleshooting/logs",
+      "destination": "/operations/jobs-and-logs#investigate-a-failure",
       "permanent": true
     }
   ]

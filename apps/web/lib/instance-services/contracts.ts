@@ -1,13 +1,13 @@
+import {
+    backupProtectionFields,
+    validBackupProtection,
+} from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
 
 import { safeServiceCode } from "./errors";
 
 const date = z.iso.datetime({ offset: true });
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
-export const recoveryKeyMetadataSchema = z.object({
-    version: z.literal(1),
-    id: digest,
-});
 export const backupSettingsSchema = z.object({
     version: z.literal(1),
     revision: z.number().int().positive(),
@@ -17,24 +17,25 @@ export const backupSettingsSchema = z.object({
 const settingsView = backupSettingsSchema.extend({
     environmentKeys: z.array(z.enum(["encryption", "remote"])),
     recoveryKeyId: digest.nullable(),
+    recoveryKeyUnavailable: z.boolean().default(false),
 });
-export const backupRecordSchema = z.object({
-    version: z.literal(1),
-    id: z
-        .string()
-        .regex(
-            /^\d{13}-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
-        ),
-    createdAt: date,
-    sequence: z.number().int().positive(),
-    size: z.number().int().positive(),
-    sha256: digest,
-    encryption: z.enum(["none", "aes-256-gcm"]),
-    recoveryKeyId: digest.nullable(),
-    appVersion: z.string(),
-    sourceCommit: z.string().nullable(),
-    postgresVersion: z.string(),
-});
+export const backupRecordSchema = z
+    .object({
+        version: z.literal(1),
+        id: z
+            .string()
+            .regex(
+                /^\d{13}-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+            ),
+        createdAt: date,
+        sequence: z.number().int().positive(),
+        size: z.number().int().positive(),
+        ...backupProtectionFields,
+        appVersion: z.string(),
+        sourceCommit: z.string().nullable(),
+        postgresVersion: z.string(),
+    })
+    .refine(validBackupProtection);
 export const backupsSchema = z.object({
     settings: settingsView,
     backups: z

@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BudgetPreferences } from "../../app/components/settings/preferences/budget-preferences";
+import { BudgetPreferences } from "../../app/components/settings/preferences/budget";
 
 const api = vi.hoisted(() => ({ query: vi.fn(), save: vi.fn() }));
 vi.mock("@/lib/wealth/budget-plan", () => ({

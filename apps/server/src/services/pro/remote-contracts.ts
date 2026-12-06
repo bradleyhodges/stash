@@ -1,15 +1,15 @@
+import {
+    backupProtectionFields,
+    validBackupProtection,
+} from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
-
-import { hexSecret } from "./contracts.js";
 
 export const MAX_REMOTE_BYTES = 536870912;
 export const remoteId = z.uuid().regex(/^[a-f0-9-]+$/);
 const version = { apiVersion: z.literal("1") };
 const metadata = {
     size: z.number().int().positive().max(MAX_REMOTE_BYTES),
-    sha256: hexSecret,
-    encryption: z.enum(["none", "aes-256-gcm"]),
-    recoveryKeyId: hexSecret.nullable(),
+    ...backupProtectionFields,
     archiveFormat: z.literal(1),
     appVersion: z.string().min(1).max(128),
     sourceCommit: z.string().min(1).max(128).nullable(),
@@ -17,7 +17,7 @@ const metadata = {
 };
 export const remoteReserveRequest = z
     .strictObject({ ...version, requestId: remoteId, ...metadata })
-    .refine((x) => (x.encryption === "none") === (x.recoveryKeyId === null));
+    .refine(validBackupProtection);
 export type RemoteReserveRequest = z.infer<typeof remoteReserveRequest>;
 export const uploadGrant = z.strictObject({
     url: z.string().min(1).max(12000),
@@ -59,7 +59,7 @@ export const remoteBackup = z
         ...metadata,
         completedAt: z.iso.datetime({ offset: true }),
     })
-    .refine((x) => (x.encryption === "none") === (x.recoveryKeyId === null));
+    .refine(validBackupProtection);
 export type RemoteBackup = z.infer<typeof remoteBackup>;
 export const remoteCurrent = z.strictObject({
     ...version,

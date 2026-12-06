@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { CalendarPreferences } from "../../app/components/settings/preferences/calendar-preferences";
+import { CalendarPreferences } from "../../app/components/settings/preferences/calendar";
 import { DaysInQuarter } from "../../app/components/wealth/overview/days-in-quarter";
 import { CsrfProvider } from "../../app/context/csrf-provider";
 
@@ -176,7 +176,7 @@ it("does not invent a calendar while loading and supports retrying a failed read
     await render();
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(container.textContent).toContain(
-        "Your calendar couldn’t be updated",
+        "Your calendar couldn't be updated",
     );
     const retry = Array.from(container.querySelectorAll("button")).find(
         (node) => node.textContent === "Try again",

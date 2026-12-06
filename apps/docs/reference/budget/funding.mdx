@@ -1,0 +1,52 @@
+---
+title: Funding and savings allocations
+sidebarTitle: Funding and savings
+description: See how expenses and savings allocations are split across income sources and converted to each payday.
+keywords: [funded by, savings allocations, payday, receiving account, remainder]
+---
+
+When you edit an expense in **Budget → Budget items**, **Funded by** tells Stash which income covers it. **Pay from account** tells Stash where the bill comes out. For example, if your salary goes into Everyday and your electricity bill comes out of Bills, choose your job under **Funded by** and Bills under **Pay from account**. Stash uses both choices to work out what to set aside on payday. [Organise budget categories and funding](/features/budgeting/funding)
+
+## Expense funding
+
+| Setting | Effect on the plan |
+| --- | --- |
+| **Share across all income** | Splits the monthly amount in proportion to each eligible income's monthly amount. This is the default. |
+| A specific income source | Routes the expense's entire monthly amount to that source. If the source becomes unavailable, Stash reports a funding issue and leaves the item out of the payday breakdown until you reassign it. |
+| **Pay from account** | Groups the amount under that account in the transfer plan. Accounts must use the item's currency. If the account is unassigned or unavailable, Stash includes the amount under **Needs an account**. |
+
+Eligible funding income has a positive amount, uses the reporting currency and is active without an amount or status issue. Example amounts of $3,000 and $1,000 per month give a 75% and 25% split. A shared $400 expense assigns $300 to the first source and $100 to the second.
+
+## Savings allocations
+
+Savings allocations reserve money after planned expenses. Use them for an emergency fund, holiday or any other set-aside. Saving the plan leaves bank transfers and recorded goal balances up to you.
+
+The **Cash savings**, **Emergency fund**, **Holiday savings** and **Investment savings** presets supply a name when you start. Choose **Add allocation** <img src="/images/ui-elements/budget/add-allocation.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> to set up a custom allocation.
+
+| Field | Options and behaviour |
+| --- | --- |
+| **Allocation name** | The name in the budget and payday plan, up to 160 characters. A preset or linked goal can supply an initial name. |
+| **How much to set aside** | **Fixed monthly amount**, **Percentage of income** or **Remaining income**. |
+| **Monthly saving** | The amount per month for a fixed allocation. Stash can show a shortfall if your commitments exceed your income. |
+| **Share of income (%)** | A percentage from 0 to 100. Stash applies it to total eligible monthly income before expenses. |
+| **Savings destination** | An account in the allocation currency, or **Choose an account later**. An allocation still counts without a destination. |
+| **Linked savings goal (optional)** | A goal in the same currency. An allocation is capped at the goal's target minus what you've recorded as saved. A goal already linked to another allocation can't be chosen again. |
+| **Contribution status** | **Active** includes the allocation in the plan. **Paused** keeps the configuration and contributes zero. |
+
+Only one active allocation per currency can use **Remaining income**. It gets what's left after expenses and other savings allocations, or zero if there's nothing left.
+
+If you earn $4,000 a month and plan to spend $3,200, $800 is available for savings. An allocation of 10% of income reserves $400. Add a $250 fixed allocation and $150 is left for **Remaining income**. If the goal linked to that remainder only needs $90, Stash sets aside $90 and you still have $60 available. Once you record enough saved to meet the goal, this allocation needs zero towards it.
+
+If **Left to allocate** shows **Needs review**, check whether a savings allocation links to a goal Stash can no longer use. Edit the allocation and choose another goal or remove the link. Select **Remove allocation** to take it out of the plan. [Financial goals](/features/planning/goals)
+
+## Payday views
+
+| View | Period and account |
+| --- | --- |
+| **All sources, each fortnight** | The default. Combines monthly commitments and converts them using 26 fortnights per year. |
+| **All sources, each month** | Combines the same commitments and shows monthly amounts. |
+| An individual income source | Uses its own cadence and receiving account. Shows the expense shares assigned to that source. Savings are split in proportion to the positive income each source has left after expense commitments. If none has income left, Stash falls back to the income proportions. |
+
+If more than one account receives eligible income, use **Paying from** in a combined view to choose where to start the transfer plan. An individual plan uses the receiving account on the job or rental, or **Pay from account** on a manual **Other income** budget item. If a bill appears under **Needs an account**, choose **Pay from account** on the expense. If an expense is missing because its selected income ended, reassign **Funded by**.
+
+Stash converts the monthly set-aside first, then rounds the rows so they add up to that total. For $800 a month, the fortnightly total is $800 × 12 ÷ 26, or $369.23. In an individual payday plan, a $50 fortnightly bill assigned entirely to a fortnightly job sets aside $50 each pay. **Keep here** means the money stays in the receiving account. **Transfer** means some belongs in a different account.

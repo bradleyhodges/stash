@@ -9,7 +9,7 @@ test("shared artwork can retain its shorter cache age without extending existing
         id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
         base64: Buffer.alloc(20).toString("base64"),
         content_type: "image/webp",
-        sha256: "a".repeat(64),
+        sha512: "a".repeat(128),
         domain: "example.com",
     };
     const parsed = merchantCommandSchema.parse({

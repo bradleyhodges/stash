@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -212,26 +213,23 @@ test("signed administration queues a native database backup through maintenance 
         await services.backups.withPreparedRestore(
             backup.id,
             recovery.json().key,
-            async (restore) => {
-                assert.deepEqual(
-                    await readFile(
-                        join(restore.directory, "storage/logo.webp"),
-                    ),
-                    logo,
-                );
+            async (restore, signal) => {
+                let copiedLogo = false;
+                await restore.replayFiles(async (entry) => {
+                    if (entry.root !== "storage" || entry.path !== "logo.webp")
+                        return;
+                    copiedLogo = true;
+                    assert.deepEqual(await buffer(entry.stream), logo);
+                }, signal);
+                assert.equal(copiedLogo, true);
                 assert.equal(
-                    (await readFile(join(restore.directory, "database.dump")))
+                    (await buffer(restore.databaseDump.stream()))
                         .subarray(0, 5)
                         .toString(),
                     "PGDMP",
                 );
                 assert.equal(
-                    JSON.parse(
-                        await readFile(
-                            join(restore.directory, "instance.json"),
-                            "utf8",
-                        ),
-                    ).encryptionKey,
+                    restore.instanceSecrets.encryptionKey,
                     env.STASH_ENCRYPTION_KEY,
                 );
             },

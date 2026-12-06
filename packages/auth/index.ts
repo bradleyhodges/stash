@@ -5,6 +5,7 @@ import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import { userInStash } from "@repo/database/drizzle/schema";
 import { getInstanceConfig } from "@repo/database/instance-config";
+import { isSecureOrigin } from "@repo/shared/secure-origin.ts";
 import type {
     GetServerSidePropsContext,
     NextApiRequest,
@@ -19,6 +20,10 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { cache } from "react";
 
 import { createCredentialAttemptLimit } from "./credential-attempts";
+import {
+    issueSignInRecipient,
+    openSignInCredentials,
+} from "./credential-transport";
 import { verifyPassword } from "./crypto";
 import { authenticatedUserId } from "./identity";
 import { keys as env } from "./keys";
@@ -63,75 +68,77 @@ const restoreEpochAuth = createRestoreEpochAuth();
 const limitCredentialAttempts = createCredentialAttemptLimit();
 const dummyPasswordHash = `${randomBytes(16).toString("hex")}:${randomBytes(64).toString("hex")}`;
 
-/**
- * NextAuth configuration
- */
-export const config = {
-    providers: [
-        CredentialsProvider({
-            // The name to display on the sign in form (e.g. 'Sign in with...')
-            name: "Stash",
-            // The credentials is used to generate a suitable form on the sign in page.
-            // You can specify whatever fields you are expecting to be submitted.
-            // e.g. domain, username, password, 2FA token, etc.
-            // You can pass any HTML attribute to the <input> tag through the object.
-            credentials: {
-                username: {
-                    label: "Username",
-                    type: "text",
-                    placeholder: "jsmith",
+/** Use the same password check for sealed credentials and legacy HTTP sign-ins. */
+const credentialsProvider = (
+    open?: (
+        credentials: Record<string, string> | undefined,
+    ) => Promise<unknown>,
+) =>
+    CredentialsProvider({
+        name: "Stash",
+        credentials: {
+            username: {
+                label: "Username",
+                type: "text",
+                placeholder: "jsmith",
+            },
+            password: { label: "Password", type: "password" },
+            staySignedIn: { type: "hidden", label: "Stay signed in" },
+        },
+        /** Check credentials within the process-wide attempt limits. */
+        authorize: async (
+            credentials,
+            request,
+        ): Promise<SessionUser & { stashSessionOnly: boolean }> => {
+            const staySignedIn = credentials?.staySignedIn;
+            const input = open
+                ? await open(credentials)
+                : {
+                      ...credentials,
+                      staySignedIn:
+                          staySignedIn === "false"
+                              ? false
+                              : staySignedIn === "true"
+                                ? true
+                                : staySignedIn,
+                  };
+            const parsed = signInSchema.safeParse(input);
+            if (!parsed.success) throw new Error("Invalid credentials.");
+
+            const { username, password } = parsed.data;
+            const sessionUser = await limitCredentialAttempts(
+                username,
+                request.headers?.["x-forwarded-for"],
+                async () => {
+                    const user = await getUserFromDb(username);
+                    // Missing accounts and accounts without a password still perform scrypt.
+                    const valid = await verifyPassword(
+                        password,
+                        user?.password || dummyPasswordHash,
+                    );
+                    if (!user?.password || !valid) return null;
+
+                    const { password: _storedPassword, ...profile } = user;
+
+                    return profile;
                 },
-                password: { label: "Password", type: "password" },
-                staySignedIn: { type: "hidden", label: "Stay signed in" },
-            },
-            /** Check credentials within the process-wide attempt limits. */
-            authorize: async (
-                credentials,
-                request,
-            ): Promise<SessionUser & { stashSessionOnly: boolean }> => {
-                const staySignedIn = credentials?.staySignedIn;
-                const parsed = signInSchema.safeParse({
-                    ...credentials,
-                    staySignedIn:
-                        staySignedIn === "false"
-                            ? false
-                            : staySignedIn === "true"
-                              ? true
-                              : staySignedIn,
-                });
-                if (!parsed.success) throw new Error("Invalid credentials.");
+            );
+            if (!sessionUser) throw new Error("Invalid credentials.");
 
-                const { username, password } = parsed.data;
-                const sessionUser = await limitCredentialAttempts(
-                    username,
-                    request.headers?.["x-forwarded-for"],
-                    async () => {
-                        const user = await getUserFromDb(username);
-                        // Missing accounts and accounts without a password still perform scrypt.
-                        const valid = await verifyPassword(
-                            password,
-                            user?.password || dummyPasswordHash,
-                        );
-                        if (!user?.password || !valid) return null;
+            return {
+                ...sessionUser,
+                stashSessionOnly: !parsed.data.staySignedIn,
+            };
+        },
+    });
 
-                        const { password: _storedPassword, ...profile } = user;
-
-                        return profile;
-                    },
-                );
-                if (!sessionUser) throw new Error("Invalid credentials.");
-
-                return {
-                    ...sessionUser,
-                    stashSessionOnly: !parsed.data.staySignedIn,
-                };
-            },
-        }),
-    ],
+/** NextAuth configuration for middleware and session reads. */
+export const config = {
+    providers: [credentialsProvider()],
     session: {
         strategy: "jwt",
     },
-    jwt: { decode: restoreEpochAuth.decode },
+    jwt: { decode: restoreEpochAuth.decode, encode: restoreEpochAuth.encode },
     pages: authPages,
     callbacks: {
         jwt: restoreEpochAuth.jwt,
@@ -198,9 +205,25 @@ async function handler(
     );
     if (!origin) return missingAuthenticationOrigin();
 
+    const { nextauth } = await context.params;
+    if (nextauth.length === 1 && nextauth[0] === "credential-recipient")
+        return issueSignInRecipient(request, origin);
+
+    // Open credentials inside authorize so NextAuth runs its CSRF check first.
+    const callbackOptions =
+        request.method === "POST" && isSecureOrigin(origin)
+            ? {
+                  ...config,
+                  providers: [
+                      credentialsProvider((credentials) =>
+                          openSignInCredentials(request, origin, credentials),
+                      ),
+                  ],
+              }
+            : config;
     const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
     const persistence = authSessionPersistence(
-        authOptionsForOrigin(config, origin, cookieNames),
+        authOptionsForOrigin(callbackOptions, origin, cookieNames),
     );
     const response: Response = await NextAuth(
         request,

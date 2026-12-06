@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCsrf } from "@/app/context/csrf-provider";
 import { useVersion } from "@/app/hooks/queries/useVersion";
 
+import { postSettingsMutation } from "../auth/settings-credential-client";
 import {
     settingsAccessDenied,
     settingsResponse,
@@ -41,15 +42,11 @@ export function useInstanceConfigMutation() {
 
     return useMutation({
         mutationFn: async (input: InstanceConfigPatch) =>
-            settingsResponse<InstanceConfigState>(
-                await fetch("/api/admin/instance-config", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "x-portal-csrf-token": csrfToken ?? "",
-                    },
-                    body: JSON.stringify(input),
-                }),
+            postSettingsMutation<InstanceConfigState>(
+                "/api/admin/instance-config",
+                "instance-settings",
+                input,
+                csrfToken,
                 "Application settings could not be saved",
             ),
         onSuccess: async (state, input) => {

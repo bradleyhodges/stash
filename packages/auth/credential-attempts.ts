@@ -7,6 +7,14 @@ const MAX_SOURCE_ATTEMPTS = 30;
 const MAX_ACTIVE_ATTEMPTS = 4;
 const MAX_TRACKED_KEYS = 2_048;
 
+/** Core replaces forwarded addresses before proxying to the private web process. */
+export const credentialSource = (forwardedFor: unknown): string =>
+    typeof forwardedFor === "string" &&
+    forwardedFor.length <= 45 &&
+    isIP(forwardedFor)
+        ? forwardedFor.toLowerCase()
+        : "";
+
 /**
  * Bounds credential lookups and scrypt work in a single web process. Attempt
  * counts expire together and refused requests do not extend the window.
@@ -36,14 +44,8 @@ export const createCredentialAttemptLimit = (
             resetAt = time + WINDOW_MS;
         }
 
-        // Core replaces forwarded addresses before sending traffic to the private web process.
-        const source =
-            typeof forwardedFor === "string" &&
-            forwardedFor.length <= 45 &&
-            isIP(forwardedFor)
-                ? forwardedFor.toLowerCase()
-                : "";
-        const account = createHash("sha256").update(username).digest("hex");
+        const source = credentialSource(forwardedFor);
+        const account = createHash("sha512").update(username).digest("hex");
         const accountAttempts = accounts.get(account) ?? 0;
         const sourceAttempts = sources.get(source) ?? 0;
 

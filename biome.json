@@ -57,6 +57,9 @@
                 },
                 "noUnreachable": {
                     "level": "warn"
+                },
+                "noComponentHookFactories": {
+                    "level": "warn"
                 }
             },
             "suspicious": {

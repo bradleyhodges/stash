@@ -93,7 +93,11 @@ test("servers enabling prepared transactions are refused before creating restore
                     DATABASE_SSL: "false",
                 },
                 expectedMigrations: [
-                    { name: "0001-local-postgres.sql", sha256: "a".repeat(64) },
+                    {
+                        name: "0001-local-postgres.sql",
+                        sha512: "a".repeat(128),
+                        sha256: "a".repeat(64),
+                    },
                 ],
                 signal: new AbortController().signal,
             }),

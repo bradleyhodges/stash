@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ import {
 } from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
 
+import { writePrivateJson } from "../../src/services/backups/private-files.js";
 import { cleanupRecoveryDatabase } from "../../src/services/recovery/database.js";
 import {
     cleanupRecoveryTarget,
@@ -78,6 +79,12 @@ test("trusted targets use restricted installed migrations, support copy/upgrade,
     const metadata = JSON.parse(await readFile(target.metadataPath, "utf8"));
     assert.equal(metadata.kind, "trusted-target");
     assert.equal("password" in metadata, false);
+    const url = new URL(f.env.MIGRATION_DATABASE_URL);
+    const clusterAddress = `${url.hostname}:${url.port || "5432"}`;
+    assert.equal(
+        metadata.cluster,
+        createHash("sha512").update(clusterAddress).digest("hex"),
+    );
     await withRecoveryTarget(
         {
             metadataPath: target.metadataPath,
@@ -103,6 +110,11 @@ test("trusted targets use restricted installed migrations, support copy/upgrade,
             await migrateDatabase(client);
         },
     );
+    const ready = JSON.parse(await readFile(target.metadataPath, "utf8"));
+    await writePrivateJson(target.metadataPath, {
+        ...ready,
+        cluster: createHash("sha256").update(clusterAddress).digest("hex"),
+    });
     await readRecoveryTarget(
         {
             metadataPath: target.metadataPath,
@@ -225,9 +237,6 @@ test("target cancellation waits for callback settlement and cleanup verifies its
                 0,
             );
         },
-    );
-    const { writePrivateJson } = await import(
-        "../../src/services/backups/private-files.js"
     );
     const metadata = JSON.parse(original);
     await writePrivateJson(target.metadataPath, {

@@ -3,7 +3,7 @@ import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { ApplicationPage } from "@/app/components/settings/application/application-page";
+import { ApplicationPage } from "@/app/components/settings/application";
 import { requireWealthUser } from "@/lib/wealth/server";
 
 export const metadata: Metadata = createPrivateMetadata({

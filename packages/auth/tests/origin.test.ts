@@ -174,7 +174,7 @@ test("real credential sign-in stamps restore epoch and session refresh plus prox
     });
     const options: NextAuthOptions = {
         ...base,
-        jwt: { decode: auth.decode },
+        jwt: { decode: auth.decode, encode: auth.encode },
         callbacks: { jwt: auth.jwt },
     };
     const origin = "https://stash.example.test";
@@ -232,12 +232,14 @@ test("real credential sign-in stamps restore epoch and session refresh plus prox
     );
     const signed = signedIn.jar[cookieName];
     assert.ok(signed);
+    assert.match(signed, /^stash-session\.v2\./);
     assert.equal(
         (await auth.decode({ secret, token: signed }))?.stashRestoreEpoch,
         epoch,
     );
     assert.equal(await proxy(signed), undefined);
     const refreshed = await request(["session"], undefined, signedIn.jar);
+    assert.match(refreshed.jar[cookieName], /^stash-session\.v2\./);
     assert.equal(
         (await auth.decode({ secret, token: refreshed.jar[cookieName] }))
             ?.stashRestoreEpoch,

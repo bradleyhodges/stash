@@ -49,5 +49,6 @@
 	"watcherExclude": {
 		"**/node_modules/**": true
 	},
-	"json.schemaDownload.enable": true
+	"json.schemaDownload.enable": true,
+	"ts.tsserver.experimental.enableProjectDiagnostics": true
 }

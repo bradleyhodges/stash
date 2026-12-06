@@ -1,11 +1,10 @@
-import { createWriteStream } from "node:fs";
 import { lstat, readdir, rm, statfs } from "node:fs/promises";
 import { join } from "node:path";
-import { type Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { addAbortSignal, type Readable } from "node:stream";
 
 import type { Environment } from "../../config.js";
 import { privateDirectory } from "../backups/private-files.js";
+import { captureRecoveryArchive } from "./capture.js";
 import { cleanupRecoveryDatabase } from "./database.js";
 import { RecoveryServiceError } from "./service-contract.js";
 import { cleanupRecoveryTarget } from "./target.js";
@@ -21,35 +20,24 @@ export const requireRecoverySpace = async (
         throw new RecoveryServiceError("storage_unavailable");
 };
 
-/** Stream exactly the admitted size into one exclusive private file, with backpressure and cancellation. */
-export const captureRecoveryUpload = async (options: {
+/** Bind capture to the upload connection and the recovery operation's shared deadline. */
+export const captureRecoveryUpload = (options: {
     stream: Readable;
     path: string;
     size: number;
     signal: AbortSignal;
     progress(bytes: number): void;
-}): Promise<void> => {
-    let received = 0;
-    await pipeline(
-        options.stream,
-        new Transform({
-            transform(chunk: Buffer, _encoding, done) {
-                received += chunk.length;
-                if (received > options.size)
-                    return done(new RecoveryServiceError("too_large"));
-                options.progress(received);
-                done(null, chunk);
-            },
-        }),
-        createWriteStream(options.path, {
-            flags: "wx",
-            mode: 0o600,
-            flush: true,
-        }),
-        { signal: options.signal },
-    );
-    if (received !== options.size)
-        throw new RecoveryServiceError("invalid_backup");
+}) => {
+    // A disconnect can arrive before the operation takes ownership of the body.
+    if (options.signal.aborted) {
+        options.stream.destroy();
+        options.signal.throwIfAborted();
+    }
+
+    return captureRecoveryArchive({
+        ...options,
+        stream: addAbortSignal(options.signal, options.stream),
+    });
 };
 
 /**

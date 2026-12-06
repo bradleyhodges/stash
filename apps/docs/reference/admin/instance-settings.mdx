@@ -1,0 +1,45 @@
+---
+title: Instance settings and overrides
+sidebarTitle: Instance settings
+description: Look up instance defaults, date and time formats, DNS controls and their environment overrides.
+keywords: [instance configuration, default currency, DNS, timeout, STASH_INSTANCE_URL]
+---
+
+From your avatar menu, open **Application settings** as an administrator. Use **General** for defaults like currency and time zone, and **Network** for outgoing requests. If a field shows that the server environment controls it, edit that value where you run Stash and recreate the container. [Manage instance settings](/operations/instance-settings)
+
+## General settings
+
+| Field | Default and accepted values | Environment variable |
+| --- | --- | --- |
+| **Application name** | **Stash**. Enter 1 to 60 characters. | `STASH_INSTANCE_NAME` |
+| **Application URL** | The configured browser origin. Use an HTTP or HTTPS URL without a path, query or fragment. The Compose guide starts at `http://localhost:6350`. | `STASH_INSTANCE_URL` |
+| **Country**, **State or region** | Holiday location for payment-date guidance. Choose a supported country and one of its offered regions when needed. | `STASH_COUNTRY`, `STASH_REGION` |
+| **Default currency** | AUD before setup. Choose a supported currency. New records start in that currency and reporting totals use records that match it. | `STASH_CURRENCY` |
+| **Default time zone** | `Australia/Perth` before setup. Choose an IANA zone. Personal calendar and notification controls can use their own zones. | `STASH_TIMEZONE` |
+| **Date format** | `DD/MM/YYYY` by default, or `MM/DD/YYYY`. | `STASH_DATE_FORMAT` |
+| **Time format** | **12-hour** (`h:mm a`) by default, or **24-hour** (`HH:mm`). | `STASH_TIME_FORMAT` |
+| **Check for new versions** | On by default. Enables version check notices. Applying a release is a deployment operation. | `STASH_IS_VERSION_CHECK_ENABLED` |
+| **Share and reuse business logos** | On by default. Controls contributed business logo sharing and reuse. | `STASH_IS_LOGO_CONTRIBUTION_ENABLED` |
+
+Date and time formats control how values appear in views that use these defaults. Currency sets the reporting total and starting currency for new records. If you change from AUD to USD, the original AUD record still shows in AUD. Only figures available in USD count in the new reporting total. [Net worth and snapshots](/reference/wealth/net-worth)
+
+## Requests and DNS
+
+| Field | Default and accepted values | Environment variable |
+| --- | --- | --- |
+| **API request timeout** | 30 seconds. Whole seconds from 1 to 300. | `STASH_IS_NETWORK_API_REQUEST_TIMEOUT_SECS` |
+| **Cache DNS lookups** | On. Controls use of the outbound resolver cache. | `STASH_IS_NETWORK_USE_DNS_CACHE` |
+| **Minimum DNS lifetime (seconds)** | 0. From 0 to 86,400 seconds. | `STASH_NETWORK_DNS_CACHE_MIN_TTL` |
+| **Maximum DNS lifetime (seconds)** | −1 uses the uncapped setting. A finite maximum must be at least the minimum and at most 86,400. | `STASH_NETWORK_DNS_CACHE_MAX_TTL` |
+| **Use IPv4 only** | Off. Restricts applicable resolution to IPv4 when enabled. | `STASH_IS_NETWORK_FORCE_IPV4_RESOLUTION` |
+| **Use custom DNS resolvers** | On. Turn it off if the service should use system resolution for private hostnames. | `STASH_IS_NETWORK_USE_CUSTOM_DNS_RESOLVER` |
+| **Primary IPv4 resolver**, **Secondary IPv4 resolver** | `1.1.1.1` and `1.0.0.1` by default. Enter IPv4 addresses. | `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_PRIMARY`, `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_SECONDARY` |
+| **Primary IPv6 resolver**, **Secondary IPv6 resolver** | `2606:4700:4700::1111` and `2606:4700:4700::1001` by default. Enter IPv6 addresses. | `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_PRIMARY`, `STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_SECONDARY` |
+
+Supply a working custom resolver for the IP versions Stash can use. These settings affect Stash's outgoing requests to services such as providers. For browser access or database TLS, use [deployment settings](/operations/deployment-settings).
+
+## Saving and precedence
+
+An environment override wins over a saved value, and a saved value wins over the app default. Use lowercase `true` or `false` for boolean overrides and whole numbers for number fields. A supported empty string clears a text value. If an override prevents configuration from loading, check the name and allowed value in the error.
+
+**Save changes** applies eligible edits. If another administrator saved first, choose **Reload and keep draft** to review your edits against the updated settings, or **Discard draft and reload** to start from the saved values. If you remove an environment override, recreate Stash to use the saved field again. [Integration settings](/reference/admin/integrations) · [Notification providers](/reference/admin/notification-providers)

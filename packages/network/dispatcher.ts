@@ -2,6 +2,7 @@ import { Dispatcher, Pool } from "undici";
 
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
+import { selectTlsPolicy, type TlsPolicySelection } from "./tls";
 
 const MAX_ORIGINS = 64;
 const MAX_REQUESTS_PER_ORIGIN = 64;
@@ -18,6 +19,7 @@ export class NetworkDispatcher extends Dispatcher {
         private readonly policy: NetworkPolicy,
         private readonly dns: NetworkDns,
         private readonly onActivity: () => void,
+        private readonly tlsPolicy?: TlsPolicySelection,
     ) {
         super();
     }
@@ -54,6 +56,10 @@ export class NetworkDispatcher extends Dispatcher {
             if (this.pools.size >= MAX_ORIGINS) {
                 this.evictIdlePool();
             }
+            const tls =
+                origin.protocol === "https:"
+                    ? selectTlsPolicy(this.tlsPolicy, key)
+                    : undefined;
             pool = new Pool(key, {
                 connections: 8,
                 pipelining: 1,
@@ -66,6 +72,11 @@ export class NetworkDispatcher extends Dispatcher {
                     family: this.policy.forceIpv4 ? 4 : undefined,
                     autoSelectFamily: !this.policy.forceIpv4,
                     timeout: this.policy.timeoutMs,
+                    minVersion: tls?.minVersion,
+                    ciphers: tls?.ciphers,
+                    ecdhCurve: tls?.ecdhCurve,
+                    // A process-wide opt-out must not bypass a dedicated TLS policy.
+                    rejectUnauthorized: tls ? true : undefined,
                 },
             });
         }

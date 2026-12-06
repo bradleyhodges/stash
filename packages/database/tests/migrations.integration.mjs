@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import pg from "pg";
+import postgres from "postgres";
 
 import { migrateInstanceConfig } from "../scripts/instance-config-migration.mjs";
 import { migrateDatabase, migrationManifest } from "../scripts/migrations.mjs";
@@ -20,7 +21,8 @@ process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
 
 test("verified pre-formatting checksums normalize without replaying migrations; unknown hashes fail closed", async () => {
     await isolatedDatabase(async (database) => {
-        await migrateDatabase(database);
+        const legacy = { through: "0026-merchant-logo-sha512.sql" };
+        await migrateDatabase(database, legacy);
         await database.query(
             "UPDATE stash.instance_config SET country='AU', region='WA'",
         );
@@ -35,7 +37,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
                 "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0003-instance-config.sql'",
                 [checksum],
             );
-            await migrateDatabase(database);
+            await migrateDatabase(database, legacy);
             assert.equal(
                 (
                     await database.query(
@@ -58,7 +60,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
             ["0".repeat(64)],
         );
         await assert.rejects(
-            migrateDatabase(database),
+            migrateDatabase(database, legacy),
             /Migration checksum changed: 0003-instance-config.sql/,
         );
         assert.equal(
@@ -69,14 +71,69 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
             ).rows[0].sha256,
             "0".repeat(64),
         );
+        const defaults = (
+            await readFile(
+                new URL(
+                    "../drizzle/bootstrap/0002-instance-defaults.sql",
+                    import.meta.url,
+                ),
+                "utf8",
+            )
+        ).replace(/\r\n/g, "\n");
+        const crlf = createHash("sha256")
+            .update(defaults.replace(/\n/g, "\r\n"))
+            .digest("hex");
+        await database.query(
+            "UPDATE stash.schema_migration SET sha256=$2 WHERE name=$1",
+            ["0003-instance-config.sql", canonical],
+        );
+        await database.query(
+            "UPDATE stash.schema_migration SET sha256=$2 WHERE name=$1",
+            ["0002-instance-defaults.sql", crlf],
+        );
+        // An unknown stamp must roll back even if the verified rows have already been backfilled.
+        await database.query(
+            "INSERT INTO stash.schema_migration(name,sha256) VALUES('9999-unknown.sql',repeat('0',64))",
+        );
+        await assert.rejects(migrateDatabase(database), { code: "23514" });
+        assert.equal(
+            (
+                await database.query(
+                    `SELECT EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_attribute
+                    WHERE attrelid='stash.schema_migration'::regclass
+                    AND attname='sha512' AND NOT attisdropped
+                ) AS upgraded`,
+                )
+            ).rows[0].upgraded,
+            false,
+        );
+        await database.query(
+            "DELETE FROM stash.schema_migration WHERE name='9999-unknown.sql'",
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
+                )
+            ).rows,
+            await migrationManifest(),
+        );
     });
 });
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 21);
+    assert.equal(manifest.length, 28);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
-    assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
+    assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
+    assert.ok(
+        manifest
+            .slice(0, 26)
+            .every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)),
+    );
+    assert.ok(manifest.slice(26).every((entry) => entry.sha256 === null));
     await isolatedDatabase(async (database) => {
         await assert.rejects(
             migrateDatabase(database, { through: "unknown.sql" }),
@@ -93,7 +150,10 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
                 "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
             )
         ).rows;
-        assert.deepEqual(applied, manifest.slice(0, 10));
+        assert.deepEqual(
+            applied,
+            manifest.slice(0, 10).map(({ name, sha256 }) => ({ name, sha256 })),
+        );
         const column = await database.query(
             "SELECT 1 FROM information_schema.columns WHERE table_schema='stash' AND table_name='instance_config' AND column_name='is_logo_contribution_enabled'",
         );
@@ -106,7 +166,7 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
         assert.deepEqual(
             (
                 await database.query(
-                    "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
                 )
             ).rows,
             manifest,
@@ -118,6 +178,158 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
         await assert.rejects(
             migrateDatabase(database, { through: manifest[9].name }),
             /beyond the requested migration/,
+        );
+        await database.query(
+            "UPDATE stash.schema_migration SET sha512=repeat('0',128) WHERE name=$1",
+            [manifest[9].name],
+        );
+        await assert.rejects(
+            migrateDatabase(database),
+            /Migration checksum changed: 0010/,
+        );
+    });
+});
+
+test("the push digest upgrade keeps existing devices and fences old writers", async () => {
+    await isolatedDatabase(async (database) => {
+        const next = "0024-push-endpoint-sha512.sql";
+        await migrateDatabase(database, {
+            through: "0023-credential-cipher-upgrade.sql",
+        });
+        await database.query(`INSERT INTO stash."user"(id,email,username) VALUES
+            ('push-alice','alice@example.invalid','push-alice'),
+            ('push-bob','bob@example.invalid','push-bob')`);
+        const endpoint = "https://web.push.apple.com/fixture";
+        const hash = createHash("sha512").update(endpoint).digest("hex");
+        const legacyHash = createHash("sha256").update(endpoint).digest("hex");
+        const [{ id }] = (
+            await database.query(
+                `INSERT INTO stash.push_subscription ("user",endpoint_hash,subscription,label)
+                VALUES ('push-alice',$1,'legacy-fixture','Legacy device') RETURNING id`,
+                [legacyHash],
+            )
+        ).rows;
+
+        await migrateDatabase(database, { through: next });
+        await database.query(
+            "UPDATE stash.push_subscription SET last_used_at=now() WHERE id=$1",
+            [id],
+        );
+
+        const url = new URL(process.env.DATABASE_URL);
+        url.pathname = `/${(await database.query("SELECT current_database() AS name")).rows[0].name}`;
+        const sql = postgres(url.toString());
+        try {
+            const { userInTransaction } = await import(
+                "../../notifications/repository/settings.ts"
+            );
+            const { enqueueInTransaction } = await import(
+                "../../notifications/repository/delivery.ts"
+            );
+            await sql.begin(async (transaction) => {
+                await transaction`SET LOCAL ROLE stash_app`;
+                await enqueueInTransaction(transaction, {
+                    user: "push-alice",
+                    channel: "push",
+                    event: "bill_due",
+                    key: "fixture-legacy-device",
+                    payload: {
+                        title: "Planned payments",
+                        body: "Review in Stash",
+                        path: "/bills",
+                    },
+                    device: id,
+                });
+            });
+            const change = {
+                action: "subscribe",
+                hash,
+                legacyHash,
+                label: "Browser",
+                subscription: "fixture",
+            };
+            const subscribe = (user) =>
+                sql.begin(async (transaction) => {
+                    await transaction`SET LOCAL ROLE stash_app`;
+                    await userInTransaction(transaction, user, change);
+                });
+            await assert.rejects(subscribe("push-bob"), /another account/);
+            await subscribe("push-alice");
+            await assert.rejects(
+                sql.begin(async (transaction) => {
+                    await transaction`SET LOCAL ROLE stash_app`;
+                    await transaction`INSERT INTO stash.push_subscription ("user",endpoint_hash,subscription,label)
+                    VALUES ('push-bob',${legacyHash},'old-writer','Duplicate device')`;
+                }),
+                { code: "23514" },
+            );
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT name FROM stash.schema_migration ORDER BY name DESC LIMIT 1",
+                    )
+                ).rows[0].name,
+                next,
+            );
+            assert.deepEqual(
+                (
+                    await database.query(
+                        'SELECT id, "user", endpoint_hash FROM stash.push_subscription',
+                    )
+                ).rows,
+                [{ id, user: "push-alice", endpoint_hash: hash }],
+            );
+            assert.deepEqual(
+                (
+                    await database.query(
+                        "SELECT device_id FROM stash.notification_delivery",
+                    )
+                ).rows,
+                [{ device_id: id }],
+            );
+        } finally {
+            await sql.end();
+        }
+    });
+});
+
+test("backup job outcome migration preserves history and accepts fixed upload reasons", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, {
+            through: "0024-push-endpoint-sha512.sql",
+        });
+        await database.query(`
+            INSERT INTO stash.job_schedule (id, schedule, timezone, next_run_at)
+            VALUES ('backups', '0 3 * * *', 'UTC', now());
+            INSERT INTO stash.job_run (id, job_id, concurrency_group, trigger, status, finished_at, error_code)
+            VALUES ('legacy', 'backups', 'backups', 'manual', 'partial', now(), 'provider_unavailable');
+        `);
+
+        await migrateDatabase(database);
+        const addReason = (reason) =>
+            database.query(
+                `INSERT INTO stash.job_run (id, job_id, concurrency_group, trigger, status, finished_at, error_code)
+                 VALUES ($1, 'backups', 'backups', 'manual', 'partial', now(), $1)`,
+                [reason],
+            );
+        await addReason("remote_archive_too_large");
+        await addReason("remote_encryption_required");
+        await addReason("pro_tls_failed");
+        await assert.rejects(addReason("untrusted-provider-text"), {
+            code: "23514",
+        });
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT error_code FROM stash.job_run ORDER BY id",
+                )
+            ).rows.map((row) => row.error_code),
+            [
+                "provider_unavailable",
+                "pro_tls_failed",
+                "remote_archive_too_large",
+                "remote_encryption_required",
+            ],
         );
     });
 });
@@ -167,6 +379,13 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0019-redbark-request-gates.sql",
                 "0020-property-valuation-cooldown.sql",
                 "0021-transaction-annotation-budget-owner.sql",
+                "0022-stripe-credential-envelope.sql",
+                "0023-credential-cipher-upgrade.sql",
+                "0024-push-endpoint-sha512.sql",
+                "0025-backup-job-outcomes.sql",
+                "0026-merchant-logo-sha512.sql",
+                "0027-migration-ledger-sha512.sql",
+                "0028-pro-backup-tls-outcome.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -249,21 +468,13 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "utf8",
             )
         ).replace(/\r\n/g, "\n");
-        const windowsHash = createHash("sha256")
-            .update(seed.replace(/\n/g, "\r\n"))
-            .digest("hex");
-        await database.query(
-            "UPDATE stash.schema_migration SET sha256=$1 WHERE name='0002-instance-defaults.sql'",
-            [windowsHash],
-        );
-        await migrateDatabase(database);
         assert.equal(
             (
                 await database.query(
-                    "SELECT sha256 FROM stash.schema_migration WHERE name='0002-instance-defaults.sql'",
+                    "SELECT sha512 FROM stash.schema_migration WHERE name='0002-instance-defaults.sql'",
                 )
-            ).rows[0].sha256,
-            createHash("sha256").update(seed).digest("hex"),
+            ).rows[0].sha512,
+            createHash("sha512").update(seed).digest("hex"),
         );
         assert.equal(
             (
@@ -336,7 +547,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
             0,
         );
         await database.query(
-            "UPDATE stash.schema_migration SET sha256='tampered' WHERE name='0002-instance-defaults.sql'",
+            "UPDATE stash.schema_migration SET sha512=repeat('0',128) WHERE name='0002-instance-defaults.sql'",
         );
         await assert.rejects(
             migrateDatabase(database),
@@ -924,9 +1135,192 @@ function legacyEnvelope(value, purpose, prefix = "v1:") {
     );
 }
 
+/** Independently produce the versioned AES-GCM envelope written before the cipher upgrade. */
+const versionOneCredential = (plaintext) => {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv(
+        "aes-256-gcm",
+        Buffer.from(process.env.STASH_ENCRYPTION_KEY, "hex"),
+        nonce,
+    );
+    cipher.setAAD(Buffer.from("@repo/crypto:v1:aes-256-gcm"));
+    const ciphertext = Buffer.concat([
+        cipher.update(plaintext),
+        cipher.final(),
+    ]);
+
+    return ["v1", nonce, cipher.getAuthTag(), ciphertext]
+        .map((part) =>
+            typeof part === "string" ? part : part.toString("base64url"),
+        )
+        .join(".");
+};
+
+const beforeCipherUpgrade = "0022-stripe-credential-envelope.sql";
+const cipherUpgrade = "0023-credential-cipher-upgrade.sql";
+
+test("upgrading an existing instance moves authenticated credentials to ChaCha without rewriting current envelopes", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, { through: beforeCipherUpgrade });
+        const { encrypt, decrypt } = await import("@repo/crypto");
+        const user = "cipher-upgrade-owner";
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$1)',
+            [user, "cipher-upgrade@example.invalid"],
+        );
+
+        const configColumns = [
+            "stash_api_key",
+            "redbark_api_key",
+            "coinmarketcap_api_key",
+            "brandfetch_api_key",
+            "goldapi_api_key",
+            "stash_pro_product_key",
+            "notify_email_resend_api_key",
+            "notify_sms_twilio_auth_token",
+            "notify_webpush_vapid_private_key",
+        ];
+        const configText = configColumns.map((column) =>
+            JSON.stringify({
+                purpose: `instance-config:${column}`,
+                value: `preserve ${column} ✓`,
+            }),
+        );
+        const current = encrypt(
+            JSON.stringify({
+                purpose: "instance-config:openai_api_key",
+                value: "current",
+            }),
+        );
+        await database.query(
+            `UPDATE stash.instance_config SET ${configColumns.map((column, index) => `${column}=$${index + 2}`).join(",")}, openai_api_key=$1, version=23`,
+            [current, ...configText.map(versionOneCredential)],
+        );
+        const stripe = `{"purpose":"stash:stripe:${user}", "value":"rk_test_0123456789abcdefghijklmnop"}`;
+        const discord = `{"purpose":"stash:notifications:discord:${user}", "value":"https://example.invalid/hook"}`;
+        const push = JSON.stringify({
+            purpose: `stash:notifications:push:${user}`,
+            value: JSON.stringify({ endpoint: "https://example.invalid/push" }),
+        });
+        await database.query(
+            'INSERT INTO stash.user_preferences("user",stripe_api_key) VALUES($1,$2)',
+            [user, versionOneCredential(stripe)],
+        );
+        await database.query(
+            'INSERT INTO stash.notification_preference("user",discord_webhook) VALUES($1,$2)',
+            [user, versionOneCredential(discord)],
+        );
+        await database.query(
+            `INSERT INTO stash.push_subscription ("user", endpoint_hash, subscription, label)
+            SELECT $1, 'fixture-' || index, $2, 'Device' FROM generate_series(1,101) index`,
+            [user, versionOneCredential(push)],
+        );
+
+        await migrateDatabase(database);
+        const config = (
+            await database.query("SELECT * FROM stash.instance_config")
+        ).rows[0];
+        assert.equal(config.openai_api_key, current);
+        assert.equal(config.version, 23);
+        for (const [index, column] of configColumns.entries()) {
+            assert.equal(config[column].slice(0, 3), "v2.");
+            assert.equal(decrypt(config[column]), configText[index]);
+        }
+        for (const [query, text, count] of [
+            [
+                "SELECT stripe_api_key AS value FROM stash.user_preferences",
+                stripe,
+                1,
+            ],
+            [
+                "SELECT discord_webhook AS value FROM stash.notification_preference",
+                discord,
+                1,
+            ],
+            [
+                "SELECT subscription AS value FROM stash.push_subscription",
+                push,
+                101,
+            ],
+        ]) {
+            const { rows } = await database.query(query);
+            assert.equal(rows.length, count);
+            for (const { value } of rows) {
+                assert.equal(value.slice(0, 3), "v2.");
+                assert.equal(decrypt(value), text);
+            }
+        }
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (await database.query("SELECT * FROM stash.instance_config"))
+                .rows[0],
+            config,
+        );
+    });
+});
+
+test("a wrong-owner legacy credential aborts the cipher upgrade and leaves prior ciphertext intact", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, { through: beforeCipherUpgrade });
+        const valid = versionOneCredential(
+            JSON.stringify({
+                purpose: "instance-config:redbark_api_key",
+                value: "provider-fixture",
+            }),
+        );
+        const misplaced = versionOneCredential(
+            JSON.stringify({
+                purpose: "stash:notifications:discord:other-owner",
+                value: "wrong-owner-fixture",
+            }),
+        );
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$1)',
+            ["cipher-owner", "cipher-owner@example.invalid"],
+        );
+        await database.query(
+            "UPDATE stash.instance_config SET redbark_api_key=$1",
+            [valid],
+        );
+        await database.query(
+            'INSERT INTO stash.notification_preference("user",discord_webhook) VALUES($1,$2)',
+            ["cipher-owner", misplaced],
+        );
+
+        await assert.rejects(migrateDatabase(database), {
+            message: "Stored credential could not be upgraded.",
+        });
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT redbark_api_key FROM stash.instance_config",
+                )
+            ).rows[0].redbark_api_key,
+            valid,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT discord_webhook FROM stash.notification_preference",
+                )
+            ).rows[0].discord_webhook,
+            misplaced,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT 1 FROM stash.schema_migration WHERE name=$1",
+                    [cipherUpgrade],
+                )
+            ).rowCount,
+            0,
+        );
+    });
+});
+
 async function assertSecret(envelope, purpose, value) {
     const { decrypt } = await import("@repo/crypto");
-    assert.match(envelope, /^v1\./);
+    assert.match(envelope, /^v[12]\./);
     assert.notEqual(envelope, value);
     assert.deepEqual(JSON.parse(decrypt(envelope)), { purpose, value });
 }

@@ -47,7 +47,7 @@ const outlookSentence = (outlook: GoalOutlook): string => {
         return `${amount(outlook.remaining)} to go; the target was ${target ? monthYear(target) : "earlier"}`;
 
     if (outlook.status === "unplanned")
-        return "Plan a monthly contribution to see when you’ll get there";
+        return "Plan a monthly contribution to see when you'll get there";
 
     if (outlook.status === "behind" && target)
         return `${amount(outlook.shortfall ?? 0)} more a month would reach it by ${monthYear(target)}`;
@@ -84,7 +84,7 @@ export const GoalsPanel = ({
             <EmptyState
                 className="rounded-lg"
                 title="No goals yet"
-                description="Set a target, like an emergency fund or a holiday, and plan a monthly amount to see when you’ll reach it."
+                description="Set a target, like an emergency fund or a holiday, and plan a monthly amount to see when you'll reach it."
                 action={<TextLink href="/goals/new">Create a goal</TextLink>}
             />
         ) : (
@@ -165,7 +165,7 @@ export const GoalsPanel = ({
                     <SectionDescription>
                         {goals && goals.length > VISIBLE_GOALS
                             ? `${VISIBLE_GOALS} of ${goals.length}, those needing attention first`
-                            : "Progress and when you’ll get there"}
+                            : "Progress and when you'll get there"}
                     </SectionDescription>
                 </div>
                 <TextLink href="/goals">All goals</TextLink>

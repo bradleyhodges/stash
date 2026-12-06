@@ -39,7 +39,7 @@ export function TradeDialog({
                     Record trade
                 </span>
             }
-            description="Use the details from your broker’s trade confirmation."
+            description="Use the details from your broker's trade confirmation."
             successMessage="Trade recorded"
             submitLabel="Record trade"
             onOpen={() => setSection("holding")}

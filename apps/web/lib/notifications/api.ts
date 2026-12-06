@@ -3,6 +3,7 @@ import {
     NotificationError,
     readAdminSettings,
     readUserSettings,
+    requireAdmin,
     updateAdminSettings,
     updateUserSettings,
 } from "@repo/notifications/store";
@@ -10,8 +11,8 @@ import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
+import { readSettingsMutation } from "@/lib/auth/settings-credential-server";
 import {
-    readWealthJson,
     validConfiguredWealthOrigin,
     validWealthCsrf,
     WealthAccessError,
@@ -74,10 +75,12 @@ export function notificationRoute(admin: boolean) {
         async POST(request: NextRequest) {
             try {
                 const id = await requireWealthUser();
+                const csrf = request.cookies.get(CSRF_COOKIE_NAME)?.value;
                 if (
+                    !csrf ||
                     !(await validConfiguredWealthOrigin(request)) ||
                     !validWealthCsrf(
-                        request.cookies.get(CSRF_COOKIE_NAME)?.value,
+                        csrf,
                         request.headers.get(PORTAL_CSRF_HEADER),
                     )
                 )
@@ -88,9 +91,22 @@ export function notificationRoute(admin: boolean) {
                         },
                         { status: 403, headers: privateHeaders },
                     );
-                const body = await readWealthJson(request);
+                const mutation = await readSettingsMutation(
+                    request,
+                    id,
+                    csrf,
+                    admin
+                        ? "admin-notification-settings"
+                        : "notification-settings",
+                    admin ? requireAdmin : undefined,
+                );
+                if ("recipient" in mutation)
+                    return NextResponse.json(mutation.recipient, {
+                        headers: privateHeaders,
+                    });
+
                 if (admin) {
-                    const input = adminCommand.safeParse(body);
+                    const input = adminCommand.safeParse(mutation.body);
                     if (!input.success)
                         throw new NotificationError(
                             input.error.issues[0]?.message ??
@@ -101,7 +117,7 @@ export function notificationRoute(admin: boolean) {
                         operation: input.data.action,
                     });
                 } else {
-                    const input = notificationCommand.safeParse(body);
+                    const input = notificationCommand.safeParse(mutation.body);
                     if (!input.success)
                         throw new NotificationError(
                             input.error.issues[0]?.message ??

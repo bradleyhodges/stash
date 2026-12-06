@@ -45,7 +45,7 @@ export function PaymentDialog({ loan }: { loan: Liability }) {
                     currency={loan.currency}
                     name="principal"
                     label="Principal paid"
-                    help="Only the principal reduces your loan balance. Use the split from your lender’s statement; interest and fees are recorded separately."
+                    help="Only the principal reduces your loan balance. Use the split from your lender's statement; interest and fees are recorded separately."
                     max={loan.currentBalance}
                 />
                 <MoneyField

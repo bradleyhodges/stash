@@ -55,7 +55,7 @@ export const merchantCommandSchema = z.discriminatedUnion("action", [
             .max(349528)
             .regex(/^[A-Za-z0-9+/]+={0,2}$/),
         content_type: z.enum(["image/webp", "image/png", "image/jpeg"]),
-        sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        sha512: z.string().regex(/^[a-f0-9]{128}$/),
         domain: z.string().min(1).max(256),
         cache_seconds: z
             .number()

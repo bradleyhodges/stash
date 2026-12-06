@@ -50,6 +50,7 @@ export async function loadCatalogue(root) {
     createMatcher(rules);
     const ids = new Set(rules.map((rule) => rule.id));
     const icons = {};
+    const legacyIconDigests = [];
     for (const name of (await readdir(join(root, "icons"))).sort()) {
         const extension = extname(name);
         const id = basename(name, extension);
@@ -81,9 +82,13 @@ export async function loadCatalogue(root) {
         icons[id] = {
             filename: name,
             content_type: `image/${metadata.format}`,
-            sha256: createHash("sha256").update(bytes).digest("hex"),
+            sha512: createHash("sha512").update(bytes).digest("hex"),
             base64: bytes.toString("base64"),
         };
+        legacyIconDigests.push([
+            id,
+            createHash("sha256").update(bytes).digest("hex"),
+        ]);
     }
     let manifest;
     try {
@@ -104,19 +109,35 @@ export async function loadCatalogue(root) {
             "Catalogue package.json must contain a non-empty version",
         );
     const release = manifest.version;
-    const version = createHash("sha256")
+
+    // Retain the 64 hexadecimal characters accepted by existing database schemas.
+    const version = createHash("sha512")
+        .update(
+            JSON.stringify({
+                format: 2,
+                release,
+                rules,
+                icons: Object.entries(icons).map(([id, icon]) => [
+                    id,
+                    icon.sha512,
+                ]),
+            }),
+        )
+        .digest()
+        .subarray(0, 32)
+        .toString("hex");
+
+    // Recognize the earlier stamp only when it describes this exact content.
+    const legacyVersion = createHash("sha256")
         .update(
             JSON.stringify({
                 format: 1,
                 release,
                 rules,
-                icons: Object.entries(icons).map(([id, icon]) => [
-                    id,
-                    icon.sha256,
-                ]),
+                icons: legacyIconDigests,
             }),
         )
         .digest("hex");
 
-    return { release, version, rules, icons };
+    return { release, version, legacyVersion, rules, icons };
 }

@@ -159,7 +159,7 @@ export function TaxResults({
                         <p className="text-sm leading-5 text-kumo-subtle">
                             Concessional cap including entered carry-forward
                             capacity: {money(estimate.concessionalCap)}.
-                            Contributions to your spouse’s fund are excluded
+                            Contributions to your spouse's fund are excluded
                             from your super total.
                         </p>
                     </TaxDetails>

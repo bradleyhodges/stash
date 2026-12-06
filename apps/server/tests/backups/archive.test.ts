@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import fs, { createWriteStream } from "node:fs";
 import fsPromises, {
     mkdir,
     mkdtemp,
@@ -14,6 +14,7 @@ import fsPromises, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import { createGzip } from "node:zlib";
@@ -25,6 +26,7 @@ import {
     createArchive,
     extractArchive,
 } from "../../src/services/backups/archive.js";
+import { stageDatabaseDump } from "../../src/services/backups/staged-dump.js";
 
 type HeaderInput = Partial<Header> & Pick<Header, "name">;
 
@@ -52,6 +54,67 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
         stagingDirectory: join(directory, "restore"),
     };
 }
+
+test("a changed sealed database dump cannot finish an archive", async (t) => {
+    const f = await fixture(t);
+    const signal = new AbortController().signal;
+    const ciphertext = join(f.directory, "sealed-dump");
+    const databaseDump = await stageDatabaseDump(
+        ciphertext,
+        true,
+        (output) => pipeline(Readable.from(["PGDMP-fixture"]), output),
+        signal,
+    );
+    const changed = await readFile(ciphertext);
+    changed[0] = (changed[0] ?? 0) ^ 0xff;
+    await writeFile(ciphertext, changed);
+
+    await assert.rejects(
+        createArchive({
+            destination: f.destination,
+            directories: [],
+            databaseDump,
+            manifest,
+            recoveryKey: randomBytes(32),
+            signal,
+        }),
+        /authenticate data/i,
+    );
+    await assert.rejects(stat(f.destination), { code: "ENOENT" });
+});
+
+test("database capture rejects a dump as soon as it exceeds the archive entry limit", async (t) => {
+    const f = await fixture(t);
+    const signal = new AbortController().signal;
+
+    for (const encrypted of [false, true]) {
+        const path = join(f.directory, encrypted ? "sealed" : "plaintext");
+        const exactPath = `${path}-at-limit`;
+        await stageDatabaseDump(
+            exactPath,
+            encrypted,
+            (output) => pipeline(Readable.from([Buffer.alloc(8)]), output),
+            signal,
+            8,
+        );
+        assert.equal((await stat(exactPath)).size, 8);
+
+        await assert.rejects(
+            stageDatabaseDump(
+                path,
+                encrypted,
+                (output) =>
+                    pipeline(
+                        Readable.from([Buffer.alloc(8), Buffer.alloc(1)]),
+                        output,
+                    ),
+                signal,
+                8,
+            ),
+            /database dump exceeds the supported backup entry limit/i,
+        );
+    }
+});
 
 test("extraction preserves free-space reserve and leaves no staging directory", async (t) => {
     const f = await fixture(t);
@@ -146,6 +209,38 @@ test("compressed archives round-trip database, storage and application data", as
         assert.equal((await stat(f.destination)).mode & 0o777, 0o600);
         assert.equal((await stat(f.stagingDirectory)).mode & 0o777, 0o700);
     }
+});
+
+test("cancelling an encrypted archive while its first tar entry is active removes partial output", async (t) => {
+    const f = await fixture(t);
+    const controller = new AbortController();
+    const original = fs.createWriteStream;
+    t.mock.method(
+        fs,
+        "createWriteStream",
+        (...args: Parameters<typeof original>) => {
+            queueMicrotask(() => controller.abort());
+
+            return original(...args);
+        },
+    );
+    syncBuiltinESMExports();
+    t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    });
+
+    await assert.rejects(
+        createArchive({
+            ...f,
+            manifest,
+            directories: [],
+            recoveryKey: randomBytes(32),
+            signal: controller.signal,
+        }),
+        { name: "AbortError" },
+    );
+    await assert.rejects(stat(f.destination), { code: "ENOENT" });
 });
 
 test("extract rejects traversal, absolute, alternate-stream and nonportable paths", async (t) => {

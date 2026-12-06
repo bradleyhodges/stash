@@ -1,0 +1,17 @@
+---
+title: Store a CoinMarketCap key
+sidebarTitle: CoinMarketCap
+description: See what the CoinMarketCap setting does and how to value crypto holdings in this version of Stash.
+---
+
+Use [**Investments**](/features/wealth/investments#record-a-trade) to enter a crypto price or choose [Stash Pro pricing](/reference/wealth/investments#holding-prices) for an eligible holding. Check the date and currency before using the price.
+
+The CoinMarketCap setting stores an existing key. You can leave it blank during setup. If a Pro quote lists CoinMarketCap, the price came through the Pro market data service.
+
+## Save an existing key
+
+If you need to store a CoinMarketCap key, copy it from the CoinMarketCap Developer Portal. [Find your CoinMarketCap API key](https://coinmarketcap.com/api/documentation/guides/quick-start/)
+
+During [Manual setup](/getting-started/set-up#set-up-without-stash-pro), you can enter it in **CoinMarketCap API key**. After setup, open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar, then choose **Application settings → Integrations**. Select **Configure CoinMarketCap** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and enter the key in the same field. Select **Save credentials**, then reopen the dialog to check that the field shows a saved key.
+
+You can remove a previously saved key from the same dialog. For an environment-managed key, remove the [override](/reference/admin/integrations) and recreate the app.

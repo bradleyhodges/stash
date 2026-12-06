@@ -461,7 +461,12 @@ export const createProClient = (
             request(
                 "https://entitlements.usestash.net/v1/backups/current",
                 remoteCurrent,
-                { headers: headers(auth) },
+                {
+                    headers: {
+                        ...headers(auth),
+                        "X-Stash-Backup-Envelope": "2",
+                    },
+                },
                 signal,
             ),
         downloadBackup: (auth: InstanceAuth, signal?: AbortSignal) =>

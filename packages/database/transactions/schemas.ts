@@ -62,6 +62,6 @@ export const transactionCommand = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("rule.delete"), id: ulidSchema }),
     z.strictObject({
         action: z.enum(["recurring.accept", "recurring.dismiss"]),
-        key: z.string().regex(/^[a-f0-9]{64}$/),
+        key: z.string().regex(/^[a-f0-9]{64}(?:[a-f0-9]{64})?$/),
     }),
 ]);

@@ -1,0 +1,82 @@
+---
+title: Budget items
+description: Look up budget item fields, linked records, draft behaviour and table options.
+keywords: [budget editor, budget fields, budget columns, archive budget item]
+---
+
+If you added an expense or other income in **Budget → Budget items**, change the amount and dates there. Rows for employment pay, rent and loan repayments get those fields from **Income** or **Liabilities**. You can still change how a linked row appears in the budget and calendar. [Edit your budget](/features/budgeting/editor)
+
+## Details fields
+
+<Frame caption="The Details tab for a new expense">
+  <img src="/images/screenshots/budget/add-budget-item.png" alt="Add budget item dialog with the amount, cadence, due date, category, priority and funding fields." />
+</Frame>
+
+| Field | What it controls |
+| --- | --- |
+| **Item name** | The name in the budget and calendar. Enter up to 160 characters. For linked rows, change the name on the source record. |
+| **Budgeted amount** | The amount of one payment, in the item's currency. Enter a value from zero to 1 billion with up to two decimal places. A zero amount contributes zero to the plan and produces no calendar occurrence. |
+| **Cadence** | The interval between payments. Manual items offer **Weekly**, **Fortnightly**, **Monthly**, **Every two months**, **Quarterly** and **Yearly**. New items start at **Monthly**. [Cadence and payment dates](/reference/budget/schedules#cadence) |
+| **Type** | **Expense** or **Other income**. Use **Other income** for an amount you plan to receive outside a job or rental agreement, such as a regular stipend. New items start as expenses. Remove an existing bill matching rule in **Transaction rules → Bill matching** before changing an expense to income. |
+| **Next due date** | The first date of the regular schedule. A new item starts with the plan's current date. Update it to the date you expect the next payment. |
+| **Additional payment dates** | One-off payments at the same budgeted amount. Enter up to 100 distinct dates in `YYYY-MM-DD` format. Separate dates with commas. |
+| **Skipped payment dates** | Dates to leave out, such as a fortnight you prepaid. Enter up to 100 distinct dates in the same format. A skip wins if a date appears in both fields. |
+| **Category** | The group the item appears in. New items in the main editor start as **Uncategorised**. Items added from a category start in that group. |
+| **Priority** | **Essential**, **Important**, **Flexible** or **Optional**. New items begin as **Flexible**. The priority helps you review and sort items. Amounts, dates and funding continue to use the payment and funding fields. [Budgeting priorities](/features/budgeting/priorities) |
+| **Payee** | A person or business attached to the budget item. Use it to identify who you pay. A bill matching rule uses its own merchant conditions. [Payees](/features/payees) |
+| **Pay from account** | The paying account for an expense or receiving account for manual income. The list uses accounts in the item's currency. Employment and rental rows inherit their receiving accounts from **Income**. |
+| **Funded by** | Expenses can use **Share across all income** or a particular income source. [Funding sources](/reference/budget/funding#expense-funding) |
+| **Automatic payment matching** | Use past bank payments to set up the rule for this expense. Review any suggested changes before applying them to the budget draft. [Bill matching rules](/reference/budget/bill-matching) |
+
+## Linked income and loans
+
+| Source | Where to change the payment | What you can organise in the budget |
+| --- | --- | --- |
+| Employment | **Income → Employment** for take-home pay, cadence, dates and the receiving account. | Category, priority, payee, calendar visibility, reminders, description and tags. |
+| Rental income | **Income → Rental income** for the rent, cadence, dates and the receiving account. | The same organisation and calendar settings as employment. |
+| Liability | **Liabilities** for the balance, regular repayment, cadence and date. | Category, priority, payee, paying account and funding where offered, matching, calendar settings, description and tags. Eligible loans also show **Accelerated payoff**. |
+
+If you plan the same repayment manually and link the loan later, both rows stay in the plan. Once you've checked the linked row's amount and date, archive the earlier manual row. To remove a linked row, change the source in **Income** or **Liabilities**.
+
+## Notifications and additional details
+
+You can leave fields marked **Optional** <img src="/images/ui-elements/budget/optional.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> blank.
+
+<Frame caption="Calendar and reminder switches on the Notifications tab">
+  <img src="/images/screenshots/budget/notifications.png" alt="A new budget item with calendar visibility on and payment reminders off." />
+</Frame>
+
+| Tab | Field | What it controls |
+| --- | --- | --- |
+| **Notifications** | **Show in the bills calendar** | Whether dated occurrences appear in the calendar. On for new items. |
+| **Notifications** | **Notify me about upcoming payments** | Whether the item is eligible for reminders. Off for new items. Global notification preferences still apply. [Notifications](/features/notifications) |
+| **Additional details** | **Description** | Optional notes about the item's purpose or payment terms. Up to 2,000 characters. |
+| **Additional details** | **Tags** | Up to 20 distinct labels, 40 characters each. Press Enter to add a tag before applying the item. |
+
+## Accelerated payoff
+
+An eligible linked loan can have an additional payment under **Extra each month**. Set it to zero to return to the regular repayment. The budget converts the extra monthly amount to the loan's repayment cadence and adds it to the scheduled payment. For example, an extra $130 per month adds $60 to each fortnightly payment.
+
+The comparison shows the lender or configured minimum, the saved budget and the proposed budget. Use the current balance and annual interest rate to compare the payoff date and interest totals. The comparison uses a constant rate and leaves offset savings, fees and early repayment restrictions outside the estimate. [Plan extra repayments in your budget](/features/budgeting/accelerated-payoff)
+
+## Edit, save and archive
+
+**Apply to budget** <img src="/images/ui-elements/budget/apply-to-budget.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> adds one item to the draft. **Save** <img src="/images/ui-elements/budget/save.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on **Budget items** saves it to your plan. If you see **Some budget changes still need attention**, fix the rows left in edit mode and save again. **Discard changes** drops what's still in the draft.
+
+Use the three-dot menu <img src="/images/ui-elements/budget/row-actions.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> in the row to **Modify** or **Archive**. Archiving a manual item removes its plan after you save. Past bank transactions remain in the transaction feed. In edit mode, select rows to change their **Category** or **Priority** together. **Delete** is available when every selected row is a manual item. **Clear selection** leaves the draft as it is.
+
+## Search, sort and columns
+
+Search by item, merchant or account. Filter by **Categories**, **Cadence**, **Priority** or **Account**, including **Not assigned**. Sort by a column heading in view mode. In edit mode, change the saved order by dragging the category or item handles where available. For keyboard reordering, focus the handle, press Space, use the arrow keys, then press Space again to drop.
+
+**Columns** <img src="/images/ui-elements/budget/columns.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> saves the display options separately from your budget draft. The **Item** column stays visible.
+
+| Column | Default | Meaning |
+| --- | --- | --- |
+| **Payee** | Shown | The item's payee or merchant label. |
+| **Amount**, **Cadence** | Shown | The amount and interval of a single payment. |
+| **Percent** | Shown | The share of monthly expenses for an active expense in the reporting currency. Income rows leave it blank. |
+| **Account** | Shown | The assigned paying or receiving account. |
+| **Priority** | Shown | Your organisation label for the row. |
+| **Status** | Shown in view mode | A row's current state or issue requiring review. |
+| **Monthly**, **Weekly**, **Yearly** | Hidden | Equivalent amounts using the standard annual payment count. [Budget calculations](/reference/budget/calculations) |

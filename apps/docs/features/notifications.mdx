@@ -1,0 +1,28 @@
+---
+title: Set up notifications and the monthly digest
+sidebarTitle: Notifications
+description: Choose how to receive reminders and account alerts, preview a completed month's digest and check delivery.
+---
+
+Open **Notifications** from your avatar <img src="/images/ui-elements/account/menu.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> at the top right. Choose a channel marked **Available**, then select what you want it to send. For a bill reminder, enable **Upcoming bills** here and turn on [**Notify me about upcoming payments**](/features/budgeting/bills-calendar#change-dates-or-reminders) on the bill itself.
+
+## Choose a channel
+
+| Channel | What you need to do |
+| --- | --- |
+| **Email** | Check that the email on your Stash account is the intended recipient. The digest includes financial details. |
+| **Web push** | Select **Enable on this browser** on each device and grant permission. On iPhone or iPad, open Stash from your Home Screen. |
+| **Discord** | Enter the **Private channel webhook** for the channel where you want alerts. A webhook lets Stash post there. |
+| **SMS** | Set **Mobile number**, including its country code, before opting in. |
+
+Pick the events for each channel. Under **Timing and amounts**, set your **Delivery time zone**, **Large purchase threshold** and **Bill reminder lead time**. The lead time can be 0 to 14 days for bills with reminders on. Select **Save preferences** <img src="/images/ui-elements/notifications/save-preferences.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and look for **Notification preferences saved.**
+
+After saving, use the channel's **Send test** action. **Test queued** means Stash accepted the request. After the notification job runs, open **Delivery history**. If you see **Accepted by provider**, check the inbox, channel or device for the test. Each user can queue one test every ten minutes.
+
+## Preview the digest
+
+Choose **Preview monthly digest** <img src="/images/ui-elements/notifications/preview-digest.png" alt="" className="inline-block my-0 h-[1.3em] w-auto align-middle" noZoom /> to see what Stash would put in the report for a completed month. The preview reads your saved data and stays in Stash. The report uses the calendar month in Australia/Perth. When delivery is on, the configured hour is in your own delivery time zone.
+
+To [set up delivery services or change the digest schedule](/operations/notification-providers) for everyone, administrators open **Application settings** from the account menu and select its **Notifications** tab.
+
+[Notification events, timing and delivery statuses](/reference/settings/notifications)

@@ -4,14 +4,12 @@ import {
     Button,
     type ButtonProps,
 } from "@repo/design-system/components/button";
-import { useState } from "react";
-
+import { type ReactElement, useState } from "react";
 import { useWhatsNew } from "@/app/hooks/queries/useWhatsNew";
 import { RELEASE_NOTES, selectReopen } from "@/lib/releaseNotes";
-
 import { WhatsNewDialog } from "./dialog";
 
-export function WhatsNewReopen({
+export const WhatsNewReopen = ({
     children,
     open,
     onOpenChange,
@@ -22,12 +20,17 @@ export function WhatsNewReopen({
           children?: React.ReactNode;
           open?: boolean;
           onOpenChange?: (open: boolean) => void;
-      }) {
+      }): ReactElement => {
     const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
     const dialogOpen = open ?? uncontrolledOpen;
     const { data, error, isPending, refetch } = useWhatsNew();
 
-    const setDialogOpen = (next: boolean) => {
+    /**
+     * Keeps local dialog state in sync when the parent does not control it.
+     *
+     * @param next - Whether the release notes dialog is open.
+     */
+    const setDialogOpen = (next: boolean): void => {
         if (open === undefined) setUncontrolledOpen(next);
         onOpenChange?.(next);
     };
@@ -67,4 +70,4 @@ export function WhatsNewReopen({
             )}
         </>
     );
-}
+};

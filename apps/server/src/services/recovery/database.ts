@@ -7,6 +7,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import type { Environment } from "../../config.js";
+import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "../backups/contracts.js";
 import { withDatabaseEnvironment } from "../backups/database.js";
 import {
     privateDirectory,
@@ -14,12 +15,15 @@ import {
     writePrivateJson,
 } from "../backups/private-files.js";
 import { runBackupProcess } from "../backups/process.js";
+import type { RecoveryDumpInput } from "../backups/staged-dump.js";
 
 import {
     cleanupDatabaseResources,
     configuration,
     createDatabaseResources,
+    matchesRecoveryCluster,
     RecoveryDatabaseError,
+    recoveryClusterDigest,
     resources,
     session,
     withDatabaseResources,
@@ -40,7 +44,7 @@ export const cleanupRecoveryDatabase = (options: {
 const metadataSchema = z.strictObject({
     version: z.literal(1),
     token: z.string().regex(/^[a-f0-9]{64}$/),
-    cluster: z.string().regex(/^[a-f0-9]{64}$/),
+    cluster: recoveryClusterDigest,
     lockKey: z.tuple([
         z.number().int().min(-2147483648).max(2147483647),
         z.number().int().min(-2147483648).max(2147483647),
@@ -57,11 +61,25 @@ const maximumDatabaseLimit = 1024 ** 4;
 
 export interface RecoveryMigration {
     name: string;
-    sha256: string;
+    sha512: string;
+    sha256: string | null;
 }
 
+/** Check the installed migration order and both supported checksum encodings. */
+const validMigrationManifest = (
+    migrations: readonly RecoveryMigration[],
+): boolean =>
+    migrations.length > 0 &&
+    migrations.length <= 1000 &&
+    migrations.every(
+        ({ name, sha512, sha256 }, index) =>
+            name.startsWith(`${String(index + 1).padStart(4, "0")}-`) &&
+            /^[a-f0-9]{128}$/.test(sha512) &&
+            (sha256 === null || /^[a-f0-9]{64}$/.test(sha256)),
+    );
+
 interface Options {
-    input: string;
+    input: string | RecoveryDumpInput;
     workingDirectory: string;
     env?: Environment;
     signal: AbortSignal;
@@ -128,20 +146,13 @@ export const readRecoveryDatabase = async <T>(
             !["untrusted", "reading"].includes(metadata.phase) ||
             metadata.databaseOid === null ||
             metadata.roleOid === null ||
-            config.cluster !== metadata.cluster ||
+            !matchesRecoveryCluster(config, metadata.cluster) ||
             decodeURIComponent(config.url.pathname.slice(1)) ===
                 metadata.database ||
             !Number.isSafeInteger(timeoutMs) ||
             timeoutMs < 1 ||
             timeoutMs > 3_600_000 ||
-            !options.expectedMigrations.length ||
-            options.expectedMigrations.length > 1000 ||
-            options.expectedMigrations.some(
-                (migration, index) =>
-                    !migration.name.startsWith(
-                        `${String(index + 1).padStart(4, "0")}-`,
-                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
-            )
+            !validMigrationManifest(options.expectedMigrations)
         )
             throw new RecoveryDatabaseError("invalid_configuration");
     } catch {
@@ -220,28 +231,36 @@ export const validateCandidate = async (
         [["user", "user_role", "account", "schema_migration"]],
     );
     const columns = await client.query<{ attname: string }>(
-        "SELECT a.attname FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stash' AND c.relname='schema_migration' AND a.atttypid=25 AND a.attname IN ('name','sha256') AND NOT a.attisdropped",
+        "SELECT a.attname FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stash' AND c.relname='schema_migration' AND a.atttypid=25 AND a.attname IN ('name','sha256','sha512') AND NOT a.attisdropped",
     );
-    if (tables.rowCount !== 4 || columns.rowCount !== 2)
+    const names = new Set(columns.rows.map(({ attname }) => attname));
+    if (tables.rowCount !== 4 || !names.has("name") || !names.has("sha256"))
         throw new RecoveryDatabaseError("incompatible_dump");
 
+    // Verify the archived format against its claimed migration boundary without hash fallback.
+    const current = names.has("sha512");
     const rows = (
-        await client.query<RecoveryMigration>(
-            'SELECT name,sha256 FROM stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1',
+        await client.query<{ name: string; checksum: string | null }>(
+            current
+                ? 'SELECT name,sha512 AS checksum FROM ONLY stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1'
+                : 'SELECT name,sha256 AS checksum FROM ONLY stash.schema_migration ORDER BY name COLLATE "C" LIMIT $1',
             [expected.length + 1],
         )
     ).rows;
     if (
         !rows.length ||
         rows.length > expected.length ||
+        current !== (expected[rows.length - 1].sha256 === null) ||
         rows.some(
             (row, index) =>
                 row.name !== expected[index].name ||
-                row.sha256 !== expected[index].sha256,
+                row.checksum === null ||
+                row.checksum !==
+                    (current ? expected[index].sha512 : expected[index].sha256),
         )
     )
         throw new RecoveryDatabaseError("incompatible_dump");
-    return rows;
+    return expected.slice(0, rows.length);
 };
 
 /** Abort a running restore when its candidate exceeds the configured PostgreSQL size budget. */
@@ -310,6 +329,7 @@ const withDatabaseSizeLimit = async (
 export const restoreRecoveryDatabase = async (
     options: Options,
 ): Promise<RecoveryDatabaseCandidate> => {
+    const { input } = options;
     const env = options.env ?? process.env;
     let config: ReturnType<typeof configuration>;
     const timeoutMs = options.timeoutMs ?? 15 * 60_000;
@@ -320,7 +340,7 @@ export const restoreRecoveryDatabase = async (
     try {
         config = configuration(env);
         if (
-            !isAbsolute(options.input) ||
+            (typeof input === "string" && !isAbsolute(input)) ||
             !isAbsolute(options.workingDirectory) ||
             workingDirectory === parse(workingDirectory).root ||
             !Number.isSafeInteger(timeoutMs) ||
@@ -330,14 +350,7 @@ export const restoreRecoveryDatabase = async (
             !Number.isSafeInteger(byteLimit) ||
             byteLimit < 1 ||
             byteLimit > maximumDatabaseLimit ||
-            !options.expectedMigrations.length ||
-            options.expectedMigrations.length > 1000 ||
-            options.expectedMigrations.some(
-                (migration, index) =>
-                    !migration.name.startsWith(
-                        `${String(index + 1).padStart(4, "0")}-`,
-                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
-            )
+            !validMigrationManifest(options.expectedMigrations)
         )
             throw new RecoveryDatabaseError("invalid_configuration");
     } catch {
@@ -345,12 +358,14 @@ export const restoreRecoveryDatabase = async (
     }
     if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
     try {
-        const input = await lstat(options.input);
+        const metadata = typeof input === "string" ? await lstat(input) : null;
+        const size = typeof input === "string" ? metadata?.size : input.size;
         if (
-            !input.isFile() ||
-            input.isSymbolicLink() ||
-            input.size < 5 ||
-            input.size > 64 * 1024 ** 3
+            (metadata && (!metadata.isFile() || metadata.isSymbolicLink())) ||
+            size === undefined ||
+            !Number.isSafeInteger(size) ||
+            size < 5 ||
+            size > MAX_BACKUP_ARCHIVE_ENTRY_BYTES
         )
             throw new RecoveryDatabaseError("invalid_dump");
     } catch {
@@ -413,9 +428,10 @@ export const restoreRecoveryDatabase = async (
                     DATABASE_URL: restrictedURL.href,
                     DATABASE_SSL: env.DATABASE_SSL,
                     DATABASE_SSL_CA: env.DATABASE_SSL_CA,
+                    STASH_PG_CHANNEL_BINDING: env.STASH_PG_CHANNEL_BINDING,
                 },
             },
-            (childEnv) =>
+            (childEnv, passwordDescriptor) =>
                 withDatabaseSizeLimit(
                     config,
                     databaseOid,
@@ -433,12 +449,17 @@ export const restoreRecoveryDatabase = async (
                                 "--exit-on-error",
                                 "--no-password",
                                 `--dbname=${childEnv.PGDATABASE}`,
-                                options.input,
+                                ...(typeof input === "string" ? [input] : []),
                             ],
                             env: {
                                 ...childEnv,
                                 PGAPPNAME: "stash-recovery-restore",
                             },
+                            passwordDescriptor,
+                            input:
+                                typeof input === "string"
+                                    ? undefined
+                                    : (signal) => input.stream(signal),
                             signal: restoreSignal,
                             timeoutMs,
                         }),

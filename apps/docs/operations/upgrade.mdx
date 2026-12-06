@@ -1,0 +1,77 @@
+---
+title: Upgrade to the latest version
+sidebarTitle: Upgrade Stash
+description: Back up your instance, pull the latest published Stash image or build from stable, and verify the upgrade.
+---
+
+Use this guide if you run Stash with Docker Compose. An upgrade replaces the app container and uses your existing database and files. Open the folder with your Compose file and `.env`, read the release notes for the version you want, then make a backup before starting.
+
+## Prepare the upgrade
+
+1. Sign in as an administrator. Select your avatar, choose **Application settings** and open **About** <img src="/images/ui-elements/admin/about-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> to check your version. Read the notes for the version you want to install. [Stash release notes](https://github.com/bradleyhodges/stash/tree/stable/release-notes)
+2. [Create an encrypted backup](/features/backups#create-an-encrypted-backup). Download the backup file and store the matching recovery key somewhere separate. If you test the restore, use a temporary Stash installation with its own database and storage.
+3. Save copies of your Compose file and `.env`. In the deployment directory, run `docker compose images stash` and record the current image tag and ID. Choose a time when you can briefly stop using Stash. If you have more than one Stash app process using the database, stop the others before upgrading.
+
+If you use a published image from a registry, follow [Pull the latest stable image](#pull-the-latest-stable-image). If you built your current image from the source code or can't pull the published image, follow [Build from stable source](#build-from-stable-source).
+
+## Pull the latest stable image
+
+If you can access published release images, use the exact tag for the version you want, or `ghcr.io/bradleyhodges/stash:latest` to follow the latest stable release. In the [Compose installation guide](/getting-started/install), add that image as `STASH_IMAGE` in `.env`. If your Compose file names the full image inline, edit the `image:` for the `stash` service.
+
+From the existing Compose project directory, confirm the selected images and pull Stash.
+
+```bash
+docker compose config --images
+docker compose pull stash
+```
+
+Continue to [Replace the app container](#replace-the-app-container) once the pull succeeds. If you see `denied` or `403`, check [access to GitHub's Container registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). For `manifest unknown`, check that the tag is published. If you can't pull a release image, [build from stable source](#build-from-stable-source).
+
+## Build from stable source
+
+Clone Stash into a directory separate from your deployment if you don't already have a source checkout. The `stable` branch is the source for stable builds. If a published release tag exists for the build you want, use that tag in place of `stable` in the following command.
+
+```bash
+git clone --branch stable https://github.com/bradleyhodges/stash.git stash-upgrade
+cd stash-upgrade
+```
+
+Build a new local image with the pnpm version pinned by the source checkout and the commit as build metadata.
+
+<CodeGroup>
+
+```bash Bash
+stashRevision=$(git rev-parse HEAD)
+stashPnpmVersion=$(sed -nE 's/^[[:space:]]*"packageManager": "pnpm@([^"]+)".*/\1/p' package.json)
+docker build --build-arg "APP_COMMIT=$stashRevision" --build-arg "PNPM_VERSION=$stashPnpmVersion" -t stash:upgrade .
+```
+
+```powershell PowerShell
+$stashRevision = git rev-parse HEAD
+$stashPnpmVersion = (Get-Content -Raw package.json | ConvertFrom-Json).packageManager -replace '^pnpm@', ''
+docker build --build-arg "APP_COMMIT=$stashRevision" --build-arg "PNPM_VERSION=$stashPnpmVersion" -t stash:upgrade .
+```
+
+</CodeGroup>
+
+Use a new local tag for each upgrade so you can tell the two images apart. The commands above build `stash:upgrade`. Back in your existing deployment directory, set `STASH_IMAGE=stash:upgrade` in `.env`. If your Compose file specifies the image directly, update `image:` for the `stash` service. Run `docker compose config --images` and check that it lists the tag you just built before replacing the container.
+
+## Replace the app container
+
+Run `docker compose ps postgres` and check that the database is healthy. In the directory with your existing Compose file, run this command to replace Stash with the image you pulled or built.
+
+```bash
+docker compose up -d --no-deps --wait stash
+```
+
+Use the same project name you used at install time, including any `-p` argument. This command leaves the separate PostgreSQL service running. A PostgreSQL major version upgrade needs its own database migration procedure if the release calls for one.
+
+## Verify the result
+
+1. Run `docker compose ps -a stash` and check that Stash is healthy. The `-a` flag includes exited containers. If startup fails, run `docker compose logs --tail 100 stash` and check the migration or startup error.
+2. Sign in at your usual address and open **About** to check the installed version. Run `docker compose images stash` again to confirm the image ID. For source builds that share a version number, the image ID distinguishes the new container from the old one.
+3. Open an existing budget item or transaction. Check the relevant jobs and backup history to confirm Stash can still read your records.
+
+If an upgrade stops, leave the volumes in place and save the startup error. Changing the image back only helps if the older version can still read the database. If a migration changed the database, [restore your pre-upgrade backup](/features/backups#restore-an-archive) into a separate installation on the earlier version.
+
+[Installed version and release notices](/reference/admin/users-and-versions#about-and-releases)

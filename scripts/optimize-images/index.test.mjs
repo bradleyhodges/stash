@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
     mkdir,
     mkdtemp,
@@ -95,10 +96,28 @@ test("icons are resized and stripped even if tiny; check is read-only and repeat
                 assert.equal(metadata[key], undefined);
             if (format !== "jpeg") assert.equal(metadata.hasAlpha, true);
             const optimized = await readFile(file);
+            const digest = createHash("sha512").update(optimized).digest("hex");
+            assert.equal(manifest.files[path].hash, digest);
+
+            const legacyHash = createHash("sha256")
+                .update(optimized)
+                .digest("hex");
+            manifest.files[path].hash = legacyHash;
+            assert.equal(
+                (
+                    await optimizeFile(path, manifest, {
+                        ...options,
+                        check: true,
+                    })
+                ).status,
+                "cached",
+            );
+            assert.equal(manifest.files[path].hash, legacyHash);
             assert.equal(
                 (await optimizeFile(path, manifest, options)).status,
                 "cached",
             );
+            assert.equal(manifest.files[path].hash, digest);
             assert.deepEqual(await readFile(file), optimized);
         }
     } finally {

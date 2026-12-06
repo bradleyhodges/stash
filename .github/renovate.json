@@ -329,11 +329,11 @@
             "dependencyDashboardApproval": true
         },
         {
-            "description": "Resolve the Tailscale pin from the same Bookworm repository used by the Dockerfile",
+            "description": "Resolve the Tailscale pin from the same Trixie repository used by the Dockerfile",
             "matchDatasources": ["deb"],
             "matchPackageNames": ["tailscale"],
             "registryUrls": [
-                "https://pkgs.tailscale.com/stable/debian?suite=bookworm&components=main&binaryArch=amd64"
+                "https://pkgs.tailscale.com/stable/debian?suite=trixie&components=main&binaryArch=amd64"
             ]
         },
         {

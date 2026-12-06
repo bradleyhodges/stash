@@ -8,10 +8,10 @@ import {
     readdir,
     rename,
     rm,
-    stat,
     unlink,
 } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
+import type { Writable } from "node:stream";
 import {
     type LogDetails,
     safeErrorDetails,
@@ -19,11 +19,20 @@ import {
 } from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
+import {
+    PQ_BACKUP_ENCRYPTION,
+    recoveryKeyFile,
+} from "@repo/shared/backup-integrity.ts";
 
-import { canonicalServicePath, containsPath } from "../paths.js";
-import { prepareRecovery } from "../recovery/prepare.js";
+import {
+    canonicalServicePath,
+    containsPath,
+    PRO_STATE_DIRECTORY,
+} from "../paths.js";
+import { createPrivateStateCodec } from "../private-state-crypto.js";
+import { ProError } from "../pro/errors.js";
+import { type PreparedRecovery, prepareRecovery } from "../recovery/prepare.js";
 import { type BackupManifest, createArchive } from "./archive.js";
-import { encryptArchive } from "./archive-crypto.js";
 import {
     type BackupRecord,
     type BackupResult,
@@ -31,7 +40,7 @@ import {
     backupId,
     backupSchema,
     instanceSecretsSchema,
-    recoverySchema,
+    type RecoveryKey,
     settingsPatchSchema,
     settingsSchema,
 } from "./contracts.js";
@@ -43,6 +52,7 @@ import {
     withBackupLock,
     writePrivateJson,
 } from "./private-files.js";
+import { type RecoveryDumpInput, stageDatabaseDump } from "./staged-dump.js";
 
 export interface BackupServiceOptions {
     /** Dedicated /data/backups; never a directory included in archive input. */
@@ -60,13 +70,14 @@ export interface BackupServiceOptions {
         signal: AbortSignal,
         context: { runId?: string },
     ) => Promise<T>;
+    /** Stream the native dump into the service-owned staging writer. */
     dump: (
-        output: string,
+        output: Writable,
         workingDirectory: string,
         signal: AbortSignal,
     ) => Promise<void>;
     validateDump: (
-        input: string,
+        input: RecoveryDumpInput,
         workingDirectory: string,
         signal: AbortSignal,
     ) => Promise<void>;
@@ -90,6 +101,17 @@ const defaultSettings: BackupSettings = {
     encryption: true,
     remote: false,
 };
+const missingRecoveryKey = Symbol("missing recovery key");
+
+/** Keep saved version 1 identifiers stable and fit new SHA-512 identifiers in the same wire field. */
+const recoveryKeyId = (
+    key: Uint8Array,
+    version: RecoveryKey["version"],
+): string =>
+    createHash(version === 1 ? "sha256" : "sha512")
+        .update(key)
+        .digest("hex")
+        .slice(0, 64);
 
 async function regularFile(path: string) {
     const expected = await lstat(path);
@@ -110,23 +132,6 @@ async function regularFile(path: string) {
     }
 
     return file;
-}
-
-async function hashFile(path: string, signal: AbortSignal): Promise<string> {
-    const file = await regularFile(path);
-    const digest = createHash("sha256");
-    try {
-        for await (const chunk of file.createReadStream({
-            autoClose: false,
-            signal,
-        }))
-            digest.update(chunk);
-        signal.throwIfAborted();
-
-        return digest.digest("hex");
-    } finally {
-        await file.close();
-    }
 }
 
 /** Local backup controller. HTTP authorization and scheduled execution remain separate adapters. */
@@ -204,6 +209,10 @@ export function createBackupService(options: BackupServiceOptions) {
         work = join(options.directory, "work");
     const settingsPath = join(options.directory, "settings.json"),
         keyPath = join(options.directory, "recovery.json");
+    const keyCodec = createPrivateStateCodec(
+        options.encryptionKey,
+        "stash:backups:recovery-key",
+    );
     const stopping = new AbortController();
     const operations = new Set<Promise<unknown>>();
     const streams = new Set<ReadStream>();
@@ -241,19 +250,62 @@ export function createBackupService(options: BackupServiceOptions) {
     async function settings() {
         return { ...(await storedSettings()), ...overrides };
     }
-    async function readKey() {
-        const raw = await readPrivateJson(keyPath);
-        if (raw === null) return null;
-        const key = recoverySchema.parse(raw);
-        if (
-            createHash("sha256")
-                .update(Buffer.from(key.key, "hex"))
-                .digest("hex") !== key.id
-        )
-            throw new Error("Backup recovery key is invalid");
+    /** Verify the key still matches the identifier attached to existing backups. */
+    const parseKey = (value: unknown): RecoveryKey => {
+        const key = recoveryKeyFile.parse(value);
+        const material = Buffer.from(key.key, "hex");
+        try {
+            if (recoveryKeyId(material, key.version) !== key.id)
+                throw new Error("Backup recovery key is invalid");
+        } finally {
+            material.fill(0);
+        }
 
         return key;
-    }
+    };
+    const sealKey = (key: RecoveryKey, signal: AbortSignal): Promise<void> =>
+        writePrivateJson(keyPath, keyCodec.seal(key), signal);
+
+    /** Load and verify the saved key, resealing plaintext only under the writer lock. */
+    const readKey = async (
+        locked?: AbortSignal,
+    ): Promise<RecoveryKey | null> => {
+        try {
+            const raw = await readPrivateJson(keyPath, missingRecoveryKey);
+            if (raw === missingRecoveryKey) return null;
+            if (typeof raw === "string") return parseKey(keyCodec.open(raw));
+
+            const key = parseKey(raw);
+            if (locked) await sealKey(key, locked);
+
+            return key;
+        } catch {
+            locked?.throwIfAborted();
+
+            // Filesystem, parsing and decryption errors can expose recovery material.
+            throw new BackupError("recovery_key_unavailable");
+        }
+    };
+
+    /** Protect an older key at startup without creating keys or requiring sealed keys to open. */
+    const upgradeRecoveryKey = async (signal: AbortSignal): Promise<void> => {
+        try {
+            const raw = await readPrivateJson(keyPath, missingRecoveryKey);
+            if (raw !== missingRecoveryKey && typeof raw !== "string")
+                await sealKey(parseKey(raw), signal);
+        } catch {
+            signal.throwIfAborted();
+
+            // Keep the original recovery material available for repair. Parsing errors can contain its bytes.
+            const details: LogDetails = {
+                source: "core.backups",
+                operation: "backup.upgrade_recovery_key",
+                code: "recovery_key_upgrade_failed",
+            };
+            if (options.reportFailure) options.reportFailure(details);
+            else coreApplicationLogger().warn("backup.failed", details);
+        }
+    };
     async function record(id: string) {
         backupId.parse(id);
         const directory = join(archives, id);
@@ -330,6 +382,7 @@ export function createBackupService(options: BackupServiceOptions) {
                         async (locked) => {
                             await initialize();
                             await cleanAbandonedWork(locked);
+                            await upgradeRecoveryKey(locked);
                         },
                     ),
                 signal,
@@ -337,12 +390,31 @@ export function createBackupService(options: BackupServiceOptions) {
         settings: () =>
             run(async () => {
                 const current = await settings();
+                const environmentKeys = Object.keys(overrides);
+                try {
+                    const key = await readKey();
 
-                return {
-                    ...current,
-                    environmentKeys: Object.keys(overrides),
-                    recoveryKeyId: (await readKey())?.id ?? null,
-                };
+                    return {
+                        ...current,
+                        environmentKeys,
+                        recoveryKeyId: key?.id ?? null,
+                        recoveryKeyUnavailable: false,
+                    };
+                } catch (error) {
+                    if (
+                        !(error instanceof BackupError) ||
+                        error.code !== "recovery_key_unavailable"
+                    )
+                        throw error;
+
+                    // Archive downloads need their own receipt, even when the saved key is unreadable.
+                    return {
+                        ...current,
+                        environmentKeys,
+                        recoveryKeyId: null,
+                        recoveryKeyUnavailable: true,
+                    };
+                }
             }),
         list: () => run(() => list()),
         updateSettings: (
@@ -371,10 +443,18 @@ export function createBackupService(options: BackupServiceOptions) {
                                 ...changes,
                                 revision: current.revision + 1,
                             });
+
+                            // Validate what the job will actually see, including server overrides.
+                            const effective = { ...next, ...overrides };
+                            if (effective.remote && !effective.encryption)
+                                throw new BackupError(
+                                    "remote_encryption_required",
+                                );
+
                             locked.throwIfAborted();
                             await writePrivateJson(settingsPath, next);
 
-                            return { ...next, ...overrides };
+                            return effective;
                         },
                     ),
                 signal,
@@ -387,19 +467,22 @@ export function createBackupService(options: BackupServiceOptions) {
                         combined,
                         async (locked) => {
                             await initialize();
-                            const existing = await readKey();
+                            const existing = await readKey(locked);
                             if (existing) return existing;
                             const material = randomBytes(32);
-                            const key = recoverySchema.parse({
-                                version: 1,
-                                id: createHash("sha256")
-                                    .update(material)
-                                    .digest("hex"),
-                                key: material.toString("hex"),
-                                createdAt: new Date(clock()).toISOString(),
-                            });
+                            let key: RecoveryKey;
+                            try {
+                                key = recoveryKeyFile.parse({
+                                    version: 2,
+                                    id: recoveryKeyId(material, 2),
+                                    key: material.toString("hex"),
+                                    createdAt: new Date(clock()).toISOString(),
+                                });
+                            } finally {
+                                material.fill(0);
+                            }
                             locked.throwIfAborted();
-                            await writePrivateJson(keyPath, key);
+                            await sealKey(key, locked);
 
                             return key;
                         },
@@ -416,7 +499,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             const config = await settings();
                             await cleanAbandonedWork(locked);
                             const recovery = config.encryption
-                                ? await readKey()
+                                ? await readKey(locked)
                                 : null;
                             if (config.encryption && !recovery)
                                 throw new BackupError("recovery_key_required");
@@ -431,87 +514,88 @@ export function createBackupService(options: BackupServiceOptions) {
                             let stage = "manifest";
                             try {
                                 const dump = join(temporary, "database.dump"),
-                                    archive = join(temporary, "backup.tar.gz");
+                                    payload = join(temporary, "archive.stash");
                                 const manifest: BackupManifest = {
                                     format: 1,
                                     createdAt,
                                     ...(await options.manifest(locked)),
                                 };
-                                const instanceMetadata = join(
-                                    temporary,
-                                    "instance.json",
-                                );
                                 stage = "instance_metadata";
-                                await writePrivateJson(
-                                    instanceMetadata,
-                                    instanceSecretsSchema.parse({
-                                        version: 1,
-                                        encryptionKey: options.encryptionKey(),
-                                    }),
+                                const instanceMetadata = Buffer.from(
+                                    JSON.stringify(
+                                        instanceSecretsSchema.parse({
+                                            version: 1,
+                                            encryptionKey:
+                                                options.encryptionKey(),
+                                        }),
+                                    ),
                                 );
+                                const recoveryKey = recovery
+                                    ? Buffer.from(recovery.key, "hex")
+                                    : undefined;
                                 stage = "snapshot";
-                                await options.snapshot(
-                                    async (captureSignal) => {
-                                        stage = "database_dump";
-                                        await options.dump(
-                                            dump,
-                                            temporary,
-                                            captureSignal,
-                                        );
-                                        stage = "archive";
-                                        await createArchive({
-                                            destination: archive,
-                                            databaseDump: dump,
-                                            instanceMetadata,
-                                            manifest,
-                                            directories: [
-                                                {
-                                                    path: options.storageDirectory,
-                                                    prefix: "storage",
-                                                },
-                                                {
-                                                    path: options.applicationDirectory,
-                                                    prefix: "application",
-                                                },
-                                            ],
-                                            signal: captureSignal,
-                                        });
-                                    },
-                                    locked,
-                                    context,
-                                );
-                                const payload = join(
-                                    temporary,
-                                    "archive.stash",
-                                );
-                                stage = "encryption";
-                                if (recovery) {
-                                    await encryptArchive(
-                                        archive,
-                                        payload,
-                                        Buffer.from(recovery.key, "hex"),
+                                let captured: Awaited<
+                                    ReturnType<typeof createArchive>
+                                >;
+                                try {
+                                    captured = await options.snapshot(
+                                        async (captureSignal) => {
+                                            stage = "database_dump";
+                                            const databaseDump =
+                                                await stageDatabaseDump(
+                                                    dump,
+                                                    recoveryKey !== undefined,
+                                                    (output) =>
+                                                        options.dump(
+                                                            output,
+                                                            temporary,
+                                                            captureSignal,
+                                                        ),
+                                                    captureSignal,
+                                                );
+                                            stage = "archive";
+
+                                            // Protect compressed bytes before they reach disk while the snapshot is held.
+                                            return createArchive({
+                                                destination: payload,
+                                                databaseDump,
+                                                instanceMetadata,
+                                                manifest,
+                                                recoveryKey,
+                                                maxStoredBytes: maxArchiveBytes,
+                                                directories: [
+                                                    {
+                                                        path: options.storageDirectory,
+                                                        prefix: "storage",
+                                                    },
+                                                    {
+                                                        path: options.applicationDirectory,
+                                                        prefix: "application",
+                                                        excludeRootEntries: [
+                                                            PRO_STATE_DIRECTORY,
+                                                        ],
+                                                    },
+                                                ],
+                                                signal: captureSignal,
+                                            });
+                                        },
                                         locked,
+                                        context,
                                     );
-                                    await unlink(archive);
-                                } else await rename(archive, payload);
+                                } finally {
+                                    instanceMetadata.fill(0);
+                                    recoveryKey?.fill(0);
+                                }
                                 stage = "publish";
                                 await unlink(dump);
-                                await unlink(instanceMetadata);
-                                // Count the complete encrypted envelope before publishing, uploading or rotating good backups.
-                                const size = (await stat(payload)).size;
-                                if (size > maxArchiveBytes)
-                                    throw new Error(
-                                        "Backup exceeds the supported restore archive limit",
-                                    );
                                 backup = backupSchema.parse({
                                     version: 1,
                                     id,
                                     createdAt,
                                     sequence,
-                                    size,
-                                    sha256: await hashFile(payload, locked),
+                                    ...captured,
                                     encryption: recovery
-                                        ? "aes-256-gcm"
+                                        ? PQ_BACKUP_ENCRYPTION
                                         : "none",
                                     recoveryKeyId: recovery?.id ?? null,
                                     appVersion: manifest.appVersion,
@@ -536,14 +620,17 @@ export function createBackupService(options: BackupServiceOptions) {
                                 await removeWorking(temporary, error);
                                 throw error;
                             }
-                            const warnings: (
-                                | "retention_failed"
-                                | "remote_failed"
-                            )[] = [];
+                            const warnings: BackupResult["warnings"][number][] =
+                                [];
                             let remote: BackupResult["remote"] =
                                 "not_requested";
                             if (config.remote) {
                                 try {
+                                    // A legacy configuration can still keep local archives.
+                                    if (backup.encryption === "none")
+                                        throw new BackupError(
+                                            "remote_encryption_required",
+                                        );
                                     if (!options.upload)
                                         throw new Error(
                                             "Remote backup service is unavailable",
@@ -556,7 +643,24 @@ export function createBackupService(options: BackupServiceOptions) {
                                     remote = "uploaded";
                                 } catch (error) {
                                     remote = "failed";
-                                    warnings.push("remote_failed");
+                                    if (backup.encryption === "none")
+                                        warnings.push(
+                                            "remote_encryption_required",
+                                        );
+                                    else if (
+                                        error instanceof ProError &&
+                                        error.code === "payload_too_large"
+                                    )
+                                        warnings.push(
+                                            "remote_archive_too_large",
+                                        );
+                                    else if (
+                                        error instanceof ProError &&
+                                        error.code === "pro_tls_failed"
+                                    )
+                                        warnings.push("pro_tls_failed");
+                                    else warnings.push("remote_failed");
+
                                     reportFailure(
                                         error,
                                         "upload",
@@ -623,7 +727,13 @@ export function createBackupService(options: BackupServiceOptions) {
             id: string,
             key: string | undefined,
             operation: (
-                archive: { directory: string; manifest: BackupManifest },
+                archive: Pick<
+                    PreparedRecovery,
+                    | "replayFiles"
+                    | "manifest"
+                    | "databaseDump"
+                    | "instanceSecrets"
+                >,
                 signal: AbortSignal,
             ) => Promise<T>,
             signal?: AbortSignal,
@@ -652,14 +762,30 @@ export function createBackupService(options: BackupServiceOptions) {
                                     maxArchiveBytes,
                                 });
 
-                                locked.throwIfAborted();
-                                result = await operation(
-                                    {
-                                        directory: archive.directory,
-                                        manifest: archive.manifest,
-                                    },
-                                    locked,
-                                );
+                                try {
+                                    locked.throwIfAborted();
+                                    result = await operation(
+                                        {
+                                            replayFiles: archive.replayFiles,
+                                            manifest: archive.manifest,
+                                            databaseDump: archive.databaseDump,
+                                            instanceSecrets:
+                                                archive.instanceSecrets,
+                                        },
+                                        locked,
+                                    );
+                                } catch (error) {
+                                    try {
+                                        await archive.dispose();
+                                    } catch (cleanup) {
+                                        throw new AggregateError(
+                                            [error, cleanup],
+                                            "Backup staging could not be removed",
+                                        );
+                                    }
+                                    throw error;
+                                }
+                                await archive.dispose();
                             } catch (error) {
                                 await removeWorking(staging, error);
                                 throw error;

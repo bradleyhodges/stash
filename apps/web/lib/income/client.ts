@@ -1,4 +1,6 @@
 "use client";
+
+import { isSecureOrigin } from "@repo/shared/secure-origin.ts";
 import {
     useInfiniteQuery,
     useQuery,
@@ -141,6 +143,63 @@ export function useIncomeReceipts(
 export type StripeCommand =
     | { action: "connect"; key?: string }
     | { action: "sync" | "disconnect"; connectionId: string };
+
+/** Post a mutation with the browser's CSRF token and report its actionable error. */
+const postCommand = async (
+    url: string,
+    command: object,
+    csrfToken: string,
+): Promise<Response> => {
+    const response = await fetch(url, {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+            "Content-Type": "application/json",
+            "x-portal-csrf-token": csrfToken,
+        },
+        body: JSON.stringify(command),
+    });
+    if (response.ok) return response;
+
+    const failure = (await response
+        .json()
+        .catch(() => null)) as IncomeError | null;
+    throw new Error(
+        (failure?.fieldErrors &&
+            Object.values(failure.fieldErrors).flat()[0]) ||
+            failure?.error ||
+            "Unable to save. Try again shortly.",
+    );
+};
+
+/** Prepare a single-use recipient before a new restricted key leaves the browser. */
+const sealStripeKey = async (key: string, csrfToken: string) => {
+    if (!isSecureOrigin(window.location.origin))
+        throw new Error(
+            "Open Stash over HTTPS or on this computer to add a Stripe key.",
+        );
+
+    const { credentialEnvelope, credentialRecipient, sealCredentials } =
+        await import("@repo/shared/recovery-key-transport.ts");
+    const response = await postCommand(
+        "/api/income/stripe",
+        { action: "prepare-connect" },
+        csrfToken,
+    );
+    try {
+        const recipient = credentialRecipient.parse(await response.json());
+        return credentialEnvelope.parse(
+            await sealCredentials("stripe-connect", recipient, { key }),
+        );
+    } catch {
+        throw new Error(
+            "Unable to prepare a secure Stripe key exchange. Try again.",
+        );
+    }
+};
+
+/** Send income and Stripe mutations and refresh the affected views after success. */
 export function useIncomeCommand() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
@@ -150,29 +209,18 @@ export function useIncomeCommand() {
         const stripe = ["connect", "sync", "disconnect"].includes(
             command.action,
         );
-        const response = await fetch(
+        const payload =
+            command.action === "connect" && command.key
+                ? {
+                      action: "connect",
+                      sealedKey: await sealStripeKey(command.key, csrfToken),
+                  }
+                : command;
+        await postCommand(
             stripe ? "/api/income/stripe" : "/api/income",
-            {
-                method: "POST",
-                cache: "no-store",
-                headers: {
-                    "Content-Type": "application/json",
-                    "x-portal-csrf-token": csrfToken,
-                },
-                body: JSON.stringify(command),
-            },
+            payload,
+            csrfToken,
         );
-        if (!response.ok) {
-            const failure = (await response
-                .json()
-                .catch(() => null)) as IncomeError | null;
-            throw new Error(
-                (failure?.fieldErrors &&
-                    Object.values(failure.fieldErrors).flat()[0]) ||
-                    failure?.error ||
-                    "Unable to save. Try again shortly.",
-            );
-        }
         await Promise.all([
             cache.invalidateQueries({ queryKey: ["budget-plan"] }),
             cache.invalidateQueries({ queryKey: ["income"] }),

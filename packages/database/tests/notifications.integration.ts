@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ulidSchema } from "@repo/shared/records/identifiers";
 import { digestSchema } from "../../notifications/digest";
 import {
@@ -13,7 +13,7 @@ import { inTransaction, requireRow, transactionClient } from "../transaction";
 
 /** Read-only response contracts followed by isolated, rolled-back permission and queue checks. */
 async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
     const { adminInTransaction, userInTransaction } = await import(
         "../../notifications/repository/settings"
     );
@@ -114,23 +114,61 @@ async function main() {
                     () => userInTransaction(sql, user, preference),
                     /Settings changed/,
                 );
+                const endpoint = `https://web.push.apple.com/${randomUUID()}`;
                 const deviceInput = {
                     action: "subscribe" as const,
-                    hash: randomUUID(),
+                    hash: createHash("sha512").update(endpoint).digest("hex"),
+                    legacyHash: createHash("sha256")
+                        .update(endpoint)
+                        .digest("hex"),
                     subscription: "encrypted-fixture",
                     label: "Fixture browser",
                 };
                 await userInTransaction(sql, user, deviceInput);
+                const original = requireRow(
+                    await sql<
+                        { id: string }[]
+                    >`select id from stash.push_subscription where "user"=${user}`,
+                );
+                await enqueueInTransaction(sql, {
+                    user,
+                    channel: "push",
+                    event: "bill_due",
+                    key: "pending-browser-fixture",
+                    payload,
+                    device: original.id,
+                });
                 await assert.rejects(
                     () => userInTransaction(sql, other, deviceInput),
                     /another account/,
                 );
-                const device = requireRow(
-                    await sql<
-                        { id: string }[]
-                    >`select id from stash.push_subscription where "user"=${user}`,
-                ).id;
+                await userInTransaction(sql, user, deviceInput);
+                const devices = await sql<
+                    { id: string; endpoint_hash: string; label: string }[]
+                >`select id,endpoint_hash,label from stash.push_subscription where "user"=${user}`;
+                assert.deepEqual(
+                    devices.map((row) => ({ ...row })),
+                    [
+                        {
+                            id: original.id,
+                            endpoint_hash: deviceInput.hash,
+                            label: deviceInput.label,
+                        },
+                    ],
+                );
+                const device = original.id;
                 assert.equal(ulidSchema.parse(device), device);
+                const afterChange = await sql<
+                    { device_id: string }[]
+                >`select device_id from stash.notification_delivery where "user"=${user} and channel='push'`;
+                assert.deepEqual(
+                    afterChange.map((row) => row.device_id),
+                    [device],
+                );
+                await assert.rejects(
+                    () => userInTransaction(sql, other, deviceInput),
+                    /another account/,
+                );
                 await userInTransaction(sql, other, {
                     action: "unsubscribe",
                     id: device,

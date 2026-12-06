@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
+import {
+    migrateDatabase,
+    migrationManifest,
+} from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
 
 import { createDatabaseDependencies } from "../../src/database.js";
@@ -18,7 +22,10 @@ import {
 } from "../../src/services/recovery/database.js";
 
 /** Build all fixtures in a uniquely named database; never apply migrations to the configured database. */
-const fixture = async (t: { after(fn: () => Promise<void>): void }) => {
+const fixture = async (
+    t: { after(fn: () => Promise<void>): void },
+    through?: string,
+) => {
     const ownerURL =
         process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
     assert.ok(
@@ -68,8 +75,10 @@ const fixture = async (t: { after(fn: () => Promise<void>): void }) => {
                 await rm(directory, { recursive: true, force: true });
         }
     });
-    await database.migrate(new AbortController().signal);
     await source.connect();
+    if (through === undefined)
+        await database.migrate(new AbortController().signal);
+    else await migrateDatabase(source, { through });
     await source.query(
         `INSERT INTO stash."user"(id,email,username) VALUES('restore-owner','restore@example.invalid','restore-owner')`,
     );
@@ -80,11 +89,7 @@ const fixture = async (t: { after(fn: () => Promise<void>): void }) => {
     await source.query("INSERT INTO stash.restore_payload VALUES (1,$1)", [
         bytes,
     ]);
-    const expectedMigrations = (
-        await source.query<{ name: string; sha256: string }>(
-            "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
-        )
-    ).rows;
+    const expectedMigrations = await migrationManifest();
     const input = join(directory, "database.dump");
     await dumpDatabase({ output: input, workingDirectory: directory, env });
 
@@ -251,7 +256,7 @@ test("a full PostgreSQL 18 archive stages as a sealed untrusted database owned b
         assert.deepEqual(
             (
                 await restored.query(
-                    "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                    "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
                 )
             ).rows,
             f.expectedMigrations,
@@ -437,7 +442,7 @@ test("the actual restore login cannot read another database and cancellation cle
     );
 });
 
-test("cleanup rejects mismatched ownership markers and is safe when repeated concurrently after restart", {
+test("cleanup rejects mismatched ownership markers and resumes a legacy cluster journal after restart", {
     timeout: 30_000,
 }, async (t) => {
     const f = await fixture(t);
@@ -449,6 +454,12 @@ test("cleanup rejects mismatched ownership markers and is safe when repeated con
         signal: new AbortController().signal,
     });
     const original = await readFile(candidate.metadataPath, "utf8");
+    const url = new URL(f.env.MIGRATION_DATABASE_URL);
+    const clusterAddress = `${url.hostname}:${url.port || "5432"}`;
+    assert.equal(
+        JSON.parse(original).cluster,
+        createHash("sha512").update(clusterAddress).digest("hex"),
+    );
     await writeFile(
         candidate.metadataPath,
         JSON.stringify({ ...JSON.parse(original), token: "0".repeat(64) }),
@@ -478,6 +489,7 @@ test("cleanup rejects mismatched ownership markers and is safe when repeated con
         candidate.metadataPath,
         JSON.stringify({
             ...JSON.parse(original),
+            cluster: createHash("sha256").update(clusterAddress).digest("hex"),
             roleOid: null,
             databaseOid: null,
         }),
@@ -512,24 +524,15 @@ test("cleanup rejects mismatched ownership markers and is safe when repeated con
 test("compatibility accepts only a nonempty exact trusted migration prefix and disposal survives lost handles", {
     timeout: 60_000,
 }, async (t) => {
-    const f = await fixture(t);
-    await f.source.query("DELETE FROM stash.schema_migration WHERE name > $1", [
-        f.expectedMigrations[2].name,
-    ]);
-    const old = join(f.directory, "old.dump");
-    await dumpDatabase({
-        output: old,
-        workingDirectory: f.directory,
-        env: f.env,
-    });
+    const f = await fixture(t, "0003-instance-config.sql");
     const candidate = await restoreRecoveryDatabase({
-        input: old,
+        input: f.input,
         workingDirectory: f.directory,
         env: f.env,
         expectedMigrations: f.expectedMigrations,
         signal: new AbortController().signal,
     });
-    assert.equal(candidate.migrations.length, 3);
+    assert.deepEqual(candidate.migrations, f.expectedMigrations.slice(0, 3));
     await cleanupRecoveryDatabase({
         metadataPath: candidate.metadataPath,
         env: f.env,
@@ -539,17 +542,19 @@ test("compatibility accepts only a nonempty exact trusted migration prefix and d
         env: f.env,
     });
 
+    await migrateDatabase(f.source);
     for (const command of [
-        "UPDATE stash.schema_migration SET sha256=repeat('0',64)",
+        "UPDATE stash.schema_migration SET sha512=repeat('0',128)",
         "DELETE FROM stash.schema_migration WHERE name LIKE '0002-%'",
+        "DELETE FROM stash.schema_migration WHERE name LIKE '0027-%'",
         "TRUNCATE stash.schema_migration",
-        "INSERT INTO stash.schema_migration(name,sha256) VALUES('9999-unknown.sql',repeat('0',64))",
+        "INSERT INTO stash.schema_migration(name,sha512) VALUES('9999-unknown.sql',repeat('0',128))",
     ]) {
         await f.source.query("TRUNCATE stash.schema_migration");
         for (const migration of f.expectedMigrations)
             await f.source.query(
-                "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
-                [migration.name, migration.sha256],
+                "INSERT INTO stash.schema_migration(name,sha512,sha256) VALUES($1,$2,$3)",
+                [migration.name, migration.sha512, migration.sha256],
             );
         await f.source.query(command);
         const input = join(

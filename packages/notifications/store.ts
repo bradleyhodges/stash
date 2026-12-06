@@ -344,7 +344,10 @@ export async function updateUserSettings(
         await saveUser(userId, {
             action: "subscribe",
             label: input.label,
-            hash: createHash("sha256")
+            hash: createHash("sha512")
+                .update(input.subscription.endpoint)
+                .digest("hex"),
+            legacyHash: createHash("sha256")
                 .update(input.subscription.endpoint)
                 .digest("hex"),
             subscription: seal(

@@ -1,9 +1,10 @@
 import "server-only";
 
 import { transactionClient } from "@repo/database/transaction";
-import { decode, type JWT, type JWTDecodeParams } from "next-auth/jwt";
+import type { JWT, JWTDecodeParams, JWTEncodeParams } from "next-auth/jwt";
 
 import { authenticatedUserId } from "./identity";
+import { decodeSessionToken, encodeSessionToken } from "./session-token";
 
 export type ReadRestoreEpoch = () => Promise<string | null>;
 const epochPattern =
@@ -42,6 +43,7 @@ export const createRestoreEpochAuth = (
     read: ReadRestoreEpoch = readRestoreEpoch,
 ): {
     decode(params: JWTDecodeParams): Promise<JWT | null>;
+    encode(params: JWTEncodeParams): string;
     jwt(context: JwtContext): Promise<JWT>;
 } => {
     const current = async (): Promise<string | null> => {
@@ -58,10 +60,11 @@ export const createRestoreEpochAuth = (
         }
     };
     return {
+        encode: encodeSessionToken,
         async decode(params) {
             let token: JWT | null;
             try {
-                token = await decode(params);
+                token = await decodeSessionToken(params);
             } catch {
                 return null;
             }

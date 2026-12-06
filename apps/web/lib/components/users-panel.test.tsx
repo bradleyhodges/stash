@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { UsersPanel } from "../../app/components/settings/application/users-panel";
+import { UsersPanel } from "../../app/components/settings/application/users";
 
 let root: Root;
 let container: HTMLDivElement;

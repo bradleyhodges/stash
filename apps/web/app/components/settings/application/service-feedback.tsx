@@ -1,12 +1,13 @@
+import type { ReactElement } from "react";
 import { serviceMessage } from "@/lib/instance-services/errors";
 
-export function ServiceFeedback({
+export const ServiceFeedback = ({
     error,
     message,
 }: {
     error: unknown;
     message: string;
-}) {
+}): ReactElement => {
     return (
         <>
             {error ? (
@@ -20,6 +21,7 @@ export function ServiceFeedback({
                     )}
                 </p>
             ) : null}
+
             {message && (
                 <p role="status" className="mt-3 text-sm text-primary">
                     {message}
@@ -27,4 +29,4 @@ export function ServiceFeedback({
             )}
         </>
     );
-}
+};

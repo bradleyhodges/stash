@@ -169,14 +169,14 @@ export async function BudgetPage() {
                                                     <HelpCalloutDescription>
                                                         Converts monthly
                                                         allocations to your
-                                                        income’s pay cycle.
+                                                        income's pay cycle.
                                                         Shared expenses are
                                                         split proportionally
                                                         across income sources;
                                                         individually funded
                                                         expenses go to their
                                                         selected source. Savings
-                                                        use each source’s
+                                                        use each source's
                                                         remaining income after
                                                         commitments. Amounts are
                                                         rounded together to the

@@ -21,7 +21,7 @@ it("returns existing cached artwork for an accessible employer", async () => {
         merchantId: "merchant",
         content: Buffer.from("bytes"),
         content_type: "image/png",
-        sha256: "hash",
+        sha512: "hash",
     };
     mocks.one
         .mockResolvedValueOnce({ domain: "example.com", au_abn: null })

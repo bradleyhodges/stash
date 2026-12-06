@@ -48,7 +48,7 @@ export function VehicleIdentityFields({ value }: { value?: VehicleDetails }) {
                     max={2100}
                     decimals={0}
                     defaultValue={value?.buildYear ?? ""}
-                    help="The year the vehicle was manufactured, usually shown on its build plate. Leave blank if you’re unsure."
+                    help="The year the vehicle was manufactured, usually shown on its build plate. Leave blank if you're unsure."
                 />
             </FormGrid>
         </>
@@ -134,7 +134,7 @@ export function VehicleAdditionalFields({ value }: { value?: VehicleDetails }) {
                 label="Accessories value"
                 defaultValue={value?.addedValueAccessories ?? ""}
                 required={false}
-                help="An optional record of the value of fitted accessories, in the vehicle’s currency. Include them in the total current value if appropriate; Stash does not add this amount again."
+                help="An optional record of the value of fitted accessories, in the vehicle's currency. Include them in the total current value if appropriate; Stash does not add this amount again."
             />
         </OptionalFields>
     );

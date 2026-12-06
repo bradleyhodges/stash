@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import {
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rename,
+    rm,
+    writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -39,7 +47,12 @@ test("startup chooses the committed database state and refuses to guess during a
         "none",
     );
     assert.equal(reads, 0);
-    for (const committed of [false, true]) {
+    for (const [version, committed] of [
+        [1, false],
+        [2, false],
+        [1, true],
+        [2, true],
+    ] as const) {
         const files = await prepareRecoveryFiles({
             ...config,
             id: randomUUID(),
@@ -47,6 +60,50 @@ test("startup chooses the committed database state and refuses to guess during a
             signal: AbortSignal.timeout(5000),
         });
         await files.install(AbortSignal.timeout(5000));
+        const path = join(config.journalDirectory, "files.json");
+        const journal = JSON.parse(await readFile(path, "utf8"));
+        const boundDatabase = "localhost:5432/stash_reconcile_test";
+        assert.equal(journal.version, 2);
+        assert.equal(
+            journal.binding,
+            createHash("sha512").update(boundDatabase).digest("hex"),
+        );
+        for (const root of config.roots) {
+            const entries = join(
+                root.target,
+                `.stash-restore-${files.id}`,
+                "entries",
+            );
+            for (const filename of await readdir(entries)) {
+                const entry = JSON.parse(
+                    await readFile(join(entries, filename), "utf8"),
+                );
+                assert.equal(
+                    filename,
+                    `${createHash("sha512").update(entry.name).digest("hex")}.json`,
+                );
+                if (version === 1)
+                    await rename(
+                        join(entries, filename),
+                        join(
+                            entries,
+                            `${createHash("sha256").update(entry.name).digest("hex")}.json`,
+                        ),
+                    );
+            }
+        }
+        if (version === 1)
+            await writeFile(
+                path,
+                JSON.stringify({
+                    ...journal,
+                    version,
+                    binding: createHash("sha256")
+                        .update(boundDatabase)
+                        .digest("hex"),
+                }),
+            );
+
         await assert.rejects(
             reconcileRecoveryFiles({
                 env: {

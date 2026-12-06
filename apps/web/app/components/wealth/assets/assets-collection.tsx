@@ -28,7 +28,7 @@ export function AssetsCollection({
                 {assets.length === 0 ? (
                     <EmptyState
                         title={`Add your first ${label.singular}`}
-                        description="Record a current value and, if it’s financed, create or link the loan in the same step."
+                        description="Record a current value and, if it's financed, create or link the loan in the same step."
                         action={
                             <AssetDialog
                                 kind={kind}

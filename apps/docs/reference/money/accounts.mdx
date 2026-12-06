@@ -1,0 +1,41 @@
+---
+title: Bank accounts and balances
+sidebarTitle: Bank accounts
+description: Look up bank connection scope, saved balances, freshness, account filters and nicknames.
+keywords: [Redbark, bank accounts, balance status, bank snapshot, nickname]
+---
+
+If you've renewed consent but the balance looks old, check what happened at each step. Redbark is the service that can read the bank accounts you authorise. Stash imports those accounts from the Redbark account used during setup. **Refresh balances** then reloads the values Stash has saved. [Connect and review bank accounts](/features/accounts)
+
+## The bank feed and the display
+
+| Action | What changes |
+| --- | --- |
+| Connect or renew a bank in Redbark | Changes the accounts Redbark can read under that connection. Complete the bank's consent flow before expecting its accounts or activity in Stash. |
+| Run **Bank snapshot** | Checks which Redbark accounts and connections are available and queues import work. **Bank queue** processes that work. An administrator can check both under **Application settings → Jobs**. [Jobs and logs](/operations/jobs-and-logs) |
+| **Refresh balances** <img src="/images/ui-elements/accounts/refresh.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> | Re-reads Stash's saved data. Check the observation date after refreshing to see if a newer balance has arrived. |
+| Set a **Nickname** | Changes the name shown in Stash for that account. An empty nickname restores the provider name. |
+
+Connection groups reflect the accounts Redbark returns to Stash. Selecting an account for a budget item or savings goal tells Stash where you plan for the money to go. Arrange any transfer with your bank.
+
+## Balance statuses
+
+| Status | When it appears |
+| --- | --- |
+| **Available** | A saved balance has a valid observation date within the last two days and the feed hasn't marked the data stale or unavailable. |
+| **Stale** | A saved balance is older than two days, has no usable observation date or is marked stale by the feed. |
+| **Unavailable** | No balance is available or the feed reports it unavailable. |
+| **Connected** / **Out of sync** | A group is **Connected** when every displayed account in it has a recent balance. If any needs attention, the group is **Out of sync**. |
+
+**Last updated:** on the bank group shows the newest balance date across its accounts. To check an individual account, read its status on a wide screen or use **Balance status → Needs attention** at any screen size. For an unavailable balance, check Redbark's account permissions and the most recent bank job. Select the row to open that account's transactions. [How balances count towards net worth](/reference/wealth/net-worth)
+
+## List filters
+
+| Filter | Options |
+| --- | --- |
+| **Search accounts on this page** | Looks through account name, bank, institution, account type and currency on the loaded page. |
+| **Account type** | **All types** or a type present in the list. Labels use the provider's account types. |
+| **Balance status** | **All balances** or **Needs attention**. The latter includes stale and unavailable balances. |
+| **Clear filters** | Restores the full loaded view. Move between pages if the account is absent from the current one. |
+
+If a successful Redbark connection never appears in Stash, check the job's latest result and the connection's local association. [Troubleshoot bank imports](/troubleshooting/data)

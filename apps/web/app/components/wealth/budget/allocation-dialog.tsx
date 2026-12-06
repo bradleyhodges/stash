@@ -150,7 +150,7 @@ function AllocationFields({
                 required
                 maxLength={160}
                 defaultValue={defaultName}
-                placeholder="What you’re saving for"
+                placeholder="What you're saving for"
             />
             <FormGrid>
                 <ListSelectField
@@ -253,7 +253,7 @@ function AllocationFields({
             </FormGrid>
             <p className="text-sm leading-6 text-kumo-subtle">
                 Allocations plan future transfers in {currency}. They do not
-                move money or change a goal’s recorded savings.{" "}
+                move money or change a goal's recorded savings.{" "}
                 <TextLink href="/goals">Manage your goals</TextLink>.
             </p>
         </>

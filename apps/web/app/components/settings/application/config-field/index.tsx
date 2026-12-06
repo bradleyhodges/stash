@@ -7,11 +7,10 @@ import {
 } from "@repo/database/instance-config/schema";
 import { cn } from "@repo/design-system/lib/utils";
 import type { ReactElement } from "react";
-
-import { resolveConfigFieldState } from "../config-field-state";
 import type { ConfigFieldDefinition } from "../config-sections";
-import { PublicConfigField } from "./public-config-field";
-import { SecretConfigField } from "./secret-config-field";
+import { PublicConfigField } from "./public";
+import { SecretConfigField } from "./secret";
+import { resolveConfigFieldState } from "./state";
 
 export interface ConfigFieldProps {
     definition: ConfigFieldDefinition;
@@ -68,7 +67,7 @@ export const ConfigField = ({
             />
         );
 
-    // All editable controls share the same label, layout and override policy.
+    // All editable controls share the same label, layout and override policy
     const overridden = state.overrides[key];
     const common: ConfigFieldCommonProps = {
         containerClassName,
@@ -82,7 +81,7 @@ export const ConfigField = ({
         hintClassName: "break-words [overflow-wrap:anywhere]",
     };
 
-    // Credential inputs receive only the new draft and saved-presence flags.
+    // Credential inputs receive only the new draft and saved-presence flags
     if (isSecretConfigKey(key))
         return (
             <SecretConfigField
@@ -131,6 +130,7 @@ const RequiredConfigField = ({
             )}
         >
             <p className="text-sm font-medium">{label} · Required</p>
+
             <p className="text-sm text-kumo-subtle">{hint}</p>
         </Comp>
     );

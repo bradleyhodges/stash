@@ -1,0 +1,16 @@
+---
+title: Send SMS alerts with Twilio
+sidebarTitle: Twilio
+description: Configure a Twilio sender and account credentials, then test SMS delivery in Stash.
+---
+
+Set up Twilio so Stash can send short alerts by text. The administrator configures the account and sending number. Each recipient sets their own **Mobile number**. Check that the sender can message the recipients' countries. Twilio can charge for both test messages and scheduled deliveries.
+
+1. In the Twilio Console, obtain an SMS-capable number and copy the **Account SID** and **Auth Token** from the account that owns the sender. Check any sender registration or trial recipient requirements for your destination. [Twilio SMS quickstart](https://www.twilio.com/docs/messaging/quickstart)
+2. Open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar, then choose **Application settings → Notifications**. Enter **Twilio account SID**, **Twilio sending number** and **Twilio auth token**. Enter the sending number with its country code and leading plus sign.
+3. Turn on **Enable SMS notifications** and select **Save changes**.
+4. Select your avatar and choose **Notifications** to open your personal settings. Enter your own number in **Mobile number**, including the country code and leading plus sign, and save your preferences. Select **Send test sms**. Check **Delivery history** if the message doesn't arrive after the notification job runs.
+
+For a rejected SMS, check **Delivery history** and the Twilio message log. A trial account may restrict which numbers can receive messages. Confirm your configured sender belongs to the Twilio account you used, and that the recipient number is allowed and includes the correct country code.
+
+[SMS settings and environment variables](/reference/admin/notification-providers#discord-and-sms)

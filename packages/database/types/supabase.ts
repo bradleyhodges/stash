@@ -1480,7 +1480,8 @@ export interface Database {
                     expires_at: string;
                     fetched_at: string;
                     merchant_id: string;
-                    sha256: string;
+                    sha256: string | null;
+                    sha512: string | null;
                 };
                 Insert: {
                     content: string;
@@ -1489,7 +1490,8 @@ export interface Database {
                     expires_at: string;
                     fetched_at?: string;
                     merchant_id: string;
-                    sha256: string;
+                    sha256?: string | null;
+                    sha512?: never;
                 };
                 Update: {
                     content?: string;
@@ -1498,7 +1500,8 @@ export interface Database {
                     expires_at?: string;
                     fetched_at?: string;
                     merchant_id?: string;
-                    sha256?: string;
+                    sha256?: string | null;
+                    sha512?: never;
                 };
                 Relationships: [
                     {
