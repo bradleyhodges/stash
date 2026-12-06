@@ -168,7 +168,7 @@ export async function writeAsset(
                 await sql`select id from stash.budget where "user"=${user} and id in ${sql(ids)} and deleted_at is null and direction='expense' and currency=${data.currency}`;
             if (budgets.length !== ids.length)
                 throw new DomainError(
-                    "Choose an active expense budget in the vehicle’s currency",
+                    "Choose an active expense budget in the vehicle's currency",
                 );
         }
     }

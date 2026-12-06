@@ -1,0 +1,21 @@
+---
+title: Look up merchant and account logos with Brandfetch
+sidebarTitle: Brandfetch
+description: Add a Brandfetch client ID and API key for logo lookup and merchant identification in Stash.
+---
+
+Brandfetch can help match a bank description to a merchant you recognise or find a logo for a business whose website is already known. Use **Brandfetch API key** for identifying merchants from payments. Use **Brandfetch client ID** for logo lookup and brand search. You can set up either or both.
+
+## Set up Brandfetch
+
+1. Create or sign in to a Brandfetch account. Copy the client ID for the Logo API and obtain an API key with Transaction API access if you want merchant identification. [Brandfetch Logo API](https://docs.brandfetch.com/logo-api/overview) · [Brandfetch developer dashboard](https://developers.brandfetch.com/)
+2. Open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar and choose **Application settings → Integrations**. Select **Configure Brandfetch** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, paste each value into its matching field and select **Save credentials**.
+3. Turn on **Enable Brandfetch**. The credential fields and switch also have [environment overrides](/reference/admin/integrations).
+
+## Check logo lookup and enrichment
+
+In **Application settings → Jobs**, check the latest **Merchants** run. Go to **Transactions** and find a recently imported payment from a shop you recognise. Compare the displayed merchant with the original bank description. For instance, Stash might identify the shop behind `CORNER MKT CITY 042`. For logo lookup, check the logo on the merchant or connected account.
+
+For merchant identification, Stash sends Brandfetch a prepared bank description or merchant name, with a country when known. **Share and reuse business logos** in [General settings](/operations/instance-settings#general) controls Stash's separate contributed logo feature.
+
+If a run reports missing credentials, check the API key for transaction identification and the client ID for logo lookup. An existing logo can remain visible after you turn the integration off.

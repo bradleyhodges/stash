@@ -88,7 +88,7 @@ it("reveals recent transactions, retains cached rows on refresh and allows retry
 
         await render(undefined, new Error("Offline"));
         const alert = container.querySelector('[role="alert"]');
-        expect(alert?.textContent).toContain("couldn’t be loaded");
+        expect(alert?.textContent).toContain("couldn't be loaded");
         expect(alert?.textContent).not.toContain("Offline");
         await act(async () => alert?.querySelector("button")?.click());
         expect(refetch).toHaveBeenCalledOnce();

@@ -335,7 +335,7 @@ describe("Accounts", () => {
         await render();
         expect(
             container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("couldn’t be loaded");
+        ).toContain("couldn't be loaded");
         expect(container.textContent).not.toContain(
             "The service is unavailable.",
         );

@@ -73,7 +73,7 @@ export function TradesTable({
             ) : (
                 <EmptyState
                     title="No trades recorded yet"
-                    description="Record a completed purchase or sale using your broker’s trade confirmation."
+                    description="Record a completed purchase or sale using your broker's trade confirmation."
                     action={<TradeDialog />}
                 />
             )}

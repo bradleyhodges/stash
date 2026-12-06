@@ -34,7 +34,7 @@ const messages: Record<
     pro_unavailable:
         "Stash Pro could not provide this backup. Check your product key and try again.",
     pro_tls_failed:
-        "Stash could not connect securely to Pro. Check this server’s trusted certificates and TLS proxy settings before retrying.",
+        "Stash could not connect securely to Pro. Check this server's trusted certificates and TLS proxy settings before retrying.",
     access_denied:
         "This browser cannot access that recovery. Return to setup to start again.",
     too_large: "The backup exceeds the 16 GB upload limit.",

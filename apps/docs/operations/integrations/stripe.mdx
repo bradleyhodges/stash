@@ -1,0 +1,20 @@
+---
+title: Enable Stripe imports
+sidebarTitle: Stripe
+description: Let users connect their own Stripe accounts and confirm an import without sharing an instance-wide API key.
+---
+
+An administrator enables Stripe for the installation. Each person who wants to import payments then connects their own Stripe account with a restricted key. In **Income → Receipts**, they can view their payments, fees and reversals.
+
+## Enable Stripe for your instance
+
+1. Sign in as an administrator, select your avatar and choose **Application settings**. Open **Integrations** and turn on **Enable Stripe** on the Stripe card. If the switch says **Managed by**, change the [Stripe setting](/reference/admin/integrations) where you run Stash and recreate the container.
+2. In Stripe, the user creates a restricted key with read access for **Accounts** and **Balance Transaction Sources**. Use a live-mode key for live receipts or a test-mode key for testing. [Create a Stripe restricted API key](https://docs.stripe.com/keys/restricted-api-keys#create-a-restricted-api-key)
+3. The Stripe account owner opens Stash over HTTPS or on `localhost`, then goes to **Income → Stripe integration** (**Stripe** on a narrow screen) and adds their key. [Connect a Stripe account](/features/stripe#connect-a-stripe-account)
+4. Once the account says **Connected**, wait for **Last completed sync** to show a time. Then open **Income → Receipts**, filter by Stripe and compare the date, currency and amount of a payment you recognise with Stripe.
+
+## Pause access
+
+Turning **Enable Stripe** off pauses imports and prevents new connections. People can still view earlier receipts. To disconnect an individual account, open the **Stripe integration** tab in **Income** and use **Disconnect** on that connection.
+
+If Stripe receipts are missing, first check **Last completed sync** on that connection. Then open **Receipts**, filter by **Stripe**, and choose the mode used by the connection. **Test payments** shows Stripe test receipts separately from **Live payments**. [Stripe receipt types and sync](/reference/income/stripe)

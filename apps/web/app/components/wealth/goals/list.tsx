@@ -127,8 +127,8 @@ export function GoalsList({
                         }
                         description={
                             hasFilters
-                                ? "Try a different name or status to find the goal you’re looking for."
-                                : "Set a target, record what you’ve set aside, and see your progress without counting those savings twice in your net worth."
+                                ? "Try a different name or status to find the goal you're looking for."
+                                : "Set a target, record what you've set aside, and see your progress without counting those savings twice in your net worth."
                         }
                         action={
                             hasFilters ? (

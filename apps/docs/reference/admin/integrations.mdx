@@ -1,0 +1,25 @@
+---
+title: Integration settings
+sidebarTitle: Integrations
+description: Look up provider switches, required credentials, optional imports and per-user Stripe connections.
+keywords: [Redbark key, OpenAI, GoldAPI, Brandfetch, CoinMarketCap, Stripe integration]
+---
+
+As an administrator, open your avatar menu and choose **Application settings → Integrations** to see the providers this instance can use. Redbark is required. You can enter keys for CoinMarketCap, GoldAPI and OpenAI during first-run setup, or configure them here later. Configure Brandfetch and Stripe here after setup. [Configure integrations](/operations/integrations)
+
+| Provider | Configuration and effect | Environment variables |
+| --- | --- | --- |
+| [Redbark](/operations/integrations/redbark) | Supply a live **Redbark API key** with the setup scopes. Stash uses it for bank imports, and users connect or renew accounts at Redbark. | `STASH_REDBARK_API_KEY` |
+| [CoinMarketCap](/operations/integrations/coinmarketcap) | **Enable CoinMarketCap** and **CoinMarketCap API key** save the provider setting. Use manual holding prices or supported Stash Pro prices for actual valuation updates. | `STASH_IS_COINMARKETCAP_API_ENABLED`, `STASH_COINMARKETCAP_API_KEY` |
+| [Brandfetch](/operations/integrations/brandfetch) | **Enable Brandfetch**, **Brandfetch client ID** and **Brandfetch API key** configure merchant and account brand lookup and artwork. | `STASH_IS_BRANDFETCH_API_ENABLED`, `STASH_BRANDFETCH_CLIENT_ID`, `STASH_BRANDFETCH_API_KEY` |
+| [GoldAPI](/operations/integrations/goldapi) | **Enable GoldAPI** and **GoldAPI key** enable daily precious metal quotes for eligible assets. Check **Metal prices** in Jobs. | `STASH_IS_GOLDAPI_API_ENABLED`, `STASH_GOLDAPI_API_KEY` |
+| [OpenAI](/operations/integrations/openai) | **Enable OpenAI** and **OpenAI API key** enable merchant identification and enrichment where the merchant job uses the provider. | `STASH_IS_OPENAI_API_ENABLED`, `STASH_OPENAI_API_KEY` |
+| [Stripe](/operations/integrations/stripe) | **Enable Stripe** lets users connect their own restricted key in **Income → Stripe integration**. Disabling it pauses imports while leaving saved connections and receipt history available. | `STASH_IS_STRIPE_API_ENABLED` |
+
+Use the provider's credentials for a direct connection. For example, **GoldAPI key** enables quotes through your GoldAPI account. To use prices through Pro, activate the installation on the **Stash Pro** tab and check for the **Market data** entitlement. [Stash Pro activation and entitlements](/reference/admin/stash-pro)
+
+## Credential changes
+
+Edit the provider's credentials over HTTPS or on `localhost`. Each field can show whether something is already saved, without revealing the key. Enter a replacement to change it. If the field has a button named **Remove** followed by the field's label, use it to clear that credential and save. If an environment override supplies the value, change or remove it in the deployment and recreate the app.
+
+After updating a credential, check the relevant job result and the observation date on the affected record. An older bank balance, receipt or valuation can still appear after its provider stops sending updates. [Background jobs and logs](/reference/admin/jobs)

@@ -30,7 +30,7 @@ const Icon = forwardRef<SVGSVGElement, { size?: string | number }>(
     ({ size }, ref) => <svg ref={ref} data-icon-size={size} />,
 );
 
-/** Expose the slider hook’s edited text across successive parent renders. */
+/** Expose the slider hook's edited text across successive parent renders. */
 const Slider = ({ initial }: { initial: number[] }) => {
     const state = useSliderWithInput({
         initialValue: initial,

@@ -62,7 +62,7 @@ export function TaxSuperInputs({ state }: { state: TaxScenarioState }) {
                 <TaxNumber
                     state={state}
                     field="spouseSuperContribution"
-                    label="Contributions to spouse’s super (AUD/year)"
+                    label="Contributions to spouse's super (AUD/year)"
                     help="Paid from your after-tax cash; not added to your own super balance."
                 />
                 <TaxNumber

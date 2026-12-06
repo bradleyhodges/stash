@@ -29,8 +29,10 @@ Add MDX files and include their extensionless paths in `docs.json` navigation.
 Assets used by the hosted site must live here; the Stash logos in `images/`
 come from `packages/design-system/branding/stash`.
 
-The Budgeting priorities page was migrated from the current working copy.
-The old `/budget/item/priority` URL redirects to `/features/budgeting/priorities`.
+Use the [page map](PLAN.md) to check which guide covers a workflow and the
+[Stash documentation skill](../../.agents/skills/stash-documentation/SKILL.md)
+for writing and verification. The old `/budget/item/priority` URL redirects to
+`/features/budgeting/priorities`.
 
 ## CLI compatibility
 

@@ -28,7 +28,7 @@ export function RulesContent() {
             ) : (
                 <EmptyState
                     title="Make your first rule"
-                    description="For example, match your electricity provider’s name to Utilities. Rules also apply when new transactions arrive."
+                    description="For example, match your electricity provider's name to Utilities. Rules also apply when new transactions arrive."
                     action={<RuleDialog categories={query.data.categories} />}
                 />
             )}

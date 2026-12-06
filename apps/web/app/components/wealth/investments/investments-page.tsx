@@ -15,7 +15,7 @@ export function InvestmentsPage() {
                             </h2>
                             <InfoPopover title="Your portfolio">
                                 Values use your recorded prices. Update a
-                                holding’s price from its actions menu when you
+                                holding's price from its actions menu when you
                                 have a more recent valuation.
                             </InfoPopover>
                         </header>

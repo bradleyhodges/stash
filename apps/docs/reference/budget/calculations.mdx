@@ -1,0 +1,52 @@
+---
+title: Budget calculations
+description: Reconcile budget averages, category shares, available income and calendar amounts.
+keywords: [monthly balance, budget totals, annual payments, budget percentages]
+---
+
+If your $1,200 insurance bill is due in October, **Your monthly balance** in **Budget** counts $100 a month towards your expenses. **Bills calendar** shows the whole $1,200 on its due date. Use the monthly view to check what you can afford in a typical month and the calendar to see when you'll need the money. [Schedules and calendar](/reference/budget/schedules)
+
+## Equivalent amounts
+
+Stash multiplies the amount per payment by an annual payment count. It divides that result by 12 for **Monthly** or by 52 for **Weekly**. **Yearly** uses the annual result directly. The standard count stays the same across calendar years.
+
+| Cadence | Payments used per year | Common source |
+| --- | ---: | --- |
+| Weekly | 52 | Pay, rent, loan or manual item |
+| Fortnightly | 26 | Pay, rent, loan or manual item |
+| Every four weeks | 13 | Employment pay |
+| Twice monthly | 24 | Employment pay |
+| Monthly | 12 | Pay, rent, loan or manual item |
+| Every two months | 6 | A bill or other income paid every second month |
+| Quarterly | 4 | A quarterly bill |
+| Yearly | 1 | Annual rates, insurance or other manual item |
+
+For example, $600 fortnightly is $15,600 per year, $1,300 per month and $300 per week. Moving one bill occurrence using skipped and additional dates changes the calendar. Its average still uses the amount and cadence.
+
+## What counts towards the balance
+
+| Figure | Included amounts |
+| --- | --- |
+| Planned income | Active take-home employment pay, scheduled rent before costs and tax, and manual **Other income**. Gross salary, employer super and irregular bonuses are outside the regular pay figure. |
+| Planned expenses | Active budget expenses and loan repayments, including principal, interest and any extra payment in the budget. Include recurring property costs separately if they should reduce your available income. |
+| Available income | Planned monthly income minus planned monthly expenses. |
+| Savings allocations | Active set-asides calculated from the plan. The allocation can be less than the configured amount if its linked goal needs less. |
+| Unallocated income | Available income after savings allocations. A negative value shows a shortfall. |
+
+The reporting currency determines which rows the totals can use. A USD row can still appear in an AUD budget, but its amount won't be added to the AUD balance. If a same-currency active item needs an amount, Stash flags the row and leaves the available total blank. If only the date is missing, the amount can still count in the monthly average.
+
+Employment and rental income count from their start date through their end date. A future job can already have dates on the calendar, while **Your monthly balance** uses the jobs active today. An ended job needs an end date to keep its earlier paydays in the schedule. Jobs on long leave or with an uncertain status need review. A paid-off liability contributes zero. A manual item can count as soon as you add it, ahead of its next due date.
+
+## Category shares and bank spending
+
+In **Budget items**, **Percent** is the item's share of all planned monthly expenses, even if you've filtered the list. The **Overview** tab in **Budget** shows expenses alongside savings allocations. To see what went out of an account, look for the charge in **Transactions** or [check its bill match](/reference/budget/bill-matching).
+
+Amounts can have fractions of a cent before rounding. For example, $100 per year averages $8.333… per month. The summary rounds after combining amounts. The payday breakdown distributes cents across rows so the set-asides add up to its total. [Payday rounding](/reference/budget/funding#payday-views)
+
+## Savings target and spending pace
+
+**Savings target** is the monthly amount reserved by active savings allocations. **Allocated** is planned expenses plus savings, divided by planned income. You can go over 100% if your plan commits more than you bring in.
+
+**On track** and **Not on track** compare month-to-date bank outflow against the same proportion of your monthly expense budget. For example, on day 10 of a 30-day month, a $1,500 plan allows $500 at a steady pace. If you've spent $600, Stash shows **Not on track** and projects $1,800. A single bill paid early can put you ahead of that pace even when the full month stays within budget.
+
+Stash needs a positive planned expense total, a complete budget and available cash flow data in the same currency to show the spending pace. [Transactions](/features/transactions)

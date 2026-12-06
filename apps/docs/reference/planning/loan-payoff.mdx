@@ -1,0 +1,35 @@
+---
+title: Loan payoff calculation
+sidebarTitle: Loan payoff
+description: Look up the fixed-rate loan scenario, monthly fees, payoff limits and repayment schedule columns.
+keywords: [loan payoff, amortisation, extra payment, monthly fee, projection limit]
+---
+
+Open **Planning and tax → Loan payoff** to see how much time and interest you could save by paying extra each month. Stash uses the figures you enter in the calculator. To plan a change to an existing repayment in your budget, use [Accelerated payoff](/features/budgeting/accelerated-payoff).
+
+## Inputs
+
+| Field | What to enter |
+| --- | --- |
+| **Current balance** | Principal still owing. A zero balance is already paid off. |
+| **Annual interest rate** | Annual nominal rate from 0 to 100%. |
+| **Monthly payment** | The total regular payment including interest, fees and principal. |
+| **Extra monthly payment** | A non-negative amount to add to the regular payment in the comparison. |
+| **Monthly fee** | Optional fee charged before each payment. The default is zero. |
+| **Projection limit (months)** | Whole months from 1 to 1,200. The default is 600 months. |
+
+## Monthly calculation
+
+1. Stash turns the annual percentage into a decimal and divides by 12. It multiplies that monthly rate by the opening balance and rounds interest to cents.
+2. It adds the monthly fee, then subtracts the payment. Payment minus interest and fees is the principal reduction. The final payment is capped at what remains owing.
+3. It repeats the process until the balance reaches zero, the payment stops reducing principal or the projection reaches its limit.
+
+On a $10,000 balance at 6%, the first month's interest is $50. Add a $10 fee and the month starts with $60 in charges. A $550 payment then takes $490 off the principal and closes at $9,510. If you pay $650, principal falls by $590 and the balance closes at $9,410.
+
+## Results
+
+**Payoff** shows how many months it takes for the balance to reach zero. **Total interest** and **Total fees** sum the charges across those months. **Interest saved** compares the regular payment with the same loan plus the extra payment.
+
+In **Repayment schedule**, compare the opening and closing balance for each month. The table shows the payment, interest, fees and principal for 12 months at a time. If payments only cover interest and fees, Stash reports that the balance isn't falling. If the projection limit runs out first, check the remaining balance to see what's still owing.
+
+To use an actual liability's dates, rate scenarios and Budget extra payments, open its performance view. [Liability balances and forecasts](/reference/wealth/liabilities#liability-performance)

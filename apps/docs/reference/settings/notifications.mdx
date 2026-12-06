@@ -1,0 +1,51 @@
+---
+title: Notification events and delivery
+sidebarTitle: Notifications
+description: Look up channel requirements, events, timing, digest previews, tests and delivery statuses.
+keywords: [notification preferences, email, push, Discord, SMS, missed rent, monthly digest]
+---
+
+Select your avatar and choose **Notifications** to see what Stash can send to you. An event defines what to look for, such as a bill coming due. A channel defines where to send it. **Available** means an administrator has enabled the channel. Save your event choices and any destination details there. [Set up notifications and the monthly digest](/features/notifications)
+
+## Channel options
+
+| Channel | Requirements and behaviour |
+| --- | --- |
+| **Email** | Uses the email on your Stash account. The monthly digest includes financial details. Other alerts direct you back to Stash. |
+| **Web push** | Enable each browser or installed Home Screen app and grant permission on that device. Use HTTPS or localhost. Remove a device from the saved list when it should stop receiving alerts. |
+| **Discord** | Enter a **Private channel webhook** from that channel. Enter a new one to replace it, or clear its event selections and use **Remove saved webhook**. Stash can use the role mention or thread configured by an administrator. [Discord delivery settings](/reference/admin/notification-providers#discord-and-sms) |
+| **SMS** | Enter your **Mobile number** in international format with a leading plus and country code. Enable an event to opt in and clear its selection to stop it. SMS provider charges can apply. |
+
+## Events
+
+| Event | What triggers delivery |
+| --- | --- |
+| **Monthly digest** | Sends the previous month's report using the day set by the administrator and the recipient's delivery time zone. Email contains the full report. Web push opens a link to it. |
+| **Upcoming bills** | A scheduled item with reminders on reaches the lead-time window you chose. For example, with a three-day lead time, a bill due Friday is eligible for a reminder on Tuesday. Check the bank feed or matched charge separately to see if the bill was paid. |
+| **Large purchases** | Posted AUD bank expenses from the previous day in `Australia/Perth` meet or exceed your threshold. Transfers are excluded. |
+| **Missed rent** | Matched settled receipts fall short after the scheduled due date. Refunds and reversals can reduce coverage. Source or attribution problems can pause the alerts while Stash needs review. |
+| **Stash Pro issues** | Administrator alerts when a licence or entitlement check needs attention. The same issue alert is limited to one per channel within six hours. |
+
+Discord and SMS offer the brief alerts. The monthly digest is available through email and web push.
+
+## Timing and preview
+
+| Field | Options and defaults |
+| --- | --- |
+| **Delivery time zone** | An IANA time zone, such as `Australia/Perth`. Used for local notification timing. |
+| **Large purchase threshold** | Whole Australian dollars from 1 to 10,000,000. The default displayed value is 500. |
+| **Bill reminder lead time** | Zero to 14 days. The default is three. Zero checks due dates on the day. |
+
+Choose **Save preferences** <img src="/images/ui-elements/notifications/save-preferences.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> after editing. **Preview monthly digest** lets you choose a completed reporting month without sending a message. The report month is based on Australia/Perth. The delivery hour follows your selected delivery time zone. [Notification providers](/reference/admin/notification-providers)
+
+## Delivery history
+
+Save your preferences and any required destination, then use the channel's test action. After the **Notifications** job runs, find the test in **Delivery history**. Each user can queue one test every ten minutes.
+
+| Status | What it means |
+| --- | --- |
+| **Queued** or **Sending** | The request is waiting or currently being processed. |
+| **Accepted by provider** | The provider accepted the request. Check the receiving device or inbox for arrival. |
+| **Needs attention** | Read the provider or configuration reason. A rate-limit response can schedule a retry. |
+| **Delivery unconfirmed** | Stash couldn't confirm the result. Check the destination before sending a new test. |
+| **Cancelled** | The delivery stopped before sending. Check that the channel and event are still enabled. |

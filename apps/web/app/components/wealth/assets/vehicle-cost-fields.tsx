@@ -32,9 +32,9 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
     return (
         <OptionalFields title="Running-cost budgets">
             <p className="text-sm leading-5 text-kumo-subtle">
-                Choose expense budgets in the vehicle’s currency. Linking keeps
+                Choose expense budgets in the vehicle's currency. Linking keeps
                 the records associated; it does not create another expense or
-                add to the vehicle’s value.
+                add to the vehicle's value.
             </p>
             {query.data ? (
                 <>

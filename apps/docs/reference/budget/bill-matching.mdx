@@ -1,0 +1,40 @@
+---
+title: Bill matching rules
+sidebarTitle: Bill matching
+description: Look up bill matching conditions, past payment selection, manual assignments and overlapping rules.
+keywords: [bill matching, match transaction, allowed tolerance, past payments]
+---
+
+A bill matching rule tells Stash which bank charges pay a budget expense or scheduled loan repayment. A charge must have gone through, have a date and use the rule's currency. Stash matches outgoing payments and skips transfers and pending charges. Each expense can have one rule. [Match bank payments to bills](/features/budgeting/bill-matching)
+
+## Rule and payment fields
+
+| Field | What to enter |
+| --- | --- |
+| **Budget item** | The expense the charges pay for. When starting from the budget item, this is already chosen. |
+| **Rule name** | A name up to 160 characters to identify the rule in **Transaction rules → Bill matching**. |
+| **Past payments** | Choose up to 50 eligible transactions in one currency. These are confirmed examples. Stash also uses them to suggest conditions and, for manual items, budget details. |
+| **Merchant name** | Match an identified merchant or any of the entered names. You can enter up to 20 names. Stash matches the whole name, ignoring letter case and surrounding spaces. |
+| **Purchase amount** | Enter a positive **Charge amount** and an optional **Allow plus or minus**. The lower end of the range must be above zero. A charge of $60 with $5 tolerance matches $55 through $65, inclusive. |
+| **Time since the last charge** | **Days between charges** can be 1 to 730 whole days. **Allow plus or minus days** can be 0 to 60 and must be shorter than the interval. Choose at least one past payment to establish an earlier charge. |
+| **Description words** | Enter up to 12 **Words or phrases**, 2 to 100 characters each. Every entry must occur in the transaction description, ignoring letter case. A phrase matches the text in that order. |
+
+Turn on at least one of **Merchant name**, **Purchase amount** or **Description words**. A charge must pass all conditions you turn on. If you also check the gap between payments, Stash counts from the most recent payment the rule matched. After a missed cycle, choose a newer past payment or adjust the gap so the next charge can match.
+
+## Suggested conditions and item updates
+
+Stash looks for a common merchant and uses the median amount of the examples. The suggested tolerance covers their amounts. A regular set of dates can also give it a gap and tolerance in days. Check those conditions against other purchases from the same business. For instance, your internet provider might charge you once for a modem as well as monthly for the service.
+
+For manual budget items, you can also choose which proposed **Amount**, **Payee**, **Cadence** and **Next due** values to apply. Accepting the matching rule alone leaves existing budget values as they are. When editing from **Budget items**, the rule and any item updates take effect after you apply the item and save the budget.
+
+## Which assignment wins
+
+1. A manual assignment in **Review transaction** takes precedence. Use **Use automatic matching** to clear it and let the rules determine the item again.
+2. A selected past payment is reserved for its rule. When the rule is active, Stash can match that eligible example even if it falls outside the conditions for future charges.
+3. For other charges, exactly one enabled rule must match. If multiple rules qualify, Stash leaves the charge unassigned. Tighten the rules or assign the expense on the transaction.
+
+## Pause or remove a rule
+
+Pausing stops automatic matches while keeping the rule's selected examples reserved. Removing a rule releases those examples to other rules and removes its automatic matches. The original bank records and your manual assignments stay available.
+
+If a charge uses another currency, is pending or was classified as a transfer, check the bank transaction before editing the rule. A close merchant name or a matching amount by itself can still fail another enabled condition. [Transactions](/features/transactions)

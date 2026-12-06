@@ -65,7 +65,7 @@ const messages = new Map([
     ["service_unavailable", "The service is temporarily unavailable."],
     [
         "pro_tls_failed",
-        "Stash could not connect securely to Pro. Check this server’s trusted certificates and TLS proxy settings.",
+        "Stash could not connect securely to Pro. Check this server's trusted certificates and TLS proxy settings.",
     ],
     [
         "service_unconfigured",

@@ -61,9 +61,9 @@ export const ChannelPanel = ({
         bill_due:
             "A daily reminder when planned bills fall within your chosen lead time. This does not confirm whether a bill has been paid.",
         large_purchase:
-            "A daily heads-up for yesterday’s posted bank expenses above your chosen amount. Transfers are excluded.",
+            "A daily heads-up for yesterday's posted bank expenses above your chosen amount. Transfers are excluded.",
         rent_overdue:
-            "A daily alert when matched, settled rent is short after its due date. Checks start from each agreement’s saved next due date and include matched refunds and reversals. Delayed feeds can change the result.",
+            "A daily alert when matched, settled rent is short after its due date. Checks start from each agreement's saved next due date and include matched refunds and reversals. Delayed feeds can change the result.",
         pro_issue:
             "Administrator alerts when a Pro license or entitlement check needs attention. At most one alert every six hours per channel; previously confirmed features stay enabled.",
     };
@@ -121,7 +121,7 @@ export const ChannelPanel = ({
                                         ? "Saved securely — enter a new URL to replace"
                                         : "https://discord.com/api/webhooks/…"
                                 }
-                                help="Create a webhook under your Discord channel’s Integrations settings. Use a private channel. Stash sends generic alerts, with mentions disabled."
+                                help="Create a webhook under your Discord channel's Integrations settings. Use a private channel. Stash sends generic alerts, with mentions disabled."
                             />
 
                             <ToggleRow

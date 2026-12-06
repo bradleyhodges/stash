@@ -1,0 +1,44 @@
+---
+title: Rental agreements
+sidebarTitle: Rental income
+description: Look up rental agreement fields, advance payment windows, rent status and changes to tracked terms.
+keywords: [rent, rental agreement, rent due, advance payment, arrears]
+---
+
+A rental agreement gives Stash the amount and dates you expect for a property. The amount goes into **Budget** and the dates go into **Bills calendar**. On the agreement, compare the rent already due with payments you've assigned to it. [Record land and property](/features/wealth/property)
+
+## Agreement and payment fields
+
+| Field | What to enter |
+| --- | --- |
+| **Agreement name** | A name you can identify on the property and when attributing payments, up to 160 characters. |
+| **Property** | The saved property this rent belongs to. |
+| **Agreement starts** and **Agreement ends** | The dates of the agreement. Leave the end blank for an ongoing agreement. The end must be on or after the start. |
+| **Rent** | The amount for one payment cycle, before fees. Choose weekly, fortnightly, monthly, every two months, quarterly or yearly. |
+| **First tracked rent due** | The first due date Stash should check. It must fall within the agreement dates. Future due dates follow the rent frequency. |
+| **Currency** | The rent currency. Use the same currency for receipts you want to attribute to this agreement. |
+| **Track payments from** | **Bank transactions** or **Stripe payments**. New agreements start with **Bank transactions**. Choose the payment itself as evidence. For rent paid through Stripe, set the agreement to Stripe and treat the later bank payout as a transfer. |
+| **Include payments received from** | Optional earlier date for advance rent. Leave blank to start checking from the first tracked due date. The date must be on or before that due date. |
+| **Receiving bank account** | Helps scope bank receipts to the account that receives rent. This also identifies the receiving account for the budget's payday plan. |
+
+For example, an agreement starts on 1 February and the first $500 weekly payment is due on 5 February. If the tenant pays on 29 January, set **Include payments received from** to 29 January and assign that payment to the agreement. The due date is still 5 February. If the earlier date is missing, a receipt can be assigned to the agreement and still fall outside the window Stash checks for covered rent.
+
+## Payment coverage
+
+Expand the rent status to see which payments Stash counted. It applies receipts to the oldest rent due first, then uses any remainder for later dates. On a $500 Stripe payment with $15 deducted in fees, **Receipts** shows $485 net. The agreement credits $500 towards the rent because that's what the tenant paid. Refunds and reversals reduce the covered amount. If it's overdue, check **Oldest unpaid due date**.
+
+| Status | What to check |
+| --- | --- |
+| **No rent due yet** | The first tracked date is still ahead. |
+| **Scheduled rent covered** | Matched receipts cover the rent due through the checked date. |
+| **Due today** | Some of today's scheduled rent remains to be covered. |
+| **Overdue** | A due date has passed with rent still outstanding. |
+| **Matched payments need review** | Stash couldn't rely on matching or source coverage. Review the reason in the agreement's payment details. Missed-rent notifications pause until the issue is resolved. |
+
+If an older agreement needs a payment source, edit it and choose **Track payments from**. If it shows **Matched payments need review**, read the reason, then check **Oldest completed source sync**, the receiving account and the receipt dates. Missed-rent reminders need a completed sync today within the last 24 hours.
+
+## Change rent or record arrears
+
+Once tracking starts, the past rent terms stay fixed. For a rent increase or changed cycle, end the old agreement after its last due cycle and create a new agreement with the new terms. Outstanding rent stays on the ended agreement.
+
+An automatic rental rule uses the agreement's applicable dates and account. Assign an arrears payment manually to the ended agreement it covers. Review payments by hand when advance payment windows overlap across agreements. [Receipts and income attribution](/reference/income/receipts)

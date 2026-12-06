@@ -147,7 +147,7 @@ export function RuleConditionEditor({
             </DragDropProvider>
             <p id={`${id}-help`} className="text-xs leading-5 text-kumo-subtle">
                 Match every phrase in a group, or any alternative group.
-                Capitalisation doesn’t matter.
+                Capitalisation doesn't matter.
                 {rows.length > 1 &&
                     " Drag phrases to regroup them; AND/OR joins stay in place. On a handle, press Space, then use arrow keys to move and Space to drop."}
             </p>

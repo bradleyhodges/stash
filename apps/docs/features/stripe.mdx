@@ -1,0 +1,26 @@
+---
+title: Import Stripe receipts
+sidebarTitle: Connect Stripe
+description: Connect a Stripe account with a restricted key, check the import and keep payouts separate from income.
+---
+
+If you get paid through Stripe, import the payments into Stash to see the original amount, fees and refunds. A $500 payment with $15 in fees shows $485 net before refunds. You can link the receipt to a job or rental agreement in **Income**.
+
+## Connect a Stripe account
+
+1. Open Stash over HTTPS or on localhost. An administrator must enable Stripe on the **Integrations** tab in **Application settings**, which opens from the avatar menu at the top right.
+2. In Stripe, create a restricted key with read access for **Accounts** and **Balance Transaction Sources**. Keep the key in a private location. [Stripe API keys](https://docs.stripe.com/keys)
+3. In the sidebar under **Your money**, open **Income**. On **Stripe integration** (**Stripe** on a narrow screen), select **Connect Stripe** <img src="/images/ui-elements/income/connect-stripe.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Enter the **Restricted API key** and select **Verify and connect**. The first import runs in the background.
+4. Wait for **Last completed sync** under the connection name. Then open **Receipts** <img src="/images/ui-elements/income/receipts-tab.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, set **Payment source** to **Stripe** and choose **Live payments** or **Test payments** to match the connection. Find a payment you recognise and check its date, currency and amount.
+
+![Connect Stripe dialog showing the restricted API key field and Verify and connect button](/images/screenshots/income/stripe-connection.png)
+
+A **Test mode** marker identifies a test connection. Use a key for the same Stripe mode as the data you want to review. If the connection needs attention, check its permissions, then use **Manage key** to update it or **Refresh → Queue refresh** to request a new import.
+
+## Review receipts and payouts
+
+When Stripe pays out to your bank, that deposit can include several payments you've already seen in **Receipts**. If it's a payout of those funds, mark the bank deposit as a transfer in **Transactions** so it doesn't count as income again. To link an individual Stripe payment to employment or rent, assign its receipt or [match future Stripe payments](/features/stripe-matching).
+
+Use **Disconnect** to remove the saved key and stop future imports. Cached receipts and their tags remain available.
+
+[Stripe modes, import statuses and receipt types](/reference/income/stripe)
