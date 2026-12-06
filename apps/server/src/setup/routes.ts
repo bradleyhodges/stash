@@ -1,5 +1,15 @@
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import {
+    type SetupCredentialOperation,
+    setupCredentialBodyLimit,
+    setupCredentialEnvelope,
+    setupCredentialPlaintextLimit,
+    setupCredentialRequest,
+} from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
+
+import { credentialRecipients } from "../lib/credential-recipients.js";
 import type { RecoveryService } from "../services/recovery/service-contract.js";
 import { SetupError } from "./errors.js";
 import { recoveryCookie, recoveryRoutes } from "./recovery-routes.js";
@@ -21,15 +31,23 @@ declare module "fastify" {
     interface FastifyContextConfig {
         setupRecoveryAccess?: boolean;
         setupRecoveryControl?: boolean;
+        setupCredentialRecipient?: boolean;
         recoveryUpload?: boolean;
     }
 }
+
+const redbarkInput = z.strictObject({ apiKey: z.string().max(8192) });
+const provisionMode = z.object({
+    servicesMode: z.enum(["manual", "stash-pro"]),
+    stashProProductKey: z.unknown().optional(),
+});
 
 /** Anonymous first-run endpoints are same-origin, signed-CSRF protected and globally bounded. */
 export function setupRoutes(options: Options): FastifyPluginAsync {
     return async (scope) => {
         const clock = options.clock ?? Date.now;
         const security = createSetupSecurity(options);
+        const recipients = credentialRecipients(scope, clock);
         let windowStart = clock(),
             writes = 0,
             requests = 0;
@@ -45,6 +63,35 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
 
             return lifetime.signal;
         }
+
+        /** Open a setup body before it can reach validation, database writes or providers. */
+        const readCredentials = async (
+            request: FastifyRequest,
+            operation: SetupCredentialOperation,
+        ): Promise<unknown> => {
+            const body: unknown = request.body;
+            if (!isSecureRecoveryOrigin(security.origin(request))) {
+                // Manual setup remains available to instances initially opened over LAN HTTP.
+                const bytes = Buffer.byteLength(JSON.stringify(body) ?? "");
+                if (bytes > setupCredentialPlaintextLimit[operation])
+                    throw new SetupError("invalid_input", 413);
+                return body;
+            }
+
+            const envelope = setupCredentialEnvelope[operation].safeParse(body);
+            if (!envelope.success) throw new SetupError("invalid_input");
+            const opened = await recipients.open(
+                security.requireCsrf(request),
+                `setup-${operation}`,
+                envelope.data,
+            );
+            if (opened.status === "expired")
+                throw new SetupError("credential_recipient_expired", 409);
+            if (opened.status !== "opened")
+                throw new SetupError("invalid_input");
+
+            return opened.value;
+        };
         scope.setErrorHandler((error, _request, reply) => {
             const clientStatus =
                 typeof error === "object" &&
@@ -111,7 +158,12 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 windowStart = now;
                 writes = 0;
             }
-            if (++writes > 10) throw new SetupError("rate_limited", 429);
+            // Recipient issuance has the normal request limits and its own short-lived capacity.
+            if (
+                !request.routeOptions.config.setupCredentialRecipient &&
+                ++writes > 10
+            )
+                throw new SetupError("rate_limited", 429);
             if (
                 !request.routeOptions.config.setupRecoveryControl &&
                 !(await options.service.available())
@@ -139,23 +191,61 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
 
             return { ...status, csrfToken: token, recoveryAvailable };
         });
-        scope.post("/redbark", { bodyLimit: 16_384 }, async (request) => {
-            const parsed = z
-                .strictObject({ apiKey: z.string().max(8192) })
-                .safeParse(request.body);
-            if (!parsed.success) throw new SetupError("invalid_input");
+        scope.post(
+            "/redbark",
+            { bodyLimit: setupCredentialBodyLimit("redbark") },
+            async (request) => {
+                const parsed = redbarkInput.safeParse(
+                    await readCredentials(request, "redbark"),
+                );
+                if (!parsed.success) throw new SetupError("invalid_input");
 
-            return options.service.validateRedbark(
-                parsed.data.apiKey,
-                signal(request),
-            );
-        });
+                return options.service.validateRedbark(
+                    parsed.data.apiKey,
+                    signal(request),
+                );
+            },
+        );
+        scope.post(
+            "/credentials/recipient",
+            { bodyLimit: 1024, config: { setupCredentialRecipient: true } },
+            async (request) => {
+                if (!isSecureRecoveryOrigin(security.origin(request)))
+                    throw new SetupError("insecure_setup_transport");
+                const input = setupCredentialRequest.safeParse(request.body);
+                if (!input.success) throw new SetupError("invalid_input");
+                const owner = security.requireCsrf(request);
+                const recipient = await recipients.issue(
+                    owner,
+                    `setup-${input.data.operation}`,
+                    signal(request),
+                );
+                if (!recipient) throw new SetupError("rate_limited", 429);
+                return recipient;
+            },
+        );
         scope.post(
             "/provision",
-            { bodyLimit: 49_152 },
+            { bodyLimit: setupCredentialBodyLimit("provision") },
             async (request, reply) => {
+                const input = await readCredentials(request, "provision");
+                const submitted = provisionMode.safeParse(input);
+                if (!submitted.success) throw new SetupError("invalid_input");
+
+                if (
+                    submitted.data.servicesMode === "stash-pro" &&
+                    !isSecureRecoveryOrigin(security.origin(request))
+                )
+                    throw new SetupError("insecure_pro_activation_transport");
+                if (
+                    submitted.data.servicesMode === "manual" &&
+                    submitted.data.stashProProductKey !== undefined &&
+                    submitted.data.stashProProductKey !== ""
+                )
+                    throw new SetupError("invalid_input");
+
                 const result = await options.service.provision(
-                    request.body,
+                    input,
                     signal(request),
                 );
                 reply.header("Set-Cookie", security.cookie(request));
@@ -169,6 +259,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                     service: options.recovery,
                     signal,
                     origin: security.origin,
+                    recipients,
                     uploadTimeoutMs: options.uploadTimeoutMs ?? 2 * 60 * 60_000,
                 }),
                 { prefix: "/recovery" },

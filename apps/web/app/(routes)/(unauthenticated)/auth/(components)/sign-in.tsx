@@ -1,6 +1,5 @@
 "use client";
 
-import { signIn } from "@repo/auth/client";
 import { signInSchema } from "@repo/auth/schema";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
@@ -20,6 +19,7 @@ import type { z } from "zod";
 
 import { FieldError } from "@/app/components/wealth/forms/form-state";
 import { InfoPopover } from "@/app/components/wealth/shared/info-popover";
+import { signInWithPassword } from "@/lib/auth/sign-in";
 import Link from "@/lib/link";
 
 const savedUsernameKey = "savedUsername";
@@ -27,6 +27,40 @@ const unavailableMessage =
     "Unable to sign in. Check the instance logs for more details.";
 const invalidCredentialsMessage =
     "Incorrect username or password. Check your credentials and try again.";
+const notificationDestinations = new Set([
+    "/dashboard",
+    "/bills",
+    "/budget",
+    "/transactions",
+    "/income?section=rental",
+    "/settings/application?tab=pro",
+    "/settings/notifications",
+]);
+
+/** Continue a same-origin notification link after credentials are accepted. */
+const notificationSignInDestination = (fallback: string): string => {
+    const callback = new URLSearchParams(window.location.search).get(
+        "callbackUrl",
+    );
+    if (!callback || callback.length > 2048) return fallback;
+
+    try {
+        const target = new URL(callback, window.location.origin);
+        if (
+            target.origin !== window.location.origin ||
+            target.username ||
+            target.password
+        )
+            return fallback;
+        const destination = `${target.pathname}${target.search}${target.hash}`;
+
+        return notificationDestinations.has(destination)
+            ? destination
+            : fallback;
+    } catch {
+        return fallback;
+    }
+};
 
 export const LoginForm = ({
     className,
@@ -62,13 +96,11 @@ export const LoginForm = ({
     const credentialsAction = form.handleSubmit(async (credentials) => {
         form.clearErrors("root");
         const promise = (async () => {
-            const result = await signIn("credentials", {
-                username: credentials.username,
-                password: credentials.password,
-                staySignedIn: credentials.staySignedIn,
-                callbackUrl,
-                redirect: false,
-            }).catch(() => {
+            const destination = notificationSignInDestination(callbackUrl);
+            const result = await signInWithPassword(
+                credentials,
+                destination,
+            ).catch(() => {
                 throw new Error(unavailableMessage);
             });
 
@@ -94,7 +126,7 @@ export const LoginForm = ({
                 // Browser storage restrictions must not interrupt an authenticated sign-in.
             }
 
-            window.location.assign(result.url ?? callbackUrl);
+            window.location.assign(result.url ?? destination);
         })();
 
         toast.promise(promise, {

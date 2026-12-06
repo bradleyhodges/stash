@@ -17,7 +17,8 @@ import {
 import { configuration } from "./store";
 
 const noticeSchema = z.strictObject({
-    key: z.string().regex(/^[a-f0-9]{64}$/),
+    key: z.string().regex(/^[a-f0-9]{128}$/),
+    legacyKey: z.string().regex(/^[a-f0-9]{64}$/),
     kind: z.enum(["licensing", "connectivity"]),
 });
 export type ProIssueNotice = z.infer<typeof noticeSchema>;
@@ -55,7 +56,8 @@ const enqueueForAdministrator = async (
     const [row] = await transaction<{ config: unknown }[]>`
         select config from stash.notification_preference where "user"=${user}`;
     const prefs = preferencesSchema.parse(row?.config ?? {});
-    const prefix = `pro-issue:v1:${notice.key}`;
+    const prefix = `pro-issue:v2:${notice.key}`;
+    const legacyPrefix = `pro-issue:v1:${notice.legacyKey}`;
     let complete = true;
 
     for (const channel of channels) {
@@ -74,17 +76,22 @@ const enqueueForAdministrator = async (
 
         for (const device of devices) {
             signal.throwIfAborted();
-            const key = `${prefix}${device ? `:${device.id}` : ""}`;
+            const suffix = device ? `:${device.id}` : "";
+            const key = `${prefix}${suffix}`;
+
+            // A delivery keeps its original queue identity across the hash upgrade.
             const existing = await transaction`
                 select id from stash.notification_delivery
-                where "user"=${user} and channel=${channel} and dedupe_key=${key} limit 1`;
+                where "user"=${user} and channel=${channel}
+                and dedupe_key in (${key},${`${legacyPrefix}${suffix}`}) limit 1`;
             if (existing.length) continue;
 
             // Different failure codes must not produce a burst during an unstable connection.
             const recent = await transaction`
                 select id from stash.notification_delivery where "user"=${user}
                 and channel=${channel} and event='pro_issue' and created_at>now()-interval '6 hours'
-                and dedupe_key not like ${`${prefix}%`} limit 1`;
+                and dedupe_key not like ${`${prefix}%`}
+                and dedupe_key not like ${`${legacyPrefix}%`} limit 1`;
             signal.throwIfAborted();
             if (recent.length) {
                 complete = false;

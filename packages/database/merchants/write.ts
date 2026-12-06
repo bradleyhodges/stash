@@ -71,10 +71,14 @@ export async function merchantInTransaction(
         if (
             bytes.length < 12 ||
             bytes.length > 262144 ||
-            createHash("sha256").update(bytes).digest("hex") !== c.sha256
+            createHash("sha512").update(bytes).digest("hex") !== c.sha512
         )
             throw new DomainError("invalid_logo");
-        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at) values(${c.id},${bytes},${c.content_type},${c.sha256},${c.domain},now()+make_interval(secs=>${c.cache_seconds})) on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
+        // PostgreSQL derives the digest from the saved bytes. Clear the old checksum on replacement.
+        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,domain,expires_at)
+            values(${c.id},${bytes},${c.content_type},${c.domain},now()+make_interval(secs=>${c.cache_seconds}))
+            on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,
+                sha256=null,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
         await sql`update stash.merchant_enrichment_job set state='idle',last_completed_at=now(),available_at=now()+make_interval(secs=>${Math.max(60, c.cache_seconds - Math.min(86400, c.cache_seconds / 10))}),owner=null,lease_until=null,last_error=null,updated_at=now() where merchant_id=${c.id}`;
     } else {
         if (

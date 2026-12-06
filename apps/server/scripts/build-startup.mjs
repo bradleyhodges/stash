@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 
 /** Hash the exact inline bytes sent to the browser; never allow arbitrary inline code. */
 const integrity = (source) =>
-    createHash("sha256").update(source).digest("base64");
+    `sha512-${createHash("sha512").update(source).digest("base64")}`;
 
 /**
  * Compile editable TSX, CSS and browser TypeScript into one independent document.
@@ -79,8 +79,8 @@ export const buildStartup = async (
         });
         const contentSecurityPolicy = [
             "default-src 'none'",
-            `script-src 'sha256-${integrity(script)}'`,
-            `style-src 'sha256-${integrity(styles)}'`,
+            `script-src '${integrity(script)}'`,
+            `style-src '${integrity(styles)}'`,
             "img-src data:",
             "connect-src 'self'",
             "base-uri 'none'",

@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
+import { OverviewRecentTransactionsRow } from "../../app/components/wealth/overview/recent-transactions/row";
 import { TransactionRow } from "../../app/components/wealth/transactions/row";
 import type { Transaction } from "../transactions/types";
 
@@ -19,6 +20,7 @@ vi.mock("../../app/components/wealth/shared/bank-logo", () => ({
 }));
 
 const transaction: Transaction = {
+    anchorId: `transaction-${"a".repeat(43)}`,
     id: "txn_01M4QMYT73B7FANB0FQAXJ2601",
     connectionId: "connection_01M4QMYT73B7FANB0FQAXJ2601",
     accountId: "account_01M4QMYT73B7FANB0FQAXJ2601",
@@ -52,9 +54,7 @@ async function render(row = transaction) {
     await act(async () =>
         root.render(<TransactionRow transaction={row} categories={[]} />),
     );
-    const element = container.querySelector<HTMLDivElement>(
-        '[id^="transaction-"]',
-    );
+    const element = container.firstElementChild;
     if (!element) throw new Error("Missing transaction row");
 
     return element;
@@ -163,7 +163,7 @@ it("indents incoming transfers beside their receiving bank without losing the da
     expect(row.children[5].textContent).toBe("$860.72");
     expect(row.children[6].querySelector("a,button")).not.toBeNull();
 });
-it("keeps linked sources, exact descriptions and collision-safe transaction anchors", async () => {
+it("keeps linked sources, exact descriptions and the supplied transaction anchor", async () => {
     const source: Transaction = {
         ...transaction,
         isTransfer: true,
@@ -179,7 +179,7 @@ it("keeps linked sources, exact descriptions and collision-safe transaction anch
         },
     };
     const row = await render(source);
-    const originalId = row.id;
+    expect(row.id).toBe(source.anchorId);
     expect(row.querySelector("a")?.getAttribute("href")).toBe(
         "/accounts#account-savings",
     );
@@ -190,8 +190,21 @@ it("keeps linked sources, exact descriptions and collision-safe transaction anch
     const next = await render({
         ...source,
         accountId: "account_01M4QMYT73B7FANB0FQAXJ2602",
+        anchorId: `transaction-${"b".repeat(43)}`,
     });
-    expect(next.id).not.toBe(originalId);
-    const restored = await render(source);
-    expect(restored.id).toBe(originalId);
+    expect(next.id).toBe(`transaction-${"b".repeat(43)}`);
+});
+
+it("uses the same anchor in recent activity and permits rows without a server anchor", async () => {
+    await act(async () =>
+        root.render(
+            <OverviewRecentTransactionsRow transaction={transaction} />,
+        ),
+    );
+    const row = container.firstElementChild;
+    expect(row?.id).toBe(transaction.anchorId);
+
+    const { anchorId, ...older } = transaction;
+    expect(anchorId).toBeDefined();
+    expect((await render(older)).hasAttribute("id")).toBe(false);
 });

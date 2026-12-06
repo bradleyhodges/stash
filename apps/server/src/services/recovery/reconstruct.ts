@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import type pg from "pg";
 
-import type { RecoveryDatabaseReader } from "./database.js";
+import { type RecoveryDatabaseReader, validateCandidate } from "./database.js";
 import {
     quoteRecoveryIdentifier as identifier,
     type RecoveryQuery,
@@ -136,18 +136,14 @@ export const reconstructRecoveryDataInTransaction = async (
             sourceDatabase === targetDatabase
         )
             throw new RecoveryReconstructionError("same_database");
-        const ledger = (
-            await target.query(
-                'SELECT name,sha256 FROM stash.schema_migration ORDER BY name COLLATE "C"',
-            )
-        ).rows;
-        if (
-            source.migrations.length < 10 ||
-            JSON.stringify(ledger) !== JSON.stringify(source.migrations)
-        )
-            throw new RecoveryReconstructionError("schema_mismatch");
         let tables: RecoveryTable[];
         try {
+            const ledger = await validateCandidate(target, source.migrations);
+            if (
+                source.migrations.length < 10 ||
+                ledger.length !== source.migrations.length
+            )
+                throw new Error("ledger");
             tables = await recoveryCatalog(destination);
             if (
                 JSON.stringify(await recoveryCatalog(source)) !==

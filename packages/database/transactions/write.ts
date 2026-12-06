@@ -103,20 +103,31 @@ export async function writeTransactionInTransaction(
             break;
         case "recurring.accept":
         case "recurring.dismiss": {
+            const matched =
+                suggestion &&
+                (suggestion.key === command.key ||
+                    suggestion.legacyKey === command.key)
+                    ? suggestion
+                    : undefined;
+            const keys = matched?.legacyKey
+                ? [matched.key, matched.legacyKey]
+                : [command.key];
+
+            // Check both identities under the owner's lock before creating a budget or decision.
             if (
                 (
-                    await sql`select group_key from stash.recurring_decision where "user"=${user} and group_key=${command.key}`
+                    await sql`select group_key from stash.recurring_decision where "user"=${user} and group_key=any(${keys}::text[])`
                 ).length
             )
                 break;
-            if (!suggestion || suggestion.key !== command.key)
+            if (!matched)
                 throw new DomainError(
                     "This suggestion has changed. Refresh to review the latest payments",
                 );
             let budget: string | null = null;
             if (command.action === "recurring.accept")
-                budget = await createRecurringBudget(sql, user, suggestion);
-            await sql`insert into stash.recurring_decision("user",group_key,decision,budget_id) values(${user},${command.key},${command.action === "recurring.accept" ? "accepted" : "dismissed"},${budget})`;
+                budget = await createRecurringBudget(sql, user, matched);
+            await sql`insert into stash.recurring_decision("user",group_key,decision,budget_id) values(${user},${matched.key},${command.action === "recurring.accept" ? "accepted" : "dismissed"},${budget})`;
             break;
         }
     }

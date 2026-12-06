@@ -4,21 +4,20 @@ import {
     createCipheriv,
     createDecipheriv,
     createSecretKey,
+    hkdfSync,
     type KeyObject,
     randomBytes,
 } from "node:crypto";
 
-const ALGORITHM = "aes-256-gcm";
+const LEGACY_VERSION = "v1";
 const AUTH_TAG_LENGTH_BYTES = 16;
-const ENVELOPE_VERSION = "v1";
+const ENVELOPE_VERSION = "v2";
 const KEY_LENGTH_BYTES = 32;
 const NONCE_LENGTH_BYTES = 12;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]*$/;
 const HEX_KEY_PATTERN = /^[\dA-Fa-f]{64}$/;
-const ADDITIONAL_AUTHENTICATED_DATA = Buffer.from(
-    "@repo/crypto:v1:aes-256-gcm",
-    "utf8",
-);
+const LEGACY_AAD = Buffer.from("@repo/crypto:v1:aes-256-gcm", "utf8");
+const AAD = Buffer.from("@repo/crypto:v2:chacha20-poly1305", "utf8");
 
 /**
  * The largest accepted UTF-8 plaintext, in bytes.
@@ -37,9 +36,9 @@ const MAX_ENVELOPE_LENGTH =
 
 /** Operations permanently bound to one explicitly supplied key. */
 export interface Encryption {
-    /** Encrypt UTF-8 text with a fresh nonce in the existing v1 format. */
+    /** Encrypt UTF-8 text with a fresh ChaCha20-Poly1305 nonce. */
     readonly encrypt: (text: string) => string;
-    /** Authenticate an existing v1 envelope and return its original plaintext. */
+    /** Authenticate a current or legacy envelope and return its original plaintext. */
     readonly decrypt: (envelope: string) => string;
 }
 
@@ -72,7 +71,7 @@ const decodeBase64Url = (value: string | undefined): Buffer => {
 };
 
 /**
- * Encrypt UTF-8 text while preserving the deployed v1 envelope and cipher AAD.
+ * Encrypt UTF-8 text in a versioned ChaCha20-Poly1305 envelope.
  * Empty strings are supported; oversized input fails before encryption.
  */
 const encryptWithKey = (key: KeyObject, text: string): string => {
@@ -89,10 +88,10 @@ const encryptWithKey = (key: KeyObject, text: string): string => {
 
     // Each value receives a new nonce, including when re-encrypting the same text.
     const nonce = randomBytes(NONCE_LENGTH_BYTES);
-    const cipher = createCipheriv(ALGORITHM, key, nonce, {
+    const cipher = createCipheriv("chacha20-poly1305", key, nonce, {
         authTagLength: AUTH_TAG_LENGTH_BYTES,
     });
-    cipher.setAAD(ADDITIONAL_AUTHENTICATED_DATA, { plaintextLength });
+    cipher.setAAD(AAD, { plaintextLength });
 
     const ciphertext = Buffer.concat([
         cipher.update(text, "utf8"),
@@ -109,10 +108,14 @@ const encryptWithKey = (key: KeyObject, text: string): string => {
 };
 
 /**
- * Authenticate a bounded v1 envelope before exposing plaintext.
+ * Authenticate a bounded envelope with the key and AAD assigned to its version.
  * All malformed encodings and authentication failures become DecryptionError.
  */
-const decryptWithKey = (key: KeyObject, envelope: string): string => {
+const decryptWithKey = (
+    currentKey: KeyObject,
+    legacyKey: KeyObject,
+    envelope: string,
+): string => {
     try {
         if (
             typeof envelope !== "string" ||
@@ -122,7 +125,11 @@ const decryptWithKey = (key: KeyObject, envelope: string): string => {
         }
 
         const parts = envelope.split(".");
-        if (parts.length !== 4 || parts[0] !== ENVELOPE_VERSION) {
+        const version = parts[0];
+        if (
+            parts.length !== 4 ||
+            (version !== ENVELOPE_VERSION && version !== LEGACY_VERSION)
+        ) {
             throw new Error("Invalid envelope.");
         }
 
@@ -138,11 +145,13 @@ const decryptWithKey = (key: KeyObject, envelope: string): string => {
             throw new Error("Invalid envelope.");
         }
 
-        // Keep this fixed AAD identical to previously stored envelopes.
-        const decipher = createDecipheriv(ALGORITHM, key, nonce, {
-            authTagLength: AUTH_TAG_LENGTH_BYTES,
-        });
-        decipher.setAAD(ADDITIONAL_AUTHENTICATED_DATA, {
+        // Authenticate the version and ciphertext with the corresponding cipher and key.
+        const legacy = version === LEGACY_VERSION;
+        const options = { authTagLength: AUTH_TAG_LENGTH_BYTES };
+        const decipher = legacy
+            ? createDecipheriv("aes-256-gcm", legacyKey, nonce, options)
+            : createDecipheriv("chacha20-poly1305", currentKey, nonce, options);
+        decipher.setAAD(legacy ? LEGACY_AAD : AAD, {
             plaintextLength: ciphertext.length,
         });
         decipher.setAuthTag(authenticationTag);
@@ -180,11 +189,21 @@ export const createEncryption = (encodedKey: string): Encryption => {
             "Encryption key must be 64 hexadecimal characters.",
         );
     }
-    const key = createSecretKey(bytes);
+    const legacyKey = createSecretKey(bytes);
     bytes.fill(0);
 
-    return Object.freeze({
-        encrypt: (text: string) => encryptWithKey(key, text),
-        decrypt: (envelope: string) => decryptWithKey(key, envelope),
-    });
+    // Domain-separate the ChaCha key from AES records already written with the deployment key.
+    const derived = new Uint8Array(
+        hkdfSync("sha512", legacyKey, Buffer.alloc(0), AAD, KEY_LENGTH_BYTES),
+    );
+    try {
+        const currentKey = createSecretKey(derived);
+        return Object.freeze({
+            encrypt: (text: string) => encryptWithKey(currentKey, text),
+            decrypt: (envelope: string) =>
+                decryptWithKey(currentKey, legacyKey, envelope),
+        });
+    } finally {
+        derived.fill(0);
+    }
 };

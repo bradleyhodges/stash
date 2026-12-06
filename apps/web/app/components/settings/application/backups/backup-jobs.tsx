@@ -16,12 +16,14 @@ import { JobScheduleDialog } from "../jobs/job-schedule-dialog";
 export function BackupJobControls({
     query,
     keyReady,
+    keyUnavailable,
     dirty,
     busy,
     command,
 }: {
     query: ReturnType<typeof useJobs>;
     keyReady: boolean;
+    keyUnavailable: boolean;
     dirty: boolean;
     busy: boolean;
     command: (input: JobCommand) => Promise<unknown>;
@@ -68,7 +70,7 @@ export function BackupJobControls({
             <BackupScheduleSummary
                 query={query}
                 job={job}
-                keyReady={keyReady}
+                needsKeyConfirmation={!keyReady && !keyUnavailable}
                 dirty={dirty}
             />
             <div className="flex flex-wrap gap-2">
@@ -158,20 +160,20 @@ export function BackupJobControls({
 function BackupScheduleSummary({
     query,
     job,
-    keyReady,
+    needsKeyConfirmation,
     dirty,
 }: {
     query: ReturnType<typeof useJobs>;
     job: JobSchedule | undefined;
-    keyReady: boolean;
+    needsKeyConfirmation: boolean;
     dirty: boolean;
 }) {
     return (
         <>
-            {!keyReady && (
+            {needsKeyConfirmation && (
                 <p className="mb-3 text-sm text-kumo-subtle">
-                    Download your recovery key before creating an encrypted
-                    backup or enabling its schedule.
+                    Download or confirm your recovery key before creating an
+                    encrypted backup or enabling its schedule.
                 </p>
             )}
             {dirty && (

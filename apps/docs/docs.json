@@ -10,7 +10,7 @@
   "favicon": "/images/favicon.svg",
   "navigation": {
     "groups": [
-      { "group": "Getting started", "pages": ["index"] },
+      { "group": "Getting started", "pages": ["index", "features/backups"] },
       { "group": "Budgeting", "pages": ["features/budgeting/priorities"] }
     ]
   },

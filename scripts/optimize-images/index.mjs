@@ -354,15 +354,22 @@ function wait(ms) {
     return new Promise((resolveWait) => setTimeout(resolveWait, ms));
 }
 
-async function hashFile(filePath) {
-    const hash = createHash("sha256");
+/**
+ * Stream a file once, checking SHA-256 only for a potentially reusable old cache entry.
+ * @param {string} filePath - Image to read.
+ * @param {boolean} checkLegacy - Whether to calculate the old digest.
+ */
+async function hashFile(filePath, checkLegacy = false) {
+    const current = createHash("sha512");
+    const legacy = checkLegacy ? createHash("sha256") : undefined;
     const stream = createReadStream(filePath);
 
     for await (const chunk of stream) {
-        hash.update(chunk);
+        current.update(chunk);
+        legacy?.update(chunk);
     }
 
-    return hash.digest("hex");
+    return { sha512: current.digest("hex"), sha256: legacy?.digest("hex") };
 }
 
 function shouldResize(metadata) {
@@ -502,16 +509,27 @@ async function validateImagePath(path) {
 export async function optimizeFile(relativeFilePath, manifest, options) {
     const filePath = resolve(repoRoot, relativeFilePath);
     const beforeStats = await validateImagePath(filePath);
-    const beforeHash = await hashFile(filePath);
     const cached = manifest.files[relativeFilePath];
     const profile = options.appleIcon ? "apple-icon" : "default";
+    const eligible =
+        !options.force &&
+        cached?.policyVersion === policyVersion &&
+        (cached.profile ?? "default") === profile;
+    const checkLegacy = eligible && /^[a-f0-9]{64}$/.test(cached.hash);
+    const { sha512: beforeHash, sha256: legacyHash } = await hashFile(
+        filePath,
+        checkLegacy,
+    );
 
     if (
-        !options.force &&
-        cached?.hash === beforeHash &&
-        cached?.policyVersion === policyVersion &&
-        (cached.profile ?? "default") === profile
+        eligible &&
+        (cached.hash === beforeHash ||
+            (checkLegacy && cached.hash === legacyHash))
     ) {
+        // Update the digest without re-encoding a verified image or changing its metadata.
+        if (checkLegacy && !options.check && !options.dryRun)
+            manifest.files[relativeFilePath] = { ...cached, hash: beforeHash };
+
         return {
             status: "cached",
             path: relativeFilePath,
@@ -639,7 +657,7 @@ export async function optimizeFile(relativeFilePath, manifest, options) {
         )
             throw new Error("Image changed during optimization");
         await rename(tempPath, filePath);
-        const afterHash = await hashFile(filePath);
+        const { sha512: afterHash } = await hashFile(filePath);
         const afterMetadata = await sharp(filePath, {
             failOn: "none",
         }).metadata();

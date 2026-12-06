@@ -1,3 +1,6 @@
+import { proActivationTransportMessage } from "@repo/setup/license";
+import { recoveryTransportMessage } from "@repo/setup/recovery";
+
 import { SettingsRequestError } from "../notifications/settings-response";
 
 const messages = new Map([
@@ -14,14 +17,28 @@ const messages = new Map([
         "This setting is managed by the server environment. Reload the latest settings.",
     ],
     [
+        "remote_encryption_required",
+        "Enable encryption to use Stash Pro remote backups.",
+    ],
+    [
         "recovery_key_required",
         "Download the recovery key before creating an encrypted backup or enabling its schedule.",
+    ],
+    [
+        "recovery_key_unavailable",
+        "The saved recovery key could not be read. Refresh backups to check its status.",
     ],
     [
         "not_found",
         "This backup or service is no longer available. Refresh and try again.",
     ],
     ["invalid_request", "Check the product key and try again."],
+    ["insecure_pro_activation_transport", proActivationTransportMessage],
+    [
+        "credential_recipient_expired",
+        "The secure activation request expired. Try again.",
+    ],
+    ["insecure_recovery_transport", recoveryTransportMessage],
     ["invalid_credentials", "The saved Pro identity could not be verified."],
     [
         "invalid_license",
@@ -46,6 +63,10 @@ const messages = new Map([
         "The request timed out. Its outcome may not yet be confirmed.",
     ],
     ["service_unavailable", "The service is temporarily unavailable."],
+    [
+        "pro_tls_failed",
+        "Stash could not connect securely to Pro. Check this server’s trusted certificates and TLS proxy settings.",
+    ],
     [
         "service_unconfigured",
         "The Pro service is not configured on this server.",

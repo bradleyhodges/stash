@@ -1,5 +1,4 @@
 import { cn } from "@repo/design-system/lib/utils";
-import { md5 } from "js-md5";
 import Link from "next/link";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
@@ -11,14 +10,13 @@ export function OverviewRecentTransactionsRow({
 }: {
     transaction: Transaction;
 }) {
-    const id = md5(JSON.stringify([row.connectionId, row.accountId, row.id]));
     const incoming = row.transfer?.direction === "incoming";
     const isDebit = (row.amount ?? 0) < 0;
     const isZero = (row.amount ?? 0) === 0;
 
     return (
         <div
-            id={`transaction-${id}`}
+            id={row.anchorId}
             className="group text-body target:bg-info-soft grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-4 py-3 text-base transition-colors last:border-0 xl:gap-6 xl:py-1"
         >
             <span

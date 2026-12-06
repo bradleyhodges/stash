@@ -47,6 +47,10 @@ const prefix = createHash("sha256")
     .update(JSON.stringify(["owner", homeId]))
     .digest("hex");
 const oldPath = `${prefix}/b1d952fc-527b-467f-a6c3-ad08fe899bb2.webp`;
+const currentPrefix = createHash("sha512")
+    .update(JSON.stringify(["owner", homeId]))
+    .digest("hex")
+    .slice(0, 64);
 
 function fixture(path: string | null = oldPath) {
     const query = mocks.query
@@ -205,6 +209,16 @@ describe("photo validation", () => {
 });
 
 describe("private property covers", () => {
+    it("reads covers in both owner directory formats", async () => {
+        const currentPath = oldPath.replace(prefix, currentPrefix);
+        for (const path of [oldPath, currentPath]) {
+            const { storage } = fixture(path);
+            const cover = await readPropertyCover("owner", homeId);
+            expect(cover.type).toBe("image/webp");
+            expect(storage.read).toHaveBeenCalledWith(path);
+        }
+    });
+
     it("checks ownership and active status before reading or accepting bytes", async () => {
         const { query, storage } = fixture();
         query.mockResolvedValue(null);
@@ -244,7 +258,7 @@ describe("private property covers", () => {
             await request(),
         );
         const path = storage.write.mock.calls[0][0];
-        expect(path).toMatch(new RegExp(`^${prefix}/.+\\.webp$`));
+        expect(path).toMatch(new RegExp(`^${currentPrefix}/.+\\.webp$`));
         expect(JSON.stringify(query.mock.calls[1][1])).toContain(path);
         expect(JSON.stringify(query.mock.calls[1][1])).toContain(oldPath);
         expect(storage.remove).toHaveBeenCalledWith(oldPath);

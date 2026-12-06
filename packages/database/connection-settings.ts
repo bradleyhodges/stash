@@ -1,9 +1,26 @@
 import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
+import { DEFAULT_CIPHERS } from "node:tls";
 
 import type postgres from "postgres";
 
 type Environment = Readonly<Record<string, string | undefined>>;
+
+const [opensslMajor = 0, opensslMinor = 0] = (process.versions.openssl ?? "")
+    .split(".")
+    .map(Number);
+const supportsHybridTls =
+    opensslMajor > 3 || (opensslMajor === 3 && opensslMinor >= 5);
+
+// Prefer ChaCha where enabled, preserving the rest of the runtime's TLS policy.
+const preferredCipher = "TLS_CHACHA20_POLY1305_SHA256";
+const defaultCiphers = DEFAULT_CIPHERS.split(":");
+const databaseCiphers = defaultCiphers.includes(preferredCipher)
+    ? [
+          preferredCipher,
+          ...defaultCiphers.filter((cipher) => cipher !== preferredCipher),
+      ].join(":")
+    : DEFAULT_CIPHERS;
 
 function boundedInteger(
     env: Environment,
@@ -123,6 +140,10 @@ export function connectionSettings(env: Environment = process.env) {
         ssl: tls
             ? {
                   rejectUnauthorized: true,
+                  ciphers: databaseCiphers,
+                  ...(supportsHybridTls
+                      ? { ecdhCurve: "?SecP384r1MLKEM1024:?MLKEM1024:DEFAULT" }
+                      : {}),
                   ...(env.DATABASE_SSL_CA
                       ? { ca: env.DATABASE_SSL_CA.replace(/\\n/g, "\n") }
                       : {}),

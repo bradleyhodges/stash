@@ -150,8 +150,9 @@ export function JobScheduleDialog({
                 />
                 {!canEnable && (
                     <p className="text-sm text-kumo-subtle">
-                        Download the recovery key before enabling encrypted
-                        backups. You can still turn this schedule off.
+                        Download or confirm your recovery key in Backups before
+                        enabling encrypted backups. You can still turn this
+                        schedule off.
                     </p>
                 )}
                 <SelectField

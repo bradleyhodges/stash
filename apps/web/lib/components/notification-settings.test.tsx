@@ -33,7 +33,7 @@ const api = vi.hoisted(() => ({
     admin: vi.fn(),
     mutate: vi.fn(),
     refetch: vi.fn(),
-    currentPushHash: vi.fn(),
+    currentPushHashes: vi.fn(),
     registerPush: vi.fn(),
     unsubscribeCurrentPush: vi.fn(),
     config: vi.fn(),
@@ -52,7 +52,7 @@ vi.mock("@/lib/notifications/client", () => ({
     useSettingsMutation: () => ({ mutateAsync: api.mutate, isPending: false }),
 }));
 vi.mock("@/lib/notifications/push", () => ({
-    currentPushHash: api.currentPushHash,
+    currentPushHashes: api.currentPushHashes,
     registerPush: api.registerPush,
     unsubscribeCurrentPush: api.unsubscribeCurrentPush,
 }));
@@ -93,7 +93,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     window.history.replaceState({}, "", "/");
     api.mutate.mockResolvedValue(undefined);
-    api.currentPushHash.mockResolvedValue(null);
+    api.currentPushHashes.mockResolvedValue([]);
     api.unsubscribeCurrentPush.mockResolvedValue(undefined);
     storedConfig = instanceConfigFields.parse({
         notify_email_resend_api_key: "saved-key",
@@ -397,18 +397,23 @@ describe("notification preferences", () => {
         },
     );
     it("removes the server record before cleaning up the current browser", async () => {
-        api.currentPushHash.mockResolvedValue("current-device");
+        api.currentPushHashes.mockResolvedValue([
+            "current-device",
+            "legacy-device",
+        ]);
         user.devices = [
             {
                 id: "device",
-                label: "This browser",
-                endpoint_hash: "current-device",
+                label: "Registered browser",
+                endpoint_hash: "legacy-device",
                 created_at: "2026-10-01T00:00:00Z",
                 last_used_at: null,
             },
         ];
         await render(<NotificationsPage />);
         await click("Web push (0)");
+        expect(button("Update this browser")).toBeTruthy();
+        expect(container.textContent).toContain("This browser");
         api.mutate.mockRejectedValueOnce(new Error("Could not remove device"));
         await click("Remove device");
         expect(api.unsubscribeCurrentPush).not.toHaveBeenCalled();
@@ -420,6 +425,9 @@ describe("notification preferences", () => {
             id: "device",
         });
         expect(api.unsubscribeCurrentPush).toHaveBeenCalledOnce();
+        expect(api.unsubscribeCurrentPush).toHaveBeenCalledWith(
+            "legacy-device",
+        );
         expect(container.textContent).toContain(
             "Stash removed this device, but could not unsubscribe this browser.",
         );

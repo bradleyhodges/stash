@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
     appendFile,
     mkdtemp,
@@ -5,6 +6,7 @@ import {
     readFile,
     rename,
     rm,
+    stat,
     writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -53,6 +55,19 @@ const record = (operation = "read") =>
     })}\n`;
 const read = (config: LogConfiguration, cursor: string | null = null) =>
     readApplicationLogs(cursor, new AbortController().signal, config);
+
+/** Reproduce a saved pre-upgrade cursor at the current end of a log file. */
+const legacyCursor = async (path: string): Promise<string> => {
+    const { dev, ino, birthtimeMs, size } = await stat(path);
+    const file = createHash("sha256")
+        .update(`${dev}:${ino}:${birthtimeMs}`)
+        .digest("base64url")
+        .slice(0, 24);
+
+    return Buffer.from(JSON.stringify({ file, offset: size })).toString(
+        "base64url",
+    );
+};
 afterEach(async () => {
     for (const item of loggers.splice(0)) item.logger.close();
     for (const directory of directories.splice(0))
@@ -122,6 +137,26 @@ describe("application file logs", () => {
         }
         expect(entries).toHaveLength(260);
         expect(new Set(entries.map((entry) => entry.id)).size).toBe(260);
+        const saved = JSON.parse(
+            Buffer.from(page.cursor ?? "", "base64url").toString("utf8"),
+        );
+        const webCursor = JSON.parse(
+            Buffer.from(saved.application, "base64url").toString("utf8"),
+        );
+        const { dev, ino, birthtimeMs } = await stat(
+            join(config.directory, "application.log"),
+        );
+        expect(webCursor.file).toBe(
+            createHash("sha512")
+                .update(`stash:log-file:v2\0${dev}:${ino}:${birthtimeMs}`)
+                .digest("base64url"),
+        );
+        const mixedCursor = Buffer.from(
+            JSON.stringify({
+                ...saved,
+                core: await legacyCursor(join(config.directory, "core.log")),
+            }),
+        ).toString("base64url");
         await appendFile(
             join(config.directory, "application.log"),
             record("new_web"),
@@ -131,7 +166,7 @@ describe("application file logs", () => {
             join(config.directory, "core1.log"),
         );
         await writeFile(join(config.directory, "core.log"), record("new_core"));
-        const next = await read(config, page.cursor);
+        const next = await read(config, mixedCursor);
         expect(
             new Set(next.entries.map((entry) => entry.details.operation)),
         ).toEqual(new Set(["new_web", "new_core"]));
@@ -167,10 +202,9 @@ describe("application file logs", () => {
             join(config.directory, "application.log"),
             record("acknowledged_web"),
         );
-        const first = await read(config);
-        const legacy = JSON.parse(
-            Buffer.from(first.cursor ?? "", "base64url").toString("utf8"),
-        ).application;
+        const legacy = await legacyCursor(
+            join(config.directory, "application.log"),
+        );
         await appendFile(
             join(config.directory, "application.log"),
             record("new_web"),

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { closeDatabase, transactionClient } from "@repo/database/transaction";
 import { selectedAccounts } from "@repo/database/transactions/filters";
 import {
@@ -422,6 +423,21 @@ describe.skipIf(!integration)("native transaction read integration", () => {
         expect(result.total).toBe(2);
         expect(result.totalEntries).toBe(1);
         expect(result.transactions).toHaveLength(2);
+        const anchors = result.transactions.map((row) => row.anchorId);
+        expect(anchors).toEqual(
+            result.transactions.map((row) => {
+                const digest = createHash("sha512")
+                    .update(
+                        `stash:transaction-row:v2\0${JSON.stringify([row.connectionId, row.accountId, row.id])}`,
+                    )
+                    .digest()
+                    .subarray(0, 32)
+                    .toString("base64url");
+
+                return `transaction-${digest}`;
+            }),
+        );
+        expect(new Set(anchors).size).toBe(2);
         expect(
             result.transactions.map((row) => row.transfer?.direction),
         ).toEqual(["outgoing", "incoming"]);
@@ -1012,7 +1028,7 @@ describe.skipIf(!integration)("native transaction read integration", () => {
             expect(merchants[0].params.slice(0, -1)).toEqual(["merchant"]);
         });
 
-        it("keeps payment identities private and passes verified evidence when accepting", async () => {
+        it("issues SHA-512 keys, recognizes old decisions and keeps payment evidence private", async () => {
             vi.useFakeTimers({ toFake: ["Date"] });
             vi.setSystemTime(new Date("2026-10-14T12:00:00Z"));
             try {
@@ -1028,6 +1044,20 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                 await cacheFixture(feed);
                 const state = await readSuggestions("owner");
                 expect(state.suggestions).toHaveLength(1);
+                const group = JSON.stringify([
+                    feed[0].user_redbark_id,
+                    feed[0].account_id,
+                    "AUD",
+                    true,
+                    "merchant",
+                ]);
+                const legacyKey = createHash("sha256")
+                    .update(group)
+                    .digest("hex");
+                expect(state.suggestions[0].key).toBe(
+                    createHash("sha512").update(group).digest("hex"),
+                );
+                expect(state.suggestions[0]).not.toHaveProperty("legacyKey");
                 expect(state.suggestions[0]).not.toHaveProperty(
                     "seedTransactions",
                 );
@@ -1045,6 +1075,7 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                     command,
                     expect.objectContaining({
                         direction: "income",
+                        legacyKey,
                         incomeSeedVersions: [
                             expect.stringMatching(/^\d+$/),
                             expect.stringMatching(/^\d+$/),
@@ -1056,6 +1087,29 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                             transactionId: row.id,
                         })),
                     }),
+                );
+
+                const legacyCommand = { ...command, key: legacyKey };
+                mocks.write.mockResolvedValueOnce({ success: true });
+                await updateTransactions("owner", legacyCommand);
+                expect(mocks.write).toHaveBeenLastCalledWith(
+                    "owner",
+                    legacyCommand,
+                    expect.objectContaining({ key: command.key, legacyKey }),
+                );
+
+                await connection`
+                    insert into pg_temp.recurring_decision ("user", group_key, decision)
+                    values ('owner', ${legacyKey}, 'dismissed')`;
+                expect((await readSuggestions("owner")).suggestions).toEqual(
+                    [],
+                );
+
+                await connection`
+                    update pg_temp.recurring_decision set group_key=${command.key}
+                    where "user"='owner' and group_key=${legacyKey}`;
+                expect((await readSuggestions("owner")).suggestions).toEqual(
+                    [],
                 );
             } finally {
                 vi.useRealTimers();

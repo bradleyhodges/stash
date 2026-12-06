@@ -7,7 +7,8 @@ import type {
 
 import { ToggleRow } from "../../shared/toggle-row";
 
-export function BackupSettingsFields({
+/** Show which controls are managed and how to resume paused remote uploads. */
+export const BackupSettingsFields = ({
     settings,
     values,
     remoteConfirmed,
@@ -19,7 +20,7 @@ export function BackupSettingsFields({
     remoteConfirmed: boolean;
     disabled: boolean;
     onChange: (key: keyof BackupChanges, value: boolean) => void;
-}) {
+}) => {
     const encryptionManaged = settings.environmentKeys.includes("encryption");
     const remoteManaged = settings.environmentKeys.includes("remote");
     const encryption = encryptionManaged
@@ -48,13 +49,21 @@ export function BackupSettingsFields({
             )}
             <ToggleRow
                 label="Remote backups"
-                description={`Upload a copy after the local backup completes. Requires the confirmed Stash Pro remote-backups feature. ${remoteManaged ? "Managed by the server environment." : ""}`}
+                description={`Upload a copy after the local backup completes. Requires encryption and the Stash Pro remote-backups feature. ${remoteManaged ? "Managed by the server environment." : ""}`}
                 checked={remote}
                 onChange={(value) => onChange("remote", value)}
                 disabled={
-                    disabled || remoteManaged || (!remote && !remoteConfirmed)
+                    disabled ||
+                    remoteManaged ||
+                    (!remote && (!encryption || !remoteConfirmed))
                 }
             />
+            {remote && !encryption && (
+                <p role="status" className="text-sm text-kumo-subtle">
+                    Remote uploads are paused while encryption is off. Local
+                    backups can still run. Enable encryption to resume uploads.
+                </p>
+            )}
             {!remoteConfirmed && (
                 <p className="text-sm text-kumo-subtle">
                     Remote backups have not been confirmed for this instance.{" "}
@@ -69,4 +78,4 @@ export function BackupSettingsFields({
             )}
         </>
     );
-}
+};

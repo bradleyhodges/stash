@@ -29,10 +29,53 @@ test("native ownership excludes other/deleted accounts and shared logo expiry st
                 import.meta.url,
             ).href
         );
+        await migrateDatabase(client, {
+            through: "0025-backup-job-outcomes.sql",
+        });
+        const originalBytes = Buffer.alloc(24, 7);
+        const oldHash = createHash("sha256")
+            .update(originalBytes)
+            .digest("hex");
+        await client.query(`
+            insert into stash.merchant(lookup_key, descriptor, identity)
+            values ('legacy-logo', 'Verified artwork', '{}'),
+                ('corrupt-logo', 'Bad artwork', '{"icon_source":"catalogue","catalogue_version":"test"}')`);
+        await client.query(
+            `
+            insert into stash.merchant_logo(merchant_id, content, content_type, sha256, domain, expires_at)
+            select id, $1, 'image/webp', case lookup_key when 'legacy-logo' then $2 else repeat('0',64) end,
+                'fixture.invalid', 'infinity'
+            from stash.merchant where lookup_key in ('legacy-logo', 'corrupt-logo')`,
+            [originalBytes, oldHash],
+        );
         await migrateDatabase(client);
+        const upgraded = await client.query(`
+            select m.id, m.lookup_key, m.identity->>'catalogue_version' as version,
+                logo.content, logo.sha256, logo.sha512, logo.expires_at > now() as fresh
+            from stash.merchant m join stash.merchant_logo logo on m.id=logo.merchant_id
+            where m.lookup_key in ('legacy-logo', 'corrupt-logo') order by m.lookup_key`);
+        const [corrupt, original] = upgraded.rows;
+        assert.equal(corrupt.sha512, null);
+        assert.equal(corrupt.fresh, false);
+        assert.equal(corrupt.version, null);
+        assert.equal(
+            original.sha512,
+            createHash("sha512").update(originalBytes).digest("hex"),
+        );
+        assert.equal(original.sha256, oldHash);
+        assert.equal(original.fresh, true);
+        assert.deepEqual(original.content, originalBytes);
         process.env.DATABASE_URL = url.href;
         const transactions = await import("@repo/database/transaction");
         closeDatabase = transactions.closeDatabase;
+        const { readMerchantLogo } = await import(
+            "@repo/database/merchants/logo-cache"
+        );
+        assert.equal(
+            (await readMerchantLogo(original.id))?.sha512,
+            original.sha512,
+        );
+        assert.equal(await readMerchantLogo(corrupt.id), null);
         const { ownedMerchantIdentity } = await import(
             "../../src/services/logos/merchant.js"
         );
@@ -151,18 +194,23 @@ test("native ownership excludes other/deleted accounts and shared logo expiry st
             id: merchantId,
             base64: bytes.toString("base64"),
             content_type: "image/webp",
-            sha256: createHash("sha256").update(bytes).digest("hex"),
+            sha512: createHash("sha512").update(bytes).digest("hex"),
             domain: "example.com",
             cache_seconds: 120,
         });
         const lifetime = (
             await client.query(
-                `SELECT extract(epoch FROM expires_at-fetched_at) AS seconds FROM stash.merchant_logo WHERE merchant_id=$1`,
+                `SELECT sha256, sha512, extract(epoch FROM expires_at-fetched_at) AS seconds FROM stash.merchant_logo WHERE merchant_id=$1`,
                 [merchantId],
             )
         ).rows[0];
         assert.ok(
             Number(lifetime.seconds) > 119 && Number(lifetime.seconds) <= 120,
+        );
+        assert.equal(lifetime.sha256, null);
+        assert.equal(
+            lifetime.sha512,
+            createHash("sha512").update(bytes).digest("hex"),
         );
     } finally {
         await closeDatabase?.();

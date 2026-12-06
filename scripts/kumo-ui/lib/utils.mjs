@@ -349,13 +349,13 @@ export const runProcess = (
     });
 
 /**
- * SHA-256 digest of text, as lowercase hex.
+ * SHA-512 digest of text, as lowercase hex.
  *
  * @param {string | Uint8Array} value - Content to hash.
- * @returns {string} 64-character hex digest.
+ * @returns {string} 128-character hex digest.
  */
-export const sha256 = (value) =>
-    createHash("sha256").update(value).digest("hex");
+export const sha512 = (value) =>
+    createHash("sha512").update(value).digest("hex");
 
 /**
  * Convert a platform path to forward slashes.

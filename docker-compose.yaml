@@ -23,6 +23,7 @@ services:
             # Existing trusted PostgreSQL servers without TLS can opt out with DATABASE_SSL=false.
             DATABASE_SSL: ${DATABASE_SSL:-false}
             DATABASE_SSL_CA: ${DATABASE_SSL_CA:-}
+            STASH_PG_CHANNEL_BINDING: ${STASH_PG_CHANNEL_BINDING:-}
         depends_on:
             postgres:
                 condition: service_healthy

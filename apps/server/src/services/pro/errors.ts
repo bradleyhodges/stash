@@ -1,3 +1,5 @@
+import { proActivationTransportMessage } from "@repo/setup/license";
+
 const messages = {
     backup_conflict:
         "Another remote backup is pending or its metadata changed.",
@@ -8,6 +10,9 @@ const messages = {
     backup_encryption_required:
         "Enable backup encryption and save a recovery key before uploading a remote backup.",
     invalid_request: "The Pro request is invalid.",
+    insecure_pro_activation_transport: proActivationTransportMessage,
+    credential_recipient_expired:
+        "The secure activation request expired. Try again.",
     invalid_credentials: "The saved Pro identity could not be verified.",
     invalid_license: "The product key or subscription could not be verified.",
     license_revoked: "The Pro license needs attention.",
@@ -17,6 +22,7 @@ const messages = {
     rate_limited: "The Pro service is temporarily limiting requests.",
     request_timeout: "The Pro request timed out.",
     service_unavailable: "The Pro service is temporarily unavailable.",
+    pro_tls_failed: "Stash could not establish a secure connection to Pro.",
     service_unconfigured: "The Pro service is not configured.",
     invalid_response: "The Pro service returned an invalid response.",
     data_unavailable: "The requested data is unavailable.",
@@ -101,6 +107,7 @@ const transient = new Set<ProErrorCode>([
     "rate_limited",
     "request_timeout",
     "service_unavailable",
+    "pro_tls_failed",
     "service_unconfigured",
     "invalid_response",
     "busy",

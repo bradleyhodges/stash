@@ -120,7 +120,7 @@ test("startup status is available before migrations, with no raw errors; page sc
             assert.ok(source);
             assert.ok(
                 csp.includes(
-                    `'sha256-${createHash("sha256").update(source).digest("base64")}'`,
+                    `'sha512-${createHash("sha512").update(source).digest("base64")}'`,
                 ),
             );
         }

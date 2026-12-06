@@ -1,4 +1,5 @@
 "use client";
+
 import type {
     AdminSettingsState,
     UserNotificationState,
@@ -7,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCsrf } from "@/app/context/csrf-provider";
 
+import { postSettingsMutation } from "../auth/settings-credential-client";
 import {
     SettingsRequestError,
     settingsAccessDenied,
@@ -51,18 +53,13 @@ export function useSettingsMutation(admin = false) {
 
     return useMutation({
         mutationFn: async (command: unknown) => {
-            const response = await fetch(
+            await postSettingsMutation(
                 admin ? "/api/admin/settings" : "/api/notifications",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "x-portal-csrf-token": csrfToken ?? "",
-                    },
-                    body: JSON.stringify(command),
-                },
+                admin ? "admin-notification-settings" : "notification-settings",
+                command,
+                csrfToken,
+                "Settings could not be saved",
             );
-            await settingsResponse(response, "Settings could not be saved");
         },
         onSuccess: async () => {
             await Promise.all([

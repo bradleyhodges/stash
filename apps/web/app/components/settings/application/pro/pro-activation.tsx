@@ -1,7 +1,9 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { proActivationTransportMessage } from "@repo/setup/license";
 import { useState } from "react";
 
 import { ServiceRequestError } from "@/lib/instance-services/errors";
+import { useSecureOrigin } from "@/lib/setup/use-secure-origin";
 
 import { Field } from "../../../wealth/forms/field";
 import { ConfigSubsectionHeader } from "../config-section";
@@ -16,6 +18,7 @@ export function ProActivation({
     const [key, setKey] = useState("");
     const [replacePending, setReplacePending] = useState(false);
     const [invalid, setInvalid] = useState(false);
+    const secureOrigin = useSecureOrigin();
     async function submit(replace = false) {
         if (busy) return;
         if (
@@ -39,6 +42,13 @@ export function ProActivation({
             );
         }
     }
+
+    if (!secureOrigin)
+        return (
+            <p role="alert" className="text-sm">
+                {proActivationTransportMessage}
+            </p>
+        );
 
     return (
         <>

@@ -9,7 +9,7 @@ import { createMerchantLogoReader } from "../merchants/logo-cache";
 const logo = (expiresAt = Date.now() + 120_000) => ({
     content: `\\x${"ab".repeat(24)}`,
     content_type: "image/png",
-    sha256: "a".repeat(64),
+    sha512: "a".repeat(128),
     expires_at: new Date(expiresAt).toISOString(),
 });
 
@@ -51,7 +51,7 @@ test("reuses logo bytes and coalesces simultaneous cold reads", async () => {
     const values = await Promise.all(
         Array.from({ length: 8 }, () => source.read("merchant")),
     );
-    assert.ok(values.every((value) => value?.sha256 === "a".repeat(64)));
+    assert.ok(values.every((value) => value?.sha512 === "a".repeat(128)));
     await source.read("merchant");
     assert.equal(source.calls(), 1);
 });
@@ -62,9 +62,9 @@ test("cache expires and refreshed artwork is read without a process restart", as
     try {
         const source = fixture();
         await source.read("merchant");
-        source.replace({ ...logo(), sha256: "b".repeat(64) });
+        source.replace({ ...logo(), sha512: "b".repeat(128) });
         clock.mock.mockImplementation(() => start + 60_001);
-        assert.equal((await source.read("merchant"))?.sha256, "b".repeat(64));
+        assert.equal((await source.read("merchant"))?.sha512, "b".repeat(128));
         assert.equal(source.calls(), 2);
     } finally {
         clock.mock.restore();
@@ -102,9 +102,9 @@ test("missing and failed reads do not poison later successful requests", async (
 test("separate database clients cannot reuse each other's artwork", async () => {
     const first = fixture();
     const second = fixture();
-    second.replace({ ...logo(), sha256: "b".repeat(64) });
-    assert.equal((await first.read("merchant"))?.sha256, "a".repeat(64));
-    assert.equal((await second.read("merchant"))?.sha256, "b".repeat(64));
+    second.replace({ ...logo(), sha512: "b".repeat(128) });
+    assert.equal((await first.read("merchant"))?.sha512, "a".repeat(128));
+    assert.equal((await second.read("merchant"))?.sha512, "b".repeat(128));
 });
 
 test("bounded storage evicts older artwork and oversized values are not retained", async () => {

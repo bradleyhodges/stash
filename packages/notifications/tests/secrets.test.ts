@@ -8,7 +8,7 @@ test("new notification secrets use shared encryption with authenticated provider
     const { decrypt, encrypt } = await import("@repo/crypto");
     const { seal, unseal } = await import("../secrets");
     const sealed = seal("private-token", "discord:alice");
-    assert.match(sealed, /^v1\./);
+    assert.equal(sealed.slice(0, 3), "v2.");
     assert.equal(sealed.includes("private-token"), false);
     assert.deepEqual(JSON.parse(decrypt(sealed)), {
         purpose: "stash:notifications:discord:alice",

@@ -27,6 +27,18 @@ const statuses = new Map([
 const errors = new Map([
     ["provider_unavailable", "The provider was unavailable."],
     ["work_failed", "Some work could not be completed."],
+    [
+        "remote_archive_too_large",
+        "The archive exceeds the Stash Pro storage limit. The local backup was saved.",
+    ],
+    [
+        "remote_encryption_required",
+        "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
+    ],
+    [
+        "pro_tls_failed",
+        "The local backup was saved. Check this server’s trusted certificates and TLS proxy settings before retrying the Pro upload.",
+    ],
     ["lease_lost", "The run lost ownership before it finished."],
     ["runtime_stopped", "The server stopped before this run finished."],
     ["deadline_exceeded", "The run exceeded its time limit."],
@@ -64,6 +76,8 @@ export function jobRequestError(error: unknown, fallback: string) {
     if (!(error instanceof SettingsRequestError)) return fallback;
     if (error.code === "csrf_invalid")
         return "Your security token expired. Reload this page before trying again.";
+    if (error.code === "recovery_key_unavailable")
+        return "The saved backup recovery key could not be read. Check the Backups settings.";
     if (error.status === 429)
         return "Too many settings changes. Try again shortly.";
     if (error.status === 409)

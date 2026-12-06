@@ -6,10 +6,12 @@ import type { Tables } from "../types/supabase";
 
 type Logo = Pick<
     Tables<"merchant_logo">,
-    "content" | "content_type" | "sha256" | "expires_at"
->;
+    "content" | "content_type" | "expires_at"
+> & { sha512: string };
 const freshLogo = (value: Logo | null): value is Logo =>
-    value !== null && Date.parse(value.expires_at) > Date.now();
+    value !== null &&
+    (value.expires_at === "infinity" ||
+        Date.parse(value.expires_at) > Date.now());
 
 /** Cache only shared artwork. Authentication and ownership must be checked before every read. */
 export function createMerchantLogoReader(db: DatabaseClient) {
@@ -18,7 +20,10 @@ export function createMerchantLogoReader(db: DatabaseClient) {
     const load = async (merchantId: string): Promise<Logo | null> => {
         const row = await queryOne<{ data: Logo }>(
             db,
-            sql`select row_to_json(q) as data from (select content,content_type,sha256,expires_at from stash.merchant_logo where merchant_id=${merchantId}) q`,
+            sql`select row_to_json(q) as data from (
+                select content,content_type,sha512,expires_at from stash.merchant_logo
+                where merchant_id=${merchantId} and sha512 is not null
+            ) q`,
             AbortSignal.timeout(10_000),
         ).catch(() => {
             throw new Error("merchant_logo_failed");

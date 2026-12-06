@@ -194,7 +194,7 @@ export const job_runInStash = stash.table.withRLS(
         ),
         check(
             "job_run_error_code_check",
-            sql`${table.error_code} IN ('provider_unavailable','work_failed','lease_lost','runtime_stopped','deadline_exceeded')`,
+            sql`${table.error_code} IN ('provider_unavailable','work_failed','lease_lost','runtime_stopped','deadline_exceeded','remote_archive_too_large','remote_encryption_required','pro_tls_failed')`,
         ),
         check(
             "job_run_check",
@@ -1627,7 +1627,10 @@ export const merchant_logoInStash = stash.table.withRLS(
             dataType: () => "bytea",
         })().notNull(),
         content_type: text().notNull(),
-        sha256: text().notNull(),
+        sha256: text(),
+        sha512: text().generatedAlwaysAs(
+            sql`case when sha256 is null or sha256 = encode(sha256(content), 'hex') then encode(sha512(content), 'hex') end`,
+        ),
         domain: text().notNull(),
         fetched_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)

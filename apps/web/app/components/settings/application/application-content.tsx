@@ -34,6 +34,7 @@ export function ApplicationContent({
             "about",
         ],
         defaultValue: "general",
+        queryKey: "tab",
     });
     const query = useApplicationSettings(page);
     const config = useInstanceConfig();

@@ -44,7 +44,7 @@ it.each(["admin", "user"] as const)(
                             onClearWebhookChange={vi.fn()}
                             push={{
                                 busy: false,
-                                currentHash: null,
+                                currentHashes: new Set(),
                                 add: vi.fn(),
                                 remove: vi.fn(),
                             }}

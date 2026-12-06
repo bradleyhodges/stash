@@ -1,7 +1,15 @@
+import { randomUUID, webcrypto } from "node:crypto";
+
+import {
+    createCredentialRecipient,
+    createRecoveryKeySender,
+    credentialEnvelope,
+    recoveryKeyExportRequest,
+} from "@repo/shared/recovery-key-transport.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ComponentProps, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InstanceBrand } from "@/app/components/layout/instance-brand";
 import { BackupsPanel } from "@/app/components/settings/application/backups/backups-panel";
 import { ProPanel } from "@/app/components/settings/application/pro/pro-panel";
@@ -57,9 +65,25 @@ const response = (data: unknown, status = 200) =>
         status,
         headers: { "Content-Type": "application/json" },
     });
+
+/** Seal fixture keys with the same wire protocol as Core. */
+const recoveryKeyResponse = async (
+    options?: RequestInit,
+    id = "a".repeat(64),
+) => {
+    const { publicKey } = recoveryKeyExportRequest.parse(
+        JSON.parse(String(options?.body)),
+    );
+    const seal = await createRecoveryKeySender(publicKey);
+    return response(
+        await seal({ version: 1, id, key: "b".repeat(64), createdAt: date }),
+    );
+};
+
 let client: QueryClient;
 let root: Root | undefined;
 let container: HTMLDivElement;
+beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(async () => {
     await act(async () => root?.unmount());
     root = undefined;
@@ -100,6 +124,45 @@ function button(label: string) {
 async function click(label: string) {
     await act(async () => button(label).click());
 }
+
+/** Open actual sealed activation requests and let the fixture choose the service outcome. */
+const mockProActivation = (
+    fetcher: (url: string, options?: RequestInit) => Promise<Response>,
+) => {
+    const inputs: unknown[] = [];
+    let receiver:
+        | Awaited<ReturnType<typeof createCredentialRecipient>>
+        | undefined;
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+        if (url.endsWith("/activate/recipient")) {
+            receiver = await createCredentialRecipient(
+                "pro-activation",
+                randomUUID(),
+            );
+            return response(receiver.recipient);
+        }
+        if (url.endsWith("/activate")) {
+            if (!receiver) throw new Error("Activation recipient not issued");
+            const envelope = credentialEnvelope.parse(
+                JSON.parse(String(options?.body)),
+            );
+            expect(envelope.recipientId).toBe(receiver.recipient.recipientId);
+            inputs.push(await receiver.open(envelope));
+            receiver = undefined;
+        }
+        return fetcher(url, options);
+    });
+    return {
+        inputs,
+        click: async (label: string) => {
+            const count = inputs.length + 1;
+            await act(async () => {
+                button(label).click();
+                await vi.waitFor(() => expect(inputs).toHaveLength(count));
+            });
+        },
+    };
+};
 async function visible(text: string) {
     await act(async () => {
         await vi.waitFor(() =>
@@ -162,7 +225,7 @@ it("activation refreshes member branding from the confirmed response without cac
             features: [],
         });
     });
-    vi.stubGlobal("fetch", request);
+    const activation = mockProActivation(request);
     await render(
         <>
             <InstanceBrand />
@@ -172,7 +235,7 @@ it("activation refreshes member branding from the confirmed response without cac
     await visible("Not activated");
     expect(container.querySelector('img[alt="Pro"]')).toBeNull();
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     await act(async () =>
         vi.waitFor(() =>
             expect(container.querySelector('img[alt="Pro"]')).not.toBeNull(),
@@ -185,6 +248,24 @@ it("activation refreshes member branding from the confirmed response without cac
     expect(
         request.mock.calls.filter(([url]) => url === "/_core/pro/entitlements"),
     ).toHaveLength(2);
+});
+
+it("shows a fixed Pro TLS message while retaining confirmed features", async () => {
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+            response({
+                ...pro,
+                state: "issue",
+                issue: { code: "pro_tls_failed", retryable: true, since: date },
+            }),
+        ),
+    );
+    await render(<ProPanel />);
+    await visible("Remote backups");
+    expect(container.textContent).toContain(
+        "Stash could not connect securely to Pro. Check this server’s trusted certificates and TLS proxy settings.",
+    );
 });
 
 it("keeps confirmed Pro features during a licensing issue and requires an explicit pending replacement", async () => {
@@ -205,27 +286,31 @@ it("keeps confirmed Pro features during a licensing issue and requires an explic
 
         return response(issue);
     });
-    vi.stubGlobal("fetch", request);
+    const activation = mockProActivation(request);
     await render(<ProPanel />);
     await visible("Remote backups");
     expect(container.textContent).toContain("last confirmed");
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     expect(container.textContent).not.toContain("private provider payload");
     expect(container.textContent).toContain("revoking or reissuing");
     expect(
         request.mock.calls.filter(([, options]) => options?.method === "POST"),
     ).toHaveLength(1);
     request.mockImplementation(async () => response(pro));
-    await click("Replace pending activation");
+    await activation.click("Replace pending activation");
     const calls = request.mock.calls.filter(
         ([, options]) => options?.method === "POST",
     );
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ productKey });
-    expect(JSON.parse(String(calls[1][1]?.body))).toEqual({
-        productKey,
-        replacePending: true,
-    });
+    expect(activation.inputs).toEqual([
+        { productKey },
+        { productKey, replacePending: true },
+    ]);
+    expect(
+        calls.every(
+            ([, options]) => !String(options?.body).includes(productKey),
+        ),
+    ).toBe(true);
     expect(calls[1][1]?.headers).toMatchObject({
         "x-portal-csrf-token": "service-csrf",
     });
@@ -249,11 +334,11 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
               )
             : response(pro),
     );
-    vi.stubGlobal("fetch", request);
+    const activation = mockProActivation(request);
     await render(<ProPanel />);
     await visible("Remote backups");
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     expect(
         document.querySelector<HTMLInputElement>('input[name="productKey"]')
             ?.type,
@@ -265,7 +350,7 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
     expect(container.textContent).toContain("security token");
     expect(cached()).not.toContain(productKey);
     revoked = true;
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     expect(container.textContent).toContain(
         "administrator access is no longer available",
     );
@@ -273,9 +358,48 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
     expect(client.getQueryData(["instance-services", "pro"])).toBeUndefined();
 });
 
+it("shows Pro status without a product key input on remote HTTP", async () => {
+    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    const request = vi.fn(async (_url: string) => response(pro));
+    vi.stubGlobal("fetch", request);
+    await render(<ProPanel />);
+    await visible(
+        "Open Stash over HTTPS or on localhost to activate Stash Pro",
+    );
+
+    expect(container.textContent).toContain("Remote backups");
+    expect(container.querySelector('input[name="productKey"]')).toBeNull();
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+        "/_core/admin/pro",
+    ]);
+});
+
+it("explains how to download a recovery key when Stash is open over remote HTTP", async () => {
+    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    const request = vi.fn(async (url: string) =>
+        response(
+            url.endsWith("/pro")
+                ? pro
+                : url.includes("/jobs?")
+                  ? jobs
+                  : backups,
+        ),
+    );
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Generate and download recovery key");
+
+    await click("Generate and download recovery key");
+
+    await visible("Open Stash over HTTPS or on localhost");
+    expect(
+        request.mock.calls.some(([url]) => url.endsWith("/recovery-key")),
+    ).toBe(false);
+});
+
 it("downloads the recovery key without caching secret material before queuing an encrypted backup", async () => {
     let keyReady = false;
-    const create = vi.fn(() => "blob:recovery");
+    const create = vi.fn((_blob: Blob) => "blob:recovery");
     const revoke = vi.fn();
     vi.stubGlobal(
         "URL",
@@ -287,16 +411,11 @@ it("downloads the recovery key without caching secret material before queuing an
     const download = vi
         .spyOn(HTMLAnchorElement.prototype, "click")
         .mockImplementation(() => undefined);
-    const request = vi.fn(async (url: string, _options?: RequestInit) => {
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
         if (url.endsWith("/recovery-key")) {
             keyReady = true;
 
-            return response({
-                version: 1,
-                id: "a".repeat(64),
-                key: "b".repeat(64),
-                createdAt: date,
-            });
+            return recoveryKeyResponse(options);
         }
         if (url.endsWith("/commands"))
             return response({ runId: "01JAAAAAAAAAAAAAAAAAAAAAAA" }, 202);
@@ -324,6 +443,18 @@ it("downloads the recovery key without caching secret material before queuing an
     await visible("Recovery key download started");
     expect(download).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledOnce();
+    const saved = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(create.mock.calls[0][0]);
+    });
+    expect(JSON.parse(saved)).toEqual({
+        version: 1,
+        id: "a".repeat(64),
+        key: "b".repeat(64),
+        createdAt: date,
+    });
     expect(cached()).not.toContain("b".repeat(64));
     expect(document.body.textContent).not.toContain("b".repeat(64));
     expect(button("Create backup").disabled).toBe(false);
@@ -369,7 +500,6 @@ it("preserves backup drafts on revision conflict and honors environment override
             settings: {
                 ...settings,
                 revision,
-                encryption: false,
                 environmentKeys: ["encryption"],
             },
         });
@@ -379,9 +509,6 @@ it("preserves backup drafts on revision conflict and honors environment override
     await visible("Encrypt backups");
     expect(checkbox("Encrypt backups").getAttribute("aria-disabled")).toBe(
         "true",
-    );
-    expect(container.textContent).toContain(
-        "original application encryption key",
     );
     expect(checkbox("Remote backups").getAttribute("aria-disabled")).not.toBe(
         "true",
@@ -401,6 +528,103 @@ it("preserves backup drafts on revision conflict and honors environment override
         revision: 1,
         changes: { remote: true },
     });
+});
+
+it("shows paused uploads and only allows remote settings with encryption", async () => {
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PATCH")
+            return response({
+                ...settings,
+                revision: 2,
+                encryption: false,
+            });
+        if (url.endsWith("/pro")) return response(pro);
+        if (url.includes("/jobs?")) return response(jobs);
+
+        return response({
+            ...backups,
+            settings: { ...settings, remote: true, encryption: false },
+        });
+    });
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Remote uploads are paused");
+    expect(container.textContent).toContain(
+        "original application encryption key",
+    );
+    expect(button("Create backup").disabled).toBe(false);
+    await act(async () => checkbox("Remote backups").click());
+    await click("Save backup settings");
+
+    const patch = request.mock.calls.find(
+        ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+        revision: 1,
+        changes: { remote: false },
+    });
+    expect(checkbox("Remote backups").getAttribute("aria-disabled")).toBe(
+        "true",
+    );
+    await act(async () => checkbox("Encrypt backups").click());
+    expect(checkbox("Remote backups").getAttribute("aria-disabled")).not.toBe(
+        "true",
+    );
+    await act(async () => checkbox("Remote backups").click());
+    expect(button("Save backup settings").disabled).toBe(false);
+    await act(async () => checkbox("Encrypt backups").click());
+    expect(button("Save backup settings").disabled).toBe(true);
+});
+
+it("keeps archive downloads available when the saved recovery key is unreadable", async () => {
+    const id = "1793181600001-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const record = {
+        version: 1,
+        id,
+        createdAt: date,
+        sequence: 1,
+        size: 4096,
+        sha512: "c".repeat(128),
+        encryption: "ml-kem-1024-chacha20-poly1305",
+        recoveryKeyId: "a".repeat(64),
+        appVersion: "1.0.0",
+        sourceCommit: null,
+        postgresVersion: "18",
+    };
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+            response(
+                url.endsWith("/pro")
+                    ? pro
+                    : url.includes("/jobs?")
+                      ? jobs
+                      : {
+                            settings: {
+                                ...settings,
+                                recoveryKeyUnavailable: true,
+                            },
+                            backups: [record],
+                        },
+            ),
+        ),
+    );
+
+    await render(<BackupsPanel />);
+    await visible("The saved recovery key could not be read.");
+    expect(container.querySelector("[role=alert]")?.textContent).toContain(
+        "restore them with the matching recovery key",
+    );
+    expect(container.querySelector("a[download]")?.getAttribute("href")).toBe(
+        `/_core/admin/backups/${id}/download`,
+    );
+    expect(button("Create backup").disabled).toBe(true);
+    expect(container.textContent).not.toContain(
+        "Generate and download recovery key",
+    );
+    expect(container.textContent).not.toContain(
+        "Download or confirm your recovery key",
+    );
 });
 
 it("blocks unconfirmed remote features and shows retained archive downloads and partial outcomes honestly", async () => {
@@ -431,6 +655,14 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
         error_code: "provider_unavailable",
         cancel_requested_at: null,
     };
+    const { sha256: _legacyChecksum, ...fields } = record;
+    const modern = {
+        ...fields,
+        id: "1793181600001-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        sequence: 2,
+        sha512: "c".repeat(128),
+        encryption: "ml-kem-1024-chacha20-poly1305",
+    };
     vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) =>
@@ -443,13 +675,33 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
                           lastConfirmedAt: null,
                       }
                     : url.includes("/jobs?")
-                      ? { ...jobs, runs: [partial] }
+                      ? {
+                            ...jobs,
+                            runs: [
+                                partial,
+                                {
+                                    ...partial,
+                                    id: "01JBBBBBBBBBBBBBBBBBBBBBBB",
+                                    error_code: "remote_archive_too_large",
+                                },
+                                {
+                                    ...partial,
+                                    id: "01JCCCCCCCCCCCCCCCCCCCCCCC",
+                                    error_code: "remote_encryption_required",
+                                },
+                                {
+                                    ...partial,
+                                    id: "01JDDDDDDDDDDDDDDDDDDDDDDD",
+                                    error_code: "pro_tls_failed",
+                                },
+                            ],
+                        }
                       : {
                             settings: {
                                 ...settings,
                                 recoveryKeyId: "a".repeat(64),
                             },
-                            backups: [record],
+                            backups: [record, modern],
                         },
             ),
         ),
@@ -460,11 +712,21 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
         "true",
     );
     expect(container.textContent).toContain("The provider was unavailable");
+    expect(container.textContent).toContain(
+        "The archive exceeds the Stash Pro storage limit. The local backup was saved.",
+    );
+    expect(container.textContent).toContain(
+        "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
+    );
+    expect(container.textContent).toContain(
+        "The local backup was saved. Check this server’s trusted certificates and TLS proxy settings before retrying the Pro upload.",
+    );
     const link = container.querySelector<HTMLAnchorElement>("a[download]");
     expect(link?.getAttribute("href")).toBe(
         `/_core/admin/backups/${id}/download`,
     );
     expect(container.textContent).toContain("Encrypted");
+    expect(container.textContent).toContain("Post-quantum encrypted");
 });
 
 it("recovers from an initial service error without displaying backend text", async () => {
@@ -488,21 +750,18 @@ it("recovers from an initial service error without displaying backend text", asy
 it("does not restore Pro data when a late activation response arrives after administrator revocation", async () => {
     let finish: ((response: Response) => void) | undefined;
     let denied = false;
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (_url: string, options?: RequestInit) => {
-            if (options?.method === "POST")
-                return new Promise<Response>((resolve) => {
-                    finish = resolve;
-                });
+    const activation = mockProActivation(async (_url, options) => {
+        if (options?.method === "POST")
+            return new Promise<Response>((resolve) => {
+                finish = resolve;
+            });
 
-            return denied ? response({ code: "denied" }, 403) : response(pro);
-        }),
-    );
+        return denied ? response({ code: "denied" }, 403) : response(pro);
+    });
     await render(<ProPanel />);
     await visible("Remote backups");
     await input("productKey", productKey);
-    await click("Activate Stash Pro");
+    await activation.click("Activate Stash Pro");
     denied = true;
     await act(async () => {
         await client.invalidateQueries({
@@ -558,35 +817,29 @@ it.each(["url", "anchor"])(
     "keeps encrypted creation blocked after a failed %s download and tab remount",
     async (failure) => {
         let generated = false;
+        const create = vi.fn(() => {
+            if (failure === "url") throw new Error("private download failure");
+            return "blob:recovery";
+        });
         vi.stubGlobal(
             "URL",
             class extends URL {
-                static createObjectURL() {
-                    if (failure === "url")
-                        throw new Error("private download failure");
-
-                    return "blob:recovery";
-                }
+                static createObjectURL = create;
                 static revokeObjectURL() {}
             },
         );
-        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
-            () => {
+        const download = vi
+            .spyOn(HTMLAnchorElement.prototype, "click")
+            .mockImplementation(() => {
                 throw new Error("private download failure");
-            },
-        );
+            });
         vi.stubGlobal(
             "fetch",
-            vi.fn(async (url: string) => {
+            vi.fn(async (url: string, options?: RequestInit) => {
                 if (url.endsWith("/recovery-key")) {
                     generated = true;
 
-                    return response({
-                        version: 1,
-                        id: "a".repeat(64),
-                        key: "b".repeat(64),
-                        createdAt: date,
-                    });
+                    return recoveryKeyResponse(options);
                 }
                 if (url.endsWith("/pro")) return response(pro);
                 if (url.includes("/jobs?")) return response(jobs);
@@ -602,7 +855,17 @@ it.each(["url", "anchor"])(
         );
         await render(<BackupsPanel />);
         await visible("Create backup");
-        await click("Generate and download recovery key");
+        expect(container.textContent).not.toContain(
+            "I have safely stored the current recovery key",
+        );
+        await act(async () => {
+            button("Generate and download recovery key").click();
+            await vi.waitFor(() =>
+                expect(
+                    failure === "url" ? create : download,
+                ).toHaveBeenCalledOnce(),
+            );
+        });
         await visible("could not be downloaded");
         await act(async () => {
             await client.invalidateQueries({
@@ -623,7 +886,7 @@ it.each(["url", "anchor"])(
     },
 );
 
-it("requires a fresh download for an existing key on each visit and only accepts the matching key", async () => {
+it("lets administrators confirm a saved recovery key without downloading it again", async () => {
     let currentKeyId = "a".repeat(64);
     vi.stubGlobal(
         "URL",
@@ -637,31 +900,34 @@ it("requires a fresh download for an existing key on each visit and only accepts
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
         () => undefined,
     );
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) => {
-            if (url.endsWith("/recovery-key"))
-                return response({
-                    version: 1,
-                    id: currentKeyId,
-                    key: "b".repeat(64),
-                    createdAt: date,
-                });
-            if (url.endsWith("/pro")) return response(pro);
-            if (url.includes("/jobs?")) return response(jobs);
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
+        if (url.endsWith("/recovery-key"))
+            return recoveryKeyResponse(options, currentKeyId);
+        if (url.endsWith("/pro")) return response(pro);
+        if (url.includes("/jobs?")) return response(jobs);
 
-            return response({
-                ...backups,
-                settings: { ...settings, recoveryKeyId: currentKeyId },
-            });
-        }),
-    );
+        return response({
+            ...backups,
+            settings: { ...settings, recoveryKeyId: currentKeyId },
+        });
+    });
+    vi.stubGlobal("fetch", request);
     await render(<BackupsPanel />);
     await visible("Download recovery key");
     expect(button("Create backup").disabled).toBe(true);
-    await click("Download recovery key");
-    await visible("Recovery key download started");
+    const confirmationLabel = "I have safely stored the current recovery key";
+    await act(async () => checkbox(confirmationLabel).click());
+    expect(checkbox(confirmationLabel).getAttribute("aria-checked")).toBe(
+        "true",
+    );
     expect(button("Create backup").disabled).toBe(false);
+    expect(
+        request.mock.calls.some(([url]) => url.endsWith("/recovery-key")),
+    ).toBe(false);
+
+    await act(async () => checkbox(confirmationLabel).click());
+    expect(button("Create backup").disabled).toBe(true);
+    await act(async () => checkbox(confirmationLabel).click());
     currentKeyId = "c".repeat(64);
     await click("Refresh backups");
     await act(async () => {
@@ -669,7 +935,11 @@ it("requires a fresh download for an existing key on each visit and only accepts
             expect(button("Create backup").disabled).toBe(true),
         );
     });
+    expect(checkbox(confirmationLabel).getAttribute("aria-checked")).toBe(
+        "false",
+    );
     await click("Download recovery key");
+    await visible("Recovery key download started");
     expect(button("Create backup").disabled).toBe(false);
     await remount(<BackupsPanel />);
     await visible("Download recovery key");

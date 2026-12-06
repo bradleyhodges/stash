@@ -7,11 +7,14 @@ import type { Environment } from "../../config.js";
 import { configuration, session } from "./database-resources.js";
 
 /** Bind a private recovery journal to the configured database without retaining credentials. */
-export const liveRecoveryIdentity = (env: Environment): string => {
+export const liveRecoveryIdentity = (
+    env: Environment,
+    algorithm: "sha256" | "sha512" = "sha512",
+): string => {
     const url = new URL(connectionSettings(env).url);
     if (!url.hostname || url.pathname.length < 2 || url.search || url.hash)
         throw new Error("Recovery requires an explicit database destination");
-    return createHash("sha256")
+    return createHash(algorithm)
         .update(
             `${url.hostname}:${url.port || "5432"}/${decodeURIComponent(url.pathname.slice(1))}`,
         )

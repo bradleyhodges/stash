@@ -24,16 +24,23 @@ export type JobStatus =
     | "cancelled"
     | "timed_out"
     | "interrupted";
+export const jobResultErrorCodes = [
+    "provider_unavailable",
+    "work_failed",
+    "remote_archive_too_large",
+    "remote_encryption_required",
+    "pro_tls_failed",
+] as const;
+type JobResultErrorCode = (typeof jobResultErrorCodes)[number];
 export type JobErrorCode =
-    | "provider_unavailable"
-    | "work_failed"
+    | JobResultErrorCode
     | "lease_lost"
     | "runtime_stopped"
     | "deadline_exceeded";
 export interface JobResult {
     status: JobOutcome;
     counts?: JobCounts;
-    errorCode?: "provider_unavailable" | "work_failed";
+    errorCode?: JobResultErrorCode;
 }
 export interface JobMetadata {
     id: string;
@@ -73,6 +80,7 @@ export class JobAccessError extends Error {
     constructor(
         message: string,
         public readonly status = 400,
+        public readonly code?: "recovery_key_unavailable",
     ) {
         super(message);
         this.name = "JobAccessError";

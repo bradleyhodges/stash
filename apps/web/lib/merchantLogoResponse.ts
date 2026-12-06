@@ -1,7 +1,7 @@
 interface PrivateLogo {
     content: string;
     content_type: string;
-    sha256: string;
+    sha512: string;
 }
 export interface LogoAccess {
     userId(): Promise<string | null>;
@@ -34,10 +34,10 @@ export async function merchantLogoResponse(
         !["image/webp", "image/png", "image/jpeg"].includes(
             logo.content_type,
         ) ||
-        !/^[a-f0-9]{64}$/.test(logo.sha256)
+        !/^[a-f0-9]{128}$/.test(logo.sha512)
     )
         throw new Error("invalid_logo_encoding");
-    headers.set("etag", `"${logo.sha256}"`);
+    headers.set("etag", `"${logo.sha512}"`);
     headers.set("content-type", logo.content_type);
     if (request.headers.get("if-none-match") === headers.get("etag"))
         return new Response(null, { status: 304, headers });

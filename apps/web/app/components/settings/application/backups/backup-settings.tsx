@@ -12,7 +12,8 @@ import {
 
 import { BackupSettingsFields } from "./backup-settings-fields";
 
-export function BackupSettingsEditor({
+/** Keep edits available across revisions and submit only compatible backup settings. */
+export const BackupSettingsEditor = ({
     settings,
     remoteConfirmed,
     busy,
@@ -29,7 +30,7 @@ export function BackupSettingsEditor({
     ) => Promise<BackupSettingsView>;
     reload: () => Promise<BackupSettingsView>;
     onDirtyChange: (dirty: boolean) => void;
-}) {
+}) => {
     const [snapshot, setSnapshot] = useState(settings);
     const [draft, setDraft] = useState<BackupChanges>({});
     const [conflict, setConflict] = useState(false);
@@ -39,6 +40,12 @@ export function BackupSettingsEditor({
     const values = { ...snapshot, ...draft };
     const stale = conflict || snapshot.revision !== settings.revision;
     const disabled = busy || reloading;
+    const canSave =
+        !disabled &&
+        !stale &&
+        Object.keys(draft).length > 0 &&
+        (!values.remote || values.encryption) &&
+        (draft.remote !== true || remoteConfirmed);
     function update(next: BackupChanges) {
         setDraft(next);
         onDirtyChange(Object.keys(next).length > 0);
@@ -49,8 +56,7 @@ export function BackupSettingsEditor({
         update(next);
     }
     async function submit() {
-        if (inFlight.current || disabled || stale || !Object.keys(draft).length)
-            return;
+        if (inFlight.current || !canSave) return;
         inFlight.current = true;
         setError("");
         try {
@@ -138,12 +144,7 @@ export function BackupSettingsEditor({
             )}
             <Button
                 variant="primary"
-                disabled={
-                    disabled ||
-                    stale ||
-                    !Object.keys(draft).length ||
-                    (draft.remote === true && !remoteConfirmed)
-                }
+                disabled={!canSave}
                 loading={busy}
                 onClick={submit}
             >
@@ -151,4 +152,4 @@ export function BackupSettingsEditor({
             </Button>
         </div>
     );
-}
+};

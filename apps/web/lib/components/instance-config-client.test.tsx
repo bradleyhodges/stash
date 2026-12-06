@@ -1,10 +1,14 @@
 import { publicInstanceConfig } from "@repo/database/instance-config/resolve";
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
+import {
+    createCredentialRecipient,
+    settingsCredentialEnvelope,
+} from "@repo/shared/recovery-key-transport.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-
+import { postSettingsMutation } from "../auth/settings-credential-client";
 import { useInstanceConfigMutation } from "../instance-config/client";
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -30,6 +34,42 @@ const MutationProbe = ({
 
     return null;
 };
+
+it("sends only the sealed patch when a user replaces an integration key", async () => {
+    const recipient = await createCredentialRecipient(
+        "instance-settings",
+        "8246d8d7-651c-466a-a148-c0da6b05a9ec",
+    );
+    const input = {
+        version: 2,
+        values: { redbark_api_key: "synthetic-browser-test", currency: "USD" },
+    };
+    const fetcher = vi
+        .fn<(path: string, options: RequestInit) => Promise<Response>>()
+        .mockResolvedValueOnce(Response.json(recipient.recipient))
+        .mockResolvedValueOnce(Response.json({ success: true }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(
+        postSettingsMutation(
+            "/api/admin/instance-config",
+            "instance-settings",
+            input,
+            "fixture",
+            "Save failed",
+        ),
+    ).resolves.toEqual({ success: true });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1].body))).toEqual({
+        requestCredentialRecipient: true,
+    });
+    const submitted = String(fetcher.mock.calls[1]?.[1].body);
+    expect(submitted).not.toContain(input.values.redbark_api_key);
+    const { sealedCredentials } = JSON.parse(submitted);
+    await expect(
+        recipient.open(settingsCredentialEnvelope.parse(sealedCredentials)),
+    ).resolves.toEqual(input);
+});
 
 it("refreshes server-rendered display preferences only after a successful versioned save", async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

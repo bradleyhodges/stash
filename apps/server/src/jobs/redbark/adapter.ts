@@ -60,7 +60,10 @@ export async function runRedbark(
 
     return consume({
         client,
-        credentialId: createHash("sha256")
+        credentialId: createHash("sha512")
+            .update(parsed.data.apiKey)
+            .digest("hex"),
+        legacyCredentialId: createHash("sha256")
             .update(parsed.data.apiKey)
             .digest("hex"),
         store: createStore(randomUUID(), redbarkCommand),
