@@ -85,7 +85,7 @@ export function ContributionsTable({
             ) : (
                 <EmptyState
                     title="No contributions recorded yet"
-                    description="Choose Record contribution from a super account’s actions to add money received by that fund."
+                    description="Choose Record contribution from a super account's actions to add money received by that fund."
                     action={
                         <Button variant="secondary" onClick={onViewAccounts}>
                             View your super accounts

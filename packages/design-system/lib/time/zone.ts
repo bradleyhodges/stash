@@ -295,7 +295,7 @@ export const resolveViewerZone = (): string => {
     }
 };
 
-/** Return the zone’s current numeric offset for filters that accept an ISO timestamp offset. */
+/** Return the zone's current numeric offset for filters that accept an ISO timestamp offset. */
 export const getTimeZoneOffset = (timeZone: string): string => {
     if (!isValidTimeZone(timeZone)) return "Z";
 

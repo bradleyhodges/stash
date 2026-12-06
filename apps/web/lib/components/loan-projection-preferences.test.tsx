@@ -89,7 +89,7 @@ it("offers retry instead of displaying a misleading default after a read failure
     await render();
     expect(container.querySelector('[role="checkbox"]')).toBeNull();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-        "couldn’t be loaded",
+        "couldn't be loaded",
     );
     expect(container.textContent).not.toContain("Unable to load preferences");
     await act(async () =>

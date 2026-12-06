@@ -37,7 +37,7 @@ const errors = new Map([
     ],
     [
         "pro_tls_failed",
-        "The local backup was saved. Check this server’s trusted certificates and TLS proxy settings before retrying the Pro upload.",
+        "The local backup was saved. Check this server's trusted certificates and TLS proxy settings before retrying the Pro upload.",
     ],
     ["lease_lost", "The run lost ownership before it finished."],
     ["runtime_stopped", "The server stopped before this run finished."],

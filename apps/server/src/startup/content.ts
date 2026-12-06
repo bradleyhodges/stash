@@ -2,8 +2,8 @@
 export const startupContent = {
     title: "Stash is starting",
     description:
-        "A few quick checks, then you’re in. Your page will open automatically when everything is ready.",
-    note: "First starts and updates can take a little longer. You can leave this page open — we’ll take it from here.",
+        "A few quick checks, then you're in. Your page will open automatically when everything is ready.",
+    note: "First starts and updates can take a little longer. You can leave this page open — we'll take it from here.",
     footer: "Your money. Your space.",
     tasks: [
         { id: "connectivity", label: "Connect to your database" },

@@ -105,7 +105,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                         <TaxCheck
                             state={state}
                             field="calculateSeniorTransfer"
-                            label="Calculate the eligible transfer of my spouse’s unused SAPTO"
+                            label="Calculate the eligible transfer of my spouse's unused SAPTO"
                         />
                         <TaxNumber
                             state={state}
@@ -118,7 +118,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                                 state={state}
                                 field="spouseExemptPensionIncome"
                                 label="Spouse exempt pensions for SAPTO transfer (AUD/year)"
-                                help="Qualifying exempt disability support, carer, invalidity service and partner service pensions must be included when calculating a transfer. Confirm your spouse’s SAPTO eligibility above."
+                                help="Qualifying exempt disability support, carer, invalidity service and partner service pensions must be included when calculating a transfer. Confirm your spouse's SAPTO eligibility above."
                             />
                         ) : (
                             <TaxNumber

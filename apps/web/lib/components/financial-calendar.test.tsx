@@ -176,7 +176,7 @@ it("does not invent a calendar while loading and supports retrying a failed read
     await render();
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(container.textContent).toContain(
-        "Your calendar couldn’t be updated",
+        "Your calendar couldn't be updated",
     );
     const retry = Array.from(container.querySelectorAll("button")).find(
         (node) => node.textContent === "Try again",

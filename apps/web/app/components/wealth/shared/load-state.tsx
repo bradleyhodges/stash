@@ -22,7 +22,7 @@ export function RefreshNotice({
         <Notice role="alert">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <p>
-                    The latest update couldn’t be loaded. Showing your last
+                    The latest update couldn't be loaded. Showing your last
                     loaded information.
                 </p>
                 <Button
@@ -51,7 +51,7 @@ export function LoadState({
         return (
             <div role="alert" className="space-y-4 py-10">
                 <h2 className="font-medium">
-                    Your financial information couldn’t be loaded
+                    Your financial information couldn't be loaded
                 </h2>
                 <Button
                     variant="secondary"

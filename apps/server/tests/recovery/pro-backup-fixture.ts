@@ -638,7 +638,7 @@ export const roundTripProBackup = async (
             const grants = new Map<string, string>();
             const etag = '"fixture-etag"';
 
-            // Translate the Worker’s PostgREST requests into real parameterized PostgreSQL calls.
+            // Translate the Worker's PostgREST requests into real parameterized PostgreSQL calls.
             const upstream: typeof fetch = async (input, init) => {
                 const { pathname, origin, searchParams } = new URL(
                     String(input),

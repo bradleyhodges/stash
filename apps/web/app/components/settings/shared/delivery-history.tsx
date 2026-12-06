@@ -21,7 +21,7 @@ const DELIVERY_REASON_LABELS: Record<string, string> = {
     delivery_response_missing:
         "No confirmation received; this will not be resent automatically.",
     provider_tls_failed:
-        "Stash could not confirm a secure connection. Check this server’s trusted certificates and TLS proxy settings.",
+        "Stash could not confirm a secure connection. Check this server's trusted certificates and TLS proxy settings.",
     worker_interrupted:
         "Processing stopped before confirmation. Check the provider before sending another test.",
     device_expired: "This device subscription expired.",

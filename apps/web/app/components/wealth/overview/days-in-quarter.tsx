@@ -76,7 +76,7 @@ export const DaysInQuarter = () => {
                     role="alert"
                     className="mt-3 space-y-2 text-sm text-kumo-subtle"
                 >
-                    <p>Your calendar couldn’t be updated.</p>
+                    <p>Your calendar couldn't be updated.</p>
                     <Button
                         type="button"
                         variant="secondary"

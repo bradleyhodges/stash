@@ -56,7 +56,7 @@ export function GoalsPage() {
                 }
             >
                 <Notice>
-                    Goals earmark savings you already hold. They don’t create
+                    Goals earmark savings you already hold. They don't create
                     additional assets or move money between accounts.
                 </Notice>
             </GoalsController>

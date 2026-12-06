@@ -73,7 +73,7 @@ export const rules: readonly Rule[] = [
         "match": {
             "description": {
                 "regex": {
-                    "pattern": "^\\s*DAN\\s*MURPHY['’]?S(?:\\s|$)",
+                    "pattern": "^\\s*DAN\\s*MURPHY['']?S(?:\\s|$)",
                     "flags": "i"
                 }
             },
@@ -95,7 +95,7 @@ export const rules: readonly Rule[] = [
         "match": {
             "description": {
                 "regex": {
-                    "pattern": "^\\s*(?:SQ\\s*\\*\\s*)?MCDONALD['’]?S(?:\\s|$)",
+                    "pattern": "^\\s*(?:SQ\\s*\\*\\s*)?MCDONALD['']?S(?:\\s|$)",
                     "flags": "i"
                 }
             },

@@ -78,7 +78,7 @@ export function DistributionsTable({
             ) : (
                 <EmptyState
                     title="No distributions recorded yet"
-                    description="Choose Record distribution from a holding’s actions to add its payment and tax details."
+                    description="Choose Record distribution from a holding's actions to add its payment and tax details."
                     action={
                         <Button variant="secondary" onClick={onViewHoldings}>
                             View your holdings
