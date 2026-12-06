@@ -21,13 +21,13 @@ To open these settings, sign in as an administrator, select your avatar in the h
 An API key is a secret from a provider that gives Stash access to that service. If you're enabling Stripe, use the [Stripe guide](/operations/integrations/stripe). Each person enters their own key in **Income**.
 
 1. Open Stash at its HTTPS address or on `localhost`. On the provider's card, select **Configure** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />.
-2. Enter the keys or IDs listed in the provider’s guide and select **Save credentials**. Look for the saved message, such as **GoldAPI settings saved.**
+2. Enter the keys or IDs listed in the provider's guide and select **Save credentials**. Look for the saved message, such as **GoldAPI settings saved.**
 3. For an optional service, turn on its switch. Redbark stays on after setup.
 4. Follow the provider guide to check the first import or lookup. For work that runs in the background, check the [job result](/operations/jobs-and-logs) and the date on the affected record.
 
 ## Replace or pause a connection
 
-To replace a key, enter the new value and save. An empty replacement field keeps the existing key. For optional fields, the removal button is named **Remove** followed by that field’s label. If you see **Managed by**, change or clear the named variable where you run Stash. [Environment overrides](/operations/instance-settings#understand-environment-overrides)
+To replace a key, enter the new value and save. An empty replacement field keeps the existing key. For optional fields, the removal button is named **Remove** followed by that field's label. If you see **Managed by**, change or clear the named variable where you run Stash. [Environment overrides](/operations/instance-settings#understand-environment-overrides)
 
 Turning off an optional integration pauses future requests. Stash keeps the saved credentials and data it already retrieved. Turning off Stripe prevents new connections and imports. People can still see earlier receipts and disconnect their own Stripe account.
 

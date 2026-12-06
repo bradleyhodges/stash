@@ -12,7 +12,7 @@ Sign in as an administrator, select your avatar and choose **Application setting
 
 ## Choose how Stash resolves hostnames
 
-When Stash calls a provider, it uses DNS to turn the provider’s hostname into an IP address. Its default public resolvers can look up public names. If you run a service under a name available only on your network, switch to system DNS so Stash can use the host or container network’s resolver.
+When Stash calls a provider, it uses DNS to turn the provider's hostname into an IP address. Its default public resolvers can look up public names. If you run a service under a name available only on your network, switch to system DNS so Stash can use the host or container network's resolver.
 
 | Control | Effect |
 | --- | --- |
@@ -27,7 +27,7 @@ If you use custom DNS, supply at least one usable resolver. With **Use IPv4 only
 
 With **Cache DNS lookups** enabled, Stash can reuse an address lookup. The answer supplies the starting cache lifetime with custom DNS. System DNS uses 60 seconds. The defaults of 0 for **Minimum DNS lifetime (seconds)** and −1 for **Maximum DNS lifetime (seconds)** leave that lifetime as it came. To set bounds, use whole seconds from 0 to 86,400 and keep any finite maximum at or above the minimum.
 
-**API request timeout** is how long Stash waits on requests that use this setting. It defaults to 30 seconds and accepts whole seconds from 1 to 300. Some jobs use a shorter deadline of their own. Use the latest job error to tell whether the service is slow, its name couldn’t be found or its key was rejected.
+**API request timeout** is how long Stash waits on requests that use this setting. It defaults to 30 seconds and accepts whole seconds from 1 to 300. Some jobs use a shorter deadline of their own. Use the latest job error to tell whether the service is slow, its name couldn't be found or its key was rejected.
 
 ## Check a failing provider
 

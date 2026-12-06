@@ -9,6 +9,9 @@
     "light": "/images/wordmark-light.svg",
     "dark": "/images/wordmark-dark.svg"
   },
+  "icons": {
+    "library": "tabler"
+  },
   "favicon": "/images/favicon.svg",
   "navigation": {
     "groups": [
@@ -16,13 +19,14 @@
         "group": "Getting started",
         "pages": [
           "index",
-          "getting-started/find-your-way",
-          "getting-started/first-budget",
           {
-            "group": "Install and set up Stash",
+            "group": "Quick start",
+            "icon": "bolt",
             "pages": [
               "getting-started/install",
-              "getting-started/set-up"
+              "getting-started/set-up",
+              "getting-started/find-your-way",
+              "getting-started/first-budget"
             ]
           }
         ]
@@ -222,6 +226,11 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/quickstart",
+      "destination": "/getting-started/install",
+      "permanent": true
+    },
     {
       "source": "/setup",
       "destination": "/reference/admin/setup",

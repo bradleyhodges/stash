@@ -10,7 +10,7 @@ Sign in as an administrator, select your avatar and choose **Application setting
 
 ## Check or run a job
 
-1. Find the job for the work you want to do. If you’re looking for a newly connected account, start with **Bank snapshot**, then check **Bank queue**. For a notification or update to a valuation, find the job in the [catalogue](/reference/admin/jobs#job-responsibilities).
+1. Find the job for the work you want to do. If you're looking for a newly connected account, start with **Bank snapshot**, then check **Bank queue**. For a notification or update to a valuation, find the job in the [catalogue](/reference/admin/jobs#job-responsibilities).
 2. Select the run button <img src="/images/ui-elements/jobs/run.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> on that job's row. Its accessible name includes the job name, such as **Run Bank snapshot now**. When Stash shows **Run queued**, open **Run history** and look for the latest **Queued** entry for that job. Once the run begins, check **Started**. For **Backups**, select **Manage backups** and use **Create backup**.
 3. When the run ends, open its details. If some items failed or were skipped, read the reason and check the service or account involved before retrying. Select **Refresh jobs** if you're waiting for an updated run status.
 
@@ -24,7 +24,7 @@ Turn off **Scheduled runs enabled** to stop future automatic runs. If work is al
 
 ## Investigate a failure
 
-Start with the failure time in **Run history**. Then open **Application logs** and inspect the entry around that time. For example, a failed bank import may report an invalid key or a link it couldn’t find. Use **Pause updates** to read without new entries moving the list, **Follow live** to resume and **Refresh** if the stream stops. Check **Activity** if you need to see whether the configuration changed before the failure.
+Start with the failure time in **Run history**. Then open **Application logs** and inspect the entry around that time. For example, a failed bank import may report an invalid key or a link it couldn't find. Use **Pause updates** to read without new entries moving the list, **Follow live** to resume and **Refresh** if the stream stops. Check **Activity** if you need to see whether the configuration changed before the failure.
 
 If you need help, share the job name, run time, status and relevant error. Before sharing an entry, remove credentials, private hostnames and financial data.
 

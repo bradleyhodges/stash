@@ -4,7 +4,7 @@ sidebarTitle: GoldAPI
 description: Set up a GoldAPI key and check the currency and date on automatic precious metal valuations.
 ---
 
-GoldAPI can refresh the estimated value of gold, silver and platinum in **Other assets**. Stash multiplies the holding’s pure metal weight by the price per gram. It requests prices in your instance’s default currency. For example, a silver quote in AUD can update a silver holding recorded in AUD.
+GoldAPI can refresh the estimated value of gold, silver and platinum in **Other assets**. Stash multiplies the holding's pure metal weight by the price per gram. It requests prices in your instance's default currency. For example, a silver quote in AUD can update a silver holding recorded in AUD.
 
 ## Set up GoldAPI
 
@@ -17,4 +17,4 @@ GoldAPI can refresh the estimated value of gold, silver and platinum in **Other 
 
 In **Application settings → Jobs**, wait for **Metal prices** or [run it](/operations/jobs-and-logs#check-or-run-a-job). When it finishes, open the asset in **Other assets** and check **Price date** and the value. A successful run may leave the date unchanged if Stash already has the latest quote.
 
-If a run reports a credential error, check the key and **Enable GoldAPI**. Stash reserves one attempt per metal and currency per UTC day, even if a request fails, and skips requests after 100 reserved attempts in a UTC calendar month. After correcting a key or quota problem, check the next eligible run. For a holding that still shows an earlier value, check the quote’s currency and date.
+If a run reports a credential error, check the key and **Enable GoldAPI**. Stash reserves one attempt per metal and currency per UTC day, even if a request fails, and skips requests after 100 reserved attempts in a UTC calendar month. After correcting a key or quota problem, check the next eligible run. For a holding that still shows an earlier value, check the quote's currency and date.

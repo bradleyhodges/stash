@@ -33,7 +33,7 @@ Run `docker compose up -d`, then `docker compose port stash 6350` to confirm Doc
 
 ## Put Stash behind HTTPS
 
-A reverse proxy receives requests to a public address such as `https://stash.example.com` and forwards them to Stash. On the Docker host, the proxy can forward to `http://127.0.0.1:6350` with the guide’s defaults. On a shared Docker network, it can use the Stash service name and port `6350`.
+A reverse proxy receives requests to a public address such as `https://stash.example.com` and forwards them to Stash. On the Docker host, the proxy can forward to `http://127.0.0.1:6350` with the guide's defaults. On a shared Docker network, it can use the Stash service name and port `6350`.
 
 1. Set `STASH_INSTANCE_URL` to the address you open in the browser, including `https://` and any port. Use the base address without a path such as `/auth`.
 2. Set `TRUST_PROXY` to the IP address or CIDR of the proxy peer as seen by Stash. Docker network addresses can differ from the proxy host address.
