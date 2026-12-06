@@ -1,0 +1,120 @@
+"use client";
+
+import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Spinner } from "@repo/design-system/components/spinner";
+import { type ReactElement, useState } from "react";
+import { useInstanceConfig } from "@/lib/instance-config/client";
+import { useUrlTab } from "@/lib/navigation/use-url-tab";
+import { useApplicationSettings } from "@/lib/notifications/client";
+import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+import { RefreshNotice } from "../../wealth/shared/load-state";
+import type { ApplicationSections } from "./sections";
+import { SettingsForm } from "./tabs";
+
+export const ApplicationContent = ({
+    sections,
+}: {
+    sections: ApplicationSections;
+}): ReactElement => {
+    const [page, setPage] = useState(1);
+    const [tab, setTab] = useUrlTab({
+        values: [
+            "general",
+            "integrations",
+            "network",
+            "providers",
+            "jobs",
+            "backups",
+            "pro",
+            "users",
+            "activity",
+            "logs",
+            "about",
+        ],
+        defaultValue: "general",
+        queryKey: "tab",
+    });
+    const query = useApplicationSettings(page);
+    const config = useInstanceConfig();
+
+    /** Retries the settings and instance configuration reads together. */
+    const retry = (): void => {
+        void query.refetch();
+        void config.refetch();
+    };
+
+    if (query.isPending || config.isPending)
+        return (
+            <div className="flex size-full items-center justify-center">
+                <p role="status" className="flex flex-col items-center gap-3">
+                    <Spinner className="size-8 text-gray-500" weight={2} />
+
+                    <span className="text-base font-medium text-gray-500">
+                        Loading application settings…
+                    </span>
+                </p>
+            </div>
+        );
+
+    // Discard access to cached administrator data if either endpoint revokes access
+    if (
+        !query.data ||
+        !config.data ||
+        settingsAccessDenied(query.error) ||
+        settingsAccessDenied(config.error)
+    )
+        return (
+            <div role="alert">
+                <p>
+                    {query.error?.message ??
+                        config.error?.message ??
+                        "Settings could not be loaded"}
+                </p>
+
+                <Button
+                    disabled={query.isFetching || config.isFetching}
+                    variant="secondary"
+                    onClick={retry}
+                >
+                    Try again
+                </Button>
+            </div>
+        );
+
+    /**
+     * Refreshes the configuration for a draft that needs the latest revision.
+     *
+     * @returns The saved instance configuration.
+     *
+     * @throws If the request fails or returns no configuration.
+     */
+    const reloadConfig = async (): Promise<InstanceConfigState> => {
+        const result = await config.refetch();
+        if (result.error) throw result.error;
+        if (!result.data) throw new Error("Settings could not be loaded");
+
+        return result.data;
+    };
+
+    return (
+        <>
+            <RefreshNotice
+                error={query.error ?? config.error}
+                isFetching={query.isFetching || config.isFetching}
+                retry={retry}
+            />
+
+            <SettingsForm
+                state={query.data}
+                config={config.data}
+                reloadConfig={reloadConfig}
+                page={page}
+                setPage={setPage}
+                tab={tab}
+                setTab={setTab}
+                sections={sections}
+            />
+        </>
+    );
+};

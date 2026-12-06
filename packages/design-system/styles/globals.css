@@ -14,6 +14,10 @@
 @source "../providers/**/*.{ts,tsx}";
 
 @theme inline {
+    /* Additional text sizes */
+    --text-xxs: 0.625rem;
+    --text-xxs--line-height: calc(1 / 0.625);
+
     /* Semantic colour utilities: resolve from the active light/dark palette. */
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -201,95 +205,51 @@
     }
 
     --color-chart-line-primary: var(--chart-line-primary);
-
     --color-chart-line-secondary: var(--chart-line-secondary);
-
     --color-chart-brush-border: var(--chart-brush-border);
-
     --color-chart-tooltip-background: var(--chart-tooltip-background);
-
     --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
-
     --color-chart-tooltip-muted: var(--chart-tooltip-muted);
-
     --color-chart-scale-02: var(--chart-scale-02);
-
     --color-chart-scale-03: var(--chart-scale-03);
-
     --color-chart-scale-04: var(--chart-scale-04);
-
     --color-chart-scale-05: var(--chart-scale-05);
-
     --color-chart-segment-line: var(--chart-segment-line);
-
     --color-chart-segment-background: var(--chart-segment-background);
-
     --color-chart-marker-badge-foreground: var(--chart-marker-badge-foreground);
-
     --color-chart-marker-badge-background: var(--chart-marker-badge-background);
-
     --color-chart-indicator-secondary-color: var(
         --chart-indicator-secondary-color
     );
-
     --color-chart-indicator-color: var(--chart-indicator-color);
-
     --color-chart-scale-pattern-color: var(--chart-scale-pattern-color);
-
     --chart-scale-05: var(--chart-scale-05);
-
     --chart-scale-04: var(--chart-scale-04);
-
     --chart-scale-03: var(--chart-scale-03);
-
     --chart-scale-02: var(--chart-scale-02);
-
     --color-chart-scale-01: var(--chart-scale-01);
-
     --color-chart-scale-mix: var(--chart-scale-mix);
-
     --color-chart-label: var(--chart-label);
-
     --color-chart-marker-foreground: var(--chart-marker-foreground);
-
     --color-chart-marker-border: var(--chart-marker-border);
-
     --color-chart-marker-background: var(--chart-marker-background);
-
     --chart-tooltip-muted: var(--chart-tooltip-muted);
-
     --chart-tooltip-foreground: var(--chart-tooltip-foreground);
-
     --chart-tooltip-background: var(--chart-tooltip-background);
-
     --chart-brush-border: var(--chart-brush-border);
-
     --color-chart-grid: var(--chart-grid);
-
     --color-chart-crosshair: var(--chart-crosshair);
-
     --chart-line-secondary: var(--chart-line-secondary);
-
     --chart-line-primary: var(--chart-line-primary);
-
     --color-chart-foreground-muted: var(--chart-foreground-muted);
-
     --color-chart-foreground: var(--chart-foreground);
-
     --color-chart-background: var(--chart-background);
-
     --color-chart-negative: var(--chart-negative);
-
     --color-chart-positive: var(--chart-positive);
-
     --color-legend-track: var(--legend-track);
-
     --color-legend-muted-foreground: var(--legend-muted-foreground);
-
     --color-legend-muted: var(--legend-muted);
-
     --color-legend-foreground: var(--legend-foreground);
-
     --color-legend: var(--legend);
 }
 
@@ -670,6 +630,11 @@
     button:not(:disabled),
     [role="button"]:not(:disabled) {
         @apply cursor-pointer;
+    }
+
+    .text-xxs {
+        font-size: var(--text-xxs);
+        line-height: var(--tw-leading, var(--text-xxs--line-height));
     }
 }
 

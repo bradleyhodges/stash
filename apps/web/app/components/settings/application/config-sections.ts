@@ -38,6 +38,7 @@ export interface ConfigFieldDefinition {
     hideIfKeyIsFalse?: ConfigBooleanKey;
     advanced?: boolean;
 }
+
 export interface ConfigSectionDefinition {
     title: string;
     description: string;
@@ -45,15 +46,16 @@ export interface ConfigSectionDefinition {
     pushKeys?: boolean;
 }
 
-export const configTabs = [
+export const CONFIG_TABS = [
     { value: "general", label: "General" },
     { value: "integrations", label: "Integrations" },
     { value: "network", label: "Network" },
     { value: "providers", label: "Notifications" },
 ] as const;
-export type ConfigTab = (typeof configTabs)[number]["value"];
 
-export const configSections: Record<
+export type ConfigTab = (typeof CONFIG_TABS)[number]["value"];
+
+export const CONFIG_SECTIONS: Record<
     ConfigTab,
     readonly ConfigSectionDefinition[]
 > = {

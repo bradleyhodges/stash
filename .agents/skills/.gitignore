@@ -1,11 +1,4 @@
 # pnpm
 /pnpm-drizzle-kit-drizzle
-/pnpm-drizzle-kit-drizzle-generate
-/pnpm-drizzle-kit-drizzle-hints
-/pnpm-drizzle-kit-drizzle-migrations
-/pnpm-drizzle-kit-drizzle-output-modes
-/pnpm-drizzle-kit-drizzle-pull
-/pnpm-drizzle-kit-drizzle-push
-/pnpm-drizzle-kit-drizzle-responses-and-errors
 /ui-sdk
 # pnpm end

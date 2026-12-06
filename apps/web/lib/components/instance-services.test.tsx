@@ -11,8 +11,8 @@ import { act, type ComponentProps, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InstanceBrand } from "@/app/components/layout/instance-brand";
-import { BackupsPanel } from "@/app/components/settings/application/backups/backups-panel";
-import { ProPanel } from "@/app/components/settings/application/pro/pro-panel";
+import { BackupsPanel } from "@/app/components/settings/application/backups";
+import { ProPanel } from "@/app/components/settings/application/pro";
 import { instanceEntitlementsQueryKey } from "@/lib/instance-services/entitlements";
 
 // Vite loads SVGs as URLs; Next supplies their intrinsic dimensions at build time.

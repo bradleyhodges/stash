@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-import { ChannelPanel } from "../../app/components/settings/notifications/channel-panel";
+import { ChannelPanel } from "../../app/components/settings/notifications/preferences/channel";
 
 it.each(["admin", "user"] as const)(
     "Pro alert preference is explicit and visible only to administrators (%s)",

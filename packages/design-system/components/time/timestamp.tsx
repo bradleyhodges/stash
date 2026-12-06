@@ -32,6 +32,7 @@ const PRESETS_WITH_TIME = new Set<TimestampPreset>([
 ]);
 
 export type TimestampProps = {
+    children?: ReactNode;
     value: TemporalInput;
     /**
      * A Day.js-style token pattern such as `"D MMMM YYYY"`, or explicit `Intl`
@@ -68,6 +69,7 @@ export type TimestampProps = {
  * Austin and Auckland.
  */
 export const Timestamp = ({
+    children,
     value,
     format,
     preset,
@@ -116,20 +118,26 @@ export const Timestamp = ({
             }
             className={cn(className)}
         >
-            {formatTimestamp(parsed.epochMs, {
-                target: { zone: displayZone },
-                format,
-                preset: resolvedPreset,
-                locale,
-                hasTime: !isCalendarDate,
-                display,
-            })}
-            {abbreviation ? (
+            {children ? (
+                children
+            ) : (
                 <>
-                    {" "}
-                    <span data-slot="zone">{abbreviation}</span>
+                    {formatTimestamp(parsed.epochMs, {
+                        target: { zone: displayZone },
+                        format,
+                        preset: resolvedPreset,
+                        locale,
+                        hasTime: !isCalendarDate,
+                        display,
+                    })}
+                    {abbreviation ? (
+                        <>
+                            {" "}
+                            <span data-slot="zone">{abbreviation}</span>
+                        </>
+                    ) : null}
                 </>
-            ) : null}
+            )}
         </time>
     );
 

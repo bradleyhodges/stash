@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { CalendarPreferences } from "../../app/components/settings/preferences/calendar-preferences";
+import { CalendarPreferences } from "../../app/components/settings/preferences/calendar";
 import { DaysInQuarter } from "../../app/components/wealth/overview/days-in-quarter";
 import { CsrfProvider } from "../../app/context/csrf-provider";
 

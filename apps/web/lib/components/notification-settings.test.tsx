@@ -23,9 +23,9 @@ import {
     vi,
 } from "vitest";
 
-import { ApplicationPage } from "../../app/components/settings/application/application-page";
-import { DigestPreview } from "../../app/components/settings/digest/digest-preview";
-import { NotificationsPage } from "../../app/components/settings/notifications/notifications-page";
+import { ApplicationPage } from "../../app/components/settings/application";
+import { DigestPreview } from "../../app/components/settings/digest/preview";
+import { NotificationsPage } from "../../app/components/settings/notifications";
 import { SettingsRequestError } from "../notifications/settings-response";
 
 const api = vi.hoisted(() => ({

@@ -6,7 +6,7 @@ import {
     IconMessage,
 } from "@tabler/icons-react";
 
-export const channelDetails = {
+export const CHANNEL_DETAILS = {
     email: {
         title: "Email",
         icon: IconMail,

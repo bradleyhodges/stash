@@ -2,12 +2,15 @@
 
 import { Badge } from "@repo/design-system/components/badge";
 import Link from "next/link";
-
+import type { ReactElement } from "react";
 import { useVersion } from "@/app/hooks/queries/useVersion";
-
 import { FieldLayout } from "../../wealth/forms/field-layout";
 
-export function VersionStatus({ enabled }: { enabled: boolean }) {
+export const VersionStatus = ({
+    enabled,
+}: {
+    enabled: boolean;
+}): ReactElement => {
     const { data, isPending, error } = useVersion();
 
     if (isPending)
@@ -69,4 +72,4 @@ export function VersionStatus({ enabled }: { enabled: boolean }) {
             </div>
         </FieldLayout>
     );
-}
+};
