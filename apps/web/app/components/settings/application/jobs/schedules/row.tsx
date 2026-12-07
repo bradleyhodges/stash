@@ -29,7 +29,7 @@ export const JobSchedulesRow = ({
     return (
         <div
             id={`schedule-${schedule.id}`}
-            className="group text-body target:bg-info-soft grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-5 py-4 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6"
+            className="group text-body target:bg-info-soft border-b-kumo-line/60 focus-within:bg-primary/5 hover:bg-primary/5 grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b px-5 py-4 text-base transition-colors last:border-0 xl:gap-6"
         >
             <span
                 className="col-start-1 row-start-1 xl:col-start-auto xl:row-start-auto xl:text-base"
@@ -43,7 +43,7 @@ export const JobSchedulesRow = ({
                     )}
                 </div>
 
-                <p className="max-w-3xl text-xs text-kumo-subtle">
+                <p className="text-kumo-subtle max-w-3xl text-xs">
                     {schedule.description}
                 </p>
             </span>
@@ -61,7 +61,7 @@ export const JobSchedulesRow = ({
                         </code>
 
                         <span
-                            className="truncate text-xs text-kumo-subtle"
+                            className="text-kumo-subtle truncate text-xs"
                             title={cronstrue.toString(schedule.schedule)}
                         >
                             {cronstrue.toString(schedule.schedule)}
@@ -86,7 +86,7 @@ export const JobSchedulesRow = ({
                         />
                     )
                 ) : (
-                    <span className="text-sm text-kumo-subtle">
+                    <span className="text-kumo-subtle text-sm">
                         No automatic runs while scheduling is off.
                     </span>
                 )}
@@ -99,7 +99,7 @@ export const JobSchedulesRow = ({
                 {schedule.id === "backups" ? (
                     <Link
                         href="/settings/application#backups"
-                        className="text-sm text-primary underline underline-offset-4"
+                        className="text-primary text-sm underline underline-offset-4"
                     >
                         Manage backups
                     </Link>
@@ -111,11 +111,11 @@ export const JobSchedulesRow = ({
                             aria-label={`Run ${schedule.label} now`}
                             disabled={busy || unconfirmed}
                             onClick={() => run(schedule.id)}
-                            className="group/button overflow-hidden border! border-transparent bg-kumo-muted/40 hover:border-kumo-line! hover:bg-white"
+                            className="group/button bg-kumo-muted/40 hover:border-kumo-line! overflow-hidden border! border-transparent hover:bg-white"
                         >
                             <IconChevronsRight stroke={2} className="size-5" />
 
-                            <span className="-mr-[56px] w-[52px] text-sm opacity-0 transition-all duration-200 group-hover/button:mr-0 group-hover/button:opacity-100">
+                            <span className="-mr-14 w-13 text-sm opacity-0 transition-all duration-200 group-hover/button:mr-0 group-hover/button:opacity-100">
                                 Run now
                             </span>
                         </Button>

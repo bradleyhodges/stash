@@ -52,12 +52,12 @@ type DateFieldProps = InputFieldProps & {
 };
 export type FieldProps = DateFieldProps | InputFieldProps;
 
-function fieldControl(
+export const fieldControl = (
     id: string,
     hint: string | ReactNode | undefined,
     describedBy: string | undefined,
     binding: ReturnType<typeof useFieldBinding>,
-): FieldControl {
+): FieldControl => {
     return {
         id,
         "aria-describedby":
@@ -75,7 +75,7 @@ function fieldControl(
         },
         onBlur: () => binding.blur(),
     };
-}
+};
 
 export function Field({
     label,
