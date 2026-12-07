@@ -18,27 +18,32 @@ const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export type TrustProxy = (address: string, hop: number) => boolean;
 
-/** proxy-addr hands Fastify IPv4 peers in their IPv6-mapped form. */
-function unmapped(address: string): string {
-    return address.startsWith("::ffff:") && isIP(address.slice(7)) === 4
-        ? address.slice(7)
-        : address;
-}
-
-export function trustProxyFromEnv(
-    value = process.env.TRUST_PROXY,
-): false | TrustProxy {
+/**
+ * Builds the trusted proxy policy from a hop count or address ranges.
+ *
+ * @param value - The proxy policy setting, defaulting to TRUST_PROXY.
+ *
+ * @returns False for direct connections or a predicate for trusted proxies.
+ *
+ * @throws {Error} If an address or CIDR entry is malformed.
+ */
+export const trustProxyFromEnv = (
+    value: string | undefined = process.env.TRUST_PROXY,
+): false | TrustProxy => {
     const setting = value?.trim().toLowerCase();
     if (!setting || setting === "false" || setting === "0") return false;
+
+    // Interpret true as one proxy hop and decimal values as an explicit hop limit
     const hops =
         setting === "true" ? 1 : /^\d+$/.test(setting) ? Number(setting) : null;
     if (hops !== null) return (_address, hop) => hop < hops;
 
+    // Register validated addresses and subnets before trusting forwarded metadata
     const proxies = new BlockList();
     for (const entry of setting.split(",").map((part) => part.trim())) {
         const [address = "", prefix, ...extra] = entry.split("/");
         const family = isIP(address);
-        // Number('') and Number('-0') are 0, which would trust every peer.
+        // Reject ambiguous prefixes that could otherwise be read as a zero-width subnet
         const bits =
             prefix === undefined || !/^\d{1,3}$/.test(prefix)
                 ? undefined
@@ -64,32 +69,48 @@ export function trustProxyFromEnv(
 
         return !!family && proxies.check(peer, family === 6 ? "ipv6" : "ipv4");
     };
+};
+
+interface RequestPeer {
+    headers: Record<string, string | string[] | undefined>;
+    socket: { remoteAddress?: string | undefined };
 }
 
 /**
- * The host a handshake was addressed to, read the way Fastify's request.host reads it:
- * x-forwarded-host (its last entry) only from a peer TRUST_PROXY trusts, else Host.
+ * Resolves the handshake host using the same trusted-proxy rules as Fastify.
+ *
+ * @param req - The incoming handshake headers and peer address.
+ * @param trust - The policy for accepting a forwarded host from that peer.
+ *
+ * @returns The last forwarded host from a trusted peer or the direct host.
  */
-export function requestHost(
-    req: {
-        headers: Record<string, string | string[] | undefined>;
-        socket: { remoteAddress?: string | undefined };
-    },
+export const requestHost = (
+    req: RequestPeer,
     trust: false | TrustProxy = trustProxyFromEnv(),
-): string | undefined {
+): string | undefined => {
     const forwarded = req.headers["x-forwarded-host"];
     const peer = req.socket.remoteAddress;
 
-    if (typeof forwarded === "string" && trust && peer && trust(peer, 0)) {
+    if (typeof forwarded === "string" && trust && peer && trust(peer, 0))
         return forwarded.split(",").pop()?.trim();
-    }
+
     const host = req.headers.host;
 
     return typeof host === "string" ? host : undefined;
-}
+};
 
-/** Parse configured credentialed origins using the same serialization as browsers. */
-export const configuredOrigins = (value = process.env.CORS_ORIGIN): string[] =>
+/**
+ * Parses explicit credentialed origins using browser URL serialization.
+ *
+ * @param value - The comma-separated origins, defaulting to CORS_ORIGIN.
+ *
+ * @returns The normalized HTTP or HTTPS origins, excluding the public wildcard.
+ *
+ * @throws {Error} If an entry is malformed or contains credentials or a path.
+ */
+export const configuredOrigins = (
+    value: string | undefined = process.env.CORS_ORIGIN,
+): string[] =>
     (value ?? "")
         .split(",")
         .map((entry) => entry.trim())
@@ -110,22 +131,30 @@ export const configuredOrigins = (value = process.env.CORS_ORIGIN): string[] =>
         });
 
 /** CORS_ORIGIN=* lets any page read responses to requests that carry no cookie. */
-export function corsAllowsAnyOrigin(): boolean {
-    return (process.env.CORS_ORIGIN ?? "")
+export const corsAllowsAnyOrigin = (): boolean =>
+    (process.env.CORS_ORIGIN ?? "")
         .split(",")
         .some((entry) => entry.trim() === "*");
-}
 
-export function isTrustedOrigin(
+/**
+ * Checks the receiving host and the configured allowlist for an exact origin match.
+ *
+ * @param origin - The origin supplied by the browser.
+ * @param host - The receiving host under the proxy trust policy.
+ * @param origins - The allowed additional origins.
+ *
+ * @returns Whether the origin is permitted.
+ */
+export const isTrustedOrigin = (
     origin: string,
     host: string | undefined,
     origins: readonly string[] = configuredOrigins(),
-): boolean {
+): boolean => {
     if (host && (origin === `http://${host}` || origin === `https://${host}`))
         return true;
 
     return origins.includes(origin);
-}
+};
 
 interface RequestShape {
     method: string;
@@ -133,7 +162,14 @@ interface RequestShape {
     headers: Record<string, string | string[] | undefined>;
 }
 
-/** Require a trusted Origin or same-origin browser metadata before accepting a cookie-bearing write. */
+/**
+ * Requires trusted origin metadata for write requests that carry cookies.
+ *
+ * @param request - The method, receiving host and browser headers.
+ * @param origins - The explicit origin allowlist.
+ *
+ * @returns Whether the cookie-bearing write must be rejected as cross-site.
+ */
 export const isCrossSiteCookieWrite = (
     request: RequestShape,
     origins: readonly string[] = configuredOrigins(),
@@ -145,6 +181,13 @@ export const isCrossSiteCookieWrite = (
     const origin = request.headers.origin;
     if (typeof origin === "string")
         return !isTrustedOrigin(origin, request.host, origins);
-    // Cookies alone give no provenance when a browser or intermediary omits these headers.
+
+    // Require same-origin browser metadata when the Origin header is absent
     return request.headers["sec-fetch-site"] !== "same-origin";
 };
+
+/** Maps IPv4-mapped socket addresses to the IPv4 form used in the allowlist. */
+const unmapped = (address: string): string =>
+    address.startsWith("::ffff:") && isIP(address.slice(7)) === 4
+        ? address.slice(7)
+        : address;
