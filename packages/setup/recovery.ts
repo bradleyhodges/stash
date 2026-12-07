@@ -1,30 +1,48 @@
 import { z } from "zod";
-
 import { licenseKeySchema } from "./stash-pro/schema";
 
 export { isSecureOrigin as isSecureRecoveryOrigin } from "@repo/shared/secure-origin.ts";
 
 export const MAX_RECOVERY_UPLOAD_BYTES = 16 * 1024 ** 3;
-export const recoveryTransportMessage =
+
+const RECOVERY_TRANSPORT_MESSAGE =
     "Open Stash over HTTPS or on localhost to download a recovery key or restore a backup.";
 
-const encryptionKey = z.union([
+const ENCRYPTION_KEY_SCHEMA = z.union([
     z.literal(""),
     z.string().regex(/^[a-f0-9]{64}$/i),
 ]);
-const archiveSize = z.number().int().min(1).max(MAX_RECOVERY_UPLOAD_BYTES);
+
+const ARCHIVE_SIZE_SCHEMA = z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_RECOVERY_UPLOAD_BYTES);
+
+const TERMINAL_RECOVERY_PHASES: readonly string[] = [
+    "completed",
+    "failed",
+    "cancelled",
+];
+
+export { RECOVERY_TRANSPORT_MESSAGE as recoveryTransportMessage };
 
 /** Recovery input is transient; keys must never be persisted by browser state stores. */
 export const recoveryInputSchema = z.discriminatedUnion("source", [
-    z.strictObject({ source: z.literal("upload"), encryptionKey, archiveSize }),
+    z.strictObject({
+        source: z.literal("upload"),
+        encryptionKey: ENCRYPTION_KEY_SCHEMA,
+        archiveSize: ARCHIVE_SIZE_SCHEMA,
+    }),
     z.strictObject({
         source: z.literal("pro"),
-        encryptionKey,
+        encryptionKey: ENCRYPTION_KEY_SCHEMA,
         productKey: z
             .string()
             .trim()
             .pipe(licenseKeySchema)
-            .transform((value) =>
+            // Normalize accepted keys to the form used by Stash Pro
+            .transform((value: string): string =>
                 value
                     .replaceAll("-", "")
                     .toUpperCase()
@@ -32,6 +50,7 @@ export const recoveryInputSchema = z.discriminatedUnion("source", [
             ),
     }),
 ]);
+
 export type RecoveryInput = z.infer<typeof recoveryInputSchema>;
 
 export const recoveryErrorCodeSchema = z.enum([
@@ -52,6 +71,7 @@ export const recoveryErrorCodeSchema = z.enum([
     "cancelled",
     "recovery_required",
 ]);
+
 export type RecoveryErrorCode = z.infer<typeof recoveryErrorCodeSchema>;
 
 /** Only allowlisted progress crosses the anonymous operation-access boundary. */
@@ -75,14 +95,22 @@ export const recoveryStatusSchema = z.strictObject({
         .min(0)
         .max(MAX_RECOVERY_UPLOAD_BYTES)
         .optional(),
-    totalBytes: archiveSize.optional(),
+    totalBytes: ARCHIVE_SIZE_SCHEMA.optional(),
     errorCode: recoveryErrorCodeSchema.optional(),
 });
+
 export type RecoveryStatus = z.infer<typeof recoveryStatusSchema>;
+
 export const recoveryPollSchema = z.strictObject({
     operation: recoveryStatusSchema.nullable(),
 });
 
-/** Terminal operations no longer require automatic progress polling. */
+/**
+ * Check whether an anonymous recovery operation requires further polling.
+ *
+ * @param status - The validated status reported for the operation.
+ *
+ * @returns True when the operation reached a terminal phase.
+ */
 export const recoveryFinished = (status: RecoveryStatus): boolean =>
-    ["completed", "failed", "cancelled"].includes(status.phase);
+    TERMINAL_RECOVERY_PHASES.includes(status.phase);
