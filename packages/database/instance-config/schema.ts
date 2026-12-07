@@ -1,14 +1,36 @@
 import { z } from "zod/v4";
-
 import { validHolidayLocation } from "./location";
 
+export {
+    INSTANCE_CONFIG_KEYS as instanceConfigKeys,
+    SECRET_CONFIG_KEYS as secretConfigKeys,
+};
+
+const SECRET_CONFIG_KEYS = [
+    "stash_api_key",
+    "redbark_api_key",
+    "coinmarketcap_api_key",
+    "brandfetch_api_key",
+    "goldapi_api_key",
+    "openai_api_key",
+    "stash_pro_product_key",
+    "notify_email_resend_api_key",
+    "notify_sms_twilio_auth_token",
+    "notify_webpush_vapid_private_key",
+] as const satisfies readonly InstanceConfigKey[];
+
 const secret = z.string().trim().max(8192).default("");
+
 const email = z.union([z.literal(""), z.email().max(254)]).default("");
+
 const ipv4 = z.union([z.literal(""), z.ipv4()]);
+
 const ipv6 = z.union([z.literal(""), z.ipv6()]);
+
 const snowflake = z
     .union([z.literal(""), z.string().regex(/^\d{15,22}$/)])
     .default("");
+
 const httpUrl = z
     .url()
     .max(2048)
@@ -144,6 +166,7 @@ export const instanceConfigSchema = instanceConfigFields.superRefine(
                 message: "Choose a supported country and state or region",
             });
         }
+
         if (
             config.network_dns_cache_max_ttl !== -1 &&
             config.network_dns_cache_max_ttl < config.network_dns_cache_min_ttl
@@ -155,6 +178,8 @@ export const instanceConfigSchema = instanceConfigFields.superRefine(
                     "Maximum TTL must be at least the minimum, or -1 for no cap",
             });
         }
+
+        // An IPv4-only resolver needs an IPv4 server even if IPv6 addresses are saved
         const ipv4Servers = [
             config.network_custom_dns_resolver_ipv4_primary,
             config.network_custom_dns_resolver_ipv4_secondary,
@@ -178,47 +203,42 @@ export const instanceConfigSchema = instanceConfigFields.superRefine(
         }
     },
 );
+
 export type InstanceConfig = z.infer<typeof instanceConfigSchema>;
+
 export type InstanceConfigKey = keyof InstanceConfig;
-export const instanceConfigKeys = Object.keys(
+
+const INSTANCE_CONFIG_KEYS = Object.keys(
     instanceConfigFields.shape,
 ) as InstanceConfigKey[];
-export const secretConfigKeys = [
-    "stash_api_key",
-    "redbark_api_key",
-    "coinmarketcap_api_key",
-    "brandfetch_api_key",
-    "goldapi_api_key",
-    "openai_api_key",
-    "stash_pro_product_key",
-    "notify_email_resend_api_key",
-    "notify_sms_twilio_auth_token",
-    "notify_webpush_vapid_private_key",
-] as const satisfies readonly InstanceConfigKey[];
-export type SecretConfigKey = (typeof secretConfigKeys)[number];
+
+export type SecretConfigKey = (typeof SECRET_CONFIG_KEYS)[number];
+
 export type PublicInstanceConfig = Omit<InstanceConfig, SecretConfigKey>;
-// A partial edit must not apply the defaults used when reading a complete row.
+
+// Remove read defaults so omitted patch fields preserve stored values
 const patchFields = Object.fromEntries(
-    instanceConfigKeys.map((key) => [
+    INSTANCE_CONFIG_KEYS.map((key) => [
         key,
         instanceConfigFields.shape[key].removeDefault().optional(),
     ]),
 ) as unknown as {
     [K in InstanceConfigKey]: z.ZodOptional<z.ZodType<InstanceConfig[K]>>;
 };
+
 export const instanceConfigPatchSchema = z.strictObject({
     version: z.number().int().nonnegative(),
     values: z.strictObject(patchFields),
 });
+
 export type InstanceConfigPatch = z.infer<typeof instanceConfigPatchSchema>;
 
 /** A field's deployment override always matches its database column name. */
-export function configEnvironmentName(key: InstanceConfigKey) {
-    return `STASH_${key.toUpperCase()}`;
-}
+export const configEnvironmentName = (key: InstanceConfigKey): string =>
+    `STASH_${key.toUpperCase()}`;
 
-export function isSecretConfigKey(
+/** Identifies credential fields that are encrypted and excluded from public settings. */
+export const isSecretConfigKey = (
     key: InstanceConfigKey,
-): key is SecretConfigKey {
-    return (secretConfigKeys as readonly string[]).includes(key);
-}
+): key is SecretConfigKey =>
+    (SECRET_CONFIG_KEYS as readonly string[]).includes(key);

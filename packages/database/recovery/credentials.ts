@@ -1,11 +1,12 @@
 import "server-only";
 
 import type { Encryption } from "@repo/crypto/encryption";
-
 import {
     type SecretConfigKey,
     secretConfigKeys,
 } from "../instance-config/schema";
+
+const CONFIGURATION_SECRET_KEYS = new Set<string>(secretConfigKeys);
 
 /** The stored field and row owner whose authenticated purpose must match. */
 export type CredentialLocation =
@@ -18,8 +19,6 @@ export type CredentialRekeyer = (
     location: CredentialLocation,
 ) => string | null;
 
-const configurationSecrets = new Set<string>(secretConfigKeys);
-
 /** Authentication, ownership, and malformed input failures share a safe code. */
 export class CredentialRekeyError extends Error {
     readonly code = "credential_rekey_failed";
@@ -30,34 +29,6 @@ export class CredentialRekeyError extends Error {
         this.name = "CredentialRekeyError";
     }
 }
-
-/**
- * Derive the existing authenticated JSON purpose from a known column and owner.
- * Push credentials bind to the row's user, never its subscription identifier.
- */
-const credentialPurpose = (location: CredentialLocation): string => {
-    if (location.kind === "instance-config") {
-        if (!configurationSecrets.has(location.key)) {
-            throw new CredentialRekeyError();
-        }
-
-        return `instance-config:${location.key}`;
-    }
-
-    if (typeof location.user !== "string" || location.user.length === 0) {
-        throw new CredentialRekeyError();
-    }
-
-    switch (location.kind) {
-        case "stripe":
-            return `stash:stripe:${location.user}`;
-        case "discord":
-        case "push":
-            return `stash:notifications:${location.kind}:${location.user}`;
-        default:
-            throw new CredentialRekeyError();
-    }
-};
 
 /**
  * Build a pure, fail-closed transformation for current encrypted database values.
@@ -79,12 +50,15 @@ export const createCredentialRekeyer = (
     source: Encryption,
     destination: Encryption,
 ): CredentialRekeyer => {
-    return (value, location) => {
+    return (
+        value: string | null,
+        location: CredentialLocation,
+    ): string | null => {
         try {
             const purpose = credentialPurpose(location);
             if (value === null || value === "") return value;
 
-            // Authenticate before interpreting any stored credential or owner binding.
+            // Authenticate before interpreting any stored credential or owner binding
             const plaintext = source.decrypt(value);
             const payload: unknown = JSON.parse(plaintext);
             if (
@@ -95,14 +69,39 @@ export const createCredentialRekeyer = (
                 payload.purpose !== purpose ||
                 !("value" in payload) ||
                 typeof payload.value !== "string"
-            ) {
+            )
                 throw new CredentialRekeyError();
-            }
 
-            // Preserve all authenticated text, including whitespace and nested JSON values.
+            // Preserve all authenticated text, including whitespace and nested JSON values
             return destination.encrypt(plaintext);
         } catch {
             throw new CredentialRekeyError();
         }
     };
+};
+
+/**
+ * Derive the existing authenticated JSON purpose from a known column and owner.
+ * Push credentials bind to the row's user, never its subscription identifier.
+ */
+const credentialPurpose = (location: CredentialLocation): string => {
+    if (location.kind === "instance-config") {
+        if (!CONFIGURATION_SECRET_KEYS.has(location.key))
+            throw new CredentialRekeyError();
+
+        return `instance-config:${location.key}`;
+    }
+
+    if (typeof location.user !== "string" || location.user.length === 0)
+        throw new CredentialRekeyError();
+
+    switch (location.kind) {
+        case "stripe":
+            return `stash:stripe:${location.user}`;
+        case "discord":
+        case "push":
+            return `stash:notifications:${location.kind}:${location.user}`;
+        default:
+            throw new CredentialRekeyError();
+    }
 };

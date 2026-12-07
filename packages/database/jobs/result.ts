@@ -5,8 +5,19 @@ import {
     jobResultErrorCodes,
 } from "./types";
 
-/** Persist only bounded aggregate counters; provider text, identifiers and URLs never enter history. */
-export function sanitizeJobResult(result: JobResult): JobCompletion {
+const MAX_JOB_COUNT = 1_000_000_000;
+
+const JOB_OUTCOMES = [
+    "completed",
+    "deferred",
+    "skipped",
+    "busy",
+    "partial",
+    "failed",
+];
+
+/** Shapes the bounded outcome, counters and error code for durable job history. */
+export const sanitizeJobResult = (result: JobResult): JobCompletion => {
     const counts: JobCompletion["counts"] = {};
     for (const key of jobCountKeys) {
         const count = result.counts?.[key];
@@ -15,17 +26,11 @@ export function sanitizeJobResult(result: JobResult): JobCompletion {
             Number.isSafeInteger(count) &&
             count >= 0
         )
-            counts[key] = Math.min(count, 1_000_000_000);
+            counts[key] = Math.min(count, MAX_JOB_COUNT);
     }
-    const outcomes = [
-        "completed",
-        "deferred",
-        "skipped",
-        "busy",
-        "partial",
-        "failed",
-    ];
-    let status: JobCompletion["status"] = outcomes.includes(result.status)
+
+    // Failed or uncertain work takes precedence over the runner's reported status
+    let status: JobCompletion["status"] = JOB_OUTCOMES.includes(result.status)
         ? result.status
         : "failed";
     if ((counts.failed ?? 0) > 0 || (counts.uncertain ?? 0) > 0)
@@ -40,4 +45,4 @@ export function sanitizeJobResult(result: JobResult): JobCompletion {
             ? { errorCode }
             : {}),
     };
-}
+};
