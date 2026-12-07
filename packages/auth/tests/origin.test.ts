@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
-
 import type { NextApiRequest, NextApiResponse } from "next";
 import { NextRequest } from "next/server";
 import NextAuth, { type NextAuthOptions } from "next-auth";
 import { encode, getToken } from "next-auth/jwt";
 import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
 import CredentialsProvider from "next-auth/providers/credentials";
-
 import {
     authMiddlewareRedirect,
     authOptionsForOrigin,
@@ -87,14 +85,35 @@ test("session cookie expiration follows signed persistence while retaining cooki
     ]);
 });
 
-async function authRequest(
+interface AuthResponse {
+    status: number;
+    body: Record<string, unknown>;
+    headers: Map<string, string | string[] | number>;
+    cookies: string[];
+    jar: Record<string, string>;
+}
+
+/**
+ * Exercise the real NextAuth handler with an in-memory request and response.
+ *
+ * @param origin - The configured public origin.
+ * @param action - The NextAuth action path segments.
+ * @param body - The optional POST form fields.
+ * @param cookieJar - The cookies submitted by the fixture browser.
+ * @param cookieNames - The cookie names used for session selection.
+ * @param options - The authentication configuration under test.
+ *
+ * @returns The response body, headers and parsed cookies.
+ */
+const authRequest = async (
     origin: string,
     action: string[],
     body?: Record<string, string>,
     cookieJar: Record<string, string> = {},
-    cookieNames = Object.keys(cookieJar),
+    cookieNames: string[] = Object.keys(cookieJar),
     options: NextAuthOptions = base,
-) {
+): Promise<AuthResponse> => {
+    // Capture response values without opening a listening socket
     const headers = new Map<string, string | string[] | number>();
     let responseBody: unknown;
     const response = {
@@ -126,6 +145,8 @@ async function authRequest(
             return this;
         },
     };
+
+    // Preserve the internal proxy host separately from the configured public origin
     const request = {
         method: body ? "POST" : "GET",
         query: { nextauth: action },
@@ -142,6 +163,8 @@ async function authRequest(
         response as unknown as NextApiResponse,
         authOptionsForOrigin(options, origin, cookieNames),
     );
+
+    // Parse the returned Set-Cookie headers for subsequent fixture requests
     const rawCookies = headers.get("set-cookie");
     const cookies = Array.isArray(rawCookies) ? rawCookies : [];
     const jar = Object.fromEntries(
@@ -163,7 +186,7 @@ async function authRequest(
         cookies,
         jar,
     };
-}
+};
 
 test("real credential sign-in stamps restore epoch and session refresh plus proxy reject old same-secret cookies", async () => {
     let epoch: string | null = null;
