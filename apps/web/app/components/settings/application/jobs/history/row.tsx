@@ -41,6 +41,7 @@ const LONG_RUNNING_JOB_THRESHOLD_MS = 5 * 60 * 1_000; // 5 minutes
 export const JobHistoryRow = ({
     run,
     job,
+    busy,
     cancel,
 }: {
     run: JobRun;
@@ -59,6 +60,7 @@ export const JobHistoryRow = ({
     const displayZone = accountZone ?? viewerZone;
     const now = dayjs();
     const isRunning = run.status === "running";
+    const canCancel = activeRun(run) && cancel !== undefined;
     const startedAt = parseTemporal(run.started_at)?.epochMs;
     const finishedAt = parseTemporal(run.finished_at)?.epochMs;
     const startedWithinLastHour =
@@ -89,7 +91,7 @@ export const JobHistoryRow = ({
     return (
         <div
             id={`history-${run.job_id}`}
-            className="group text-body target:bg-info-soft grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-5 py-4 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6"
+            className="group text-body target:bg-info-soft border-b-kumo-line/60 focus-within:bg-primary/5 hover:bg-primary/5 grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b px-5 py-4 text-base transition-colors last:border-0 xl:gap-6"
         >
             <span
                 className="col-start-1 row-start-1 flex flex-row items-center gap-2 xl:col-start-auto xl:row-start-auto xl:text-base"
@@ -106,8 +108,8 @@ export const JobHistoryRow = ({
                                     className="z-0 size-5"
                                 />
 
-                                <span className="group-hover:bg-f3f6fe! absolute right-0 bottom-0 z-1 flex size-3.5 items-center justify-center rounded-full bg-white dark:bg-kumo-base">
-                                    <Spinner className="size-2.5 text-primary" />
+                                <span className="group-hover:bg-f3f6fe! dark:bg-kumo-base absolute right-0 bottom-0 z-1 flex size-3.5 items-center justify-center rounded-full bg-white">
+                                    <Spinner className="text-primary size-2.5" />
                                 </span>
                             </div>
                         </TooltipTrigger>
@@ -128,6 +130,12 @@ export const JobHistoryRow = ({
                         <Tooltip>
                             <TooltipTrigger
                                 delay={250}
+                                aria-label={summaryItems
+                                    .map(
+                                        ({ count, label }) =>
+                                            `${count} ${label}`,
+                                    )
+                                    .join(", ")}
                                 className="h-5 min-h-[unset]! cursor-help"
                             >
                                 <span className="flex flex-row items-center gap-2 text-xs">
@@ -137,7 +145,7 @@ export const JobHistoryRow = ({
 
                                         return (
                                             <span
-                                                className="flex flex-row items-center gap-0.5 text-kumo-subtle"
+                                                className="text-kumo-subtle flex flex-row items-center gap-0.5"
                                                 key={label}
                                             >
                                                 <Icon
@@ -257,10 +265,12 @@ export const JobHistoryRow = ({
                         </Badge>
                     </TooltipTrigger>
 
-                    {isRunning && (
+                    {canCancel && (
                         <Button
                             variant="secondary"
                             size="sm"
+                            aria-label="Cancel run"
+                            disabled={busy || !!run.cancel_requested_at}
                             className="group/button flex h-7! min-h-[unset]! shrink-0! items-center! justify-center! gap-0 overflow-hidden bg-red-300/10 text-center text-red-950! ring-red-300/20! transition-all hover:bg-red-600/5! hover:text-red-700! hover:ring-red-600/10!"
                             onClick={() => cancel?.(run)}
                         >
@@ -291,7 +301,7 @@ export const JobHistoryRow = ({
             </span>
 
             <span
-                className="col-start-1 row-start-4 text-sm text-kumo-subtle xl:col-start-auto xl:row-start-auto"
+                className="text-kumo-subtle col-start-1 row-start-4 text-sm xl:col-start-auto xl:row-start-auto"
                 data-slot="started-cell"
             >
                 <Timestamp
@@ -306,7 +316,7 @@ export const JobHistoryRow = ({
             </span>
 
             <span
-                className="col-start-1 row-start-5 flex flex-row flex-wrap items-center gap-1 text-sm text-kumo-subtle xl:col-start-auto xl:row-start-auto"
+                className="text-kumo-subtle col-start-1 row-start-5 flex flex-row flex-wrap items-center gap-1 text-sm xl:col-start-auto xl:row-start-auto"
                 data-slot="finished-cell"
             >
                 <Timestamp value={run.finished_at} preset="dateTime">
@@ -317,7 +327,7 @@ export const JobHistoryRow = ({
             </span>
 
             <span
-                className="col-start-1 row-start-5 text-sm text-kumo-subtle xl:col-start-auto xl:row-start-auto"
+                className="text-kumo-subtle col-start-1 row-start-5 text-sm xl:col-start-auto xl:row-start-auto"
                 data-slot="duration-cell"
             >
                 {!isRunning && runDurationMs != null && runDurationMs >= 0 ? (

@@ -7,6 +7,19 @@ vi.stubEnv(
 );
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+// jsdom has no hit testing for the OTP input's password-manager badge check
+Object.defineProperty(document, "elementFromPoint", {
+    configurable: true,
+    value: (): null => null,
+});
+
+// Searchable menus scroll options into view in a layout-capable browser
+Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    writable: true,
+    value: (): void => {},
+});
+
 // Next's font loaders run at build time and cannot execute in jsdom.
 vi.mock("@repo/design-system/fonts", () => ({
     fonts: "test-fonts",
