@@ -4,11 +4,9 @@ import {
     IconCreditCard,
 } from "@tabler/icons-react";
 import type { JSX } from "react";
-import { UrlTabs } from "../shared/url-tabs";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { Workspace } from "../shared/workspace";
-import { FireSection } from "./fire";
-import { LoanSection } from "./loan";
+import { PlanningTabs } from "./tabs";
 import { TaxSection } from "./tax";
 
 export const PlanningPage = (): JSX.Element => (
@@ -17,11 +15,7 @@ export const PlanningPage = (): JSX.Element => (
         title="Planning"
         description="Compare scenarios in your reporting currency. Salary and tax calculations use Australian rules and AUD. Results are estimates."
     >
-        <UrlTabs
-            values={["tax", "fire", "loan"]}
-            defaultValue="tax"
-            className="min-w-0 gap-5"
-        >
+        <PlanningTabs>
             <ViewTabsList
                 label="Planning tools"
                 items={[
@@ -61,14 +55,6 @@ export const PlanningPage = (): JSX.Element => (
             <ViewTabsPanel value="tax" keepMounted>
                 <TaxSection />
             </ViewTabsPanel>
-
-            <ViewTabsPanel value="fire" keepMounted>
-                <FireSection />
-            </ViewTabsPanel>
-
-            <ViewTabsPanel value="loan" keepMounted>
-                <LoanSection />
-            </ViewTabsPanel>
-        </UrlTabs>
+        </PlanningTabs>
     </Workspace>
 );

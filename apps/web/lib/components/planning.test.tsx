@@ -1,5 +1,6 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import {
     afterEach,
     beforeAll,
@@ -93,6 +94,22 @@ afterEach(async () => {
 async function render(node: ReactNode) {
     await act(async () => root.render(node));
 }
+
+/** Advance jsdom history and wait for the subscribed tab state to update. */
+const traverseHistory = async (
+    direction: "back" | "forward",
+): Promise<void> => {
+    await act(async () => {
+        const popped = new Promise<void>((resolve) => {
+            window.addEventListener("popstate", () => resolve(), {
+                once: true,
+            });
+        });
+        window.history[direction]();
+        await popped;
+    });
+};
+
 function button(text: string) {
     const found = Array.from(
         container.querySelectorAll<HTMLButtonElement>("button"),
@@ -295,19 +312,86 @@ describe("planning scenarios", () => {
         expect(button("Load saved assumptions").disabled).toBe(true);
     });
 
-    it("retains calculator drafts across tabs and mounts one FIRE query owner", async () => {
+    it("loads calculators on selection and retains their drafts across tabs", async () => {
+        window.history.replaceState({}, "", "/planning");
         await render(<PlanningPage />);
+
+        // The default page renders Salary & tax without mounting either calculator.
         expect(container.querySelector("h1")?.textContent).toBe("Planning");
-        expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(3);
-        expect(mocks.wealth).toHaveBeenCalledTimes(1);
-        expect(mocks.plan).toHaveBeenCalledTimes(1);
+        expect(container.textContent).not.toContain("Annual interest rate");
+        expect(mocks.wealth).not.toHaveBeenCalled();
+        expect(mocks.plan).not.toHaveBeenCalled();
+
+        const tax = button("Salary & tax");
+        const fire = button("Financial independence");
+        await act(async () => {
+            tax.focus();
+            tax.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "ArrowRight",
+                    bubbles: true,
+                }),
+            );
+        });
+        expect(document.activeElement).toBe(fire);
+        expect(tax.getAttribute("aria-selected")).toBe("true");
+        expect(mocks.wealth).not.toHaveBeenCalled();
+
         await enter("Salary or pay rate", "80,000.");
         await act(async () => button("Loan payoff").click());
+        await act(async () => vi.dynamicImportSettled());
         await enter("Annual interest rate", "6.");
+        expect(mocks.wealth).not.toHaveBeenCalled();
+        expect(mocks.plan).not.toHaveBeenCalled();
+
+        // FIRE starts its connected queries only after the tab is selected.
+        await act(async () => button("Financial independence").click());
+        await act(async () => vi.dynamicImportSettled());
+        expect(mocks.wealth).toHaveBeenCalledWith(1, "planning");
+        expect(mocks.plan).toHaveBeenCalled();
+        await enter("Accessible portfolio", "123000");
+
         await act(async () => button("Salary & tax").click());
         expect(input("Salary or pay rate").value).toBe("80,000.");
+
         await act(async () => button("Loan payoff").click());
         expect(input("Annual interest rate").value).toBe("6.");
+
+        await act(async () => button("Financial independence").click());
+        expect(input("Accessible portfolio").value).toBe("123,000");
+    });
+
+    it("opens a direct loan hash and restores the active tool through browser history", async () => {
+        window.history.replaceState({}, "", "/planning?from=budget#loan");
+
+        // URL fragments reach the client only, so the server still renders tax.
+        const serverMarkup = renderToString(<PlanningPage />);
+        expect(serverMarkup).toContain("Salary or pay rate");
+        expect(serverMarkup).not.toContain("Annual interest rate");
+
+        await render(<PlanningPage />);
+        await act(async () => vi.dynamicImportSettled());
+
+        expect(button("Loan payoff").getAttribute("aria-selected")).toBe(
+            "true",
+        );
+        await enter("Annual interest rate", "6.");
+        expect(mocks.wealth).not.toHaveBeenCalled();
+
+        await act(async () => button("Salary & tax").click());
+        expect(window.location.search).toBe("?from=budget");
+        expect(window.location.hash).toBe("#tax");
+
+        await traverseHistory("back");
+        expect(button("Loan payoff").getAttribute("aria-selected")).toBe(
+            "true",
+        );
+        expect(input("Annual interest rate").value).toBe("6.");
+
+        await traverseHistory("forward");
+        expect(button("Salary & tax").getAttribute("aria-selected")).toBe(
+            "true",
+        );
     });
 
     it("calculates annual tax with editable assumptions and removes estimates for an invalid amount", async () => {
