@@ -114,7 +114,7 @@ export const FinancialAdviceStep = (): ReactElement => {
                     </SetupSubHeading>
                 </div>
 
-                <div className="border-kumo-line bg-accent/20 relative rounded-xl border">
+                <div className="relative rounded-xl border border-kumo-line bg-accent/20">
                     <ScrollArea className="h-64">
                         <TermsContent />
 

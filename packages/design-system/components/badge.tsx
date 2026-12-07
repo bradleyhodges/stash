@@ -16,7 +16,7 @@ export const Badge = ({
                 variant === "ghost" && "bg-kumo-line! text-gray-800!",
                 variant === "destructive" && "text-red-700!",
                 variant === "outline" &&
-                    "border-kumo-line border bg-white! dark:bg-slate-900!",
+                    "border border-kumo-line bg-white! dark:bg-slate-900!",
                 className,
             )}
             {...props}

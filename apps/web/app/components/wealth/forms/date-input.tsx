@@ -159,7 +159,7 @@ export const DateInput = ({
                             variant="ghost"
                             size="base"
                             shape="square"
-                            className="absolute inset-y-0 inset-e-0 h-9 w-11 rounded-s-none hover:bg-primary/10 hover:text-primary"
+                            className="inset-e-0 absolute inset-y-0 h-9 w-11 rounded-s-none hover:bg-primary/10 hover:text-primary"
                             disabled={props.disabled || props.readOnly}
                             aria-label={`Choose ${label.toLowerCase()}`}
                         >
