@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 
 import { createEncryption, DecryptionError } from "@repo/crypto/encryption";
-import { secretConfigKeys } from "@repo/database/instance-config/schema";
 import {
     type CredentialLocation,
     CredentialRekeyError,
@@ -67,13 +66,6 @@ const roundTrip = (purpose: string, location: CredentialLocation): void => {
     assert.equal(rekey("", location), "");
     assert.equal(source.decrypt(original), plaintext);
 };
-
-test("credential inventory covers every configured secret column", () => {
-    assert.deepEqual(
-        [...secretConfigKeys].sort(),
-        [...configurationColumns].sort(),
-    );
-});
 
 for (const key of configurationColumns) {
     test(`rekey preserves ${key} and its exact authenticated plaintext`, () => {

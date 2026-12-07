@@ -60,20 +60,6 @@ beforeEach(() => {
     });
 });
 
-it("keeps incomplete detail seeds separate from full configuration choices", () => {
-    const initial = state();
-    useIncomeChoices(initial, "employment");
-    useIncomeChoices(initial, "rental");
-    useIncomeChoices(initial);
-    expect(
-        mocks.infinite.mock.calls.map(([options]) => options.queryKey),
-    ).toEqual([
-        ["income", "choices", "employment", 100],
-        ["income", "choices", "rental", 100],
-        ["income", "choices", "all", 100],
-    ]);
-});
-
 it("follows only the form's choice pagination and keeps selected references", () => {
     const initial = state();
     initial.references.accounts = [

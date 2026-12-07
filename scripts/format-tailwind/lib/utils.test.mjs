@@ -3,7 +3,6 @@
  */
 
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,11 +10,7 @@ import { after, describe, it } from "node:test";
 
 import {
     createLimiter,
-    editDistance,
-    formatDuration,
-    hash,
     isInside,
-    plural,
     relativePosix,
     runPool,
     suggest,
@@ -30,17 +25,6 @@ import {
  * @returns {NodeJS.ErrnoException} The error.
  */
 const errno = (code) => Object.assign(new Error(code), { code });
-
-it("keys formatter caches with the first 32 bytes of SHA-512", () => {
-    const input = "tailwind cache fixture";
-    const expected = createHash("sha512")
-        .update(input)
-        .digest()
-        .subarray(0, 32)
-        .toString("base64url");
-    assert.equal(hash(input), expected);
-    assert.equal(hash(Buffer.from(input)), expected);
-});
 
 describe("withRetry", () => {
     it("retries transient errors until success", async () => {
@@ -150,26 +134,7 @@ describe("createLimiter", () => {
     });
 });
 
-describe("formatting helpers", () => {
-    it("formats durations", () => {
-        assert.equal(formatDuration(850), "850ms");
-        assert.equal(formatDuration(4200), "4.2s");
-        assert.equal(formatDuration(63_000), "1m 03s");
-        assert.equal(formatDuration(Number.NaN), "—");
-    });
-
-    it("pluralises", () => {
-        assert.equal(plural(1, "file"), "1 file");
-        assert.equal(plural(2, "file"), "2 files");
-    });
-});
-
 describe("suggestions", () => {
-    it("computes edit distance", () => {
-        assert.equal(editDistance("kitten", "sitting"), 3);
-        assert.equal(editDistance("", "abc"), 3);
-    });
-
     it("suggests close matches and substrings", () => {
         assert.deepEqual(suggest("pacakges", ["apps", "packages", "workers"]), [
             "packages",

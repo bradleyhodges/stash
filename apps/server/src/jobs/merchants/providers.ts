@@ -130,7 +130,7 @@ export const validAbn = (value: string | null): string | null => {
  *
  * @throws {EnrichmentError} If the body is missing or exceeds the limit.
  */
-export const bodyBytes = async (
+const bodyBytes = async (
     response: Response,
     limit: number,
 ): Promise<Buffer> => {

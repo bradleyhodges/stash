@@ -226,11 +226,24 @@ test("wrong keys and modified header, nonce, ciphertext or tag reject before ret
     }
 });
 
-test("truncated archives fail before returning a reader", async (t) => {
+test("rejects a truncated authenticated archive before handing off a reader", async (t) => {
     const f = await fixture(t);
-    for (const size of [0, 7, 19, 35]) {
-        await writeFile(f.archive, Buffer.alloc(size));
-        await assert.rejects(readArchive(f.archive, randomBytes(32)));
+    const key = Buffer.alloc(32, 42);
+    await writeFile(f.input, "A restore depends on this payload");
+    await encryptArchive(f.input, f.archive, key);
+
+    // Preserve the format and header while simulating a download cut short during the tag
+    const complete = await readFile(f.archive);
+    await writeFile(f.archive, complete.subarray(0, -1));
+
+    const file = await open(f.archive, "r");
+    try {
+        await assert.rejects(
+            openAuthenticatedArchive(file, key),
+            /authenticate/i,
+        );
+    } finally {
+        await file.close();
     }
 });
 

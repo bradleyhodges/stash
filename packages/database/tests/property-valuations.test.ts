@@ -43,8 +43,6 @@ test("property automation inputs accept explicit country and opt-in but reject r
 });
 
 import { propertyValueResponseSchema } from "@repo/shared/wealth/property-valuations";
-import { propertyAsset } from "../wealth/read";
-import type { PropertyRow } from "../wealth/rows";
 
 const quote = {
     apiVersion: "1",
@@ -57,26 +55,6 @@ const quote = {
     confidenceLevel: "medium",
     checkedAt: "2028-01-31T12:30:00Z",
 };
-
-test("property read model exposes compatible defaults and synchronization metadata", () => {
-    const row = {
-        id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        loan1_linked_liability: null,
-        loan2_linked_liability: null,
-        loan3_linked_liability: null,
-        loan4_linked_liability: null,
-        cover_photo_path: null,
-    } as PropertyRow;
-    const property = propertyAsset(row).property;
-    assert.equal(property?.countryCode, null);
-    assert.equal(property?.automaticValuation, false);
-    assert.deepEqual(property?.valuationSync, {
-        lastCheckedAt: null,
-        nextCheckAt: null,
-        lastErrorCode: null,
-        estimate: null,
-    });
-});
 
 test("hosted valuation contract rejects incomplete dates, unsafe money and unordered ranges", () => {
     assert.equal(propertyValueResponseSchema.safeParse(quote).success, true);

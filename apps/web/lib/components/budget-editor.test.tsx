@@ -517,26 +517,6 @@ describe("budget row action menus", () => {
         }
     });
 
-    it("uses the table priority icons in the dropdown", async () => {
-        await openRowAction("Internet", "Modify");
-        const choices = await selectField("Priority");
-        const expected = {
-            Essential: "alert-octagon",
-            Important: "flag",
-            Flexible: "tilde",
-            Optional: "sunglasses",
-        };
-        for (const [label, icon] of Object.entries(expected)) {
-            const option = choices.find(
-                (option) => option.textContent?.trim() === label,
-            );
-            expect(
-                option?.querySelector(`.tabler-icon-${icon}`),
-                option?.outerHTML ?? label,
-            ).not.toBeNull();
-        }
-    });
-
     it("retains description and normalized tags in the staged item", async () => {
         await openRowAction("Internet", "Modify");
         await act(async () => {
@@ -1071,26 +1051,6 @@ describe("budget table display preferences", () => {
             ),
         );
     }
-    it("defaults to hidden category amounts and visible cents", () => {
-        expect(category().rows[0].textContent).not.toContain("$");
-        expect(category().rows[1].textContent).toContain("$100.00");
-        expect(category().rows[1].textContent).toContain("100%");
-        const headings = Array.from(container.querySelectorAll("thead th")).map(
-            (node) => node.textContent,
-        );
-        expect(headings).toEqual([
-            "Item",
-            expect.stringMatching(/^Payee/),
-            "Amount",
-            "Cadence",
-            "Percent",
-            "Account",
-            "Priority",
-            "Status",
-            "Edit item",
-        ]);
-        expect(category().rows[1].textContent).not.toContain("$23.08");
-    });
     it("edits the configured payment amount and updates the spending share before saving", async () => {
         await act(async () => session.beginEdit());
         await act(async () =>

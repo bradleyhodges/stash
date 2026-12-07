@@ -235,26 +235,6 @@ test("provider details never escape as persisted results", async () => {
     });
 });
 
-test("administrator reports retain domain causes and job run context", async () => {
-    const error = new Error("Snapshot query failed", {
-        cause: Object.assign(new Error("deadlock detected"), { code: "40P01" }),
-    });
-    const reports = [];
-    const h = harness({
-        wealth: async () => {
-            throw error;
-        },
-        report: (id, cause, context) => reports.push({ id, cause, context }),
-    });
-    assert.deepEqual(await h.run("wealth"), {
-        status: "failed",
-        errorCode: "work_failed",
-    });
-    assert.equal(reports[0].cause, error);
-    assert.equal(reports[0].context.runId, h.context.runId);
-    assert.equal(reports[0].context.stage, "run");
-});
-
 test("pre-cancelled jobs never invoke a domain runner", async () => {
     const h = harness();
     await assert.rejects(

@@ -10,9 +10,9 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconEye, IconEyeOff } from "@tabler/icons-react";
-import { type ReactElement, useEffect, useId, useMemo, useState } from "react";
+import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useController } from "react-hook-form";
-import zxcvbn from "zxcvbn";
+import type { ZXCVBNResult } from "zxcvbn";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
@@ -20,6 +20,28 @@ import { useFieldErrorAnimation } from "./use-field-error-animation";
 const PASSWORD_REVEAL_MS = 10_000;
 
 const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const;
+
+type PasswordStrength =
+    | ZXCVBNResult
+    | {
+          score: 0;
+          feedback: string[];
+      };
+
+type ZxcvbnFn = typeof import("zxcvbn");
+
+// Module-level cache so repeated keystrokes and multiple PasswordFields share one download
+let zxcvbnPromise: Promise<ZxcvbnFn> | null = null;
+const loadZxcvbn = (): Promise<ZxcvbnFn> => {
+    if (!zxcvbnPromise) {
+        zxcvbnPromise = import("zxcvbn").then((mod) =>
+            typeof mod === "function"
+                ? mod
+                : (mod as unknown as { default: ZxcvbnFn }).default,
+        );
+    }
+    return zxcvbnPromise;
+};
 
 type InputFieldName = {
     [Key in keyof FormSchema]-?: NonNullable<FormSchema[Key]> extends
@@ -57,15 +79,18 @@ export const PasswordField = ({
     >): ReactElement => {
     const id = useId();
     const [isVisible, setIsVisible] = useState<boolean>(false);
+    const [strength, setStrength] = useState<PasswordStrength | null>(null);
+    const latestPasswordRef = useRef<string | undefined>(undefined);
+
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef, stopErrorAnimation } =
         useFieldErrorAnimation<HTMLDivElement>(control, fieldState.invalid);
     const password = typeof field.value === "string" ? field.value : undefined;
+    latestPasswordRef.current = password;
 
     useEffect(() => {
         if (!isVisible) return;
 
-        // Cancel the reveal timer when the password is hidden or the field unmounts
         const timeout = setTimeout(
             () => setIsVisible(false),
             PASSWORD_REVEAL_MS,
@@ -74,15 +99,31 @@ export const PasswordField = ({
         return () => clearTimeout(timeout);
     }, [isVisible]);
 
-    const strength = useMemo(() => {
-        if (!checkPasswordStrength || !password) return null;
+    useEffect(() => {
+        if (!checkPasswordStrength || !password) {
+            setStrength(null);
+            return;
+        }
 
-        return /.{12,}/.test(password)
-            ? zxcvbn(password)
-            : {
-                  score: 0,
-                  feedback: ["Password must be at least 12 characters long"],
-              };
+        if (password.length < 12) {
+            setStrength({
+                score: 0,
+                feedback: ["Password must be at least 12 characters long"],
+            });
+            return;
+        }
+
+        let cancelled = false;
+
+        loadZxcvbn()?.then((zxcvbn) => {
+            if (!cancelled && latestPasswordRef.current === password) {
+                setStrength(zxcvbn(password));
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
     }, [checkPasswordStrength, password]);
 
     return (
@@ -103,6 +144,13 @@ export const PasswordField = ({
                 <Input
                     {...props}
                     {...field}
+                    onFocus={(event) => {
+                        // Start fetching the chunk in the background as soon as the user focuses
+                        if (checkPasswordStrength) {
+                            void loadZxcvbn();
+                        }
+                        props?.onFocus?.(event);
+                    }}
                     onChange={(event) => {
                         const value = event.target.value;
                         clearErrors(name);

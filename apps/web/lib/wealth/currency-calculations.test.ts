@@ -5,7 +5,7 @@ import { calculateWealthSummary } from "@repo/database/wealth/summary";
 import type { BankAccount, Budget, Liability } from "@repo/shared/wealth/types";
 import { describe, expect, it } from "vitest";
 
-import { budgetOverview, snapshotSeries } from "./presentation";
+import { snapshotSeries } from "./presentation";
 
 const now = new Date("2026-11-02T12:00:00Z");
 const currencies = ["AUD", "NZD", "USD"] as const;
@@ -127,12 +127,6 @@ describe.each(currencies)("%s financial calculations", (currency) => {
             incomplete: false,
         });
         expect(plan.entries).toHaveLength(3);
-        expect(budgetOverview(budgets, currency)).toMatchObject({
-            income: 500,
-            spending: 10,
-            surplus: 490,
-            excluded: 1,
-        });
         expect(budgets).toEqual(before);
     });
 

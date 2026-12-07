@@ -1,16 +1,14 @@
 "use client";
 
+import dayjs from "@repo/dayjs";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
     Timestamp,
     useDisplayFormats,
 } from "@repo/design-system/components/time";
-import dayjs from "dayjs";
 import { useId } from "react";
-
 import type { Transaction } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
-
 import { AccountLabel } from "../shared/account-label";
 
 export function PaymentChoice({

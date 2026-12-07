@@ -358,6 +358,21 @@ describe("super contribution and package accounting", () => {
 });
 
 describe("Medicare family and surcharge calculations", () => {
+    it("applies the single resident's Medicare phase-in in the annual estimate", () => {
+        const boundaries = [
+            [28_011, 0],
+            [28_012, 0.1],
+            [35_013, 700.2],
+            [35_014, 700.28],
+        ] as const;
+
+        for (const [salary, levy] of boundaries)
+            expect(estimate({ year: "2025-26", salary })).toMatchObject({
+                taxableIncome: salary,
+                medicareLevy: levy,
+            });
+    });
+
     it("allocates the whole family reduction when a spouse has no levy", () => {
         const household = {
             ...initial,
