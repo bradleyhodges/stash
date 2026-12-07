@@ -4,12 +4,12 @@ const root = new URL("../", import.meta.url);
 const spec = JSON.parse(
     await readFile(new URL("spec/openapi.json", root), "utf8"),
 );
-const banner =
+const GENERATED_BANNER =
     "// Generated from spec/openapi.json. Run pnpm generate; do not edit.\n";
 const quote = JSON.stringify;
 const comment = (text) =>
     text ? `/** ${text.replaceAll("*/", "* /")} */\n` : "";
-const supported = new Set([
+const SUPPORTED_SCHEMA_KEYWORDS = new Set([
     "$ref",
     "type",
     "properties",
@@ -39,15 +39,27 @@ const supported = new Set([
     "deprecated",
 ]);
 
-function type(schema) {
+/**
+ * Translate the supported OpenAPI schema keywords to a TypeScript type expression.
+ *
+ * @param {object | boolean} schema - A component or nested schema from the API contract.
+ *
+ * @returns {string} The generated type expression.
+ *
+ * @throws {Error} If the published schema uses an unsupported keyword or type.
+ */
+const type = (schema) => {
     if (schema === true) return "unknown";
     if (schema === false) return "never";
     for (const key of Object.keys(schema)) {
-        if (!supported.has(key))
+        if (!SUPPORTED_SCHEMA_KEYWORDS.has(key))
             throw new Error(`Unsupported schema keyword: ${key}`);
     }
+
     if (schema.nullable)
         return `(${type({ ...schema, nullable: false })}) | null`;
+
+    // Keep local references symbolic so recursive schemas remain finite
     if (schema.$ref) {
         const name = schema.$ref.replace("#/components/schemas/", "");
         if (!Object.hasOwn(spec.components.schemas, name))
@@ -55,6 +67,8 @@ function type(schema) {
 
         return `Schemas[${quote(name)}]`;
     }
+
+    // Preserve composition and multiplicity before handling individual type names
     if (schema.enum) return schema.enum.map(quote).join(" | ");
     for (const [key, separator] of [
         ["anyOf", " | "],
@@ -79,7 +93,7 @@ function type(schema) {
         case "number":
             return "number";
         case "array":
-            // Preserve grouping for union items. Biome removes redundant parentheses.
+            // Preserve grouping for union items and let Biome remove redundant parentheses
             return `(${type(schema.items ?? {})})[]`;
         case "object": {
             const fields = Object.entries(schema.properties ?? {}).map(
@@ -106,9 +120,9 @@ function type(schema) {
         default:
             throw new Error(`Unsupported type ${schema.type}`);
     }
-}
+};
 
-let types = `${banner}export interface Schemas {\n`;
+let types = `${GENERATED_BANNER}export interface Schemas {\n`;
 for (const [name, schema] of Object.entries(spec.components.schemas))
     types += `${comment(schema.description)}${quote(name)}: ${type(schema)};\n`;
 types += "}\n";
@@ -197,8 +211,8 @@ for (const [path, pathItem] of Object.entries(spec.paths)) {
     }
 }
 types += `}\nexport type OperationId = keyof Operations;\nexport type Input<K extends OperationId> = Operations[K]["input"];\nexport type Output<K extends OperationId> = Operations[K]["output"];\n`;
-const endpoints = `${banner}export const API_VERSION = ${quote(spec.info.version)};\nexport const endpoints = ${JSON.stringify(definitions, null, 4)} as const;\n`;
-const client = `${banner}import { RedbarkTransport, type RequestArgs } from "./transport.ts";\n/** Full Redbark v2 API. Credentials are supplied explicitly and never read at import time. */\nexport class RedbarkClient extends RedbarkTransport {\n${methods.join("\n")}\n}\n`;
+const endpoints = `${GENERATED_BANNER}export const API_VERSION = ${quote(spec.info.version)};\nexport const endpoints = ${JSON.stringify(definitions, null, 4)} as const;\n`;
+const client = `${GENERATED_BANNER}import { RedbarkTransport, type RequestArgs } from "./transport.ts";\n/** Full Redbark v2 API. Credentials are supplied explicitly and never read at import time. */\nexport class RedbarkClient extends RedbarkTransport {\n${methods.join("\n")}\n}\n`;
 for (const [name, content] of [
     ["types.ts", types],
     ["endpoints.ts", endpoints],
