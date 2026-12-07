@@ -345,6 +345,10 @@ button {
     font-weight: var(--font-weight-bold);
 }
 
+.recharts-responsive-container * {
+    outline: none !important;
+}
+
 /* The shared base forces light controls; keep native inputs and scrollbars in sync. */
 :root[data-mode="dark"] * {
     color-scheme: dark;
@@ -640,8 +644,4 @@ html {
 
 .animate-stretch-bounce {
     animation: stretchBounce 1.4s cubic-bezier(0.5, 1, 0.89, 1) infinite 0.4s;
-}
-
-.recharts-responsive-container * {
-    outline: none !important;
 }

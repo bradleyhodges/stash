@@ -235,7 +235,6 @@ export const ProPanel = (): ReactElement => {
                             busy={task.busy}
                             refresh={refresh}
                             activate={activate}
-                            configured={status.instanceId !== null}
                         />
                     )}
                 </div>

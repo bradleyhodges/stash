@@ -38,7 +38,6 @@ type SummaryProps = {
     busy: boolean;
     refresh: () => void;
     activate: ActivationFormProps["activate"];
-    configured: boolean;
 };
 
 export const ProStatusSummary = ({
@@ -48,7 +47,6 @@ export const ProStatusSummary = ({
     busy,
     refresh,
     activate,
-    configured,
 }: SummaryProps): ReactElement => {
     const state = STATES[status.state];
     const trial = status.subscriptionStatus === "trialing";
