@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, type ReactNode } from "react";
+import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-
 import { CurrencyField } from "@/app/components/wealth/forms/currency-field";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
 import { useCashFlow } from "@/lib/transactions/client";
@@ -16,6 +15,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 let root: Root;
 let container: HTMLDivElement;
 let client: QueryClient;
+
 beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     container = document.createElement("div");
@@ -23,6 +23,7 @@ beforeEach(() => {
     root = createRoot(container);
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
+
 afterEach(async () => {
     await act(async () => root.unmount());
     client.clear();
@@ -31,7 +32,7 @@ afterEach(async () => {
 });
 
 /** Exercise the public provider while keeping the account's query cache mounted. */
-const render = async (currency: string, children: ReactNode) =>
+const render = async (currency: string, children: ReactNode): Promise<void> =>
     act(async () => {
         root.render(
             <QueryClientProvider client={client}>
@@ -51,7 +52,7 @@ const render = async (currency: string, children: ReactNode) =>
     });
 
 /** Show only server-labelled report data so a provider update cannot relabel old amounts. */
-const Reports = () => {
+const Reports = (): ReactElement => {
     const wealth = useWealth(1, "overview");
     const budget = useBudgetPlan();
     const flow = useCashFlow({
@@ -74,6 +75,14 @@ const Reports = () => {
     );
 };
 
+/** Waits for React to commit the reports after the query cache updates. */
+const expectReportLabels = async (labels: string): Promise<void> => {
+    await vi.waitFor(async () => {
+        await act(async () => {});
+        expect(container.textContent).toBe(labels);
+    });
+};
+
 it("keeps wealth, budget and cash-flow caches separate when currency changes", async () => {
     let currency = "AUD";
     let pending = false;
@@ -87,21 +96,21 @@ it("keeps wealth, budget and cash-flow caches separate when currency changes", a
         });
     });
     vi.stubGlobal("fetch", request);
+
     await render("AUD", <Reports />);
-    await act(async () =>
-        vi.waitFor(() => expect(client.isFetching()).toBe(0)),
-    );
-    expect(container.textContent).toBe("AUD AUD AUD");
+    await expectReportLabels("AUD AUD AUD");
+
     currency = "NZD";
     pending = true;
     await render("NZD", <Reports />);
     expect(container.textContent).toBe("Loading Loading Loading");
     expect(complete).toHaveLength(3);
+
     await act(async () => {
         for (const finish of complete) finish();
-        await vi.waitFor(() => expect(client.isFetching()).toBe(0));
     });
-    expect(container.textContent).toBe("NZD NZD NZD");
+    await expectReportLabels("NZD NZD NZD");
+
     await render("AUD", <Reports />);
     expect(container.textContent).toBe("AUD AUD AUD");
     expect(request).toHaveBeenCalledTimes(6);
