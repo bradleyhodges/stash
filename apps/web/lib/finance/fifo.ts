@@ -1,6 +1,16 @@
 import { heldOverTwelveMonths, parseDateOnly } from "./dates";
 import { boundedNumber } from "./validation";
 
+const MAX_TRADES = 10_000;
+
+const MIN_TRADE_UNITS = 1e-10;
+
+const MAX_TRADE_UNITS = 1e12;
+
+const MAX_TRADE_VALUE = 1e12;
+
+const EARLIEST_TRADE_DATE = "1999-09-22";
+
 export interface FifoTrade {
     id: string;
     holdingId: string;
@@ -11,6 +21,7 @@ export interface FifoTrade {
     fees: number;
     date: string;
 }
+
 interface FifoLot {
     acquisitionId: string;
     acquired: string;
@@ -21,6 +32,7 @@ interface FifoLot {
     /** Holding period only; other CGT eligibility conditions are not inferred. */
     heldOverTwelveMonths: boolean;
 }
+
 interface FifoSale {
     tradeId: string;
     holdingId: string;
@@ -31,6 +43,7 @@ interface FifoSale {
     gain: number;
     lots: FifoLot[];
 }
+
 interface FifoSummary {
     currency: string;
     netProceeds: number;
@@ -40,6 +53,7 @@ interface FifoSummary {
     capitalLosses: number;
     longHeldGains: number;
 }
+
 export interface FifoResult {
     sales: FifoSale[];
     summary: FifoSummary[];
@@ -50,92 +64,70 @@ export interface FifoResult {
         costBase: number;
     }[];
 }
+
 interface OpenLot {
     trade: FifoTrade;
     units: bigint;
     unitCost: number;
 }
 
-/** Number's decimal representation is the input contract; exact counters preserve mixed-scale lots. */
-function decimalUnits(value: number): {
-    coefficient: bigint;
-    decimals: number;
-} {
-    const [mantissa, exponent = "0"] = value.toString().split("e");
-    const fraction = mantissa.split(".")[1] ?? "";
-    const decimals = fraction.length - Number(exponent);
-    const coefficient = BigInt(mantissa.replace(".", ""));
-
-    return decimals < 0
-        ? { coefficient: coefficient * 10n ** BigInt(-decimals), decimals: 0 }
-        : { coefficient, decimals };
+interface OpenHolding {
+    currency: string;
+    lots: OpenLot[];
 }
 
-/** Complete history only. Sort dates ascending; caller order explicitly resolves trades on the same day.
- * Brokerage enters buy cost and reduces sale proceeds. No discount or tax-year loss offsets are applied.
+/**
+ * Matches each disposal against the earliest available acquisition lots.
+ *
+ * Same-day trades keep the caller's order. Brokerage increases the acquisition
+ * cost and reduces disposal proceeds. The result precedes tax discounts and loss offsets.
+ *
+ * @param trades - The complete acquisition and disposal history for the holdings.
+ * @param options - Whether the caller has confirmed that the trade history is complete.
+ *
+ * @returns The matched disposals, totals by currency and remaining cost base.
+ *
+ * @throws {RangeError} If the inputs are invalid, the history is incomplete or a sale exceeds available units.
  */
-export function calculateFifo(
+export const calculateFifo = (
     trades: readonly FifoTrade[],
     options: { historyComplete: boolean },
-): FifoResult {
+): FifoResult => {
     if (!options.historyComplete)
         throw new RangeError(
             "FIFO requires the complete acquisition and disposal history, not a paginated subset.",
         );
-    if (trades.length > 10_000)
+    if (trades.length > MAX_TRADES)
         throw new RangeError("FIFO supports up to 10,000 trades per scenario.");
-    const ids = new Set<string>();
-    const currencies = new Map<string, string>();
-    for (const trade of trades) {
-        if (!trade.id || ids.has(trade.id))
-            throw new RangeError("Each trade must have a unique ID.");
-        ids.add(trade.id);
-        if (!trade.holdingId || !/^[A-Z]{3}$/.test(trade.currency))
-            throw new RangeError(
-                "Each holding requires an ID and three-letter currency.",
-            );
-        if (
-            currencies.has(trade.holdingId) &&
-            currencies.get(trade.holdingId) !== trade.currency
-        )
-            throw new RangeError(
-                "A holding's currency cannot change across trades.",
-            );
-        currencies.set(trade.holdingId, trade.currency);
-        if (trade.side !== "buy" && trade.side !== "sell")
-            throw new RangeError("Select a buy or sell trade.");
-        boundedNumber(trade.units, "Units", 1e-10, 1e12);
-        boundedNumber(trade.price, "Unit price");
-        boundedNumber(trade.fees, "Brokerage");
-        parseDateOnly(trade.date);
-        if (trade.date < "1999-09-22")
-            throw new RangeError(
-                "Pre-22 September 1999 acquisitions and indexation are outside this FIFO scenario.",
-            );
-        if (trade.units * trade.price > 1e12)
-            throw new RangeError(
-                "Trade value exceeds the supported calculation range.",
-            );
-    }
-    const unitParts = trades.map((trade) => decimalUnits(trade.units));
-    const decimals = Math.max(0, ...unitParts.map((parts) => parts.decimals));
+
+    validateFifoTrades(trades);
+
+    // Use the finest decimal scale in the history so fractional lots can be matched exactly
+    const tradeUnits = trades.map((trade) => ({
+        trade,
+        ...decimalUnits(trade.units),
+    }));
+    const decimals = Math.max(0, ...tradeUnits.map((parts) => parts.decimals));
     const factor = 10n ** BigInt(decimals);
-    const quantities = new Map(
-        trades.map((trade, index) => [
-            trade.id,
-            unitParts[index].coefficient *
-                10n ** BigInt(decimals - unitParts[index].decimals),
-        ]),
+    const toUnits = (quantity: bigint): number =>
+        Number(quantity) / Number(factor);
+
+    // Stable sorting preserves the submitted order for trades on the same day
+    tradeUnits.sort((left, right) =>
+        left.trade.date.localeCompare(right.trade.date),
     );
-    const toUnits = (quantity: bigint) => Number(quantity) / Number(factor);
-    const holdings = new Map<string, OpenLot[]>();
+    const holdings = new Map<string, OpenHolding>();
     const sales: FifoSale[] = [];
-    for (const trade of [...trades].sort((left, right) =>
-        left.date.localeCompare(right.date),
-    )) {
-        const open = holdings.get(trade.holdingId) ?? [];
-        holdings.set(trade.holdingId, open);
-        const quantity = quantities.get(trade.id)!;
+
+    for (const { trade, coefficient, decimals: tradeDecimals } of tradeUnits) {
+        const holding = holdings.get(trade.holdingId) ?? {
+            currency: trade.currency,
+            lots: [],
+        };
+        holdings.set(trade.holdingId, holding);
+        const open = holding.lots;
+        const quantity = coefficient * 10n ** BigInt(decimals - tradeDecimals);
+
         if (trade.side === "buy") {
             open.push({
                 trade,
@@ -145,26 +137,26 @@ export function calculateFifo(
             });
             continue;
         }
+
+        // Allow only rounding noise on an otherwise fully covered disposal
         const available = open.reduce((sum, lot) => sum + lot.units, 0n);
-        // Only a near-equal oversell gets numeric-input tolerance; unrelated inventory cannot enlarge it.
         const tolerance = Number.EPSILON * trade.units * 4;
         if (quantity > available && toUnits(quantity - available) > tolerance)
             throw new RangeError(
                 `Trade ${trade.id} sells more units than the recorded acquisitions.`,
             );
+
+        // Consume the oldest open lots and assign the final proceeds residual to the last match
         const netProceeds = trade.units * trade.price - trade.fees;
-        // biome-ignore lint/complexity/useMathMinMax: Math.min cannot compare bigint quantities.
         let required = quantity < available ? quantity : available;
         let allocatedProceeds = 0;
         const lots: FifoLot[] = [];
         for (const lot of open) {
             if (required === 0n) break;
-            // biome-ignore lint/complexity/useMathMinMax: Lot matching must retain bigint precision.
             const matched = required < lot.units ? required : lot.units;
             if (matched === 0n) continue;
             const units = toUnits(matched);
             const costBase = units * lot.unitCost;
-            // The final match receives the residual so lot proceeds reconcile to the disposal total.
             const proceeds =
                 matched === required
                     ? netProceeds - allocatedProceeds
@@ -185,6 +177,7 @@ export function calculateFifo(
             lot.units -= matched;
             required -= matched;
         }
+
         const costBase = lots.reduce((sum, lot) => sum + lot.costBase, 0);
         sales.push({
             tradeId: trade.id,
@@ -197,6 +190,8 @@ export function calculateFifo(
             lots,
         });
     }
+
+    // Keep realised totals separate by currency and tax holding period
     const summary = new Map<string, FifoSummary>();
     for (const sale of sales) {
         const totals = summary.get(sale.currency) ?? {
@@ -223,9 +218,9 @@ export function calculateFifo(
     return {
         sales,
         summary: [...summary.values()],
-        remaining: [...holdings].map(([holdingId, lots]) => ({
+        remaining: [...holdings].map(([holdingId, { currency, lots }]) => ({
             holdingId,
-            currency: currencies.get(holdingId)!,
+            currency,
             units: toUnits(lots.reduce((sum, lot) => sum + lot.units, 0n)),
             costBase: lots.reduce(
                 (sum, lot) => sum + toUnits(lot.units) * lot.unitCost,
@@ -233,4 +228,70 @@ export function calculateFifo(
             ),
         })),
     };
-}
+};
+
+/**
+ * Checks trade identities, currency consistency and the supported calculation bounds.
+ *
+ * @param trades - The caller's acquisition and disposal history.
+ *
+ * @throws {RangeError} If a trade is invalid or uses a currency different from its holding.
+ */
+const validateFifoTrades = (trades: readonly FifoTrade[]): void => {
+    const ids = new Set<string>();
+    const currencies = new Map<string, string>();
+
+    for (const trade of trades) {
+        if (!trade.id || ids.has(trade.id))
+            throw new RangeError("Each trade must have a unique ID.");
+        ids.add(trade.id);
+
+        // Each holding has a single denomination throughout the scenario
+        if (!trade.holdingId || !/^[A-Z]{3}$/.test(trade.currency))
+            throw new RangeError(
+                "Each holding requires an ID and three-letter currency.",
+            );
+        const currency = currencies.get(trade.holdingId);
+        if (currency !== undefined && currency !== trade.currency)
+            throw new RangeError(
+                "A holding's currency cannot change across trades.",
+            );
+        currencies.set(trade.holdingId, trade.currency);
+
+        // Reject unsupported values before converting units to exact counters
+        if (trade.side !== "buy" && trade.side !== "sell")
+            throw new RangeError("Select a buy or sell trade.");
+        boundedNumber(trade.units, "Units", MIN_TRADE_UNITS, MAX_TRADE_UNITS);
+        boundedNumber(trade.price, "Unit price");
+        boundedNumber(trade.fees, "Brokerage");
+        parseDateOnly(trade.date);
+        if (trade.date < EARLIEST_TRADE_DATE)
+            throw new RangeError(
+                "Pre-22 September 1999 acquisitions and indexation are outside this FIFO scenario.",
+            );
+        if (trade.units * trade.price > MAX_TRADE_VALUE)
+            throw new RangeError(
+                "Trade value exceeds the supported calculation range.",
+            );
+    }
+};
+
+/**
+ * Splits the number's decimal representation without rounding through floating-point arithmetic.
+ *
+ * @param value - The validated trade quantity.
+ *
+ * @returns The integer coefficient and the number of decimal places it represents.
+ */
+const decimalUnits = (
+    value: number,
+): { coefficient: bigint; decimals: number } => {
+    const [mantissa, exponent = "0"] = value.toString().split("e");
+    const fraction = mantissa.split(".")[1] ?? "";
+    const decimals = fraction.length - Number(exponent);
+    const coefficient = BigInt(mantissa.replace(".", ""));
+
+    return decimals < 0
+        ? { coefficient: coefficient * 10n ** BigInt(-decimals), decimals: 0 }
+        : { coefficient, decimals };
+};
