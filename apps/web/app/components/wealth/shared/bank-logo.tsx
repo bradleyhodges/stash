@@ -8,6 +8,9 @@ import { type ReactElement, useState } from "react";
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { getSafeImageSource } from "@/lib/wealth/image-source";
 
+const MAX_CACHED_LOGO_HOSTS = 256;
+const LOGO_DOMAINS = new Map<string, string | null>();
+
 type BankLogoProps = {
     src?: string | null;
     className?: string;
@@ -149,20 +152,35 @@ const getLogoCandidates = (
     ];
 };
 
-/** Reduce provider asset hosts to a registered domain using the public suffix parser. */
+/**
+ * Resolves the registered domain for a safe external logo source.
+ *
+ * @param source - The validated image path or URL.
+ * @returns The registered domain, if the public suffix parser recognizes one.
+ */
 const getRootDomain = (source: string | null): string | null => {
     if (!source || source.startsWith("/")) return null;
 
-    const parseResult = parseDomain(fromUrl(source));
+    // Many rows share an institution host even when the image paths and queries differ
+    const host = fromUrl(source);
+    if (typeof host !== "string") return null;
 
-    if (
-        parseResult.type === ParseResultType.Listed &&
-        parseResult.domain !== undefined
-    ) {
-        const { domain, topLevelDomains } = parseResult;
+    const cached = LOGO_DOMAINS.get(host);
+    if (cached !== undefined) return cached;
 
-        return `${domain}.${topLevelDomains.join(".")}`;
+    const result = parseDomain(host);
+    const domain =
+        result.type === ParseResultType.Listed && result.domain !== undefined
+            ? `${result.domain}.${result.topLevelDomains.join(".")}`
+            : null;
+
+    // Hold a bounded set of hostnames and cache unlisted results as well
+    if (LOGO_DOMAINS.size >= MAX_CACHED_LOGO_HOSTS) {
+        const oldest = LOGO_DOMAINS.keys().next();
+        if (!oldest.done) LOGO_DOMAINS.delete(oldest.value);
     }
 
-    return null;
+    LOGO_DOMAINS.set(host, domain);
+
+    return domain;
 };

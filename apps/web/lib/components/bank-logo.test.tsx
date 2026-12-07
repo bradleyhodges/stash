@@ -12,6 +12,17 @@ import {
 
 import { BankLogo } from "../../app/components/wealth/shared/bank-logo";
 
+const parseHost = vi.hoisted(() => vi.fn());
+
+vi.mock("parse-domain", async (load) => {
+    const original = await load<typeof import("parse-domain")>();
+
+    return {
+        ...original,
+        parseDomain: parseHost.mockImplementation(original.parseDomain),
+    };
+});
+
 vi.mock("@/app/context/instance-config", () => ({
     useInstanceIdentity: () => ({
         currency: "AUD",
@@ -79,6 +90,60 @@ async function failCurrentImage() {
 }
 
 describe("BankLogo", () => {
+    it("reuses suffix lookups for the same host and keeps private-only images on the instance", async () => {
+        parseHost.mockClear();
+
+        await act(async () =>
+            root.render(
+                <>
+                    <BankLogo
+                        src="https://assets.logo-cache.example.co.nz/logo.png?size=28"
+                        privateLookupOnly
+                    />
+
+                    <BankLogo
+                        src="https://assets.logo-cache.example.co.nz/brand.webp?size=56"
+                        privateLookupOnly
+                    />
+                </>,
+            ),
+        );
+
+        expect(
+            [...container.querySelectorAll("img")].map((img) =>
+                img.getAttribute("src"),
+            ),
+        ).toEqual(Array(2).fill("/_core/logos?domain=example.co.nz"));
+        expect(parseHost).toHaveBeenCalledExactlyOnceWith(
+            "assets.logo-cache.example.co.nz",
+        );
+
+        // A missing shared image must never fall through to an external provider
+        await act(async () => {
+            for (const img of container.querySelectorAll("img"))
+                img.dispatchEvent(new Event("error"));
+        });
+
+        expect(container.querySelector("img")).toBeNull();
+        expect(container.querySelectorAll("svg")).toHaveLength(2);
+    });
+
+    it.each([
+        [
+            "https://www.食狮.公司.cn/logo.png",
+            "/_core/logos?domain=xn--85x722f.xn--55qx5d.cn",
+        ],
+        ["https://host.unlisted/logo.png", "https://host.unlisted/logo.png"],
+        ["/images/bank.svg", "/images/bank.svg"],
+    ])(
+        "preserves registered, unlisted, and local sources (%s)",
+        async (source, expected) => {
+            await act(async () => root.render(<BankLogo src={source} />));
+
+            expect(image().getAttribute("src")).toBe(expected);
+        },
+    );
+
     it("defaults to the instance logo cache before website providers", async () => {
         await act(async () =>
             root.render(
