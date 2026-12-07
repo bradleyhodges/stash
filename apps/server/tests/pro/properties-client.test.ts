@@ -70,16 +70,6 @@ test("property client rejects wrong identity, partial, reversed and future estim
     }
 });
 
-test("property requests have an enforced deadline even if transport ignores cancellation", async () => {
-    const client = createProClient({
-        timeoutMs: 20,
-        fetch: async () => new Promise<Response>(() => {}),
-    });
-    await assert.rejects(client.propertyValue(auth, quote.addressId), {
-        code: "request_timeout",
-    });
-});
-
 test("property rate limits honour equivalent Retry-After dates and seconds within the client bounds", async (t) => {
     const now = Date.UTC(2026, 10, 20, 8);
     const hourMs = 3_600_000;

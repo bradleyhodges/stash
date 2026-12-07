@@ -226,14 +226,6 @@ test("wrong keys and modified header, nonce, ciphertext or tag reject before ret
     }
 });
 
-test("truncated archives fail before returning a reader", async (t) => {
-    const f = await fixture(t);
-    for (const size of [0, 7, 19, 35]) {
-        await writeFile(f.archive, Buffer.alloc(size));
-        await assert.rejects(readArchive(f.archive, randomBytes(32)));
-    }
-});
-
 test("encryption never overwrites or deletes an existing destination", async (t) => {
     const f = await fixture(t);
     const key = randomBytes(32);

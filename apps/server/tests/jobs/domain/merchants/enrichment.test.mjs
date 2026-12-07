@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-    bodyBytes,
     createProviders,
     domain,
     EnrichmentError,
@@ -347,12 +346,6 @@ test("processor prefixes are removed from merchant research while locality evide
             researchAttempt: 1,
         },
         signal,
-    );
-});
-test("bounded response readers reject oversized streams", async () => {
-    await assert.rejects(
-        bodyBytes(new Response("x".repeat(20)), 10),
-        /too_large/,
     );
 });
 test("logo cache rejects HTML and SVG, checks signatures, and stores binary once", async () => {

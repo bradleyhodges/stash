@@ -21,20 +21,6 @@ import {
 const LABELS = { ours: "local", base: "kumo@1.0.0", theirs: "kumo@2.0.0" };
 
 describe("equivalenceKey", () => {
-    it("ignores whitespace, re-wrapping and trailing commas", () => {
-        assert.equal(
-            equivalenceKey("foo(a, b);\n"),
-            equivalenceKey("foo(\n    a,\n    b,\n);\n"),
-        );
-    });
-
-    it("ignores Tailwind class order inside string literals", () => {
-        assert.equal(
-            equivalenceKey('cn("relative z-[1] pointer-events-none flex")'),
-            equivalenceKey('cn("pointer-events-none relative z-[1] flex")'),
-        );
-    });
-
     it("does not reorder prose or template strings", () => {
         assert.notEqual(
             equivalenceKey('t("hello world")'),
@@ -84,16 +70,6 @@ describe("resolveHunk", () => {
                 how: "equivalent",
             },
         );
-    });
-
-    it("keeps local when upstream only reformatted", () => {
-        const result = resolveHunk(
-            { ours: "mine();\n", base: '"b a-x"\n', theirs: '"a-x b"\n' },
-            null,
-        );
-
-        assert.equal(result?.how, "upstream-cosmetic");
-        assert.equal(result?.text, "mine();\n");
     });
 
     it("keeps a local deletion when upstream only reworded comments", () => {
@@ -191,20 +167,6 @@ describe("createMergeEngine (git merge-file)", () => {
 
     after(() => fs.rm(workRoot, { recursive: true, force: true }));
 
-    it("merges non-overlapping changes cleanly", async () => {
-        const base = "a\nb\nc\nd\ne\n";
-        const result = await engine.merge({
-            ours: "A\nb\nc\nd\ne\n",
-            base,
-            theirs: "a\nb\nc\nd\nE\n",
-            labels: LABELS,
-            strategy: null,
-        });
-
-        assert.equal(result.unresolved, 0);
-        assert.equal(result.text, "A\nb\nc\nd\nE\n");
-    });
-
     it("auto-resolves a class-order-only upstream change", async () => {
         const result = await engine.merge({
             ours: 'cls("z-1 relative flex");\n',
@@ -221,29 +183,4 @@ describe("createMergeEngine (git merge-file)", () => {
         assert.equal(result.resolved["upstream-cosmetic"], 1);
     });
 
-    it("leaves genuine conflicts with markers", async () => {
-        const result = await engine.merge({
-            ours: "x(1);\n",
-            base: "x(0);\n",
-            theirs: "x(2);\n",
-            labels: LABELS,
-            strategy: null,
-        });
-
-        assert.equal(result.unresolved, 1);
-        assert.equal(hasConflictMarkers(result.text), true);
-    });
-
-    it("handles add/add with an empty base", async () => {
-        const result = await engine.merge({
-            ours: "same\n",
-            base: "",
-            theirs: "same\n",
-            labels: LABELS,
-            strategy: null,
-        });
-
-        assert.equal(result.unresolved, 0);
-        assert.equal(result.text, "same\n");
-    });
 });

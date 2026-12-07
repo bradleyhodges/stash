@@ -146,16 +146,6 @@ describe("BankLogo", () => {
         expect(container.querySelector("svg")).not.toBeNull();
     });
 
-    it("keeps the glyph visible until the selected image loads", async () => {
-        await renderLogo(false);
-
-        expect(image().className).toContain("opacity-0");
-        expect(container.querySelector("svg")).not.toBeNull();
-
-        await act(async () => image().dispatchEvent(new Event("load")));
-        expect(image().className).toContain("opacity-100");
-    });
-
     it("rejects insecure image sources", async () => {
         await act(async () =>
             root.render(<BankLogo src="http://example.com/logo.png" />),

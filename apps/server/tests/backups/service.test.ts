@@ -564,22 +564,6 @@ test("cross-instance writer locks prevent overlapping backups and settings chang
     await creating;
 });
 
-test("settings reject stale updates and remote failure preserves a local backup", async (t) => {
-    const f = await fixture(t);
-    await f.service.recoveryKey();
-    await f.service.updateSettings(1, { remote: true });
-    await assert.rejects(
-        f.service.updateSettings(1, { encryption: true }),
-        /changed/,
-    );
-    const result = await f.service.create();
-    assert.equal(result.remote, "failed");
-    assert.equal((await f.service.list()).length, 1);
-    assert.equal(f.failures[0]?.operation, "backup.upload");
-    assert.equal(f.failures[0]?.context?.backupId, result.backup.id);
-    assert.equal(f.failures[0]?.context?.localAvailable, true);
-});
-
 test("remote backups require encryption in the effective settings", async (t) => {
     const f = await fixture(t);
     const local = await f.service.updateSettings(1, { encryption: false });

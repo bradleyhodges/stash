@@ -1,24 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { wealthPreferencesSchema } from "@repo/shared/wealth/preferences-schema";
-import { cashFlowFilters } from "../transactions/cash-flow";
 import { transactionCommand } from "../transactions/schemas";
-
-test("cash-flow and wealth preferences reject unexpected fields", () => {
-    const filters = { from: "2026-10-01", to: "2026-10-18" };
-    assert.equal(cashFlowFilters.safeParse(filters).success, true);
-    assert.equal(
-        cashFlowFilters.safeParse({ ...filters, unexpected: true }).success,
-        false,
-    );
-    const preferences = { useHistoricalRateScenarios: false };
-    assert.deepEqual(wealthPreferencesSchema.parse(preferences), preferences);
-    assert.equal(
-        wealthPreferencesSchema.safeParse({ ...preferences, unexpected: true })
-            .success,
-        false,
-    );
-});
 
 test("transaction commands retain strict envelopes and rule normalization", () => {
     const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";

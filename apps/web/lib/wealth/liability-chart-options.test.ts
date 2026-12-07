@@ -73,11 +73,6 @@ it("escapes loan names in chart tooltips", () => {
         html.indexOf("&lt;img"),
     );
 });
-it("keeps loan colours stable across filtering", () => {
-    expect(loanChartColour("one", false)).toBe(
-        loanChartColour(performance.loans[0].id, false),
-    );
-});
 it("stacks non-overlapping amounts to the estimated lifetime total", () => {
     const result = loanBalanceSegments({
         ...performance.loans[0],

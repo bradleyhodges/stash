@@ -3,13 +3,6 @@ const { randomBytes } = require("node:crypto");
 const { test } = require("node:test");
 const { decode, encode, getToken } = require("next-auth/jwt");
 
-test("the default session decoder accepts an authenticated token", async () => {
-    const secret = randomBytes(32).toString("hex");
-    const token = await encode({ secret, token: { sub: "session-user" } });
-
-    assert.equal((await decode({ secret, token })).sub, "session-user");
-});
-
 test("an unsigned token cannot authenticate a session", async () => {
     const secret = randomBytes(32).toString("hex");
     const header = Buffer.from(

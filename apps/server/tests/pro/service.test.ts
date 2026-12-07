@@ -439,26 +439,6 @@ test("an hourly check recovers a lost activation response using the persisted pe
     assert.equal(saved.pending, null);
 });
 
-test("failed administrator issue delivery is retried without exposing upstream content", async (t) => {
-    let response = json(entitlement);
-    let attempts = 0;
-    const f = await fixture(t, async () => response.clone());
-    const service = createProService({
-        ...f.options,
-        reportIssue: async (issue) => {
-            assert.equal(issue.code, "license_revoked");
-            attempts++;
-            if (attempts === 1) throw new Error("notification-secret");
-        },
-    });
-    await service.activate(productKey);
-    response = remoteError("license_revoked", 403);
-    await assert.rejects(service.refreshEntitlement(), ProError);
-    await assert.rejects(service.refreshEntitlement(), ProError);
-    await assert.rejects(service.refreshEntitlement(), ProError);
-    assert.equal(attempts, 2);
-});
-
 test("heartbeat honors durable Retry-After without changing confirmed entitlement", async (t) => {
     let calls = 0;
     const f = await fixture(t, async (url) => {

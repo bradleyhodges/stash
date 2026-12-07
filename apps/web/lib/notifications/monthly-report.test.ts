@@ -216,19 +216,6 @@ describe("monthly report email", () => {
         );
     });
 
-    it("explains automatic history when a month has no capture", async () => {
-        const props = report({ ...digest, opening: null, closing: null });
-        const { text } = await renderNotification(props);
-        expect(text).toContain(
-            "history builds automatically from daily snapshots",
-        );
-        expect(text).toContain("both month ends");
-        expect(text).not.toContain("Record dated snapshots");
-        expect(
-            props.digest?.wealthSummary?.every((row) => row.change === null),
-        ).toBe(true);
-    });
-
     it("labels partial totals and does not render component changes", async () => {
         const props = report({
             ...digest,

@@ -1,7 +1,6 @@
-import { boundedNumber, roundMoney } from "./validation";
+import { boundedNumber } from "./validation";
 
 export type TaxYear = "2025-26" | "2026-27";
-export const TAX_RULES_VERSION = "AU-resident-salary-2026-10-09.1";
 export const TAX_SOURCES = [
     {
         title: "Resident income tax rates",
@@ -35,20 +34,17 @@ const TAX_YEAR_RULES: Record<
         firstRate: number;
         helpMinimum: number;
         helpSecond: number;
-        concessionalCap: number;
     }
 > = {
     "2025-26": {
         firstRate: 0.16,
         helpMinimum: 67_000,
         helpSecond: 125_000,
-        concessionalCap: 30_000,
     },
     "2026-27": {
         firstRate: 0.15,
         helpMinimum: 69_528,
         helpSecond: 129_717,
-        concessionalCap: 32_500,
     },
 };
 
@@ -83,18 +79,6 @@ export function lowIncomeTaxOffset(income: number): number {
     return Math.max(0, 325 - (taxable - 45_000) * 0.015);
 }
 
-/** Single, no dependants, no SAPTO/exemption. Current enacted thresholds apply to both supported years. */
-export function singleMedicareLevy(income: number, year: TaxYear): number {
-    yearRules(year);
-    boundedNumber(income, "Taxable income");
-    const taxable = Math.floor(income);
-    if (taxable <= 28_011) return 0;
-    if (taxable <= 35_013)
-        return Math.min(taxable * 0.02, (taxable - 28_011) * 0.1);
-
-    return taxable * 0.02;
-}
-
 /** Marginal HELP system, capped at 10% of repayment income and outstanding repayable debt. */
 export function helpRepayment(
     income: number,
@@ -111,133 +95,4 @@ export function helpRepayment(
         Math.max(0, repaymentIncome - helpSecond) * 0.17;
 
     return Math.min(marginal, repaymentIncome * 0.1, repayableDebt);
-}
-
-export interface SalaryScenario {
-    year: TaxYear;
-    salary: number;
-    bonus: number;
-    salaryIncludesSuper: boolean;
-    /** Cash bonus is outside the entered salary package; employer super is added if true. */
-    bonusIsOrdinaryEarnings: boolean;
-    salarySacrifice: number;
-    hasHelp: boolean;
-    repayableHelpDebt: number;
-    /** Explicit confirmation of the supported full-year, adult single resident assumptions. */
-    supportedProfileConfirmed: boolean;
-    /** Appropriate hospital cover for all of the year; required because MLS is outside this model. */
-    hospitalCoverFullYear: boolean;
-}
-interface SalaryEstimate {
-    status: "estimated";
-    year: TaxYear;
-    version: string;
-    cashEarnings: number;
-    taxableIncome: number;
-    incomeTaxBeforeOffset: number;
-    litoApplied: number;
-    incomeTax: number;
-    medicareLevy: number;
-    helpRepayment: number;
-    repaymentIncome: number;
-    employerSuper: number;
-    salarySacrifice: number;
-    totalWithheldEstimate: number;
-    annualTakeHome: number;
-    monthlyTakeHome: number;
-}
-export type SalaryResult =
-    | SalaryEstimate
-    | { status: "unsupported"; reasons: string[] };
-
-/** Bounded annual liability estimate, not PAYG payroll withholding or a tax return calculation. */
-export function estimateResidentSalary(input: SalaryScenario): SalaryResult {
-    const rules = yearRules(input.year);
-    for (const [label, amount] of [
-        ["Salary", input.salary],
-        ["Bonus", input.bonus],
-        ["Salary sacrifice", input.salarySacrifice],
-        ["HELP debt", input.repayableHelpDebt],
-    ] as const)
-        boundedNumber(amount, label);
-    const cashSalary = roundMoney(
-        input.salaryIncludesSuper ? input.salary / 1.12 : input.salary,
-    );
-    const cashEarnings = roundMoney(cashSalary + input.bonus);
-    const ordinaryEarnings =
-        cashSalary + (input.bonusIsOrdinaryEarnings ? input.bonus : 0);
-    const employerSuper = ordinaryEarnings * 0.12;
-    const reasons: string[] = [];
-    if (!input.supportedProfileConfirmed)
-        reasons.push(
-            "Confirm the supported resident salary assumptions before using an estimate.",
-        );
-    if (!input.hospitalCoverFullYear)
-        reasons.push(
-            "This calculator requires appropriate private hospital cover for the full year; Medicare levy surcharge is unsupported.",
-        );
-    if (cashEarnings > 200_000)
-        reasons.push(
-            "Cash salary and bonus above $200,000 are outside this estimate's super and tax scope.",
-        );
-    if (input.salarySacrifice > cashEarnings)
-        reasons.push("Salary sacrifice cannot exceed cash earnings.");
-    if (employerSuper + input.salarySacrifice > rules.concessionalCap + 1e-8)
-        reasons.push(
-            "Employer super plus salary sacrifice exceeds the year's standard concessional contribution cap. Carry-forward and excess contributions are unsupported.",
-        );
-    // A lump bonus in one quarter can hit the 2025–26 SG quarterly maximum even below the annual salary bound.
-    if (
-        input.year === "2025-26" &&
-        cashSalary / 4 + (input.bonusIsOrdinaryEarnings ? input.bonus : 0) >
-            62_500
-    )
-        reasons.push(
-            "A single-quarter bonus could exceed the 2025–26 super guarantee earnings base; quarterly allocation is unsupported.",
-        );
-    if (reasons.length) return { status: "unsupported", reasons };
-    const taxableIncome = Math.floor(cashEarnings - input.salarySacrifice);
-    const incomeTaxBeforeOffset = residentIncomeTax(taxableIncome, input.year);
-    const litoApplied = Math.min(
-        incomeTaxBeforeOffset,
-        lowIncomeTaxOffset(taxableIncome),
-    );
-    const incomeTax = roundMoney(incomeTaxBeforeOffset - litoApplied);
-    const medicareLevy = roundMoney(
-        singleMedicareLevy(taxableIncome, input.year),
-    );
-    // Salary-sacrificed super is added back to HELP repayment income, so it cannot lower HELP repayments.
-    const repaymentIncome = Math.floor(cashEarnings);
-    const help = input.hasHelp
-        ? roundMoney(
-              helpRepayment(
-                  repaymentIncome,
-                  input.year,
-                  input.repayableHelpDebt,
-              ),
-          )
-        : 0;
-    const totalWithheldEstimate = roundMoney(incomeTax + medicareLevy + help);
-    const annualTakeHome = roundMoney(
-        cashEarnings - input.salarySacrifice - totalWithheldEstimate,
-    );
-
-    return {
-        status: "estimated",
-        year: input.year,
-        version: TAX_RULES_VERSION,
-        cashEarnings: roundMoney(cashEarnings),
-        taxableIncome,
-        incomeTaxBeforeOffset: roundMoney(incomeTaxBeforeOffset),
-        litoApplied: roundMoney(litoApplied),
-        incomeTax,
-        medicareLevy,
-        helpRepayment: help,
-        repaymentIncome,
-        employerSuper: roundMoney(employerSuper),
-        salarySacrifice: input.salarySacrifice,
-        totalWithheldEstimate,
-        annualTakeHome,
-        monthlyTakeHome: roundMoney(annualTakeHome / 12),
-    };
 }

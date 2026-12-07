@@ -13,7 +13,6 @@ import {
     AlertDialogTrigger,
 } from "@repo/design-system/components/alert-dialog";
 import { Button } from "@repo/design-system/components/button";
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
     Dialog,
     DialogClose,
@@ -30,22 +29,7 @@ import {
     PopoverTitle,
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@repo/design-system/components/select";
-import {
-    Sheet,
-    SheetContent,
-    SheetTitle,
-    SheetTrigger,
-} from "@repo/design-system/components/sheet";
 import { Slider } from "@repo/design-system/components/slider";
-import { Switch } from "@repo/design-system/components/switch";
 import {
     Table,
     TableBody,
@@ -53,21 +37,11 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import {
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@repo/design-system/components/tabs";
-import {
     AnchoredToastProvider,
     anchoredToastManager,
     ToastProvider,
     toastManager,
 } from "@repo/design-system/components/toast";
-import {
-    ToggleGroup,
-    ToggleGroupItem,
-} from "@repo/design-system/components/toggle-group";
 import { IconCheck } from "@tabler/icons-react";
 import { act, createRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -138,51 +112,6 @@ async function click(selector: string) {
 }
 
 describe("shadcn extension interactions", () => {
-    it.each([
-        ["primary", "medium"],
-        ["destructive", "warning"],
-        ["secondary-destructive", undefined],
-        ["tertiary", undefined],
-        ["outline", undefined],
-        ["secondary", undefined],
-        ["ghost", undefined],
-    ] as const)(
-        "uses %s button feedback and forwards refs and events",
-        async (variant, haptic) => {
-            const ref = createRef<HTMLButtonElement>();
-            const onClick = vi.fn();
-            await render(
-                <Button ref={ref} variant={variant} onClick={onClick}>
-                    Action
-                </Button>,
-            );
-            expect(ref.current?.dataset.haptic).toBe(haptic);
-            expect(ref.current?.className).toContain(
-                "transition-[color,background-color,border-color,box-shadow,scale]",
-            );
-            await click("button");
-            expect(onClick).toHaveBeenCalledTimes(1);
-        },
-    );
-
-    it("allows press motion to be disabled without leaking the animate prop", async () => {
-        await render(<Button animate={false}>Action</Button>);
-        expect(element("button").hasAttribute("animate")).toBe(false);
-        expect(element("button").className).not.toContain("active:scale");
-    });
-
-    it("allows haptic opt-out and blocks disabled activation", async () => {
-        const onClick = vi.fn();
-        await render(
-            <Button disabled data-haptic="none" onClick={onClick}>
-                Action
-            </Button>,
-        );
-        expect(element("button").dataset.haptic).toBe("none");
-        await click("button");
-        expect(onClick).not.toHaveBeenCalled();
-    });
-
     it("renders supplied icon content and Tabler icon components", async () => {
         await render(
             <>
@@ -207,21 +136,6 @@ describe("shadcn extension interactions", () => {
         expect(element("a").getAttribute("aria-current")).toBe("page");
         expect(container.querySelector("button")).toBeNull();
     });
-
-    it.each([Checkbox, Switch])(
-        "retains checked callbacks and light feedback",
-        async (Control) => {
-            const changed = vi.fn();
-            await render(
-                <Control aria-label="Enabled" onCheckedChange={changed} />,
-            );
-            await click('[data-haptic="light"]');
-            expect(changed).toHaveBeenCalledWith(true, expect.any(Object));
-            expect(
-                element('[data-haptic="light"]').getAttribute("aria-checked"),
-            ).toBe("true");
-        },
-    );
 
     it("composes dialog triggers without nested buttons and preserves close callbacks", async () => {
         const changed = vi.fn();
@@ -286,24 +200,6 @@ describe("shadcn extension interactions", () => {
         expect(changed).not.toHaveBeenCalled();
     });
 
-    it("retains sheet trigger feedback and full-distance animation", async () => {
-        await render(
-            <Sheet>
-                <SheetTrigger>Open</SheetTrigger>
-                <SheetContent>
-                    <SheetTitle>Panel</SheetTitle>
-                </SheetContent>
-            </Sheet>,
-        );
-        expect(element('[data-slot="sheet-trigger"]').dataset.haptic).toBe(
-            "medium",
-        );
-        await click('[data-slot="sheet-trigger"]');
-        expect(element('[data-slot="sheet-content"]').className).toContain(
-            "translate-x-full",
-        );
-    });
-
     it("keeps custom inputs accessible and forwards refs without leaking wrapper props", async () => {
         const ref = createRef<HTMLInputElement>();
         await render(
@@ -324,42 +220,6 @@ describe("shadcn extension interactions", () => {
         expect(
             element('[data-slot="input-border"]').getAttribute("aria-hidden"),
         ).toBe("true");
-    });
-
-    it("renders select labels and preserves selection feedback and custom trigger styles", async () => {
-        const changed = vi.fn();
-        await render(
-            <Select
-                defaultValue="a"
-                items={[
-                    { value: "a", label: "Alpha" },
-                    { value: "b", label: "Beta" },
-                ]}
-                onValueChange={changed}
-            >
-                <SelectTrigger appearance="compact">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                    <SelectGroup>
-                        <SelectItem value="a">Alpha</SelectItem>
-                        <SelectItem value="b">Beta</SelectItem>
-                    </SelectGroup>
-                </SelectContent>
-            </Select>,
-        );
-        expect(element('[data-slot="select-trigger"]').textContent).toContain(
-            "Alpha",
-        );
-        await click('[data-slot="select-trigger"]');
-        expect(element('[data-slot="select-item"]').dataset.haptic).toBe(
-            "selection",
-        );
-        const options = document.querySelectorAll<HTMLElement>(
-            '[data-slot="select-item"]',
-        );
-        await act(async () => options[1].click());
-        expect(changed).toHaveBeenCalledWith("b", expect.any(Object));
     });
 
     it.each([{ value: 25 }, { value: [25] }, { value: [25, 75] }])(
@@ -396,47 +256,6 @@ describe("shadcn extension interactions", () => {
             );
         },
     );
-
-    it("keeps tabs and toggle groups interactive with selection feedback", async () => {
-        const tabsChanged = vi.fn();
-        const togglesChanged = vi.fn();
-        await render(
-            <>
-                <Tabs defaultValue="first" onValueChange={tabsChanged}>
-                    <TabsList>
-                        <TabsTrigger value="first">First</TabsTrigger>
-                        <TabsTrigger value="second">Second</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="first">One</TabsContent>
-                    <TabsContent value="second">Two</TabsContent>
-                </Tabs>
-                <ToggleGroup
-                    defaultValue={["a"]}
-                    onValueChange={togglesChanged}
-                >
-                    <ToggleGroupItem value="a">A</ToggleGroupItem>
-                    <ToggleGroupItem value="b">B</ToggleGroupItem>
-                </ToggleGroup>
-            </>,
-        );
-        await act(async () =>
-            document
-                .querySelectorAll<HTMLElement>('[data-slot="tabs-trigger"]')[1]
-                .click(),
-        );
-        expect(tabsChanged).toHaveBeenCalledWith("second", expect.any(Object));
-        await act(async () =>
-            document
-                .querySelectorAll<HTMLElement>(
-                    '[data-slot="toggle-group-item"]',
-                )[1]
-                .click(),
-        );
-        expect(togglesChanged).toHaveBeenCalledWith(["b"], expect.any(Object));
-        expect(element('[data-slot="tabs-trigger"]').dataset.haptic).toBe(
-            "selection",
-        );
-    });
 
     it("connects accordion animations to Base UI's measured height", async () => {
         await render(

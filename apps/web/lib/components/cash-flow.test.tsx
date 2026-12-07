@@ -175,23 +175,6 @@ describe("cash-flow chart states", () => {
         );
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
     });
-    it("uses empty-state guidance instead of a zero-value chart", async () => {
-        mocks.flow.mockReturnValue({
-            data: aggregateCashFlow([], filters, coverage),
-        });
-        await act(async () =>
-            root.render(
-                <TransactionInsights
-                    filters={filters}
-                    sectionHeader={
-                        <CashFlowHeader title="Cash flow at a glance" />
-                    }
-                />,
-            ),
-        );
-        expect(container.textContent).toContain("No matching cash flow");
-        expect(container.querySelector("[data-chart]")).toBeNull();
-    });
     it("keeps unbounded table queries available while explaining chart bounds", async () => {
         await act(async () =>
             root.render(

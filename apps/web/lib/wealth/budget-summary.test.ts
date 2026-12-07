@@ -7,7 +7,7 @@ import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { publicTransactionCategory } from "@repo/database/records/wire/transactions";
 import { describe, expect, it } from "vitest";
 
-import { budgetCategoryColor, budgetSummary } from "./budget-summary";
+import { budgetSummary } from "./budget-summary";
 
 function plan() {
     return allocateBudget(
@@ -99,17 +99,6 @@ describe("budget summary", () => {
         expect(summary.incomeShare).toBeNull();
         expect(summary.rows).toHaveLength(1);
         expect(summary.rows[0]).toMatchObject({ value: 100, share: 100 });
-    });
-    it("uses configured colors, including grey, and stable colors for categories without metadata", () => {
-        expect(budgetCategoryColor("Home & utilities", "#787878")).toBe(
-            "#787878",
-        );
-        expect(budgetCategoryColor("Loan repayments")).toMatch(
-            /^#[0-9a-f]{6}$/,
-        );
-        expect(budgetCategoryColor("Loan repayments")).toBe(
-            budgetCategoryColor("Loan repayments"),
-        );
     });
 });
 

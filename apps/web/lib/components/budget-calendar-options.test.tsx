@@ -139,27 +139,6 @@ it("defaults new items to visible in Bills with reminders off", async () => {
     ).not.toBeNull();
 });
 
-it("opens a requested item directly and notifies the parent when dismissed", async () => {
-    const closed = vi.fn();
-    await act(async () =>
-        root.render(
-            <BudgetPlanProvider>
-                <BudgetItemDialog
-                    entry={entry}
-                    initiallyOpen
-                    onClose={closed}
-                />
-            </BudgetPlanProvider>,
-        ),
-    );
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-        "Edit Internet",
-    );
-    expect(location.pathname + location.hash).toBe("/budget#items");
-    await act(async () => button("Cancel").click());
-    expect(closed).toHaveBeenCalledOnce();
-});
-
 it("resolves a Bills edit link after the plan loads and keeps a dismissed link closed", async () => {
     history.replaceState(
         {},

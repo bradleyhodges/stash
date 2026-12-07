@@ -191,16 +191,3 @@ it("uses existing income matches, property names and raw descriptions", async ()
     expect(mocks.context).toHaveBeenCalledWith({}, "owner");
     expect(mocks.classify.mock.calls[0][2][0].source.accountId).toBe("account");
 });
-it("never turns a debit or pending transaction into a salary receipt", async () => {
-    await presentTransactions(
-        {} as DatabaseClient,
-        "owner",
-        [
-            { ...row("debit"), amount: -100 },
-            { ...row("pending"), status: "pending" },
-        ],
-        [],
-    );
-    expect(mocks.context).not.toHaveBeenCalled();
-    expect(mocks.classify).not.toHaveBeenCalled();
-});

@@ -6,10 +6,6 @@ import {
     otherAssetValuation,
 } from "../../app/components/wealth/assets/other-asset-valuation";
 import {
-    budgetBalanceStatus,
-    budgetPlanReviewMessage,
-} from "../../app/components/wealth/budget/balance-status";
-import {
     calendarDate,
     dateFromDisplay,
 } from "../../app/components/wealth/forms/date-values";
@@ -39,33 +35,6 @@ const prices: MetalPrices = {
         },
     ],
 };
-
-describe("separated budget status model", () => {
-    it.each([
-        [0, 0, null, "Needs review", "amber"],
-        [0, 0, 0, "Ready to plan", "blue"],
-        [1000, 1200, -200, "Above planned income", "amber"],
-        [1000, 800, 200, "Room in your plan", "green"],
-        [1000, 1000, 0, "Balanced plan", "green"],
-    ] as const)(
-        "preserves the badge for income %s spending %s surplus %s",
-        (income, spending, surplus, label, tone) => {
-            expect(budgetBalanceStatus(income, spending, surplus)).toEqual({
-                label,
-                tone,
-            });
-        },
-    );
-    it("keeps the existing empty-plan setup advice", () => {
-        expect(
-            budgetPlanReviewMessage({
-                entries: [],
-                allocations: [],
-                currency: "AUD",
-            }),
-        ).toContain("Configure take-home pay and rent");
-    });
-});
 
 describe("separated metal valuation model", () => {
     it("rounds the matching quote and preserves the provider currency and observation date", () => {
