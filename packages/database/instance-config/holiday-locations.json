@@ -1590,6 +1590,14 @@
                 "name": "Groningen / Groningen"
             },
             {
+                "code": "LI",
+                "name": "Limburg"
+            },
+            {
+                "code": "NB",
+                "name": "North Brabant"
+            },
+            {
                 "code": "NH",
                 "name": "North Holland"
             },
@@ -1646,7 +1654,7 @@
             },
             {
                 "code": "HKB",
-                "name": "Hawke's Bay"
+                "name": "Hawke’s Bay"
             },
             {
                 "code": "MWT",
@@ -1764,7 +1772,7 @@
     },
     {
         "code": "BD",
-        "name": "People's Republic of Bangladesh",
+        "name": "People’s Republic of Bangladesh",
         "regions": []
     },
     {
@@ -1799,7 +1807,7 @@
     },
     {
         "code": "CI",
-        "name": "Republic of Côte d'Ivoire",
+        "name": "Republic of Côte d’Ivoire",
         "regions": []
     },
     {
