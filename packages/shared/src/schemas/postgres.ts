@@ -1,76 +1,44 @@
 import { z } from "zod";
 
 /**
- * Defines the valid components of a PostgreSQL connection URL.
- *
- * This validator targets TCP-based database connections used by
- * Stash rather than every connection format supported by libpq.
+ * Defines the grammar for resolved, TCP-based PostgreSQL connection URLs.
  */
-const PERCENT_ENCODED = String.raw`%[0-9A-Fa-f]{2}`;
-const USERINFO_CHARACTER = String.raw`[A-Za-z0-9._~!$&'()*+,;=-]`;
+const PERCENT_ENCODED = "%[0-9A-Fa-f]{2}";
+
+const USERINFO_CHARACTER = "[A-Za-z0-9._~!$&'()*+,;=-]";
+
 const USERNAME = `(?:${USERINFO_CHARACTER}|${PERCENT_ENCODED})+`;
-const PASSWORD_CHARACTER = String.raw`[A-Za-z0-9._~!$&'()*+,;=:-]`;
+
+const PASSWORD_CHARACTER = "[A-Za-z0-9._~!$&'()*+,;=:-]";
+
 const PASSWORD = `(?:${PASSWORD_CHARACTER}|${PERCENT_ENCODED})+`;
 
-/**
- * Supports Docker Compose required-variable interpolation.
- *
- * Examples:
- * ${DB_PASSWORD}
- * ${DB_PASSWORD:?Password is required}
- * ${DB_PASSWORD?Password is required}
- */
-const COMPOSE_VARIABLE = String.raw`\$\{[A-Za-z_][A-Za-z0-9_]*(?::?\?[^}\r\n]*)?\}`;
-const HOSTNAME = String.raw`[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?`;
+const HOSTNAME = "[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?";
+
 const IPV6_HOST = String.raw`\[[0-9A-Fa-f:.]+\]`;
+
 const HOST = `(?:${HOSTNAME}|${IPV6_HOST})`;
-const PORT = String.raw`[0-9]{1,5}`;
-const DATABASE_CHARACTER = String.raw`[A-Za-z0-9._~!$&'()*+,;=:@-]`;
+
+const PORT = "[0-9]{1,5}";
+
+const DATABASE_CHARACTER = "[A-Za-z0-9._~!$&'()*+,;=:@-]";
+
 const DATABASE = `(?:${DATABASE_CHARACTER}|${PERCENT_ENCODED})+`;
-const QUERY_CHARACTER = String.raw`[A-Za-z0-9._~!$'()*+,;:@/?-]`;
+
+const QUERY_CHARACTER = "[A-Za-z0-9._~!$'()*+,;:@/?-]";
+
 const QUERY_VALUE = `(?:${QUERY_CHARACTER}|${PERCENT_ENCODED})*`;
-const QUERY =
-    String.raw`[A-Za-z_][A-Za-z0-9_]*=` +
-    QUERY_VALUE +
-    `(?:&[A-Za-z_][A-Za-z0-9_]*=${QUERY_VALUE})*`;
 
-/**
- * Creates a strict PostgreSQL connection URL expression.
- *
- * @param allowInterpolation - Whether Docker Compose variable
- * interpolation is permitted within the password.
- * @returns A compiled PostgreSQL URL regular expression.
- */
-const createDatabaseUrlRegex = (allowInterpolation: boolean): RegExp => {
-    const password = allowInterpolation
-        ? `(?:${PASSWORD_CHARACTER}|${PERCENT_ENCODED}|${COMPOSE_VARIABLE})+`
-        : PASSWORD;
+const QUERY = `[A-Za-z_][A-Za-z0-9_]*=${QUERY_VALUE}(?:&[A-Za-z_][A-Za-z0-9_]*=${QUERY_VALUE})*`;
 
-    return new RegExp(
-        `^postgres(?:ql)?:\\/\\/` +
-            `${USERNAME}:` +
-            `${password}@` +
-            `${HOST}` +
-            `(?::${PORT})?` +
-            `\\/${DATABASE}` +
-            `(?:\\?${QUERY})?$`,
-    );
-};
+const DATABASE_URL_REGEX = new RegExp(
+    String.raw`^postgres(?:ql)?://${USERNAME}:${PASSWORD}@${HOST}(?::${PORT})?/${DATABASE}(?:\?${QUERY})?$`,
+);
 
-/**
- * Validates the resolved PostgreSQL connection URL.
- *
- * Rejects unresolved Docker Compose interpolation expressions.
- */
-const DATABASE_URL_REGEX = createDatabaseUrlRegex(false);
+const EXPLICIT_PORT_PATTERN =
+    /^postgres(?:ql)?:\/\/[^@]+@(?:\[[^\]]+\]|[^:/?#]+):([0-9]{1,5})\//;
 
-/**
- * Validates PostgreSQL connection URL templates.
- *
- * Additionally permits Docker Compose variable interpolation
- * within the password component.
- */
-const _DATABASE_URL_TEMPLATE_REGEX = createDatabaseUrlRegex(true);
+const MAX_DATABASE_URL_LENGTH = 8_192;
 
 /**
  * Validates PostgreSQL connection URLs at the syntax level.
@@ -81,7 +49,10 @@ const _DATABASE_URL_TEMPLATE_REGEX = createDatabaseUrlRegex(true);
 export const DATABASE_URL_SYNTAX_SCHEMA = z
     .string()
     .min(1, "DATABASE_URL is required.")
-    .max(8192, "DATABASE_URL exceeds the maximum allowed length.")
+    .max(
+        MAX_DATABASE_URL_LENGTH,
+        "DATABASE_URL exceeds the maximum allowed length.",
+    )
     .regex(
         DATABASE_URL_REGEX,
         "DATABASE_URL must be a valid PostgreSQL connection URL.",
@@ -100,9 +71,8 @@ export const DATABASE_URL_SYNTAX_SCHEMA = z
             return;
         }
 
-        const portMatch = value.match(
-            /^postgres(?:ql)?:\/\/[^@]+@(?:\[[^\]]+\]|[^:/?#]+):([0-9]{1,5})\//,
-        );
+        // Read the explicit port before URL normalization can discard it
+        const portMatch = value.match(EXPLICIT_PORT_PATTERN);
 
         if (portMatch) {
             const port = Number(portMatch[1]);
