@@ -22,6 +22,7 @@ import {
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
 import { Input } from "@repo/design-system/components/input";
+import { PaginationLink } from "@repo/design-system/components/pagination";
 import {
     Popover,
     PopoverAnchor,
@@ -67,6 +68,7 @@ import {
     ToggleGroup,
     ToggleGroupItem,
 } from "@repo/design-system/components/toggle-group";
+import { IconCheck } from "@tabler/icons-react";
 import { act, createRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -179,6 +181,31 @@ describe("shadcn extension interactions", () => {
         expect(element("button").dataset.haptic).toBe("none");
         await click("button");
         expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("renders supplied icon content and Tabler icon components", async () => {
+        await render(
+            <>
+                <Button icon="★">Pinned</Button>
+
+                <Button icon={IconCheck}>Done</Button>
+            </>,
+        );
+        expect(element("button:first-child").textContent).toBe("★Pinned");
+        expect(
+            element("button:last-child").querySelector("svg"),
+        ).not.toBeNull();
+    });
+
+    it("renders an active pagination link as an anchor", async () => {
+        await render(
+            <PaginationLink href="/accounts?page=2" isActive>
+                2
+            </PaginationLink>,
+        );
+        expect(element("a").getAttribute("href")).toBe("/accounts?page=2");
+        expect(element("a").getAttribute("aria-current")).toBe("page");
+        expect(container.querySelector("button")).toBeNull();
     });
 
     it.each([Checkbox, Switch])(

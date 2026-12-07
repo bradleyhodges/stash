@@ -1,25 +1,21 @@
+"use client";
+
 import { type Icon, IconRefresh } from "@tabler/icons-react";
-import React from "react";
+import type * as React from "react";
 import { cn } from "../lib/utils";
 import { useLinkComponent } from "../lib/utils/link-provider";
-import type {
-    KumoButtonSize,
-    KumoButtonVariant,
-    KumoButtonVariantsProps,
+import {
+    buttonVariants,
+    type KumoButtonSize,
+    type KumoButtonVariant,
+    type KumoButtonVariantsProps,
 } from "./button.variants.ts";
-import { buttonVariants } from "./button.variants.ts";
 import { Spinner } from "./spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
-/** Render either a supplied icon element or an icon component. */
-const IconSlot = ({ icon }: { icon?: Icon | React.ReactNode }) => {
-    if (!icon) return null;
-    if (React.isValidElement(icon)) return icon;
+export { buttonVariants } from "./button.variants.ts";
 
-    const IconComponent = icon as React.ComponentType<Record<string, unknown>>;
-
-    return <IconComponent />;
-};
+const REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
 
 /**
  * Button component props.
@@ -145,6 +141,7 @@ export const Button = ({
             ) : (
                 <IconSlot icon={IconComponent} />
             )}
+
             {children != null && <span className="contents">{children}</span>}
         </button>
     );
@@ -153,6 +150,7 @@ export const Button = ({
         return (
             <Tooltip>
                 <TooltipTrigger render={button} />
+
                 <TooltipContent>{title}</TooltipContent>
             </Tooltip>
         );
@@ -172,7 +170,7 @@ export const RefreshButton = ({
     "aria-label": ariaLabel = "Refresh",
     loading,
     ...props
-}: ButtonProps) => (
+}: ButtonProps): React.ReactElement => (
     <Button
         shape="square"
         aria-label={ariaLabel}
@@ -209,7 +207,6 @@ export const LinkButton = ({
     size = "base",
     variant = "ghost",
     icon: IconComponent,
-    // linksExternal = false,
     ref,
     ...props
 }: LinkButtonProps & {
@@ -235,9 +232,28 @@ export const LinkButton = ({
             {...externalProps}
         >
             <IconSlot icon={IconComponent} />
+
             {children}
         </LinkComponent>
     );
 };
 
-export { buttonVariants } from "./button.variants.ts";
+/** Renders Tabler components alongside ready-to-render React nodes. */
+const IconSlot = ({
+    icon,
+}: {
+    icon?: Icon | React.ReactNode;
+}): React.ReactNode => {
+    if (!isIconComponent(icon)) return icon;
+
+    const IconComponent = icon;
+
+    return <IconComponent />;
+};
+
+const isIconComponent = (icon: Icon | React.ReactNode): icon is Icon =>
+    typeof icon === "function" ||
+    (icon != null &&
+        typeof icon === "object" &&
+        "$$typeof" in icon &&
+        icon.$$typeof === REACT_FORWARD_REF_TYPE);

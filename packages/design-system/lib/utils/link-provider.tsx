@@ -1,13 +1,16 @@
+"use client";
+
 import {
     type AnchorHTMLAttributes,
     type ComponentType,
     createContext,
+    type ReactElement,
     type ReactNode,
     type Ref,
     use,
 } from "react";
 
-type LinkComponentProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+export type LinkComponentProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
     /**
      * @deprecated Use `href` instead. The `to` prop is a routing-framework concept
      * (e.g. React Router) that does not belong on a presentational component.
@@ -34,7 +37,7 @@ const DefaultLinkComponent = ({
     children,
     ref,
     ...rest
-}: LinkComponentProps & { ref?: Ref<HTMLAnchorElement> }) => {
+}: LinkComponentProps & { ref?: Ref<HTMLAnchorElement> }): ReactElement => {
     return (
         <a ref={ref} href={href ?? to ?? undefined} {...rest}>
             {children}
@@ -49,9 +52,9 @@ type ForwardLinkComponent = ComponentType<
 const LinkComponentContext =
     createContext<ForwardLinkComponent>(DefaultLinkComponent);
 
-export function useLinkComponent() {
-    return use(LinkComponentContext);
-}
+/** Returns the routing adapter supplied by the closest link provider. */
+export const useLinkComponent = (): ForwardLinkComponent =>
+    use(LinkComponentContext);
 
 /**
  * Provides a custom link component for all Kumo Link instances in the tree.
@@ -92,13 +95,13 @@ export function useLinkComponent() {
  * </LinkProvider>
  * ```
  */
-export function LinkProvider({
+export const LinkProvider = ({
     component,
     children,
 }: {
     component?: ForwardLinkComponent;
     children: ReactNode;
-}) {
+}): ReactElement => {
     return (
         <LinkComponentContext.Provider
             value={component ?? DefaultLinkComponent}
@@ -106,6 +109,4 @@ export function LinkProvider({
             {children}
         </LinkComponentContext.Provider>
     );
-}
-
-export type { LinkComponentProps };
+};

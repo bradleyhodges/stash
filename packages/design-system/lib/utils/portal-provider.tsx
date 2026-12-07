@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, type RefObject, use } from "react";
+"use client";
+
+import {
+    createContext,
+    type ReactElement,
+    type ReactNode,
+    type RefObject,
+    use,
+} from "react";
 
 /**
  * Portal container type - matches Base UI's FloatingPortal container prop.
@@ -49,20 +57,20 @@ const PortalContainerContext = createContext<PortalContainer>(null);
  * </div>
  * ```
  */
-export function KumoPortalProvider({
+export const KumoPortalProvider = ({
     container,
     children,
 }: {
     /** The container element or ShadowRoot to portal overlays into. */
     container: PortalContainer;
     children: ReactNode;
-}) {
+}): ReactElement => {
     return (
         <PortalContainerContext.Provider value={container}>
             {children}
         </PortalContainerContext.Provider>
     );
-}
+};
 
 /**
  * Hook to get the portal container from context.
@@ -70,6 +78,5 @@ export function KumoPortalProvider({
  *
  * @internal Used by overlay components to resolve their portal container.
  */
-export function usePortalContainer(): PortalContainer {
-    return use(PortalContainerContext);
-}
+export const usePortalContainer = (): PortalContainer =>
+    use(PortalContainerContext);
