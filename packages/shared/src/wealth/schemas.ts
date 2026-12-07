@@ -1,5 +1,4 @@
 import { z } from "zod/v4";
-
 import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import { propertyValueResponseSchema } from "./property-valuations";
@@ -7,12 +6,18 @@ import { WEALTH_READ_SCOPES } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-schema";
 import { LOAN_SYNCED_FIELDS, type WealthCommand } from "./types";
 
+const ASSET_DETAIL_KINDS = ["vehicle", "property", "other"] as const;
+
 const id = z.string().min(1).max(128);
+
 const name = z.string().trim().min(1).max(160);
+
 const currency = z
     .string()
     .regex(/^[A-Z]{3}$/, "Use a three-letter currency code");
+
 const date = z.iso.date();
+
 const money = z
     .number()
     .finite()
@@ -24,7 +29,9 @@ const money = z
             Math.max(1e-7, Number.EPSILON * value * 100),
         "Use at most two decimal places",
     );
+
 const rate = z.number().finite().min(0).max(100);
+
 const precise = z
     .number()
     .finite()
@@ -34,7 +41,9 @@ const precise = z
         (value) => Number(value.toFixed(8)) === value,
         "Use at most eight decimal places",
     );
+
 const kind = z.enum(["property", "vehicle", "other"]);
+
 const frequency = z.enum([
     "week",
     "fortnight",
@@ -43,6 +52,7 @@ const frequency = z.enum([
     "quarter",
     "year",
 ]);
+
 const investmentType = z.enum([
     "share",
     "etf",
@@ -50,6 +60,7 @@ const investmentType = z.enum([
     "managed-fund",
     "other",
 ]);
+
 const links = z
     .array(id)
     .max(4)
@@ -57,14 +68,28 @@ const links = z
         (values) => new Set(values).size === values.length,
         "Select each liability once",
     );
-const optionalText = (max: number) =>
+
+/**
+ * Normalizes cleared form fields to `null` while trimming and bounding supplied text.
+ *
+ * @param max - The maximum length accepted after trimming.
+ *
+ * @returns A nullable text schema for optional record details.
+ */
+const optionalText = (
+    max: number,
+): z.ZodNullable<
+    z.ZodPipe<z.ZodString, z.ZodTransform<string | null, string>>
+> =>
     z
         .string()
         .trim()
         .max(max)
         .transform((value) => value || null)
         .nullable();
+
 const year = z.number().int().min(1885).max(2100).nullable();
+
 const vehicleDetails = z.strictObject({
     make: optionalText(100),
     model: optionalText(160),
@@ -83,6 +108,7 @@ const vehicleDetails = z.strictObject({
     servicingBudgetId: id.nullable(),
     image: optionalText(16_384),
 });
+
 const propertyDetails = z.strictObject({
     countryCode: z
         .string()
@@ -99,6 +125,7 @@ const propertyDetails = z.strictObject({
     moveOutDate: date.nullable(),
     realestatePropertyId: optionalText(256),
 });
+
 const asset = z.strictObject({
     kind,
     name,
@@ -132,6 +159,7 @@ const asset = z.strictObject({
         )
         .optional(),
 });
+
 const liability = z
     .strictObject({
         name,
@@ -180,6 +208,7 @@ const liability = z
             message: "End date cannot precede the start date",
         },
     );
+
 const budget = z.strictObject({
     name,
     direction: z.enum(["income", "expense"]),
@@ -191,12 +220,14 @@ const budget = z.strictObject({
     showInBillsCalendar: z.boolean().optional(),
     notifyUpcomingPayments: z.boolean().optional(),
 });
+
 const account = z.strictObject({
     name,
     currency,
     balance: money,
     balanceDate: date,
 });
+
 const goal = z.strictObject({
     name,
     currency,
@@ -204,6 +235,7 @@ const goal = z.strictObject({
     savedAmount: money,
     targetDate: date.nullable(),
 });
+
 export const planningSchema = z.strictObject({
     currency: currency.optional(),
     annualIncome: money,
@@ -215,6 +247,7 @@ export const planningSchema = z.strictObject({
     withdrawalRate: z.number().finite().positive().max(20),
     includeSuper: z.boolean(),
 });
+
 const base = { requestId: z.uuid() };
 /** Strict discriminated input schema rejects unknown keys, non-finite amounts and invalid dates. */
 export const wealthCommandSchema = z
@@ -351,11 +384,12 @@ export const wealthCommandSchema = z
         z.strictObject({ ...base, action: z.literal("snapshot.create"), date }),
     ])
     .superRefine((command, context) => {
+        // Match nested details to the record kind before checking its date range
         if (
             command.action === "asset.create" ||
             command.action === "asset.update"
         ) {
-            for (const detail of ["vehicle", "property", "other"] as const) {
+            for (const detail of ASSET_DETAIL_KINDS) {
                 if (command.asset[detail] && command.asset.kind !== detail)
                     context.addIssue({
                         code: "custom",
@@ -363,32 +397,42 @@ export const wealthCommandSchema = z
                         message: `These details only apply to ${detail} assets`,
                     });
             }
-            const p = command.asset.property;
-            if (p?.moveInDate && p.moveOutDate && p.moveOutDate < p.moveInDate)
+
+            const property = command.asset.property;
+            if (
+                property?.moveInDate &&
+                property.moveOutDate &&
+                property.moveOutDate < property.moveInDate
+            )
                 context.addIssue({
                     code: "custom",
                     path: ["asset", "property", "moveOutDate"],
                     message: "Move-out date must be on or after move-in date",
                 });
         }
+
+        // Resolve existing loan links consistently for asset creation and updates
         if (
             (command.action === "asset.create" ||
                 command.action === "asset.update") &&
             command.asset.kind !== "property"
         ) {
-            const ids =
+            const liabilityIds =
                 command.action === "asset.update"
                     ? command.liabilityIds
                     : command.finance.mode === "existing"
                       ? command.finance.liabilityIds
                       : [];
-            if (ids.length > 1)
+
+            if (liabilityIds.length > 1)
                 context.addIssue({
                     code: "custom",
                     path: ["liabilityIds"],
                     message: "Only property supports multiple loans",
                 });
         }
+
+        // A contribution's tax and a distribution's withholding cannot exceed their respective amounts
         if (
             command.action === "super.contribution" &&
             command.tax > command.amount
@@ -398,6 +442,7 @@ export const wealthCommandSchema = z
                 path: ["tax"],
                 message: "Tax cannot exceed the contribution",
             });
+
         if (
             command.action === "investment.dividend" &&
             command.withheld > command.amount
@@ -419,6 +464,7 @@ export const wealthReadQuerySchema = wealthPaginationSchema.extend({
 });
 
 const numeric = z.number().finite();
+
 const bankLoanTerms = z.object({
     interestRate: rate.optional(),
     startBalance: money.optional(),
@@ -436,6 +482,7 @@ const bankLoanTerms = z.object({
     rateType: z.enum(["FIXED", "VARIABLE"]).optional(),
     observedAt: z.string().nullable(),
 });
+
 /** Validate the shaped repository result before it crosses into the client. */
 export const wealthStateSchema = z.object({
     scope: z.enum(WEALTH_READ_SCOPES).optional(),

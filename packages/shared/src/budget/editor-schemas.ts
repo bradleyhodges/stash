@@ -1,6 +1,4 @@
 import { z } from "zod/v4";
-
-import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { billMatchingRuleSchema } from "../budget-matching/schemas";
 import {
     MAX_BUDGET_CATEGORY_ORDER,
@@ -8,22 +6,29 @@ import {
 } from "../transactions/category-limits";
 import { BUDGET_COLUMNS } from "./editor-types";
 import { budgetMoneySchema } from "./fields";
+import { recurrenceExceptionsSchema } from "./recurrence-schemas";
 
 export const budgetSourceKeySchema = z
     .string()
     .max(160)
     .regex(/^(employment|rental|liability|budget):[a-zA-Z0-9_-]+$/);
+
 export const budgetPrioritySchema = z.enum([
     "essential",
     "important",
     "flexible",
     "optional",
 ]);
-const unique = <T>(values: T[]) => new Set(values).size === values.length;
+
+const hasUniqueValues = <T>(values: T[]): boolean =>
+    new Set(values).size === values.length;
+
 const visibleColumnsSchema = z
     .array(z.enum(BUDGET_COLUMNS))
     .max(BUDGET_COLUMNS.length)
-    .refine(unique);
+    .refine(hasUniqueValues);
+
+/** Validates edits to an assignment and, for a manual budget, its scheduled payment. */
 export const budgetEditorItemSchema = z
     .strictObject({
         sourceKey: budgetSourceKeySchema,
@@ -67,6 +72,7 @@ export const budgetEditorItemSchema = z
             .optional(),
     })
     .superRefine((item, ctx) => {
+        // A top-up applies only when the underlying source is a liability
         if (
             item.extraMonthlyPayment &&
             !item.sourceKey.startsWith("liability:")
@@ -76,6 +82,8 @@ export const budgetEditorItemSchema = z
                 path: ["extraMonthlyPayment"],
                 message: "Extra payments are only available for liabilities",
             });
+
+        // Schedule details can update the manual budget represented by this item
         if (item.budget && item.sourceKey !== `budget:${item.budget.id}`)
             ctx.addIssue({
                 code: "custom",
@@ -83,6 +91,8 @@ export const budgetEditorItemSchema = z
                 message: "Only the matching manual budget can be edited",
             });
     });
+
+/** Validates the full editor draft, including the expected revision supplied for the write. */
 export const budgetItemsSaveSchema = z
     .strictObject({
         action: z.literal("items.save"),
@@ -98,22 +108,22 @@ export const budgetItemsSaveSchema = z
                     .regex(/^[a-zA-Z0-9_-]+$/),
             )
             .max(500)
-            .refine(unique, "Each deleted budget must appear once")
+            .refine(hasUniqueValues, "Each deleted budget must appear once")
             .optional(),
         items: z
             .array(budgetEditorItemSchema)
             .max(500)
             .refine(
-                (v) => unique(v.map((i) => i.sourceKey)),
+                (items) => hasUniqueValues(items.map((item) => item.sourceKey)),
                 "Each item must appear once",
             ),
         matchingRules: z
             .array(billMatchingRuleSchema)
             .max(200)
             .refine(
-                (v) =>
-                    unique(v.map((r) => r.id)) &&
-                    unique(v.map((r) => r.sourceKey)),
+                (rules) =>
+                    hasUniqueValues(rules.map((rule) => rule.id)) &&
+                    hasUniqueValues(rules.map((rule) => rule.sourceKey)),
                 "Each rule and bill must appear once",
             )
             .optional(),
@@ -126,13 +136,14 @@ export const budgetItemsSaveSchema = z
                     .refine((value) => value.trim().length > 0),
             )
             .max(MAX_BUDGET_CATEGORY_ORDER)
-            .refine(unique, "Each category must appear once"),
+            .refine(hasUniqueValues, "Each category must appear once"),
         itemOrder: z
             .array(budgetSourceKeySchema)
             .max(MAX_BUDGET_ITEM_ORDER)
-            .refine(unique, "Each item must appear once"),
+            .refine(hasUniqueValues, "Each item must appear once"),
     })
     .superRefine((command, ctx) => {
+        // A deleted budget must disappear from the draft and from surviving references
         const deleted = new Set(
             command.deletedBudgetIds?.map((id) => `budget:${id}`),
         );
@@ -151,6 +162,8 @@ export const budgetItemsSaveSchema = z
                 message:
                     "Remove deleted budgets and their references from the draft",
             });
+
+        // The saved order must account for every edited category and item
         const orderedItems = new Set(command.itemOrder);
         const orderedCategories = new Set(command.categoryOrder);
         if (
@@ -166,6 +179,7 @@ export const budgetItemsSaveSchema = z
                     "Include every edited item and category in the saved order",
             });
     });
+
 export const budgetPreferencesSaveSchema = z
     .strictObject({
         action: z.literal("preferences.save"),

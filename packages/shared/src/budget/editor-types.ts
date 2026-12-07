@@ -7,7 +7,9 @@ export const BUDGET_PRIORITIES = {
     flexible: "Flexible",
     optional: "Optional",
 } as const;
+
 export type BudgetPriority = keyof typeof BUDGET_PRIORITIES;
+
 export const BUDGET_COLUMNS = [
     "merchant",
     "amount",
@@ -20,7 +22,9 @@ export const BUDGET_COLUMNS = [
     "priority",
     "status",
 ] as const;
+
 export type BudgetColumn = (typeof BUDGET_COLUMNS)[number];
+
 export const DEFAULT_BUDGET_COLUMNS: BudgetColumn[] = [
     "merchant",
     "amount",
@@ -30,7 +34,9 @@ export const DEFAULT_BUDGET_COLUMNS: BudgetColumn[] = [
     "priority",
     "status",
 ];
+
 export const DEFAULT_BUDGET_PRIORITY: BudgetPriority = "flexible";
+
 export interface BudgetEditorState {
     revision: string;
     categoryOrder: string[];
@@ -40,6 +46,7 @@ export interface BudgetEditorState {
     showCents: boolean;
     paydaySource: string;
 }
+
 /** Source payments remain owned by their source; a loan top-up belongs to this budget. */
 export interface BudgetEditorItem extends BudgetAssignment {
     priority: BudgetPriority;
