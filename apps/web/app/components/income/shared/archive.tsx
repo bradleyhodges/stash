@@ -2,15 +2,14 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactElement } from "react";
-
 import { useIncomeCommand } from "@/lib/income/client";
-
 import {
     EntryDialog,
     type EntryDialogControl,
 } from "../../wealth/forms/entry-dialog";
 
-export function ArchiveIncome({
+/** Confirms an archive command for the selected income record. */
+export const ArchiveIncome = ({
     action,
     id,
     name,
@@ -21,7 +20,7 @@ export function ArchiveIncome({
     id: string;
     name: string;
     trigger?: ReactElement;
-} & EntryDialogControl) {
+} & EntryDialogControl): ReactElement => {
     const save = useIncomeCommand();
 
     return (
@@ -36,4 +35,4 @@ export function ArchiveIncome({
             <p className="text-sm">{name}</p>
         </EntryDialog>
     );
-}
+};

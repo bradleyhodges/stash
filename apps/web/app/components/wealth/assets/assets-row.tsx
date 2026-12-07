@@ -11,7 +11,7 @@ import { money, percent } from "@/lib/wealth/format";
 import type { Liability, OtherAsset, WealthState } from "@/lib/wealth/types";
 
 import { IconBullion } from "../../svg/icon-bullion";
-import styles from "../accounts/account-row.module.css";
+import styles from "../accounts/row.module.css";
 import { BankLogo } from "../shared/bank-logo";
 import { OtherAssetActions } from "./other-asset-actions";
 

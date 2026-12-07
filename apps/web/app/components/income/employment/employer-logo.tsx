@@ -1,8 +1,8 @@
 import { toPublicId } from "@repo/shared/records/identifiers";
-
+import type { ReactElement } from "react";
 import { BusinessLogo } from "../../wealth/shared/business-logo";
 
-export function EmployerLogo({
+export const EmployerLogo = ({
     id,
     domain,
     className,
@@ -10,7 +10,7 @@ export function EmployerLogo({
     id?: string | null;
     domain?: string | null;
     className?: string;
-}) {
+}): ReactElement => {
     return (
         <BusinessLogo
             sources={[
@@ -20,4 +20,4 @@ export function EmployerLogo({
             containerClassName={className}
         />
     );
-}
+};

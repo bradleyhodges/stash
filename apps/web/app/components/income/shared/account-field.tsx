@@ -1,19 +1,19 @@
 "use client";
 
 import { SelectSeparator } from "@repo/design-system/components/select";
+import type { ReactElement } from "react";
 import { useState } from "react";
-
 import type { IncomeState } from "@/lib/income/types";
-
 import { AccountSelectField } from "../../wealth/forms/account-select-field";
 
-export function AccountField({
+/** Limits payout account choices to the current income state. */
+export const AccountField = ({
     state,
     value,
 }: {
     state: IncomeState;
     value?: string | null;
-}) {
+}): ReactElement => {
     const [selected, setSelected] = useState(value ?? "");
 
     const accounts = [...state.accounts]
@@ -49,9 +49,10 @@ export function AccountField({
                     key={`${account.connectionId}:${account.id}`}
                 >
                     {account.name}
+
                     {/* · {account.currency}*/}
                 </option>
             ))}
         </AccountSelectField>
     );
-}
+};

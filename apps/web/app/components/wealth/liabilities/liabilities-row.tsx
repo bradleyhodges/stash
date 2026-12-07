@@ -11,7 +11,7 @@ import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS_SINGULAR } from "@/lib/wealth/presentation";
 import type { Liability, WealthState } from "@/lib/wealth/types";
 
-import styles from "../accounts/account-row.module.css";
+import styles from "../accounts/row.module.css";
 import { BankLogo } from "../shared/bank-logo";
 import { ArchiveLoan } from "./archive-loan";
 import { LoanDialog } from "./loan-dialog";

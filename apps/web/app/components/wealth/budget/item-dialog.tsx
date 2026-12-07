@@ -43,7 +43,7 @@ import { MoneyField } from "../forms/number-field";
 import { FREQUENCIES } from "../forms/recurring-amount";
 import { ListSelectField, SelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
-import { PayeeInput } from "../payees/payee-input";
+import { PayeeInput } from "../payees/input";
 import { InfoPopover } from "../shared/info-popover";
 import { TextLink } from "../shared/text-link";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";

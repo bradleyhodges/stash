@@ -10,7 +10,7 @@ import {
     vi,
 } from "vitest";
 
-import { AccountsPage } from "../../app/components/wealth/accounts/accounts-page";
+import { AccountsPage } from "../../app/components/wealth/accounts";
 import type { BankAccount } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({

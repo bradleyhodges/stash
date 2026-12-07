@@ -10,20 +10,22 @@ import {
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { RecordDetail } from "@repo/shared/records/types";
-
+import type { ReactElement } from "react";
 import { EmployerLogo } from "../../income/employment/employer-logo";
 
-export function RecordDetailsDialog({
+/** Displays employer and Stripe record metadata without edit actions. */
+export const RecordDetailsDialog = ({
     detail,
     onClose,
 }: {
     detail: Extract<RecordDetail, { kind: "employer" | "stripe" }>;
     onClose: () => void;
-}) {
+}): ReactElement => {
     const name =
         detail.kind === "employer"
             ? detail.record.legalName
             : detail.record.name;
+
     const fields =
         detail.kind === "employer"
             ? [
@@ -55,14 +57,17 @@ export function RecordDetailsDialog({
                                 domain={detail.record.domain}
                             />
                         )}
+
                         {name}
                     </DialogTitle>
+
                     <DialogDescription>
                         {detail.kind === "employer"
                             ? "Employer details used by your employment records."
                             : "Connected account details from Stripe."}
                     </DialogDescription>
                 </DialogHeader>
+
                 <dl className="space-y-3">
                     {fields.map(([label, value]) => (
                         <div
@@ -70,16 +75,18 @@ export function RecordDetailsDialog({
                             key={label}
                         >
                             <dt className="text-kumo-subtle">{label}</dt>
+
                             <dd className="wrap-break-word">
                                 {value || "Not provided"}
                             </dd>
                         </div>
                     ))}
                 </dl>
+
                 <DialogFooter>
                     <Button onClick={onClose}>Done</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
     );
-}
+};
