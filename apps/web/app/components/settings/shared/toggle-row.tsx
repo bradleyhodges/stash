@@ -81,7 +81,10 @@ export const ToggleRow = ({
                                 <Badge variant="destructive">Advanced</Badge>
                             )}
 
-                            <span className="mt-1 block max-w-xl text-sm leading-5 font-normal text-kumo-subtle">
+                            <span
+                                className="mt-1 block max-w-xl text-sm leading-5 font-normal text-kumo-subtle"
+                                data-slot="description"
+                            >
                                 {description}
                             </span>
                         </span>

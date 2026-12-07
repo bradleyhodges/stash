@@ -144,7 +144,7 @@ const LayerCardSecondary = ({
                     aria-hidden="true"
                     className={cn("h-auto w-4", iconClassName)}
                 />
-                <span>{children}</span>
+                {children}
             </div>
         );
     }

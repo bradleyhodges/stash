@@ -1,4 +1,5 @@
 import { Button } from "@repo/design-system/components/button";
+import { cn } from "@repo/design-system/lib/utils";
 import type { ReactElement } from "react";
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
@@ -127,10 +128,17 @@ export const ConfigSectionFields = ({
 
 export const ConfigSubsectionHeader = ({
     title,
+    className,
 }: {
     title: string;
+    className?: string;
 }): ReactElement => (
-    <h2 className="mt-12 mb-4 flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
+    <h2
+        className={cn(
+            "mt-12 mb-4 flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!",
+            className,
+        )}
+    >
         {title}
     </h2>
 );

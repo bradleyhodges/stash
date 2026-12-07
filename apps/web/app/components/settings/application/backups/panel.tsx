@@ -1,22 +1,17 @@
-import { Button } from "@repo/design-system/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import type { ReactElement, ReactNode } from "react";
 import styles from "../../../wealth/shared/workspace-motion.module.css";
 import { ConfigSectionContent, ConfigSectionHeader } from "../config-section";
 
 type BackupPanelLayoutProps = {
-    refreshDisabled: boolean;
-    backupRefreshError: string | null;
     proRefreshFailed: boolean;
-    onRefresh: () => void;
+    className?: string;
     children: ReactNode;
 };
 
 export const BackupPanelLayout = ({
-    refreshDisabled,
-    backupRefreshError,
     proRefreshFailed,
-    onRefresh,
+    className,
     children,
 }: BackupPanelLayoutProps): ReactElement => (
     <div
@@ -29,29 +24,6 @@ export const BackupPanelLayout = ({
         />
 
         <ConfigSectionContent>
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <p className="max-w-3xl text-sm text-kumo-subtle">
-                    Each archive includes the database, files, application
-                    credentials and original application encryption key. New
-                    encrypted backups use post-quantum protection. Existing
-                    recovery keys work with the new format.
-                </p>
-
-                <Button
-                    variant="secondary"
-                    disabled={refreshDisabled}
-                    onClick={onRefresh}
-                >
-                    Refresh backups
-                </Button>
-            </div>
-
-            {backupRefreshError && (
-                <p role="alert" className="mb-4 text-sm">
-                    {backupRefreshError}
-                </p>
-            )}
-
             {proRefreshFailed && (
                 <p role="status" className="mb-4 text-sm text-kumo-subtle">
                     Pro status could not be refreshed. Any previously confirmed
@@ -59,7 +31,7 @@ export const BackupPanelLayout = ({
                 </p>
             )}
 
-            {children}
+            <div className={className}>{children}</div>
         </ConfigSectionContent>
     </div>
 );

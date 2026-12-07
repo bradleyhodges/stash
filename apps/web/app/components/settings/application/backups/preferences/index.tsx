@@ -1,4 +1,7 @@
 import { Button } from "@repo/design-system/components/button";
+import { Separator } from "@repo/design-system/components/separator";
+import { cn } from "@repo/design-system/lib/utils";
+import { IconDeviceFloppy } from "@tabler/icons-react";
 import { type ReactElement, useRef, useState } from "react";
 import type {
     BackupChanges,
@@ -136,49 +139,69 @@ export const BackupSettingsEditor = ({
     };
 
     return (
-        <div className="space-y-4">
-            <BackupSettingsFields
-                settings={snapshot}
-                values={values}
-                remoteConfirmed={remoteConfirmed}
-                disabled={disabled}
-                onChange={changeSetting}
-            />
-
-            {stale && (
-                <div className="space-y-2 rounded-lg border border-kumo-line p-3">
-                    <p className="text-sm">
-                        Backup settings have changed. Load the latest version
-                        and review your draft before saving.
-                    </p>
-
-                    <Button
-                        variant="secondary"
-                        disabled={disabled}
-                        onClick={refresh}
+        <div>
+            <div className="space-y-4">
+                {error && (
+                    <p
+                        role="alert"
+                        className="px-4 text-sm text-red-700 dark:text-red-400"
                     >
-                        Reload and keep draft
+                        {error}
+                    </p>
+                )}
+
+                <BackupSettingsFields
+                    settings={snapshot}
+                    values={values}
+                    remoteConfirmed={remoteConfirmed}
+                    disabled={disabled}
+                    onChange={changeSetting}
+                />
+
+                {stale && (
+                    <div className="space-y-2 rounded-lg border border-kumo-line px-4 py-3">
+                        <p className="text-sm">
+                            Backup settings have changed. Load the latest
+                            version and review your draft before saving.
+                        </p>
+
+                        <Button
+                            variant="secondary"
+                            disabled={disabled}
+                            onClick={refresh}
+                        >
+                            Reload and keep draft
+                        </Button>
+                    </div>
+                )}
+            </div>
+
+            <div
+                className={cn(
+                    "overflow-hidden transition-all duration-200 ease-in-out",
+                    !canSave
+                        ? "pointer-events-none h-0 -translate-y-3 scale-98 bg-transparent opacity-0 blur-sm"
+                        : "h-12 translate-y-0 scale-100 opacity-100",
+                )}
+            >
+                <Separator />
+
+                <div className="bg-kumo-tint p-2">
+                    <Button
+                        variant="primary"
+                        disabled={!canSave}
+                        loading={busy}
+                        onClick={submit}
+                        className="w-full items-center justify-center"
+                    >
+                        <IconDeviceFloppy
+                            className="size-4 opacity-50"
+                            aria-hidden="true"
+                        />
+                        Save backup settings
                     </Button>
                 </div>
-            )}
-
-            {error && (
-                <p
-                    role="alert"
-                    className="text-sm text-red-700 dark:text-red-400"
-                >
-                    {error}
-                </p>
-            )}
-
-            <Button
-                variant="primary"
-                disabled={!canSave}
-                loading={busy}
-                onClick={submit}
-            >
-                Save backup settings
-            </Button>
+            </div>
         </div>
     );
 };

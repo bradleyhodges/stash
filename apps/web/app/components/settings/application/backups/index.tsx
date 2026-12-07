@@ -1,11 +1,12 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/button";
-import { Checkbox } from "@repo/design-system/components/checkbox";
+import { LayerCard } from "@repo/design-system/components/layer-card";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import { IconDatabaseExport, IconShieldKey } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useId, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { useCsrf } from "@/app/context/csrf-provider";
 import {
     backupsQueryKey,
@@ -31,12 +32,13 @@ import {
     useServiceTask,
 } from "@/lib/instance-services/use-service-task";
 import { useJobCommand, useJobs } from "@/lib/jobs/client";
-import { ConfigSubsectionHeader } from "../config-section";
 import { ServiceFeedback } from "../service-feedback";
 import { BackupArchives } from "./archives";
 import { BackupJobControls } from "./jobs";
 import { BackupPanelLayout } from "./panel";
 import { BackupSettingsEditor } from "./preferences";
+import { BackupRecoveryKey } from "./recovery-key";
+import { BackupScheduleSummary } from "./schedule";
 
 /** Coordinates pending settings and recovery key confirmation with the backup job controls. */
 export const BackupsPanel = (): ReactElement => {
@@ -46,7 +48,6 @@ export const BackupsPanel = (): ReactElement => {
     const download = useRecoveryDownload();
     const [blocked, setBlocked] = useState(false);
     const [dirty, setDirty] = useState(false);
-    const [confirmedKeyId, setConfirmedKeyId] = useState<string | null>(null);
     const [message, setMessage] = useState("");
 
     const query = useBackups(!blocked);
@@ -145,7 +146,7 @@ export const BackupsPanel = (): ReactElement => {
         setMessage("");
 
         try {
-            const keyId = await task.run(async (signal: AbortSignal) => {
+            const _keyId = await task.run(async (signal: AbortSignal) => {
                 // Require a secure browser origin before preparing the key exchange
                 if (!isSecureRecoveryOrigin(location.origin))
                     throw new ServiceRequestError(
@@ -206,8 +207,6 @@ export const BackupsPanel = (): ReactElement => {
                 return key.id;
             });
 
-            // Refresh the server's key ID so confirmation can be tied to the current key
-            setConfirmedKeyId(keyId);
             setMessage(
                 "Recovery key download started. Store it separately from your backups and keep it for every archive encrypted with this key.",
             );
@@ -215,13 +214,6 @@ export const BackupsPanel = (): ReactElement => {
         } catch {
             // The task exposes a safe error message through the panel's feedback
         }
-    };
-
-    /** Refreshes backup data, the remote entitlement, and job activity together. */
-    const refreshPanel = (): void => {
-        void query.refetch();
-        void pro.refetch();
-        void jobs.refetch();
     };
 
     if (denied)
@@ -264,127 +256,66 @@ export const BackupsPanel = (): ReactElement => {
 
     const settings = query.data.settings;
 
-    // Tie confirmation to the current key before enabling manual runs or schedule activation
-    const keyConfirmed =
-        !settings.recoveryKeyUnavailable &&
-        confirmedKeyId !== null &&
-        settings.recoveryKeyId === confirmedKeyId;
-
     return (
         <BackupPanelLayout
-            refreshDisabled={query.isFetching || busy}
-            backupRefreshError={
-                query.error &&
-                serviceMessage(
-                    query.error,
-                    "The latest backup information could not be loaded. Showing the last loaded information.",
-                )
-            }
             proRefreshFailed={Boolean(pro.error)}
-            onRefresh={refreshPanel}
+            className="flex flex-col gap-6 lg:flex-row lg:gap-12"
         >
-            <BackupSettingsEditor
-                settings={settings}
-                remoteConfirmed={remoteConfirmed}
-                busy={busy}
-                save={saveSettings}
-                reload={reloadSettings}
-                onDirtyChange={setDirty}
-            />
+            <div className="lg:w-9/12">
+                <ServiceFeedback error={task.error} message={message} />
 
-            <BackupRecoveryKey
-                settings={settings}
-                busy={busy}
-                download={downloadRecoveryKey}
-                confirmed={keyConfirmed}
-                onConfirm={(checked: boolean) =>
-                    setConfirmedKeyId(checked ? settings.recoveryKeyId : null)
-                }
-            />
+                <BackupJobControls
+                    query={jobs}
+                    keyReady={!settings.encryption}
+                    keyUnavailable={settings.recoveryKeyUnavailable}
+                    dirty={dirty}
+                    busy={busy}
+                    command={mutation.mutateAsync}
+                />
 
-            <ServiceFeedback error={task.error} message={message} />
+                <BackupArchives records={query.data.backups} />
+            </div>
 
-            <BackupJobControls
-                query={jobs}
-                keyReady={!settings.encryption || keyConfirmed}
-                keyUnavailable={settings.recoveryKeyUnavailable}
-                dirty={dirty}
-                busy={busy}
-                command={mutation.mutateAsync}
-            />
+            <div className="space-y-6 lg:w-3/12">
+                <LayerCard>
+                    <LayerCard.Secondary icon={IconDatabaseExport}>
+                        Backup settings
+                    </LayerCard.Secondary>
 
-            <BackupArchives records={query.data.backups} />
+                    <LayerCard.Primary className="p-0">
+                        <BackupSettingsEditor
+                            settings={settings}
+                            remoteConfirmed={remoteConfirmed}
+                            busy={busy}
+                            save={saveSettings}
+                            reload={reloadSettings}
+                            onDirtyChange={setDirty}
+                        />
+                    </LayerCard.Primary>
+                </LayerCard>
+
+                <BackupScheduleSummary
+                    query={jobs}
+                    keyReady={!settings.encryption}
+                    dirty={dirty}
+                    busy={busy}
+                    command={mutation.mutateAsync}
+                />
+
+                <LayerCard>
+                    <LayerCard.Secondary icon={IconShieldKey}>
+                        Recovery key
+                    </LayerCard.Secondary>
+
+                    <LayerCard.Primary className="p-4">
+                        <BackupRecoveryKey
+                            settings={settings}
+                            busy={busy}
+                            download={downloadRecoveryKey}
+                        />
+                    </LayerCard.Primary>
+                </LayerCard>
+            </div>
         </BackupPanelLayout>
-    );
-};
-
-type BackupRecoveryKeyProps = {
-    settings: BackupSettingsView;
-    busy: boolean;
-    download: () => Promise<void>;
-    confirmed: boolean;
-    onConfirm: (checked: boolean) => void;
-};
-
-/** A key read failure leaves archive downloads available elsewhere in the panel. */
-const BackupRecoveryKey = ({
-    settings,
-    busy,
-    download,
-    confirmed,
-    onConfirm,
-}: BackupRecoveryKeyProps): ReactElement => {
-    const labelId = useId();
-
-    return (
-        <>
-            <ConfigSubsectionHeader title="Recovery key" />
-
-            {settings.recoveryKeyUnavailable ? (
-                <p role="alert" className="mb-3 max-w-3xl text-sm">
-                    The saved recovery key could not be read. You can still
-                    download existing backups and restore them with the matching
-                    recovery key. Check the instance encryption key and saved
-                    recovery key file, then refresh backups.
-                </p>
-            ) : (
-                <>
-                    <p className="mb-3 max-w-3xl text-sm text-kumo-subtle">
-                        Keep the recovery key separate from your backups. You
-                        need the matching key to restore an encrypted archive.
-                        Downloading again returns the same key.
-                    </p>
-
-                    <Button
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={download}
-                    >
-                        {settings.recoveryKeyId
-                            ? "Download recovery key"
-                            : "Generate and download recovery key"}
-                    </Button>
-
-                    {settings.encryption && settings.recoveryKeyId && (
-                        <label
-                            htmlFor={labelId}
-                            className="mt-3 flex w-fit cursor-pointer items-start gap-2 text-sm"
-                        >
-                            <Checkbox
-                                className="mt-0.5"
-                                id={labelId}
-                                checked={confirmed}
-                                disabled={busy}
-                                onCheckedChange={onConfirm}
-                            />
-
-                            <span>
-                                I have safely stored the current recovery key
-                            </span>
-                        </label>
-                    )}
-                </>
-            )}
-        </>
     );
 };
