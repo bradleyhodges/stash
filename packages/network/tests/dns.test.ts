@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import type { LookupAddress } from "node:dns";
 import { test } from "node:test";
-
 import { NetworkDns } from "../dns";
 import { networkPolicy } from "../settings";
 import { dnsFixture, settings } from "./fixtures";

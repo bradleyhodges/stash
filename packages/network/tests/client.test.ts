@@ -3,7 +3,6 @@ import type { ServerResponse } from "node:http";
 import { type Agent, get } from "node:https";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-
 import { createNetworkClient } from "../client";
 import { dnsFixture, httpFixture, settings } from "./fixtures";
 
