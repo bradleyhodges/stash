@@ -9,6 +9,14 @@ import {
 } from "./filters";
 
 export const MAX_CASH_FLOW_DAYS = 366;
+const MILLISECONDS_PER_DAY = 86_400_000;
+const PERTH_OFFSET_MS = 8 * 3_600_000;
+
+const INFLOW_SOURCE_LABELS: Record<FlowEntry["source"], string> = {
+    employment: "Employment",
+    rental: "Rental income",
+    other: "Other credits",
+};
 
 export const cashFlowFilters = z
     .strictObject({
@@ -20,10 +28,12 @@ export const cashFlowFilters = z
         (q) =>
             validFilterRange(q) &&
             filterInstant(q.to, true) - filterInstant(q.from) <=
-                MAX_CASH_FLOW_DAYS * 86400000,
+                MAX_CASH_FLOW_DAYS * MILLISECONDS_PER_DAY,
         `Choose a period of up to ${MAX_CASH_FLOW_DAYS} days`,
     );
+
 export type CashFlowFilters = z.infer<typeof cashFlowFilters>;
+
 export interface FlowEntry {
     links?: { account: RecordLink | null; source: RecordLink | null };
     date: string;
@@ -32,12 +42,14 @@ export interface FlowEntry {
     category: string;
     source: "employment" | "rental" | "other";
 }
+
 export interface FlowAmount {
     links?: { accounts: RecordLink[]; sources: RecordLink[] };
     name: string;
     amount: number;
     count: number;
 }
+
 export interface FlowPoint {
     date: string;
     end: string;
@@ -45,6 +57,7 @@ export interface FlowPoint {
     outflow: number;
     net: number;
 }
+
 export interface CashFlow {
     from: string;
     to: string;
@@ -66,19 +79,31 @@ export interface CashFlow {
         latestObservation: string | null;
     };
 }
-export const addFlowDays = (day: string, days: number) =>
-    new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000)
+
+export const addFlowDays = (day: string, days: number): string =>
+    new Date(Date.parse(`${day}T00:00:00Z`) + days * MILLISECONDS_PER_DAY)
         .toISOString()
         .slice(0, 10);
+
 /** Report dates use the same Perth calendar as income receipt matching. */
-export function currentFlowMonth(now = new Date()) {
-    const to = new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10);
+export const currentFlowMonth = (
+    now: Date = new Date(),
+): { from: string; to: string } => {
+    const to = new Date(now.getTime() + PERTH_OFFSET_MS)
+        .toISOString()
+        .slice(0, 10);
 
     return { from: `${to.slice(0, 7)}-01`, to };
-}
-export function flowBucket(day: string, interval: CashFlow["interval"]) {
+};
+
+/** Returns the calendar start of the reporting bucket containing the date. */
+export const flowBucket = (
+    day: string,
+    interval: CashFlow["interval"],
+): string => {
     if (interval === "month") return `${day.slice(0, 7)}-01`;
-    // JavaScript Sunday=0; our weeks begin on Monday.
+
+    // Offset the Sunday-based UTC weekday so weeks start on Monday
     if (interval === "week")
         return addFlowDays(
             day,
@@ -86,28 +111,36 @@ export function flowBucket(day: string, interval: CashFlow["interval"]) {
         );
 
     return day;
-}
-function nextBucket(day: string, interval: CashFlow["interval"]) {
+};
+
+/** Advances from a bucket boundary by one reporting interval. */
+const nextBucket = (day: string, interval: CashFlow["interval"]): string => {
     if (interval !== "month")
         return addFlowDays(day, interval === "week" ? 7 : 1);
+
     const next = new Date(`${day}T00:00:00Z`);
     next.setUTCMonth(next.getUTCMonth() + 1);
 
     return next.toISOString().slice(0, 10);
-}
+};
+
 /** Aggregate preselected same-currency entries over the full period, independently of table pagination. */
 export const aggregateCashFlow = (
     entries: FlowEntry[],
     q: CashFlowFilters,
     coverage: CashFlow["coverage"],
-    currency = "AUD",
+    currency: string = "AUD",
 ): CashFlow => {
-    const days = (Date.parse(q.to) - Date.parse(q.from)) / 86400000 + 1;
+    // Widen the bucket interval for longer reports so the time series stays readable
+    const days =
+        (Date.parse(q.to) - Date.parse(q.from)) / MILLISECONDS_PER_DAY + 1;
     const interval = days <= 45 ? "day" : days <= 180 ? "week" : "month";
     const buckets = new Map<
         string,
         { date: string; end: string; inflow: bigint; outflow: bigint }
     >();
+
+    // Include zero-activity buckets so the series covers the full selected period
     for (
         let day = flowBucket(q.from, interval);
         day <= q.to;
@@ -123,6 +156,7 @@ export const aggregateCashFlow = (
             outflow: 0n,
         });
     }
+
     interface Group {
         cents: bigint;
         count: number;
@@ -131,9 +165,10 @@ export const aggregateCashFlow = (
     }
     const sources = new Map<string, Group>();
     const categories = new Map<string, Group>();
-    let inflow = 0n,
-        outflow = 0n,
-        count = 0;
+    let inflow = 0n;
+    let outflow = 0n;
+    let count = 0;
+
     for (const row of entries) {
         if (
             row.date < q.from ||
@@ -144,16 +179,14 @@ export const aggregateCashFlow = (
             continue;
         const bucket = buckets.get(flowBucket(row.date, interval));
         if (!bucket) continue;
+
+        // Accumulate exact minor units and attach each related record once per group
         count++;
         const incoming = row.cents > 0;
         const amount = BigInt(Math.abs(row.cents));
         const map = incoming ? sources : categories;
         const key = incoming
-            ? {
-                  employment: "Employment",
-                  rental: "Rental income",
-                  other: "Other credits",
-              }[row.source]
+            ? INFLOW_SOURCE_LABELS[row.source]
             : row.category || "Uncategorised";
         const group = map.get(key) ?? {
             cents: 0n,
@@ -168,6 +201,7 @@ export const aggregateCashFlow = (
                 `${row.links.source.type}:${row.links.source.id}`,
                 row.links.source,
             );
+
         group.cents += amount;
         group.count++;
         map.set(key, group);
@@ -179,7 +213,9 @@ export const aggregateCashFlow = (
             bucket.outflow += amount;
         }
     }
-    const major = (cents: bigint) => {
+
+    /** Converts only totals that can still be represented as safe numeric minor units. */
+    const major = (cents: bigint): number => {
         if (
             cents > BigInt(Number.MAX_SAFE_INTEGER) ||
             cents < BigInt(Number.MIN_SAFE_INTEGER)
@@ -191,7 +227,9 @@ export const aggregateCashFlow = (
 
         return amount;
     };
-    const groups = (map: typeof sources) =>
+
+    /** Projects exact group totals and their deduplicated record references. */
+    const groups = (map: typeof sources): FlowAmount[] =>
         [...map]
             .map(([name, value]) => ({
                 name,
@@ -229,11 +267,12 @@ export const aggregateCashFlow = (
 };
 
 /** Preserve all spending while limiting the number of slices and flow destinations. */
-export function leadingCategories(
+export const leadingCategories = (
     categories: FlowAmount[],
-    limit = 5,
-): FlowAmount[] {
+    limit: number = 5,
+): FlowAmount[] => {
     if (categories.length <= limit + 1) return categories;
+
     const rest = categories.slice(limit);
 
     return [
@@ -248,19 +287,22 @@ export function leadingCategories(
             count: rest.reduce((sum, row) => sum + row.count, 0),
         },
     ];
-}
+};
+
 export interface FlowNode {
     name: string;
     amount: number;
     kind: "source" | "centre" | "expense" | "surplus" | "shortfall";
 }
+
+type FlowLink = { source: number; target: number; value: number };
+
+type CashFlowDiagram = { nodes: FlowNode[]; links: FlowLink[] };
+
 /** A shortfall/surplus balances the diagram without inventing its funding or destination. */
-export function cashFlowDiagram(flow: CashFlow) {
-    if (!flow.inflow && !flow.outflow)
-        return {
-            nodes: [] as FlowNode[],
-            links: [] as { source: number; target: number; value: number }[],
-        };
+export const cashFlowDiagram = (flow: CashFlow): CashFlowDiagram => {
+    if (!flow.inflow && !flow.outflow) return { nodes: [], links: [] };
+
     const nodes: FlowNode[] = [
         {
             name: "Bank cash flow",
@@ -268,15 +310,18 @@ export function cashFlowDiagram(flow: CashFlow) {
             kind: "centre",
         },
     ];
-    const links: { source: number; target: number; value: number }[] = [];
-    const add = (node: FlowNode, incoming: boolean) => {
-        const i = nodes.push(node) - 1;
+    const links: FlowLink[] = [];
+
+    /** Links each source or destination to the central cash-flow node at index zero. */
+    const add = (node: FlowNode, incoming: boolean): void => {
+        const index = nodes.push(node) - 1;
         links.push({
-            source: incoming ? i : 0,
-            target: incoming ? 0 : i,
+            source: incoming ? index : 0,
+            target: incoming ? 0 : index,
             value: node.amount,
         });
     };
+
     for (const row of flow.sources) add({ ...row, kind: "source" }, true);
     if (flow.net < 0)
         add(
@@ -287,6 +332,7 @@ export function cashFlowDiagram(flow: CashFlow) {
             },
             true,
         );
+
     for (const row of leadingCategories(flow.categories))
         add({ ...row, kind: "expense" }, false);
     if (flow.net > 0)
@@ -296,4 +342,4 @@ export function cashFlowDiagram(flow: CashFlow) {
         );
 
     return { nodes, links };
-}
+};

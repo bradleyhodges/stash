@@ -36,21 +36,20 @@ import {
 import { readRuleConditions } from "./rule-conditions";
 import { transactionSearch } from "./search";
 
-function merchantBrand(identity: unknown) {
-    if (!identity || typeof identity !== "object" || !("brand" in identity))
-        return null;
-
-    return typeof identity.brand === "string" && identity.brand.trim()
-        ? identity.brand.trim()
-        : null;
-}
-
-/** Cache-only bank reporting. Both the connection and account must belong to the caller. */
-export async function readCashFlow(
+/**
+ * Builds cash flow from the caller's cached, posted bank transactions.
+ *
+ * @param user - The owner of both the bank connections and accounts.
+ * @param filters - The selected reporting period and transaction filters.
+ * @param signal - Optional cancellation for reads and classification.
+ *
+ * @returns The cash-flow series, grouped amounts and coverage details.
+ */
+export const readCashFlow = async (
     user: string,
     filters: CashFlowFilters,
     signal?: AbortSignal,
-): Promise<CashFlow> {
+): Promise<CashFlow> => {
     const q = cashFlowFilters.parse(filters);
     const db = getDatabase();
     const currency = await readReportingCurrency(db, signal);
@@ -77,6 +76,8 @@ export async function readCashFlow(
     };
     const accounts = selectedAccounts(q);
     const pattern = q.search ? transactionSearch(q.search).pattern : null;
+
+    // Fetch neighboring calendar dates and the owner's rules for exact filtering after the read
     const [rows, rules] = await Promise.all([
         collectRows((from, to) =>
             queryDtoPage<FlowRow>(
@@ -138,6 +139,7 @@ export async function readCashFlow(
             200,
         ),
     ]);
+
     const inPeriod = rows.filter((row) => matchesTransactionDate(row.date, q));
     const annotations = await assignmentsByIds(
         db,
@@ -146,7 +148,7 @@ export async function readCashFlow(
         inPeriod.map((r) => r.id),
         signal,
     );
-    const key = (connection: string, account: string, id: string) =>
+    const key = (connection: string, account: string, id: string): string =>
         JSON.stringify([connection, account, id]);
     const annotated = new Map(
         annotations.map((a) => [
@@ -177,6 +179,8 @@ export async function readCashFlow(
     };
     const entries: FlowEntry[] = [];
     const candidates: ReceiptCandidate[] = [];
+
+    // Apply manual annotations and transaction rules before counting coverage exclusions
     for (const r of inPeriod) {
         signal?.throwIfAborted();
         if (
@@ -217,11 +221,14 @@ export async function readCashFlow(
             },
             mappedRules,
         );
+
         if (!matchesTransactionCategory(transaction.category, q)) continue;
         if (transaction.isTransfer) {
             coverage.transfers++;
             continue;
         }
+
+        // Keep expense amounts in minor units and classify incoming receipts separately
         if (transaction.currency !== currency) {
             coverage.excludedCurrencyCount++;
             if (!coverage.excludedCurrencies.includes(transaction.currency))
@@ -265,7 +272,10 @@ export async function readCashFlow(
                 observedAt: r.observed_at,
             });
     }
+
     const classified = await classifyIncomeCandidates(db, user, candidates);
+
+    // Recover original minor units for classified income to avoid converting twice
     const cents = new Map(
         inPeriod.map((r) => [
             sourceKey({
@@ -277,6 +287,7 @@ export async function readCashFlow(
             r.amount,
         ]),
     );
+
     for (const r of classified) {
         if (r.target?.type === "transfer") {
             coverage.transfers++;
@@ -308,6 +319,7 @@ export async function readCashFlow(
                     : "other",
         });
     }
+
     coverage.excludedCurrencies.sort();
 
     return aggregateCashFlow(
@@ -316,4 +328,14 @@ export async function readCashFlow(
         coverage,
         currency,
     );
-}
+};
+
+/** Reads a non-empty brand from unverified merchant identity data. */
+const merchantBrand = (identity: unknown): string | null => {
+    if (!identity || typeof identity !== "object" || !("brand" in identity))
+        return null;
+
+    return typeof identity.brand === "string" && identity.brand.trim()
+        ? identity.brand.trim()
+        : null;
+};

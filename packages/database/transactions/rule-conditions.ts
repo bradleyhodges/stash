@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const MAX_RULE_CONDITIONS = 20;
-// The database contract counts UTF-16 units, while Zod 4.6 string limits count code points.
+
+// Match the database contract by measuring phrase length in UTF-16 units
 const phraseSchema = z
     .string()
     .trim()
@@ -27,22 +28,23 @@ interface RuleConditions {
 }
 
 /** Legacy rows use their pattern. Invalid explicit data must never broaden a rule. */
-export function readRuleConditions(
+export const readRuleConditions = (
     value: unknown,
     pattern: string,
-): string[][] {
-    // Historical SQL callers used PostgreSQL character counts; preserve those literal patterns.
+): string[][] => {
+    // Preserve the stored literal when the historical row has no explicit conditions
     if (value == null) return pattern ? [[pattern]] : [];
+
     const parsed = ruleConditionsSchema.safeParse(value);
 
     return parsed.success ? parsed.data : [];
-}
+};
 
 /** Match case-insensitive literal substrings across merchant and description text. */
-export function matchesRuleConditions(
+export const matchesRuleConditions = (
     text: string,
     rule: RuleConditions,
-): boolean {
+): boolean => {
     const haystack = text.toLocaleLowerCase("en-AU");
 
     return readRuleConditions(rule.conditions, rule.pattern).some((group) =>
@@ -50,10 +52,10 @@ export function matchesRuleConditions(
             haystack.includes(phrase.toLocaleLowerCase("en-AU")),
         ),
     );
-}
+};
 
 /** Parentheses make mixed AND/OR groups unambiguous in compact rule summaries. */
-export function formatRuleConditions(rule: RuleConditions): string {
+export const formatRuleConditions = (rule: RuleConditions): string => {
     const groups = readRuleConditions(rule.conditions, rule.pattern);
 
     return groups
@@ -63,4 +65,4 @@ export function formatRuleConditions(rule: RuleConditions): string {
             return groups.length > 1 && group.length > 1 ? `(${label})` : label;
         })
         .join(" OR ");
-}
+};

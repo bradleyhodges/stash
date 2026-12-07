@@ -4,12 +4,14 @@ import type {
 } from "@repo/shared/transactions/types";
 import { matchesRuleConditions } from "./rule-conditions";
 
-/** First matching rule wins; manual annotations always win over all rules. */
-export function applyRules(
+/** Applies the first enabled rule unless the user has already annotated the transaction. */
+export const applyRules = (
     transaction: Transaction,
     rules: TransactionRule[],
-): Transaction {
+): Transaction => {
     if (transaction.categorisedBy === "you") return transaction;
+
+    // Directional rules require known amounts, while general rules match on text alone
     const haystack = `${transaction.merchant} ${transaction.description}`;
     const rule = rules.find(
         (candidate) =>
@@ -30,4 +32,4 @@ export function applyRules(
               categorisedBy: "rule",
           }
         : transaction;
-}
+};
