@@ -33,12 +33,12 @@ the only label and hide repeated decorative marks from assistive technology.
 
 The [root layout](../apps/web/app/layout.tsx) loads
 [the web stylesheet](../apps/web/app/styles.css), which imports
-[shared theme tokens](../packages/design-system/styles/globals.css),
-[Kumo styles](../packages/design-system/components/kumo/styles/kumo.css) and
-[app interaction styles](../apps/web/app/interaction.css). Read the app
-overrides and the imported styles together when checking a value. The tables
-below describe the web root before any component-specific overrides. Update the
-matching examples here when their source changes.
+[shared theme tokens](../packages/design-system/styles/globals.css) and
+[app interaction styles](../apps/web/app/interaction.css). The shared stylesheet
+imports the [Kumo styles](../packages/design-system/styles/kumo/index.css).
+Read the app overrides and the imported styles together when checking a value.
+The tables below describe the web root before component-specific overrides.
+Update the matching examples here when their source changes.
 
 The [theme provider](../packages/design-system/providers/theme.tsx) uses
 `next-themes` to set the class, `data-mode` and `data-theme` on `<html>`. It
@@ -48,7 +48,7 @@ The portal's dark palette uses `:root[data-mode="dark"]`, while Kumo also
 resolves `light-dark()` through the active `color-scheme`.
 [Colour theme preference](../apps/web/app/components/settings/preferences/theme.tsx)
 ·
-[Kumo binding](../packages/design-system/components/kumo/styles/kumo-binding.css)
+[Kumo binding](../packages/design-system/styles/kumo/kumo-binding.css)
 
 Stash colour variables hold complete CSS values, such as hex, `oklch()`,
 `light-dark()` and aliases. Tailwind's `@theme inline` connects the variables to
@@ -58,7 +58,7 @@ CSS consumer and `var(--color-kumo-line)` for a Kumo border. Use
 utility's surface and the matching text token together.
 [Tailwind theme variables](https://tailwindcss.com/docs/theme#referencing-other-variables)
 ·
-[Kumo palette](../packages/design-system/components/kumo/styles/theme-kumo.css)
+[Kumo palette](../packages/design-system/styles/kumo/theme-kumo.css)
 
 ## Surfaces, text and borders
 
@@ -113,7 +113,7 @@ content and `bg-black/20 backdrop-blur-sm` to the dialog overlay.
   primary button uses `bg-kumo-brand` and white text. The brand fill uses
   `primary` in light mode and `primary-400` in dark mode. Check each pairing
   separately. [Web stylesheet](../apps/web/app/styles.css) ·
-  [Button variants](../packages/design-system/components/kumo/components/button/button.variants.ts)
+  [Button variants](../packages/design-system/components/button.variants.ts)
 - Use [TextLink](../apps/web/app/components/wealth/shared/text-link.tsx) for
   in-flow app links. It uses `text-kumo-link`, an underline on hover and a focus
   outline. Use descriptive link text and keep the visible state when tabbing.
@@ -161,7 +161,7 @@ button explicitly uses a semibold weight. `font-mono` in the web stylesheet
 specifies a system monospace stack. The stylesheet also imports Typekit CSS.
 [Font definitions](../packages/design-system/fonts/index.ts) ·
 [Web stylesheet](../apps/web/app/styles.css) ·
-[Kumo button](../packages/design-system/components/kumo/components/button/button.tsx)
+[Kumo button](../packages/design-system/components/button.tsx)
 
 | Utility     | Font size / default line height at a 16px root | Stash use                                                                                                             |
 | ----------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -244,17 +244,16 @@ scale above when composing a new surface.
 ## Components and feedback
 
 Reuse components from `@repo/design-system/components` and the app's wealth
-primitives. Match the component family already used in the flow. The repository
-directs new work to current components outside `components/ui/legacy`. Tabler is
-the shadcn registry icon library and is used in portal navigation and actions.
-Vendored Kumo also uses Phosphor and accepts React elements for button icons.
+primitives. Match the component family already used in the flow. Tabler is the
+shadcn registry icon library and is used in portal navigation and actions. The
+shared Button accepts a Tabler icon component or a rendered icon.
 [Repository instructions](../AGENTS.md) ·
 [Registry config](../apps/web/components.json) ·
-[Kumo button](../packages/design-system/components/kumo/components/button/button.tsx)
+[Kumo button](../packages/design-system/components/button.tsx)
 
 | Pattern                         | Stash implementation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary and secondary actions   | The Kumo `Button` defaults to `secondary`. Use `primary` for the main action and `ghost` for quiet inline actions. A button with `shape="square"` or `shape="circle"` requires an `aria-label`. `loading` disables the button, sets `aria-busy` and substitutes a spinner for its icon. [Button source](../packages/design-system/components/kumo/components/button/button.tsx)                                                                                                                                                                                       |
+| Primary and secondary actions   | The Kumo `Button` defaults to `secondary`. Use `primary` for the main action and `ghost` for quiet inline actions. A button with `shape="square"` or `shape="circle"` requires an `aria-label`. `loading` disables the button, sets `aria-busy` and substitutes a spinner for its icon. [Button source](../packages/design-system/components/button.tsx) |
 | Form fields                     | Use the wealth field wrappers for record forms. The shared layout associates the label with the control and supplies a hint when present. `Field` connects the hint and error via `aria-describedby` and sets `aria-invalid` when validation fails. Retain the visible label while editing and put instructions beside the relevant field. [Field layout](../apps/web/app/components/wealth/forms/field-layout.tsx) · [Field](../apps/web/app/components/wealth/forms/field.tsx)                                                                                      |
 | Menus, dialogs and confirmation | Use the shared [DropdownMenu](../packages/design-system/components/dropdown-menu.tsx), [Dialog](../packages/design-system/components/dialog.tsx) or [AlertDialog](../packages/design-system/components/alert-dialog.tsx) according to the interaction. Record forms use [EntryDialog](../apps/web/app/components/wealth/forms/entry-dialog.tsx) for a title, optional description, form errors, cancel and a pending submit state. Name the object and consequence of a destructive action. [Delete payee](../apps/web/app/components/wealth/payees/dialog.tsx) |
 | Tables and metrics              | Use [Table](../packages/design-system/components/ui/table.tsx) for tabular data, [RecordList](../apps/web/app/components/wealth/shared/record-list.tsx) for responsive record details and [Metrics](../apps/web/app/components/wealth/shared/metrics.tsx) for summary label/value pairs. Keep headers and amounts associated at every size.                                                                                                                                                                                                                           |
@@ -371,7 +370,7 @@ UI dialog and alert-dialog close styles use 120ms. The app's reduced-motion rule
 shortens CSS animations and transitions to 0.01ms, removes their delays, stops
 repetition after one iteration and switches scrolling to `auto`. Check reduced
 motion separately for JavaScript-driven effects.
-[Kumo button](../packages/design-system/components/kumo/components/button/button.tsx)
+[Kumo button](../packages/design-system/components/button.tsx)
 ·
 [Workspace motion](../apps/web/app/components/wealth/shared/workspace-motion.module.css)
 · [Interaction styles](../apps/web/app/interaction.css)
