@@ -27,6 +27,7 @@ export const readBudgetPlan = async (
     signal?.throwIfAborted();
     const { $client } = db ?? (await createDatabaseClient());
 
+    // Keep plan inputs, editor state and matching results in one read-only snapshot
     return $client.begin("isolation level repeatable read read only", (sql) =>
         readBudgetPlanInSnapshot(sql, user, asOf, signal),
     );
@@ -57,6 +58,7 @@ const readBudgetPlanInSnapshot = async (
         employers,
         detailsByAccount,
     } = await readBudgetPlanInputs(client, user, signal);
+
     const accountsById = new Map(
         accounts.map((account) => [account.id, account]),
     );
@@ -104,6 +106,8 @@ const readBudgetPlanInSnapshot = async (
         asOf,
         currency,
     );
+
+    // Income records own their receiving accounts while budget assignments own other routes
     const incomeAccounts = Object.fromEntries([
         ...jobs.map(
             (job) => [`employment:${job.id}`, job.linked_pay_account] as const,
@@ -120,6 +124,7 @@ const readBudgetPlanInSnapshot = async (
         ),
         signal,
     );
+
     const allocated = allocateBudget(
         plan,
         assignments.map((a) => ({
@@ -173,6 +178,8 @@ const readBudgetPlanInSnapshot = async (
         })),
         incomeAccounts,
     );
+
+    // Payment status covers the displayed month independently of the schedule averages
     const monthStart = `${asOf.slice(0, 7)}-01`;
     const nextMonth = new Date(`${monthStart}T00:00:00Z`);
     nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
@@ -186,6 +193,7 @@ const readBudgetPlanInSnapshot = async (
 
     allocated.editor = editor;
     allocated.categories = budgetCategoryCatalogue(categories);
+
     for (const entry of allocated.entries) {
         if (entry.direction === "expense")
             entry.matching = matching.statuses.get(entry.id) ?? {

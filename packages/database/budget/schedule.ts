@@ -17,6 +17,7 @@ export const PLAN_FREQUENCIES: Record<PlanFrequency, string> = {
     "two-months": "Every two months",
     "twice-monthly": "Twice monthly",
 };
+
 export const ANNUAL_PAYMENTS: Record<PlanFrequency, number> = {
     week: 52,
     fortnight: 26,
@@ -27,21 +28,23 @@ export const ANNUAL_PAYMENTS: Record<PlanFrequency, number> = {
     "two-months": 6,
     "twice-monthly": 24,
 };
-const dayMs = 86_400_000;
-const utc = (date: string) => new Date(`${date}T00:00:00Z`);
+
+const MILLISECONDS_PER_DAY = 86_400_000;
+const MAX_CALENDAR_DAYS = 366;
+
+const DAY_INTERVALS = { week: 7, fortnight: 14, "four-weeks": 28 };
+
+const MONTH_INTERVALS = { month: 1, quarter: 3, year: 12, "two-months": 2 };
 
 /** Builds a day-based or month-based schedule anchored to the supplied due date. */
 export const recurringSchedule = (
     anchor: string,
     frequency: Exclude<PlanFrequency, "twice-monthly">,
 ): PlanSchedule => {
-    const days = { week: 7, fortnight: 14, "four-weeks": 28 }[
-        frequency as "week" | "fortnight" | "four-weeks"
-    ];
+    const days = DAY_INTERVALS[frequency as keyof typeof DAY_INTERVALS];
     if (days) return { kind: "interval", anchor, days };
-    const months = { month: 1, quarter: 3, year: 12, "two-months": 2 }[
-        frequency as "month" | "quarter" | "year" | "two-months"
-    ];
+
+    const months = MONTH_INTERVALS[frequency as keyof typeof MONTH_INTERVALS];
 
     return {
         kind: "monthly",
@@ -57,16 +60,18 @@ export const planOccurrences = (
     from: string,
     to: string,
 ): PlanOccurrence[] => {
-    const start = utc(from),
-        end = utc(to);
+    const start = utc(from);
+    const end = utc(to);
     if (
         !Number.isFinite(+start) ||
         !Number.isFinite(+end) ||
         to < from ||
-        +end - +start > 366 * dayMs
+        +end - +start > MAX_CALENDAR_DAYS * MILLISECONDS_PER_DAY
     )
         throw new RangeError("Choose a calendar range of at most one year");
+
     const result: PlanOccurrence[] = [];
+
     for (const entry of entries) {
         const schedule = entry.schedule;
         if (
@@ -76,6 +81,8 @@ export const planOccurrences = (
             entry.amount === 0
         )
             continue;
+
+        // Intersect the requested window with dates when the entry is active
         const amount = entry.amount;
         const floor = [entry.startDate ?? from].reduce(
             (latest, date) => (date > latest ? date : latest),
@@ -84,6 +91,8 @@ export const planOccurrences = (
         const ceiling =
             entry.endDate && entry.endDate < to ? entry.endDate : to;
         if (floor > ceiling) continue;
+
+        // Preserve each recurring slot while applying one set of added dates
         const slots =
             schedule.kind === "monthly"
                 ? schedule.days.map((day) => ({ ...schedule, days: [day] }))
@@ -109,6 +118,8 @@ export const planOccurrences = (
             a.id.localeCompare(b.id),
     );
 };
+
+const utc = (date: string): Date => new Date(`${date}T00:00:00Z`);
 
 /** Keep planned averages separate from the exact number of payments in a calendar month. */
 export const calendarCoverage = (

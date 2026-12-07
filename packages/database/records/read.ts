@@ -23,6 +23,7 @@ export const readRecord = async (
     id: string,
     client?: DatabaseClient,
 ): Promise<RecordDetail> => {
+    // Reject malformed record identifiers before opening a database connection
     if (
         !id.trim() ||
         id.length > 128 ||
@@ -31,7 +32,10 @@ export const readRecord = async (
         [...id].some((character) => character.charCodeAt(0) < 32)
     )
         unavailable();
+
     const db = client ?? (await createDatabaseClient());
+
+    // Resolve each fixed record kind through its owner-scoped reader
     switch (kind) {
         case "account": {
             const accounts = await readBankAccounts(user, db, id);

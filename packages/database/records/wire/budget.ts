@@ -35,7 +35,7 @@ const nullableId = (
     convert: typeof fromPublicId,
     kind: Parameters<typeof fromPublicId>[0],
     id: string | null,
-) => (id === null ? null : convert(kind, id));
+): string | null => (id === null ? null : convert(kind, id));
 
 /** Converts each part of a saved bank transaction identity. */
 const transactionIdentity = (
@@ -79,9 +79,10 @@ const matchingRule = (
     };
 };
 
-export const publicMatchingRule = (rule: BillMatchingRule) =>
+export const publicMatchingRule = (rule: BillMatchingRule): BillMatchingRule =>
     matchingRule(rule, toPublicId, publicSourceKey);
-export const privateMatchingRule = (rule: BillMatchingRule) =>
+
+export const privateMatchingRule = (rule: BillMatchingRule): BillMatchingRule =>
     matchingRule(rule, fromPublicId, privateSourceKey);
 
 /** Converts matching rule or payment identifiers according to the command action. */
@@ -110,10 +111,14 @@ const matchingCommand = (
             return command;
     }
 };
-export const privateMatchingCommand = (command: BillMatchingCommand) =>
+export const privateMatchingCommand = (
+    command: BillMatchingCommand,
+): BillMatchingCommand =>
     matchingCommand(command, fromPublicId, privateSourceKey);
-export const publicMatchingCommand = (command: BillMatchingCommand) =>
-    matchingCommand(command, toPublicId, publicSourceKey);
+
+export const publicMatchingCommand = (
+    command: BillMatchingCommand,
+): BillMatchingCommand => matchingCommand(command, toPublicId, publicSourceKey);
 
 /** Serializes rule identifiers and keys shared by the matching editor. */
 export const publicMatchingState = (
@@ -195,10 +200,13 @@ const editorItem = (
             : {}),
     };
 };
-export const publicBudgetEditorItem = (item: BudgetEditorItem) =>
-    editorItem(item, toPublicId, publicSourceKey);
-export const privateBudgetEditorItem = (item: BudgetEditorItem) =>
-    editorItem(item, fromPublicId, privateSourceKey);
+export const publicBudgetEditorItem = (
+    item: BudgetEditorItem,
+): BudgetEditorItem => editorItem(item, toPublicId, publicSourceKey);
+
+export const privateBudgetEditorItem = (
+    item: BudgetEditorItem,
+): BudgetEditorItem => editorItem(item, fromPublicId, privateSourceKey);
 
 const paydaySource = (
     source: string,
@@ -299,10 +307,13 @@ const budgetCommand = (
             return command;
     }
 };
-export const privateBudgetCommand = (command: BudgetPlanCommand) =>
-    budgetCommand(command, fromPublicId, privateSourceKey);
-export const publicBudgetCommand = (command: BudgetPlanCommand) =>
-    budgetCommand(command, toPublicId, publicSourceKey);
+export const privateBudgetCommand = (
+    command: BudgetPlanCommand,
+): BudgetPlanCommand => budgetCommand(command, fromPublicId, privateSourceKey);
+
+export const publicBudgetCommand = (
+    command: BudgetPlanCommand,
+): BudgetPlanCommand => budgetCommand(command, toPublicId, publicSourceKey);
 
 /** Serializes an allocation and its linked account and goal. */
 export const publicResolvedAllocation = (

@@ -156,10 +156,13 @@ const commandIdentifiers = (
     }
 };
 
-export const privateTransactionCommand = (command: TransactionCommand) =>
-    commandIdentifiers(command, fromPublicId);
-export const publicTransactionCommand = (command: TransactionCommand) =>
-    commandIdentifiers(command, toPublicId);
+export const privateTransactionCommand = (
+    command: TransactionCommand,
+): TransactionCommand => commandIdentifiers(command, fromPublicId);
+
+export const publicTransactionCommand = (
+    command: TransactionCommand,
+): TransactionCommand => commandIdentifiers(command, toPublicId);
 
 /** Converts both the legacy single-account filter and current account selections. */
 const filterIdentifiers = <T extends TransactionSelection>(

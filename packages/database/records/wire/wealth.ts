@@ -122,8 +122,9 @@ const liability = (value: Liability, convert: ConvertId): Liability => {
         id: convert("liability", value.id),
     };
 };
-export const publicAsset = (value: Asset) => asset(value, toPublicId);
-export const publicLiability = (value: Liability) =>
+export const publicAsset = (value: Asset): Asset => asset(value, toPublicId);
+
+export const publicLiability = (value: Liability): Liability =>
     liability(value, toPublicId);
 export const publicBankAccount = (value: BankAccount): BankAccount => ({
     ...value,
@@ -211,9 +212,10 @@ const state = (value: WealthState, convert: ConvertId): WealthState => {
         })),
     };
 };
-export const publicWealthState = (value: WealthState) =>
+export const publicWealthState = (value: WealthState): WealthState =>
     state(value, toPublicId);
-export const privateWealthState = (value: WealthState) =>
+
+export const privateWealthState = (value: WealthState): WealthState =>
     state(value, fromPublicId);
 
 /** Converts identifiers according to the record and action in the wealth command. */
@@ -295,9 +297,10 @@ const command = (value: WealthCommand, convert: ConvertId): WealthCommand => {
             return value;
     }
 };
-export const publicWealthCommand = (value: WealthCommand) =>
+export const publicWealthCommand = (value: WealthCommand): WealthCommand =>
     command(value, toPublicId);
-export const privateWealthCommand = (value: WealthCommand) =>
+
+export const privateWealthCommand = (value: WealthCommand): WealthCommand =>
     command(value, fromPublicId);
 
 /** Returns the public identifier for the resource changed by the command. */

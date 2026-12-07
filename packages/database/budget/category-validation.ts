@@ -13,6 +13,7 @@ export const availableBudgetCategories = async (
 ): Promise<Set<string>> => {
     const names = [...new Set(categories)];
     if (!names.length) return new Set<string>();
+
     const sources = await sql<
         { category: string | null; source: PlanSource }[]
     >`
@@ -23,6 +24,8 @@ export const availableBudgetCategories = async (
             union all select 'rental:'||r.id,'rental' from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null
         )
         select a.category,s.source from sources s left join stash.budget_assignment a on a."user"=${user} and a.source_key=s.key`;
+
+    // Existing assignments and the default groups of owned sources remain selectable
     const allowed = new Set([
         defaultBudgetCategory("budget"),
         ...BUDGET_CATEGORIES.map((category) => category.name),
@@ -34,7 +37,7 @@ export const availableBudgetCategories = async (
     const choices = names.filter((name) => !allowed.has(name));
     if (!choices.length) return allowed;
 
-    // Bind the remaining names as one text array so punctuation in custom labels stays literal.
+    // Bind the remaining names as a text array so punctuation in custom labels stays literal
     const live = await sql<{ name: string }[]>`
         select name from stash.stash_transaction_category_names(${user}) as category(name)
         where name = any(${choices}::text[])`;

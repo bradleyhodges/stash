@@ -10,6 +10,15 @@ import type { Budget, Liability } from "@repo/shared/wealth/types";
 import { type LoanPayoffDetails, loanPayoffDetails } from "./loan-payoff";
 import { ANNUAL_PAYMENTS, recurringSchedule } from "./schedule";
 
+const EMPLOYMENT_PAY_FREQUENCIES = {
+    w: "week",
+    "2w": "fortnight",
+    "4w": "four-weeks",
+    m: "month",
+    "2m": "two-months",
+    x2m: "twice-monthly",
+} as const;
+
 export interface PlanInputs {
     budgets: Budget[];
     employments: Employment[];
@@ -19,15 +28,8 @@ export interface PlanInputs {
         payoff?: LoanPayoffDetails;
     })[];
 }
-const payFrequencies = {
-    w: "week",
-    "2w": "fortnight",
-    "4w": "four-weeks",
-    m: "month",
-    "2m": "two-months",
-    x2m: "twice-monthly",
-} as const;
-const round = (amount: number) =>
+
+const round = (amount: number): number =>
     Math.round((amount + Number.EPSILON) * 100) / 100;
 
 /** Derives a pay schedule from the explicitly recorded phase and payday fields. */
@@ -70,10 +72,12 @@ const paySchedule = (
 export const composeBudgetPlan = (
     inputs: PlanInputs,
     asOf: string,
-    currency = "AUD",
+    currency: string = "AUD",
 ): BudgetPlan => {
     const entries: PlanEntry[] = [];
-    const add = (entry: Omit<PlanEntry, "monthlyAmount" | "active">) =>
+
+    /** Adds navigation links, an annualised monthly amount and lifecycle state. */
+    const add = (entry: Omit<PlanEntry, "monthlyAmount" | "active">): number =>
         entries.push({
             ...entry,
             href: recordHref(entry.source, entry.sourceId),
@@ -89,6 +93,7 @@ export const composeBudgetPlan = (
                 (!entry.startDate || entry.startDate <= asOf) &&
                 (!entry.endDate || entry.endDate >= asOf),
         });
+
     for (const budget of inputs.budgets)
         add({
             id: `budget:${budget.id}`,
@@ -104,7 +109,7 @@ export const composeBudgetPlan = (
             currency: budget.currency,
             amount: budget.amount,
             frequency: budget.frequency,
-            // A due-date anchor is not a lifecycle start: averages include sinking funds before their next bill.
+            // Keep sinking funds in the average even before the next scheduled bill
             startDate: null,
             endDate: null,
             schedule: {
@@ -116,10 +121,10 @@ export const composeBudgetPlan = (
             budget: { ...budget, href: recordHref("budget", budget.id) },
         });
     for (const job of inputs.employments) {
-        // Ended roles without an end date cannot safely supply ongoing income.
+        // Exclude ongoing income from ended roles that lack an end date
         if (["terminated", "resigned"].includes(job.status) && !job.endDate)
             continue;
-        const frequency = payFrequencies[job.payFrequency];
+        const frequency = EMPLOYMENT_PAY_FREQUENCIES[job.payFrequency];
         const uncertain = job.status === "long_leave" || job.status === "other";
         add({
             id: `employment:${job.id}`,
@@ -199,21 +204,26 @@ export const composeBudgetPlan = (
                 : null,
         });
     }
+
+    // Deduplicate the sources before including active entries in the reporting currency
     const unique = [
         ...new Map(entries.map((entry) => [entry.id, entry])).values(),
     ];
     const active = unique.filter(
         (entry) => entry.active && entry.currency === currency,
     );
-    const monthly = (direction: PlanEntry["direction"]) =>
+
+    const monthly = (direction: PlanEntry["direction"]): number =>
         round(
             active
                 .filter((e) => e.direction === direction)
                 .reduce((sum, e) => sum + (e.monthlyAmount ?? 0), 0),
         );
-    const monthlyIncome = monthly("income"),
-        monthlyExpenses = monthly("expense");
-    const annual = (direction: PlanEntry["direction"]) =>
+    const monthlyIncome = monthly("income");
+    const monthlyExpenses = monthly("expense");
+
+    // Compute annual totals from source amounts to avoid multiplying rounded monthly averages
+    const annual = (direction: PlanEntry["direction"]): number =>
         round(
             active
                 .filter((entry) => entry.direction === direction)

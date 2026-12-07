@@ -23,8 +23,21 @@ import {
 } from "./payday-options";
 import { ANNUAL_PAYMENTS } from "./schedule";
 
-const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100);
-/** Resolve planned savings without treating transfers as consumption or recorded goal progress. */
+const cents = (amount: number): number =>
+    Math.round((amount + Number.EPSILON) * 100);
+
+/**
+ * Applies funding routes and planned savings to the composed budget.
+ *
+ * @param plan - The composed budget in its reporting currency.
+ * @param assignments - Assignment and repayment overrides by source.
+ * @param allocations - The owner's configured savings allocations.
+ * @param accounts - Eligible account records available for links.
+ * @param goals - The goals available for allocations.
+ * @param incomeAccounts - Receiving account IDs selected on employment and rental records.
+ *
+ * @returns Route-ready entries, savings totals and balances for the budget view.
+ */
 export const allocateBudget = (
     plan: BudgetPlan,
     assignments: BudgetAssignment[],
@@ -34,6 +47,8 @@ export const allocateBudget = (
     incomeAccounts: Record<string, string | null> = {},
 ): AllocationPlan => {
     const assigned = new Map(assignments.map((row) => [row.sourceKey, row]));
+
+    // Apply extra loan payments to scheduled amounts and keep income accounts with their source
     const entries: RoutedEntry[] = plan.entries.map((entry) => {
         const assignment = assigned.get(entry.id);
         const extra =
@@ -96,7 +111,8 @@ export const allocateBudget = (
                     : null,
         };
     });
-    // Rebuild from source amounts so reapplying assignments to a draft cannot double a top-up.
+
+    // Rebuild spending from source amounts so draft reapplication cannot double a loan top-up
     const expenses = entries.filter(
         (entry) =>
             entry.active &&
@@ -126,7 +142,8 @@ export const allocateBudget = (
             ? null
             : (cents(plan.monthlyIncome) - cents(monthlyExpenses)) / 100,
     };
-    // An older unlabelled draft is AUD. Never reinterpret its amount in a new reporting currency.
+
+    // Unlabelled legacy drafts belong to AUD so reporting currency changes preserve their amounts
     const included = allocations.filter(
         (allocation) => (allocation.currency ?? "AUD") === plan.currency,
     );
@@ -170,6 +187,8 @@ export const allocateBudget = (
                   : Math.min(value, remaining ?? value) / 100,
         };
     });
+
+    // Fund the remainder only after fixed and percentage allocations
     const fixed = resolved.reduce(
         (sum, a) => sum + cents(a.monthlyAmount ?? 0),
         0,
@@ -236,6 +255,8 @@ export const paydayPlan = (
     const combinedFrequency = combinedPaydayFrequency(incomeId);
     const incomeIndex = incomes.findIndex((e) => e.id === incomeId);
     if (!incomes.length || (!combinedFrequency && incomeIndex < 0)) return null;
+
+    // Match the period and receiving account to the chosen individual or combined pay source
     const weights = incomes.map((e) => e.monthlyAmount ?? 0);
     const receivingAccounts = paydayReceivingAccounts(plan);
     const income: PaydayPlan["income"] = combinedFrequency
@@ -257,6 +278,7 @@ export const paydayPlan = (
               href: "/income",
           }
         : incomes[incomeIndex];
+
     const issues: string[] = [];
     let incomplete = plan.incomplete || plan.monthlyUnallocated === null;
     if (incomplete)
@@ -305,7 +327,8 @@ export const paydayPlan = (
             !e.issue,
     );
     const expenseWeights = expenses.map((e) => e.monthlyAmount ?? 0);
-    // Annual bills can have fractional monthly cents; reconcile them to the same rounded summary once.
+
+    // Reconcile fractional monthly cents once so allocated bills agree with the plan total
     const expenseCents = splitCents(
         cents(expenseWeights.reduce((sum, value) => sum + value, 0)),
         expenseWeights,
@@ -314,6 +337,7 @@ export const paydayPlan = (
         const amount = expenseCents[expenseIndex];
         let shares = splitCents(amount, weights);
         if (expense.fundingSourceKey) {
+            // Leave an unavailable explicit source unresolved to preserve the selected assignment
             if (!incomes.some((e) => e.id === expense.fundingSourceKey)) {
                 incomplete = true;
                 issues.push(
@@ -338,6 +362,8 @@ export const paydayPlan = (
                 saving: false,
             });
     }
+
+    // Allocate savings by the capacity left after funding selected expenses
     const capacity = remaining.map((value) => Math.max(0, value));
     const savingWeights = capacity.some((value) => value > 0)
         ? capacity
@@ -359,7 +385,8 @@ export const paydayPlan = (
                 saving: true,
             });
     }
-    // Convert the combined amount once, then distribute rounding across its rows.
+
+    // Convert the combined amount once, then distribute rounding across its rows
     const totalMonthly = items.reduce((sum, i) => sum + i.monthlyCents, 0);
     const perPayTotal = Math.round(
         (totalMonthly * 12) / ANNUAL_PAYMENTS[income.frequency],
@@ -369,6 +396,8 @@ export const paydayPlan = (
         items.map((i) => i.monthlyCents),
     );
     const grouped = new Map<string, TransferDestination>();
+
+    // Keep amounts with no destination visible under the unassigned account group
     items.forEach((item, index) => {
         const account = plan.accounts.find(
             (a) => a.id === item.accountId && a.currency === plan.currency,
