@@ -5,7 +5,7 @@ import { Progress } from "@repo/design-system/components/progress";
 import { useTickingLabel } from "@repo/design-system/components/time/use-ticking-label";
 import { financialQuarterAt } from "@repo/shared/wealth/financial-calendar";
 import type { JSX } from "react";
-import { useCalendarPreferences } from "@/lib/wealth/calendar-preferences";
+import type { useCalendarPreferences } from "@/lib/wealth/calendar-preferences";
 import { InfoPopover } from "../shared/info-popover";
 import { TextLink } from "../shared/text-link";
 
@@ -15,24 +15,35 @@ const QUARTER_DATE_FORMATTER = new Intl.DateTimeFormat("en-AU", {
     month: "short",
 });
 
-/** Account-specific quarter progress, refreshed across midnight and tab suspension. */
-export const DaysInQuarter = (): JSX.Element => {
-    const query = useCalendarPreferences();
+/**
+ * Displays account-specific quarter progress across midnight and tab suspension.
+ *
+ * @param props - The dashboard's calendar preferences query.
+ * @returns The quarter countdown, or its loading or retry state.
+ */
+export const DaysInQuarter = ({
+    query,
+}: {
+    query: ReturnType<typeof useCalendarPreferences>;
+}): JSX.Element => {
     const preferences = query.data;
     const signature = JSON.stringify(preferences);
+
+    // Update the countdown at minute boundaries, including midnight in the selected zone
     const calendar = useTickingLabel(
         (now) =>
             preferences
                 ? {
                       ...financialQuarterAt(new Date(now), preferences),
                       signature,
-                      // Minute boundaries include midnight in IANA zones, even on DST change days.
                       ttl: 60_000 - (now % 60_000),
                   }
                 : null,
         signature ?? "",
         !!preferences,
     );
+
+    // Wait for the new countdown after settings change so old dates cannot flash
     const current = calendar?.signature === signature ? calendar : null;
 
     return (

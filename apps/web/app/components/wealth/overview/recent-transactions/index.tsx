@@ -37,16 +37,39 @@ const sampleRows: Transaction[] = [
     categorisedBy: "bank",
 }));
 
-/** Reveal the last fortnight's activity and retain the table during background updates. */
-export const OverviewRecentTransactions = (): ReactElement => {
-    const filters = {
-        from: dayjs().subtract(14, "day").format("YYYY-MM-DD"),
-        to: dayjs().format("YYYY-MM-DD"),
-    };
-    const query = useTransactions(filters);
+type RecentTransactionsQuery = ReturnType<typeof useTransactions>;
+
+/**
+ * Starts the recent transaction query without depending on saved balances.
+ *
+ * @returns The latest fortnight of transactions and its refresh state.
+ */
+export const useOverviewRecentTransactions = (): RecentTransactionsQuery => {
+    // Resolve the range from a single local date to keep the bounds aligned at midnight
+    const today = dayjs();
+
+    return useTransactions({
+        from: today.subtract(14, "day").format("YYYY-MM-DD"),
+        to: today.format("YYYY-MM-DD"),
+    });
+};
+
+/**
+ * Reveals recent activity and retains the table during background updates.
+ *
+ * @param props - The dashboard's recent transaction query.
+ * @returns The recent activity panel with its loading and retry states.
+ */
+export const OverviewRecentTransactions = ({
+    query,
+}: {
+    query: RecentTransactionsQuery;
+}): ReactElement => {
+    // Skip zero-value rows before taking the display limit
     const rows = query.data?.transactions
         .filter((row) => row.amount !== 0)
         .slice(0, 15);
+
     const retry = () => void query.refetch();
 
     return (

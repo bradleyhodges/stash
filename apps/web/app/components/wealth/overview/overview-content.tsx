@@ -3,6 +3,7 @@
 import { Separator } from "@repo/design-system/components/separator";
 import type { ReactElement } from "react";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+import { useCalendarPreferences } from "@/lib/wealth/calendar-preferences";
 import type {
     CashBuffer,
     CategoryRow,
@@ -34,7 +35,10 @@ import { InsightsPanel } from "./insights";
 import { NetWorthHero } from "./net-worth-hero";
 import { useOverview } from "./overview-provider";
 import { OverviewPulse } from "./pulse";
-import { OverviewRecentTransactions } from "./recent-transactions";
+import {
+    OverviewRecentTransactions,
+    useOverviewRecentTransactions,
+} from "./recent-transactions";
 import { SpendingPanel } from "./spending-panel";
 import { UpcomingPanel } from "./upcoming-panel";
 import { useOverviewFlows } from "./use-overview-flows";
@@ -46,12 +50,18 @@ import { WealthDistribution } from "./wealth-distribution";
  * Wealth data is required to render the page. Bank activity and the plan load
  * alongside it and fail independently, so one unavailable source only affects
  * the panels that depend on it.
+ *
+ * @returns The overview panels or the saved-wealth loading or retry state.
  */
 export const OverviewContent = (): ReactElement => {
     const query = useOverview();
     const flows = useOverviewFlows();
     const plan = useBudgetPlan();
     const data = query.data;
+
+    // Start these independent reads while the saved balances are still loading
+    const recentTransactions = useOverviewRecentTransactions();
+    const calendarPreferences = useCalendarPreferences();
 
     // The page cannot be composed until saved balances have loaded once.
     if (!data)
@@ -146,7 +156,7 @@ export const OverviewContent = (): ReactElement => {
 
                     <Separator className="mt-10 mb-9" />
 
-                    <OverviewRecentTransactions />
+                    <OverviewRecentTransactions query={recentTransactions} />
 
                     <Separator className="my-9" />
 
@@ -186,7 +196,7 @@ export const OverviewContent = (): ReactElement => {
                 {/* Right column */}
 
                 <div className="space-y-6 2xl:w-3/12 2xl:py-12 2xl:pr-7 2xl:pb-32">
-                    <DaysInQuarter />
+                    <DaysInQuarter query={calendarPreferences} />
 
                     <InsightsPanel insights={insights} />
 

@@ -1,13 +1,20 @@
-import { act } from "react";
+import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 import { PortalRouteLoading } from "../../app/components/loading/portal-route-loading";
-import { OverviewRecentTransactions } from "../../app/components/wealth/overview/recent-transactions";
+import {
+    OverviewRecentTransactions,
+    useOverviewRecentTransactions,
+} from "../../app/components/wealth/overview/recent-transactions";
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/transactions/client", () => ({ useTransactions: query }));
+
+const RecentTransactions = (): ReactElement => (
+    <OverviewRecentTransactions query={useOverviewRecentTransactions()} />
+);
 
 it("server-renders one dashboard status and keeps the sample out of the accessibility tree", () => {
     const container = document.createElement("div");
@@ -31,13 +38,22 @@ it("reveals recent transactions, retains cached rows on refresh and allows retry
     document.body.append(container);
     const root = createRoot(container);
     const refetch = vi.fn();
+
+    /**
+     * Renders the panel with a specific state of the recent transaction query.
+     *
+     * @param data - The previously loaded transaction response, if available.
+     * @param error - A failed request, if present.
+     * @param isFetching - Whether another request is in progress.
+     */
     const render = async (
         data?: { transactions: unknown[] },
         error: Error | null = null,
-        isFetching = false,
-    ) => {
+        isFetching: boolean = false,
+    ): Promise<void> => {
         query.mockReturnValue({ data, error, isFetching, refetch });
-        await act(async () => root.render(<OverviewRecentTransactions />));
+
+        await act(async () => root.render(<RecentTransactions />));
     };
 
     try {
