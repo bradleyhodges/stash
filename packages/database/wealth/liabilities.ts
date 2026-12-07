@@ -23,27 +23,27 @@ import {
 } from "./loan-terms";
 
 /** Asset references include archived assets when changing their historical currency. */
-async function hasAssetLinks(
+const hasAssetLinks = async (
     sql: Transaction,
     user: string,
     id: string,
     activeOnly: boolean,
-) {
+): Promise<boolean> => {
     const [row] = await sql<{ linked: boolean }[]>`select
         exists(select 1 from stash.property where "user"=${user} and ${id}=any(array[loan1_linked_liability,loan2_linked_liability,loan3_linked_liability,loan4_linked_liability]) and (not ${activeOnly} or deleted_at is null))
         or exists(select 1 from stash.vehicle where "user"=${user} and loan_linked_liability=${id} and (not ${activeOnly} or deleted_at is null))
         or exists(select 1 from stash.other_asset where "user"=${user} and linked_liability=${id} and (not ${activeOnly} or deleted_at is null)) as linked`;
 
     return row?.linked === true;
-}
+};
 
 /** Shared by standalone liabilities and asset creation; the caller owns the transaction. */
-export async function saveLiability(
+export const saveLiability = async (
     sql: Transaction,
     user: string,
     data: LiabilityInput,
     id?: string,
-) {
+): Promise<string> => {
     const old = id
         ? requireRow(
               await sql<
@@ -53,10 +53,11 @@ export async function saveLiability(
         : undefined;
     if (data.balanceSource === "bank" && !data.linkedAccountId)
         throw new DomainError("Choose a bank account for automatic balances");
+
     let lender: string | null = null;
     let bankTerms: BankLoanTerms | null = null;
     if (data.linkedAccountId) {
-        // Match the normalized currency exposed by readBankAccounts; Redbark may use lowercase.
+        // Compare using the effective currency shown by the bank account selector
         const account = await sql<
             {
                 currency: string;
@@ -85,6 +86,8 @@ export async function saveLiability(
                 "This bank account is already linked to a liability",
             );
     }
+
+    // Retain existing sync choices when an older client omits them
     const selectedFields: LoanSyncedField[] = !data.linkedAccountId
         ? []
         : (data.syncedFields ??
@@ -96,6 +99,8 @@ export async function saveLiability(
     const syncedFields = selectedFields.filter(
         (field) => data.type !== "credit" || field !== "minimumPayment",
     );
+
+    // Retain saved values for selected fields while provider observations are unavailable
     const preserved: LiabilityInput = { ...data };
     if (old) {
         const prior = {
@@ -120,6 +125,7 @@ export async function saveLiability(
                 preserved.frequency = prior.frequency;
         }
     }
+
     data = resolveLoanTerms(preserved, syncedFields, bankTerms);
     const creditPercentage =
         data.type === "credit"
@@ -149,13 +155,16 @@ export async function saveLiability(
             ),
         };
     }
+
     if (data.startDate !== undefined && !data.startDate)
         throw new DomainError("Enter the loan start date");
     const startDate = data.startDate ?? old?.start_date;
     const endDate = data.endDate === undefined ? old?.end_date : data.endDate;
     if (startDate && endDate && endDate < startDate)
         throw new DomainError("Loan end date cannot precede its start date");
+
     if (id && old) {
+        // Keep recorded repayments and linked assets in the same currency as the liability
         const payments =
             await sql`select id from stash.liability_payment where "user"=${user} and liability_id=${id} limit 1`;
         if (
@@ -251,13 +260,14 @@ export async function saveLiability(
             where btrim(budget_assignment.merchant)=''`;
 
     return savedId;
-}
+};
 
-export async function archiveLiability(
+/** Archives an owned liability after checking for active asset links. */
+export const archiveLiability = async (
     sql: Transaction,
     user: string,
     id: string,
-) {
+): Promise<string> => {
     if (await hasAssetLinks(sql, user, id, true))
         throw new DomainError(
             "Unlink this liability from its assets before archiving",
@@ -268,13 +278,14 @@ export async function archiveLiability(
             { id: string }[]
         >`update stash.liability set deleted_at=now() where id=${id} and "user"=${user} and deleted_at is null returning id`,
     ).id;
-}
+};
 
-export async function recordLiabilityPayment(
+/** Records an owned loan payment and applies its balance effect where appropriate. */
+export const recordLiabilityPayment = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "liability.payment" }>,
-) {
+): Promise<string> => {
     const debt = requireRow(
         await sql<
             SqlRow<"liability">[]
@@ -306,4 +317,4 @@ export async function recordLiabilityPayment(
     await sql`insert into stash.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from stash.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
 
     return row.id;
-}
+};

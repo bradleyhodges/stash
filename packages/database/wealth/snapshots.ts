@@ -14,43 +14,53 @@ import { calculateWealthSummary } from "./summary";
 
 export { wealthToday } from "./reporting-date";
 
+const MAX_SNAPSHOT_RECORDS = 10_000;
+
+type SnapshotTable =
+    | "property"
+    | "vehicle"
+    | "other_asset"
+    | "liability"
+    | "holding"
+    | "super_account";
+
 /** Read the portfolio on the same PostgreSQL transaction as its snapshot write. */
-export async function captureSnapshot(
+export const captureSnapshot = async (
     sql: Transaction,
     user: string,
     date: string,
     options: { automatic?: boolean; now?: Date; currency?: string } = {},
-) {
+): Promise<string> => {
     const now = options.now ?? new Date();
     if (date !== wealthToday(now))
         throw new DomainError("Current snapshots must use today");
+
     const monthly = options.automatic && date.endsWith("-01");
     const currency =
         options.currency ?? (await readReportingCurrencyInTransaction(sql));
     const [existing] = await sql<{ id: string; has_details: boolean }[]>`
         select id,details is not null as has_details from stash.wealth_snapshot
         where "user"=${user} and date=${date}::date and currency=${currency}`;
+
+    // A monthly capture can add details to an existing snapshot for the same day
     if (existing && (!monthly || existing.has_details)) return existing.id;
-    async function rows<
-        T extends
-            | "property"
-            | "vehicle"
-            | "other_asset"
-            | "liability"
-            | "holding"
-            | "super_account",
-    >(table: T) {
+
+    /** Reads one bounded table for the owner from the current snapshot. */
+    const rows = async <T extends SnapshotTable>(
+        table: T,
+    ): Promise<Tables<T>[]> => {
         const records = await sql<
             { row: Tables<T> }[]
         >`select to_jsonb(t) as row from ${sql(`stash.${table}`)} t where "user"=${user} order by id limit 10001`;
-        if (records.length > 10000)
+        if (records.length > MAX_SNAPSHOT_RECORDS)
             throw new DomainError(
                 "Portfolio exceeds the snapshot record limit",
                 422,
             );
 
         return records.map((r) => r.row);
-    }
+    };
+
     const [properties, vehicles, others, liabilities, holdings, supers, bank] =
         await Promise.all([
             rows("property"),
@@ -71,11 +81,13 @@ export async function captureSnapshot(
             left join stash.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
             where a."user"=${user} and a.deleted_at is null order by a.id limit 10001`,
         ]);
-    if (bank.length > 10000)
+
+    if (bank.length > MAX_SNAPSHOT_RECORDS)
         throw new DomainError(
             "Portfolio exceeds the snapshot record limit",
             422,
         );
+
     const accounts = bank.map(({ account: a, balance: b, details: d }) => {
         const currency = (b?.currency ?? a.currency ?? "UNKNOWN").toUpperCase();
 
@@ -93,6 +105,7 @@ export async function captureSnapshot(
             loanTerms: parseBankLoanTerms(d?.payload, d?.observed_at ?? null),
         };
     });
+
     const portfolio = portfolioFromRows(
         properties,
         vehicles,
@@ -118,6 +131,8 @@ export async function captureSnapshot(
         details: details ? sql.json(details) : null,
         created_at: now.toISOString(),
     };
+
+    // On conflict only a detailed capture can upgrade the persisted snapshot
     const [saved] = await sql<
         { id: string }[]
     >`insert into stash.wealth_snapshot ${sql({ ...values, user, date, currency })}
@@ -131,4 +146,4 @@ export async function captureSnapshot(
         select id from stash.wealth_snapshot where "user"=${user} and date=${date}::date and currency=${currency}`,
         ).id
     );
-}
+};
