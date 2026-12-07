@@ -1,10 +1,5 @@
 import type { CSSProperties, ReactElement } from "react";
-import {
-    createHighlighterCore,
-    type GrammarState,
-    type HighlighterCore,
-} from "shiki/core";
-import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import type { GrammarState, HighlighterCore } from "shiki/core";
 
 const LANGUAGES = {
     bash: () => import("shiki/langs/shellscript.mjs"),
@@ -122,15 +117,28 @@ const getLanguage = (language: string): HighlightLanguage | "ansi" | null => {
     return LANGUAGE_ALIASES.get(name) ?? null;
 };
 
-const getHighlighter = (): Promise<HighlighterCore> => {
-    highlighter ??= createHighlighterCore({
-        themes: [
-            import("shiki/themes/github-light.mjs"),
-            import("shiki/themes/github-dark.mjs"),
-        ],
-        langs: [],
-        engine: createJavaScriptRegexEngine({ forgiving: true }),
-    });
+const getHighlighter = async (): Promise<HighlighterCore> => {
+    if (!highlighter) {
+        highlighter = (async () => {
+            const [
+                { createHighlighterCore },
+                { createJavaScriptRegexEngine },
+                githubLight,
+                githubDark,
+            ] = await Promise.all([
+                import("shiki/core"),
+                import("shiki/engine/javascript"),
+                import("shiki/themes/github-light.mjs"),
+                import("shiki/themes/github-dark.mjs"),
+            ]);
+
+            return createHighlighterCore({
+                themes: [githubLight.default, githubDark.default],
+                langs: [],
+                engine: createJavaScriptRegexEngine({ forgiving: true }),
+            });
+        })();
+    }
 
     return highlighter;
 };

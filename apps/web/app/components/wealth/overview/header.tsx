@@ -1,8 +1,8 @@
 "use client";
 
+import dayjs from "@repo/dayjs";
 import { cn } from "@repo/design-system/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import dayjs from "dayjs";
 import { useUser } from "@/app/context/user/use-user";
 import { OverviewActions } from "./actions";
 

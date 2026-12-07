@@ -21,6 +21,15 @@ const nextConfig: NextConfig = withLogging({
         useTypeScriptCli: true,
         // Lets logged server stacks resolve to source files and lines in production.
         serverSourceMaps: true,
+        optimizePackageImports: [
+            "@base-ui/react",
+            "@repo/design-system",
+            "@repo/database",
+            "@repo/shared",
+            "@repo/security",
+            "@repo/dayjs",
+            "lodash-es",
+        ],
     },
     images: {
         ...config.images,
