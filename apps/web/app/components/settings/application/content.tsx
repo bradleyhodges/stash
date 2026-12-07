@@ -12,6 +12,12 @@ import { RefreshNotice } from "../../wealth/shared/load-state";
 import type { ApplicationSections } from "./sections";
 import { SettingsForm } from "./tabs";
 
+/**
+ * Resolves the active settings tab from the URL and loads the two sources required by the
+ * form.
+ *
+ * @param props - The fields grouped by settings section.
+ */
 export const ApplicationContent = ({
     sections,
 }: {

@@ -1,5 +1,4 @@
 import { wealthToday } from "@repo/database/wealth/reporting-date";
-
 import { dateLabel } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
 
@@ -10,7 +9,7 @@ export const OTHER_ASSET_LABELS = {
     other: "Other",
 } as const;
 
-export function usesMetalPrice(asset: Asset): boolean {
+export const usesMetalPrice = (asset: Asset): boolean => {
     return (
         asset.kind === "other" &&
         asset.other !== undefined &&
@@ -18,13 +17,13 @@ export function usesMetalPrice(asset: Asset): boolean {
         (asset.valuationSource === "goldapi" ||
             asset.valuationSource === "stash_pro")
     );
-}
+};
 
 /** Keep the market date visible when the daily price refresh is delayed. */
-export function metalPriceDateLabel(
+export const metalPriceDateLabel = (
     date: string | null,
-    now = new Date(),
-): string {
+    now: Date = new Date(),
+): string => {
     if (!date) return "Price date unavailable";
     const days = Math.floor(
         (Date.parse(`${wealthToday(now)}T00:00:00Z`) -
@@ -33,4 +32,4 @@ export function metalPriceDateLabel(
     );
 
     return `Price from ${dateLabel(date)}${days > 1 ? ` · ${days} days old` : ""}`;
-}
+};

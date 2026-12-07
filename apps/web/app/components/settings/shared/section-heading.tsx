@@ -11,14 +11,12 @@ export const SectionHeading = ({
     children: ReactNode;
     explanation: ReactNode;
     label: string;
-}): ReactElement => {
-    return (
-        <div>
-            <div className="flex items-center gap-0.5">
-                <SectionTitle>{children}</SectionTitle>
+}): ReactElement => (
+    <div>
+        <div className="flex items-center gap-0.5">
+            <SectionTitle>{children}</SectionTitle>
 
-                <InfoPopover title={label}>{explanation}</InfoPopover>
-            </div>
+            <InfoPopover title={label}>{explanation}</InfoPopover>
         </div>
-    );
-};
+    </div>
+);

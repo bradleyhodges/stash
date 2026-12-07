@@ -8,8 +8,8 @@ import {
     YAxis,
 } from "@repo/design-system/components/evilcharts/charts/area-chart";
 import { ChartTooltip } from "@repo/design-system/components/evilcharts/ui/tooltip";
+import type { JSX } from "react";
 import { useMemo } from "react";
-
 import { money } from "@/lib/wealth/format";
 
 /** Stable axes and exact values make scenarios comparable at every screen width. */
@@ -27,7 +27,7 @@ export const PlanningChart = ({
     secondaryLabel?: string;
     xLabel: string;
     currency: string;
-}) => {
+}): JSX.Element | null => {
     const planningAmountFormatter = useMemo(
         () =>
             new Intl.NumberFormat("en-AU", {
@@ -70,6 +70,7 @@ export const PlanningChart = ({
                 }}
             >
                 <Grid strokeOpacity={0.45} />
+
                 <XAxis
                     dataKey="x"
                     type="number"
@@ -78,18 +79,21 @@ export const PlanningChart = ({
                     minTickGap={35}
                     tickFormatter={(value: number) => `${xLabel} ${value}`}
                 />
+
                 <YAxis
                     width={64}
                     tickFormatter={(value: number) =>
                         planningAmountFormatter.format(value)
                     }
                 />
+
                 <Area
                     dataKey="value"
                     variant="gradient"
                     strokeVariant="solid"
                     areaProps={{ dataKey: "value", strokeWidth: 2 }}
                 />
+
                 {secondaryLabel && (
                     <Area
                         dataKey="secondary"
@@ -101,6 +105,7 @@ export const PlanningChart = ({
                         }}
                     />
                 )}
+
                 {target !== undefined && (
                     <Area
                         dataKey="target"
@@ -112,6 +117,7 @@ export const PlanningChart = ({
                         }}
                     />
                 )}
+
                 <ChartTooltip
                     isAnimationActive={false}
                     content={({ active, payload }) => {
@@ -131,16 +137,20 @@ export const PlanningChart = ({
                                 <p className="font-medium">
                                     {xLabel} {point.x}
                                 </p>
+
                                 <p className="flex justify-between gap-5">
                                     <span>{label}</span>
+
                                     <strong className="tabular-nums">
                                         {money(point.value, currency)}
                                     </strong>
                                 </p>
+
                                 {secondaryLabel &&
                                     typeof point.secondary === "number" && (
                                         <p className="flex justify-between gap-5">
                                             <span>{secondaryLabel}</span>
+
                                             <strong className="tabular-nums">
                                                 {money(
                                                     point.secondary,
@@ -154,20 +164,24 @@ export const PlanningChart = ({
                     }}
                 />
             </EvilAreaChart>
+
             <figcaption className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-2">
                     <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />
                     {label} · {currency}
                 </span>
+
                 {secondaryLabel && (
                     <span className="flex items-center gap-2">
                         <span
                             aria-hidden="true"
                             className="w-5 border-t-2 border-dashed border-slate-500"
                         />
+
                         {secondaryLabel}
                     </span>
                 )}
+
                 {target !== undefined && (
                     <span className="flex items-center gap-2">
                         <span

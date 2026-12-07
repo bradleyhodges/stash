@@ -5,7 +5,6 @@ import { IconBuildingBank } from "@tabler/icons-react";
 import Image from "next/image";
 import { fromUrl, ParseResultType, parseDomain } from "parse-domain";
 import { type ReactElement, useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { getSafeImageSource } from "@/lib/wealth/image-source";
 
@@ -53,6 +52,7 @@ export const BankLogo = ({
                 className={cn("size-4 text-gray-500", iconClassName)}
                 aria-hidden="true"
             />
+
             {candidates.length > 0 && (
                 <LogoImage
                     key={JSON.stringify(candidates)}
@@ -76,9 +76,7 @@ const LogoImage = ({
     const [loadedSource, setLoadedSource] = useState<string | null>(null);
     const source = candidates[candidateIndex];
 
-    if (!source) {
-        return null;
-    }
+    if (!source) return null;
 
     const isLoaded = loadedSource === source;
 
@@ -153,9 +151,7 @@ const getLogoCandidates = (
 
 /** Reduce provider asset hosts to a registered domain using the public suffix parser. */
 const getRootDomain = (source: string | null): string | null => {
-    if (!source || source.startsWith("/")) {
-        return null;
-    }
+    if (!source || source.startsWith("/")) return null;
 
     const parseResult = parseDomain(fromUrl(source));
 

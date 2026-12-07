@@ -1,14 +1,22 @@
 import { creditCardMinimum } from "@repo/database/wealth/credit-card-minimum";
-
 import type { Frequency, LiabilityInput } from "@/lib/wealth/types";
-
 import { fieldNumber, fieldText } from "./values";
 
-export function readLoan(
+/**
+ * Reads the repayment and tracking fields from the shared loan form into a liability
+ * submission.
+ *
+ * @param form - The data submitted by the loan fields.
+ * @param currency - The currency pinned to this editing session.
+ * @param linkedAccountId - An explicit link supplied by the caller, if any.
+ *
+ * @returns The liability fields for downstream validation.
+ */
+export const readLoan = (
     form: FormData,
     currency: string,
     linkedAccountId: string | null = null,
-): LiabilityInput {
+): LiabilityInput => {
     const credit = fieldText(form, "loanType") === "credit";
     const percentage = credit
         ? fieldNumber(form, "creditMinimumPercentage")
@@ -55,4 +63,4 @@ export function readLoan(
         balanceSource:
             fieldText(form, "balanceSource") === "bank" ? "bank" : "manual",
     };
-}
+};

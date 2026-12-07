@@ -3,12 +3,16 @@
 import { Button } from "@repo/design-system/components/button";
 import type { VehicleDetails } from "@repo/shared/wealth/types";
 import { useQuery } from "@tanstack/react-query";
-
+import type { JSX } from "react";
 import { OptionalFields } from "../forms/optional-fields";
 import { SelectField } from "../forms/select-field";
 
 /** Loads only while the dialog is mounted; a failed read never clears existing associations. */
-export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
+export const VehicleCostFields = ({
+    value,
+}: {
+    value?: VehicleDetails;
+}): JSX.Element => {
     const query = useQuery<{
         budgets: { id: string; name: string; currency: string }[];
     }>({
@@ -36,6 +40,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                 the records associated; it does not create another expense or
                 add to the vehicle's value.
             </p>
+
             {query.data ? (
                 <>
                     {(
@@ -55,6 +60,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                                 defaultValue={selected ?? ""}
                             >
                                 <option value="">No linked budget</option>
+
                                 {selected &&
                                     !query.data.budgets.some(
                                         (b) => b.id === selected,
@@ -64,6 +70,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                                             unavailable
                                         </option>
                                     )}
+
                                 {query.data.budgets.map((b) => (
                                     <option key={b.id} value={b.id}>
                                         {b.name} ({b.currency})
@@ -72,6 +79,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                             </SelectField>
                         );
                     })}
+
                     {!query.data.budgets.length && (
                         <p className="text-sm text-kumo-subtle">
                             Add an expense in Budget to link it here.
@@ -81,6 +89,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
             ) : query.isError ? (
                 <div role="alert" className="space-y-2 text-sm">
                     <p>{query.error.message}</p>
+
                     <Button
                         variant="secondary"
                         type="button"
@@ -96,4 +105,4 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
             )}
         </OptionalFields>
     );
-}
+};

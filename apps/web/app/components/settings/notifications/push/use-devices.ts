@@ -12,9 +12,7 @@ type DeviceActions = Pick<
     ReturnType<typeof useSettingsAction>,
     "mutation" | "action" | "setError" | "setMessage"
 >;
-
 type PushDevice = { id: string; endpoint_hash: string };
-
 type PushDevicesState = {
     busy: boolean;
     currentHashes: ReadonlySet<string>;

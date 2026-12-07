@@ -9,10 +9,9 @@ import {
 import { createPublicId } from "@repo/shared/records/identifiers";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useRef, useState } from "react";
-
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
-
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -22,7 +21,13 @@ import { ListSelectField } from "../forms/select-field";
 import { fieldNumber, fieldText } from "../forms/values";
 import { TextLink } from "../shared/text-link";
 
-export function AllocationDialog({
+/**
+ * Creates or edits a savings allocation and limits linked goals and accounts to its
+ * currency.
+ *
+ * @param props - The plan, allocation defaults and shared dialog controls.
+ */
+export const AllocationDialog = ({
     plan,
     allocation,
     preset = "custom",
@@ -35,7 +40,7 @@ export function AllocationDialog({
     preset?: SavingsAllocation["preset"];
     goalId?: string;
     compact?: boolean;
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const save = useBudgetPlanCommand();
     const draftId = useRef("");
     const startingMode =
@@ -49,6 +54,8 @@ export function AllocationDialog({
         allocation?.name ??
         selectedGoal?.name ??
         (preset === "custom" ? "" : SAVINGS_PRESETS[preset]);
+
+    // Keep destination accounts and unassigned goals compatible with the allocation currency
     const accounts = plan.accounts.filter((a) => a.currency === currency);
     const goals = plan.goals.filter(
         (g) =>
@@ -120,9 +127,9 @@ export function AllocationDialog({
             />
         </EntryDialog>
     );
-}
+};
 
-function AllocationFields({
+const AllocationFields = ({
     currency,
     allocation,
     mode,
@@ -140,132 +147,134 @@ function AllocationFields({
     accounts: AllocationPlan["accounts"];
     goals: AllocationPlan["goals"];
     allocatedGoal: string | null;
-}) {
-    return (
-        <>
-            <input type="hidden" name="currency" value={currency} />
-            <Field
-                name="name"
-                label="Allocation name"
-                required
-                maxLength={160}
-                defaultValue={defaultName}
-                placeholder="What you're saving for"
-            />
-            <FormGrid>
-                <ListSelectField
-                    label="How much to set aside"
-                    value={mode}
-                    onValueChange={(v) =>
-                        setMode(v as SavingsAllocation["mode"])
-                    }
-                    items={[
-                        { value: "fixed", label: "Fixed monthly amount" },
-                        { value: "percent", label: "Percentage of income" },
-                        { value: "remainder", label: "Remaining income" },
-                    ]}
-                />
-                {mode === "remainder" ? (
-                    <p className="self-center text-sm leading-6 text-kumo-subtle">
-                        Receives income left after planned costs and other
-                        savings allocations. Only one allocation can use the
-                        remainder.
-                    </p>
-                ) : mode === "fixed" ? (
-                    <MoneyField
-                        key="fixed"
-                        name="amount"
-                        label="Monthly saving"
-                        currency={currency}
-                        min="0"
-                        defaultValue={
-                            allocation?.mode === mode ? allocation.amount : 0
-                        }
-                    />
-                ) : (
-                    <Field
-                        key="percent"
-                        type="number"
-                        name="amount"
-                        label="Share of income (%)"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        required
-                        defaultValue={
-                            allocation?.mode === mode ? allocation.amount : 10
-                        }
-                    />
-                )}
-            </FormGrid>
-            <AccountSelectField
-                accounts={accounts}
-                name="accountId"
-                label="Savings destination"
-                defaultValue={allocation?.accountId ?? null}
+}) => (
+    <>
+        <input type="hidden" name="currency" value={currency} />
+
+        <Field
+            name="name"
+            label="Allocation name"
+            required
+            maxLength={160}
+            defaultValue={defaultName}
+            placeholder="What you're saving for"
+        />
+
+        <FormGrid>
+            <ListSelectField
+                label="How much to set aside"
+                value={mode}
+                onValueChange={(v) => setMode(v as SavingsAllocation["mode"])}
                 items={[
-                    { value: null, label: "Choose an account later" },
-                    ...accounts.map((a) => ({ value: a.id, label: a.name })),
-                    ...(allocation?.accountId &&
-                    !accounts.some((a) => a.id === allocation.accountId)
+                    { value: "fixed", label: "Fixed monthly amount" },
+                    { value: "percent", label: "Percentage of income" },
+                    { value: "remainder", label: "Remaining income" },
+                ]}
+            />
+
+            {mode === "remainder" ? (
+                <p className="self-center text-sm leading-6 text-kumo-subtle">
+                    Receives income left after planned costs and other savings
+                    allocations. Only one allocation can use the remainder.
+                </p>
+            ) : mode === "fixed" ? (
+                <MoneyField
+                    key="fixed"
+                    name="amount"
+                    label="Monthly saving"
+                    currency={currency}
+                    min="0"
+                    defaultValue={
+                        allocation?.mode === mode ? allocation.amount : 0
+                    }
+                />
+            ) : (
+                <Field
+                    key="percent"
+                    type="number"
+                    name="amount"
+                    label="Share of income (%)"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    required
+                    defaultValue={
+                        allocation?.mode === mode ? allocation.amount : 10
+                    }
+                />
+            )}
+        </FormGrid>
+
+        <AccountSelectField
+            accounts={accounts}
+            name="accountId"
+            label="Savings destination"
+            defaultValue={allocation?.accountId ?? null}
+            items={[
+                { value: null, label: "Choose an account later" },
+                ...accounts.map((a) => ({ value: a.id, label: a.name })),
+                ...(allocation?.accountId &&
+                !accounts.some((a) => a.id === allocation.accountId)
+                    ? [
+                          {
+                              value: allocation.accountId,
+                              label: "Unavailable account — choose another",
+                              disabled: true,
+                          },
+                      ]
+                    : []),
+            ]}
+        />
+
+        <FormGrid>
+            <ListSelectField
+                name="goalId"
+                label="Linked savings goal (optional)"
+                defaultValue={allocatedGoal}
+                items={[
+                    { value: null, label: "No linked goal" },
+                    ...goals.map((g) => ({ value: g.id, label: g.name })),
+                    ...(allocatedGoal &&
+                    !goals.some((g) => g.id === allocatedGoal)
                         ? [
                               {
-                                  value: allocation.accountId,
-                                  label: "Unavailable account — choose another",
+                                  value: allocatedGoal,
+                                  label: "Unavailable goal — choose another",
                                   disabled: true,
                               },
                           ]
                         : []),
                 ]}
+                hint="The plan caps contributions at the recorded amount still needed. It pauses when the target is reached."
             />
-            <FormGrid>
-                <ListSelectField
-                    name="goalId"
-                    label="Linked savings goal (optional)"
-                    defaultValue={allocatedGoal}
-                    items={[
-                        { value: null, label: "No linked goal" },
-                        ...goals.map((g) => ({ value: g.id, label: g.name })),
-                        ...(allocatedGoal &&
-                        !goals.some((g) => g.id === allocatedGoal)
-                            ? [
-                                  {
-                                      value: allocatedGoal,
-                                      label: "Unavailable goal — choose another",
-                                      disabled: true,
-                                  },
-                              ]
-                            : []),
-                    ]}
-                    hint="The plan caps contributions at the recorded amount still needed. It pauses when the target is reached."
-                />
-                <ListSelectField
-                    name="enabled"
-                    label="Contribution status"
-                    defaultValue={
-                        allocation?.enabled === false ? "paused" : "active"
-                    }
-                    items={[
-                        { value: "active", label: "Active" },
-                        { value: "paused", label: "Paused" },
-                    ]}
-                />
-            </FormGrid>
-            <p className="text-sm leading-6 text-kumo-subtle">
-                Allocations plan future transfers in {currency}. They do not
-                move money or change a goal's recorded savings.{" "}
-                <TextLink href="/goals">Manage your goals</TextLink>.
-            </p>
-        </>
-    );
-}
 
-function allocationTrigger(
+            <ListSelectField
+                name="enabled"
+                label="Contribution status"
+                defaultValue={
+                    allocation?.enabled === false ? "paused" : "active"
+                }
+                items={[
+                    { value: "active", label: "Active" },
+                    { value: "paused", label: "Paused" },
+                ]}
+            />
+        </FormGrid>
+
+        <p className="text-sm leading-6 text-kumo-subtle">
+            Allocations plan future transfers in {currency}. They do not move
+            money or change a goal's recorded savings.{" "}
+            <TextLink href="/goals">Manage your goals</TextLink>.
+        </p>
+    </>
+);
+
+const allocationTrigger = (
     allocation: SavingsAllocation | undefined,
     preset: SavingsAllocation["preset"],
     goalId: string | undefined,
     compact: boolean,
-) {
+) => {
     return allocation ? (
         <Button
             variant="ghost"
@@ -286,4 +295,4 @@ function allocationTrigger(
                   : SAVINGS_PRESETS[preset]}
         </Button>
     );
-}
+};

@@ -13,6 +13,12 @@ interface AccountsListProps {
     onReset: () => void;
 }
 
+/**
+ * Shows grouped accounts and distinguishes an empty account list from a filter with no
+ * matches.
+ *
+ * @param props - The grouped accounts, collapse state and reset actions.
+ */
 export const AccountsList = ({
     groups,
     hasAccounts,
@@ -23,7 +29,7 @@ export const AccountsList = ({
     const { user } = useUser();
     const collapsedGroups = new Set(collapsed);
 
-    if (!groups.length) {
+    if (!groups.length)
         return (
             <EmptyState
                 title={
@@ -45,7 +51,6 @@ export const AccountsList = ({
                 }
             />
         );
-    }
 
     return (
         <div className="p-1">

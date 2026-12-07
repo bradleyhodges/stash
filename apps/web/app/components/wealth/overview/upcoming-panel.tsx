@@ -5,6 +5,7 @@ import { Separator } from "@repo/design-system/components/separator";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
+import type { JSX } from "react";
 import { Fragment } from "react";
 import { money } from "@/lib/wealth/format";
 import type { UpcomingPayments } from "@/lib/wealth/overview";
@@ -17,24 +18,6 @@ import { PanelError, PanelSkeleton } from "./panel-state";
 
 /** Enough rows to cover a typical fortnight without crowding the column. */
 const VISIBLE_OCCURRENCES = 8;
-
-/**
- * Groups consecutive occurrences under their calendar date.
- *
- * @param occurrences - Occurrences already sorted by date.
- * @returns Date groups in order.
- */
-const byDate = (occurrences: PlanOccurrence[]) => {
-    const groups = new Map<string, PlanOccurrence[]>();
-
-    for (const occurrence of occurrences)
-        groups.set(occurrence.date, [
-            ...(groups.get(occurrence.date) ?? []),
-            occurrence,
-        ]);
-
-    return [...groups];
-};
 
 /**
  * The next fortnight of scheduled income and payments.
@@ -54,7 +37,7 @@ export const UpcomingPanel = ({
     error: Error | null;
     retry: () => void;
     retrying: boolean;
-}) => {
+}): JSX.Element => {
     const visible = upcoming?.occurrences.slice(0, VISIBLE_OCCURRENCES) ?? [];
     const hidden = (upcoming?.occurrences.length ?? 0) - visible.length;
 
@@ -84,6 +67,7 @@ export const UpcomingPanel = ({
                         <dt className="flex flex-row items-center justify-center gap-1 text-sm text-kumo-subtle">
                             Coming in
                         </dt>
+
                         <dd className="mt-0.5 flex flex-row items-center justify-center gap-1 text-lg font-semibold text-emerald-700">
                             +{money(upcoming.incoming, upcoming.currency, true)}
                         </dd>
@@ -103,9 +87,11 @@ export const UpcomingPanel = ({
                                 <div className="flex flex-row items-start gap-2">
                                     <div className="flex size-11 shrink-0 grow-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-accent text-center">
                                         {/* {relativeDay(date, upcoming.range.from)} */}
+
                                         <span className="text-base leading-none font-bold">
                                             {dayjs(date).format("D")}
                                         </span>
+
                                         <span className="text-[11px] leading-none font-medium text-kumo-subtle">
                                             {dayjs(date).format("MMM")}
                                         </span>
@@ -135,6 +121,7 @@ export const UpcomingPanel = ({
                                                                         .frequency
                                                                 ]
                                                             }
+
                                                             {income
                                                                 ? " income"
                                                                 : ""}
@@ -145,6 +132,7 @@ export const UpcomingPanel = ({
                                                         className={`shrink-0 text-sm font-bold tabular-nums ${income ? "text-emerald-700 dark:text-emerald-400" : "text-gray-700"}`}
                                                     >
                                                         {income ? "+" : "-"}
+
                                                         {money(
                                                             row.entry.amount,
                                                             row.entry.currency,
@@ -202,6 +190,7 @@ export const UpcomingPanel = ({
                         <h2 className="text-[15px]! font-bold">
                             Upcoming payments
                         </h2>
+
                         <p className="text-xs font-normal text-kumo-subtle">
                             Next 14 days
                         </p>
@@ -219,4 +208,24 @@ export const UpcomingPanel = ({
             <div className="flex-1 rounded-xl bg-white p-1">{body}</div>
         </section>
     );
+};
+
+/**
+ * Groups consecutive occurrences under their calendar date.
+ *
+ * @param occurrences - Occurrences already sorted by date.
+ * @returns Date groups in order.
+ */
+const byDate = (
+    occurrences: PlanOccurrence[],
+): Array<[string, PlanOccurrence[]]> => {
+    const groups = new Map<string, PlanOccurrence[]>();
+
+    for (const occurrence of occurrences)
+        groups.set(occurrence.date, [
+            ...(groups.get(occurrence.date) ?? []),
+            occurrence,
+        ]);
+
+    return [...groups];
 };

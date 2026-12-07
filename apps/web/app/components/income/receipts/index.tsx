@@ -182,28 +182,26 @@ const ReceiptEmptyState = ({
     hasReceipts: boolean;
     provider: "bank" | "stripe";
     onReset: () => void;
-}): ReactElement => {
-    return (
-        <EmptyState
-            title={
-                hasReceipts
-                    ? "No receipts match these review filters"
-                    : "No receipts in this period"
-            }
-            description={
-                hasReceipts
-                    ? "Clear the page filters or move to another page. Period totals above are unchanged."
-                    : provider === "stripe"
-                      ? "Choose another period or check the import status in the Stripe tab."
-                      : "Settled bank deposits appear here after synchronisation. Try another period."
-            }
-            action={
-                hasReceipts ? (
-                    <Button variant="secondary" onClick={onReset}>
-                        Clear review filters
-                    </Button>
-                ) : undefined
-            }
-        />
-    );
-};
+}): ReactElement => (
+    <EmptyState
+        title={
+            hasReceipts
+                ? "No receipts match these review filters"
+                : "No receipts in this period"
+        }
+        description={
+            hasReceipts
+                ? "Clear the page filters or move to another page. Period totals above are unchanged."
+                : provider === "stripe"
+                  ? "Choose another period or check the import status in the Stripe tab."
+                  : "Settled bank deposits appear here after synchronisation. Try another period."
+        }
+        action={
+            hasReceipts ? (
+                <Button variant="secondary" onClick={onReset}>
+                    Clear review filters
+                </Button>
+            ) : undefined
+        }
+    />
+);

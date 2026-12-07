@@ -124,7 +124,7 @@ const poll = async (state: State, signal: AbortSignal): Promise<State> => {
         signal.throwIfAborted();
 
         // Access can be revoked between two successful pages
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 401 || response.status === 403)
             return {
                 ...INITIAL_LOG_STATE,
                 generation: state.generation + 1,
@@ -133,7 +133,6 @@ const poll = async (state: State, signal: AbortSignal): Promise<State> => {
                     "Administrator access is required to view application logs.",
                 rotated: state.rotated,
             };
-        }
 
         if (response.status === 400) cursor = null;
         if (!response.ok) throw new Error("Application log request failed");

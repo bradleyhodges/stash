@@ -1,9 +1,9 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { FieldLabel as BaseFieldLabel } from "@repo/design-system/components/field";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { Fragment } from "react";
 import type { Control, UseFormClearErrors } from "react-hook-form";
-
 import { InfoPopover } from "@/app/components/wealth/shared/info-popover";
 import type { FormSchema } from "@/app/schemas/setup/form";
 
@@ -23,7 +23,7 @@ export const HelpLabel = ({
     help,
 }: {
     fieldLabel: CommonFieldProps["label"];
-} & Pick<CommonFieldProps, "helpLabel" | "help">) => (
+} & Pick<CommonFieldProps, "helpLabel" | "help">): JSX.Element => (
     <Fragment key="help">
         <InfoPopover title={helpLabel ?? fieldLabel}>{help}</InfoPopover>
     </Fragment>
@@ -38,7 +38,10 @@ export const FieldLabel = ({
     help,
     helpLabel = "Why do we need this?",
 }: Omit<CommonFieldProps, "control" | "clearErrors"> &
-    Omit<React.ComponentProps<typeof BaseFieldLabel>, "children">) => (
+    Omit<
+        React.ComponentProps<typeof BaseFieldLabel>,
+        "children"
+    >): JSX.Element => (
     <div className="flex items-center gap-1" key="label">
         <BaseFieldLabel
             htmlFor={id}
@@ -55,6 +58,7 @@ export const FieldLabel = ({
                     Optional
                 </Badge>
             )}
+
             {advanced && <Badge variant="destructive">Advanced</Badge>}
 
             {help && (

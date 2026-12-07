@@ -1,17 +1,16 @@
 "use client";
 
-import type { ComponentProps } from "react";
-
+import type { ComponentProps, JSX } from "react";
 import { AccountLabel } from "../shared/account-label";
 import { SelectField } from "./select-field";
 
 /** Text labels remain available to typeahead and form submission stays account-ID based. */
-export function AccountSelectField({
+export const AccountSelectField = ({
     accounts,
     ...props
 }: Omit<ComponentProps<typeof SelectField>, "renderItem"> & {
     accounts: readonly { id: string; institutionLogo?: string | null }[];
-}) {
+}): JSX.Element => {
     const logos = new Map(
         accounts.map((account) => [account.id, account.institutionLogo]),
     );
@@ -31,4 +30,4 @@ export function AccountSelectField({
             }
         />
     );
-}
+};

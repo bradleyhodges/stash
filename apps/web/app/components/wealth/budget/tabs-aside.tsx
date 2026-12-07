@@ -15,17 +15,20 @@ import {
     IconTrendingDown,
     IconTrendingUp,
 } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { Fragment } from "react";
-
 import { useCashFlow } from "@/lib/transactions/client";
 import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
-
 import { ProgressTrack } from "../shared/visuals";
 import { budgetPlanReviewMessage } from "./balance-status";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
-export function BudgetTabsAside() {
+/**
+ * Compares bank spending for the current month with the active allocation preview when their
+ * currencies agree.
+ */
+export const BudgetTabsAside = (): JSX.Element | null => {
     const { data: plan, error } = useBudgetPagePlan();
     const { preview } = useBudgetEditor();
     const currentMonth = currentFlowMonth();
@@ -38,15 +41,20 @@ export function BudgetTabsAside() {
         return error ? null : (
             <div aria-hidden="true" className="flex items-center gap-8 py-2">
                 <div className="space-y-1">
-                    <div className="bg-kumo-tint h-4 w-24 rounded motion-safe:animate-pulse" />
-                    <div className="bg-kumo-tint h-6 w-16 rounded motion-safe:animate-pulse" />
+                    <div className="h-4 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
+
+                    <div className="h-6 w-16 rounded bg-kumo-tint motion-safe:animate-pulse" />
                 </div>
+
                 <div className="space-y-1">
-                    <div className="bg-kumo-tint h-4 w-20 rounded motion-safe:animate-pulse" />
-                    <div className="bg-kumo-tint h-6 w-36 rounded motion-safe:animate-pulse" />
+                    <div className="h-4 w-20 rounded bg-kumo-tint motion-safe:animate-pulse" />
+
+                    <div className="h-6 w-36 rounded bg-kumo-tint motion-safe:animate-pulse" />
                 </div>
             </div>
         );
+
+    // Prefer the open draft so the assessment follows the amounts being edited
     const allocationPlan = preview ?? plan;
     const spendingAssessment =
         !allocationPlan.incomplete &&
@@ -102,6 +110,7 @@ export function BudgetTabsAside() {
                                         {label}
                                     </p>
                                 )}
+
                                 {children}
                             </div>
 
@@ -134,6 +143,7 @@ export function BudgetTabsAside() {
                                                     stroke={2}
                                                     className="size-5"
                                                 />
+
                                                 <span>On track</span>
                                             </>
                                         ) : (
@@ -142,6 +152,7 @@ export function BudgetTabsAside() {
                                                     stroke={2}
                                                     className="size-5"
                                                 />
+
                                                 <span>Not on track</span>
                                             </>
                                         )}
@@ -180,15 +191,21 @@ export function BudgetTabsAside() {
             </div>
         </div>
     );
-}
+};
 
-function BudgetAllocationIndicator({
+/**
+ * Shows how much of the plan's income is allocated and distinguishes a shortfall from a
+ * remainder.
+ *
+ * @param props - The saved plan and the allocation currently being previewed.
+ */
+const BudgetAllocationIndicator = ({
     plan,
     allocationPlan,
 }: {
     plan: AllocationPlan;
     allocationPlan: AllocationPlan;
-}) {
+}) => {
     const income = allocationPlan.monthlyIncome;
     const surplus = allocationPlan.monthlyUnallocated;
     const allocated =
@@ -209,6 +226,7 @@ function BudgetAllocationIndicator({
                         {income > 0
                             ? `${((allocated / income) * 100).toFixed(0)}%`
                             : "No income"}
+
                         {overallocated && (
                             <IconAlertTriangle
                                 className="size-4"
@@ -232,10 +250,10 @@ function BudgetAllocationIndicator({
                     />
                 </>
             ) : (
-                <span className="text-kumo-subtle text-sm leading-5">
+                <span className="text-sm leading-5 text-kumo-subtle">
                     {budgetPlanReviewMessage(plan)}
                 </span>
             )}
         </div>
     );
-}
+};

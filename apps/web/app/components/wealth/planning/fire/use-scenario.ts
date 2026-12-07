@@ -1,7 +1,7 @@
 "use client";
 
+import type { Dispatch, SetStateAction } from "react";
 import { useRef, useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { projectFire } from "@/lib/finance/fire";
 import { boundedInteger, boundedNumber } from "@/lib/finance/validation";
@@ -11,11 +11,43 @@ import {
     DEFAULT_PLANNING_SETTINGS,
     type PlanningSettings,
 } from "@/lib/wealth/types";
-
 import { scenarioResult } from "../scenario-result";
 
+type FireScenario = {
+    currency: string;
+    hasMatchingPlan: boolean;
+    hasMatchingPortfolio: boolean;
+    hasSavedSettings: boolean;
+    query: ReturnType<typeof useWealth>;
+    plan: ReturnType<typeof useBudgetPlan>;
+    cashFlowSource: string;
+    setCashFlowSource: Dispatch<SetStateAction<string>>;
+    settings: PlanningSettings;
+    setSettings: Dispatch<SetStateAction<PlanningSettings>>;
+    portfolioSource: string;
+    setPortfolioSource: Dispatch<SetStateAction<string>>;
+    portfolio: number;
+    setPortfolio: Dispatch<SetStateAction<number>>;
+    superBalance: number;
+    setSuperBalance: Dispatch<SetStateAction<number>>;
+    superContribution: number;
+    setSuperContribution: Dispatch<SetStateAction<number>>;
+    pending: boolean;
+    saveMessage: string;
+    setSaveMessage: Dispatch<SetStateAction<string>>;
+    saveError: string | null;
+    data: ReturnType<typeof useWealth>["data"];
+    result: ReturnType<typeof projectFire> | null;
+    error: string | null;
+    save: () => Promise<void>;
+    update: <Key extends keyof PlanningSettings>(
+        key: Key,
+        value: PlanningSettings[Key],
+    ) => void;
+};
+
 /** Keep scenario amounts in one currency and reject incompatible connected reports. */
-export const useFireScenario = () => {
+export const useFireScenario = (): FireScenario => {
     const { currency: defaultCurrency } = useInstanceIdentity();
     const [currency] = useState(defaultCurrency);
     const query = useWealth(1, "planning");
@@ -47,10 +79,17 @@ export const useFireScenario = () => {
     const [saveMessage, setSaveMessage] = useState("");
     const [saveError, setSaveError] = useState<string | null>(null);
     const request = useRef<{ body: string; id: string } | null>(null);
+
+    /**
+     * Changes one assumption and clears feedback from the previous saved scenario.
+     *
+     * @param key - The planning assumption to update.
+     * @param value - The new value for that assumption.
+     */
     const update = <K extends keyof PlanningSettings>(
         key: K,
         value: PlanningSettings[K],
-    ) => {
+    ): void => {
         setSettings((current) => ({ ...current, [key]: value }));
         setSaveMessage("");
     };
@@ -118,8 +157,15 @@ export const useFireScenario = () => {
                 : 0,
         });
     });
-    const save = async () => {
+
+    /**
+     * Persists the current valid FIRE assumptions while reusing the same request identity on
+     * retry.
+     */
+    const save = async (): Promise<void> => {
         if (pending || !result) return;
+
+        // Use a new request identity only after the assumptions have changed
         const body = JSON.stringify(settings);
         if (request.current?.body !== body)
             request.current = { body, id: crypto.randomUUID() };
@@ -175,4 +221,5 @@ export const useFireScenario = () => {
         update,
     };
 };
+
 export type FireScenarioState = ReturnType<typeof useFireScenario>;

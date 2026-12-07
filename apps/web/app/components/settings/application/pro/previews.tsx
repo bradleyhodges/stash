@@ -28,7 +28,7 @@ export const MarketPreview = (): ReactElement => {
             <svg
                 viewBox="0 0 300 56"
                 preserveAspectRatio="none"
-                className="text-primary h-12 w-full dark:text-blue-400"
+                className="h-12 w-full text-primary dark:text-blue-400"
                 aria-hidden="true"
             >
                 <title>Example exchange rate</title>
@@ -61,15 +61,15 @@ export const MarketPreview = (): ReactElement => {
 
 export const BackupPreview = (): ReactElement => (
     <div className={`${PREVIEW} flex flex-wrap items-center gap-2 p-3`}>
-        <IconCloudCheck className="text-primary size-7 dark:text-blue-300" />
+        <IconCloudCheck className="size-7 text-primary dark:text-blue-300" />
 
         <div className="flex-1">
             <p className="text-sm font-semibold">Backup complete</p>
 
-            <p className="text-muted-foreground mt-1 text-xs">Today, 8:42 am</p>
+            <p className="mt-1 text-xs text-muted-foreground">Today, 8:42 am</p>
         </div>
 
-        <span className="text-muted-foreground hidden items-center gap-1 text-xs @min-[15rem]:flex">
+        <span className="hidden items-center gap-1 text-xs text-muted-foreground @min-[15rem]:flex">
             <IconLock className="size-4" />
 
             <span>Encrypted</span>

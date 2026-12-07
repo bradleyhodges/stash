@@ -1,4 +1,5 @@
 import type { Frequency } from "@/lib/wealth/types";
+
 export const FREQUENCIES: { value: Frequency; label: string }[] = [
     { value: "week", label: "Weekly" },
     { value: "fortnight", label: "Fortnightly" },

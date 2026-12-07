@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/button";
+import type { JSX } from "react";
 
-export function CollectionFooter({
+export const CollectionFooter = ({
     page,
     total,
     hasMore,
@@ -16,10 +17,8 @@ export function CollectionFooter({
     onPage: (page: number) => void;
     visible?: number;
     hideOnSinglePage?: boolean;
-}) {
-    if (hideOnSinglePage && page === 1 && !hasMore) {
-        return null;
-    }
+}): JSX.Element | null => {
+    if (hideOnSinglePage && page === 1 && !hasMore) return null;
 
     if (page === 1 && !hasMore)
         return (
@@ -60,6 +59,7 @@ export function CollectionFooter({
                 >
                     Previous
                 </Button>
+
                 <Button
                     variant="secondary"
                     size="sm"
@@ -72,4 +72,4 @@ export function CollectionFooter({
             </div>
         </nav>
     );
-}
+};

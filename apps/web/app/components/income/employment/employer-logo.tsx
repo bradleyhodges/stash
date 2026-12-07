@@ -10,14 +10,12 @@ export const EmployerLogo = ({
     id?: string | null;
     domain?: string | null;
     className?: string;
-}): ReactElement => {
-    return (
-        <BusinessLogo
-            sources={[
-                id ? `/api/employers/${toPublicId("employer", id)}/logo` : null,
-            ]}
-            domain={domain}
-            containerClassName={className}
-        />
-    );
-};
+}): ReactElement => (
+    <BusinessLogo
+        sources={[
+            id ? `/api/employers/${toPublicId("employer", id)}/logo` : null,
+        ]}
+        domain={domain}
+        containerClassName={className}
+    />
+);

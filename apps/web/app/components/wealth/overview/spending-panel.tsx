@@ -19,10 +19,109 @@ import { PacePlot } from "./charts";
 import { PanelError, PanelSkeleton } from "./panel-state";
 
 /**
+ * This month's spending: its pace against last month and each category against a typical month.
+ *
+ * @param props.periods - The comparison windows.
+ * @param props.currency - The reporting currency.
+ * @param props.pace - The cumulative comparison, when both months have loaded.
+ * @param props.spent - Spending this month to date.
+ * @param props.categories - Category comparisons.
+ * @param props.loading - Whether this month's activity is still loading.
+ * @param props.error - A failure loading this month's activity.
+ * @param props.retry - Retries the failed requests.
+ * @param props.retrying - Whether a retry is in flight.
+ */
+export const SpendingPanel = ({
+    periods,
+    currency,
+    pace,
+    spent,
+    categories,
+    loading,
+    error,
+    retry,
+    retrying,
+}: SpendingPanelProps): ReactElement => {
+    // Choose the body for the loading, failed, empty and ready states.
+    const body = loading ? (
+        <PanelSkeleton label="Loading this month's spending" rows={4} />
+    ) : error ? (
+        <PanelError
+            message="This month's bank activity could not be loaded. Saved balances above are unaffected."
+            retry={retry}
+            retrying={retrying}
+        />
+    ) : !categories.length ? (
+        <EmptyState
+            className="rounded-lg"
+            title="No spending recorded yet"
+            description={`Posted ${currency} spending from your connected accounts appears here, compared with last month and a typical month. Transfers between your own accounts are left out.`}
+        />
+    ) : (
+        <div className="grid place-items-stretch gap-1 rounded-2xl bg-accent p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <SpendingPacePanel
+                periods={periods}
+                currency={currency}
+                pace={pace}
+                spent={spent}
+            />
+
+            <CategoryBreakdown
+                periods={periods}
+                currency={currency}
+                categories={categories}
+            />
+        </div>
+    );
+
+    return (
+        <section className="w-full">
+            <div className="mb-4 flex flex-row items-center justify-between gap-2">
+                <h2 className="flex flex-row items-center gap-2 text-[18px]! font-bold">
+                    Spending this month
+                    <InfoPopover title="Spending this month">
+                        This chart shows your spending this month compared to
+                        last month and a typical month. Transfers between your
+                        accounts and receipts marked Ignore are excluded. A
+                        typical month averages the last three complete months
+                        that have bank activity.
+                    </InfoPopover>
+                </h2>
+
+                <p className="text-[15px]! font-normal">
+                    <Link
+                        href={transactionsHref(periods.current)}
+                        className="w-full hover:no-underline!"
+                    >
+                        <Button
+                            variant="ghost"
+                            className="group/button h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center hover:bg-primary/10 hover:text-primary"
+                        >
+                            View transactions
+                            <IconArrowRight
+                                stroke={3}
+                                className="size-4 opacity-30 transition-[opacity,translate] duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
+                            />
+                        </Button>
+                    </Link>
+                </p>
+            </div>
+
+            <div className="flex-1">{body}</div>
+        </section>
+    );
+};
+
+/**
  * Describes a category against its baseline and signals when the meter should use its warning colour.
  * Differences below one dollar or two percent of typical spending are treated as level.
  */
-const compareCategory = (row: CategoryRow, currency: string) => {
+const compareCategory = (
+    row: CategoryRow,
+    currency: string,
+):
+    | { over: boolean; caption: undefined }
+    | { over: boolean; caption: string } => {
     const { typical, current } = row;
     if (typical === null) return { over: false, caption: undefined };
     if (typical === 0)
@@ -86,6 +185,7 @@ const CategoryMeter = ({
         <li>
             <div className="flex items-baseline justify-between gap-3 text-sm">
                 {name}
+
                 <span className="shrink-0 font-medium tabular-nums">
                     {amount(row.current)}
                 </span>
@@ -102,6 +202,7 @@ const CategoryMeter = ({
                     )}
                     style={{ width: `${width}%` }}
                 />
+
                 {typical > 0 && (
                     <span
                         className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-foreground/60 ring-2 ring-background"
@@ -124,6 +225,7 @@ const CategoryMeter = ({
                         aria-hidden="true"
                     />
                 )}
+
                 {caption}
             </p>
         </li>
@@ -163,6 +265,7 @@ const SpendingPacePanel = ({
                     <p className="text-2xl font-bold tracking-tight">
                         {amount(spent)}
                     </p>
+
                     <p className="mt-1 text-sm text-kumo-subtle">
                         spent by day{" "}
                         {pace?.day ?? Number(periods.today.slice(8, 10))}
@@ -184,13 +287,16 @@ const SpendingPacePanel = ({
                                     aria-hidden="true"
                                     className="h-0.5 w-4 rounded-full bg-primary dark:bg-[#6b93ff]"
                                 />
+
                                 {thisMonth}
                             </li>
+
                             <li className="flex items-center gap-1.5">
                                 <span
                                     aria-hidden="true"
                                     className="h-0.5 w-4 rounded-full bg-neutral-400 dark:bg-neutral-500"
                                 />
+
                                 {lastMonth}
                             </li>
                         </ul>
@@ -214,6 +320,7 @@ const SpendingPacePanel = ({
                             <dt className="text-sm text-kumo-subtle">
                                 {lastMonth} in total
                             </dt>
+
                             <dd className="mt-0.5 text-lg font-semibold">
                                 {amount(pace.previousTotal)}
                             </dd>
@@ -229,6 +336,7 @@ const SpendingPacePanel = ({
                                     pattern; it is a guide, not a forecast.
                                 </InfoPopover>
                             </dt>
+
                             <dd className="mt-0.5 text-lg font-semibold">
                                 {amount(pace.projected)}
                             </dd>
@@ -290,98 +398,5 @@ const CategoryBreakdown = ({
                 ))}
             </ul>
         </div>
-    );
-};
-
-/**
- * This month's spending: its pace against last month and each category against a typical month.
- *
- * @param props.periods - The comparison windows.
- * @param props.currency - The reporting currency.
- * @param props.pace - The cumulative comparison, when both months have loaded.
- * @param props.spent - Spending this month to date.
- * @param props.categories - Category comparisons.
- * @param props.loading - Whether this month's activity is still loading.
- * @param props.error - A failure loading this month's activity.
- * @param props.retry - Retries the failed requests.
- * @param props.retrying - Whether a retry is in flight.
- */
-export const SpendingPanel = ({
-    periods,
-    currency,
-    pace,
-    spent,
-    categories,
-    loading,
-    error,
-    retry,
-    retrying,
-}: SpendingPanelProps): ReactElement => {
-    // Choose the body for the loading, failed, empty and ready states.
-    const body = loading ? (
-        <PanelSkeleton label="Loading this month's spending" rows={4} />
-    ) : error ? (
-        <PanelError
-            message="This month's bank activity could not be loaded. Saved balances above are unaffected."
-            retry={retry}
-            retrying={retrying}
-        />
-    ) : !categories.length ? (
-        <EmptyState
-            className="rounded-lg"
-            title="No spending recorded yet"
-            description={`Posted ${currency} spending from your connected accounts appears here, compared with last month and a typical month. Transfers between your own accounts are left out.`}
-        />
-    ) : (
-        <div className="grid place-items-stretch gap-1 rounded-2xl bg-accent p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <SpendingPacePanel
-                periods={periods}
-                currency={currency}
-                pace={pace}
-                spent={spent}
-            />
-            <CategoryBreakdown
-                periods={periods}
-                currency={currency}
-                categories={categories}
-            />
-        </div>
-    );
-
-    return (
-        <section className="w-full">
-            <div className="mb-4 flex flex-row items-center justify-between gap-2">
-                <h2 className="flex flex-row items-center gap-2 text-[18px]! font-bold">
-                    Spending this month
-                    <InfoPopover title="Spending this month">
-                        This chart shows your spending this month compared to
-                        last month and a typical month. Transfers between your
-                        accounts and receipts marked Ignore are excluded. A
-                        typical month averages the last three complete months
-                        that have bank activity.
-                    </InfoPopover>
-                </h2>
-
-                <p className="text-[15px]! font-normal">
-                    <Link
-                        href={transactionsHref(periods.current)}
-                        className="w-full hover:no-underline!"
-                    >
-                        <Button
-                            variant="ghost"
-                            className="group/button h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center hover:bg-primary/10 hover:text-primary"
-                        >
-                            View transactions
-                            <IconArrowRight
-                                stroke={3}
-                                className="size-4 opacity-30 transition-[opacity,translate] duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"
-                            />
-                        </Button>
-                    </Link>
-                </p>
-            </div>
-
-            <div className="flex-1">{body}</div>
-        </section>
     );
 };

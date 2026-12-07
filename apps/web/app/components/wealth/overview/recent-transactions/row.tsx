@@ -1,15 +1,21 @@
 import { cn } from "@repo/design-system/lib/utils";
 import Link from "next/link";
+import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "../../shared/bank-logo";
 import { TransactionMerchantCell } from "../../transactions/merchant-cell";
 
-export function OverviewRecentTransactionsRow({
+/**
+ * Formats amount direction consistently for transfers, debits and zero-value records.
+ *
+ * @param props - The transaction shown in the overview.
+ */
+export const OverviewRecentTransactionsRow = ({
     transaction: row,
 }: {
     transaction: Transaction;
-}) {
+}): JSX.Element => {
     const incoming = row.transfer?.direction === "incoming";
     const isDebit = (row.amount ?? 0) < 0;
     const isZero = (row.amount ?? 0) === 0;
@@ -54,6 +60,7 @@ export function OverviewRecentTransactionsRow({
                         className="size-4 rounded-full"
                         iconClassName="size-3"
                     />
+
                     <span className="truncate">{row.accountName}</span>
                 </Link>
             </span>
@@ -72,4 +79,4 @@ export function OverviewRecentTransactionsRow({
             </span>
         </div>
     );
-}
+};

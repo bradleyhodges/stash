@@ -1,12 +1,13 @@
 "use client";
 
+import type { JSX } from "react";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { RuleDialog } from "./rule-dialog";
 import { useRules } from "./rules-provider";
 import { RulesTable } from "./rules-table";
 
-export function RulesContent() {
+export const RulesContent = (): JSX.Element => {
     const query = useRules();
     if (!query.data)
         return (
@@ -20,6 +21,7 @@ export function RulesContent() {
                 isFetching={query.isFetching}
                 retry={() => void query.refetch()}
             />
+
             {query.data.rules.length ? (
                 <RulesTable
                     rules={query.data.rules}
@@ -34,4 +36,4 @@ export function RulesContent() {
             )}
         </>
     );
-}
+};

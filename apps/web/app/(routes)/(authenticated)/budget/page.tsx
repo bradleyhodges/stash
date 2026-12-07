@@ -1,7 +1,7 @@
 import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 
-import { BudgetPage } from "@/app/components/wealth/budget/budget-page";
+import { BudgetPage } from "@/app/components/wealth/budget";
 
 export const metadata: Metadata = createPrivateMetadata({ title: "Budget" });
 

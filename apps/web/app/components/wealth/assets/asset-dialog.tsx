@@ -4,8 +4,8 @@ import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactElement, useId, useState } from "react";
-
 import { useWealthCommand } from "@/lib/wealth/client";
 import type {
     Asset,
@@ -13,7 +13,6 @@ import type {
     FinanceInput,
     Liability,
 } from "@/lib/wealth/types";
-
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -38,7 +37,12 @@ import {
     VehicleIdentityFields,
 } from "./vehicle-fields";
 
-export function AssetDialog({
+/**
+ * Edits an asset together with its financing choice and any linked liabilities.
+ *
+ * @param props - The asset kind, existing asset and liabilities, and shared dialog controls.
+ */
+export const AssetDialog = ({
     kind,
     asset,
     liabilities,
@@ -49,7 +53,7 @@ export function AssetDialog({
     asset?: Asset;
     liabilities: Liability[];
     trigger?: ReactElement;
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const checkboxId = useId();
     const save = useWealthCommand();
     const label = ASSET_LABELS[kind];
@@ -145,6 +149,7 @@ export function AssetDialog({
             }}
         >
             <AssetIdentityFields kind={kind} asset={asset} />
+
             {kind === "other" ? (
                 <OtherAssetFields asset={asset} />
             ) : (
@@ -154,6 +159,7 @@ export function AssetDialog({
                     checkboxId={checkboxId}
                 />
             )}
+
             <AssetFinanceFields
                 asset={asset}
                 kind={kind}
@@ -161,12 +167,13 @@ export function AssetDialog({
                 financeMode={financeMode}
                 onModeChange={setFinanceMode}
             />
+
             {kind === "vehicle" && <VehicleCostFields value={asset?.vehicle} />}
         </EntryDialog>
     );
-}
+};
 
-function AssetValueFields({
+const AssetValueFields = ({
     kind,
     asset,
     checkboxId,
@@ -174,59 +181,61 @@ function AssetValueFields({
     kind: AssetKind;
     asset?: Asset;
     checkboxId: string;
-}) {
-    return (
-        <FormSection title="Value">
-            <FormGrid>
-                <MoneyField
-                    name="purchaseValue"
-                    label="Purchase value"
-                    defaultValue={asset?.purchaseValue}
-                />
-                <MoneyField
-                    name="currentValue"
-                    label="Current value"
-                    help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
-                    defaultValue={asset?.currentValue}
-                    readOnly={Boolean(asset)}
-                    hint={
-                        asset
-                            ? "Use Record value to add a dated valuation."
-                            : undefined
-                    }
-                />
-            </FormGrid>
-            <FormGrid>
-                <Field
-                    name="valuationDate"
-                    label="Valuation date"
-                    type="date"
-                    max={today()}
-                    defaultValue={asset?.valuationDate ?? today()}
-                    readOnly={Boolean(asset)}
-                    required
-                />
-                <CurrencyField value={asset?.currency} />
-            </FormGrid>
-            {kind === "property" && (
-                <label
-                    htmlFor={`${checkboxId}-1`}
-                    className="flex items-center gap-2 text-sm"
-                >
-                    <Checkbox
-                        id={`${checkboxId}-1`}
-                        name="primaryResidence"
-                        defaultChecked={asset?.isPrimaryResidence ?? true}
-                        className="size-4"
-                    />
-                    This is my primary residence
-                </label>
-            )}
-        </FormSection>
-    );
-}
+}) => (
+    <FormSection title="Value">
+        <FormGrid>
+            <MoneyField
+                name="purchaseValue"
+                label="Purchase value"
+                defaultValue={asset?.purchaseValue}
+            />
 
-function AssetFinanceFields({
+            <MoneyField
+                name="currentValue"
+                label="Current value"
+                help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
+                defaultValue={asset?.currentValue}
+                readOnly={Boolean(asset)}
+                hint={
+                    asset
+                        ? "Use Record value to add a dated valuation."
+                        : undefined
+                }
+            />
+        </FormGrid>
+
+        <FormGrid>
+            <Field
+                name="valuationDate"
+                label="Valuation date"
+                type="date"
+                max={today()}
+                defaultValue={asset?.valuationDate ?? today()}
+                readOnly={Boolean(asset)}
+                required
+            />
+
+            <CurrencyField value={asset?.currency} />
+        </FormGrid>
+
+        {kind === "property" && (
+            <label
+                htmlFor={`${checkboxId}-1`}
+                className="flex items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${checkboxId}-1`}
+                    name="primaryResidence"
+                    defaultChecked={asset?.isPrimaryResidence ?? true}
+                    className="size-4"
+                />
+                This is my primary residence
+            </label>
+        )}
+    </FormSection>
+);
+
+const AssetFinanceFields = ({
     asset,
     kind,
     liabilities,
@@ -238,93 +247,95 @@ function AssetFinanceFields({
     liabilities: Liability[];
     financeMode: FinanceInput["mode"];
     onModeChange: (mode: FinanceInput["mode"]) => void;
-}) {
-    return (
-        <FormSection title="Finance">
-            <SelectField
-                label="How is it financed?"
-                help="A linked loan is counted once in your liabilities. Creating one here saves the asset and loan together. For split mortgages, you can link up to four existing loans."
-                value={financeMode}
-                onValueChange={(value) =>
-                    onModeChange(value as FinanceInput["mode"])
-                }
-            >
-                <option value="outright">Owned outright</option>
-                <option value="existing">Link an existing loan</option>
-                {!asset && <option value="new">Create a loan now</option>}
-            </SelectField>
-            {financeMode === "existing" && (
-                <div className={`${motionStyles.reveal} space-y-3`}>
-                    <AssetLoanLinks
-                        loans={liabilities}
-                        initialIds={asset?.liabilityIds ?? []}
-                        limit={kind === "property" ? 4 : 1}
-                    />
-                </div>
-            )}
-            {financeMode === "new" && (
-                <div className={motionStyles.reveal}>
-                    <AssetLoanFields
-                        type={
-                            kind === "property"
-                                ? "mortgage"
-                                : kind === "vehicle"
-                                  ? "vehicle"
-                                  : "other"
-                        }
-                    />
-                </div>
-            )}
-        </FormSection>
-    );
-}
+}) => (
+    <FormSection title="Finance">
+        <SelectField
+            label="How is it financed?"
+            help="A linked loan is counted once in your liabilities. Creating one here saves the asset and loan together. For split mortgages, you can link up to four existing loans."
+            value={financeMode}
+            onValueChange={(value) =>
+                onModeChange(value as FinanceInput["mode"])
+            }
+        >
+            <option value="outright">Owned outright</option>
 
-function AssetIdentityFields({
+            <option value="existing">Link an existing loan</option>
+
+            {!asset && <option value="new">Create a loan now</option>}
+        </SelectField>
+
+        {financeMode === "existing" && (
+            <div className={`${motionStyles.reveal} space-y-3`}>
+                <AssetLoanLinks
+                    loans={liabilities}
+                    initialIds={asset?.liabilityIds ?? []}
+                    limit={kind === "property" ? 4 : 1}
+                />
+            </div>
+        )}
+
+        {financeMode === "new" && (
+            <div className={motionStyles.reveal}>
+                <AssetLoanFields
+                    type={
+                        kind === "property"
+                            ? "mortgage"
+                            : kind === "vehicle"
+                              ? "vehicle"
+                              : "other"
+                    }
+                />
+            </div>
+        )}
+    </FormSection>
+);
+
+const AssetIdentityFields = ({
     kind,
     asset,
 }: {
     kind: AssetKind;
     asset?: Asset;
-}) {
-    return (
-        <>
-            {" "}
-            <FormSection
-                title={
-                    kind === "vehicle"
-                        ? "Vehicle details"
-                        : kind === "property"
-                          ? "Property details"
-                          : "Asset details"
+}) => (
+    <>
+        {" "}
+        <FormSection
+            title={
+                kind === "vehicle"
+                    ? "Vehicle details"
+                    : kind === "property"
+                      ? "Property details"
+                      : "Asset details"
+            }
+        >
+            <Field
+                name="name"
+                label="Name"
+                defaultValue={asset?.name}
+                placeholder={
+                    kind === "property"
+                        ? "e.g. Family home"
+                        : kind === "vehicle"
+                          ? "e.g. Kia Cerato"
+                          : "e.g. Gold bullion"
                 }
-            >
-                <Field
-                    name="name"
-                    label="Name"
-                    defaultValue={asset?.name}
-                    placeholder={
-                        kind === "property"
-                            ? "e.g. Family home"
-                            : kind === "vehicle"
-                              ? "e.g. Kia Cerato"
-                              : "e.g. Gold bullion"
-                    }
-                    maxLength={160}
-                    required
-                />
-                {kind === "vehicle" && (
-                    <VehicleIdentityFields value={asset?.vehicle} />
-                )}
-                {kind === "property" && (
-                    <PropertyAddressFields value={asset?.property} />
-                )}
-            </FormSection>
+                maxLength={160}
+                required
+            />
+
             {kind === "vehicle" && (
-                <VehicleAdditionalFields value={asset?.vehicle} />
+                <VehicleIdentityFields value={asset?.vehicle} />
             )}
+
             {kind === "property" && (
-                <PropertyAdditionalFields value={asset?.property} />
+                <PropertyAddressFields value={asset?.property} />
             )}
-        </>
-    );
-}
+        </FormSection>
+        {kind === "vehicle" && (
+            <VehicleAdditionalFields value={asset?.vehicle} />
+        )}
+        {kind === "property" && (
+            <PropertyAdditionalFields value={asset?.property} />
+        )}
+    </>
+);

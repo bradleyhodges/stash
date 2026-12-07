@@ -9,6 +9,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { domAnimation, LazyMotion } from "motion/react";
 import * as m from "motion/react-m";
+import type { JSX } from "react";
 import {
     createContext,
     type ReactNode,
@@ -33,15 +34,18 @@ interface FieldRegistration {
     read: () => FormValue;
     validate: () => string | true;
 }
+
 export type FormValidation = (data: FormData) => Record<string, string>;
+
 interface FormState {
     methods: UseFormReturn<FormValues>;
     fields: Map<string, FieldRegistration>;
 }
+
 const FormContext = createContext<FormState | null>(null);
 
 /** Shared registration keeps custom controls and native fields in the same validation lifecycle. */
-export function useAppForm(validate?: FormValidation) {
+export const useAppForm = (validate?: FormValidation): FormState => {
     const fields = useRef(new Map<string, FieldRegistration>());
     const validation = useRef(validate);
     useLayoutEffect(() => {
@@ -75,23 +79,36 @@ export function useAppForm(validate?: FormValidation) {
     });
 
     return { methods, fields: fields.current };
-}
+};
 
-export function AppFormProvider({
+export const AppFormProvider = ({
     form,
     children,
 }: {
     form: FormState;
     children: ReactNode;
-}) {
-    return <FormContext value={form}>{children}</FormContext>;
-}
+}): JSX.Element => <FormContext value={form}>{children}</FormContext>;
 
-export function useOptionalAppForm() {
-    return useContext(FormContext);
-}
+export const useOptionalAppForm = (): FormState | null =>
+    useContext(FormContext);
 
-export function useFieldBinding({
+type FieldBinding = {
+    name: string;
+    error: string | undefined;
+    ref: (element: Control | null) => void;
+    change: (next: FormValue) => void;
+    blur: () => void;
+};
+
+/**
+ * Registers a control and coordinates native, custom and form-level validation as its value
+ * and constraints change.
+ *
+ * @param props - The control's identity, value source and validation settings.
+ *
+ * @returns The registered name, error, ref and input events.
+ */
+export const useFieldBinding = ({
     name: suppliedName,
     label,
     value,
@@ -107,7 +124,7 @@ export function useFieldBinding({
     required?: boolean;
     disabled?: boolean;
     validate?: (value: FormValue) => string | undefined;
-}) {
+}): FieldBinding => {
     const generatedName = useId();
     const name = suppliedName ?? generatedName;
     const form = useOptionalAppForm();
@@ -120,6 +137,8 @@ export function useFieldBinding({
         validate,
         label,
     });
+
+    // Keep the current validation rules available to an existing field registration
     useLayoutEffect(() => {
         options.current = {
             value,
@@ -135,6 +154,8 @@ export function useFieldBinding({
     const fields = form?.fields;
     const submitted = form?.methods.formState.isSubmitted ?? false;
     const error = form?.methods.formState.errors[name]?.message;
+
+    // Prefer the controlled value, then read from the element or its default
     const read = useCallback((): FormValue => {
         const current = options.current;
         const result =
@@ -184,6 +205,8 @@ export function useFieldBinding({
                 shouldValidate: submitted,
             });
     }, [value, name, getValues, setValue, submitted]);
+
+    // Track constraint changes independently of the value so a submitted field can be revalidated
     const constraints = useRef({ required, disabled });
     useEffect(() => {
         const changed =
@@ -206,30 +229,30 @@ export function useFieldBinding({
         name,
         error,
         ref,
-        change(next: FormValue) {
+        change: (next: FormValue): void => {
             setValue?.(name, next, {
                 shouldDirty: true,
                 shouldValidate: submitted,
             });
         },
-        blur() {
+        blur: (): void => {
             setValue?.(name, read(), {
                 shouldTouch: true,
                 shouldValidate: submitted,
             });
         },
     };
-}
+};
 
 /**
  * Parent callbacks are usually inline, so the effect must follow the message
  * rather than callback identity. Otherwise cleanup setState retriggers the effect.
  */
-export function useFieldErrorReporter(
+export const useFieldErrorReporter = (
     error: string | undefined,
     onFieldError?: (error: string) => void,
     onFieldErrorCleared?: () => void,
-) {
+): void => {
     const onError = useRef(onFieldError);
     const onCleared = useRef(onFieldErrorCleared);
     const reported = useRef<string | undefined>(undefined);
@@ -255,9 +278,9 @@ export function useFieldErrorReporter(
             onCleared.current?.();
         };
     }, []);
-}
+};
 
-export function FieldError({
+export const FieldError = ({
     id,
     className,
     message,
@@ -265,7 +288,7 @@ export function FieldError({
     id: string;
     className?: string;
     message?: string;
-}) {
+}): JSX.Element | null => {
     return message ? (
         <p
             id={id}
@@ -277,12 +300,24 @@ export function FieldError({
             )}
         >
             <IconAlertCircle className="size-4" />
+
             <span>{message}</span>
         </p>
     ) : null;
-}
+};
 
-export function FormTabErrors({ value }: { value: string }) {
+/**
+ * Counts validation errors inside the named tab, including its nested panels.
+ *
+ * @param props - The owning form tab's value.
+ *
+ * @returns The accessible error count, when there are errors.
+ */
+export const FormTabErrors = ({
+    value,
+}: {
+    value: string;
+}): JSX.Element | null => {
     const form = useOptionalAppForm();
     const count = Object.keys(form?.methods.formState.errors ?? {}).filter(
         (name) => {
@@ -318,6 +353,7 @@ export function FormTabErrors({ value }: { value: string }) {
                                     stroke={2}
                                     className="size-4"
                                 />
+
                                 <span className="sr-only">
                                     {count}{" "}
                                     {count === 1
@@ -340,6 +376,6 @@ export function FormTabErrors({ value }: { value: string }) {
             </m.span>
         </LazyMotion>
     );
-}
+};
 
 export { focusFormError } from "./focus-form-error";

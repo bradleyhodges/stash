@@ -17,59 +17,57 @@ export const AboutPanel = ({
     config,
 }: {
     config: InstanceConfigState;
-}): ReactElement => {
-    return (
-        <div
-            className={cn("mt-0! space-y-4 p-0!", styles.section)}
-            data-slot="panel"
-        >
-            <ConfigSubsectionHeader title="About Stash" />
+}): ReactElement => (
+    <div
+        className={cn("mt-0! space-y-4 p-0!", styles.section)}
+        data-slot="panel"
+    >
+        <ConfigSubsectionHeader title="About Stash" />
 
-            <ConfigSectionContent>
-                <ConfigSectionFields>
-                    <VersionStatus
-                        enabled={config.values.is_version_check_enabled}
-                    />
+        <ConfigSectionContent>
+            <ConfigSectionFields>
+                <VersionStatus
+                    enabled={config.values.is_version_check_enabled}
+                />
 
-                    <AboutVars />
-                </ConfigSectionFields>
+                <AboutVars />
+            </ConfigSectionFields>
 
-                <ConfigSubsectionHeader title="Getting help" />
+            <ConfigSubsectionHeader title="Getting help" />
 
-                <ConfigSectionFields>
-                    <FieldLayout
-                        orientation="horizontal"
+            <ConfigSectionFields>
+                <FieldLayout
+                    orientation="horizontal"
+                    id="help-documentation"
+                    label="Documentation"
+                >
+                    <Link
                         id="help-documentation"
-                        label="Documentation"
+                        href="https://docs.usestash.net"
+                        target="_blank"
                     >
-                        <Link
-                            id="help-documentation"
-                            href="https://docs.usestash.net"
-                            target="_blank"
-                        >
-                            https://docs.usestash.net
-                        </Link>
-                    </FieldLayout>
+                        https://docs.usestash.net
+                    </Link>
+                </FieldLayout>
 
-                    <FieldLayout
-                        orientation="horizontal"
+                <FieldLayout
+                    orientation="horizontal"
+                    id="help-github-issues"
+                    label="GitHub issues"
+                >
+                    <Link
                         id="help-github-issues"
-                        label="GitHub issues"
+                        href="https://github.com/bradleyhodges/stash/issues"
+                        target="_blank"
                     >
-                        <Link
-                            id="help-github-issues"
-                            href="https://github.com/bradleyhodges/stash/issues"
-                            target="_blank"
-                        >
-                            https://github.com/bradleyhodges/stash/issues
-                        </Link>
-                    </FieldLayout>
-                </ConfigSectionFields>
+                        https://github.com/bradleyhodges/stash/issues
+                    </Link>
+                </FieldLayout>
+            </ConfigSectionFields>
 
-                <ConfigSubsectionHeader title="Releases" />
+            <ConfigSubsectionHeader title="Releases" />
 
-                <AboutReleases />
-            </ConfigSectionContent>
-        </div>
-    );
-};
+            <AboutReleases />
+        </ConfigSectionContent>
+    </div>
+);

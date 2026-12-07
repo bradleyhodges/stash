@@ -3,6 +3,7 @@
 import { holidayLocations } from "@repo/database/instance-config/location";
 import type { PropertySearchResponse } from "@repo/shared/wealth/property-valuations";
 import type { PropertyDetails } from "@repo/shared/wealth/types";
+import type { JSX } from "react";
 import {
     type InputHTMLAttributes,
     type KeyboardEvent,
@@ -11,9 +12,7 @@ import {
     useRef,
     useState,
 } from "react";
-
 import { useInstanceEntitlements } from "@/lib/instance-services/entitlements";
-
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { OptionalFields } from "../forms/optional-fields";
@@ -24,9 +23,23 @@ import { usePropertySearch } from "./use-property-search";
 const COUNTRIES = holidayLocations
     .map(({ code, name }) => ({ value: code, label: name }))
     .sort((a, b) => a.label.localeCompare(b.label));
+
 type Suggestion = PropertySearchResponse["suggestions"][number];
+
 const PROPERTY_CONTROL_CLASS = "h-11! min-h-11 text-kumo-default!";
 const PROPERTY_FIELD_CONTAINER_CLASS = "[&_[data-slot=badge]]:text-gray-600!";
+
+/** Keep each saved property's draft independent when opening a different record. */
+export const PropertyAddressFields = ({
+    value,
+}: {
+    value?: PropertyDetails;
+}): JSX.Element => (
+    <PropertyAddressEditor
+        key={`${value?.countryCode}:${value?.realestatePropertyId}:${value?.addressLine1}`}
+        value={value}
+    />
+);
 
 /** Apply the listbox relationship as a unit only while paid address matching is available. */
 const propertyComboboxAttributes = (
@@ -129,18 +142,6 @@ const navigatePropertySuggestions = (
     }
 };
 
-/** Keep each saved property's draft independent when opening a different record. */
-export const PropertyAddressFields = ({
-    value,
-}: {
-    value?: PropertyDetails;
-}) => (
-    <PropertyAddressEditor
-        key={`${value?.countryCode}:${value?.realestatePropertyId}:${value?.addressLine1}`}
-        value={value}
-    />
-);
-
 /** Explicit country and provider selection own the monthly setting; manual edits always unlink it. */
 const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
     const listId = useId();
@@ -219,16 +220,19 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 hint="Choose the property's country. Monthly estimates are available for Australian addresses."
             >
                 <option value="">Not specified</option>
+
                 {country &&
                     !COUNTRIES.some((item) => item.value === country) && (
                         <option value={country}>{country}</option>
                     )}
+
                 {COUNTRIES.map(({ value: code, label }) => (
                     <option key={code} value={code}>
                         {label}
                     </option>
                 ))}
             </SelectField>
+
             <Field
                 name="addressLine1"
                 label="Street address"
@@ -292,6 +296,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                                 ))}
                             </div>
                         )}
+
                         <p
                             role="status"
                             className="mt-1 min-h-5 text-sm text-kumo-subtle"
@@ -307,6 +312,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                     </>
                 }
             />
+
             <Field
                 name="addressLine2"
                 label="Address line 2"
@@ -317,6 +323,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 onValueChange={(next) => editAddress("addressLine2", next)}
                 autoComplete="address-line2"
             />
+
             <Field
                 name="addressCity"
                 label="Suburb / city"
@@ -327,6 +334,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                 onValueChange={(next) => editAddress("addressCity", next)}
                 autoComplete="address-level2"
             />
+
             <FormGrid>
                 <Field
                     name="addressState"
@@ -338,6 +346,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                     onValueChange={(next) => editAddress("addressState", next)}
                     autoComplete="address-level1"
                 />
+
                 <Field
                     name="addressPostcode"
                     label="Postcode"
@@ -351,6 +360,7 @@ const PropertyAddressEditor = ({ value }: { value?: PropertyDetails }) => {
                     autoComplete="postal-code"
                 />
             </FormGrid>
+
             <PropertyAutomationControl
                 country={country}
                 pro={pro}
@@ -373,7 +383,7 @@ export const PropertyAdditionalFields = ({
     value,
 }: {
     value?: PropertyDetails;
-}) => (
+}): JSX.Element => (
     <OptionalFields title="Occupancy">
         <FormGrid>
             <Field
@@ -384,6 +394,7 @@ export const PropertyAdditionalFields = ({
                 type="date"
                 defaultValue={value?.moveInDate ?? ""}
             />
+
             <Field
                 name="moveOutDate"
                 label="Move-out date"
@@ -393,6 +404,7 @@ export const PropertyAdditionalFields = ({
                 defaultValue={value?.moveOutDate ?? ""}
             />
         </FormGrid>
+
         <p className="text-sm text-kumo-subtle">
             These dates record your own occupancy. Configure tenants and rental
             income in Income.

@@ -16,21 +16,25 @@ import {
     IconMoneybagEdit,
     IconPencil,
 } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useRef, useState } from "react";
-
 import type { Liability, OtherAsset } from "@/lib/wealth/types";
-
 import { ArchiveAsset } from "./archive-asset";
 import { AssetDialog } from "./asset-dialog";
 import { ValueDialog } from "./value-dialog";
 
-export function OtherAssetActions({
+/**
+ * Uses independent dialog handles for recording value, editing and archiving an asset.
+ *
+ * @param props - The asset and its available financing records.
+ */
+export const OtherAssetActions = ({
     asset,
     loans,
 }: {
     asset: OtherAsset;
     loans: Liability[];
-}) {
+}): JSX.Element => {
     const actionTrigger = useRef<HTMLButtonElement>(null);
     const [valuationDialog] = useState(() => createDialogHandle());
     const [editDialog] = useState(() => createDialogHandle());
@@ -53,6 +57,7 @@ export function OtherAssetActions({
                         aria-hidden="true"
                         className="size-5 shrink-0 grow-0 opacity-60"
                     />
+
                     <span className="sr-only">Actions</span>
                 </DropdownMenuTrigger>
 
@@ -72,6 +77,7 @@ export function OtherAssetActions({
                                         aria-hidden="true"
                                         className="size-4 text-[#898989]/80! transition-colors"
                                     />
+
                                     <span>Record asset valuation</span>
                                 </DropdownMenuItem>
 
@@ -85,6 +91,7 @@ export function OtherAssetActions({
                                 aria-hidden="true"
                                 className="size-4 text-[#898989]/80! transition-colors"
                             />
+
                             <span>Modify</span>
                         </DropdownMenuItem>
                     </DropdownMenuGroup>
@@ -101,6 +108,7 @@ export function OtherAssetActions({
                                 aria-hidden="true"
                                 className="size-4 transition-colors"
                             />
+
                             <span>Archive</span>
                         </DropdownMenuItem>
                     </DropdownMenuGroup>
@@ -112,6 +120,7 @@ export function OtherAssetActions({
                 handle={valuationDialog}
                 finalFocus={actionTrigger}
             />
+
             <AssetDialog
                 kind="other"
                 asset={asset}
@@ -119,6 +128,7 @@ export function OtherAssetActions({
                 handle={editDialog}
                 finalFocus={actionTrigger}
             />
+
             <ArchiveAsset
                 asset={asset}
                 handle={archiveDialog}
@@ -126,4 +136,4 @@ export function OtherAssetActions({
             />
         </div>
     );
-}
+};

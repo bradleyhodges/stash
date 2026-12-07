@@ -216,19 +216,17 @@ export const RentalPaymentLoadState = ({
 }: {
     error: Error | null;
     retry: () => void;
-}): ReactElement => {
-    return (
-        <p className="text-sm text-kumo-subtle">
-            {error ? (
-                <>
-                    Rent payment status could not be loaded.{" "}
-                    <Button variant="ghost" onClick={retry}>
-                        Retry
-                    </Button>
-                </>
-            ) : (
-                "Checking matched rent payments…"
-            )}
-        </p>
-    );
-};
+}): ReactElement => (
+    <p className="text-sm text-kumo-subtle">
+        {error ? (
+            <>
+                Rent payment status could not be loaded.{" "}
+                <Button variant="ghost" onClick={retry}>
+                    Retry
+                </Button>
+            </>
+        ) : (
+            "Checking matched rent payments…"
+        )}
+    </p>
+);

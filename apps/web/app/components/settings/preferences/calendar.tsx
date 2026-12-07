@@ -36,13 +36,13 @@ export const CalendarPreferences = (): ReactElement => {
     const current = draft ?? query.data;
 
     /** Clear the previous result when editing, keeping the saved calendar unchanged. */
-    const update = (next: FinancialCalendarPreferences) => {
+    const update = (next: FinancialCalendarPreferences): void => {
         save.reset();
         setDraft(next);
     };
 
     /** Submit only once and replace the draft only after the server confirms persistence. */
-    const submit = (event: FormEvent<HTMLFormElement>) => {
+    const submit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault();
         if (!current || save.isPending) return;
         save.mutate(current, { onSuccess: () => setDraft(null) });

@@ -200,6 +200,7 @@ export const ProPanel = (): ReactElement => {
                 aria-label="Stash Pro"
             >
                 {/* Main content */}
+
                 <div className="-mx-4 -mt-4 mb-0 rounded-(--radius-2xl,18px) rounded-b-none p-[1.5rem_1.5rem_clamp(8.5rem,29cqw,14rem)] text-[#10131c] [background:linear-gradient(to_bottom,#e8f1ff_0%,#eff6ff_43%,transparent_70%),var(--mountains-image)_center_bottom/auto_75%_no-repeat,#e8f1ff] @3xl:m-0 @3xl:p-[0.5rem_0_7rem_0.75rem] @3xl:[background:none]">
                     <h2>
                         <Image
@@ -224,6 +225,7 @@ export const ProPanel = (): ReactElement => {
                 </div>
 
                 {/* Floating aside */}
+
                 <div className="min-w-0 self-center rounded-xl border border-kumo-line bg-card p-5 text-card-foreground shadow-lg">
                     {offer ? (
                         <Pricing />

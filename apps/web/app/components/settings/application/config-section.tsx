@@ -3,6 +3,12 @@ import type { ReactElement } from "react";
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
 
+/**
+ * Renders a configuration section and derives readiness from both halves of the push key
+ * pair.
+ *
+ * @param props - The section schema, form state and action for generating missing keys.
+ */
 export const ConfigSection = ({
     section,
     dirty,
@@ -89,50 +95,42 @@ export const ConfigSectionHeader = ({
 }: {
     title: string;
     description?: string;
-}): ReactElement => {
-    return (
-        <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
-            <h1 className="flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
-                {title}
-            </h1>
+}): ReactElement => (
+    <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
+        <h1 className="flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
+            {title}
+        </h1>
 
-            {description && (
-                <p className="max-w-3xl text-base leading-5 text-kumo-subtle dark:text-kumo-subtle">
-                    {description}
-                </p>
-            )}
-        </div>
-    );
-};
+        {description && (
+            <p className="max-w-3xl text-base leading-5 text-kumo-subtle dark:text-kumo-subtle">
+                {description}
+            </p>
+        )}
+    </div>
+);
 
 export const ConfigSectionContent = ({
     children,
 }: {
     children: React.ReactNode;
-}): ReactElement => {
-    return <section data-slot="frame-panel">{children}</section>;
-};
+}): ReactElement => <section data-slot="frame-panel">{children}</section>;
 
 export const ConfigSectionFields = ({
     children,
 }: {
     children: React.ReactNode;
-}): ReactElement => {
-    return (
-        <ul className="mt-6 divide-y divide-gray-100 text-sm/6 dark:divide-white/5 dark:border-white/5">
-            {children}
-        </ul>
-    );
-};
+}): ReactElement => (
+    <ul className="mt-6 divide-y divide-gray-100 text-sm/6 dark:divide-white/5 dark:border-white/5">
+        {children}
+    </ul>
+);
 
 export const ConfigSubsectionHeader = ({
     title,
 }: {
     title: string;
-}): ReactElement => {
-    return (
-        <h2 className="mt-12 mb-4 flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
-            {title}
-        </h2>
-    );
-};
+}): ReactElement => (
+    <h2 className="mt-12 mb-4 flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
+        {title}
+    </h2>
+);

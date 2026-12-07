@@ -16,16 +16,15 @@ import {
     IconMoneybagEdit,
     IconPencil,
 } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useRef, useState } from "react";
-
 import type { Asset, Liability } from "@/lib/wealth/types";
-
 import { ArchiveAsset } from "./archive-asset";
 import { AssetDialog } from "./asset-dialog";
 import { ValueDialog } from "./value-dialog";
 
 /** Detached dialogs survive menu unmount and restore focus to the persistent action trigger. */
-export function OwnedAssetActions({
+export const OwnedAssetActions = ({
     asset,
     loans,
     kind,
@@ -35,7 +34,7 @@ export function OwnedAssetActions({
     loans: Liability[];
     kind: "property" | "vehicle";
     valueLabel: string;
-}) {
+}): JSX.Element => {
     const actionTrigger = useRef<HTMLButtonElement>(null);
     const [valuationDialog] = useState(() => createDialogHandle());
     const [editDialog] = useState(() => createDialogHandle());
@@ -58,8 +57,10 @@ export function OwnedAssetActions({
                         aria-hidden="true"
                         className="size-5 shrink-0 grow-0 opacity-60"
                     />
+
                     <span className="sr-only">Actions</span>
                 </DropdownMenuTrigger>
+
                 <DropdownMenuContent
                     side="top"
                     align="end"
@@ -74,19 +75,25 @@ export function OwnedAssetActions({
                                 aria-hidden="true"
                                 className="size-4 text-[#898989]/80! transition-colors"
                             />
+
                             <span>{valueLabel}</span>
                         </DropdownMenuItem>
+
                         <DropdownMenuSeparator />
+
                         <DropdownMenuItem onClick={() => editDialog.open(null)}>
                             <IconPencil
                                 stroke={2}
                                 aria-hidden="true"
                                 className="size-4 text-[#898989]/80! transition-colors"
                             />
+
                             <span>Modify</span>
                         </DropdownMenuItem>
                     </DropdownMenuGroup>
+
                     <DropdownMenuSeparator />
+
                     <DropdownMenuGroup>
                         <DropdownMenuItem
                             variant="destructive"
@@ -97,16 +104,19 @@ export function OwnedAssetActions({
                                 aria-hidden="true"
                                 className="size-4 transition-colors"
                             />
+
                             <span>Archive</span>
                         </DropdownMenuItem>
                     </DropdownMenuGroup>
                 </DropdownMenuContent>
             </DropdownMenu>
+
             <ValueDialog
                 asset={asset}
                 handle={valuationDialog}
                 finalFocus={actionTrigger}
             />
+
             <AssetDialog
                 kind={kind}
                 asset={asset}
@@ -114,6 +124,7 @@ export function OwnedAssetActions({
                 handle={editDialog}
                 finalFocus={actionTrigger}
             />
+
             <ArchiveAsset
                 asset={asset}
                 handle={archiveDialog}
@@ -121,4 +132,4 @@ export function OwnedAssetActions({
             />
         </div>
     );
-}
+};

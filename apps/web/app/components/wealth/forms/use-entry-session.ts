@@ -1,5 +1,6 @@
 "use client";
 
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import {
     useCallback,
     useEffect,
@@ -8,12 +9,9 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
-
 import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
-
 import {
     createFormChangeTracker,
     formSnapshot,
@@ -24,6 +22,25 @@ import { type FormValidation, focusFormError, useAppForm } from "./form-state";
 type SaveState =
     | { status: "idle" | "saving" }
     | { status: "failed"; message: string };
+type EntrySession = {
+    appForm: ReturnType<typeof useAppForm>;
+    open: boolean;
+    pending: boolean;
+    error: string | null;
+    session: number;
+    currency: string;
+    feedback: ReturnType<typeof useDiscardFeedback>;
+    saving: RefObject<boolean>;
+    setOpen: Dispatch<SetStateAction<boolean>>;
+    begin: () => void;
+    route: ReturnType<typeof useDialogUrl>;
+    requestClose: () => void;
+    attachForm: (node: HTMLFormElement | null) => void;
+    readCurrency: (element: HTMLFormElement | null) => void;
+    submit: ReturnType<
+        ReturnType<typeof useAppForm>["methods"]["handleSubmit"]
+    >;
+};
 
 /** Own one editing session, including retries, navigation protection, and draft reset. */
 export const useEntrySession = ({
@@ -50,7 +67,7 @@ export const useEntrySession = ({
     validate?: FormValidation;
     url?: string | false;
     returnUrl?: string;
-}) => {
+}): EntrySession => {
     const { currency: defaultCurrency } = useInstanceIdentity();
 
     // Parent-owned drafts must initialise before their uncontrolled fields first mount.
@@ -96,7 +113,8 @@ export const useEntrySession = ({
         return true;
     }, [defaultCurrency, onOpen]);
 
-    const begin = useCallback(() => {
+    /** Opens one fresh form after claiming the session for this trigger. */
+    const begin = useCallback((): void => {
         if (!activate()) return;
 
         setCurrency(defaultCurrency);
@@ -123,19 +141,29 @@ export const useEntrySession = ({
             toast.info("Please wait for the save to finish.");
         },
     });
-    const readCurrency = useCallback((element: HTMLFormElement | null) => {
-        if (!element) return;
-        const value = String(
-            new FormData(element).get("currency") ?? sessionCurrency.current,
-        );
-        if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
-    }, []);
+
+    /** Reads the active form's currency, falling back to the session default. */
+    const readCurrency = useCallback(
+        (element: HTMLFormElement | null): void => {
+            if (!element) return;
+            const value = String(
+                new FormData(element).get("currency") ??
+                    sessionCurrency.current,
+            );
+            if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
+        },
+        [],
+    );
+
+    /** Records the mounted form and its baseline for measuring unsaved changes. */
     const attachForm = useCallback(
-        (node: HTMLFormElement | null) => {
+        (node: HTMLFormElement | null): void => {
             form.current = node;
             readCurrency(node);
             if (!node) return;
             formChanged.current = createFormChangeTracker(node);
+
+            // Refresh the baseline after refs for newly mounted fields settle
             queueMicrotask(() => {
                 if (form.current === node)
                     formChanged.current = createFormChangeTracker(node);
@@ -143,7 +171,9 @@ export const useEntrySession = ({
         },
         [readCurrency],
     );
-    const closeDialog = () => {
+
+    /** Stops discard feedback and clears save state before notifying the dialog owner. */
+    const closeDialog = (): void => {
         feedback.stop();
         dismissed.current = true;
         requestId.current = "";
@@ -158,11 +188,15 @@ export const useEntrySession = ({
         onOpen: begin,
         onClose: closeDialog,
     });
-    const close = () => {
+
+    /** Closes the editor and returns the browser to the collection URL. */
+    const close = (): void => {
         closeDialog();
         route.close();
     };
-    const requestClose = () => {
+
+    /** Keeps a pending save open and confirms discard before closing a dirty editor. */
+    const requestClose = (): void => {
         if (saving.current) return;
         if (isDirty() && !window.confirm("Discard your unsaved changes?")) {
             feedback.signal();
@@ -245,8 +279,7 @@ export const useEntrySession = ({
     };
 };
 
-function saveError(failure: unknown) {
-    return failure instanceof Error
+const saveError = (failure: unknown) =>
+    failure instanceof Error
         ? failure.message
         : "Unable to save. Please try again.";
-}

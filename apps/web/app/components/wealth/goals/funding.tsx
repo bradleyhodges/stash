@@ -1,18 +1,17 @@
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import type { Goal } from "@repo/shared/wealth/types";
-
+import type { JSX } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { AllocationDialog } from "../budget/allocation-dialog";
 import { AccountLabel } from "../shared/account-label";
 
-export function GoalFunding({
+export const GoalFunding = ({
     goal,
     plan,
 }: {
     goal: Goal;
     plan: AllocationPlan;
-}) {
+}): JSX.Element => {
     const allocation = plan.allocations.find((a) => a.goalId === goal.id);
     const account = plan.accounts.find((a) => a.id === allocation?.accountId);
 
@@ -28,6 +27,7 @@ export function GoalFunding({
                             ? "Contribution needs review"
                             : `${money(allocation.monthlyAmount, allocation.currency ?? "AUD")} planned each month`}
                 </p>
+
                 <p className="mt-1 leading-5 text-kumo-subtle">
                     {allocation ? (
                         <>
@@ -46,6 +46,7 @@ export function GoalFunding({
                     )}
                 </p>
             </div>
+
             <AllocationDialog
                 plan={plan}
                 allocation={allocation}
@@ -54,4 +55,4 @@ export function GoalFunding({
             />
         </div>
     );
-}
+};

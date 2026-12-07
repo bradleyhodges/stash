@@ -1,23 +1,27 @@
 "use client";
-import { Tabs } from "@repo/design-system/components/tabs";
-import type { ReactNode } from "react";
 
+import { Tabs } from "@repo/design-system/components/tabs";
+import type { JSX, ReactNode } from "react";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
-
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { SuperAccountsTable } from "./accounts-table";
 import { ContributionsTable } from "./contributions-table";
 import { SuperMetrics } from "./super-metrics";
 
-export function SuperContent({
+/**
+ * Keeps the accounts or contributions view in the URL and fetches the active page.
+ *
+ * @param props - The account and contribution headings and any contextual notice.
+ */
+export const SuperContent = ({
     headers,
     notice,
 }: {
     headers: Record<"superAccounts" | "superContributions", ReactNode>;
     notice: ReactNode;
-}) {
+}): JSX.Element => {
     const [view, setView] = useUrlTab({
         values: ["accounts", "contributions"],
         defaultValue: "accounts",
@@ -40,7 +44,9 @@ export function SuperContent({
                         isFetching={query.isFetching}
                         retry={() => void query.refetch()}
                     />
+
                     <SuperMetrics data={data} />
+
                     <Tabs
                         value={view}
                         onValueChange={setView}
@@ -56,6 +62,7 @@ export function SuperContent({
                                 },
                             ]}
                         />
+
                         <ViewTabsPanel value="accounts">
                             <SuperAccountsTable
                                 rows={data.superAccounts}
@@ -64,6 +71,7 @@ export function SuperContent({
                                 header={headers.superAccounts}
                             />
                         </ViewTabsPanel>
+
                         <ViewTabsPanel value="contributions">
                             <ContributionsTable
                                 rows={data.superContributions}
@@ -74,9 +82,10 @@ export function SuperContent({
                             />
                         </ViewTabsPanel>
                     </Tabs>
+
                     {notice}
                 </>
             )}
         </>
     );
-}
+};

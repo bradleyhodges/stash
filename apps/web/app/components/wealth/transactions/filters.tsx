@@ -1,12 +1,12 @@
 "use client";
+
 import type { TransactionSelection } from "@repo/database/transactions/filters";
 import { Button } from "@repo/design-system/components/button";
 import { IconSearch, IconX } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import type { DateSelection } from "@/lib/transactions/date-range";
 import type { TransactionState } from "@/lib/transactions/types";
-
 import { Field } from "../forms/field";
 import { ValidatedForm } from "../forms/validated-form";
 import { AccountLabel } from "../shared/account-label";
@@ -23,7 +23,7 @@ export type TransactionFilterState = TransactionSelection &
         categories: string[];
     };
 
-export function TransactionFilters({
+export const TransactionFilters = ({
     value,
     data,
     onChange,
@@ -33,7 +33,7 @@ export function TransactionFilters({
     data?: TransactionState;
     onChange: (value: TransactionFilterState) => void;
     busy: boolean;
-}) {
+}): JSX.Element => {
     const [searchReset, setSearchReset] = useState(0);
     const apply = (next: Partial<TransactionFilterState>) =>
         onChange({ ...value, ...next, page: 1 });
@@ -136,15 +136,15 @@ export function TransactionFilters({
             </div>
         </div>
     );
-}
+};
 
-function TransactionSearch({
+const TransactionSearch = ({
     initialValue,
     onApply,
 }: {
     initialValue: string;
     onApply: (search: string) => void;
-}) {
+}) => {
     const [search, setSearch] = useState(initialValue);
 
     return (
@@ -184,4 +184,4 @@ function TransactionSearch({
             </div>
         </ValidatedForm>
     );
-}
+};

@@ -1,11 +1,11 @@
 "use client";
+
 import { Button } from "@repo/design-system/components/button";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil, IconPigMoney, IconPlus } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount } from "@/lib/wealth/types";
-
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -13,10 +13,10 @@ import { FormGrid, FormSection } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 
-export function SuperDialog({
+export const SuperDialog = ({
     account,
     ...control
-}: { account?: SuperAccount } & EntryDialogControl) {
+}: { account?: SuperAccount } & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -30,6 +30,7 @@ export function SuperDialog({
                         aria-hidden="true"
                         className="size-5 shrink-0 text-kumo-subtle"
                     />
+
                     <span className="truncate">
                         {account ? `Edit ${account.name}` : "Add super account"}
                     </span>
@@ -81,8 +82,10 @@ export function SuperDialog({
                     defaultValue={account?.name}
                     required
                 />
+
                 <CurrencyField value={account?.currency} />
             </FormSection>
+
             <FormSection
                 title="Statement balance"
                 description="Use the closing balance from your fund, including returns, fees and insurance."
@@ -93,6 +96,7 @@ export function SuperDialog({
                         label="Balance"
                         defaultValue={account?.balance}
                     />
+
                     <Field
                         name="balanceDate"
                         label="Balance date"
@@ -105,4 +109,4 @@ export function SuperDialog({
             </FormSection>
         </EntryDialog>
     );
-}
+};

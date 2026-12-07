@@ -24,6 +24,12 @@ import { type ReactElement, useState } from "react";
 import type { IntegrationDefinition } from "./definitions";
 import { IntegrationDialog } from "./dialog";
 
+/**
+ * Shows integration readiness and exposes configuration with environment-managed values
+ * identified.
+ *
+ * @param props - The integration definition, current configuration and save actions.
+ */
 export const IntegrationCard = ({
     integration,
     state,

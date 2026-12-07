@@ -1,9 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
@@ -13,10 +11,21 @@ import { ASSET_LABELS } from "./labels";
 import { PropertyCollection } from "./property-collection";
 import { VehicleCollection } from "./vehicle-collection";
 
-export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
+/**
+ * Builds the selected asset view while limiting reported totals to the report currency.
+ *
+ * @param props - The heading rendered above the asset collection.
+ */
+export const AssetsContent = ({
+    sectionHeader,
+}: {
+    sectionHeader: ReactNode;
+}): JSX.Element => {
     const { kind, page, query, setPage, missingRecord } = useAssets();
     const data = query.data;
     const assets = data?.assets.filter((asset) => asset.kind === kind) ?? [];
+
+    // Limit aggregate values to the reporting currency while retaining all assets in the collection
     const local = assets.filter(
         (asset) => asset.currency === data?.reportingCurrency,
     );
@@ -37,6 +46,7 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                     available.
                 </Notice>
             )}
+
             {!data || !collection ? (
                 <LoadState
                     error={query.error}
@@ -49,6 +59,7 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                         isFetching={query.isFetching}
                         retry={() => void query.refetch()}
                     />
+
                     <Metrics
                         items={[
                             {
@@ -85,6 +96,7 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                             },
                         ]}
                     />
+
                     {kind === "property" ? (
                         <PropertyCollection {...collection} />
                     ) : kind === "vehicle" ? (
@@ -104,4 +116,4 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
             )}
         </>
     );
-}
+};

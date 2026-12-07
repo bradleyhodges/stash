@@ -12,9 +12,9 @@ import {
     ToggleGroupItem,
 } from "@repo/design-system/components/toggle-group";
 import { IconCalendar } from "@tabler/icons-react";
+import type { JSX } from "react";
 import * as React from "react";
 import type { DateRange } from "react-day-picker";
-
 import { formatCustomRange } from "@/lib/dateFormat";
 
 export type TimeRangePeriod =
@@ -44,64 +44,12 @@ const PRESETS = [
     { value: "all", label: "All" },
 ] as const;
 
-/** Keep edits local until Apply and discard them when the popover closes. */
-const CustomRangeEditor = ({
-    value,
-    today,
-    onApply,
-    onClose,
-}: {
-    value: TimeRangeValue;
-    today: Date;
-    onApply: (value: TimeRangeValue) => void;
-    onClose: () => void;
-}) => {
-    const [range, setRange] = React.useState<DateRange | undefined>(() =>
-        value.startDate || value.endDate
-            ? { from: value.startDate, to: value.endDate }
-            : undefined,
-    );
-
-    return (
-        <div className="p-3">
-            <Calendar
-                mode="range"
-                defaultMonth={range?.from}
-                selected={range}
-                onSelect={setRange}
-                numberOfMonths={2}
-                disabled={{ after: today }}
-            />
-            <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3">
-                <Button variant="outline" size="sm" onClick={onClose}>
-                    Cancel
-                </Button>
-                <Button
-                    size="sm"
-                    disabled={!range?.from || !range.to}
-                    onClick={() => {
-                        if (!range?.from || !range.to) return;
-                        onApply({
-                            period: "custom",
-                            startDate: range.from,
-                            endDate: range.to,
-                        });
-                        onClose();
-                    }}
-                >
-                    Apply
-                </Button>
-            </div>
-        </div>
-    );
-};
-
 /** Select a preset or edit a custom range using the calendar date at opening time. */
 export const TimeRangePicker = ({
     value,
     onChange,
     className,
-}: TimeRangePickerProps) => {
+}: TimeRangePickerProps): JSX.Element => {
     const [openedAt, setOpenedAt] = React.useState<Date | null>(null);
     const customLabel =
         value.period === "custom" && value.startDate && value.endDate
@@ -135,8 +83,10 @@ export const TimeRangePicker = ({
             >
                 <PopoverTrigger render={<ToggleGroupItem value="custom" />}>
                     <IconCalendar aria-hidden="true" />
+
                     {customLabel}
                 </PopoverTrigger>
+
                 <PopoverContent className="z-1100 w-auto p-0" align="end">
                     {openedAt && (
                         <CustomRangeEditor
@@ -150,5 +100,59 @@ export const TimeRangePicker = ({
                 </PopoverContent>
             </Popover>
         </ToggleGroup>
+    );
+};
+
+/** Keep edits local until Apply and discard them when the popover closes. */
+const CustomRangeEditor = ({
+    value,
+    today,
+    onApply,
+    onClose,
+}: {
+    value: TimeRangeValue;
+    today: Date;
+    onApply: (value: TimeRangeValue) => void;
+    onClose: () => void;
+}) => {
+    const [range, setRange] = React.useState<DateRange | undefined>(() =>
+        value.startDate || value.endDate
+            ? { from: value.startDate, to: value.endDate }
+            : undefined,
+    );
+
+    return (
+        <div className="p-3">
+            <Calendar
+                mode="range"
+                defaultMonth={range?.from}
+                selected={range}
+                onSelect={setRange}
+                numberOfMonths={2}
+                disabled={{ after: today }}
+            />
+
+            <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3">
+                <Button variant="outline" size="sm" onClick={onClose}>
+                    Cancel
+                </Button>
+
+                <Button
+                    size="sm"
+                    disabled={!range?.from || !range.to}
+                    onClick={() => {
+                        if (!range?.from || !range.to) return;
+                        onApply({
+                            period: "custom",
+                            startDate: range.from,
+                            endDate: range.to,
+                        });
+                        onClose();
+                    }}
+                >
+                    Apply
+                </Button>
+            </div>
+        </div>
     );
 };

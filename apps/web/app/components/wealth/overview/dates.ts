@@ -1,6 +1,6 @@
 import { addFlowDays } from "@repo/database/transactions/cash-flow";
 
-const weekdayFormatter = new Intl.DateTimeFormat("en-AU", {
+const WEEKDAY_FORMATTER = new Intl.DateTimeFormat("en-AU", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -19,7 +19,7 @@ export const relativeDay = (date: string, today: string): string => {
 
     if (date === addFlowDays(today, 1)) return "Tomorrow";
 
-    return weekdayFormatter.format(new Date(`${date}T00:00:00Z`));
+    return WEEKDAY_FORMATTER.format(new Date(`${date}T00:00:00Z`));
 };
 
 /**

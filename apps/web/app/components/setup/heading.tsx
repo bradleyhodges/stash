@@ -10,19 +10,11 @@ type SetupHeadingProps = {
 export const SetupHeading = ({
     children,
     className,
-}: SetupHeadingProps): ReactElement => {
-    return (
-        <h1
-            className={cn(
-                "text-2xl font-bold",
-                font.figtree.className,
-                className,
-            )}
-        >
-            {children}
-        </h1>
-    );
-};
+}: SetupHeadingProps): ReactElement => (
+    <h1 className={cn("text-2xl font-bold", font.figtree.className, className)}>
+        {children}
+    </h1>
+);
 
 export const SetupSubHeading = ({
     as: Element = "p",

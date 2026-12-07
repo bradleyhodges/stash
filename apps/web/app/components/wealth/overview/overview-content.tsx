@@ -3,6 +3,12 @@
 import { Separator } from "@repo/design-system/components/separator";
 import type { ReactElement } from "react";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+import type {
+    CashBuffer,
+    CategoryRow,
+    SavingsSummary,
+    SpendingPace,
+} from "@/lib/wealth/overview";
 import {
     balanceSheet,
     cashBuffer,
@@ -33,87 +39,6 @@ import { SpendingPanel } from "./spending-panel";
 import { UpcomingPanel } from "./upcoming-panel";
 import { useOverviewFlows } from "./use-overview-flows";
 import { WealthDistribution } from "./wealth-distribution";
-
-/** Two-column rows on wide screens, with the narrower column fixed at a readable width. */
-const _ROW =
-    "grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]";
-
-/**
- * Whether a query has finished its first attempt, successfully or not.
- *
- * @param query - The query's data and error.
- * @returns True once the query has data or has failed.
- */
-const settled = (query: { data?: unknown; error?: Error | null }) =>
-    query.data !== undefined || !!query.error;
-
-/**
- * Reads the report for the active currency, keeping cached data usable during a failed refresh.
- *
- * @param query - The report and any query error.
- * @param currency - The currency required for dashboard comparisons.
- */
-const readReport = <T extends { currency: string }>(
-    query: { data: T | undefined; error: Error | null },
-    currency: string,
-) => {
-    const data = query.data?.currency === currency ? query.data : undefined;
-    const error = data ? null : query.error;
-
-    return {
-        data,
-        error,
-        status: { loading: !data && !error, failed: !!error },
-    };
-};
-
-/** Compares available bank activity and attaches the originating query's state to each pulse value. */
-const overviewActivity = (
-    flows: ReturnType<typeof useOverviewFlows>,
-    currency: string,
-    cash: number,
-) => {
-    const { periods } = flows;
-    const current = readReport(flows.current, currency);
-    const { data: previous } = readReport(flows.previous, currency);
-    const baseline = readReport(flows.baseline, currency);
-
-    // Missing months contribute neither a spending baseline nor a savings comparison.
-    const months = baseline.data
-        ? coveredMonths(baseline.data, periods.baseline.months)
-        : 0;
-    const pace =
-        current.data && previous
-            ? spendingPace(current.data, previous, periods.today)
-            : null;
-    const categories = current.data
-        ? categoryComparison(
-              current.data,
-              baseline.data,
-              months,
-              periods.current,
-          )
-        : [];
-    const savings =
-        baseline.data && months >= 1 ? savingsSummary(baseline.data) : null;
-    const buffer = baseline.data
-        ? cashBuffer(cash, baseline.data, months)
-        : null;
-
-    return {
-        current,
-        pace,
-        categories,
-        spent: {
-            value: current.data
-                ? { outflow: current.data.outflow, pace }
-                : null,
-            ...current.status,
-        },
-        savings: { value: savings, ...baseline.status },
-        buffer: { value: buffer, ...baseline.status },
-    };
-};
 
 /**
  * Composes the overview from saved wealth, bank activity and the budget plan.
@@ -189,8 +114,10 @@ export const OverviewContent = (): ReactElement => {
                 isFetching={query.isFetching}
                 retry={() => void query.refetch()}
             />
+
             <div className="flex w-full flex-col gap-5 2xl:flex-row 2xl:gap-10">
                 {/* Left column */}
+
                 <div className="space-y-10 2xl:w-9/12 2xl:py-12 2xl:pb-32 2xl:pl-7">
                     <div className="w-full space-y-6">
                         <OverviewHeader />
@@ -244,6 +171,7 @@ export const OverviewContent = (): ReactElement => {
                             retry={() => void plan.refetch()}
                             retrying={plan.isFetching}
                         />
+
                         <DebtsPanel debts={debts} currency={currency} />
                     </div>
 
@@ -256,6 +184,7 @@ export const OverviewContent = (): ReactElement => {
                 <Separator orientation="vertical" className="" />
 
                 {/* Right column */}
+
                 <div className="space-y-6 2xl:w-3/12 2xl:py-12 2xl:pr-7 2xl:pb-32">
                     <DaysInQuarter />
 
@@ -273,4 +202,99 @@ export const OverviewContent = (): ReactElement => {
             </div>
         </div>
     );
+};
+
+/**
+ * Whether a query has finished its first attempt, successfully or not.
+ *
+ * @param query - The query's data and error.
+ * @returns True once the query has data or has failed.
+ */
+const settled = (query: { data?: unknown; error?: Error | null }) =>
+    query.data !== undefined || !!query.error;
+
+type OverviewReport<T> = {
+    data: T | undefined;
+    error: Error | null;
+    status: { loading: boolean; failed: boolean };
+};
+
+/**
+ * Reads the report for the active currency, keeping cached data usable during a failed refresh.
+ *
+ * @param query - The report and any query error.
+ * @param currency - The currency required for dashboard comparisons.
+ */
+const readReport = <T extends { currency: string }>(
+    query: { data: T | undefined; error: Error | null },
+    currency: string,
+): OverviewReport<T> => {
+    const data = query.data?.currency === currency ? query.data : undefined;
+    const error = data ? null : query.error;
+
+    return {
+        data,
+        error,
+        status: { loading: !data && !error, failed: !!error },
+    };
+};
+
+type PulseMetric<T> = OverviewReport<never>["status"] & { value: T | null };
+type OverviewActivity = {
+    current: OverviewReport<
+        NonNullable<ReturnType<typeof useOverviewFlows>["current"]["data"]>
+    >;
+    pace: SpendingPace | null;
+    categories: CategoryRow[];
+    spent: PulseMetric<{ outflow: number; pace: SpendingPace | null }>;
+    savings: PulseMetric<SavingsSummary>;
+    buffer: PulseMetric<CashBuffer>;
+};
+
+/** Compares available bank activity and attaches the originating query's state to each pulse value. */
+const overviewActivity = (
+    flows: ReturnType<typeof useOverviewFlows>,
+    currency: string,
+    cash: number,
+): OverviewActivity => {
+    const { periods } = flows;
+    const current = readReport(flows.current, currency);
+    const { data: previous } = readReport(flows.previous, currency);
+    const baseline = readReport(flows.baseline, currency);
+
+    // Missing months contribute neither a spending baseline nor a savings comparison.
+    const months = baseline.data
+        ? coveredMonths(baseline.data, periods.baseline.months)
+        : 0;
+    const pace =
+        current.data && previous
+            ? spendingPace(current.data, previous, periods.today)
+            : null;
+    const categories = current.data
+        ? categoryComparison(
+              current.data,
+              baseline.data,
+              months,
+              periods.current,
+          )
+        : [];
+    const savings =
+        baseline.data && months >= 1 ? savingsSummary(baseline.data) : null;
+    const buffer = baseline.data
+        ? cashBuffer(cash, baseline.data, months)
+        : null;
+
+    return {
+        current,
+        pace,
+        categories,
+        spent: {
+            value: current.data
+                ? { outflow: current.data.outflow, pace }
+                : null,
+            ...current.status,
+        },
+        savings: { value: savings, ...baseline.status },
+        buffer: { value: buffer, ...baseline.status },
+    };
 };

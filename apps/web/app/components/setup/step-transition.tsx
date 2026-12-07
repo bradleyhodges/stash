@@ -7,6 +7,7 @@ import {
     usePresenceData,
     useReducedMotion,
 } from "motion/react";
+import type { JSX } from "react";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
 interface StepTransitionProps {
@@ -16,11 +17,11 @@ interface StepTransitionProps {
 }
 
 /** Keeps the outgoing height until exit, then resizes before revealing the next step. */
-export function StepTransition({
+export const StepTransition = ({
     step,
     direction,
     children,
-}: StepTransitionProps) {
+}: StepTransitionProps): JSX.Element => {
     const container = useRef<HTMLDivElement>(null);
 
     return (
@@ -32,15 +33,20 @@ export function StepTransition({
             </AnimatePresence>
         </div>
     );
-}
+};
 
-function StepContent({
+/**
+ * Coordinates entry and exit motion while keeping the height and interactive state in sync.
+ *
+ * @param props - The transition container and step content.
+ */
+const StepContent = ({
     container,
     children,
 }: {
     container: RefObject<HTMLDivElement | null>;
     children: ReactNode;
-}) {
+}) => {
     const [scope, animate] = useAnimate<HTMLDivElement>();
     const [isPresent, safeToRemove] = usePresence();
     const direction: unknown = usePresenceData();
@@ -59,7 +65,10 @@ function StepContent({
         };
         const offset = reducedMotion ? 0 : direction === "forward" ? 10 : -10;
 
-        const run = async () => {
+        /**
+         * Animates the departing or entering step without exposing controls during the swap.
+         */
+        const run = async (): Promise<void> => {
             if (!isPresent) {
                 // Preserve the old box while AnimatePresence replaces its child.
                 parent.style.height = `${parent.getBoundingClientRect().height}px`;
@@ -129,4 +138,4 @@ function StepContent({
             {children}
         </div>
     );
-}
+};

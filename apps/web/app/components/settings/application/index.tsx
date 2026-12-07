@@ -91,16 +91,20 @@ export const ApplicationPage = (): ReactElement => {
     return <ApplicationContent sections={sections} />;
 };
 
-const heading = (label: string, explanation: string): ReactElement => {
-    return (
-        <SectionHeader>
-            <SectionHeading label={label} explanation={explanation}>
-                {label}
-            </SectionHeading>
-        </SectionHeader>
-    );
-};
+const heading = (label: string, explanation: string): ReactElement => (
+    <SectionHeader>
+        <SectionHeading label={label} explanation={explanation}>
+            {label}
+        </SectionHeading>
+    </SectionHeader>
+);
 
+/**
+ * Pairs a notification provider's icon and label with its configuration guidance.
+ *
+ * @param channel - The provider channel to display.
+ * @param explanation - The guidance shown below its title.
+ */
 const providerHeading = (
     channel: Channel,
     explanation: string,

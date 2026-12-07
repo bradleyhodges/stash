@@ -1,17 +1,17 @@
 "use client";
-import type { ReactNode } from "react";
 
+import type { JSX, ReactNode } from "react";
 import { LoanInputs } from "./inputs";
 import { LoanResults } from "./results";
 import { useLoanScenario } from "./use-scenario";
 
-export function LoanScenario({
+export const LoanScenario = ({
     heading,
     assumptions,
 }: {
     heading: ReactNode;
     assumptions: ReactNode;
-}) {
+}): JSX.Element => {
     const state = useLoanScenario();
 
     return (
@@ -21,7 +21,8 @@ export function LoanScenario({
                 heading={heading}
                 assumptions={assumptions}
             />
+
             <LoanResults state={state} />
         </div>
     );
-}
+};

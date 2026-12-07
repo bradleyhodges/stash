@@ -1,5 +1,6 @@
 export type VisualTone = "blue" | "green" | "optimism" | "amber" | "red";
-export const toneStyles: Record<
+
+export const TONE_STYLES: Record<
     VisualTone,
     { badge: string; fill: string; border: string }
 > = {

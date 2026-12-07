@@ -1,6 +1,6 @@
+import type { JSX } from "react";
 import { FAMILY_BENEFITS_SOURCES } from "@/lib/finance/family-benefits";
 import { money } from "@/lib/wealth/format";
-
 import { FormGrid } from "../../forms/form-layout";
 import { Notice } from "../../shared/notice";
 import {
@@ -15,7 +15,11 @@ import { FamilyChildren, FamilyMaintenance } from "./family-children";
 import { TaxDetails } from "./fields";
 import type { FamilyBenefitsState } from "./use-family-benefits";
 
-export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
+export const TaxFamilyBenefits = ({
+    state,
+}: {
+    state: FamilyBenefitsState;
+}): JSX.Element => {
     const { household, update, estimate } = state;
 
     return (
@@ -23,12 +27,14 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
             <SectionHeader>
                 <SectionTitle>Family Tax Benefit</SectionTitle>
             </SectionHeader>
+
             <SectionContent>
                 <PlanningCheck
                     label="Include a Family Tax Benefit estimate"
                     checked={state.enabled}
                     onChange={state.setEnabled}
                 />
+
                 {state.enabled && (
                     <>
                         <p className="text-sm text-kumo-subtle">
@@ -38,6 +44,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                             partner income use separate Family Tax Benefit
                             rules.
                         </p>
+
                         <PlanningCheck
                             label="Our family meets residence, waiting-period, care and child health requirements"
                             checked={household.residencyEligible}
@@ -45,6 +52,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                 update("residencyEligible", value)
                             }
                         />
+
                         <FormGrid>
                             {state.input.partnered && (
                                 <PlanningNumber
@@ -62,6 +70,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                     help="Include all required adjustments and deduct their child support paid. This is different from Medicare surcharge income."
                                 />
                             )}
+
                             <PlanningNumber
                                 label="Additional foreign income for FTB (AUD/year)"
                                 required
@@ -71,6 +80,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                 }
                                 help="Only income not already included in your tax scenario or its exempt foreign employment field."
                             />
+
                             <PlanningNumber
                                 label="Tax-free pensions and benefits for FTB (AUD/year)"
                                 required
@@ -79,6 +89,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                     update("taxFreeBenefits", value)
                                 }
                             />
+
                             <PlanningNumber
                                 label="Child support I paid (AUD/year)"
                                 required
@@ -88,10 +99,13 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                 }
                             />
                         </FormGrid>
+
                         <FamilyChildren state={state} />
+
                         <TaxDetails title="Child support received">
                             <FamilyMaintenance state={state} />
                         </TaxDetails>
+
                         <TaxDetails title="Supplements and special eligibility">
                             <PlanningCheck
                                 label="Income confirmation, tax lodgement and reconciliation requirements for supplements are met"
@@ -100,6 +114,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                     update("supplementsEligible", value)
                                 }
                             />
+
                             <PlanningNumber
                                 label="Days either partner receives parental leave pay"
                                 required
@@ -111,6 +126,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                 }
                                 help="Count each day once, including overlapping payments. Part B excludes these days."
                             />
+
                             {(
                                 [
                                     [
@@ -139,9 +155,11 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                 />
                             ))}
                         </TaxDetails>
+
                         {state.error && (
                             <Notice role="alert">{state.error}</Notice>
                         )}
+
                         {estimate && (
                             <section
                                 className="space-y-3"
@@ -186,18 +204,21 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                             <dt className="text-kumo-subtle">
                                                 {label}
                                             </dt>
+
                                             <dd className="font-medium tabular-nums">
                                                 {money(amount)}
                                             </dd>
                                         </div>
                                     ))}
                                 </dl>
+
                                 <p className="text-sm text-kumo-subtle">
                                     These payments are separate from salary
                                     take-home and super. Supplements are paid
                                     after reconciliation, rather than with each
                                     fortnightly payment.
                                 </p>
+
                                 {estimate.children.map((child, index) => (
                                     <p
                                         key={child.id}
@@ -210,6 +231,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                             : ""}
                                     </p>
                                 ))}
+
                                 <TaxDetails title="Family benefit assumptions and sources">
                                     {[
                                         ...estimate.assumptions,
@@ -222,6 +244,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                             {text}
                                         </p>
                                     ))}
+
                                     <ul className="space-y-2 text-sm">
                                         {FAMILY_BENEFITS_SOURCES.map(
                                             (source) => (
@@ -246,4 +269,4 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
             </SectionContent>
         </Section>
     );
-}
+};

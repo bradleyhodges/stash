@@ -7,7 +7,6 @@ import {
     useMemo,
     useState,
 } from "react";
-
 import { useWealth, type WealthCollectionQuery } from "@/lib/wealth/client";
 import type { AssetKind } from "@/lib/wealth/types";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
@@ -61,10 +60,17 @@ export const AssetsProvider = ({
     );
 };
 
-export function useAssets() {
+/**
+ * Reads the asset data and pagination shared by the page and its collection.
+ *
+ * @returns The current asset context.
+ *
+ * @throws If called outside the asset provider.
+ */
+export const useAssets = (): AssetsContextValue => {
     const context = useContext(AssetsContext);
     if (!context)
         throw new Error("Asset components must be used within AssetsProvider");
 
     return context;
-}
+};

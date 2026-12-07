@@ -4,11 +4,10 @@ import { Button } from "@repo/design-system/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight } from "@tabler/icons-react";
 import { m } from "motion/react";
+import type { JSX } from "react";
 import { useRef } from "react";
 import { type UseFormTrigger, useFormContext } from "react-hook-form";
-
 import { LazyPresence } from "@/app/components/lazy-presence";
-
 import {
     nextSetupPosition,
     previousSetupPosition,
@@ -16,10 +15,9 @@ import {
 } from "@/app/components/setup/step-config";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
-
 import { SetupStepper } from "./stepper";
 
-export const SetupFooter = () => {
+export const SetupFooter = (): JSX.Element => {
     const { currentStep, hideFooter } = useSetupStore();
     const {
         trigger,
@@ -68,6 +66,7 @@ export const SetupFooter = () => {
                     />
 
                     <SetupStepper />
+
                     <NextStepButton
                         className="self-end"
                         trigger={trigger}
@@ -80,6 +79,11 @@ export const SetupFooter = () => {
     );
 };
 
+/**
+ * Validates the current step before advancing and prevents overlapping validation attempts.
+ *
+ * @param props - The button styling, validation trigger and current submission state.
+ */
 export const NextStepButton = ({
     className,
     trigger,
@@ -90,7 +94,7 @@ export const NextStepButton = ({
     trigger: UseFormTrigger<FormSchema>;
     isSubmitting: boolean;
     isLoading: boolean;
-}) => {
+}): JSX.Element => {
     const {
         currentStep,
         previousStep,
@@ -145,6 +149,7 @@ export const NextStepButton = ({
             className={cn("group", className)}
         >
             {currentStep === 7 ? "Create instance" : "Continue"}
+
             <IconArrowRight
                 stroke={2}
                 className="size-4 opacity-60 transition-opacity duration-150 group-hover:opacity-100"
@@ -161,7 +166,7 @@ export const PreviousStepButton = ({
     className?: string;
     isSubmitting: boolean;
     isLoading: boolean;
-}) => {
+}): JSX.Element => {
     const {
         currentStep,
         previousStep,
@@ -198,9 +203,7 @@ export const PreviousStepButton = ({
                 }
 
                 // If the next button is disabled, enable it
-                if (nextButtonDisabled) {
-                    setNextButtonDisabled(false);
-                }
+                if (nextButtonDisabled) setNextButtonDisabled(false);
             }}
             disabled={currentStep === 1 || isSubmitting || isLoading}
             className={className}

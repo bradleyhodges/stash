@@ -2,7 +2,6 @@ import { LayerCard } from "@repo/design-system/components/layer-card";
 import { cn } from "cnfast";
 import type { ReactElement } from "react";
 import { Skeleton } from "skullet/react";
-
 import { WorkspaceSample } from "../wealth/shared/workspace-skeleton";
 
 interface PortalRouteLoadingProps {
@@ -22,8 +21,10 @@ export const PortalRouteLoading = ({
             <div className="space-y-6">
                 <header className="space-y-1">
                     <h1 className="text-2xl font-semibold">Your dashboard</h1>
+
                     <p className="text-sm">Dashboard refreshed today</p>
                 </header>
+
                 <div
                     className={cn(
                         "grid gap-6",
@@ -32,6 +33,7 @@ export const PortalRouteLoading = ({
                     )}
                 >
                     <WorkspaceSample compact={density === "compact"} />
+
                     {sidebar && (
                         <div className="space-y-6">
                             {[
@@ -41,6 +43,7 @@ export const PortalRouteLoading = ({
                             ].map((title) => (
                                 <LayerCard key={title} className="space-y-2">
                                     <h2 className="font-semibold">{title}</h2>
+
                                     <p className="text-sm">
                                         Your financial overview for this period
                                     </p>

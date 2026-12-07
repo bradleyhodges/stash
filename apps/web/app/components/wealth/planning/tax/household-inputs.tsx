@@ -1,11 +1,15 @@
+import type { JSX } from "react";
 import type { SeniorStatus } from "@/lib/finance/tax-planning";
-
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { TaxCheck, TaxDetails, TaxNumber } from "./fields";
 import type { TaxScenarioState } from "./use-scenario";
 
-export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
+export const TaxHouseholdInputs = ({
+    state,
+}: {
+    state: TaxScenarioState;
+}): JSX.Element => {
     const { input, update } = state;
 
     return (
@@ -15,6 +19,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                 field="hasSpouse"
                 label="I have a spouse or de facto partner for the full year"
             />
+
             {input.hasSpouse && (
                 <>
                     <TaxCheck
@@ -22,6 +27,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                         field="spouseSeniorEligible"
                         label="My spouse is entitled to the senior Medicare threshold"
                     />
+
                     <TaxCheck
                         state={state}
                         field="spouseMedicareExempt"
@@ -29,6 +35,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     />
                 </>
             )}
+
             {input.category === "working-holiday" && (
                 <TaxCheck
                     state={state}
@@ -36,6 +43,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     label="I am a tax resident liable for Medicare while on a working holiday visa"
                 />
             )}
+
             <FormGrid>
                 {input.hasSpouse && (
                     <>
@@ -45,6 +53,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                             label="Spouse taxable income (AUD/year)"
                             help="Used for the Medicare family reduction."
                         />
+
                         <TaxNumber
                             state={state}
                             field="spouseMlsIncome"
@@ -53,6 +62,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                         />
                     </>
                 )}
+
                 <TaxNumber
                     state={state}
                     field="dependentChildren"
@@ -61,6 +71,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     max="30"
                     help="Use children eligible for Medicare family thresholds; a sole parent needs FTB eligibility for the levy reduction."
                 />
+
                 <TaxNumber
                     state={state}
                     field="hospitalCoverDays"
@@ -69,6 +80,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     max="365"
                     help="Count covered days that would otherwise attract MLS, excluding full Medicare exemption days. Extras cover alone does not qualify."
                 />
+
                 <TaxNumber
                     state={state}
                     field="medicareExemptionDays"
@@ -77,6 +89,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     max="365"
                     help="Enter only days you qualify for a full exemption, accounting for your dependants."
                 />
+
                 <TaxNumber
                     state={state}
                     field="medicareHalfExemptionDays"
@@ -84,6 +97,7 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     step="1"
                     max="365"
                 />
+
                 <SelectField
                     label="Confirmed SAPTO eligibility"
                     value={input.seniorStatus}
@@ -92,14 +106,18 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                     }
                 >
                     <option value="none">Not eligible</option>
+
                     <option value="single">Eligible · single</option>
+
                     <option value="couple">
                         Eligible · couple living together
                     </option>
+
                     <option value="illness-separated">
                         Eligible · couple separated by illness
                     </option>
                 </SelectField>
+
                 {input.seniorStatus !== "none" && input.hasSpouse && (
                     <>
                         <TaxCheck
@@ -107,12 +125,14 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
                             field="calculateSeniorTransfer"
                             label="Calculate the eligible transfer of my spouse's unused SAPTO"
                         />
+
                         <TaxNumber
                             state={state}
                             field="spouseRebateIncome"
                             label="Spouse rebate income (AUD/year)"
                             help="Used to check combined SAPTO eligibility. Include the required income-test adjustments."
                         />
+
                         {input.calculateSeniorTransfer ? (
                             <TaxNumber
                                 state={state}
@@ -133,4 +153,4 @@ export function TaxHouseholdInputs({ state }: { state: TaxScenarioState }) {
             </FormGrid>
         </TaxDetails>
     );
-}
+};

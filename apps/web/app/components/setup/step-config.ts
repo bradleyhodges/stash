@@ -1,5 +1,4 @@
 import type { FieldPath } from "react-hook-form";
-
 import type { FormSchema } from "@/app/schemas/setup/form";
 
 export type SetupStepId =
@@ -101,16 +100,24 @@ export const SETUP_STEPS: SetupStep[] = [
     },
 ];
 
-export function nextSetupPosition(position: number) {
-    return position === 97 || position === 98 ? 7 : position + 1;
-}
-export function previousSetupPosition(
+export const nextSetupPosition = (position: number): number =>
+    position === 97 || position === 98 ? 7 : position + 1;
+
+/**
+ * Walks backward through the setup branch selected for the instance's service mode.
+ *
+ * @param position - The current step position, including special paths.
+ * @param servicesMode - The provider path selected earlier in setup.
+ *
+ * @returns The previous step position.
+ */
+export const previousSetupPosition = (
     position: number,
     servicesMode: FormSchema["servicesMode"],
-) {
+): number => {
     if (position === 7) return servicesMode === "stash-pro" ? 97 : 98;
     if (position === 97 || position === 98) return 6;
     if (position === 99 || position === 100) return 1;
 
     return Math.max(1, position - 1);
-}
+};

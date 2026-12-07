@@ -1,9 +1,14 @@
 "use client";
 
+import type { JSX } from "react";
 import { useInstanceIdentity } from "@/app/context/instance-config";
 
 /** Identify the scenario's fixed unit, including when the installation default changes. */
-export const ScenarioCurrency = ({ currency }: { currency: string }) => {
+export const ScenarioCurrency = ({
+    currency,
+}: {
+    currency: string;
+}): JSX.Element => {
     const { currency: reportingCurrency } = useInstanceIdentity();
 
     return (

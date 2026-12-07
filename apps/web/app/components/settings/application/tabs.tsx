@@ -19,6 +19,11 @@ import { ProPanel } from "./pro";
 import type { ApplicationSections } from "./sections";
 import { UsersPanel } from "./users";
 
+/**
+ * Keeps role drafts local to the page of users from which their values were loaded.
+ *
+ * @param props - The loaded settings, active tab, role page and refresh handlers.
+ */
 export const SettingsForm = ({
     state,
     config,

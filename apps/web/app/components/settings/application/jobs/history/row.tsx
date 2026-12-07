@@ -38,6 +38,11 @@ import { mapJobSummaryItems } from "./summary-items";
 
 const LONG_RUNNING_JOB_THRESHOLD_MS = 5 * 60 * 1_000; // 5 minutes
 
+/**
+ * Displays job progress and results with timestamps in the account or viewer time zone.
+ *
+ * @param props - The run, schedule and optional cancellation action.
+ */
 export const JobHistoryRow = ({
     run,
     job,
@@ -57,10 +62,14 @@ export const JobHistoryRow = ({
 
     // Compare instants using the same parser and calendar as the time cells
     const { accountZone, viewerZone } = useTimeZone();
+
+    // Prefer the configured account zone for the run's displayed timestamps
     const displayZone = accountZone ?? viewerZone;
     const now = dayjs();
     const isRunning = run.status === "running";
     const canCancel = activeRun(run) && cancel !== undefined;
+
+    // Compare parsed instants for elapsed durations and label thresholds
     const startedAt = parseTemporal(run.started_at)?.epochMs;
     const finishedAt = parseTemporal(run.finished_at)?.epochMs;
     const startedWithinLastHour =

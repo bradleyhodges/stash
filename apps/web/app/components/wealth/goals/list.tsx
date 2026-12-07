@@ -3,11 +3,10 @@
 import { Button } from "@repo/design-system/components/button";
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { IconSearch } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
-
 import { goalProgress } from "@/lib/wealth/presentation";
 import type { Goal, WealthState } from "@/lib/wealth/types";
-
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { CollectionFooter } from "../shared/collection-footer";
@@ -18,7 +17,12 @@ import { GoalDialog } from "./dialog";
 import { GoalFunding } from "./funding";
 import { GoalProgressCard } from "./progress-card";
 
-export function GoalsList({
+/**
+ * Filters goals by name and status while preserving collection pagination and funding data.
+ *
+ * @param props - The goals, their plan and the collection navigation.
+ */
+export const GoalsList = ({
     goals,
     plan,
     asOf,
@@ -32,7 +36,7 @@ export function GoalsList({
     pagination: WealthState["pagination"]["goals"];
     onPage: (page: number) => void;
     heading: ReactNode;
-}) {
+}): JSX.Element => {
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("all");
     const filtered = goals.filter(
@@ -43,7 +47,9 @@ export function GoalsList({
             (status === "all" || goalProgress(goal, asOf).status === status),
     );
     const hasFilters = search.length > 0 || status !== "all";
-    const resetFilters = () => {
+
+    /** Clears both filters so hidden goals can reappear. */
+    const resetFilters = (): void => {
         setSearch("");
         setStatus("all");
     };
@@ -51,6 +57,7 @@ export function GoalsList({
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
+
             <SectionContent className="space-y-0 p-0 sm:p-0">
                 {goals.length > 0 && (
                     <div className="flex flex-wrap items-center gap-3 border-b border-kumo-line p-4">
@@ -71,6 +78,7 @@ export function GoalsList({
                                 />
                             }
                         />
+
                         <ListSelectField
                             label="Goal status"
                             showLabel={false}
@@ -84,6 +92,7 @@ export function GoalsList({
                             ]}
                             containerClassName="min-w-40"
                         />
+
                         {hasFilters && (
                             <Button
                                 variant="ghost"
@@ -93,6 +102,7 @@ export function GoalsList({
                                 Clear filters
                             </Button>
                         )}
+
                         <span
                             role="status"
                             className="text-sm text-kumo-subtle tabular-nums sm:ml-auto"
@@ -102,6 +112,7 @@ export function GoalsList({
                         </span>
                     </div>
                 )}
+
                 {filtered.length ? (
                     <div className="grid gap-4 p-3 sm:p-4 xl:grid-cols-2">
                         {filtered.map((goal) => (
@@ -144,6 +155,7 @@ export function GoalsList({
                         }
                     />
                 )}
+
                 <CollectionFooter
                     {...pagination}
                     onPage={(value) => {
@@ -154,4 +166,4 @@ export function GoalsList({
             </SectionContent>
         </Section>
     );
-}
+};

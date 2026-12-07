@@ -1,16 +1,41 @@
 "use client";
-import { useState } from "react";
 
+import type { Dispatch, SetStateAction } from "react";
+import { useState } from "react";
+import type {
+    TaxPlanningEstimate,
+    TaxPlanningResult,
+} from "@/lib/finance/tax-planning";
 import {
     estimateTaxPlanning,
     INITIAL_TAX_PLANNING_INPUT,
     type TaxPlanningInput,
 } from "@/lib/finance/tax-planning";
-
 import { scenarioResult } from "../scenario-result";
 import { useFamilyBenefits } from "./use-family-benefits";
 
-export function useTaxScenario() {
+type TaxScenario = {
+    input: TaxPlanningInput;
+    update: <Key extends keyof TaxPlanningInput>(
+        key: Key,
+        value: TaxPlanningInput[Key],
+    ) => void;
+    setInput: Dispatch<SetStateAction<TaxPlanningInput>>;
+    result: TaxPlanningResult | null;
+    error: string | null;
+    estimate: TaxPlanningEstimate | null;
+    rows: readonly (readonly [string, number])[];
+    family: ReturnType<typeof useFamilyBenefits>;
+    resetRevision: number;
+    reset: () => void;
+};
+
+/**
+ * Keeps payroll and family-benefit assumptions in sync with the current tax estimate.
+ *
+ * @returns The editable assumptions, available calculations and reset action.
+ */
+export const useTaxScenario = (): TaxScenario => {
     const [resetRevision, setResetRevision] = useState(0);
     const [input, setInput] = useState<TaxPlanningInput>(
         INITIAL_TAX_PLANNING_INPUT,
@@ -87,5 +112,6 @@ export function useTaxScenario() {
             family.reset();
         },
     };
-}
+};
+
 export type TaxScenarioState = ReturnType<typeof useTaxScenario>;

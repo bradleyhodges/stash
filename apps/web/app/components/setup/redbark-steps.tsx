@@ -17,6 +17,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconBook, IconConfetti } from "@tabler/icons-react";
 import { m } from "motion/react";
 import Image, { type StaticImageData } from "next/image";
+import type { JSX } from "react";
 import { useState } from "react";
 import ReactDOM from "react-dom";
 import WalkthroughImage1 from "@/app/assets/img/setup/redbark-walkthrough/step1.png";
@@ -102,6 +103,7 @@ const STEP_CONTENT = [
                     Redbark. This will allow Stash to read your account and
                     transaction data.
                 </p>
+
                 <p>
                     This doesn't need to be done right away as Stash syncs
                     accounts from Redbark as they're added, but it's a good idea
@@ -113,13 +115,19 @@ const STEP_CONTENT = [
     },
 ];
 
+/**
+ * Preloads the illustrated Redbark guide so changing steps can immediately show the next
+ * image.
+ *
+ * @param props - The dialog trigger and shared dialog options.
+ */
 export const RedBarkSteps = ({
     trigger,
     ...props
 }: { trigger?: React.ReactNode } & Omit<
     React.ComponentProps<typeof DialogTrigger>,
     "children"
->) => {
+>): JSX.Element => {
     const [currentStep, setCurrentStep] = useState(1);
 
     const totalSteps = STEP_CONTENT.length;
@@ -185,6 +193,7 @@ export const RedBarkSteps = ({
                             >
                                 Previous
                             </Button>
+
                             {currentStep < totalSteps ? (
                                 <Button
                                     className="group h-auto px-4.5 py-2 text-base!"
@@ -229,63 +238,61 @@ const StepContent = ({
     image: StaticImageData;
     imageClass?: string;
     description: React.ReactNode;
-}) => {
-    return (
-        <m.div
-            key={step}
-            initial={{
-                opacity: 0,
-                scale: 0.97,
-                filter: "blur(2px)",
-            }}
-            animate={{
-                opacity: 1,
-                scale: 1,
-                filter: "blur(0px)",
-            }}
-            exit={{
-                opacity: 0,
-                scale: 0.97,
-                filter: "blur(2px)",
-            }}
-            transition={{
-                duration: 0.2,
-                ease: "easeInOut",
-            }}
-        >
-            <DialogHeader className="p-1">
-                <div className="h-64 w-full overflow-hidden rounded-lg border border-kumo-line/90 shadow-sm shadow-slate-400/20">
-                    <Image
-                        alt={title}
-                        src={image}
-                        className={cn(
-                            "h-64 w-full translate-z-0 object-cover backface-hidden",
-                            imageClass,
-                        )}
-                        unoptimized
-                        preload
-                    />
-                </div>
+}) => (
+    <m.div
+        key={step}
+        initial={{
+            opacity: 0,
+            scale: 0.97,
+            filter: "blur(2px)",
+        }}
+        animate={{
+            opacity: 1,
+            scale: 1,
+            filter: "blur(0px)",
+        }}
+        exit={{
+            opacity: 0,
+            scale: 0.97,
+            filter: "blur(2px)",
+        }}
+        transition={{
+            duration: 0.2,
+            ease: "easeInOut",
+        }}
+    >
+        <DialogHeader className="p-1">
+            <div className="h-64 w-full overflow-hidden rounded-lg border border-kumo-line/90 shadow-sm shadow-slate-400/20">
+                <Image
+                    alt={title}
+                    src={image}
+                    className={cn(
+                        "h-64 w-full translate-z-0 object-cover backface-hidden",
+                        imageClass,
+                    )}
+                    unoptimized
+                    preload
+                />
+            </div>
 
-                <div className="px-6 py-6">
-                    <DialogTitle
-                        className={cn(
-                            "flex flex-col items-center gap-2 text-xl font-semibold",
-                            font.figtree.className,
-                        )}
-                    >
-                        <span className="mt-px flex h-5.5 items-center justify-center rounded-full border border-primary/40 bg-primary/10 px-2 text-center text-sm leading-none font-bold text-primary">
-                            <span className="relative -mt-px">Step {step}</span>
-                        </span>
+            <div className="px-6 py-6">
+                <DialogTitle
+                    className={cn(
+                        "flex flex-col items-center gap-2 text-xl font-semibold",
+                        font.figtree.className,
+                    )}
+                >
+                    <span className="mt-px flex h-5.5 items-center justify-center rounded-full border border-primary/40 bg-primary/10 px-2 text-center text-sm leading-none font-bold text-primary">
+                        <span className="relative -mt-px">Step {step}</span>
+                    </span>
 
-                        <span>{title}</span>
-                    </DialogTitle>
+                    <span>{title}</span>
+                </DialogTitle>
 
-                    <DialogDescription className="mt-4 w-full space-y-2 text-center text-[14px] leading-[1.186rem] text-pretty">
-                        {description}
-                    </DialogDescription>
-                </div>
-            </DialogHeader>
-        </m.div>
-    );
-};
+                <DialogDescription className="mt-4 w-full space-y-2 text-center text-[14px] leading-[1.186rem] text-pretty">
+                    {description}
+                </DialogDescription>
+            </div>
+        </DialogHeader>
+    </m.div>
+);

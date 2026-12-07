@@ -7,18 +7,18 @@ import {
 } from "@repo/design-system/components/stepper";
 import { cn } from "@repo/design-system/lib/utils";
 import { m } from "motion/react";
-
+import type { JSX } from "react";
 import { LazyPresence } from "@/app/components/lazy-presence";
-
 import { SETUP_STEPS } from "@/app/components/setup/step-config";
 import { useSetupStore } from "@/app/state/setup";
 
 const MotionStepper = m.create(Stepper);
+
 const VISIBLE_SETUP_STEPS = SETUP_STEPS.slice(1).filter(
     (step) => step.position <= 10,
 );
 
-export const SetupStepper = () => {
+export const SetupStepper = (): JSX.Element => {
     const { currentStep, hideStepper } = useSetupStore();
     const displayedStep =
         currentStep === 97 || currentStep === 98 ? 6 : currentStep;

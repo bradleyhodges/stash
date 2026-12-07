@@ -1,18 +1,16 @@
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { Metrics } from "../../shared/metrics";
 import { MatchedLots } from "./matched-lots";
 import type { LotsScenarioState } from "./use-scenario";
 
-export function LotsResults({
+export const LotsResults = ({
     state,
     heading,
 }: {
     state: LotsScenarioState;
     heading: ReactNode;
-}) {
+}): JSX.Element => {
     const { summary, calculation } = state;
 
     return (
@@ -52,9 +50,10 @@ export function LotsResults({
                     ]}
                 />
             )}
+
             {calculation?.result && calculation.result.sales.length > 0 && (
                 <MatchedLots state={state} heading={heading} />
             )}
         </>
     );
-}
+};

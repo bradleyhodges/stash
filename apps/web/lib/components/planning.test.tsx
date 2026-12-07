@@ -9,12 +9,11 @@ import {
     it,
     vi,
 } from "vitest";
-
-import { FireSection } from "../../app/components/wealth/planning/fire/section";
-import { LoanSection } from "../../app/components/wealth/planning/loan/section";
-import { LotsSection } from "../../app/components/wealth/planning/lots/section";
-import { PlanningPage } from "../../app/components/wealth/planning/planning-page";
-import { TaxSection } from "../../app/components/wealth/planning/tax/section";
+import { PlanningPage } from "../../app/components/wealth/planning";
+import { FireSection } from "../../app/components/wealth/planning/fire";
+import { LoanSection } from "../../app/components/wealth/planning/loan";
+import { LotsSection } from "../../app/components/wealth/planning/lots";
+import { TaxSection } from "../../app/components/wealth/planning/tax";
 import { money } from "../wealth/format";
 import { DEFAULT_PLANNING_SETTINGS } from "../wealth/types";
 

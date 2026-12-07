@@ -28,6 +28,11 @@ import type { NotificationSections } from "../sections";
 import { ChannelPanel } from "./channel";
 import { TimingFields } from "./timing";
 
+/**
+ * Edits channel subscriptions and webhook settings alongside web-push device management.
+ *
+ * @param props - The saved preferences, active channel and matching sections.
+ */
 export const PreferencesForm = ({
     state,
     tab,
@@ -68,6 +73,8 @@ export const PreferencesForm = ({
      *
      * @returns The draft command for validation and submission.
      */
+
+    // Include the saved version so a stale form cannot overwrite a newer change
     const command = (): z.input<typeof notificationCommand> => ({
         action: "preferences",
         version: state.version,

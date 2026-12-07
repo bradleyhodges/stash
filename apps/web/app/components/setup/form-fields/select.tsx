@@ -24,11 +24,10 @@ import {
 import { font } from "@repo/design-system/fonts";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "cn";
+import type { JSX } from "react";
 import { useId, useState } from "react";
 import { useController } from "react-hook-form";
-
 import type { FormSchema } from "@/app/schemas/setup/form";
-
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
@@ -39,7 +38,6 @@ type InputFieldName = {
         ? Key
         : never;
 }[keyof FormSchema];
-
 interface Item {
     value: string;
     label: string;
@@ -56,6 +54,11 @@ type MustHaveEitherItemsOrChildren =
           children: React.ReactNode;
       };
 
+/**
+ * Keeps setup choices registered with the form and restores their labels for display.
+ *
+ * @param props - The registered field, available options and presentation.
+ */
 export const SelectField = ({
     label,
     control,
@@ -83,7 +86,7 @@ export const SelectField = ({
     onChangeValue?: () => void;
 } & CommonFieldProps &
     Omit<SelectProps, "name" | "value" | "children" | "items"> &
-    MustHaveEitherItemsOrChildren) => {
+    MustHaveEitherItemsOrChildren): JSX.Element => {
     const id = useId();
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef } = useFieldErrorAnimation<HTMLDivElement>(
@@ -215,7 +218,10 @@ export const SearchableSelectField = ({
     searchPlaceholder?: string;
     emptySearchMessage?: string;
 } & CommonFieldProps &
-    Omit<SelectProps, "name" | "value" | "children" | "items">) => {
+    Omit<
+        SelectProps,
+        "name" | "value" | "children" | "items"
+    >): JSX.Element => {
     const id = useId();
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef } = useFieldErrorAnimation<HTMLDivElement>(
@@ -275,7 +281,7 @@ export const SearchableSelectField = ({
                         {...field}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger bg-field-solid focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 relative z-20 flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            "peer group/select-trigger relative z-20 flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-field-solid px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                         )}
                         role="combobox"
                         type="button"
@@ -312,7 +318,7 @@ export const SearchableSelectField = ({
                 <PopoverContent
                     align="start"
                     side="bottom"
-                    className="border-input w-full min-w-(--anchor-width) p-0!"
+                    className="w-full min-w-(--anchor-width) border-input p-0!"
                     naked
                     id={`${id}-options`}
                 >
@@ -329,7 +335,7 @@ export const SearchableSelectField = ({
                         }}
                         className="p-0!"
                     >
-                        <div className="border-input border-b p-1">
+                        <div className="border-b border-input p-1">
                             <CommandInput placeholder={searchPlaceholder} />
                         </div>
 

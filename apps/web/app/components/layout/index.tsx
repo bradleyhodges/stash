@@ -9,11 +9,9 @@ import {
 import { IconMenu2 } from "@tabler/icons-react";
 import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
-
 import { WhatsNewAutoOpen } from "../settings/application/whats-new";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
@@ -24,11 +22,16 @@ import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
 import { SkipLink } from "./skip-link";
 
+/**
+ * Loads the instance configuration on the server and supplies it to the portal shell.
+ *
+ * @param props - The signed-in route content to render inside the shell.
+ */
 export const AuthenticatedLayout = async ({
     children,
 }: {
     children: ReactNode;
-}) => {
+}): Promise<JSX.Element> => {
     const config = await getInstanceConfig();
 
     return (
@@ -44,6 +47,7 @@ export const AuthenticatedLayout = async ({
             }}
         >
             <SkipLink />
+
             <NextTopLoader
                 color="var(--color-primary)"
                 height={3}
@@ -104,6 +108,7 @@ export const AuthenticatedLayout = async ({
 
                                 <div className="ml-auto flex shrink-0 grow-0 items-center gap-3">
                                     <HeaderNotifications />
+
                                     <HeaderUser />
                                 </div>
                             </div>
@@ -126,6 +131,7 @@ export const AuthenticatedLayout = async ({
                     </div>
 
                     <WhatsNewAutoOpen />
+
                     <SidebarState />
                 </SidebarProvider>
             </BreadcrumbProvider>

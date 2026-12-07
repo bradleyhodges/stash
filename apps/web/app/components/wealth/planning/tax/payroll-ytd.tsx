@@ -1,9 +1,8 @@
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { type PayrollInput, payrollYearDates } from "@/lib/finance/payroll";
 import { projectPayrollYear } from "@/lib/finance/payroll-projection";
 import { money } from "@/lib/wealth/format";
-
 import { Field } from "../../forms/field";
 import { FormGrid } from "../../forms/form-layout";
 import { Metrics } from "../../shared/metrics";
@@ -11,7 +10,17 @@ import { Notice } from "../../shared/notice";
 import { PlanningNumber } from "../fields/number";
 import { scenarioResult } from "../scenario-result";
 
-export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
+/**
+ * Combines actual year-to-date payroll with future payments to project the end of the
+ * financial year.
+ *
+ * @param props - The payroll settings used to estimate the remaining payments.
+ */
+export const PayrollYearToDate = ({
+    payroll,
+}: {
+    payroll: PayrollInput;
+}): JSX.Element => {
     const { start, end } = payrollYearDates(payroll.year);
     // The date of the actuals belongs to this draft. The payroll date only supplies its starting value.
     // react-doctor-disable-next-line no-derived-useState
@@ -21,6 +30,8 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
     const [actualWithheld, setActualWithheld] = useState(Number.NaN);
     const [actualPostTaxDeductions, setActualPostTaxDeductions] = useState(0);
     const [futurePostTaxDeduction, setFuturePostTaxDeduction] = useState(0);
+
+    // Require the user to enter both actual totals before projecting the remaining payments
     const ready =
         nextPayDate !== "" &&
         Number.isFinite(actualGross) &&
@@ -47,6 +58,7 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                 payroll tool above, through 30 June. Past payments are never
                 inferred.
             </p>
+
             <FormGrid>
                 <Field
                     label="Year-to-date figures through"
@@ -57,6 +69,7 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                     value={asOfDate}
                     onValueChange={setAsOfDate}
                 />
+
                 <Field
                     label="Next expected pay date"
                     required
@@ -64,12 +77,14 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                     value={nextPayDate}
                     onValueChange={setNextPayDate}
                 />
+
                 <PlanningNumber
                     label="Actual taxable pay to date (AUD)"
                     required
                     value={actualGross}
                     onValueChange={setActualGross}
                 />
+
                 <PlanningNumber
                     label="Actual tax withheld to date (AUD)"
                     required
@@ -77,12 +92,14 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                     onValueChange={setActualWithheld}
                     help="Include ordinary PAYG, study-loan and extra withholding shown on the payslip."
                 />
+
                 <PlanningNumber
                     label="Actual post-tax deductions to date (AUD)"
                     required
                     value={actualPostTaxDeductions}
                     onValueChange={setActualPostTaxDeductions}
                 />
+
                 <PlanningNumber
                     label="Post-tax deductions each future pay (AUD)"
                     required
@@ -90,6 +107,7 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                     onValueChange={setFuturePostTaxDeduction}
                 />
             </FormGrid>
+
             {!ready && (
                 <p className="text-sm text-kumo-subtle">
                     Enter a next pay date and both actual year-to-date totals to
@@ -97,9 +115,11 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                     zero.
                 </p>
             )}
+
             {projection?.error && (
                 <Notice role="alert">{projection.error}</Notice>
             )}
+
             {projection?.result && (
                 <>
                     <Metrics
@@ -126,6 +146,7 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                             },
                         ]}
                     />
+
                     <p className="text-sm text-kumo-subtle">
                         This is a cash and withholding projection for one
                         employer. It does not recalculate your annual tax
@@ -138,4 +159,4 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
             )}
         </div>
     );
-}
+};

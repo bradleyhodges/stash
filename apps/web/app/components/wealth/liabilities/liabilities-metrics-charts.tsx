@@ -6,8 +6,8 @@ import {
 } from "@repo/design-system/components/evilcharts/charts/echarts-bar-chart";
 import { EChartsLineChart } from "@repo/design-system/components/evilcharts/charts/echarts-line-chart";
 import { useTheme } from "next-themes";
+import type { JSX } from "react";
 import { useMemo } from "react";
-
 import {
     balanceChartTooltip,
     compactAmount,
@@ -15,16 +15,42 @@ import {
     progressChartOptions,
 } from "@/lib/wealth/liability-chart-options";
 import type { LoanPerformance } from "@/lib/wealth/liability-performance";
-
 import { MetricsItem, MetricsItemTitle } from "../shared/metrics";
 
-export function AllLoansPaydownEstimationChart({
+const BREAKDOWN_CONFIG = {
+    paidDown: {
+        label: "Paid down",
+        colors: { light: ["oklch(72.3% 0.219 149.579)"], dark: ["#34d399"] },
+    },
+    currentBalance: {
+        label: "Remaining",
+        colors: {
+            light: ["oklch(71.5% 0.143 215.221)"],
+            dark: ["oklch(78.9% 0.154 211.53)"],
+        },
+    },
+    interestAndFees: {
+        label: "Est. interest and fees",
+        colors: {
+            light: ["oklch(86.5% 0.127 207.078)"],
+            dark: ["oklch(91.7% 0.08 205.041)"],
+        },
+    },
+} satisfies ChartConfig;
+
+/**
+ * Builds theme-aware loan progress projections and includes the observed balances when
+ * available.
+ *
+ * @param props - The loans and the report date used for projections.
+ */
+export const AllLoansPaydownEstimationChart = ({
     loans,
     asOf,
 }: {
     loans: LoanPerformance[];
     asOf: string;
-}) {
+}): JSX.Element => {
     const { resolvedTheme } = useTheme();
     const dark = resolvedTheme === "dark";
     const options = useMemo(
@@ -71,34 +97,18 @@ export function AllLoansPaydownEstimationChart({
             </dd>
         </MetricsItem>
     );
-}
+};
 
-const breakdownConfig = {
-    paidDown: {
-        label: "Paid down",
-        colors: { light: ["oklch(72.3% 0.219 149.579)"], dark: ["#34d399"] },
-    },
-    currentBalance: {
-        label: "Remaining",
-        colors: {
-            light: ["oklch(71.5% 0.143 215.221)"],
-            dark: ["oklch(78.9% 0.154 211.53)"],
-        },
-    },
-    interestAndFees: {
-        label: "Est. interest and fees",
-        colors: {
-            light: ["oklch(86.5% 0.127 207.078)"],
-            dark: ["oklch(91.7% 0.08 205.041)"],
-        },
-    },
-} satisfies ChartConfig;
-
-export function AllLoansBreakdownHistoryChart({
+/**
+ * Compares paid-down and remaining principal for the loans using the active chart theme.
+ *
+ * @param props - The loans whose balances are compared.
+ */
+export const AllLoansBreakdownHistoryChart = ({
     loans,
 }: {
     loans: LoanPerformance[];
-}) {
+}): JSX.Element => {
     const { resolvedTheme } = useTheme();
     const chartData = useMemo(() => loans.map(loanBalanceSegments), [loans]);
     const chartOptions = useMemo(
@@ -148,7 +158,7 @@ export function AllLoansBreakdownHistoryChart({
                 <div className="h-40 w-full" aria-hidden="true">
                     <EChartsBarChart
                         data={chartData}
-                        config={breakdownConfig}
+                        config={BREAKDOWN_CONFIG}
                         xDataKey="loan"
                         className="h-full w-full"
                         stackType="stacked"
@@ -157,14 +167,18 @@ export function AllLoansBreakdownHistoryChart({
                         chartOptions={chartOptions}
                     >
                         <EChartsBarChart.XAxis dataKey="loan" hideDots />
+
                         <EChartsBarChart.YAxis
                             hideDots
                             tickFormatter={(value) =>
                                 compactAmount(Number(value))
                             }
                         />
+
                         <EChartsBarChart.Bar dataKey="paidDown" />
+
                         <EChartsBarChart.Bar dataKey="currentBalance" />
+
                         <EChartsBarChart.Bar
                             dataKey="interestAndFees"
                             variant="hatched"
@@ -183,4 +197,4 @@ export function AllLoansBreakdownHistoryChart({
             </dd>
         </MetricsItem>
     );
-}
+};

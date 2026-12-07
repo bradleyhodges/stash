@@ -31,6 +31,11 @@ interface WhatsNewDialogProps {
     dismissing?: boolean;
 }
 
+/**
+ * Shows grouped release notes with copy appropriate to automatic and manual opening.
+ *
+ * @param props - The dialog state, release selection and installed and latest versions.
+ */
 export const WhatsNewDialog = ({
     open,
     onOpenChange,
@@ -161,10 +166,8 @@ const GroupLabel = ({
     children,
 }: {
     children: string | ReactNode;
-}): ReactElement => {
-    return (
-        <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {children}
-        </p>
-    );
-};
+}): ReactElement => (
+    <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {children}
+    </p>
+);

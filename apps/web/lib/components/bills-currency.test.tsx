@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, expect, it, vi } from "vitest";
 
-import { BillsController } from "../../app/components/wealth/bills/controller";
+import { BillsController } from "../../app/components/wealth/bills";
 import { money } from "../wealth/format";
 
 let plan: AllocationPlan;

@@ -1,8 +1,8 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import { AnimatePresence, domMax, LazyMotion, m } from "motion/react";
+import type { JSX } from "react";
 import { Fragment, type ReactNode } from "react";
-
 import { InfoPopover } from "../shared/info-popover";
 
 export interface FieldLayoutProps {
@@ -19,7 +19,12 @@ export interface FieldLayoutProps {
     advanced?: boolean;
 }
 
-export function FieldLayout({
+/**
+ * Shares accessible labels, hints and errors between stacked and horizontal form rows.
+ *
+ * @param props - The field content, orientation and associated documentation.
+ */
+export const FieldLayout = ({
     id,
     label,
     hint,
@@ -31,7 +36,7 @@ export function FieldLayout({
     hintClassName,
     advanced = false,
     children,
-}: FieldLayoutProps) {
+}: FieldLayoutProps): JSX.Element => {
     const horizontal = orientation === "horizontal";
     const Comp = horizontal ? "li" : "div";
     const description = hint && (
@@ -82,6 +87,7 @@ export function FieldLayout({
                                 data-slot="field-label"
                             >
                                 {label}
+
                                 {optional && (
                                     <Badge
                                         variant="secondary"
@@ -90,6 +96,7 @@ export function FieldLayout({
                                         Optional
                                     </Badge>
                                 )}
+
                                 {advanced && (
                                     <Badge variant="destructive">
                                         Advanced
@@ -129,4 +136,4 @@ export function FieldLayout({
             </LazyMotion>
         </Comp>
     );
-}
+};

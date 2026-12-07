@@ -16,26 +16,24 @@ export const ReceiptsTable = ({
 }: {
     rows: IncomeReceipt[];
     state: IncomeState;
-}): ReactElement => {
-    return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Receipt</TableHead>
+}): ReactElement => (
+    <Table>
+        <TableHeader>
+            <TableRow>
+                <TableHead>Receipt</TableHead>
 
-                    <TableHead>Income source</TableHead>
+                <TableHead>Income source</TableHead>
 
-                    <TableHead className="text-right">Gross</TableHead>
+                <TableHead className="text-right">Gross</TableHead>
 
-                    <TableHead className="text-right">Net</TableHead>
-                </TableRow>
-            </TableHeader>
+                <TableHead className="text-right">Net</TableHead>
+            </TableRow>
+        </TableHeader>
 
-            <TableBody>
-                {rows.map((row) => (
-                    <ReceiptRow key={receiptKey(row)} row={row} state={state} />
-                ))}
-            </TableBody>
-        </Table>
-    );
-};
+        <TableBody>
+            {rows.map((row) => (
+                <ReceiptRow key={receiptKey(row)} row={row} state={state} />
+            ))}
+        </TableBody>
+    </Table>
+);

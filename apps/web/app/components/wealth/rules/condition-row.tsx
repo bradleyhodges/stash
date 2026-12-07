@@ -100,6 +100,7 @@ export const ConditionRow = ({
                         className="h-10! min-h-10! px-2! text-xs! font-semibold"
                     >
                         <option value="AND">AND</option>
+
                         <option value="OR">OR</option>
                     </SelectField>
                 )}

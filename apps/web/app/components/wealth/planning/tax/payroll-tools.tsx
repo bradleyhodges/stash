@@ -1,8 +1,9 @@
 "use client";
+
 import { Button } from "@repo/design-system/components/button";
 import { useBrowserCapability } from "@repo/design-system/hooks/use-browser-capability";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import {
     estimatePayroll,
     INITIAL_PAYROLL_INPUT,
@@ -18,7 +19,6 @@ import type {
 } from "@/lib/finance/tax-planning";
 import { roundMoney } from "@/lib/finance/validation";
 import { money } from "@/lib/wealth/format";
-
 import { Field } from "../../forms/field";
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
@@ -37,16 +37,10 @@ import { PayrollDeclarations } from "./payroll-declarations";
 import { PayrollYearToDate } from "./payroll-ytd";
 import { SalaryTarget } from "./salary-target";
 
-interface TaxPayrollToolsProps {
-    input: TaxPlanningInput;
-    estimate: TaxPlanningEstimate | null;
-    onApplySalary: (annualCashSalary: number) => void;
-}
-
-const browserReady = () => true;
-
 /** Payroll declarations and actuals are deliberately local, independent of annual tax eligibility. */
-export function TaxPayrollTools(props: TaxPayrollToolsProps) {
+export const TaxPayrollTools = (
+    props: TaxPayrollToolsProps,
+): JSX.Element | null => {
     const [revision, setRevision] = useState(0);
     // Local civil dates must be initialized in the browser, after hydration.
     const mounted = useBrowserCapability(browserReady);
@@ -59,14 +53,28 @@ export function TaxPayrollTools(props: TaxPayrollToolsProps) {
             onReset={() => setRevision((value) => value + 1)}
         />
     );
+};
+
+interface TaxPayrollToolsProps {
+    input: TaxPlanningInput;
+    estimate: TaxPlanningEstimate | null;
+    onApplySalary: (annualCashSalary: number) => void;
 }
 
-function PayrollToolsForYear({
+const browserReady = () => true;
+
+/**
+ * Builds a payroll draft for the selected tax year and lets the user apply an estimated
+ * salary from it.
+ *
+ * @param props - The tax assumptions, current estimate and callbacks for salary or reset.
+ */
+const PayrollToolsForYear = ({
     input,
     estimate,
     onApplySalary,
     onReset,
-}: TaxPayrollToolsProps & { onReset: () => void }) {
+}: TaxPayrollToolsProps & { onReset: () => void }) => {
     const { start, end } = payrollYearDates(input.year);
     const suggestedPay = (period: PayrollPeriod) =>
         estimate
@@ -98,6 +106,8 @@ function PayrollToolsForYear({
             hasStudyLoan: input.hasHelp,
         };
     });
+
+    // Keep the draft's tax year and residency category in sync with the enclosing scenario
     const payroll = { ...draft, year: input.year, category: input.category };
     const update = <K extends keyof PayrollInput>(
         key: K,
@@ -109,16 +119,19 @@ function PayrollToolsForYear({
         <Section>
             <SectionHeader>
                 <SectionTitle>Pay and year-to-date tools</SectionTitle>
+
                 <Button type="button" variant="secondary" onClick={onReset}>
                     Reset pay tools
                 </Button>
             </SectionHeader>
+
             <SectionContent>
                 <p className="text-sm text-kumo-subtle">
                     Optional tools for {input.year}. Payroll drafts and actual
                     totals stay in this session and reset when the financial
                     year changes.
                 </p>
+
                 <TaxDetails title="Payslip withholding">
                     <p className="text-sm text-kumo-subtle">
                         ATO regular-pay withholding for one employer, using the
@@ -127,6 +140,7 @@ function PayrollToolsForYear({
                         super, investment income and personal tax deductions are
                         excluded.
                     </p>
+
                     <FormGrid>
                         <PlanningNumber
                             label="Taxable cash pay each period (AUD)"
@@ -134,6 +148,7 @@ function PayrollToolsForYear({
                             value={draft.grossPay}
                             onValueChange={(value) => update("grossPay", value)}
                         />
+
                         <SelectField
                             label="Payroll frequency"
                             value={draft.period}
@@ -151,10 +166,14 @@ function PayrollToolsForYear({
                             }}
                         >
                             <option value="weekly">Weekly</option>
+
                             <option value="fortnightly">Fortnightly</option>
+
                             <option value="monthly">Monthly</option>
+
                             <option value="quarterly">Quarterly</option>
                         </SelectField>
+
                         <Field
                             label="Payroll payment date"
                             type="date"
@@ -167,6 +186,7 @@ function PayrollToolsForYear({
                             }
                         />
                     </FormGrid>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -177,6 +197,7 @@ function PayrollToolsForYear({
                     >
                         Use regular pay from annual scenario
                     </Button>
+
                     {!estimate && (
                         <p className="text-sm text-kumo-subtle">
                             Complete the annual scenario to use its regular-pay
@@ -184,6 +205,7 @@ function PayrollToolsForYear({
                             below.
                         </p>
                     )}
+
                     <p className="text-sm text-kumo-subtle">
                         This suggestion spreads salary, overtime, taxable
                         allowances and recurring cash bonuses over the normal
@@ -191,10 +213,13 @@ function PayrollToolsForYear({
                         excludes other employment and annual bonuses. Adjust it
                         to your actual regular pay.
                     </p>
+
                     <PayrollDeclarations input={payroll} update={update} />
+
                     {outcome.error && (
                         <Notice role="alert">{outcome.error}</Notice>
                     )}
+
                     {outcome.result && (
                         <>
                             <Metrics
@@ -225,6 +250,7 @@ function PayrollToolsForYear({
                                     },
                                 ]}
                             />
+
                             <p className="text-sm text-kumo-subtle">
                                 {outcome.result.schedule}. Declared tax offset:{" "}
                                 {money(outcome.result.taxOffset)}; family
@@ -234,6 +260,7 @@ function PayrollToolsForYear({
                             </p>
                         </>
                     )}
+
                     <p className="text-sm text-kumo-subtle">
                         Withholding is a tax payment, not your final assessment.
                         Study-loan withholding is calculated separately and is
@@ -246,12 +273,15 @@ function PayrollToolsForYear({
                         24 September 2025.
                     </p>
                 </TaxDetails>
+
                 <TaxDetails title="Project actual year-to-date pay">
                     <PayrollYearToDate payroll={payroll} />
                 </TaxDetails>
+
                 <TaxDetails title="Salary for a take-home target">
                     <SalaryTarget input={input} onApplySalary={onApplySalary} />
                 </TaxDetails>
+
                 <TaxDetails title="Payroll rule sources">
                     <ul className="list-disc space-y-2 pl-5 text-sm">
                         {PAYROLL_SOURCES.map((source) => (
@@ -271,4 +301,4 @@ function PayrollToolsForYear({
             </SectionContent>
         </Section>
     );
-}
+};

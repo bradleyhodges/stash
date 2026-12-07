@@ -10,6 +10,12 @@ import { RefreshNotice } from "../../wealth/shared/load-state";
 import { PreferencesForm } from "./preferences";
 import type { NotificationSections } from "./sections";
 
+/**
+ * Restores the notification channel from the URL and handles settings access or loading
+ * failures.
+ *
+ * @param props - The available channel sections.
+ */
 export const NotificationsContent = ({
     sections,
 }: {

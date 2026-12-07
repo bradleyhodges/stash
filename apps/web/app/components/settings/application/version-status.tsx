@@ -6,6 +6,11 @@ import type { ReactElement } from "react";
 import { useVersion } from "@/app/hooks/queries/use-version";
 import { FieldLayout } from "../../wealth/forms/field-layout";
 
+/**
+ * Reports build information and update status once the version query resolves.
+ *
+ * @param props - Whether version checks are enabled.
+ */
 export const VersionStatus = ({
     enabled,
 }: {
@@ -15,14 +20,14 @@ export const VersionStatus = ({
 
     if (isPending)
         return (
-            <p role="status" className="text-kumo-subtle text-sm">
+            <p role="status" className="text-sm text-kumo-subtle">
                 Checking version information…
             </p>
         );
 
     if (!data || error)
         return (
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Version information is currently unavailable.
             </p>
         );
@@ -36,7 +41,7 @@ export const VersionStatus = ({
             label="Installed version"
         >
             <div className="flex flex-row items-center gap-1">
-                <span className="monospace bg-kumo-tint rounded-md px-2 py-1 leading-none font-medium">
+                <span className="monospace rounded-md bg-kumo-tint px-2 py-1 leading-none font-medium">
                     {version.installedVersion}
                 </span>
 

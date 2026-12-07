@@ -28,6 +28,7 @@ const EMPLOYMENT_TYPE_LABELS = {
 
 const FULL_TIME_HOURS_PER_WEEK = 38;
 const FULL_TIME_DAYS_PER_WEEK = 5;
+
 const WEEKS_PER_PERIOD = {
     week: 1,
     fortnight: 2,

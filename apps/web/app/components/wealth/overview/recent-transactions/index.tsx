@@ -77,6 +77,7 @@ export const OverviewRecentTransactions = (): ReactElement => {
                     isFetching={query.isFetching}
                 />
             )}
+
             <Skeleton
                 data={rows}
                 sample={sampleRows}

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { memo, useId } from "react";
 // The overview chart wrappers load this plotting module through next/dynamic.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -23,6 +24,18 @@ import type {
 } from "@/lib/wealth/overview";
 import { SERIES_VARIABLES } from "./palette";
 
+const DAY_MONTH_FORMATTER = new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+});
+
+const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat("en-AU", {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+});
+
 const AXIS_TICK = { fontSize: 12, fill: "var(--text-color-kumo-subtle)" };
 
 /**
@@ -31,7 +44,7 @@ const AXIS_TICK = { fontSize: 12, fill: "var(--text-color-kumo-subtle)" };
  * @param currency - The ISO currency code.
  * @returns A formatter suitable for a Recharts `tickFormatter`.
  */
-const compactCurrency = (currency: string) => {
+const compactCurrency = (currency: string): ((value: number) => string) => {
     const formatter = new Intl.NumberFormat("en-AU", {
         style: "currency",
         currency,
@@ -41,18 +54,6 @@ const compactCurrency = (currency: string) => {
 
     return (value: number) => formatter.format(value)?.toLowerCase();
 };
-
-const dayMonthFormatter = new Intl.DateTimeFormat("en-AU", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-});
-
-const monthYearFormatter = new Intl.DateTimeFormat("en-AU", {
-    month: "short",
-    year: "2-digit",
-    timeZone: "UTC",
-});
 
 /**
  * Renders the end-of-series marker with a surface-coloured ring.
@@ -140,6 +141,7 @@ const NetWorthPlotContent = ({
                                 stopColor="var(--series-accent)"
                                 stopOpacity={0.16}
                             />
+
                             <stop
                                 offset="100%"
                                 stopColor="var(--series-accent)"
@@ -162,8 +164,8 @@ const NetWorthPlotContent = ({
                         dy={8}
                         tickFormatter={(value: number) =>
                             (short
-                                ? dayMonthFormatter
-                                : monthYearFormatter
+                                ? DAY_MONTH_FORMATTER
+                                : MONTH_YEAR_FORMATTER
                             ).format(value)
                         }
                     />
@@ -197,9 +199,11 @@ const NetWorthPlotContent = ({
                                     <p className="font-semibold">
                                         {money(point.value, currency, true)}
                                     </p>
+
                                     <p className="mt-0.5 text-kumo-subtle">
                                         {dateLabel(point.date)}
                                     </p>
+
                                     {point.incomplete && (
                                         <p className="mt-1 text-kumo-subtle">
                                             Includes missing or older values
@@ -270,7 +274,7 @@ export const PacePlot = ({
     day: number;
     currency: string;
     previousLabel: string;
-}) => (
+}): JSX.Element => (
     <div className={`h-52 w-full min-w-0 ${SERIES_VARIABLES}`}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <LineChart
@@ -323,6 +327,7 @@ export const PacePlot = ({
                                 <p className="text-kumo-subtle">
                                     By day {point.day}
                                 </p>
+
                                 {[
                                     {
                                         label: "This month",
@@ -345,6 +350,7 @@ export const PacePlot = ({
                                                     aria-hidden="true"
                                                     className={`h-0.5 w-3 rounded-full ${row.key}`}
                                                 />
+
                                                 <span className="font-semibold">
                                                     {money(
                                                         row.value,
@@ -352,6 +358,7 @@ export const PacePlot = ({
                                                         true,
                                                     )}
                                                 </span>
+
                                                 <span className="text-kumo-subtle">
                                                     {row.label}
                                                 </span>

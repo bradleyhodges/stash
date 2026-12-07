@@ -1,14 +1,28 @@
 "use client";
 
+import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
+import type { LoanProjection } from "@/lib/finance/loan";
 import { type LoanScenario, projectLoanPayoff } from "@/lib/finance/loan";
-
 import { scenarioResult } from "../scenario-result";
 
+export type LoanScenarioState = {
+    currency: string;
+    input: LoanScenario;
+    update: (key: keyof LoanScenario, value: number) => void;
+    extra: number;
+    setExtra: Dispatch<SetStateAction<number>>;
+    setPage: Dispatch<SetStateAction<number>>;
+    base: ReturnType<typeof scenarioResult<LoanProjection>>;
+    result: LoanProjection | null;
+    error: string | null;
+    totalPages: number;
+    activePage: number;
+};
+
 /** Keep local repayment amounts and their creation currency together until the page closes. */
-export const useLoanScenario = () => {
+export const useLoanScenario = (): LoanScenarioState => {
     const { currency: defaultCurrency } = useInstanceIdentity();
     const [currency] = useState(defaultCurrency);
     const [input, setInput] = useState<LoanScenario>({
@@ -20,7 +34,14 @@ export const useLoanScenario = () => {
     });
     const [extra, setExtra] = useState(0);
     const [page, setPage] = useState(1);
-    const update = (key: keyof LoanScenario, value: number) => {
+
+    /**
+     * Changes a loan input and returns to the first page of the recalculated schedule.
+     *
+     * @param key - The loan value to update.
+     * @param value - The new amount, rate or term.
+     */
+    const update = (key: keyof LoanScenario, value: number): void => {
         setInput((current) => ({ ...current, [key]: value }));
         setPage(1);
     };
@@ -56,4 +77,3 @@ export const useLoanScenario = () => {
         activePage,
     };
 };
-export type LoanScenarioState = ReturnType<typeof useLoanScenario>;

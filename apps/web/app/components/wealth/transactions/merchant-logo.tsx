@@ -2,13 +2,12 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { IconHome } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
-
 import { BankLogo } from "../shared/bank-logo";
 import { BusinessLogo } from "../shared/business-logo";
 
-export function MerchantLogo({
+export const MerchantLogo = ({
     transaction,
     className,
     containerClassName,
@@ -19,7 +18,7 @@ export function MerchantLogo({
     className?: string;
     containerClassName?: string;
     iconClassName?: string;
-} & React.HTMLAttributes<HTMLSpanElement>) {
+} & React.HTMLAttributes<HTMLSpanElement>): JSX.Element => {
     if (transaction.presentation?.kind === "transfer")
         return (
             <BankLogo
@@ -65,4 +64,4 @@ export function MerchantLogo({
             {...props}
         />
     );
-}
+};

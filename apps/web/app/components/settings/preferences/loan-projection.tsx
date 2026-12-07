@@ -9,6 +9,7 @@ import {
 import { LoadState } from "../../wealth/shared/load-state";
 import { ToggleRow } from "../shared/toggle-row";
 
+/** Saves whether loan projections include historical rate scenarios. */
 export const LoanProjectionPreferences = (): ReactElement => {
     const query = useWealthPreferences();
     const save = useSaveWealthPreferences();

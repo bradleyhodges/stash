@@ -4,6 +4,7 @@ import { type MaskitoOptions, maskitoTransform } from "@maskito/core";
 import { useMaskito } from "@maskito/react";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import {
     type ComponentProps,
     type ReactNode,
@@ -11,15 +12,19 @@ import {
     useContext,
     useMemo,
 } from "react";
-
 import { numberMask, numericValidity } from "@/lib/maskito";
-
 import { FormCurrency } from "./currency-context";
 import { Field } from "./field";
 
 type FieldProps = ComponentProps<typeof Field>;
 
-export function MoneyField({
+/**
+ * Applies the currency-specific input mask while allowing the form to store the original
+ * value.
+ *
+ * @param props - Currency, display options and shared input props.
+ */
+export const MoneyField = ({
     allowCents = true,
     currency: explicitCurrency,
     appearAsText = false,
@@ -34,7 +39,7 @@ export function MoneyField({
     forcedPrecision?: number | null;
 } & Omit<FieldProps, "children"> & {
         appearAsText?: boolean;
-    }) {
+    }): JSX.Element => {
     const formCurrency = useContext(FormCurrency);
     const currency = explicitCurrency ?? formCurrency;
     const symbol = useMemo(
@@ -56,9 +61,11 @@ export function MoneyField({
             {...props}
         />
     );
-}
+};
 
-export function ABNField({ ...props }: Omit<FieldProps, "children" | "type">) {
+export const ABNField = ({
+    ...props
+}: Omit<FieldProps, "children" | "type">): JSX.Element => {
     const abnMask: MaskitoOptions = {
         mask: [
             ...Array.from<RegExp>({ length: 2 }).fill(/\d/),
@@ -78,10 +85,10 @@ export function ABNField({ ...props }: Omit<FieldProps, "children" | "type">) {
             pattern="[0-9]{2} [0-9]{3} [0-9]{3} [0-9]{3}"
         />
     );
-}
+};
 
 /** A masked amount can carry a related unit or schedule without losing either label. */
-export function NumberField({
+export const NumberField = ({
     label,
     hint,
     help,
@@ -122,7 +129,7 @@ export function NumberField({
     appearAsText?: boolean;
     mask?: MaskitoOptions;
     required?: boolean;
-}) {
+}): JSX.Element => {
     const options = useMemo(() => {
         if (mask) return mask;
 
@@ -223,18 +230,20 @@ export function NumberField({
                                 control.onInput(event);
                             }}
                         />
+
                         {prefix && (
                             <span
                                 aria-hidden="true"
-                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! peer-disabled:opacity-50"
+                                className="inset-s-0 pointer-events-none absolute inset-y-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50"
                             >
                                 {prefix}
                             </span>
                         )}
+
                         {suffix && (
                             <span
                                 aria-hidden="true"
-                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-e-0 z-10 flex h-9 items-center py-1 pe-3 text-base leading-9! peer-disabled:opacity-50"
+                                className="inset-e-0 pointer-events-none absolute inset-y-0 z-10 flex h-9 items-center py-1 pe-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50"
                             >
                                 {suffix}
                             </span>
@@ -250,14 +259,14 @@ export function NumberField({
             )}
         </Field>
     );
-}
+};
 
 /** Maskito only reformats typed input, so controlled values have to be masked first. */
-function maskedControlValue(
+const maskedControlValue = (
     value: string | number | readonly string[] | undefined,
     options: Parameters<typeof maskitoTransform>[1],
-) {
+) => {
     if (typeof value !== "string" && typeof value !== "number") return value;
 
     return maskitoTransform(String(value), options);
-}
+};

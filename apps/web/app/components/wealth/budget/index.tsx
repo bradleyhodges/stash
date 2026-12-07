@@ -4,7 +4,7 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { BudgetItems } from "@/app/components/wealth/budget/items";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
@@ -31,11 +31,11 @@ import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
-
 import { BudgetEditActionBar } from "./editor-actions";
 import { BudgetSavingsHeading } from "./savings-heading";
 
-export async function BudgetPage() {
+/** Loads the signed-in user's category icons before composing the budget workspace. */
+export const BudgetPage = async (): Promise<JSX.Element> => {
     const categoryIcons = await readBudgetCategoryIcons(
         await requireWealthUser(),
     );
@@ -71,6 +71,7 @@ export async function BudgetPage() {
                                 Budget items
                             </TabsTrigger>
                         </TabsList>
+
                         <BudgetTabsAside />
                     </div>
 
@@ -83,15 +84,19 @@ export async function BudgetPage() {
                                             <SectionTitle>
                                                 Your monthly balance
                                             </SectionTitle>
+
                                             <HelpCallout>
                                                 <HelpCalloutTrigger aria-label="About Your monthly balance" />
+
                                                 <HelpCalloutContent>
                                                     <HelpCalloutHeader>
                                                         <HelpCalloutTitle>
                                                             Your monthly balance
                                                         </HelpCalloutTitle>
+
                                                         <HelpCalloutClose />
                                                     </HelpCalloutHeader>
+
                                                     <HelpCalloutDescription>
                                                         Includes take-home
                                                         employment pay, rent,
@@ -113,6 +118,7 @@ export async function BudgetPage() {
                                                 </HelpCalloutContent>
                                             </HelpCallout>
                                         </div>
+
                                         <SectionDescription>
                                             Income, planned costs and savings ·
                                             monthly averages in your reporting
@@ -128,15 +134,19 @@ export async function BudgetPage() {
                                         <SectionTitle>
                                             Where the money goes
                                         </SectionTitle>
+
                                         <HelpCallout>
                                             <HelpCalloutTrigger aria-label="About Where the money goes" />
+
                                             <HelpCalloutContent>
                                                 <HelpCalloutHeader>
                                                     <HelpCalloutTitle>
                                                         Where the money goes
                                                     </HelpCalloutTitle>
+
                                                     <HelpCalloutClose />
                                                 </HelpCalloutHeader>
+
                                                 <HelpCalloutDescription>
                                                     Monthly planned expenses and
                                                     savings allocations. Income
@@ -156,16 +166,20 @@ export async function BudgetPage() {
                                             <SectionTitle>
                                                 When your income arrives
                                             </SectionTitle>
+
                                             <HelpCallout>
                                                 <HelpCalloutTrigger aria-label="About When your income arrives" />
+
                                                 <HelpCalloutContent>
                                                     <HelpCalloutHeader>
                                                         <HelpCalloutTitle>
                                                             When your income
                                                             arrives
                                                         </HelpCalloutTitle>
+
                                                         <HelpCalloutClose />
                                                     </HelpCalloutHeader>
+
                                                     <HelpCalloutDescription>
                                                         Converts monthly
                                                         allocations to your
@@ -191,6 +205,7 @@ export async function BudgetPage() {
                                                 </HelpCalloutContent>
                                             </HelpCallout>
                                         </div>
+
                                         <SectionDescription>
                                             A practical set-aside plan for each
                                             payment.
@@ -218,6 +233,7 @@ export async function BudgetPage() {
                     <TabsContent value="items">
                         <BudgetPlanContent>
                             <BudgetEditActionBar />
+
                             <BudgetItems categoryIcons={categoryIcons} />
                         </BudgetPlanContent>
                     </TabsContent>
@@ -225,4 +241,4 @@ export async function BudgetPage() {
             </Workspace>
         </BudgetPlanProvider>
     );
-}
+};

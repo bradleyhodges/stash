@@ -7,29 +7,6 @@ import {
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
-type SearchState = {
-    query: string;
-    status: "idle" | "loading" | "ready" | "error";
-    suggestions: PropertySearchResponse["suggestions"];
-};
-
-/** Validate the address suggestions before putting them in the query result. */
-const fetchPropertySuggestions = async (
-    query: string,
-    signal: AbortSignal,
-): Promise<PropertySearchResponse["suggestions"]> => {
-    const response = await fetch(
-        `/_core/properties/search?query=${encodeURIComponent(query)}`,
-        {
-            cache: "no-store",
-            signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-        },
-    );
-    if (!response.ok) throw new Error("Property search unavailable");
-    return propertySearchResponseSchema.parse(await response.json())
-        .suggestions;
-};
-
 /** Debounce paid lookups and cancel the previous query as soon as the address changes. */
 export const usePropertySearch = (
     query: string,
@@ -71,4 +48,27 @@ export const usePropertySearch = (
     if (search.isError)
         return { query: trimmed, status: "error", suggestions: [] };
     return { query: trimmed, status: "ready", suggestions: search.data };
+};
+
+type SearchState = {
+    query: string;
+    status: "idle" | "loading" | "ready" | "error";
+    suggestions: PropertySearchResponse["suggestions"];
+};
+
+/** Validate the address suggestions before putting them in the query result. */
+const fetchPropertySuggestions = async (
+    query: string,
+    signal: AbortSignal,
+): Promise<PropertySearchResponse["suggestions"]> => {
+    const response = await fetch(
+        `/_core/properties/search?query=${encodeURIComponent(query)}`,
+        {
+            cache: "no-store",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+        },
+    );
+    if (!response.ok) throw new Error("Property search unavailable");
+    return propertySearchResponseSchema.parse(await response.json())
+        .suggestions;
 };

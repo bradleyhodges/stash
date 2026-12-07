@@ -1,16 +1,16 @@
 "use client";
+
 import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useQuery } from "@tanstack/react-query";
+import type { JSX } from "react";
 import { useId, useState } from "react";
-
 import { money, percent } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
-
 import { BankLogo } from "../shared/bank-logo";
 
 /** Unavailable choices remain selected until explicitly removed; a partial page cannot clear a split. */
-export function AssetLoanSelector({
+export const AssetLoanSelector = ({
     loans,
     initialIds,
     limit,
@@ -18,7 +18,7 @@ export function AssetLoanSelector({
     loans: Liability[];
     initialIds: string[];
     limit: number;
-}) {
+}): JSX.Element => {
     const checkboxId = useId();
     const [selected, setSelected] = useState(initialIds);
     const selectedIds = new Set(selected);
@@ -35,6 +35,7 @@ export function AssetLoanSelector({
                 <span className="font-medium">
                     {selected.length} of {limit} loans linked
                 </span>
+
                 {selected.length > 0 && known && currencies.size === 1 && (
                     <span className="tabular-nums">
                         Combined debt{" "}
@@ -49,6 +50,7 @@ export function AssetLoanSelector({
                     </span>
                 )}
             </div>
+
             <div className="divide-y divide-kumo-line">
                 {[
                     ...selected.filter((id) => !available.has(id)),
@@ -78,17 +80,21 @@ export function AssetLoanSelector({
                                 }
                                 className="size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
                             />
+
                             <span className="min-w-0 flex-1">
                                 <span className="flex items-center gap-2 font-medium">
                                     <BankLogo src={loan?.bankLogo} />
+
                                     {loan?.name ?? "Previously linked loan"}
                                 </span>
+
                                 <span className="mt-0.5 block text-sm text-muted-foreground">
                                     {loan
                                         ? `${percent(loan.interestRate)} p.a. · ${loan.currency}`
                                         : "Details unavailable · kept unless you unlink it"}
                                 </span>
                             </span>
+
                             {loan && (
                                 <span className="shrink-0 tabular-nums">
                                     {money(
@@ -103,9 +109,9 @@ export function AssetLoanSelector({
             </div>
         </div>
     );
-}
+};
 
-export function AssetLoanLinks({
+export const AssetLoanLinks = ({
     loans,
     initialIds,
     limit,
@@ -113,7 +119,7 @@ export function AssetLoanLinks({
     loans: Liability[];
     initialIds: string[];
     limit: number;
-}) {
+}): JSX.Element => {
     const query = useQuery<{ loans: Liability[] }>({
         queryKey: ["wealth", "loan-options"],
         queryFn: async ({ signal }) => {
@@ -141,6 +147,7 @@ export function AssetLoanLinks({
                     className="flex flex-wrap items-center gap-2 text-sm"
                 >
                     <span>{query.error.message}</span>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -150,16 +157,19 @@ export function AssetLoanLinks({
                     </Button>
                 </div>
             )}
+
             {query.isPending && (
                 <p role="status" className="text-sm text-muted-foreground">
                     Loading loan choices…
                 </p>
             )}
+
             <AssetLoanSelector
                 loans={choices}
                 initialIds={initialIds}
                 limit={limit}
             />
+
             {!choices.length && !query.isPending && (
                 <p className="text-sm text-muted-foreground">
                     Add each loan portion in Liabilities, then link them here.
@@ -167,4 +177,4 @@ export function AssetLoanLinks({
             )}
         </>
     );
-}
+};

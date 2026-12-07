@@ -11,8 +11,8 @@ import {
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconFilter } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactNode, useId, useState } from "react";
-
 import { Field } from "../forms/field";
 
 export interface FilterOption {
@@ -21,7 +21,14 @@ export interface FilterOption {
     group?: string;
     content?: ReactNode;
 }
-export function TransactionSelectionFilter({
+
+/**
+ * Keeps filter changes in a searchable draft until the user applies the selection.
+ *
+ * @param props - The filter label, available options, committed selection and apply
+ *   callback.
+ */
+export const TransactionSelectionFilter = ({
     label,
     options,
     value,
@@ -33,7 +40,7 @@ export function TransactionSelectionFilter({
     value: string[];
     onApply: (value: string[]) => void;
     disabled?: boolean;
-}) {
+}): JSX.Element => {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(value);
     const [search, setSearch] = useState("");
@@ -172,4 +179,4 @@ export function TransactionSelectionFilter({
             </PopoverContent>
         </Popover>
     );
-}
+};

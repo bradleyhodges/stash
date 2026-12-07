@@ -1,11 +1,16 @@
 "use client";
 
+import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
-
 import { SelectField } from "../forms/select-field";
 
-export function BudgetItemField({
+/**
+ * Offers expense budget records that can be assigned to the transaction in its currency.
+ *
+ * @param props - The transaction, selected budget item and update callback.
+ */
+export const BudgetItemField = ({
     transaction,
     value,
     onChange,
@@ -13,7 +18,7 @@ export function BudgetItemField({
     transaction: Transaction;
     value: string;
     onChange: (value: string) => void;
-}) {
+}): JSX.Element => {
     const plan = useBudgetPlan();
     if (!plan.data)
         return (
@@ -74,4 +79,4 @@ export function BudgetItemField({
             ]}
         />
     );
-}
+};

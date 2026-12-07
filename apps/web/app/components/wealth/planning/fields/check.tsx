@@ -1,8 +1,10 @@
 "use client";
+
 import { Checkbox } from "@repo/design-system/components/checkbox";
+import type { JSX } from "react";
 import { useId } from "react";
 
-export function PlanningCheck({
+export const PlanningCheck = ({
     label,
     checked,
     onChange,
@@ -12,7 +14,7 @@ export function PlanningCheck({
     checked: boolean;
     onChange: (checked: boolean) => void;
     disabled?: boolean;
-}) {
+}): JSX.Element => {
     const id = useId();
 
     return (
@@ -28,7 +30,8 @@ export function PlanningCheck({
                 disabled={disabled}
                 onCheckedChange={(checked) => onChange(checked)}
             />
+
             <span>{label}</span>
         </label>
     );
-}
+};

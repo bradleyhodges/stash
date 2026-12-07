@@ -18,7 +18,6 @@ import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
 const PASSWORD_REVEAL_MS = 10_000;
-
 const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const;
 
 type PasswordStrength =
@@ -27,21 +26,10 @@ type PasswordStrength =
           score: 0;
           feedback: string[];
       };
-
 type ZxcvbnFn = typeof import("zxcvbn");
 
 // Module-level cache so repeated keystrokes and multiple PasswordFields share one download
 let zxcvbnPromise: Promise<ZxcvbnFn> | null = null;
-const loadZxcvbn = (): Promise<ZxcvbnFn> => {
-    if (!zxcvbnPromise) {
-        zxcvbnPromise = import("zxcvbn").then((mod) =>
-            typeof mod === "function"
-                ? mod
-                : (mod as unknown as { default: ZxcvbnFn }).default,
-        );
-    }
-    return zxcvbnPromise;
-};
 
 type InputFieldName = {
     [Key in keyof FormSchema]-?: NonNullable<FormSchema[Key]> extends
@@ -116,9 +104,8 @@ export const PasswordField = ({
         let cancelled = false;
 
         loadZxcvbn()?.then((zxcvbn) => {
-            if (!cancelled && latestPasswordRef.current === password) {
+            if (!cancelled && latestPasswordRef.current === password)
                 setStrength(zxcvbn(password));
-            }
         });
 
         return () => {
@@ -146,9 +133,7 @@ export const PasswordField = ({
                     {...field}
                     onFocus={(event) => {
                         // Start fetching the chunk in the background as soon as the user focuses
-                        if (checkPasswordStrength) {
-                            void loadZxcvbn();
-                        }
+                        if (checkPasswordStrength) void loadZxcvbn();
                         props?.onFocus?.(event);
                     }}
                     onChange={(event) => {
@@ -276,6 +261,31 @@ export const PasswordField = ({
     );
 };
 
+/**
+ * Shares the lazy strength-estimator import and allows a fresh attempt after an import
+ * failure.
+ *
+ * @returns The promise for the password-strength estimator.
+ */
+const loadZxcvbn = (): Promise<ZxcvbnFn> => {
+    if (!zxcvbnPromise)
+        zxcvbnPromise = import("zxcvbn").then((mod) =>
+            typeof mod === "function"
+                ? mod
+                : (mod as unknown as { default: ZxcvbnFn }).default,
+        );
+    return zxcvbnPromise;
+};
+
+/**
+ * Maps evaluated password strength to a progress colour and uses a neutral track for empty
+ * input.
+ *
+ * @param score - The estimator's strength score.
+ * @param length - The entered password length.
+ *
+ * @returns The progress colour class.
+ */
 const getStrengthColor = (score: number, length: number): string => {
     if (score === 0 || length === 0) return "bg-border";
     if (score <= 1) return "bg-red-500";
