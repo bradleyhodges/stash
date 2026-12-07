@@ -5,7 +5,7 @@ import {
     type ButtonProps,
 } from "@repo/design-system/components/button";
 import { type ReactElement, useState } from "react";
-import { useWhatsNew } from "@/app/hooks/queries/useWhatsNew";
+import { useWhatsNew } from "@/app/hooks/queries/use-whats-new";
 import { RELEASE_NOTES, selectReopen } from "@/lib/releaseNotes";
 import { WhatsNewDialog } from "./dialog";
 

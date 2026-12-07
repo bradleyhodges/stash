@@ -1,7 +1,9 @@
 import { createContext } from "react";
 
-export const CsrfContext = createContext<{
+export interface CsrfContextValue {
     csrfToken: string | null;
-} | null>({
+}
+
+export const CsrfContext = createContext<CsrfContextValue | null>({
     csrfToken: null,
 });

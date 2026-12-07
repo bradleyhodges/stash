@@ -2,63 +2,53 @@
 
 import { usePathname } from "next/navigation";
 import {
-    createContext,
+    type ReactElement,
     type ReactNode,
-    use,
     useCallback,
     useMemo,
     useState,
 } from "react";
+import {
+    BreadcrumbContext,
+    type BreadcrumbContextValue,
+    type BreadcrumbItem,
+    type BreadcrumbOptions,
+    type BreadcrumbState,
+} from "./context";
 
-export interface BreadcrumbItem {
-    label: string;
-    href?: string;
-    loading?: boolean;
-}
+export {
+    type BreadcrumbItem,
+    type BreadcrumbMode,
+    useBreadcrumbs,
+} from "./context";
+export {
+    BreadcrumbController,
+    BreadcrumbLoadingController,
+} from "./controller";
 
-export type BreadcrumbMode = "append" | "replace";
-
-interface BreadcrumbOptions {
-    mode?: BreadcrumbMode;
-    currentLoading?: boolean;
-}
-
-interface BreadcrumbState {
-    pathname: string;
-    mode: BreadcrumbMode;
-    items: BreadcrumbItem[];
-    currentLoading: boolean;
-}
-
-interface BreadcrumbContextValue {
-    state: BreadcrumbState | null;
-    setBreadcrumbs: (
-        items: BreadcrumbItem[],
-        options?: BreadcrumbOptions,
-    ) => void;
-    appendBreadcrumbs: (
-        items: BreadcrumbItem[],
-        options?: Omit<BreadcrumbOptions, "mode">,
-    ) => void;
-    replaceBreadcrumbs: (
-        items: BreadcrumbItem[],
-        options?: Omit<BreadcrumbOptions, "mode">,
-    ) => void;
-    resetBreadcrumbs: () => void;
-    setCurrentBreadcrumbLoading: (loading: boolean) => void;
-}
-
-const BreadcrumbContext = createContext<BreadcrumbContextValue | null>(null);
-
-const copyBreadcrumbItems = (items: BreadcrumbItem[]) =>
-    items.map((item) => ({ ...item }));
-
-export const BreadcrumbProvider = ({ children }: { children: ReactNode }) => {
+/**
+ * Stores breadcrumb changes for the current pathname and discards stale route state.
+ *
+ * @param props - The children that publish or consume route breadcrumbs.
+ *
+ * @returns The breadcrumb provider around the current route tree.
+ */
+export const BreadcrumbProvider = ({
+    children,
+}: {
+    children: ReactNode;
+}): ReactElement => {
     const pathname = usePathname();
     const [state, setState] = useState<BreadcrumbState | null>(null);
 
+    /**
+     * Publishes a snapshot while retaining display options already set for this route.
+     *
+     * @param items - The breadcrumb items to publish.
+     * @param options - Optional mode and loading overrides.
+     */
     const setBreadcrumbs = useCallback(
-        (items: BreadcrumbItem[], options?: BreadcrumbOptions) => {
+        (items: BreadcrumbItem[], options?: BreadcrumbOptions): void => {
             setState((current) => {
                 const currentForPath =
                     current?.pathname === pathname ? current : null;
@@ -81,9 +71,7 @@ export const BreadcrumbProvider = ({ children }: { children: ReactNode }) => {
         (
             items: BreadcrumbItem[],
             options?: Omit<BreadcrumbOptions, "mode">,
-        ) => {
-            setBreadcrumbs(items, { ...options, mode: "append" });
-        },
+        ): void => setBreadcrumbs(items, { ...options, mode: "append" }),
         [setBreadcrumbs],
     );
 
@@ -91,27 +79,30 @@ export const BreadcrumbProvider = ({ children }: { children: ReactNode }) => {
         (
             items: BreadcrumbItem[],
             options?: Omit<BreadcrumbOptions, "mode">,
-        ) => {
-            setBreadcrumbs(items, { ...options, mode: "replace" });
-        },
+        ): void => setBreadcrumbs(items, { ...options, mode: "replace" }),
         [setBreadcrumbs],
     );
 
-    const resetBreadcrumbs = useCallback(() => {
+    /** Clears this route's breadcrumbs without affecting a route that has since mounted. */
+    const resetBreadcrumbs = useCallback((): void => {
         setState((current) =>
             current?.pathname === pathname ? null : current,
         );
     }, [pathname]);
 
+    /**
+     * Toggles the current breadcrumb skeleton while preserving committed items.
+     *
+     * @param loading - Whether the route is still resolving its breadcrumb label.
+     */
     const setCurrentBreadcrumbLoading = useCallback(
-        (loading: boolean) => {
+        (loading: boolean): void => {
             setState((current) => {
                 const currentForPath =
                     current?.pathname === pathname ? current : null;
 
-                if (!currentForPath && !loading) {
-                    return null;
-                }
+                // Avoid publishing empty state when a route clears loading before publishing items
+                if (!currentForPath && !loading) return null;
 
                 return {
                     pathname,
@@ -153,14 +144,5 @@ export const BreadcrumbProvider = ({ children }: { children: ReactNode }) => {
     );
 };
 
-export const useBreadcrumbs = () => {
-    const context = use(BreadcrumbContext);
-
-    if (!context) {
-        throw new Error(
-            "useBreadcrumbs must be used within BreadcrumbProvider",
-        );
-    }
-
-    return context;
-};
+const copyBreadcrumbItems = (items: BreadcrumbItem[]): BreadcrumbItem[] =>
+    items.map((item) => ({ ...item }));

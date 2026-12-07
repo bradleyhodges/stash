@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { useCsrf } from "@/app/context/csrf-provider";
-import { useVersion } from "@/app/hooks/queries/useVersion";
+import { useVersion } from "@/app/hooks/queries/use-version";
 
 import { postSettingsMutation } from "../auth/settings-credential-client";
 import {

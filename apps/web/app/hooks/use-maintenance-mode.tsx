@@ -1,9 +1,10 @@
 "use client";
 
-import type { RestoreProgress } from "@repo/shared";
+import { RESTORE_PHASES, type RestoreProgress } from "@repo/shared";
 import { onlineManager } from "@tanstack/react-query";
 import {
     createContext,
+    type ReactElement,
     type ReactNode,
     useCallback,
     useContext,
@@ -12,19 +13,40 @@ import {
     useRef,
     useState,
 } from "react";
-
+import { z } from "zod";
 import { BASE_PATH } from "@/lib/basePath";
 
-type InitStep = "migrations" | "timescale" | "services";
+const FAST_POLL_MS = 5_000;
 
-interface HealthResponse {
-    mode?: string;
-    wasReady?: boolean;
-    db?: boolean;
-    redis?: boolean;
-    restore?: RestoreProgress;
-    initStep?: InitStep | null;
-}
+const NORMAL_POLL_MS = 60_000;
+
+const PROBE_TIMEOUT_MS = 5_000;
+
+// Require consecutive failures to distinguish short proxy interruptions from an outage
+const UNREACHABLE_AFTER = 3;
+
+export const MAINTENANCE_EVENT = "stash:maintenance-mode";
+
+const HEALTH_RESPONSE_SCHEMA = z.object({
+    mode: z.string().nullish(),
+    wasReady: z.boolean().nullish(),
+    db: z.boolean().nullish(),
+    redis: z.boolean().nullish(),
+    restore: z
+        .object({
+            phase: z.enum([...RESTORE_PHASES, "failed"]),
+            message: z.string(),
+            startedAt: z.string(),
+            error: z.string().optional(),
+            failedAtPhase: z.enum(RESTORE_PHASES).optional(),
+        })
+        .nullish(),
+    initStep: z.enum(["migrations", "timescale", "services"]).nullish(),
+});
+
+type HealthResponse = z.infer<typeof HEALTH_RESPONSE_SCHEMA>;
+
+type InitStep = NonNullable<HealthResponse["initStep"]>;
 
 interface MaintenanceState {
     /** The server said so: mode maintenance/starting, a restore, or an API 503 */
@@ -42,65 +64,47 @@ interface MaintenanceState {
     initStep: InitStep | null;
 }
 
-const FAST_POLL_MS = 5000;
-const NORMAL_POLL_MS = 60000;
-const PROBE_TIMEOUT_MS = 5000;
-// One bad probe is a proxy hiccup as often as an outage; three in a row is a pattern
-const UNREACHABLE_AFTER = 3;
-const MAINTENANCE_EVENT = "stash:maintenance-mode";
-
-const MaintenanceContext = createContext<MaintenanceState>({
+const INITIAL_MAINTENANCE_STATE: Omit<MaintenanceState, "isUnreachable"> = {
     isInMaintenance: false,
-    isUnreachable: false,
     wasReady: false,
     db: true,
     redis: true,
     restore: null,
     initStep: null,
+};
+
+const MaintenanceContext = createContext<MaintenanceState>({
+    ...INITIAL_MAINTENANCE_STATE,
+    isUnreachable: false,
 });
 
-async function probeHealth(): Promise<HealthResponse> {
-    const res = await fetch(`${BASE_PATH}/health`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-        throw new Error(`health probe returned ${res.status}`);
-    }
-    // The standalone Next.js readiness route returns plain OK; the managed
-    // runtime provides the richer JSON maintenance/restore status.
-    if (res.headers.get("content-type")?.includes("text/plain")) {
-        if ((await res.text()).trim() === "OK")
-            return { mode: "ready", db: true };
-        throw new Error("Invalid health response");
-    }
-    if (!res.headers.get("content-type")?.includes("application/json"))
-        throw new Error("Invalid health response");
-
-    return (await res.json()) as HealthResponse;
-}
-
-export function MaintenanceProvider({ children }: { children: ReactNode }) {
+/**
+ * Tracks server readiness and pauses queries during confirmed maintenance.
+ *
+ * @param props - The app tree that receives the latest maintenance status.
+ *
+ * @returns The maintenance context around the app tree.
+ */
+export const MaintenanceProvider = ({
+    children,
+}: {
+    children: ReactNode;
+}): ReactElement => {
     const [state, setState] = useState<Omit<MaintenanceState, "isUnreachable">>(
-        {
-            isInMaintenance: false,
-            wasReady: false,
-            db: true,
-            redis: true,
-            restore: null,
-            initStep: null,
-        },
+        INITIAL_MAINTENANCE_STATE,
     );
     const [failures, setFailures] = useState(0);
     const sawRestoreRef = useRef(false);
 
-    const checkHealth = useCallback(async () => {
+    /**
+     * Reconciles one health probe with query availability and restore progress.
+     */
+    const checkHealth = useCallback(async (): Promise<void> => {
         let data: HealthResponse;
         try {
             data = await probeHealth();
         } catch {
-            // A failed probe does not prove the application APIs are offline.
-            // Keep their own failure handling usable while reporting probe failures.
+            // Leave queries active while reporting a failed or malformed readiness probe
             setFailures((n) => n + 1);
 
             return;
@@ -110,15 +114,13 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
 
         const inMaintenance =
             data.mode === "maintenance" || data.mode === "starting";
-        // Every API call 503s during maintenance, so there's nothing worth resuming yet
+        // Pause queries while the server confirms that its API returns 503
         onlineManager.setOnline(!inMaintenance);
 
-        if (data.restore && data.restore.phase !== "failed") {
+        if (data.restore && data.restore.phase !== "failed")
             sawRestoreRef.current = true;
-        }
 
-        // After a restore completes and server is ready, force a full reload
-        // so the user lands on the login page (sessions were purged)
+        // Reload when the server recovers after a restore because the old session has been purged
         if (sawRestoreRef.current && !inMaintenance) {
             sawRestoreRef.current = false;
             window.location.reload();
@@ -141,6 +143,8 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
     }, [checkHealth]);
 
     const pollFast = state.isInMaintenance || failures > 0;
+
+    // Poll faster during maintenance or recovery while the app is visible
     useEffect(() => {
         const interval = setInterval(
             () => {
@@ -154,7 +158,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
     }, [pollFast, checkHealth]);
 
     useEffect(() => {
-        const onVisible = () => {
+        const onVisible = (): void => {
             if (document.visibilityState === "visible") void checkHealth();
         };
         document.addEventListener("visibilitychange", onVisible);
@@ -165,7 +169,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
 
     // The API client fires this on a 503 that carries the maintenance flag
     useEffect(() => {
-        const handler = () => {
+        const handler = (): void => {
             onlineManager.setOnline(false);
             setState((prev) => ({ ...prev, isInMaintenance: true }));
             void checkHealth();
@@ -176,8 +180,8 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
     }, [checkHealth]);
 
     const isUnreachable = failures >= UNREACHABLE_AFTER;
-    // The last payload came from a process we can no longer reach: don't keep
-    // showing its restore phase, green service dots, or "do not restart"
+
+    // Clear stale restore and service indicators once the last health response can no longer be trusted
     const value = useMemo(
         () =>
             isUnreachable
@@ -198,10 +202,36 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
             {children}
         </MaintenanceContext.Provider>
     );
-}
+};
 
-export function useMaintenanceMode(): MaintenanceState {
-    return useContext(MaintenanceContext);
-}
+export const useMaintenanceMode = (): MaintenanceState =>
+    useContext(MaintenanceContext);
 
-export { MAINTENANCE_EVENT };
+/**
+ * Loads health from the managed server or the standalone readiness route.
+ *
+ * @returns The validated health data or a ready status for a plain OK response.
+ *
+ * @throws {Error} If the probe fails or the response cannot be read as health data.
+ */
+const probeHealth = async (): Promise<HealthResponse> => {
+    const response = await fetch(`${BASE_PATH}/health`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    if (!response.ok)
+        throw new Error(`health probe returned ${response.status}`);
+
+    // The standalone readiness route returns plain OK while the managed runtime returns JSON
+    const contentType = response.headers.get("content-type");
+    if (contentType?.includes("text/plain")) {
+        if ((await response.text()).trim() === "OK")
+            return { mode: "ready", db: true };
+
+        throw new Error("Invalid health response");
+    }
+    if (!contentType?.includes("application/json"))
+        throw new Error("Invalid health response");
+
+    return HEALTH_RESPONSE_SCHEMA.parse(await response.json());
+};

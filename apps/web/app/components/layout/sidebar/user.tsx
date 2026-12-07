@@ -6,7 +6,7 @@ import {
     AvatarImage,
 } from "@repo/design-system/components/avatar";
 
-import { useUser } from "@/app/context/user/useUser";
+import { useUser } from "@/app/context/user/use-user";
 
 export const SidebarUser = () => {
     const user = useUser();
@@ -30,7 +30,7 @@ export const SidebarUser = () => {
 
             <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user?.user?.name}</span>
-                <span className="truncate text-xs text-muted-foreground">
+                <span className="text-muted-foreground truncate text-xs">
                     {user?.user?.email}
                 </span>
             </div>

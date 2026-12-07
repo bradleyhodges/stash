@@ -1,14 +1,19 @@
 "use client";
 
-import type React from "react";
-import { use, useMemo } from "react";
-
+import { type ReactElement, type ReactNode, use, useMemo } from "react";
 import { type ArcjetIpDetailsProps, RemoteIpContext } from "./ip-context-value";
 
 type RemoteIpContextProps = ArcjetIpDetailsProps & {
-    children: React.ReactNode;
+    children: ReactNode;
 };
 
+/**
+ * Publishes the projected request IP details to components rendered below the provider.
+ *
+ * @param props - The serializable request details and child components.
+ *
+ * @returns The child tree with its request IP context.
+ */
 export const RemoteIpProvider = ({
     children,
     latitude,
@@ -34,7 +39,8 @@ export const RemoteIpProvider = ({
     isTor,
     isRelay,
     ip_address,
-}: RemoteIpContextProps) => {
+}: RemoteIpContextProps): ReactElement => {
+    // Keep the context stable while the individual request details stay the same
     const value = useMemo(
         () => ({
             latitude,
@@ -95,7 +101,7 @@ export const RemoteIpProvider = ({
     );
 };
 
-export const useRemoteIp = () => {
+export const useRemoteIp = (): ArcjetIpDetailsProps => {
     const context = use(RemoteIpContext);
     if (!context)
         throw new Error("useRemoteIp must be used within RemoteIpProvider");

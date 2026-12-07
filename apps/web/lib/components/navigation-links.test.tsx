@@ -55,7 +55,7 @@ vi.mock("next/link", () => ({
     },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
-vi.mock("@/app/context/user/useUser", () => ({
+vi.mock("@/app/context/user/use-user", () => ({
     useUser: () => ({
         user: {
             name: "Test admin",

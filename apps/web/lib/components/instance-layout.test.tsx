@@ -12,7 +12,7 @@ vi.mock("@repo/design-system/components/kumo/components/sidebar", () => ({
     SidebarProvider: () => null,
     SidebarTrigger: () => null,
 }));
-vi.mock("@/app/context/breadcrumbs/provider", () => ({
+vi.mock("@/app/context/breadcrumbs", () => ({
     BreadcrumbProvider: () => null,
 }));
 vi.mock("@/app/components/layout/header/breadcrumbs", () => ({

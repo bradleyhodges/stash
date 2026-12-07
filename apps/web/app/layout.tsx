@@ -10,7 +10,7 @@ import { ActivateTextTruncateScroll } from "@/lib/activateTextTruncateScroll";
 import { ErrorBoundary } from "./components/error-boundary";
 import { HapticFeedbackBridge } from "./components/haptics/haptic-feedback-bridge";
 import { CsrfProvider } from "./context/csrf-provider";
-import { MaintenanceProvider } from "./hooks/useMaintenanceMode";
+import { MaintenanceProvider } from "./hooks/use-maintenance-mode";
 import { getCsrfToken } from "./utils/csrf";
 
 interface RootLayoutProperties {
@@ -27,7 +27,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             data-scroll-behavior="smooth"
             className={cn(
                 fonts,
-                "typeset typeset-app size-full overflow-x-hidden scroll-smooth bg-kumo-base",
+                "typeset typeset-app bg-kumo-base size-full overflow-x-hidden scroll-smooth",
             )}
             suppressHydrationWarning
         >
@@ -36,7 +36,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             </head>
             <body
                 className={cn(
-                    "relative size-full bg-kumo-base",
+                    "bg-kumo-base relative size-full",
                     font.inter.className,
                 )}
             >

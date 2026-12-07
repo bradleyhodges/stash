@@ -52,12 +52,19 @@ export interface UseRowSelectionReturn<TData> {
     isPageIndeterminate: (pageRows: TData[]) => boolean;
 }
 
-export function useRowSelection<TData>({
+/**
+ * Tracks explicit row selections across loaded slices or selects every matching row.
+ *
+ * @param options - Row identity, match count and optional load reconciliation inputs.
+ *
+ * @returns The active selection, matching counts and row or page controls.
+ */
+export const useRowSelection = <TData>({
     getRowId,
     totalCount = 0,
     loadedRows,
     loadKey = 0,
-}: UseRowSelectionOptions<TData>): UseRowSelectionReturn<TData> {
+}: UseRowSelectionOptions<TData>): UseRowSelectionReturn<TData> => {
     const [selected, setSelected] = useState<Map<string, SelectedEntry<TData>>>(
         () => new Map(),
     );
@@ -65,13 +72,17 @@ export function useRowSelection<TData>({
 
     useEffect(() => {
         if (!loadedRows) return;
+
+        // Reconcile selections only against the slice that was loaded again
         setSelected((prev) => {
             if (prev.size === 0) return prev;
+
             const present = new Map(
                 loadedRows.map((row) => [getRowId(row), row]),
             );
             const next = new Map(prev);
             let changed = false;
+
             for (const [id, entry] of prev) {
                 const fresh = present.get(id);
                 if (fresh !== undefined) {
@@ -114,8 +125,13 @@ export function useRowSelection<TData>({
         [selectAllMode, selected, getRowId],
     );
 
+    /**
+     * Toggles a row by its stable ID and exits the all-matching selection.
+     *
+     * @param row - The row to add or remove.
+     */
     const toggleRow = useCallback(
-        (row: TData) => {
+        (row: TData): void => {
             const id = getRowId(row);
             setSelected((prev) => {
                 const next = new Map(prev);
@@ -132,13 +148,19 @@ export function useRowSelection<TData>({
         [getRowId, loadKey],
     );
 
+    /**
+     * Selects the whole page unless every visible row is already selected.
+     *
+     * @param pageRows - The rows displayed on the current page.
+     */
     const togglePage = useCallback(
-        (pageRows: TData[]) => {
+        (pageRows: TData[]): void => {
             setSelected((prev) => {
                 const next = new Map(prev);
                 const allSelected = pageRows.every((row) =>
                     next.has(getRowId(row)),
                 );
+
                 for (const row of pageRows) {
                     const id = getRowId(row);
                     if (allSelected) {
@@ -155,12 +177,12 @@ export function useRowSelection<TData>({
         [getRowId, loadKey],
     );
 
-    const selectAll = useCallback(() => {
+    const selectAll = useCallback((): void => {
         setSelectAllMode(true);
         setSelected(new Map());
     }, []);
 
-    const clearSelection = useCallback(() => {
+    const clearSelection = useCallback((): void => {
         setSelected(new Map());
         setSelectAllMode(false);
     }, []);
@@ -205,4 +227,4 @@ export function useRowSelection<TData>({
         isPageSelected,
         isPageIndeterminate,
     };
-}
+};

@@ -39,7 +39,7 @@ vi.mock("@/lib/wealth/client", () => ({
     useWealth: mocks.wealth,
     useWealthCommand: () => mocks.save,
 }));
-vi.mock("@/app/context/user/useUser", () => ({
+vi.mock("@/app/context/user/use-user", () => ({
     useUser: () => ({ user: { name: "Test user" } }),
 }));
 vi.mock("@/lib/transactions/client", () => ({

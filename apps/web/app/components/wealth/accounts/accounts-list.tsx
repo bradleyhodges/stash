@@ -1,6 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 
-import { useUser } from "@/app/context/user/useUser";
+import { useUser } from "@/app/context/user/use-user";
 import type { BankAccount } from "@/lib/wealth/types";
 
 import { EmptyState } from "../shared/empty-state";
