@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import {
@@ -10,24 +8,28 @@ import {
     transactionClient,
 } from "../transaction";
 
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Verifies that payday preferences are validated and persisted without changing draft revisions. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const rollback = Symbol("rollback");
     let verified = false;
     try {
         await inTransaction(async (sql) => {
             const [installed] = await sql<
                 { installed: boolean }[]
-            >`select exists(select 1 from information_schema.columns where table_schema='public' and table_name='budget_editor_state' and column_name='payday_source') as installed`;
-            if (!installed.installed)
-                await sql.unsafe(
-                    await readFile(
-                        "../setup/supabase/migrations/20261014020005_budget_payday_default.sql",
-                        "utf8",
-                    ),
-                );
-            const user = randomUUID(),
-                other = randomUUID();
+            >`select exists (
+                select 1 from information_schema.columns
+                where table_schema='stash' and table_name='budget_editor_state'
+                    and column_name='payday_source'
+            ) as installed`;
+            assert.ok(
+                installed?.installed,
+                "Apply the database migrations before exercising payday preferences",
+            );
+
+            const user = randomUUID();
+            const other = randomUUID();
             for (const id of [user, other])
                 await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
             const [income] = await sql<
@@ -142,7 +144,8 @@ async function main() {
     console.log(
         "Verified payday preference defaults, persistence, partial updates, idempotence, unchanged draft revision, ownership and source constraints; fixtures rolled back.",
     );
-}
+};
+
 void main().catch((error) => {
     console.error(error);
     process.exitCode = 1;

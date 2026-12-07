@@ -1,15 +1,16 @@
 /** Disposable, rollback-only coverage of payoff persistence, ownership and payee defaults. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import type { LiabilityInput } from "@repo/shared/wealth/types";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { inTransaction, transactionClient } from "../transaction";
 import { saveLiability } from "../wealth/liabilities";
 
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Exercises payoff persistence and ownership in a rollback-only transaction. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const db = transactionClient();
     const rollback = Symbol("rollback");
     let verified = false;
@@ -86,10 +87,23 @@ async function main() {
             await sql`update stash.budget_assignment set merchant='' where "user"=${user} and source_key=${sourceKey}`;
             await saveLiability(sql, user, input, id);
             assert.equal((await read()).merchant, "Fixture Bank");
-            await assert.rejects(
-                save(100, other),
-                /source is no longer available/i,
-            );
+            // Bulk editor writes report inaccessible items as failures without changing either plan
+            const denied = await save(100, other);
+            assert.ok("savedSourceKeys" in denied);
+            assert.deepEqual(denied.savedSourceKeys, []);
+            assert.deepEqual(denied.failures, [
+                {
+                    kind: "item",
+                    sourceKey,
+                    error: "This source is no longer available",
+                },
+            ]);
+            const forbiddenAssignment = await sql`
+                select 1 from stash.budget_assignment
+                where "user"=${other} and source_key=${sourceKey}`;
+            assert.equal(forbiddenAssignment.length, 0);
+            assert.equal((await read()).extra, 250.25);
+
             await assert.rejects(
                 sql.savepoint(async (tx) => {
                     await tx`update stash.budget_assignment set extra_monthly_payment=-1 where "user"=${user} and source_key=${sourceKey}`;
@@ -114,5 +128,6 @@ async function main() {
     console.log(
         "Budget payoff persistence, ownership, payee defaults and rollback verified.",
     );
-}
+};
+
 void main();
