@@ -3,24 +3,23 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import Link from "next/link";
-
+import type { JSX } from "react";
 import type {
     Transaction,
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
-
 import { BankLogo } from "../shared/bank-logo";
 import { TransactionMerchantCell } from "./merchant-cell";
 import { ReviewTransaction } from "./review-dialog";
 
-export function TransactionRow({
+export const TransactionRow = ({
     transaction: row,
     categories,
 }: {
     transaction: Transaction;
     categories: TransactionCategory[];
-}) {
+}): JSX.Element => {
     const incoming = row.transfer?.direction === "incoming";
 
     return (
@@ -63,6 +62,7 @@ export function TransactionRow({
                         className="size-4 rounded-full"
                         iconClassName="size-3"
                     />
+
                     <span className="truncate">{row.accountName}</span>
                 </Link>
             </span>
@@ -79,6 +79,7 @@ export function TransactionRow({
                             style={{ backgroundColor: row.categoryColour }}
                         />
                     )}
+
                     {row.transfer || row.isTransfer ? "Transfer" : row.category}
                 </Badge>
             </span>
@@ -93,13 +94,13 @@ export function TransactionRow({
             </span>
         </div>
     );
-}
+};
 
-function TransactionAmounts({
+const TransactionAmounts = ({
     transaction: row,
 }: {
     transaction: Transaction;
-}) {
+}) => {
     const isDebit = (row.amount ?? 0) < 0;
     const isZero = (row.amount ?? 0) === 0;
 
@@ -132,4 +133,4 @@ function TransactionAmounts({
             </span>
         </>
     );
-}
+};

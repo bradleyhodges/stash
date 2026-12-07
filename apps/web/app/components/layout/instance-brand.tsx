@@ -7,11 +7,11 @@ import ProBadgeColour from "@repo/design-system/branding/stash/pro-badge@colour.
 import WordmarkColour from "@repo/design-system/branding/stash/wordmark@black.svg";
 import WordmarkWhite from "@repo/design-system/branding/stash/wordmark@white.svg";
 import Image from "next/image";
-
+import type { JSX } from "react";
 import { useInstanceEntitlements } from "@/lib/instance-services/entitlements";
 
 /** Keep the established branding while deriving membership from the core's confirmed identity. */
-export const InstanceBrand = () => {
+export const InstanceBrand = (): JSX.Element => {
     const { data } = useInstanceEntitlements();
     const confirmed = data?.confirmed === true;
 
@@ -23,24 +23,28 @@ export const InstanceBrand = () => {
                 aria-hidden={true}
                 alt=""
             />
+
             <Image
                 src={IconWhite}
                 className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
                 aria-hidden={true}
                 alt=""
             />
+
             <Image
                 src={WordmarkColour}
                 className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
                 alt="Stash"
                 aria-hidden={true}
             />
+
             <Image
                 src={WordmarkWhite}
                 className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
                 alt="Stash"
                 aria-hidden={true}
             />
+
             {confirmed && (
                 <Image
                     src={ProBadgeColour}

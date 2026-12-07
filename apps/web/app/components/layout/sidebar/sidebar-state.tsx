@@ -3,7 +3,7 @@
 import { useSidebar } from "@repo/design-system/components/sidebar";
 import { useEffect } from "react";
 
-export const SidebarState = () => {
+export const SidebarState = (): null => {
     const sidebar = useSidebar();
 
     useEffect(() => {

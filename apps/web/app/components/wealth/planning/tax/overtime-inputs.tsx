@@ -1,13 +1,16 @@
 import { Button } from "@repo/design-system/components/button";
-
+import type { JSX } from "react";
 import type { OvertimeIncome } from "@/lib/finance/tax-planning";
-
 import { FormGrid } from "../../forms/form-layout";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
 import type { TaxScenarioState } from "./use-scenario";
 
-export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
+export const TaxOvertimeInputs = ({
+    state,
+}: {
+    state: TaxScenarioState;
+}): JSX.Element => {
     const { input, update } = state;
     const updateRow = (id: string, patch: Partial<OvertimeIncome>) =>
         update(
@@ -24,6 +27,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                     <legend className="mb-3 text-sm font-medium">
                         Overtime {index + 1}
                     </legend>
+
                     <FormGrid>
                         <PlanningNumber
                             label="Hours per week"
@@ -33,6 +37,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                                 updateRow(row.id, { hours })
                             }
                         />
+
                         <PlanningNumber
                             label="Overtime rate (AUD)"
                             value={row.hourlyRate}
@@ -41,6 +46,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                                 updateRow(row.id, { hourlyRate })
                             }
                         />
+
                         <PlanningNumber
                             label="Weeks worked"
                             value={row.weeks}
@@ -50,6 +56,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                             }
                         />
                     </FormGrid>
+
                     <PlanningCheck
                         label="This overtime attracts employer super"
                         checked={row.attractsSuper}
@@ -57,6 +64,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                             updateRow(row.id, { attractsSuper })
                         }
                     />
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -73,6 +81,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                     </Button>
                 </fieldset>
             ))}
+
             <Button
                 type="button"
                 variant="secondary"
@@ -94,4 +103,4 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
             </Button>
         </div>
     );
-}
+};

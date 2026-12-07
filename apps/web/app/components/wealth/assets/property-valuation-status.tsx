@@ -3,9 +3,68 @@
 import { Timestamp } from "@repo/design-system/components/time";
 import type { PropertyValueResponse } from "@repo/shared/wealth/property-valuations";
 import type { Asset, PropertyDetails } from "@repo/shared/wealth/types";
-
 import { useInstanceEntitlements } from "@/lib/instance-services/entitlements";
 import { dateLabel, money } from "@/lib/wealth/format";
+
+/** Distinguish the provider's original AUD observation from the property's displayed financial value. */
+export const PropertyValuationStatus = ({
+    asset,
+}: {
+    asset: Asset;
+}): React.JSX.Element | null => {
+    const entitlement = useInstanceEntitlements();
+    const property = asset.property;
+    const sync = property?.valuationSync;
+    const estimate = sync?.estimate;
+    if (!property?.realestatePropertyId && !estimate) return null;
+
+    const pro =
+        entitlement.data?.confirmed === true &&
+        entitlement.data.features.includes("market_data");
+    const status = valuationStatusMessage(
+        property?.automaticValuation,
+        entitlement.isPending,
+        pro,
+        sync,
+    );
+
+    return (
+        <section
+            aria-label="Automatic property valuation"
+            className="space-y-2 border-t border-kumo-line px-5 py-4 text-sm"
+        >
+            {estimate && (
+                <PropertyEstimate
+                    estimate={estimate}
+                    currency={asset.currency}
+                />
+            )}
+
+            <p className="text-pretty text-kumo-subtle">{status}</p>
+
+            {sync?.lastCheckedAt && (
+                <p className="text-xs text-kumo-subtle">
+                    Last checked{" "}
+                    <Timestamp value={sync.lastCheckedAt} tooltip={false} />
+                    {property?.automaticValuation &&
+                        pro &&
+                        sync.nextCheckAt && (
+                            <>
+                                {sync.lastErrorCode
+                                    ? " · Retry from "
+                                    : " · Next check from "}
+
+                                <Timestamp
+                                    value={sync.nextCheckAt}
+                                    tooltip={false}
+                                />
+                            </>
+                        )}
+                </p>
+            )}
+        </section>
+    );
+};
 
 /** Explain failed checks without exposing upstream codes or suggesting that the saved value changed. */
 const failedCheckMessage = (code: string): string => {
@@ -64,83 +123,31 @@ const PropertyEstimate = ({
             <p className="font-medium text-kumo-default">
                 realestate.com.au estimate · {dateLabel(estimate.lastUpdated)}
             </p>
+
             <dl className="space-y-1 text-kumo-subtle">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <dt>Source midpoint (AUD)</dt>
+
                     <dd className="font-medium text-kumo-default tabular-nums">
                         {money(estimate.midRangeValue, "AUD", true)}
                     </dd>
                 </div>
+
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <dt>Source range (AUD)</dt>
+
                     <dd className="tabular-nums">
                         {money(estimate.lowRangeValue, "AUD", true)} to{" "}
                         {money(estimate.highRangeValue, "AUD", true)}
                     </dd>
                 </div>
             </dl>
+
             <p className="text-kumo-subtle">
                 {confidence[0]?.toUpperCase()}
                 {confidence.slice(1)} confidence
                 {currency !== "AUD" && ` · Property value is in ${currency}`}
             </p>
         </>
-    );
-};
-
-/** Distinguish the provider's original AUD observation from the property's displayed financial value. */
-export const PropertyValuationStatus = ({
-    asset,
-}: {
-    asset: Asset;
-}): React.JSX.Element | null => {
-    const entitlement = useInstanceEntitlements();
-    const property = asset.property;
-    const sync = property?.valuationSync;
-    const estimate = sync?.estimate;
-    if (!property?.realestatePropertyId && !estimate) return null;
-
-    const pro =
-        entitlement.data?.confirmed === true &&
-        entitlement.data.features.includes("market_data");
-    const status = valuationStatusMessage(
-        property?.automaticValuation,
-        entitlement.isPending,
-        pro,
-        sync,
-    );
-
-    return (
-        <section
-            aria-label="Automatic property valuation"
-            className="space-y-2 border-t border-kumo-line px-5 py-4 text-sm"
-        >
-            {estimate && (
-                <PropertyEstimate
-                    estimate={estimate}
-                    currency={asset.currency}
-                />
-            )}
-            <p className="text-pretty text-kumo-subtle">{status}</p>
-            {sync?.lastCheckedAt && (
-                <p className="text-xs text-kumo-subtle">
-                    Last checked{" "}
-                    <Timestamp value={sync.lastCheckedAt} tooltip={false} />
-                    {property?.automaticValuation &&
-                        pro &&
-                        sync.nextCheckAt && (
-                            <>
-                                {sync.lastErrorCode
-                                    ? " · Retry from "
-                                    : " · Next check from "}
-                                <Timestamp
-                                    value={sync.nextCheckAt}
-                                    tooltip={false}
-                                />
-                            </>
-                        )}
-                </p>
-            )}
-        </section>
     );
 };

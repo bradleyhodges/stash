@@ -5,9 +5,11 @@ import { IconBuildingBank } from "@tabler/icons-react";
 import Image from "next/image";
 import { fromUrl, ParseResultType, parseDomain } from "parse-domain";
 import { type ReactElement, useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { getSafeImageSource } from "@/lib/wealth/image-source";
+
+const MAX_CACHED_LOGO_HOSTS = 256;
+const LOGO_DOMAINS = new Map<string, string | null>();
 
 type BankLogoProps = {
     src?: string | null;
@@ -53,6 +55,7 @@ export const BankLogo = ({
                 className={cn("size-4 text-gray-500", iconClassName)}
                 aria-hidden="true"
             />
+
             {candidates.length > 0 && (
                 <LogoImage
                     key={JSON.stringify(candidates)}
@@ -76,9 +79,7 @@ const LogoImage = ({
     const [loadedSource, setLoadedSource] = useState<string | null>(null);
     const source = candidates[candidateIndex];
 
-    if (!source) {
-        return null;
-    }
+    if (!source) return null;
 
     const isLoaded = loadedSource === source;
 
@@ -151,22 +152,35 @@ const getLogoCandidates = (
     ];
 };
 
-/** Reduce provider asset hosts to a registered domain using the public suffix parser. */
+/**
+ * Resolves the registered domain for a safe external logo source.
+ *
+ * @param source - The validated image path or URL.
+ * @returns The registered domain, if the public suffix parser recognizes one.
+ */
 const getRootDomain = (source: string | null): string | null => {
-    if (!source || source.startsWith("/")) {
-        return null;
+    if (!source || source.startsWith("/")) return null;
+
+    // Many rows share an institution host even when the image paths and queries differ
+    const host = fromUrl(source);
+    if (typeof host !== "string") return null;
+
+    const cached = LOGO_DOMAINS.get(host);
+    if (cached !== undefined) return cached;
+
+    const result = parseDomain(host);
+    const domain =
+        result.type === ParseResultType.Listed && result.domain !== undefined
+            ? `${result.domain}.${result.topLevelDomains.join(".")}`
+            : null;
+
+    // Hold a bounded set of hostnames and cache unlisted results as well
+    if (LOGO_DOMAINS.size >= MAX_CACHED_LOGO_HOSTS) {
+        const oldest = LOGO_DOMAINS.keys().next();
+        if (!oldest.done) LOGO_DOMAINS.delete(oldest.value);
     }
 
-    const parseResult = parseDomain(fromUrl(source));
+    LOGO_DOMAINS.set(host, domain);
 
-    if (
-        parseResult.type === ParseResultType.Listed &&
-        parseResult.domain !== undefined
-    ) {
-        const { domain, topLevelDomains } = parseResult;
-
-        return `${domain}.${topLevelDomains.join(".")}`;
-    }
-
-    return null;
+    return domain;
 };

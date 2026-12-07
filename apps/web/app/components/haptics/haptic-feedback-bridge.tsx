@@ -3,14 +3,13 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useWebHaptics } from "web-haptics/react";
-
 import {
     type HapticType,
     interactionHaptic,
     isPlainActivation,
     nearestSlider,
+    SLIDER_KEYS,
     sliderHaptic,
-    sliderKeys,
     sliderValue,
 } from "./interaction";
 import { WEB_HAPTICS_OPTIONS } from "./options";
@@ -20,7 +19,7 @@ interface SliderGesture {
     initialValue: string;
 }
 
-export function HapticFeedbackBridge() {
+export const HapticFeedbackBridge = (): null => {
     const { trigger: pulse, cancel } = useWebHaptics(WEB_HAPTICS_OPTIONS);
 
     useEffect(() => {
@@ -35,15 +34,21 @@ export function HapticFeedbackBridge() {
                 type &&
                 !reducedMotion.matches &&
                 document.visibilityState !== "hidden"
-            ) {
+            )
                 void pulse(type);
-            }
         };
         const onPreferenceChange = () => {
             if (reducedMotion.matches || document.visibilityState === "hidden")
                 cancel();
         };
-        const onClick = (event: MouseEvent) => {
+
+        /**
+         * Handles ordinary activations outside sliders, whose gestures are tracked
+         * separately.
+         *
+         * @param event - The bubbled click event.
+         */
+        const onClick = (event: MouseEvent): void => {
             if (!isPlainActivation(event) || nearestSlider(event.target))
                 return;
             trigger(interactionHaptic(event.composedPath()));
@@ -52,21 +57,31 @@ export function HapticFeedbackBridge() {
             if (
                 gesture?.slider.isConnected &&
                 gesture.initialValue !== sliderValue(gesture.slider)
-            ) {
+            )
                 trigger(sliderHaptic(gesture.slider));
-            }
         };
-        const onPointerDown = (event: PointerEvent) => {
+
+        /**
+         * Records the slider value before a primary-button gesture can change it.
+         *
+         * @param event - The pointer event beginning a gesture.
+         */
+        const onPointerDown = (event: PointerEvent): void => {
             const slider = nearestSlider(event.target);
-            if (slider && event.button === 0) {
+            if (slider && event.button === 0)
                 pointerGesture = {
                     slider,
                     initialValue: sliderValue(slider),
                     pointerId: event.pointerId,
                 };
-            }
         };
-        const onPointerUp = (event: PointerEvent) => {
+
+        /**
+         * Completes the matching slider gesture and clears its pointer state.
+         *
+         * @param event - The pointer event ending the gesture.
+         */
+        const onPointerUp = (event: PointerEvent): void => {
             if (pointerGesture?.pointerId !== event.pointerId) return;
             if (isPlainActivation(event)) finishSlider(pointerGesture);
             pointerGesture = null;
@@ -74,14 +89,27 @@ export function HapticFeedbackBridge() {
         const onPointerCancel = () => {
             pointerGesture = null;
         };
-        const onKeyDown = (event: KeyboardEvent) => {
+
+        /**
+         * Captures the initial slider value once so key repeats produce one completed
+         * gesture.
+         *
+         * @param event - The key press targeting the control.
+         */
+        const onKeyDown = (event: KeyboardEvent): void => {
             const slider = nearestSlider(event.target);
-            if (slider && sliderKeys.has(event.key) && !keyboardGesture) {
+            if (slider && SLIDER_KEYS.has(event.key) && !keyboardGesture)
                 keyboardGesture = { slider, initialValue: sliderValue(slider) };
-            }
         };
-        const onKeyUp = (event: KeyboardEvent) => {
-            if (!sliderKeys.has(event.key)) return;
+
+        /**
+         * Finishes a keyboard gesture when its adjustment key is released on the same
+         * slider.
+         *
+         * @param event - The key release targeting the control.
+         */
+        const onKeyUp = (event: KeyboardEvent): void => {
+            if (!SLIDER_KEYS.has(event.key)) return;
             if (
                 isPlainActivation(event) &&
                 keyboardGesture?.slider === nearestSlider(event.target)
@@ -148,4 +176,4 @@ export function HapticFeedbackBridge() {
     }, [pulse, cancel]);
 
     return null;
-}
+};

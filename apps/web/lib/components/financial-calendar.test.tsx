@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, type ReactNode } from "react";
+import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { CalendarPreferences } from "../../app/components/settings/preferences/calendar";
 import { DaysInQuarter } from "../../app/components/wealth/overview/days-in-quarter";
 import { CsrfProvider } from "../../app/context/csrf-provider";
+import { useCalendarPreferences } from "../wealth/calendar-preferences";
 
 // Exercise the form's edits, saving and cache behavior with native input events.
 // The shared select controls have their own keyboard/portal coverage.
@@ -68,6 +69,10 @@ let root: Root;
 let container: HTMLDivElement;
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
+const Quarter = (): ReactElement => (
+    <DaysInQuarter query={useCalendarPreferences()} />
+);
+
 /** Flush React Query's notification timer without advancing the calendar. */
 const flush = async () => {
     await act(async () => {
@@ -75,18 +80,24 @@ const flush = async () => {
     });
 };
 
-/** Mount real query and CSRF providers so settings and overview share persisted state. */
-const render = async (settings = false) => {
+/**
+ * Mounts the real providers so settings and overview share persisted state.
+ *
+ * @param settings - Whether to mount the settings editor alongside the countdown.
+ */
+const render = async (settings: boolean = false): Promise<void> => {
     await act(async () =>
         root.render(
             <QueryClientProvider client={cache}>
                 <CsrfProvider csrfToken={"a".repeat(128)}>
-                    <DaysInQuarter />
+                    <Quarter />
+
                     {settings && <CalendarPreferences />}
                 </CsrfProvider>
             </QueryClientProvider>,
         ),
     );
+
     await flush();
 };
 

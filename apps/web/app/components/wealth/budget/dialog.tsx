@@ -1,13 +1,13 @@
 "use client";
+
 import { Button } from "@repo/design-system/components/button";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Budget, Frequency } from "@/lib/wealth/types";
-
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -18,14 +18,20 @@ import { fieldNumber, fieldText, today } from "../forms/values";
 import { LoadState } from "../shared/load-state";
 import { BudgetCalendarOptions } from "./calendar-options";
 
-export function BudgetDialog({
+/**
+ * Edits a budget record while preserving the calendar and reminder settings already saved
+ * with it.
+ *
+ * @param props - The existing budget record, direction and shared dialog controls.
+ */
+export const BudgetDialog = ({
     budget,
     direction = "expense",
     ...control
 }: {
     budget?: Budget;
     direction?: Budget["direction"];
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
     const plan = useBudgetPlan();
     const entry = plan.data?.entries.find(
@@ -99,6 +105,7 @@ export function BudgetDialog({
                     retry={() => void plan.refetch()}
                 />
             )}
+
             <Field
                 name="name"
                 label="Name"
@@ -107,6 +114,7 @@ export function BudgetDialog({
                 placeholder="e.g. Electricity"
                 required
             />
+
             <FormGrid>
                 <SelectField
                     name="direction"
@@ -114,8 +122,10 @@ export function BudgetDialog({
                     defaultValue={budget?.direction ?? direction}
                 >
                     <option value="expense">Expense</option>
+
                     <option value="income">Other income</option>
                 </SelectField>
+
                 <RecurringAmount
                     name="amount"
                     label="Amount"
@@ -124,8 +134,10 @@ export function BudgetDialog({
                     min="0.01"
                 />
             </FormGrid>
+
             <FormGrid>
                 <CurrencyField value={budget?.currency} />
+
                 <Field
                     name="nextDue"
                     label="Next due date"
@@ -134,18 +146,21 @@ export function BudgetDialog({
                     required
                 />
             </FormGrid>
+
             <Field
                 name="additionalDates"
                 label="Additional payment dates"
                 placeholder="YYYY-MM-DD, YYYY-MM-DD"
                 defaultValue={budget?.additionalDates?.join(", ")}
             />
+
             <Field
                 name="excludedDates"
                 label="Skipped payment dates"
                 placeholder="YYYY-MM-DD, YYYY-MM-DD"
                 defaultValue={budget?.excludedDates?.join(", ")}
             />
+
             <BudgetCalendarOptions
                 showInBillsCalendar={showInBillsCalendar}
                 notifyUpcomingPayments={notifyUpcomingPayments}
@@ -154,4 +169,4 @@ export function BudgetDialog({
             />
         </EntryDialog>
     );
-}
+};

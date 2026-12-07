@@ -4,11 +4,11 @@ import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import type { BillPaymentPrefill } from "@repo/shared/budget-matching/types";
+import type { JSX } from "react";
 import { useId } from "react";
-
 import { dateLabel, money } from "@/lib/wealth/format";
 
-export function BillPrefillConfirmation({
+export const BillPrefillConfirmation = ({
     prefill,
     current,
     selected,
@@ -28,7 +28,7 @@ export function BillPrefillConfirmation({
     count: number;
     onBack: () => void;
     onKeep: () => void;
-}) {
+}): JSX.Element => {
     const id = useId();
     const fields: {
         key: keyof BillPaymentPrefill;
@@ -78,6 +78,7 @@ export function BillPrefillConfirmation({
                 {count === 1 ? "payment" : "payments"}. Only checked values will
                 replace your current bill details.
             </p>
+
             <div className="divide-y divide-kumo-line">
                 {fields
                     .filter((field) => prefill[field.key] != null)
@@ -95,6 +96,7 @@ export function BillPrefillConfirmation({
                                 }
                                 className="mt-0.5"
                             />
+
                             <div className="min-w-0 flex-1 space-y-2">
                                 <label
                                     htmlFor={`${id}-${field.key}`}
@@ -102,24 +104,29 @@ export function BillPrefillConfirmation({
                                 >
                                     {field.label}
                                 </label>
+
                                 <dl className="grid grid-cols-2 gap-x-4 text-sm">
                                     <div className="min-w-0">
                                         <dt className="text-xs text-kumo-subtle">
                                             Current
                                         </dt>
+
                                         <dd className="mt-1 wrap-break-word tabular-nums">
                                             {field.current}
                                         </dd>
                                     </div>
+
                                     <div className="min-w-0">
                                         <dt className="text-xs text-kumo-subtle">
                                             Suggested
                                         </dt>
+
                                         <dd className="mt-1 font-medium wrap-break-word tabular-nums">
                                             {field.suggested}
                                         </dd>
                                     </div>
                                 </dl>
+
                                 {field.hint && (
                                     <p className="text-xs text-kumo-subtle">
                                         {field.hint}
@@ -129,6 +136,7 @@ export function BillPrefillConfirmation({
                         </div>
                     ))}
             </div>
+
             <p className="text-xs text-kumo-subtle">
                 {prefill.frequency
                     ? "The schedule is an estimate from the gaps between selected payments."
@@ -138,14 +146,16 @@ export function BillPrefillConfirmation({
                         ? "Select at least two payments to suggest a cadence and next due date. Your existing schedule will stay as it is."
                         : "These payments do not show a consistent schedule. Your existing schedule will stay as it is."}
             </p>
+
             <div className="flex flex-wrap gap-2">
                 <Button variant="ghost" onClick={onBack}>
                     Back to matching
                 </Button>
+
                 <Button type="submit" variant="secondary" onClick={onKeep}>
                     Use rule only
                 </Button>
             </div>
         </div>
     );
-}
+};

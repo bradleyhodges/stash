@@ -6,12 +6,18 @@ import {
     Timestamp,
     useDisplayFormats,
 } from "@repo/design-system/components/time";
+import type { JSX } from "react";
 import { useId } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
 import { AccountLabel } from "../shared/account-label";
 
-export function PaymentChoice({
+/**
+ * Links a selectable bank payment to its date, amount and merchant or description.
+ *
+ * @param props - The payment record, selected state and toggle callback.
+ */
+export const PaymentChoice = ({
     row,
     checked,
     disabled,
@@ -21,7 +27,7 @@ export function PaymentChoice({
     checked: boolean;
     disabled?: boolean;
     onCheckedChange: (checked: boolean) => void;
-}) {
+}): JSX.Element => {
     const id = useId();
     const display = useDisplayFormats();
     const date = row.date ? dayjs(row.date) : null;
@@ -60,6 +66,7 @@ export function PaymentChoice({
                             tooltip={false}
                         />
                     </span>
+
                     <AccountLabel
                         className="gap-1 leading-none"
                         name={row.accountName}
@@ -73,4 +80,4 @@ export function PaymentChoice({
             </span>
         </label>
     );
-}
+};

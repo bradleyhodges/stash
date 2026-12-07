@@ -1,7 +1,6 @@
 "use client";
 
-import type { ComponentType } from "react";
-
+import type { ComponentType, JSX } from "react";
 import { DatabaseStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/database";
 import { FinancialAdviceStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/financial-advice";
 import { FinishStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/finish";
@@ -14,7 +13,6 @@ import { StashProStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/ser
 import { SettingsStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/settings";
 import { UserStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/user";
 import { useSetupStore } from "@/app/state/setup";
-
 import { RestoreProStep, RestoreUploadStep } from "./restore-step";
 import { SETUP_STEPS, type SetupStepId } from "./step-config";
 import { StepTransition } from "./step-transition";
@@ -35,7 +33,11 @@ const STEP_COMPONENTS = {
     "restore-stash-pro": RestoreProStep,
 } satisfies Record<SetupStepId, ComponentType>;
 
-export const SetupSteps = () => {
+/**
+ * Selects the step for the stored setup position and passes the navigation direction into
+ * its transition.
+ */
+export const SetupSteps = (): JSX.Element => {
     const currentStep = useSetupStore((state) => state.currentStep);
     const transitionDirection = useSetupStore(
         (state) => state.transitionDirection,

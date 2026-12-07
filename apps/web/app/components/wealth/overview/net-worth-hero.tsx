@@ -25,144 +25,6 @@ import { ToneBadge } from "../shared/visuals";
 import { NetWorthPlot } from "./charts";
 
 /**
- * A compact segmented control for the chart period.
- *
- * Buttons expose their state through `aria-pressed` and name the region they
- * control, matching the history page's period selector.
- *
- * @param props.value - The selected period.
- * @param props.onChange - Selects a period.
- * @param props.controls - The id of the chart region being controlled.
- */
-const RangeToggle = ({
-    value,
-    onChange,
-    controls,
-    className,
-}: {
-    value: NetWorthRange;
-    onChange: (range: NetWorthRange) => void;
-    controls: string;
-    className?: string;
-}) => (
-    <div
-        role="group"
-        aria-label="Net worth period"
-        className={cn("bg-accent flex rounded-xl p-0.5", className)}
-    >
-        {NET_WORTH_RANGES.map((range) => (
-            <button
-                key={range.value}
-                type="button"
-                aria-pressed={value === range.value}
-                aria-controls={controls}
-                onClick={() => onChange(range.value)}
-                className={cn(
-                    "focus-visible:outline-primary h-7.5 min-h-[unset]! min-w-11 rounded-md px-2.5 font-sans text-xs font-bold transition-[color,background-color] duration-150 focus-visible:outline-2 2xl:min-w-12.5",
-                    value === range.value
-                        ? "bg-white text-black"
-                        : "text-kumo-subtle hover:text-foreground hover:bg-gray-300/30",
-                )}
-            >
-                {range.label}
-                <span className="sr-only">, {range.description}</span>
-            </button>
-        ))}
-    </div>
-);
-
-/** Shows the signed movement and its starting date for a comparable period. */
-const NetWorthMovement = ({
-    change,
-    currency,
-}: {
-    change: NetWorthChange;
-    currency: string;
-}): ReactElement => {
-    const falling = change.amount < 0;
-    const Icon = falling ? IconTrendingDown : IconTrendingUp;
-    const amount = money(Math.abs(change.amount), currency, true);
-
-    // A zero starting balance has no meaningful percentage comparison.
-    const percentage =
-        change.percent === null
-            ? ""
-            : ` (${percent(Math.abs(change.percent))})`;
-
-    return (
-        <>
-            <ToneBadge tone={falling ? "amber" : "green"}>
-                <Icon className="size-3.5" aria-hidden="true" />
-                {change.amount === 0
-                    ? "No change"
-                    : `${falling ? "−" : "+"}${amount}${percentage}`}
-            </ToneBadge>
-            <span className="text-kumo-subtle">
-                since {dateLabel(change.from)}
-            </span>
-        </>
-    );
-};
-
-/** Displays the selected history or explains why it has too few points to chart. */
-const NetWorthHistory = ({
-    trend,
-    range,
-    currency,
-    snapshots,
-}: {
-    trend: NetWorthTrend;
-    range: NetWorthRange;
-    currency: string;
-    snapshots: Snapshot[];
-}): ReactElement => {
-    const { points, change } = trend;
-
-    // Incomplete series still have a chart, with a factual date range for screen readers.
-    if (points.length > 1)
-        return (
-            <>
-                <NetWorthPlot
-                    points={points}
-                    currency={currency}
-                    range={range}
-                />
-                <p className="sr-only">
-                    {change
-                        ? `Net worth moved from ${money(points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`
-                        : `Saved totals run from ${dateLabel(points[0]?.date)} to ${dateLabel(points.at(-1)?.date)} and include missing or older values.`}
-                </p>
-            </>
-        );
-
-    // Offer a longer period only when all-history data can fill an empty selection.
-    const outsideRange =
-        points.length === 0 &&
-        range !== "all" &&
-        netWorthTrend(snapshots, "all", currency).points.length > 0;
-    const title =
-        points.length === 1
-            ? "Your first saved total"
-            : outsideRange
-              ? "No snapshots in this period"
-              : "Your history is starting";
-
-    return (
-        <div className="border-kumo-line bg-kumo-tint/20 flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 text-center sm:min-h-64">
-            <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-                <IconChartLine className="size-6" aria-hidden="true" />
-            </span>
-            <p className="text-sm font-medium">{title}</p>
-            <p className="text-kumo-subtle max-w-sm text-sm leading-5">
-                {outsideRange
-                    ? "Choose a longer period to see more of your recorded history."
-                    : "Stash saves your net worth each day. A chart appears once there are two saved dates."}
-            </p>
-        </div>
-    );
-};
-
-/**
  * The overview's lead section: net worth, its trend and what makes it up.
  *
  * The headline uses the live summary total. History includes all saved totals,
@@ -203,9 +65,10 @@ export const NetWorthHero = ({
             <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2">
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-1">
-                        <SectionTitle className="text-kumo-subtle font-medium">
+                        <SectionTitle className="font-medium text-kumo-subtle">
                             Your net worth
                         </SectionTitle>
+
                         <InfoPopover
                             className="text-gray-400"
                             title="Net worth"
@@ -224,12 +87,14 @@ export const NetWorthHero = ({
                     <div className="flex flex-row items-center gap-4">
                         <p className="text-4xl leading-none font-semibold tracking-[-0.055em] sm:text-5xl">
                             <span className="sr-only">{netWorthValue}</span>
+
                             <span aria-hidden="true">
                                 <TextMorph className="leading-inherit tracking-[-0.055em] text-inherit">
                                     {whole}
                                 </TextMorph>
+
                                 {fraction && (
-                                    <span className="text-kumo-subtle text-2xl tracking-[-0.035em]">
+                                    <span className="text-2xl tracking-[-0.035em] text-kumo-subtle">
                                         .
                                         <NumberTicker
                                             value={fraction}
@@ -278,6 +143,7 @@ export const NetWorthHero = ({
                             balances and valuations to improve future snapshots.
                         </p>
                     )} */}
+
                     {/* {partial && (
                         <p className="mt-3 text-sm text-kumo-subtle">
                             Showing recent snapshots.{" "}
@@ -289,5 +155,149 @@ export const NetWorthHero = ({
                 </div>
             </div>
         </section>
+    );
+};
+
+/**
+ * A compact segmented control for the chart period.
+ *
+ * Buttons expose their state through `aria-pressed` and name the region they
+ * control, matching the history page's period selector.
+ *
+ * @param props.value - The selected period.
+ * @param props.onChange - Selects a period.
+ * @param props.controls - The id of the chart region being controlled.
+ */
+const RangeToggle = ({
+    value,
+    onChange,
+    controls,
+    className,
+}: {
+    value: NetWorthRange;
+    onChange: (range: NetWorthRange) => void;
+    controls: string;
+    className?: string;
+}) => (
+    <div
+        role="group"
+        aria-label="Net worth period"
+        className={cn("flex rounded-xl bg-accent p-0.5", className)}
+    >
+        {NET_WORTH_RANGES.map((range) => (
+            <button
+                key={range.value}
+                type="button"
+                aria-pressed={value === range.value}
+                aria-controls={controls}
+                onClick={() => onChange(range.value)}
+                className={cn(
+                    "h-7.5 min-h-[unset]! min-w-11 rounded-md px-2.5 font-sans text-xs font-bold transition-[color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-primary 2xl:min-w-12.5",
+                    value === range.value
+                        ? "bg-white text-black"
+                        : "text-kumo-subtle hover:bg-gray-300/30 hover:text-foreground",
+                )}
+            >
+                {range.label}
+
+                <span className="sr-only">, {range.description}</span>
+            </button>
+        ))}
+    </div>
+);
+
+/** Shows the signed movement and its starting date for a comparable period. */
+const NetWorthMovement = ({
+    change,
+    currency,
+}: {
+    change: NetWorthChange;
+    currency: string;
+}): ReactElement => {
+    const falling = change.amount < 0;
+    const Icon = falling ? IconTrendingDown : IconTrendingUp;
+    const amount = money(Math.abs(change.amount), currency, true);
+
+    // A zero starting balance has no meaningful percentage comparison.
+    const percentage =
+        change.percent === null
+            ? ""
+            : ` (${percent(Math.abs(change.percent))})`;
+
+    return (
+        <>
+            <ToneBadge tone={falling ? "amber" : "green"}>
+                <Icon className="size-3.5" aria-hidden="true" />
+
+                {change.amount === 0
+                    ? "No change"
+                    : `${falling ? "−" : "+"}${amount}${percentage}`}
+            </ToneBadge>
+
+            <span className="text-kumo-subtle">
+                since {dateLabel(change.from)}
+            </span>
+        </>
+    );
+};
+
+/** Displays the selected history or explains why it has too few points to chart. */
+const NetWorthHistory = ({
+    trend,
+    range,
+    currency,
+    snapshots,
+}: {
+    trend: NetWorthTrend;
+    range: NetWorthRange;
+    currency: string;
+    snapshots: Snapshot[];
+}): ReactElement => {
+    const { points, change } = trend;
+
+    // Incomplete series still have a chart, with a factual date range for screen readers.
+    if (points.length > 1)
+        return (
+            <>
+                <NetWorthPlot
+                    points={points}
+                    currency={currency}
+                    range={range}
+                />
+
+                <p className="sr-only">
+                    {change
+                        ? `Net worth moved from ${money(points[0]?.value, currency, true)} on ${dateLabel(change.from)} to ${money(points.at(-1)?.value, currency, true)} on ${dateLabel(change.to)}.`
+                        : `Saved totals run from ${dateLabel(points[0]?.date)} to ${dateLabel(points.at(-1)?.date)} and include missing or older values.`}
+                </p>
+            </>
+        );
+
+    // Offer a longer period only when all-history data can fill an empty selection.
+    const outsideRange =
+        points.length === 0 &&
+        range !== "all" &&
+        netWorthTrend(snapshots, "all", currency).points.length > 0;
+    const title =
+        points.length === 1
+            ? "Your first saved total"
+            : outsideRange
+              ? "No snapshots in this period"
+              : "Your history is starting";
+
+    return (
+        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-kumo-line bg-kumo-tint/20 px-6 text-center sm:min-h-64">
+            <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
+                <IconChartLine className="size-6" aria-hidden="true" />
+            </span>
+
+            <p className="text-sm font-medium">{title}</p>
+
+            <p className="max-w-sm text-sm leading-5 text-kumo-subtle">
+                {outsideRange
+                    ? "Choose a longer period to see more of your recorded history."
+                    : "Stash saves your net worth each day. A chart appears once there are two saved dates."}
+            </p>
+        </div>
     );
 };

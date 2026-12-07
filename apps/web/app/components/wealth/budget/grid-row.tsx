@@ -23,22 +23,32 @@ import {
 } from "@repo/shared/budget/editor-types";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "motion/react";
-
+import type { JSX } from "react";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
-
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetGridRowActions } from "./grid-row-actions";
+import { PERIOD_FACTOR } from "./period-factor";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetPriorityIcon } from "./priority-icon";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
-export { periodFactor } from "./period-factor";
+const COLUMN_CLASSES: Partial<Record<BudgetColumn, string>> = {
+    amount: "tabular-nums text-right",
+    percent: "tabular-nums text-center",
+    monthly: "tabular-nums",
+    weekly: "tabular-nums",
+    yearly: "tabular-nums",
+};
 
-import { periodFactor } from "./period-factor";
-
-export function BudgetGridRow({
+/**
+ * Binds a budget entry to its sortable row and resolves matching, account and expense share
+ * labels.
+ *
+ * @param props - The displayed entry, order, columns and plan.
+ */
+export const BudgetGridRow = ({
     entry,
     index,
     columns,
@@ -48,7 +58,7 @@ export function BudgetGridRow({
     index: number;
     columns: BudgetColumn[];
     plan: AllocationPlan;
-}) {
+}): JSX.Element => {
     const editor = useBudgetEditor();
     const reduced = useReducedMotion();
     const { ref, handleRef, isDragging } = useSortable({
@@ -117,13 +127,13 @@ export function BudgetGridRow({
             </td>
         </tr>
     );
-}
+};
 
-function capitalizeFirstLetter(str: string) {
+const capitalizeFirstLetter = (str: string) => {
     if (!str) return ""; // Handle empty strings
 
     return str.charAt(0).toUpperCase() + str.slice(1);
-}
+};
 
 interface BudgetGridCellProps {
     account: AllocationPlan["accounts"][number] | undefined;
@@ -134,14 +144,14 @@ interface BudgetGridCellProps {
     plan: AllocationPlan;
 }
 
-function BudgetGridCell({
+const BudgetGridCell = ({
     column,
     entry,
     plan,
     account,
     status,
     expenseShare,
-}: BudgetGridCellProps) {
+}: BudgetGridCellProps) => {
     let content: React.ReactNode;
     switch (column) {
         case "merchant":
@@ -173,11 +183,11 @@ function BudgetGridCell({
     }
 
     return (
-        <td className={cn("px-3 py-1", columnClasses[column])}>{content}</td>
+        <td className={cn("px-3 py-1", COLUMN_CLASSES[column])}>{content}</td>
     );
-}
+};
 
-function BudgetMerchantCell({ entry }: { entry: RoutedEntry }) {
+const BudgetMerchantCell = ({ entry }: { entry: RoutedEntry }) => {
     return entry.direction === "income" ? (
         <span className="text-center text-kumo-subtle">—</span>
     ) : entry?.merchant ? (
@@ -189,41 +199,39 @@ function BudgetMerchantCell({ entry }: { entry: RoutedEntry }) {
             Not set
         </span>
     );
-}
+};
 
-function BudgetCadenceCell({ entry }: { entry: RoutedEntry }) {
-    return (
-        <Badge
-            className={cn(
-                "whitespace-nowrap",
-                entry.frequency === "week" &&
-                    "bg-green-100/80 text-green-800 dark:bg-green-950 dark:text-green-300",
-                entry.frequency === "fortnight" &&
-                    "bg-blue-100/80 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
-                entry.frequency === "month" &&
-                    "bg-purple-100/80 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
-                entry.frequency === "quarter" &&
-                    "bg-red-100/80 text-red-800 dark:bg-red-950 dark:text-red-300",
-                entry.frequency === "year" &&
-                    "bg-yellow-100/80 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
-                entry.frequency === "four-weeks" &&
-                    "bg-fuchsia-100/80 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300",
-                entry.frequency === "two-months" &&
-                    "bg-teal-100/80 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
-                entry.frequency === "twice-monthly" &&
-                    "bg-sky-100/80 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-            )}
-        >
-            {PLAN_FREQUENCIES[entry.frequency]}
-        </Badge>
-    );
-}
+const BudgetCadenceCell = ({ entry }: { entry: RoutedEntry }) => (
+    <Badge
+        className={cn(
+            "whitespace-nowrap",
+            entry.frequency === "week" &&
+                "bg-green-100/80 text-green-800 dark:bg-green-950 dark:text-green-300",
+            entry.frequency === "fortnight" &&
+                "bg-blue-100/80 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+            entry.frequency === "month" &&
+                "bg-purple-100/80 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+            entry.frequency === "quarter" &&
+                "bg-red-100/80 text-red-800 dark:bg-red-950 dark:text-red-300",
+            entry.frequency === "year" &&
+                "bg-yellow-100/80 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
+            entry.frequency === "four-weeks" &&
+                "bg-fuchsia-100/80 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300",
+            entry.frequency === "two-months" &&
+                "bg-teal-100/80 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+            entry.frequency === "twice-monthly" &&
+                "bg-sky-100/80 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+        )}
+    >
+        {PLAN_FREQUENCIES[entry.frequency]}
+    </Badge>
+);
 
-function BudgetExpenseShareCell({
+const BudgetExpenseShareCell = ({
     expenseShare,
 }: {
     expenseShare: number | null;
-}) {
+}) => {
     return expenseShare === null ? (
         <span className="whitespace-nowrap">—</span>
     ) : (
@@ -247,9 +255,9 @@ function BudgetExpenseShareCell({
             </TooltipContent>
         </Tooltip>
     );
-}
+};
 
-function BudgetAmountCell({
+const BudgetAmountCell = ({
     column,
     entry,
     plan,
@@ -257,34 +265,32 @@ function BudgetAmountCell({
     column: "amount" | "monthly" | "weekly" | "yearly";
     entry: RoutedEntry;
     plan: AllocationPlan;
-}) {
-    return (
-        <span
-            className={cn(
-                "whitespace-nowrap",
-                entry.direction === "income" &&
-                    "text-emerald-700 dark:text-emerald-400",
-            )}
-        >
-            {entry.amount === null
-                ? "Not set"
-                : money(
-                      column === "amount"
-                          ? entry.amount
-                          : (entry.amount * ANNUAL_PAYMENTS[entry.frequency]) /
-                                periodFactor[column],
-                      entry.currency,
-                      !(plan.editor?.showCents ?? true),
-                  )}
-        </span>
-    );
-}
+}) => (
+    <span
+        className={cn(
+            "whitespace-nowrap",
+            entry.direction === "income" &&
+                "text-emerald-700 dark:text-emerald-400",
+        )}
+    >
+        {entry.amount === null
+            ? "Not set"
+            : money(
+                  column === "amount"
+                      ? entry.amount
+                      : (entry.amount * ANNUAL_PAYMENTS[entry.frequency]) /
+                            PERIOD_FACTOR[column],
+                  entry.currency,
+                  !(plan.editor?.showCents ?? true),
+              )}
+    </span>
+);
 
-function BudgetAccountCell({
+const BudgetAccountCell = ({
     account,
 }: {
     account: AllocationPlan["accounts"][number] | undefined;
-}) {
+}) => {
     return account ? (
         <span className="flex max-w-56 min-w-36 items-center gap-1">
             <BankLogo
@@ -293,6 +299,7 @@ function BudgetAccountCell({
                 className="size-4 rounded-full"
                 iconClassName="size-3"
             />
+
             <span className="truncate" title={account.name}>
                 {account.name}
             </span>
@@ -300,9 +307,9 @@ function BudgetAccountCell({
     ) : (
         <span className="whitespace-nowrap text-kumo-subtle">Not assigned</span>
     );
-}
+};
 
-function BudgetPriorityCell({ entry }: { entry: RoutedEntry }) {
+const BudgetPriorityCell = ({ entry }: { entry: RoutedEntry }) => {
     return entry.direction === "income" ? (
         <span className="text-center text-kumo-subtle">—</span>
     ) : (
@@ -320,18 +327,19 @@ function BudgetPriorityCell({ entry }: { entry: RoutedEntry }) {
             )}
         >
             <BudgetPriorityIcon priority={entry.priority} />
+
             {BUDGET_PRIORITIES[entry.priority ?? "flexible"]}
         </Badge>
     );
-}
+};
 
-function BudgetStatusCell({
+const BudgetStatusCell = ({
     entry,
     status,
 }: {
     entry: RoutedEntry;
     status: string;
-}) {
+}) => {
     return entry.direction === "income" ? (
         <span className="text-center text-kumo-subtle">—</span>
     ) : (
@@ -351,6 +359,7 @@ function BudgetStatusCell({
             {status === "paid" && (
                 <IconCheck aria-hidden="true" className="size-3.5" />
             )}
+
             {status === "needs_matching"
                 ? "Needs matching"
                 : status === "paid"
@@ -358,9 +367,9 @@ function BudgetStatusCell({
                   : "Not paid this month"}
         </span>
     );
-}
+};
 
-function BudgetEntryName({
+const BudgetEntryName = ({
     currency,
     entry,
     editor,
@@ -370,58 +379,47 @@ function BudgetEntryName({
     entry: RoutedEntry;
     editor: ReturnType<typeof useBudgetEditor>;
     handleRef: ReturnType<typeof useSortable>["handleRef"];
-}) {
-    return (
-        <td className="min-w-56 px-3 py-1">
-            <div className="flex items-center gap-1">
-                {/* A mounted handle keeps dnd-kit accessibility attributes off the table row. */}
-                <Button
-                    ref={handleRef}
-                    variant="ghost"
-                    shape="square"
-                    hidden={!editor.editing}
-                    disabled={!editor.editing || editor.saving}
-                    aria-label={`Move ${entry.name}`}
-                    className={cn(
-                        "ml-6 min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
-                        !editor.editing && "hidden",
-                    )}
-                    icon={<IconGripVertical className="size-4" />}
-                />
+}) => (
+    <td className="min-w-56 px-3 py-1">
+        <div className="flex items-center gap-1">
+            {/* A mounted handle keeps dnd-kit accessibility attributes off the table row. */}
 
-                <div
-                    className={cn("min-w-0 py-1", !editor.editing && "pl-12.5")}
+            <Button
+                ref={handleRef}
+                variant="ghost"
+                shape="square"
+                hidden={!editor.editing}
+                disabled={!editor.editing || editor.saving}
+                aria-label={`Move ${entry.name}`}
+                className={cn(
+                    "ml-6 min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
+                    !editor.editing && "hidden",
+                )}
+                icon={<IconGripVertical className="size-4" />}
+            />
+
+            <div className={cn("min-w-0 py-1", !editor.editing && "pl-12.5")}>
+                <span
+                    className="block max-w-64 truncate font-medium"
+                    title={entry.name}
                 >
-                    <span
-                        className="block max-w-64 truncate font-medium"
-                        title={entry.name}
-                    >
-                        {entry.name}
+                    {entry.name}
+                </span>
+
+                {(entry.issue ||
+                    !entry.active ||
+                    entry.currency !== currency ||
+                    entry.direction === "income") && (
+                    <span className="block text-xs text-kumo-subtle">
+                        {entry.issue ??
+                            (!entry.active
+                                ? "Upcoming"
+                                : entry.currency !== currency
+                                  ? entry.currency
+                                  : `${capitalizeFirstLetter(entry.source)} income`)}
                     </span>
-
-                    {(entry.issue ||
-                        !entry.active ||
-                        entry.currency !== currency ||
-                        entry.direction === "income") && (
-                        <span className="block text-xs text-kumo-subtle">
-                            {entry.issue ??
-                                (!entry.active
-                                    ? "Upcoming"
-                                    : entry.currency !== currency
-                                      ? entry.currency
-                                      : `${capitalizeFirstLetter(entry.source)} income`)}
-                        </span>
-                    )}
-                </div>
+                )}
             </div>
-        </td>
-    );
-}
-
-const columnClasses: Partial<Record<BudgetColumn, string>> = {
-    amount: "tabular-nums text-right",
-    percent: "tabular-nums text-center",
-    monthly: "tabular-nums",
-    weekly: "tabular-nums",
-    yearly: "tabular-nums",
-};
+        </div>
+    </td>
+);

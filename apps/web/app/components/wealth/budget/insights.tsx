@@ -4,16 +4,20 @@ import {
     IconArrowUpRight,
     IconScale,
 } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { ProgressTrack, ToneBadge } from "../shared/visuals";
 import { budgetBalanceStatus, budgetPlanReviewMessage } from "./balance-status";
 import { BudgetBreakdown } from "./breakdown";
 
-export function BudgetInsights({
+/**
+ * Summarizes the balance of planned income, spending and savings and supplies the planned
+ * breakdown.
+ *
+ * @param props - The current plan and any section headings.
+ */
+export const BudgetInsights = ({
     plan,
     balanceHeading,
     breakdownHeading,
@@ -21,7 +25,7 @@ export function BudgetInsights({
     plan: AllocationPlan;
     balanceHeading: ReactNode;
     breakdownHeading: ReactNode;
-}) {
+}): JSX.Element => {
     const {
         monthlyIncome: income,
         monthlyExpenses: spending,
@@ -34,6 +38,7 @@ export function BudgetInsights({
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Section>
                 <SectionHeader>{balanceHeading}</SectionHeader>
+
                 <SectionContent>
                     <div className="grid grid-cols-2 gap-5 border-b border-kumo-line pb-5">
                         <div>
@@ -44,10 +49,12 @@ export function BudgetInsights({
                                 />
                                 Income
                             </span>
+
                             <p className="mt-2 text-xl font-semibold tabular-nums">
                                 {money(income, plan.currency)}
                             </p>
                         </div>
+
                         <div>
                             <span className="flex items-center gap-1.5 text-sm text-kumo-subtle">
                                 <IconArrowUpRight
@@ -56,19 +63,23 @@ export function BudgetInsights({
                                 />
                                 Planned spending
                             </span>
+
                             <p className="mt-2 text-xl font-semibold tabular-nums">
                                 {money(spending, plan.currency)}
                             </p>
                         </div>
                     </div>
+
                     <div className="flex items-center justify-between gap-3 text-sm">
                         <span className="text-kumo-subtle">
                             Reserved for savings
                         </span>
+
                         <strong className="tabular-nums">
                             {money(plan.monthlySavings, plan.currency)}
                         </strong>
                     </div>
+
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <p className="text-sm text-kumo-subtle">
@@ -76,6 +87,7 @@ export function BudgetInsights({
                                     ? "Planned shortfall"
                                     : "Left to allocate"}
                             </p>
+
                             <p
                                 className={`mt-1 text-2xl font-semibold tabular-nums ${surplus === null || surplus < 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
                             >
@@ -84,14 +96,17 @@ export function BudgetInsights({
                                     : money(Math.abs(surplus), plan.currency)}
                             </p>
                         </div>
+
                         <ToneBadge tone={status.tone}>
                             <IconScale
                                 className="size-3.5"
                                 aria-hidden="true"
                             />
+
                             {status.label}
                         </ToneBadge>
                     </div>
+
                     {income > 0 && surplus !== null ? (
                         <>
                             <ProgressTrack
@@ -99,6 +114,7 @@ export function BudgetInsights({
                                 label="Planned income allocated"
                                 tone={(surplus ?? 0) < 0 ? "amber" : "blue"}
                             />
+
                             <p className="text-sm text-kumo-subtle tabular-nums">
                                 {((allocated / income) * 100).toFixed(0)}% of
                                 planned income allocated to costs and savings
@@ -109,6 +125,7 @@ export function BudgetInsights({
                             {budgetPlanReviewMessage(plan)}
                         </p>
                     )}
+
                     {!plan.entries.some(
                         (entry) =>
                             entry.active &&
@@ -122,6 +139,7 @@ export function BudgetInsights({
                             remainder as savings.
                         </p>
                     )}
+
                     {plan.excludedCurrencies.length > 0 && (
                         <p className="text-sm text-kumo-subtle">
                             {plan.excludedCurrencies.join(", ")} amounts are
@@ -130,7 +148,8 @@ export function BudgetInsights({
                     )}
                 </SectionContent>
             </Section>
+
             <BudgetBreakdown plan={plan} heading={breakdownHeading} />
         </div>
     );
-}
+};

@@ -13,6 +13,7 @@ import {
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconPlus } from "@tabler/icons-react";
+import type { JSX } from "react";
 import {
     type ComponentProps,
     createContext,
@@ -21,7 +22,6 @@ import {
     useContext,
     useRef,
 } from "react";
-
 import { Tabs } from "../shared/view-tabs";
 import { FormCurrency } from "./currency-context";
 import motionStyles from "./form-motion.module.css";
@@ -30,7 +30,7 @@ import { useEntrySession } from "./use-entry-session";
 
 const NestedDialog = createContext(false);
 
-function EntryDialogBody({
+const EntryDialogBody = ({
     children,
     className,
     currency,
@@ -48,45 +48,43 @@ function EntryDialogBody({
     hasTabs: boolean;
     pending: boolean;
     tabsList?: ReactNode;
-}) {
-    return (
+}) => (
+    <div
+        className={cn(
+            !hasTabs
+                ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
+                : "flex min-h-0 flex-1 flex-col",
+            className,
+        )}
+    >
+        {tabsList}
+
         <div
+            inert={pending}
+            aria-disabled={pending ? "true" : "false"}
+            role="group"
             className={cn(
                 !hasTabs
-                    ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
-                    : "flex min-h-0 flex-1 flex-col",
-                className,
+                    ? "space-y-6 disabled:opacity-70"
+                    : "flex min-h-0 flex-1 flex-col p-1",
+                fieldsetClassName,
             )}
         >
-            {tabsList}
-
-            <div
-                inert={pending}
-                aria-disabled={pending ? "true" : "false"}
-                role="group"
-                className={cn(
-                    !hasTabs
-                        ? "space-y-6 disabled:opacity-70"
-                        : "flex min-h-0 flex-1 flex-col p-1",
-                    fieldsetClassName,
-                )}
-            >
-                <NestedDialog value={true}>
-                    <FormCurrency value={currency}>{children}</FormCurrency>
-                </NestedDialog>
-            </div>
-
-            {error && (
-                <p
-                    role="alert"
-                    className={`${motionStyles.reveal} text-sm text-destructive`}
-                >
-                    {error}
-                </p>
-            )}
+            <NestedDialog value={true}>
+                <FormCurrency value={currency}>{children}</FormCurrency>
+            </NestedDialog>
         </div>
-    );
-}
+
+        {error && (
+            <p
+                role="alert"
+                className={`${motionStyles.reveal} text-sm text-destructive`}
+            >
+                {error}
+            </p>
+        )}
+    </div>
+);
 
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
 export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
@@ -98,7 +96,7 @@ export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
     };
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
-export function EntryDialog({
+export const EntryDialog = ({
     title,
     description,
     trigger,
@@ -153,7 +151,7 @@ export function EntryDialog({
     dialogClassName?: string;
     validate?: FormValidation;
     footerAside?: ReactNode | undefined;
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const popup = useRef<HTMLDivElement>(null);
     const nested = useContext(NestedDialog);
     const {
@@ -250,6 +248,7 @@ export function EntryDialog({
                         }
                     />
                 )}
+
                 <DialogContent
                     ref={popup}
                     finalFocus={finalFocus}
@@ -352,6 +351,7 @@ export function EntryDialog({
                                     {pending ? (
                                         <>
                                             <Spinner className="size-3 text-kumo-subtle" />
+
                                             <span>Saving…</span>
                                         </>
                                     ) : (
@@ -365,4 +365,4 @@ export function EntryDialog({
             </Dialog>
         </AppFormProvider>
     );
-}
+};

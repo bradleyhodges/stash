@@ -5,14 +5,13 @@ import {
     planOccurrences,
 } from "@repo/database/budget/schedule";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
+import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
-
 import { calendarWeek } from "@/lib/income/calendar";
 import { useIncome } from "@/lib/income/client";
 import { useSuggestions } from "@/lib/transactions/client";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
-
 import { LoadState } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
@@ -22,22 +21,30 @@ import { BillsCashflowChart } from "./cashflow-chart";
 import { BillsPaymentDialog } from "./payment-dialog";
 import { BillsSuggestions } from "./suggestions";
 
-const monthFormatter = new Intl.DateTimeFormat("en-AU", {
+const MONTH_FORMATTER = new Intl.DateTimeFormat("en-AU", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
 });
 
-export function BillsController({
+/**
+ * Builds the visible bills month using the account's week preference and tracks the selected
+ * occurrence.
+ *
+ * @param props - The heading for payment suggestions.
+ */
+export const BillsController = ({
     suggestionsHeading,
 }: {
     suggestionsHeading: ReactNode;
-}) {
+}): JSX.Element => {
     const [offset, setOffset] = useState(0);
     const [selected, setSelected] = useState<PlanOccurrence | null>(null);
     const query = useBudgetPlan();
     const income = useIncome();
     const suggestions = useSuggestions();
+
+    // Anchor the month in local calendar time so dates align with the displayed grid
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth() + offset, 1, 12);
     const year = start.getFullYear();
@@ -47,6 +54,8 @@ export function BillsController({
         start.getDay(),
     );
     const days = new Date(year, month + 1, 0).getDate();
+
+    // Use the same calendar month to identify bills for the visible days
     const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const from = `${prefix}-01`;
     const to = `${prefix}-${days}`;
@@ -54,7 +63,7 @@ export function BillsController({
         (entry) => entry.showInBillsCalendar !== false,
     );
     const occurrences = planOccurrences(calendarEntries, from, to);
-    const title = monthFormatter.format(new Date(Date.UTC(year, month, 1)));
+    const title = MONTH_FORMATTER.format(new Date(Date.UTC(year, month, 1)));
     if (!query.data)
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
@@ -75,18 +84,21 @@ export function BillsController({
                 asOf={query.data.asOf}
                 currency={query.data.currency}
             />
+
             {income.error && (
                 <Notice>
                     Your calendar preference could not be loaded. The week is
                     shown from Monday until it becomes available.
                 </Notice>
             )}
+
             {query.error && (
                 <Notice>
                     The plan could not be refreshed. Dates below use the last
                     loaded plan.
                 </Notice>
             )}
+
             {missingSchedules > 0 && (
                 <Notice>
                     {missingSchedules} income or repayment schedules need a date
@@ -95,6 +107,7 @@ export function BillsController({
                     <TextLink href="/budget">Budget</TextLink>.
                 </Notice>
             )}
+
             <Metrics
                 items={[
                     {
@@ -141,6 +154,7 @@ export function BillsController({
                     },
                 ]}
             />
+
             <BillsCalendar
                 title={title}
                 prefix={prefix}
@@ -152,6 +166,7 @@ export function BillsController({
                 onNext={() => setOffset((value) => value + 1)}
                 onSelect={setSelected}
             />
+
             {selected && selectedEntry && (
                 <BillsPaymentDialog
                     key={selected.id}
@@ -165,10 +180,11 @@ export function BillsController({
                     onClose={() => setSelected(null)}
                 />
             )}
+
             <BillsSuggestions
                 query={suggestions}
                 heading={suggestionsHeading}
             />
         </>
     );
-}
+};

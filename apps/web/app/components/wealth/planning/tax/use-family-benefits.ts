@@ -1,7 +1,7 @@
 "use client";
 
+import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
-
 import {
     estimateFamilyBenefits,
     type FamilyBenefitChild,
@@ -12,7 +12,6 @@ import type {
     TaxPlanningEstimate,
     TaxPlanningInput,
 } from "@/lib/finance/tax-planning";
-
 import { scenarioResult } from "../scenario-result";
 
 type HouseholdInput = Omit<
@@ -23,6 +22,7 @@ type HouseholdInput = Omit<
     taxFreeBenefits: number;
     childSupportPaid: number;
 };
+
 const INITIAL_HOUSEHOLD: HouseholdInput = {
     spouseAdjustedTaxableIncome: 0,
     residencyEligible: false,
@@ -35,11 +35,30 @@ const INITIAL_HOUSEHOLD: HouseholdInput = {
     paidParentalLeaveDays: 0,
 };
 
+type FamilyBenefitsScenario = {
+    enabled: boolean;
+    setEnabled: Dispatch<SetStateAction<boolean>>;
+    household: HouseholdInput;
+    input: FamilyBenefitsInput;
+    update: <Key extends keyof HouseholdInput>(
+        key: Key,
+        value: HouseholdInput[Key],
+    ) => void;
+    estimate: ReturnType<typeof estimateFamilyBenefits> | null;
+    error: string | null;
+    updateChild: (id: string, changes: Partial<FamilyBenefitChild>) => void;
+    updateCase: (
+        id: string,
+        changes: Partial<FamilyBenefitMaintenanceCase>,
+    ) => void;
+    reset: () => void;
+};
+
 /** Keeps household assumptions separate from Medicare's different dependant and income tests. */
-export function useFamilyBenefits(
+export const useFamilyBenefits = (
     tax: TaxPlanningInput,
     estimate: TaxPlanningEstimate | null,
-) {
+): FamilyBenefitsScenario => {
     const [enabled, setEnabled] = useState(false);
     const [household, setHousehold] = useState(INITIAL_HOUSEHOLD);
     const update = <K extends keyof HouseholdInput>(
@@ -106,5 +125,6 @@ export function useFamilyBenefits(
             setHousehold(INITIAL_HOUSEHOLD);
         },
     };
-}
+};
+
 export type FamilyBenefitsState = ReturnType<typeof useFamilyBenefits>;

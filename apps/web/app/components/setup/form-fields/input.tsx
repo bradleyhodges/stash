@@ -3,16 +3,20 @@
 import { Field, FieldError } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { useId } from "react";
 import { type FieldPathByValue, useController } from "react-hook-form";
-
 import type { FormSchema } from "@/app/schemas/setup/form";
-
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
 type InputFieldName = FieldPathByValue<FormSchema, string | number>;
 
+/**
+ * Connects a setup input to validation and resets its error animation when editing resumes.
+ *
+ * @param props - The field name, form controller and input presentation.
+ */
 export const InputField = ({
     label,
     control,
@@ -26,7 +30,10 @@ export const InputField = ({
 }: {
     name: InputFieldName;
 } & CommonFieldProps &
-    Omit<React.ComponentProps<typeof Input>, "name" | "value">) => {
+    Omit<
+        React.ComponentProps<typeof Input>,
+        "name" | "value"
+    >): JSX.Element => {
     const id = useId();
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef, stopErrorAnimation } =

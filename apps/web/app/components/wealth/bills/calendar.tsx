@@ -2,10 +2,9 @@ import type { planOccurrences } from "@repo/database/budget/schedule";
 import { Button } from "@repo/design-system/components/button";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import type { calendarWeek } from "@/lib/income/calendar";
 import { dateLabel, money } from "@/lib/wealth/format";
-
 import { today } from "../forms/values";
 import { EmptyState } from "../shared/empty-state";
 import {
@@ -15,7 +14,7 @@ import {
     SectionTitle,
 } from "../shared/section";
 
-export function BillsCalendar({
+export const BillsCalendar = ({
     title,
     prefix,
     days,
@@ -35,13 +34,14 @@ export function BillsCalendar({
     onCurrent: () => void;
     onNext: () => void;
     onSelect: (occurrence: PlanOccurrence) => void;
-}) {
+}): JSX.Element => {
     const currentDate = today();
 
     return (
         <Section>
             <SectionHeader>
                 <SectionTitle>{title}</SectionTitle>
+
                 <div className="flex items-center gap-1">
                     <Button
                         variant="ghost"
@@ -50,9 +50,11 @@ export function BillsCalendar({
                         icon={<IconChevronLeft className="size-4" />}
                         onClick={onPrevious}
                     />
+
                     <Button variant="secondary" onClick={onCurrent}>
                         This month
                     </Button>
+
                     <Button
                         variant="ghost"
                         shape="square"
@@ -62,6 +64,7 @@ export function BillsCalendar({
                     />
                 </div>
             </SectionHeader>
+
             <SectionContent>
                 <div className="hidden md:block">
                     <div className="grid grid-cols-7 border-b border-kumo-line text-sm text-kumo-subtle">
@@ -71,6 +74,7 @@ export function BillsCalendar({
                             </div>
                         ))}
                     </div>
+
                     <div className="grid grid-cols-7">
                         {week.labels
                             .slice(0, week.leadingDays)
@@ -80,6 +84,7 @@ export function BillsCalendar({
                                     className="min-h-28 border-b border-kumo-line bg-kumo-tint/20"
                                 />
                             ))}
+
                         {Array.from({ length: days }, (_, i) => {
                             const date = `${prefix}-${String(i + 1).padStart(2, "0")}`;
 
@@ -98,6 +103,7 @@ export function BillsCalendar({
                                     >
                                         {i + 1}
                                     </div>
+
                                     {occurrences
                                         .filter((row) => row.date === date)
                                         .map((row) => (
@@ -115,11 +121,13 @@ export function BillsCalendar({
                                                 >
                                                     {row.entry.name}
                                                 </span>
+
                                                 <span className="block tabular-nums">
                                                     {row.entry.direction ===
                                                     "income"
                                                         ? "+"
                                                         : ""}
+
                                                     {money(
                                                         row.entry.amount,
                                                         row.entry.currency,
@@ -132,6 +140,7 @@ export function BillsCalendar({
                         })}
                     </div>
                 </div>
+
                 <div className="md:hidden">
                     {occurrences.length ? (
                         occurrences.map((row) => (
@@ -147,14 +156,17 @@ export function BillsCalendar({
                                     <span className="block font-medium wrap-break-word">
                                         {row.entry.name}
                                     </span>
+
                                     <span className="mt-1 block text-kumo-subtle">
                                         {dateLabel(row.date)}
                                     </span>
                                 </span>
+
                                 <span className="shrink-0 tabular-nums">
                                     {row.entry.direction === "income"
                                         ? "+"
                                         : ""}
+
                                     {money(
                                         row.entry.amount,
                                         row.entry.currency,
@@ -172,4 +184,4 @@ export function BillsCalendar({
             </SectionContent>
         </Section>
     );
-}
+};

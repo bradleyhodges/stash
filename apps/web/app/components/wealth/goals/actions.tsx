@@ -2,19 +2,19 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconArchive } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Goal } from "@/lib/wealth/types";
-
 import { EntryDialog } from "../forms/entry-dialog";
 import { GoalDialog } from "./dialog";
 
-export function GoalActions({ goal }: { goal: Goal }) {
+export const GoalActions = ({ goal }: { goal: Goal }): JSX.Element => {
     const save = useWealthCommand();
 
     return (
         <>
             <GoalDialog goal={goal} />
+
             <EntryDialog
                 title={`Archive ${goal.name}`}
                 description="Remove this goal from your active list. Your bank balances are unchanged."
@@ -35,4 +35,4 @@ export function GoalActions({ goal }: { goal: Goal }) {
             </EntryDialog>
         </>
     );
-}
+};

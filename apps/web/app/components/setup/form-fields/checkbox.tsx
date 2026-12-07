@@ -3,11 +3,10 @@
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Field, FieldError } from "@repo/design-system/components/field";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { useId } from "react";
 import { useController } from "react-hook-form";
-
 import type { FormSchema } from "@/app/schemas/setup/form";
-
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
@@ -17,6 +16,11 @@ type CheckboxFieldName = {
         : never;
 }[keyof FormSchema];
 
+/**
+ * Connects a setup checkbox to validation and its error animation.
+ *
+ * @param props - The controlled field, label and optional guidance.
+ */
 export const CheckboxField = ({
     label,
     control,
@@ -31,7 +35,10 @@ export const CheckboxField = ({
 }: {
     name: CheckboxFieldName;
 } & CommonFieldProps &
-    Omit<React.ComponentProps<typeof Checkbox>, "name" | "value">) => {
+    Omit<
+        React.ComponentProps<typeof Checkbox>,
+        "name" | "value"
+    >): JSX.Element => {
     const id = useId();
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef, stopErrorAnimation } =

@@ -4,40 +4,46 @@ import { Button } from "@repo/design-system/components/button";
 import { Progress } from "@repo/design-system/components/progress";
 import { useTickingLabel } from "@repo/design-system/components/time/use-ticking-label";
 import { financialQuarterAt } from "@repo/shared/wealth/financial-calendar";
-
-import { useCalendarPreferences } from "@/lib/wealth/calendar-preferences";
-
+import type { JSX } from "react";
+import type { useCalendarPreferences } from "@/lib/wealth/calendar-preferences";
 import { InfoPopover } from "../shared/info-popover";
 import { TextLink } from "../shared/text-link";
 
-const dateFormat = new Intl.DateTimeFormat("en-AU", {
+const QUARTER_DATE_FORMATTER = new Intl.DateTimeFormat("en-AU", {
     timeZone: "UTC",
     day: "numeric",
     month: "short",
 });
 
-/** Display civil dates without shifting them into the browser's local time zone. */
-const formatDate = (date: string): string =>
-    dateFormat.format(new Date(`${date}T00:00:00Z`));
-
-/** Account-specific quarter progress, refreshed across midnight and tab suspension. */
-export const DaysInQuarter = () => {
-    const query = useCalendarPreferences();
+/**
+ * Displays account-specific quarter progress across midnight and tab suspension.
+ *
+ * @param props - The dashboard's calendar preferences query.
+ * @returns The quarter countdown, or its loading or retry state.
+ */
+export const DaysInQuarter = ({
+    query,
+}: {
+    query: ReturnType<typeof useCalendarPreferences>;
+}): JSX.Element => {
     const preferences = query.data;
     const signature = JSON.stringify(preferences);
+
+    // Update the countdown at minute boundaries, including midnight in the selected zone
     const calendar = useTickingLabel(
         (now) =>
             preferences
                 ? {
                       ...financialQuarterAt(new Date(now), preferences),
                       signature,
-                      // Minute boundaries include midnight in IANA zones, even on DST change days.
                       ttl: 60_000 - (now % 60_000),
                   }
                 : null,
         signature ?? "",
         !!preferences,
     );
+
+    // Wait for the new countdown after settings change so old dates cannot flash
     const current = calendar?.signature === signature ? calendar : null;
 
     return (
@@ -56,6 +62,7 @@ export const DaysInQuarter = () => {
                         "Financial quarter"
                     )}
                 </span>
+
                 <InfoPopover title="Financial quarter">
                     Days remaining include today, using your calendar time zone
                     {preferences
@@ -77,6 +84,7 @@ export const DaysInQuarter = () => {
                     className="mt-3 space-y-2 text-sm text-kumo-subtle"
                 >
                     <p>Your calendar couldn't be updated.</p>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -99,12 +107,14 @@ export const DaysInQuarter = () => {
                         <p className="text-2xl font-bold">
                             {current.daysRemaining}
                         </p>
+
                         <span className="text-sm text-kumo-subtle">
                             {current.daysRemaining === 1
                                 ? "day left until quarter end"
                                 : "days left until quarter end"}
                         </span>
                     </div>
+
                     <Progress
                         value={current.elapsedDays}
                         max={current.daysInQuarter}
@@ -112,10 +122,12 @@ export const DaysInQuarter = () => {
                         aria-valuetext={`${current.elapsedDays} of ${current.daysInQuarter} days elapsed; ${current.daysRemaining} ${current.daysRemaining === 1 ? "day" : "days"} remaining, including today`}
                         className="mt-2 mb-1.5 h-1.75 w-full **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:transition-transform **:data-[slot='progress-track']:bg-gray-300/60 **:data-[slot='progress-indicator']:motion-reduce:transition-none"
                     />
+
                     <div className="flex flex-row items-center justify-between gap-2 text-[11px] text-kumo-subtle">
                         <time dateTime={current.startDate}>
                             {formatDate(current.startDate)}
                         </time>
+
                         <time dateTime={current.endDate}>
                             {formatDate(current.endDate)}
                         </time>
@@ -125,3 +137,7 @@ export const DaysInQuarter = () => {
         </div>
     );
 };
+
+/** Display civil dates without shifting them into the browser's local time zone. */
+const formatDate = (date: string): string =>
+    QUARTER_DATE_FORMATTER.format(new Date(`${date}T00:00:00Z`));

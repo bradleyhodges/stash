@@ -1,7 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
-
+import type { ComponentProps, JSX } from "react";
 import {
     AppFormProvider,
     type FormValidation,
@@ -10,7 +9,7 @@ import {
 } from "./form-state";
 
 /** Page forms share the dialog's immediate validation without changing their layout. */
-export function ValidatedForm({
+export const ValidatedForm = ({
     onSubmit,
     validate,
     children,
@@ -18,7 +17,7 @@ export function ValidatedForm({
 }: Omit<ComponentProps<"form">, "onSubmit"> & {
     onSubmit: (data: FormData) => unknown | Promise<unknown>;
     validate?: FormValidation;
-}) {
+}): JSX.Element => {
     const form = useAppForm(validate);
 
     return (
@@ -44,4 +43,4 @@ export function ValidatedForm({
             </form>
         </AppFormProvider>
     );
-}
+};

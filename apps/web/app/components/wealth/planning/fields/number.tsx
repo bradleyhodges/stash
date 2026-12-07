@@ -1,10 +1,9 @@
 "use client";
 
 import { maskitoTransform } from "@maskito/core";
+import type { JSX } from "react";
 import { type ComponentProps, useMemo, useState } from "react";
-
 import { numberMask } from "@/lib/maskito";
-
 import { NumberField } from "../../forms/number-field";
 
 /** Retain decimal drafts and format monetary inputs in their scenario's currency. */
@@ -22,7 +21,7 @@ export const PlanningNumber = ({
     value: number;
     currency?: string;
     onValueChange: (value: number) => void;
-}) => {
+}): JSX.Element => {
     const amountCurrency =
         currency ?? (label.includes("AUD") ? "AUD" : undefined);
     const prefix = useMemo(

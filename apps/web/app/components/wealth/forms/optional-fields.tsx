@@ -7,15 +7,15 @@ import {
 } from "@repo/design-system/components/collapsible";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
 // Native constraint validation may focus the invalid control before the event returns.
 // react-doctor-disable-next-line no-flush-sync
 import { flushSync } from "react-dom";
-
 import motionStyles from "./form-motion.module.css";
 
 /** Keep optional inputs mounted and reveal them before validation moves focus. */
-export function OptionalFields({
+export const OptionalFields = ({
     title,
     description,
     children,
@@ -29,7 +29,7 @@ export function OptionalFields({
     className?: string;
     triggerClassName?: string;
     contentClassName?: string;
-}) {
+}): JSX.Element => {
     const [open, setOpen] = useState(false);
 
     return (
@@ -53,6 +53,7 @@ export function OptionalFields({
             >
                 <span>
                     <span className="block text-base font-medium">{title}</span>
+
                     {description && (
                         <span className="mt-1 block text-sm leading-5 text-kumo-subtle">
                             {description}
@@ -77,4 +78,4 @@ export function OptionalFields({
             </CollapsibleContent>
         </Collapsible>
     );
-}
+};

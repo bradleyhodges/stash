@@ -1,7 +1,7 @@
 /** Invalid scenarios stay visible rather than substituting a zero result. */
-export function scenarioResult<T>(
+export const scenarioResult = <T>(
     calculate: () => T,
-): { result: T; error: null } | { result: null; error: string } {
+): { result: T; error: null } | { result: null; error: string } => {
     try {
         return { result: calculate(), error: null };
     } catch (failure) {
@@ -13,4 +13,4 @@ export function scenarioResult<T>(
                     : "Check your scenario inputs.",
         };
     }
-}
+};

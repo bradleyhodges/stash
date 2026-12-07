@@ -1,12 +1,11 @@
 import Link from "next/link";
-
+import type { JSX } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import {
     type GoalOutlook,
     type GoalStatus,
     monthYear,
 } from "@/lib/wealth/overview";
-
 import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
 import {
@@ -32,32 +31,6 @@ const STATUS: Record<GoalStatus, { label: string; tone: VisualTone }> = {
 };
 
 /**
- * Explains a goal's outlook in one sentence.
- *
- * @param outlook - The goal's projection.
- * @returns A short description of when, or whether, the target is met.
- */
-const outlookSentence = (outlook: GoalOutlook): string => {
-    const amount = (value: number) => money(value, outlook.goal.currency, true);
-    const target = outlook.goal.targetDate;
-
-    if (outlook.status === "complete") return "Target reached";
-
-    if (outlook.status === "overdue")
-        return `${amount(outlook.remaining)} to go; the target was ${target ? monthYear(target) : "earlier"}`;
-
-    if (outlook.status === "unplanned")
-        return "Plan a monthly contribution to see when you'll get there";
-
-    if (outlook.status === "behind" && target)
-        return `${amount(outlook.shortfall ?? 0)} more a month would reach it by ${monthYear(target)}`;
-
-    return outlook.projected
-        ? `About ${monthYear(outlook.projected)} at ${amount(outlook.monthly ?? 0)} a month`
-        : "On track";
-};
-
-/**
  * Progress towards savings goals, with a projection from planned contributions.
  *
  * @param props.goals - Ranked goal outlooks; null while the plan loads.
@@ -75,7 +48,7 @@ export const GoalsPanel = ({
     error: Error | null;
     retry: () => void;
     retrying: boolean;
-}) => {
+}): JSX.Element => {
     const visible = goals?.slice(0, VISIBLE_GOALS) ?? [];
 
     // Choose the body for the loading, failed, empty and ready states.
@@ -104,15 +77,18 @@ export const GoalsPanel = ({
                                 >
                                     {outlook.goal.name}
                                 </Link>
+
                                 <ToneBadge tone={status.tone}>
                                     {status.label}
                                 </ToneBadge>
                             </div>
+
                             <ProgressTrack
                                 value={outlook.percent}
                                 label={`${outlook.goal.name}: ${percent(outlook.percent, 0)} saved`}
                                 tone={status.tone}
                             />
+
                             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
                                 <span className="tabular-nums">
                                     <span className="font-medium">
@@ -131,6 +107,7 @@ export const GoalsPanel = ({
                                         )}
                                     </span>
                                 </span>
+
                                 <span className="text-kumo-subtle">
                                     {outlookSentence(outlook)}
                                 </span>
@@ -156,21 +133,51 @@ export const GoalsPanel = ({
                 <div>
                     <div className="flex items-center gap-0.5">
                         <SectionTitle>Goals</SectionTitle>
+
                         <InfoPopover title="Goals">
                             Projections use the monthly contributions planned
                             for each goal in Budget. They assume those amounts
                             continue unchanged and exclude any interest earned.
                         </InfoPopover>
                     </div>
+
                     <SectionDescription>
                         {goals && goals.length > VISIBLE_GOALS
                             ? `${VISIBLE_GOALS} of ${goals.length}, those needing attention first`
                             : "Progress and when you'll get there"}
                     </SectionDescription>
                 </div>
+
                 <TextLink href="/goals">All goals</TextLink>
             </SectionHeader>
+
             <SectionContent className="flex-1">{body}</SectionContent>
         </Section>
     );
+};
+
+/**
+ * Explains a goal's outlook in one sentence.
+ *
+ * @param outlook - The goal's projection.
+ * @returns A short description of when, or whether, the target is met.
+ */
+const outlookSentence = (outlook: GoalOutlook): string => {
+    const amount = (value: number) => money(value, outlook.goal.currency, true);
+    const target = outlook.goal.targetDate;
+
+    if (outlook.status === "complete") return "Target reached";
+
+    if (outlook.status === "overdue")
+        return `${amount(outlook.remaining)} to go; the target was ${target ? monthYear(target) : "earlier"}`;
+
+    if (outlook.status === "unplanned")
+        return "Plan a monthly contribution to see when you'll get there";
+
+    if (outlook.status === "behind" && target)
+        return `${amount(outlook.shortfall ?? 0)} more a month would reach it by ${monthYear(target)}`;
+
+    return outlook.projected
+        ? `About ${monthYear(outlook.projected)} at ${amount(outlook.monthly ?? 0)} a month`
+        : "On track";
 };

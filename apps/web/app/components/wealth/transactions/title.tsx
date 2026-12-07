@@ -1,11 +1,10 @@
 import { recordHrefSchema } from "@repo/shared/records/schemas";
 import Link from "next/link";
-
+import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
-
 import { AccountLabel } from "../shared/account-label";
 
-export function TransactionTitle({
+export const TransactionTitle = ({
     transaction,
     fallback,
     onMerchantOpen,
@@ -13,7 +12,7 @@ export function TransactionTitle({
     transaction: Pick<Transaction, "description" | "merchant" | "presentation">;
     fallback: string;
     onMerchantOpen?: () => void;
-}) {
+}): JSX.Element => {
     const destination = transaction.presentation?.link;
     const link = recordHrefSchema.safeParse(destination?.href).success
         ? destination
@@ -78,4 +77,4 @@ export function TransactionTitle({
             )}
         </span>
     );
-}
+};

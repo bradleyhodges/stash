@@ -1,13 +1,12 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/button";
+import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
-
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
-
 import { today } from "../forms/values";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
@@ -23,7 +22,7 @@ export const GoalsController = ({
     savingsHeading: ReactNode;
     listHeading: ReactNode;
     children: ReactNode;
-}) => {
+}): JSX.Element => {
     const [page, setPage] = useState(1);
     const query = useWealth(page, "goals");
     const plan = useBudgetPlan();
@@ -46,8 +45,10 @@ export const GoalsController = ({
                 isFetching={query.isFetching}
                 retry={() => void query.refetch()}
             />
+
             <Section>
                 <SectionHeader>{savingsHeading}</SectionHeader>
+
                 <SectionContent>
                     <p className="text-2xl font-semibold tabular-nums">
                         {plan.error
@@ -58,6 +59,7 @@ export const GoalsController = ({
                                 ? "Complete your budget"
                                 : `${money(plan.data.monthlyUnallocated, plan.data.currency)} / month`}
                     </p>
+
                     {plan.error && (
                         <Button
                             type="button"
@@ -71,6 +73,7 @@ export const GoalsController = ({
                                 : "Retry budget plan"}
                         </Button>
                     )}
+
                     <p className="text-sm leading-6 text-kumo-subtle">
                         {!plan.error &&
                         plan.data?.monthlyUnallocated !== null &&
@@ -80,6 +83,7 @@ export const GoalsController = ({
                     </p>
                 </SectionContent>
             </Section>
+
             {goals.length > 0 && (
                 <Metrics
                     items={[
@@ -102,6 +106,7 @@ export const GoalsController = ({
                     ]}
                 />
             )}
+
             <GoalsList
                 goals={goals}
                 plan={plan.error ? undefined : plan.data}
@@ -110,6 +115,7 @@ export const GoalsController = ({
                 onPage={setPage}
                 heading={listHeading}
             />
+
             {children}
         </>
     );

@@ -11,11 +11,12 @@ import {
     BUDGET_PRIORITIES,
     type BudgetPriority,
 } from "@repo/shared/budget/editor-types";
-
+import type { JSX } from "react";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetPriorityIcon } from "./priority-icon";
 
-export function BudgetBulkActions() {
+/** Derives which bulk actions are available for the selected draft and linked rows. */
+export const BudgetBulkActions = (): JSX.Element => {
     const editor = useBudgetEditor();
     const count = editor.selectedItems.length;
     const disabled = !count || editor.saving;
@@ -43,6 +44,7 @@ export function BudgetBulkActions() {
                         </Button>
                     }
                 />
+
                 <DropdownMenuContent className="max-h-80 min-w-56">
                     {[...(editor.draft?.categoryOrder ?? [])]
                         .sort((a, b) => a.localeCompare(b))
@@ -71,6 +73,7 @@ export function BudgetBulkActions() {
                         </Button>
                     }
                 />
+
                 <DropdownMenuContent className="min-w-40">
                     {(
                         Object.entries(BUDGET_PRIORITIES) as [
@@ -89,11 +92,13 @@ export function BudgetBulkActions() {
                             }
                         >
                             <BudgetPriorityIcon priority={priority} />
+
                             {label}
                         </DropdownMenuItem>
                     ))}
                 </DropdownMenuContent>
             </DropdownMenu>
+
             <Button
                 variant="ghost"
                 disabled={disabled || linked}
@@ -105,6 +110,7 @@ export function BudgetBulkActions() {
             >
                 Delete
             </Button>
+
             {count > 0 && (
                 <Button
                     variant="ghost"
@@ -116,6 +122,7 @@ export function BudgetBulkActions() {
                     Clear selection
                 </Button>
             )}
+
             {linked && (
                 <p
                     id="budget-bulk-delete-help"
@@ -127,4 +134,4 @@ export function BudgetBulkActions() {
             )}
         </div>
     );
-}
+};

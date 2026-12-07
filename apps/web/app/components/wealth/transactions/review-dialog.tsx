@@ -1,11 +1,12 @@
 "use client";
+
 import { isBillCharge } from "@repo/database/budget-matching/matcher";
 import { transactionHref } from "@repo/database/records/transaction-links";
 import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { IconPencil } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useId, useState } from "react";
-
 import { useTransactionCommand } from "@/lib/transactions/client";
 import {
     categoryValue,
@@ -16,7 +17,6 @@ import type {
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -26,14 +26,20 @@ import { RuleDialog } from "../rules/rule-dialog";
 import { BudgetItemField } from "./budget-item-field";
 import { TransactionCategoryField } from "./category-field";
 
-export function ReviewTransaction({
+/**
+ * Edits a transaction's review fields and retains the current category and transfer state
+ * when the dialog opens.
+ *
+ * @param props - The transaction, category choices and dialog controls.
+ */
+export const ReviewTransaction = ({
     transaction: row,
     categories,
     ...control
 }: {
     transaction: Transaction;
     categories: TransactionCategory[];
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const initialCategory =
         row.categorisedBy === "you"
             ? row.category
@@ -99,6 +105,7 @@ export function ReviewTransaction({
                         row.categorisedBy === "you" ? row.category : undefined
                     }
                 />
+
                 <Field
                     label="Note"
                     name="note"
@@ -161,4 +168,4 @@ export function ReviewTransaction({
             </div>
         </EntryDialog>
     );
-}
+};

@@ -2,18 +2,17 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconReceipt } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
-
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 
-export function PaymentDialog({ loan }: { loan: Liability }) {
+export const PaymentDialog = ({ loan }: { loan: Liability }): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -48,6 +47,7 @@ export function PaymentDialog({ loan }: { loan: Liability }) {
                     help="Only the principal reduces your loan balance. Use the split from your lender's statement; interest and fees are recorded separately."
                     max={loan.currentBalance}
                 />
+
                 <MoneyField
                     currency={loan.currency}
                     name="interest"
@@ -55,6 +55,7 @@ export function PaymentDialog({ loan }: { loan: Liability }) {
                     defaultValue={0}
                 />
             </FormGrid>
+
             <FormGrid>
                 <MoneyField
                     currency={loan.currency}
@@ -62,6 +63,7 @@ export function PaymentDialog({ loan }: { loan: Liability }) {
                     label="Fees paid"
                     defaultValue={0}
                 />
+
                 <Field
                     name="date"
                     label="Payment date"
@@ -73,4 +75,4 @@ export function PaymentDialog({ loan }: { loan: Liability }) {
             </FormGrid>
         </EntryDialog>
     );
-}
+};

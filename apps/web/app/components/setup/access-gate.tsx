@@ -4,7 +4,6 @@ import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-
 import {
     type OpenSetupStatus,
     readSetupStatus,
@@ -12,13 +11,13 @@ import {
 } from "@/lib/setup/client";
 
 /** Both entry pages use authoritative status; a failed read never opens setup. */
-export function SetupAccessGate({
+export const SetupAccessGate = ({
     mode,
     children,
 }: {
     mode: "setup" | "auth";
     children: ReactNode | ((status: OpenSetupStatus) => ReactNode);
-}) {
+}): ReactNode => {
     const router = useRouter();
     const [attempt, setAttempt] = useState(0);
     const [state, setState] = useState<{
@@ -48,6 +47,7 @@ export function SetupAccessGate({
         return (
             <div className="flex flex-col gap-4 px-8 py-6" role="alert">
                 <p className="text-sm">{state.error}</p>
+
                 <Button
                     variant="secondary"
                     onClick={() => setAttempt((value) => value + 1)}
@@ -73,4 +73,4 @@ export function SetupAccessGate({
         : typeof children === "function"
           ? null
           : children;
-}
+};

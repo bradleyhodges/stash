@@ -13,11 +13,11 @@ interface FormSchema {
 }
 
 /** Preserve schema paths so fields and tabs can report all validation failures together. */
-export function schemaErrors(
+export const schemaErrors = (
     schema: FormSchema,
     value: unknown,
-    prefix = "",
-): Record<string, string> {
+    prefix: string = "",
+): Record<string, string> => {
     const parsed = schema.safeParse(value);
     if (parsed.success) return {};
 
@@ -27,4 +27,4 @@ export function schemaErrors(
             issue.message,
         ]),
     );
-}
+};

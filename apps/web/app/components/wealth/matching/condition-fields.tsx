@@ -1,9 +1,10 @@
 "use client";
+
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { TagInput } from "@repo/design-system/components/tag-input";
 import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
+import type { JSX } from "react";
 import { useId } from "react";
-
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField, NumberField } from "../forms/number-field";
@@ -12,13 +13,19 @@ import type { MatchingDraft } from "./matching-draft";
 export type { MatchingDraft } from "./matching-draft";
 export { draftRule, matchingDraft } from "./matching-draft";
 
-export function MatchingConditionFields({
+/**
+ * Edits matching criteria without losing the difference between a saved merchant ID and
+ * exact name choices.
+ *
+ * @param props - The rule draft and its update callback.
+ */
+export const MatchingConditionFields = ({
     value,
     onChange,
 }: {
     value: MatchingDraft;
     onChange: (draft: MatchingDraft) => void;
-}) {
+}): JSX.Element => {
     const id = useId();
     const change = (patch: Partial<BillMatchingRule>) =>
         onChange({ ...value, rule: { ...value.rule, ...patch } });
@@ -28,7 +35,13 @@ export function MatchingConditionFields({
             ...value.merchantNames,
         ]),
     ];
-    const changeMerchantNames = (names: string[]) => {
+
+    /**
+     * Keeps the saved merchant ID only while its corresponding selection is retained.
+     *
+     * @param names - The selected merchant names or saved merchant label.
+     */
+    const changeMerchantNames = (names: string[]): void => {
         const keepMerchantName = value.merchantNames.includes(
             value.merchantLabel,
         );
@@ -127,10 +140,12 @@ export function MatchingConditionFields({
                                 })
                             }
                         />
+
                         <span className="min-w-0">
                             <span className="block text-sm font-medium">
                                 {choice.label}
                             </span>
+
                             <span className="block text-xs text-kumo-subtle">
                                 {choice.summary}
                             </span>
@@ -152,9 +167,9 @@ export function MatchingConditionFields({
             ))}
         </fieldset>
     );
-}
+};
 
-function MatchingConditionInputs({
+const MatchingConditionInputs = ({
     kind,
     value,
     change,
@@ -166,45 +181,82 @@ function MatchingConditionInputs({
     change: (patch: Partial<BillMatchingRule>) => void;
     merchantNames: string[];
     changeMerchantNames: (names: string[]) => void;
-}) {
-    return (
-        <>
-            {kind === "merchant" && (
-                <Field
-                    label="Match any of these names..."
-                    name="matchingMerchant"
-                    value={merchantNames.join("\n")}
-                    required
-                    hint="Press Enter to add a merchant name."
-                    hintClassName="text-xs"
-                >
-                    {(control) => (
-                        <TagInput
-                            {...control}
-                            name="matchingMerchant"
-                            inlineTags={false}
-                            maxLength={200}
-                            maxTags={20}
-                            required
-                            placeholder="Type a merchant name and press Enter"
-                            value={merchantNames}
-                            onValueChange={changeMerchantNames}
-                        />
-                    )}
-                </Field>
-            )}
-            {kind === "amount" && (
+}) => (
+    <>
+        {kind === "merchant" && (
+            <Field
+                label="Match any of these names..."
+                name="matchingMerchant"
+                value={merchantNames.join("\n")}
+                required
+                hint="Press Enter to add a merchant name."
+                hintClassName="text-xs"
+            >
+                {(control) => (
+                    <TagInput
+                        {...control}
+                        name="matchingMerchant"
+                        inlineTags={false}
+                        maxLength={200}
+                        maxTags={20}
+                        required
+                        placeholder="Type a merchant name and press Enter"
+                        value={merchantNames}
+                        onValueChange={changeMerchantNames}
+                    />
+                )}
+            </Field>
+        )}
+
+        {kind === "amount" && (
+            <FormGrid>
+                <MoneyField
+                    key={`amount-${value.rule.id}`}
+                    label="Charge amount"
+                    name="matchingAmount"
+                    currency={value.rule.currency}
+                    defaultValue={value.rule.amount ?? 0}
+                    min="0.01"
+                    onInput={(event) =>
+                        change({
+                            amount: Number(
+                                event.currentTarget.value.replaceAll(",", ""),
+                            ),
+                        })
+                    }
+                />
+
+                <MoneyField
+                    label="Allow plus or minus"
+                    name="matchingTolerance"
+                    currency={value.rule.currency}
+                    defaultValue={value.rule.amountTolerance}
+                    min="0"
+                    onInput={(event) =>
+                        change({
+                            amountTolerance: Number(
+                                event.currentTarget.value.replaceAll(",", ""),
+                            ),
+                        })
+                    }
+                />
+            </FormGrid>
+        )}
+
+        {kind === "frequency" && (
+            <>
                 <FormGrid>
-                    <MoneyField
-                        key={`amount-${value.rule.id}`}
-                        label="Charge amount"
-                        name="matchingAmount"
-                        currency={value.rule.currency}
-                        defaultValue={value.rule.amount ?? 0}
-                        min="0.01"
+                    <NumberField
+                        label="Days between charges"
+                        name="matchingInterval"
+                        decimals={0}
+                        min={1}
+                        max={730}
+                        required
+                        defaultValue={value.rule.intervalDays ?? 30}
                         onInput={(event) =>
                             change({
-                                amount: Number(
+                                intervalDays: Number(
                                     event.currentTarget.value.replaceAll(
                                         ",",
                                         "",
@@ -213,15 +265,17 @@ function MatchingConditionInputs({
                             })
                         }
                     />
-                    <MoneyField
-                        label="Allow plus or minus"
-                        name="matchingTolerance"
-                        currency={value.rule.currency}
-                        defaultValue={value.rule.amountTolerance}
-                        min="0"
+
+                    <NumberField
+                        label="Allow plus or minus days"
+                        name="matchingIntervalTolerance"
+                        decimals={0}
+                        min={0}
+                        max={60}
+                        defaultValue={value.rule.intervalToleranceDays}
                         onInput={(event) =>
                             change({
-                                amountTolerance: Number(
+                                intervalToleranceDays: Number(
                                     event.currentTarget.value.replaceAll(
                                         ",",
                                         "",
@@ -231,82 +285,41 @@ function MatchingConditionInputs({
                         }
                     />
                 </FormGrid>
-            )}
-            {kind === "frequency" && (
-                <>
-                    <FormGrid>
-                        <NumberField
-                            label="Days between charges"
-                            name="matchingInterval"
-                            decimals={0}
-                            min={1}
-                            max={730}
-                            required
-                            defaultValue={value.rule.intervalDays ?? 30}
-                            onInput={(event) =>
-                                change({
-                                    intervalDays: Number(
-                                        event.currentTarget.value.replaceAll(
-                                            ",",
-                                            "",
-                                        ),
-                                    ),
-                                })
-                            }
-                        />
-                        <NumberField
-                            label="Allow plus or minus days"
-                            name="matchingIntervalTolerance"
-                            decimals={0}
-                            min={0}
-                            max={60}
-                            defaultValue={value.rule.intervalToleranceDays}
-                            onInput={(event) =>
-                                change({
-                                    intervalToleranceDays: Number(
-                                        event.currentTarget.value.replaceAll(
-                                            ",",
-                                            "",
-                                        ),
-                                    ),
-                                })
-                            }
-                        />
-                    </FormGrid>
-                    {!value.rule.seedTransactions.length && (
-                        <p className="mt-2 text-xs text-kumo-subtle">
-                            Choose a past payment to establish the last charge.
-                        </p>
-                    )}
-                </>
-            )}
-            {kind === "keywords" && (
-                <Field
-                    label="Words or phrases"
-                    name="matchingKeywords"
-                    value={value.rule.descriptionKeywords.join("\n")}
-                    required
-                    hint="Press Enter to add a word or phrase. Every entry must appear in the description."
-                >
-                    {(field) => (
-                        <TagInput
-                            {...field}
-                            name="matchingKeywords"
-                            value={value.rule.descriptionKeywords}
-                            onValueChange={(descriptionKeywords) =>
-                                change({
-                                    descriptionKeywords,
-                                })
-                            }
-                            minLength={2}
-                            maxLength={100}
-                            maxTags={12}
-                            required
-                            placeholder="Add a word or phrase"
-                        />
-                    )}
-                </Field>
-            )}
-        </>
-    );
-}
+
+                {!value.rule.seedTransactions.length && (
+                    <p className="mt-2 text-xs text-kumo-subtle">
+                        Choose a past payment to establish the last charge.
+                    </p>
+                )}
+            </>
+        )}
+
+        {kind === "keywords" && (
+            <Field
+                label="Words or phrases"
+                name="matchingKeywords"
+                value={value.rule.descriptionKeywords.join("\n")}
+                required
+                hint="Press Enter to add a word or phrase. Every entry must appear in the description."
+            >
+                {(field) => (
+                    <TagInput
+                        {...field}
+                        name="matchingKeywords"
+                        value={value.rule.descriptionKeywords}
+                        onValueChange={(descriptionKeywords) =>
+                            change({
+                                descriptionKeywords,
+                            })
+                        }
+                        minLength={2}
+                        maxLength={100}
+                        maxTags={12}
+                        required
+                        placeholder="Add a word or phrase"
+                    />
+                )}
+            </Field>
+        )}
+    </>
+);

@@ -1,11 +1,11 @@
 "use client";
+
 import { Button } from "@repo/design-system/components/button";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Goal } from "@/lib/wealth/types";
-
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -13,10 +13,10 @@ import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText } from "../forms/values";
 
-export function GoalDialog({
+export const GoalDialog = ({
     goal,
     ...control
-}: { goal?: Goal } & EntryDialogControl) {
+}: { goal?: Goal } & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -64,6 +64,7 @@ export function GoalDialog({
                 required
                 placeholder="e.g. Emergency fund"
             />
+
             <FormGrid>
                 <MoneyField
                     name="targetAmount"
@@ -71,6 +72,7 @@ export function GoalDialog({
                     defaultValue={goal?.targetAmount}
                     min="0.01"
                 />
+
                 <MoneyField
                     name="savedAmount"
                     label="Already set aside"
@@ -78,6 +80,7 @@ export function GoalDialog({
                     min="0"
                 />
             </FormGrid>
+
             <FormGrid>
                 <Field
                     name="targetDate"
@@ -85,8 +88,9 @@ export function GoalDialog({
                     type="date"
                     defaultValue={goal?.targetDate ?? ""}
                 />
+
                 <CurrencyField value={goal?.currency} />
             </FormGrid>
         </EntryDialog>
     );
-}
+};

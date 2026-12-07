@@ -5,7 +5,6 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingStore } from "@tabler/icons-react";
 import Image from "next/image";
 import { type ReactElement, type ReactNode, useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { getSafeImageSource } from "@/lib/wealth/image-source";
 
@@ -68,6 +67,7 @@ export const BusinessLogo = ({
                     className={cn("size-5 text-gray-500", iconClassName)}
                 />
             )}
+
             <BusinessImage
                 key={JSON.stringify(candidates)}
                 candidates={candidates}

@@ -1,7 +1,5 @@
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import type { Asset, Liability, WealthState } from "@/lib/wealth/types";
-
 import { CollectionFooter } from "../shared/collection-footer";
 
 export interface AssetCollectionProps {
@@ -13,7 +11,7 @@ export interface AssetCollectionProps {
     sectionHeader: ReactNode;
 }
 
-export function CollectionPagination({
+export const CollectionPagination = ({
     pagination,
     page,
     onPage,
@@ -22,7 +20,7 @@ export function CollectionPagination({
 }: Pick<AssetCollectionProps, "pagination" | "page" | "onPage"> & {
     count: number;
     label: string;
-}) {
+}): JSX.Element | null => {
     if (!pagination.hasMore && page <= 1) return null;
 
     return (
@@ -31,7 +29,8 @@ export function CollectionPagination({
                 {count} {label.toLowerCase()} shown · pages include all asset
                 types
             </p>
+
             <CollectionFooter {...pagination} onPage={onPage} />
         </>
     );
-}
+};

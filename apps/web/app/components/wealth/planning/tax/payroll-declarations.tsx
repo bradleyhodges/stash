@@ -1,12 +1,12 @@
+import type { JSX } from "react";
 import type { PayrollInput } from "@/lib/finance/payroll";
 import type { SeniorStatus } from "@/lib/finance/tax-planning";
-
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
 
-export function PayrollDeclarations({
+export const PayrollDeclarations = ({
     input,
     update,
 }: {
@@ -15,7 +15,7 @@ export function PayrollDeclarations({
         key: K,
         value: PayrollInput[K],
     ) => void;
-}) {
+}): JSX.Element => {
     const resident = input.category === "resident";
     const whm = input.category === "working-holiday";
 
@@ -26,11 +26,13 @@ export function PayrollDeclarations({
                 differ from your final annual tax entitlements. No tax file
                 number is collected.
             </p>
+
             <PlanningCheck
                 label="TFN supplied, exempt, or application within the permitted period"
                 checked={input.hasTaxFileNumber}
                 onChange={(value) => update("hasTaxFileNumber", value)}
             />
+
             {whm && (
                 <>
                     <PlanningCheck
@@ -40,6 +42,7 @@ export function PayrollDeclarations({
                             update("whmRegisteredEmployer", value)
                         }
                     />
+
                     <PlanningNumber
                         label="This employer's taxable pay before this payment (AUD)"
                         value={input.whmPriorYearToDatePay}
@@ -51,6 +54,7 @@ export function PayrollDeclarations({
                     />
                 </>
             )}
+
             {input.hasTaxFileNumber && (
                 <>
                     {resident && (
@@ -62,6 +66,7 @@ export function PayrollDeclarations({
                             }
                         />
                     )}
+
                     {!whm && (
                         <PlanningCheck
                             label="Study loan declared to this employer"
@@ -69,6 +74,7 @@ export function PayrollDeclarations({
                             onChange={(value) => update("hasStudyLoan", value)}
                         />
                     )}
+
                     {resident && input.claimTaxFreeThreshold && (
                         <>
                             <FormGrid>
@@ -83,9 +89,12 @@ export function PayrollDeclarations({
                                     }
                                 >
                                     <option value="none">No exemption</option>
+
                                     <option value="half">Half exemption</option>
+
                                     <option value="full">Full exemption</option>
                                 </SelectField>
+
                                 <SelectField
                                     label="Declared senior or pensioner offset"
                                     value={input.seniorStatus}
@@ -99,16 +108,20 @@ export function PayrollDeclarations({
                                     <option value="none">
                                         Not claimed through payroll
                                     </option>
+
                                     <option value="single">
                                         Eligible, single
                                     </option>
+
                                     <option value="couple">
                                         Eligible, partnered
                                     </option>
+
                                     <option value="illness-separated">
                                         Eligible, illness-separated couple
                                     </option>
                                 </SelectField>
+
                                 <PlanningNumber
                                     label="Other declared tax offsets (AUD/year)"
                                     required
@@ -119,6 +132,7 @@ export function PayrollDeclarations({
                                     help="Offsets on your withholding declaration, excluding SAPTO already included above. Annual deductions and franking credits do not automatically reduce payroll withholding."
                                 />
                             </FormGrid>
+
                             {input.medicareExemption !== "full" && (
                                 <>
                                     <PlanningCheck
@@ -131,6 +145,7 @@ export function PayrollDeclarations({
                                             )
                                         }
                                     />
+
                                     {input.medicareVariationClaimed && (
                                         <PlanningNumber
                                             label="Dependent children on Medicare declaration"
@@ -150,6 +165,7 @@ export function PayrollDeclarations({
                             )}
                         </>
                     )}
+
                     {resident && input.hasStudyLoan && (
                         <PlanningCheck
                             label="Study-loan exemption for low family income declared on Medicare variation"
@@ -161,6 +177,7 @@ export function PayrollDeclarations({
                     )}
                 </>
             )}
+
             <PlanningNumber
                 label="Extra tax withheld each pay (AUD)"
                 required
@@ -170,4 +187,4 @@ export function PayrollDeclarations({
             />
         </div>
     );
-}
+};

@@ -7,12 +7,11 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLock, IconLockOpen2 } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import type { BankAccount } from "@/lib/wealth/types";
 
 /** Disabled controls retain their effective values in the submitted form. */
-export function SyncedLoanField({
+export const SyncedLoanField = ({
     label,
     locked,
     available,
@@ -30,7 +29,7 @@ export function SyncedLoanField({
     children: ReactNode;
     className?: string;
     selectedAccount: BankAccount | null;
-}) {
+}): JSX.Element => {
     const explanation = locked
         ? `Synced from your ${selectedAccount?.institution} account. Click to unlock and prevent this value from being maintained automatically.`
         : `Manually set. Click to link this value from your ${selectedAccount?.institution} account and keep it synced.`;
@@ -54,7 +53,7 @@ export function SyncedLoanField({
                         aria-pressed={locked}
                         onClick={onToggle}
                         delay={600}
-                        className="absolute inset-e-0 -top-1 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                        className="inset-e-0 absolute -top-1 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                     >
                         {locked ? (
                             <IconLock
@@ -78,4 +77,4 @@ export function SyncedLoanField({
             )}
         </div>
     );
-}
+};

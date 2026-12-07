@@ -101,42 +101,38 @@ const PayeeList = ({
     payees,
 }: {
     payees: NonNullable<ReturnType<typeof usePayees>["data"]>["payees"];
-}): ReactElement => {
-    return (
-        <ul className="divide-y divide-kumo-line">
-            {payees.map((payee) => (
-                <li
-                    key={payee.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5"
-                >
-                    <div className="min-w-0 flex-1 basis-48">
-                        <p className="font-medium wrap-break-word">
-                            {payee.name}
-                        </p>
+}): ReactElement => (
+    <ul className="divide-y divide-kumo-line">
+        {payees.map((payee) => (
+            <li
+                key={payee.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5"
+            >
+                <div className="min-w-0 flex-1 basis-48">
+                    <p className="font-medium wrap-break-word">{payee.name}</p>
 
-                        <p className="mt-1 text-sm text-kumo-subtle">
-                            {payee.budgetItemCount}{" "}
-                            {payee.budgetItemCount === 1
-                                ? "budget item"
-                                : "budget items"}
-                            {payee.archivedAt ? " · Archived" : ""}
-                        </p>
-                    </div>
+                    <p className="mt-1 text-sm text-kumo-subtle">
+                        {payee.budgetItemCount}{" "}
+                        {payee.budgetItemCount === 1
+                            ? "budget item"
+                            : "budget items"}
+                        {payee.archivedAt ? " · Archived" : ""}
+                    </p>
+                </div>
 
-                    <div className="flex flex-wrap gap-2">
-                        <PayeeDialog payee={payee} />
+                <div className="flex flex-wrap gap-2">
+                    <PayeeDialog payee={payee} />
 
-                        <MergePayeeDialog payee={payee} />
+                    <MergePayeeDialog payee={payee} />
 
-                        <PayeeStatusDialog payee={payee} />
+                    <PayeeStatusDialog payee={payee} />
 
-                        <DeletePayeeDialog payee={payee} />
-                    </div>
-                </li>
-            ))}
-        </ul>
-    );
-};
+                    <DeletePayeeDialog payee={payee} />
+                </div>
+            </li>
+        ))}
+    </ul>
+);
 
 const PayeeEmptyState = ({
     search,
@@ -144,27 +140,25 @@ const PayeeEmptyState = ({
 }: {
     search: string;
     status: PayeeListInput["status"];
-}): ReactElement => {
-    return (
-        <EmptyState
-            title={
-                search
-                    ? "No matching payees"
-                    : status === "archived"
-                      ? "No archived payees"
-                      : status === "unused"
-                        ? "No unused payees"
-                        : "No payees yet"
-            }
-            description={
-                search
-                    ? "Try a different name or change the status filter."
-                    : status === "archived"
-                      ? "Payees you archive will appear here. Their existing budget links are kept."
-                      : status === "unused"
-                        ? "Every active payee is linked to a budget item."
-                        : "Add a payee here, or enter a new name when editing your budget."
-            }
-        />
-    );
-};
+}): ReactElement => (
+    <EmptyState
+        title={
+            search
+                ? "No matching payees"
+                : status === "archived"
+                  ? "No archived payees"
+                  : status === "unused"
+                    ? "No unused payees"
+                    : "No payees yet"
+        }
+        description={
+            search
+                ? "Try a different name or change the status filter."
+                : status === "archived"
+                  ? "Payees you archive will appear here. Their existing budget links are kept."
+                  : status === "unused"
+                    ? "Every active payee is linked to a budget item."
+                    : "Add a payee here, or enter a new name when editing your budget."
+        }
+    />
+);

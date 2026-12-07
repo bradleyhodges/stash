@@ -216,23 +216,21 @@ const IncomeSectionContent = ({
     section: IncomeSection;
     state: NonNullable<ReturnType<typeof useIncome>["data"]>;
     headings: Record<IncomeSection, ReactNode>;
-}): ReactElement => {
-    return (
-        <>
-            {" "}
-            {section === "employment" && <EmploymentSection state={state} />}
-            {section === "rental" && (
-                <RentalSection state={state} heading={headings.rental} />
-            )}
-            {section === "receipts" && (
-                <Receipts state={state} heading={headings.receipts} />
-            )}
-            {section === "rules" && (
-                <RulesSection state={state} heading={headings.rules} />
-            )}
-            {section === "stripe" && (
-                <StripeSection state={state} heading={headings.stripe} />
-            )}
-        </>
-    );
-};
+}): ReactElement => (
+    <>
+        {" "}
+        {section === "employment" && <EmploymentSection state={state} />}
+        {section === "rental" && (
+            <RentalSection state={state} heading={headings.rental} />
+        )}
+        {section === "receipts" && (
+            <Receipts state={state} heading={headings.receipts} />
+        )}
+        {section === "rules" && (
+            <RulesSection state={state} heading={headings.rules} />
+        )}
+        {section === "stripe" && (
+            <StripeSection state={state} heading={headings.stripe} />
+        )}
+    </>
+);

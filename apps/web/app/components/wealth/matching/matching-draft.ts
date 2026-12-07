@@ -12,10 +12,10 @@ export interface MatchingDraft {
     merchantNames: string[];
 }
 
-export function matchingDraft(
+export const matchingDraft = (
     rule: BillMatchingRule,
-    merchantLabel = "",
-): MatchingDraft {
+    merchantLabel: string = "",
+): MatchingDraft => {
     return {
         rule,
         merchant: Boolean(rule.merchantId || billMerchantNames(rule).length),
@@ -26,9 +26,9 @@ export function matchingDraft(
             merchantLabel || rule.merchantName || "Selected merchant",
         merchantNames: billMerchantNames(rule),
     };
-}
+};
 
-export function draftRule(draft: MatchingDraft): BillMatchingRule {
+export const draftRule = (draft: MatchingDraft): BillMatchingRule => {
     return {
         ...billRuleInput(draft.rule),
         merchantId: draft.merchant ? draft.rule.merchantId : null,
@@ -49,4 +49,4 @@ export function draftRule(draft: MatchingDraft): BillMatchingRule {
             ? draft.rule.descriptionKeywords
             : [],
     };
-}
+};

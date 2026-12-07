@@ -1,6 +1,11 @@
 import { writeFile } from "node:fs/promises";
 import Holidays from "date-holidays";
 
+const SETUP_COUNTRIES_URL = new URL(
+    "../instance-config/setup-countries.json",
+    import.meta.url,
+);
+
 const CATALOGUE_URL = new URL(
     "../instance-config/holiday-locations.json",
     import.meta.url,
@@ -44,4 +49,10 @@ const locations = Object.entries(holidays.getCountries("en"))
             .sort((a, b) => a.name.localeCompare(b.name, "en")),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
+// Setup displays the library's default labels, including their native languages
+await writeFile(
+    SETUP_COUNTRIES_URL,
+    `${JSON.stringify(holidays.getCountries(), null, 4)}\n`,
+);
+
 await writeFile(CATALOGUE_URL, `${JSON.stringify(locations, null, 4)}\n`);

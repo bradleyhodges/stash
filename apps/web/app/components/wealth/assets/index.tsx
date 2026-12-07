@@ -1,5 +1,5 @@
+import type { JSX } from "react";
 import type { AssetKind } from "@/lib/wealth/types";
-
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -17,7 +17,7 @@ import { AssetsProvider } from "./assets-provider";
 import { ASSET_LABELS } from "./labels";
 
 /** Render static page and section headings on the server around the shared query owner. */
-export function AssetsPage({ kind }: { kind: AssetKind }) {
+export const AssetsPage = ({ kind }: { kind: AssetKind }): JSX.Element => {
     const label = ASSET_LABELS[kind];
 
     return (
@@ -36,17 +36,21 @@ export function AssetsPage({ kind }: { kind: AssetKind }) {
                                         <SectionTitle>
                                             {label.collection}
                                         </SectionTitle>
+
                                         <HelpCallout>
                                             <HelpCalloutTrigger
                                                 aria-label={`About ${label.collection.toLowerCase()}`}
                                             />
+
                                             <HelpCalloutContent>
                                                 <HelpCalloutHeader>
                                                     <HelpCalloutTitle>
                                                         {label.collection}
                                                     </HelpCalloutTitle>
+
                                                     <HelpCalloutClose />
                                                 </HelpCalloutHeader>
+
                                                 <HelpCalloutDescription>
                                                     Values are dated estimates,
                                                     not live prices. Value
@@ -66,4 +70,4 @@ export function AssetsPage({ kind }: { kind: AssetKind }) {
             </Workspace>
         </AssetsProvider>
     );
-}
+};

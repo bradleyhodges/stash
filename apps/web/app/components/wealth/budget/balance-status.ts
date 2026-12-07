@@ -1,13 +1,12 @@
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
-
 import type { VisualTone } from "../shared/visual-tones";
 
 /** Keep the balance badge consistent with incomplete and empty plans. */
-export function budgetBalanceStatus(
+export const budgetBalanceStatus = (
     income: number,
     spending: number,
     surplus: number | null,
-): { tone: VisualTone; label: string } {
+): { tone: VisualTone; label: string } => {
     if (surplus === null) return { tone: "amber", label: "Needs review" };
     if (income <= 0 && spending <= 0)
         return { tone: "blue", label: "Ready to plan" };
@@ -17,12 +16,12 @@ export function budgetBalanceStatus(
         tone: "green",
         label: surplus > 0 ? "Room in your plan" : "Balanced plan",
     };
-}
+};
 
 /** Explain which source setup hides available money while preserving known totals. */
-export function budgetPlanReviewMessage(
+export const budgetPlanReviewMessage = (
     plan: Pick<AllocationPlan, "entries" | "allocations" | "currency">,
-) {
+): string => {
     const missing = plan.entries.filter(
         (entry) =>
             entry.active && entry.currency === plan.currency && entry.issue,
@@ -37,4 +36,4 @@ export function budgetPlanReviewMessage(
         return "Review the linked goals in your savings allocations. Available money is hidden until these are resolved.";
 
     return "Configure take-home pay and rent in Income to compare them with your regular costs.";
-}
+};

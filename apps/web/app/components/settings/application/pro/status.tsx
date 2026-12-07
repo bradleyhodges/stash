@@ -19,6 +19,7 @@ import { type ActivationFormProps, ProActivation } from "./activation";
 
 const INSTANCES_URL = "https://usestash.net/account/instances";
 const BILLING_URL = "https://usestash.net/account/billing";
+
 const HELP_URL =
     "https://docs.usestash.net/operations/stash-pro#check-a-pending-or-interrupted-activation";
 
@@ -30,7 +31,6 @@ const STATES = {
 } as const;
 
 type StatusDate = { id: string; label: string; value: string | null };
-
 type SummaryProps = {
     status: ProStatus;
     error?: Error | null;
@@ -40,6 +40,12 @@ type SummaryProps = {
     activate: ActivationFormProps["activate"];
 };
 
+/**
+ * Shows the entitlement check state, subscription status and available activation or
+ * recovery actions.
+ *
+ * @param props - The latest status, pending flags and entitlement actions.
+ */
 export const ProStatusSummary = ({
     status,
     error,
@@ -55,6 +61,7 @@ export const ProStatusSummary = ({
     const interrupted = status.state === "pending" || status.state === "issue";
 
     // Retain useful historical information without presenting it as a fresh check
+    // Keep completed checks, scheduled retries and subscription dates individually labelled
     const dates: StatusDate[] = [
         { id: "checked", label: "Last checked", value: status.lastCheckedAt },
         { id: "retry", label: "Next service retry", value: status.retryAt },
@@ -84,6 +91,7 @@ export const ProStatusSummary = ({
                 ) : (
                     <Status tone={state.tone} className="h-6 px-2.5">
                         {state.label}
+
                         {trial && " · Trial"}
                     </Status>
                 )}
@@ -117,6 +125,7 @@ export const ProStatusSummary = ({
                     ) : (
                         <span className="block w-full p-4">
                             {issueMessage(status.issue.code)}
+
                             {status.features.length > 0 &&
                                 " Your last confirmed local features remain available."}
                         </span>
@@ -135,6 +144,7 @@ export const ProStatusSummary = ({
                                     stroke={1.5}
                                     className="size-4 [shape-rendering:geometricPrecision] *:[path]:[vector-effect:non-scaling-stroke]"
                                 />
+
                                 <span>Troubleshoot licence issues</span>
 
                                 <IconArrowUpRight

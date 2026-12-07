@@ -1,14 +1,22 @@
 "use client";
 
+import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useWebHaptics } from "web-haptics/react";
 
 /** Visible while the discard control is shaking. The button's own text and ring use stronger utilities, including on focus. */
-const signalClassName =
+const SIGNAL_CLASS_NAME =
     "border-red-600/30 bg-red-600/10 !text-red-700 ring-red-600/30 focus:ring-red-600/30 focus-visible:ring-red-600/30 not-disabled:hover:bg-red-600/10";
 
+type DiscardFeedback = {
+    button: RefObject<HTMLButtonElement | null>;
+    className: string | undefined;
+    stop: () => void;
+    signal: () => void;
+};
+
 /** Draw attention to the explicit discard action without losing the draft. */
-export function useDiscardFeedback() {
+export const useDiscardFeedback = (): DiscardFeedback => {
     const button = useRef<HTMLButtonElement>(null);
     const animation = useRef<Animation | null>(null);
     const { trigger, cancel } = useWebHaptics();
@@ -23,13 +31,16 @@ export function useDiscardFeedback() {
 
     return {
         button,
-        className: signaling ? signalClassName : undefined,
-        stop() {
+        className: signaling ? SIGNAL_CLASS_NAME : undefined,
+        /** Cancels pending motion and haptics and clears the active feedback state. */
+        stop: (): void => {
             animation.current?.cancel();
             cancel();
             setSignaling(false);
         },
-        signal() {
+
+        /** Focuses the discard control and plays feedback when motion is allowed. */
+        signal: (): void => {
             button.current?.focus({ preventScroll: true });
             animation.current?.cancel();
             cancel();
@@ -53,11 +64,15 @@ export function useDiscardFeedback() {
                 ) ?? null;
             animation.current = next;
             setSignaling(next !== null);
-            const release = () => {
+
+            // Let only the current animation clear its feedback state
+            const release = (): void => {
                 if (animation.current === next) setSignaling(false);
             };
             next?.addEventListener("finish", release);
             next?.addEventListener("cancel", release);
+
+            // Haptic feedback is optional on devices that cannot play it
             void trigger(
                 Array.from({ length: 12 }, (_, index) => ({
                     duration: 15,
@@ -67,15 +82,18 @@ export function useDiscardFeedback() {
             )?.catch(() => undefined);
         },
     };
-}
+};
 
 /** Include unnamed selectors as well as submitted fields; ignore submit controls. */
-export function formSnapshot(form: HTMLFormElement) {
-    return serializeSnapshot(captureSnapshot(form));
-}
+export const formSnapshot = (form: HTMLFormElement): string =>
+    serializeSnapshot(captureSnapshot(form));
 
 /** Registered controls mounted later have their own default-value tracking. */
-export function createFormChangeTracker(form: HTMLFormElement) {
+export const createFormChangeTracker = (
+    form: HTMLFormElement,
+): ((
+    registeredFields: ReadonlyMap<string, { node: Element | null }>,
+) => boolean) => {
     const initial = captureSnapshot(form);
     const initialNames = new Set(initial.submitted.map(([name]) => name));
     const initialNodes = new Set([
@@ -112,9 +130,10 @@ export function createFormChangeTracker(form: HTMLFormElement) {
             })
         );
     };
-}
+};
 
 const fileIds = new WeakMap<File, number>();
+
 let nextFileId = 1;
 
 /** Identify each selected file while treating generated empty form entries as stable. */
@@ -131,8 +150,14 @@ const snapshotValue = (value: FormDataEntryValue): string | number => {
     return id;
 };
 
+type FormSnapshot = {
+    submitted: [string, string | number][];
+    unnamed: { node: HTMLInputElement | HTMLTextAreaElement; value: string }[];
+    comboboxes: { node: Element; value: string }[];
+};
+
 /** Capture submitted values and display-only controls for draft comparison. */
-const captureSnapshot = (form: HTMLFormElement) => {
+const captureSnapshot = (form: HTMLFormElement): FormSnapshot => {
     const submitted = Array.from(
         new FormData(form),
         ([name, value]): [string, string | number] => [
@@ -161,10 +186,10 @@ const captureSnapshot = (form: HTMLFormElement) => {
     };
 };
 
-function serializeSnapshot(snapshot: ReturnType<typeof captureSnapshot>) {
+const serializeSnapshot = (snapshot: ReturnType<typeof captureSnapshot>) => {
     return JSON.stringify([
         snapshot.submitted,
         snapshot.unnamed.map(({ value }) => value),
         snapshot.comboboxes.map(({ value }) => value),
     ]);
-}
+};

@@ -6,23 +6,27 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { Metrics } from "../../shared/metrics";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
 import { TaxDetails } from "./fields";
 import { TaxReportActions } from "./report-actions";
 import type { TaxScenarioState } from "./use-scenario";
 
-export function TaxResults({
+/**
+ * Presents the tax estimate at the annual and pay-period scales and shows super separately
+ * from take-home pay.
+ *
+ * @param props - The active tax scenario and optional heading.
+ */
+export const TaxResults = ({
     state,
     heading,
 }: {
     state: TaxScenarioState;
     heading: ReactNode;
-}) {
+}): JSX.Element | null => {
     const { input, estimate, rows } = state;
     if (!estimate) return null;
     const periods = [input.weeksPerYear, input.weeksPerYear / 2, 12, 1];
@@ -70,8 +74,10 @@ export function TaxResults({
                     },
                 ]}
             />
+
             <Section>
                 <SectionHeader>{heading}</SectionHeader>
+
                 <SectionContent>
                     <TaxReportActions
                         input={input}
@@ -85,16 +91,19 @@ export function TaxResults({
                                 : undefined
                         }
                     />
+
                     <p className="text-sm leading-5 text-kumo-subtle">
                         Weekly, fortnightly and monthly amounts are averages of
                         the annual estimate. Your payslip can differ because
                         payroll withholding uses separate ATO tables and
                         rounding.
                     </p>
+
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Summary (AUD)</TableHead>
+
                                 {[
                                     "Weekly",
                                     "Fortnightly",
@@ -110,12 +119,14 @@ export function TaxResults({
                                 ))}
                             </TableRow>
                         </TableHeader>
+
                         <TableBody>
                             {summary.map(([label, amount]) => (
                                 <TableRow key={label}>
                                     <TableCell className="whitespace-nowrap">
                                         {label}
                                     </TableCell>
+
                                     {periods.map((divisor, index) => (
                                         <TableCell
                                             key={
@@ -135,6 +146,7 @@ export function TaxResults({
                             ))}
                         </TableBody>
                     </Table>
+
                     <TaxDetails title="Annual tax calculation">
                         <p className="text-sm leading-5 text-kumo-subtle">
                             Tax deductions reduce taxable income and are not
@@ -142,9 +154,11 @@ export function TaxResults({
                             gains and franking credits are included for tax
                             only.
                         </p>
+
                         <AnnualTable
                             rows={rows.filter(([, amount]) => amount !== 0)}
                         />
+
                         <p className="text-sm leading-5 text-kumo-subtle">
                             HELP repayment income:{" "}
                             {money(estimate.repaymentIncome)}. Income for
@@ -154,8 +168,10 @@ export function TaxResults({
                             %.
                         </p>
                     </TaxDetails>
+
                     <TaxDetails title="Annual super calculation">
                         <AnnualTable rows={superRows} />
+
                         <p className="text-sm leading-5 text-kumo-subtle">
                             Concessional cap including entered carry-forward
                             capacity: {money(estimate.concessionalCap)}.
@@ -163,6 +179,7 @@ export function TaxResults({
                             from your super total.
                         </p>
                     </TaxDetails>
+
                     {(input.annualTaxPaid > 0 ||
                         estimate.estimatedRefund > 0) && (
                         <p className="text-sm leading-6">
@@ -181,31 +198,32 @@ export function TaxResults({
             </Section>
         </>
     );
-}
+};
 
-function AnnualTable({
+const AnnualTable = ({
     rows,
 }: {
     rows: readonly (readonly [string, number])[];
-}) {
-    return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Annual calculation</TableHead>
-                    <TableHead className="text-right">AUD</TableHead>
+}) => (
+    <Table>
+        <TableHeader>
+            <TableRow>
+                <TableHead>Annual calculation</TableHead>
+
+                <TableHead className="text-right">AUD</TableHead>
+            </TableRow>
+        </TableHeader>
+
+        <TableBody>
+            {rows.map(([label, amount]) => (
+                <TableRow key={label}>
+                    <TableCell>{label}</TableCell>
+
+                    <TableCell className="text-right tabular-nums">
+                        {money(amount)}
+                    </TableCell>
                 </TableRow>
-            </TableHeader>
-            <TableBody>
-                {rows.map(([label, amount]) => (
-                    <TableRow key={label}>
-                        <TableCell>{label}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                            {money(amount)}
-                        </TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-        </Table>
-    );
-}
+            ))}
+        </TableBody>
+    </Table>
+);

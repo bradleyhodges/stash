@@ -98,33 +98,31 @@ export const ReceiptRow = ({
 };
 
 /** Shows the current attribution or review state using the status returned by the income service. */
-const ReceiptAttribution = ({ row }: { row: IncomeReceipt }): ReactElement => {
-    return (
-        <>
-            {" "}
-            <div>
-                {row.targetName ??
-                    (row.classification === "transfer"
-                        ? "Internal transfer"
-                        : row.classification === "ignored"
-                          ? "Excluded"
-                          : "No income source")}
-            </div>
-            <div className="mt-1">
-                <Status
-                    tone={
-                        row.classification === "ambiguous" ||
-                        row.classification === "unassigned"
-                            ? "warning"
-                            : row.classification === "automatic" ||
-                                row.classification === "manual"
-                              ? "good"
-                              : "neutral"
-                    }
-                >
-                    {ATTRIBUTION_LABELS[row.classification]}
-                </Status>
-            </div>
-        </>
-    );
-};
+const ReceiptAttribution = ({ row }: { row: IncomeReceipt }): ReactElement => (
+    <>
+        {" "}
+        <div>
+            {row.targetName ??
+                (row.classification === "transfer"
+                    ? "Internal transfer"
+                    : row.classification === "ignored"
+                      ? "Excluded"
+                      : "No income source")}
+        </div>
+        <div className="mt-1">
+            <Status
+                tone={
+                    row.classification === "ambiguous" ||
+                    row.classification === "unassigned"
+                        ? "warning"
+                        : row.classification === "automatic" ||
+                            row.classification === "manual"
+                          ? "good"
+                          : "neutral"
+                }
+            >
+                {ATTRIBUTION_LABELS[row.classification]}
+            </Status>
+        </div>
+    </>
+);

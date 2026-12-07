@@ -23,6 +23,20 @@ jobs:
     permissions:
       contents: read
       actions: read
+    services:
+      postgres:
+        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_DB: bundle_browser_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     outputs:
       has-comparison: ${{ steps.compare.outputs.available }}
     steps:
@@ -30,9 +44,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -81,6 +92,83 @@ jobs:
           # Keep App Router measurements separate from legacy Pages Router reports.
           name: app-router-bundle
           path: ./apps/web/.next/analyze/__bundle_analysis.json
+          if-no-files-found: error
+          include-hidden-files: true
+
+      - name: Install Chromium for browser measurements
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bundle-browser" --no-audit --no-fund --no-package-lock playwright-core@1.65.1
+          node "$RUNNER_TEMP/bundle-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
+
+      - name: Measure cold production page loads
+        env:
+          DATABASE_URL: postgres://postgres:test-only@127.0.0.1:5432/bundle_browser_test
+          STASH_ADMIN_USERNAME: bundle-audit
+          STASH_ADMIN_EMAIL: bundle-audit@example.test
+          STASH_ADMIN_PASSWORD: browser-only-password-5f6e
+          STASH_COUNTRY: AU
+          STASH_REGION: WA
+          STASH_SOURCE_COMMIT: ${{ github.sha }}
+          STASH_INSTANCE_URL: http://127.0.0.1:6350
+          STASH_PUBLIC_ORIGIN: http://127.0.0.1:6350
+          NEXTAUTH_URL: http://127.0.0.1:6350
+          NEXT_ORIGIN: http://127.0.0.1:6351
+          APP_VERSION: 0.0.0
+          APP_TAG: browser-audit
+          APP_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          export STASH_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          export STASH_DATA_DIR="$RUNNER_TEMP/stash-browser-data"
+          export APP_BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export STASH_PLAYWRIGHT_MODULE="$RUNNER_TEMP/bundle-browser/node_modules/playwright-core/index.mjs"
+          pnpm --filter @repo/database db:migrate
+          pnpm --filter @repo/database db:create-admin
+          pnpm --filter server build
+
+          standalone=apps/web/.next/standalone/apps/web
+          mkdir -p "$standalone/.next/static" "$standalone/public"
+          cp -r apps/web/.next/static/. "$standalone/.next/static/"
+          cp -r apps/web/public/. "$standalone/public/"
+          PORT=6351 HOSTNAME=127.0.0.1 node "$standalone/server.js" >"$RUNNER_TEMP/bundle-next.log" 2>&1 &
+          next_pid=$!
+          PORT=6350 HOST=127.0.0.1 NODE_ENV=production \
+            node --conditions=react-server apps/server/dist/index.js >"$RUNNER_TEMP/bundle-core.log" 2>&1 &
+          core_pid=$!
+
+          cleanup() {
+            status=$?
+            kill "$core_pid" "$next_pid" 2>/dev/null || true
+            wait "$core_pid" "$next_pid" 2>/dev/null || true
+            if (( status != 0 )); then
+              tail -n 100 "$RUNNER_TEMP/bundle-next.log" "$RUNNER_TEMP/bundle-core.log"
+            fi
+          }
+          trap cleanup EXIT
+
+          # Wait for both the Next process and the initialized production proxy.
+          for attempt in {1..30}; do
+            if curl -fs --max-time 2 "$NEXT_ORIGIN/auth" > /dev/null && \
+              curl -fs --max-time 2 "$STASH_PUBLIC_ORIGIN/_core/setup/status" | \
+                jq -e '.configured == true' > /dev/null; then
+              break
+            fi
+            if (( attempt == 30 )); then
+              echo "The production browser fixture did not become ready."
+              exit 1
+            fi
+            sleep 1
+          done
+
+          node scripts/bundle-analysis/browser.mjs --origin "$STASH_PUBLIC_ORIGIN" \
+            --output apps/web/.next/analyze/browser-baseline.json
+
+      - name: Upload production browser measurements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-router-browser
+          path: apps/web/.next/analyze/browser-baseline.json
           if-no-files-found: error
           include-hidden-files: true
 

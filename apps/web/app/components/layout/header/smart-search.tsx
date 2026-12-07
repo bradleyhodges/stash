@@ -21,9 +21,10 @@ import {
     IconSettings,
     IconUser,
 } from "@tabler/icons-react";
+import type { JSX } from "react";
 import * as React from "react";
 
-export const SmartSearch = () => {
+export const SmartSearch = (): JSX.Element => {
     const [open, setOpen] = React.useState(false);
 
     return (
@@ -52,17 +53,23 @@ export const SmartSearch = () => {
 
                     <CommandList>
                         <CommandEmpty>No results found.</CommandEmpty>
+
                         <CommandGroup heading="Suggestions">
                             <CommandItem>
                                 <IconCalendar aria-hidden="true" />
+
                                 <span>Calendar</span>
                             </CommandItem>
+
                             <CommandItem>
                                 <IconMoodSmile aria-hidden="true" />
+
                                 <span>Search Emoji</span>
                             </CommandItem>
+
                             <CommandItem>
                                 <IconCalculator aria-hidden="true" />
+
                                 <span>Calculator</span>
                             </CommandItem>
                         </CommandGroup>
@@ -72,17 +79,25 @@ export const SmartSearch = () => {
                         <CommandGroup heading="Settings">
                             <CommandItem>
                                 <IconUser aria-hidden="true" />
+
                                 <span>Profile</span>
+
                                 <CommandShortcut>⌘P</CommandShortcut>
                             </CommandItem>
+
                             <CommandItem>
                                 <IconCreditCard aria-hidden="true" />
+
                                 <span>Billing</span>
+
                                 <CommandShortcut>⌘B</CommandShortcut>
                             </CommandItem>
+
                             <CommandItem>
                                 <IconSettings aria-hidden="true" />
+
                                 <span>Settings</span>
+
                                 <CommandShortcut>⌘S</CommandShortcut>
                             </CommandItem>
                         </CommandGroup>

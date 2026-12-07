@@ -1,11 +1,11 @@
 "use client";
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
+import type { JSX } from "react";
 import { useId } from "react";
-
 import { TextLink } from "../shared/text-link";
 
-export function BudgetCalendarOptions({
+export const BudgetCalendarOptions = ({
     showInBillsCalendar,
     notifyUpcomingPayments,
     onShowInBillsCalendarChange,
@@ -17,7 +17,7 @@ export function BudgetCalendarOptions({
     onShowInBillsCalendarChange: (value: boolean) => void;
     onNotifyUpcomingPaymentsChange: (value: boolean) => void;
     disabled?: boolean;
-}) {
+}): JSX.Element => {
     const id = useId();
 
     return (
@@ -38,6 +38,7 @@ export function BudgetCalendarOptions({
                         onCheckedChange={onShowInBillsCalendarChange}
                         disabled={disabled}
                     />
+
                     <span>Show in the bills calendar</span>
                 </label>
 
@@ -53,6 +54,7 @@ export function BudgetCalendarOptions({
                         disabled={disabled}
                         aria-describedby={`${id}-reminders-help`}
                     />
+
                     <span>Notify me about upcoming payments</span>
                 </label>
             </div>
@@ -71,4 +73,4 @@ export function BudgetCalendarOptions({
             </div>
         </fieldset>
     );
-}
+};

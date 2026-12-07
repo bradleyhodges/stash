@@ -1,10 +1,9 @@
 "use client";
-import { Tabs } from "@repo/design-system/components/tabs";
-import type { ReactNode } from "react";
 
+import { Tabs } from "@repo/design-system/components/tabs";
+import type { JSX, ReactNode } from "react";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
-
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { DistributionsTable } from "./distributions-table";
@@ -12,13 +11,18 @@ import { HoldingsTable } from "./holdings-table";
 import { InvestmentMetrics } from "./investments-metrics";
 import { TradesTable } from "./trades-table";
 
-export function InvestmentsContent({
+/**
+ * Keeps the holdings, trades and dividends view in the URL and fetches the active page.
+ *
+ * @param props - The collection headings and any reporting notice.
+ */
+export const InvestmentsContent = ({
     headers,
     notice,
 }: {
     headers: Record<"holdings" | "trades" | "dividends", ReactNode>;
     notice: ReactNode;
-}) {
+}): JSX.Element => {
     const [view, setView] = useUrlTab({
         values: ["holdings", "trades", "dividends"],
         defaultValue: "holdings",
@@ -41,7 +45,9 @@ export function InvestmentsContent({
                         isFetching={query.isFetching}
                         retry={() => void query.refetch()}
                     />
+
                     <InvestmentMetrics data={data} />
+
                     <Tabs
                         value={view}
                         onValueChange={setView}
@@ -58,6 +64,7 @@ export function InvestmentsContent({
                                 },
                             ]}
                         />
+
                         <ViewTabsPanel value="holdings">
                             <HoldingsTable
                                 rows={data.holdings}
@@ -66,6 +73,7 @@ export function InvestmentsContent({
                                 header={headers.holdings}
                             />
                         </ViewTabsPanel>
+
                         <ViewTabsPanel value="trades">
                             <TradesTable
                                 rows={data.trades}
@@ -74,6 +82,7 @@ export function InvestmentsContent({
                                 header={headers.trades}
                             />
                         </ViewTabsPanel>
+
                         <ViewTabsPanel value="dividends">
                             <DistributionsTable
                                 rows={data.dividends}
@@ -84,9 +93,10 @@ export function InvestmentsContent({
                             />
                         </ViewTabsPanel>
                     </Tabs>
+
                     {notice}
                 </>
             )}
         </>
     );
-}
+};

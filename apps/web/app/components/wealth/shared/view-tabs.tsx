@@ -8,12 +8,11 @@ import {
 } from "@repo/design-system/components/tabs";
 import { cn } from "@repo/design-system/lib/utils";
 import { domMax, LazyMotion, m } from "motion/react";
-import type { ComponentProps, ReactNode } from "react";
-
+import type { ComponentProps, JSX, ReactNode } from "react";
 import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";
 import styles from "./workspace-motion.module.css";
 
-export function ViewTabsList({
+export const ViewTabsList = ({
     label,
     items,
     className,
@@ -33,48 +32,48 @@ export function ViewTabsList({
     tabsListClassName?: string;
     tabsListContainerClassName?: string;
     wrapperClassName?: string;
-}) {
-    return (
-        <div
-            className={cn(
-                "h-10.5! min-w-0 shrink-0 p-0!",
-                !noScroller &&
-                    "max-w-full scrollbar-none overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden",
-                className,
-                wrapperClassName,
+}): JSX.Element => (
+    <div
+        className={cn(
+            "h-10.5! min-w-0 shrink-0 p-0!",
+            !noScroller &&
+                "scrollbar-none max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden",
+            className,
+            wrapperClassName,
+        )}
+    >
+        <TabsList
+            aria-label={label}
+            variant="line"
+            className={cn("w-max min-w-full", tabsListClassName)}
+            containerClassName={cn(
+                "w-max min-w-full flex-none flex-nowrap",
+                tabsListContainerClassName,
+                containerClassName,
             )}
         >
-            <TabsList
-                aria-label={label}
-                variant="line"
-                className={cn("w-max min-w-full", tabsListClassName)}
-                containerClassName={cn(
-                    "w-max min-w-full flex-none flex-nowrap",
-                    tabsListContainerClassName,
-                    containerClassName,
-                )}
-            >
-                {items.map((item) => (
-                    <TabsTrigger
-                        key={item.value}
-                        value={item.value}
-                        className={cn(
-                            "h-9 flex-none transition-colors group-data-horizontal/tabs:after:-bottom-1 dark:not-data-active:has-data-[slot='form-tab-errors']:text-red-300 dark:not-data-active:has-data-[slot='form-tab-errors']:hover:text-red-200",
-                            triggerClassName,
-                        )}
-                    >
-                        {item.icon}
-                        {item.label}
-                        <FormTabErrors value={item.value} />
-                    </TabsTrigger>
-                ))}
-            </TabsList>
-        </div>
-    );
-}
+            {items.map((item) => (
+                <TabsTrigger
+                    key={item.value}
+                    value={item.value}
+                    className={cn(
+                        "h-9 flex-none transition-colors group-data-horizontal/tabs:after:-bottom-1 dark:not-data-active:has-data-[slot='form-tab-errors']:text-red-300 dark:not-data-active:has-data-[slot='form-tab-errors']:hover:text-red-200",
+                        triggerClassName,
+                    )}
+                >
+                    {item.icon}
+
+                    {item.label}
+
+                    <FormTabErrors value={item.value} />
+                </TabsTrigger>
+            ))}
+        </TabsList>
+    </div>
+);
 
 /** Animate only the visible panel; keepMounted remains available for unsaved scenarios. */
-export function ViewTabsPanel({
+export const ViewTabsPanel = ({
     children,
     className,
     motionProps,
@@ -84,7 +83,7 @@ export function ViewTabsPanel({
     motionProps?: ComponentProps<typeof m.div>;
     noWorkspaceStyles?: boolean;
     className?: string;
-}) {
+}): JSX.Element => {
     const form = useOptionalAppForm();
 
     return (
@@ -103,13 +102,13 @@ export function ViewTabsPanel({
             )}
         </TabsContent>
     );
-}
+};
 
 export const Tabs = ({
     className,
     // children,
     ...props
-}: React.ComponentProps<typeof BaseTabs>) => {
+}: React.ComponentProps<typeof BaseTabs>): JSX.Element => {
     return <BaseTabs {...props} className={className} />;
 
     // return (

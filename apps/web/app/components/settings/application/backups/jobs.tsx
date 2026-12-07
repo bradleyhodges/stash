@@ -20,6 +20,13 @@ type BackupJobControlsProps = {
     command: (input: JobCommand) => Promise<unknown>;
 };
 
+/**
+ * Coordinates manual runs, retries and schedule editing around the saved backup
+ * configuration.
+ *
+ * @param props - The current schedule query, recovery status, unsaved state and backup
+ *   command.
+ */
 export const BackupJobControls = ({
     query,
     keyReady,
@@ -195,63 +202,58 @@ const BackupScheduleSummary = ({
     job,
     needsKeyConfirmation,
     dirty,
-}: BackupScheduleSummaryProps): ReactElement => {
-    return (
-        <>
-            {needsKeyConfirmation && (
-                <p className="mb-3 text-sm text-kumo-subtle">
-                    Download or confirm your recovery key before creating an
-                    encrypted backup or enabling its schedule.
-                </p>
-            )}
+}: BackupScheduleSummaryProps): ReactElement => (
+    <>
+        {needsKeyConfirmation && (
+            <p className="mb-3 text-sm text-kumo-subtle">
+                Download or confirm your recovery key before creating an
+                encrypted backup or enabling its schedule.
+            </p>
+        )}
 
-            {dirty && (
-                <p className="mb-3 text-sm text-kumo-subtle">
-                    Save backup settings before creating a backup or editing its
-                    schedule.
-                </p>
-            )}
+        {dirty && (
+            <p className="mb-3 text-sm text-kumo-subtle">
+                Save backup settings before creating a backup or editing its
+                schedule.
+            </p>
+        )}
 
-            {query.error && (
-                <p role="alert" className="mb-3 text-sm">
-                    The backup schedule and progress could not be refreshed.{" "}
-                    <Button
-                        variant="secondary"
-                        disabled={query.isFetching}
-                        onClick={() => {
-                            void query.refetch();
-                        }}
-                    >
-                        Retry schedule
-                    </Button>
-                </p>
-            )}
+        {query.error && (
+            <p role="alert" className="mb-3 text-sm">
+                The backup schedule and progress could not be refreshed.{" "}
+                <Button
+                    variant="secondary"
+                    disabled={query.isFetching}
+                    onClick={() => {
+                        void query.refetch();
+                    }}
+                >
+                    Retry schedule
+                </Button>
+            </p>
+        )}
 
-            {job ? (
-                <p className="mb-3 text-sm text-kumo-subtle">
-                    {job.enabled ? (
-                        <>
-                            Scheduled: <code>{job.schedule}</code> ·{" "}
-                            {job.timezone}. Next:{" "}
-                            <Timestamp
-                                value={job.next_run_at}
-                                preset="dateTime"
-                            />
-                        </>
-                    ) : (
-                        <>
-                            Automatic backups are off. Saved schedule:{" "}
-                            <code>{job.schedule}</code> · {job.timezone}.
-                        </>
-                    )}
-                </p>
-            ) : (
-                <p className="mb-3 text-sm text-kumo-subtle">
-                    {query.isPending
-                        ? "Loading backup schedule…"
-                        : "The backup job is not registered on this server."}
-                </p>
-            )}
-        </>
-    );
-};
+        {job ? (
+            <p className="mb-3 text-sm text-kumo-subtle">
+                {job.enabled ? (
+                    <>
+                        Scheduled: <code>{job.schedule}</code> · {job.timezone}.
+                        Next:{" "}
+                        <Timestamp value={job.next_run_at} preset="dateTime" />
+                    </>
+                ) : (
+                    <>
+                        Automatic backups are off. Saved schedule:{" "}
+                        <code>{job.schedule}</code> · {job.timezone}.
+                    </>
+                )}
+            </p>
+        ) : (
+            <p className="mb-3 text-sm text-kumo-subtle">
+                {query.isPending
+                    ? "Loading backup schedule…"
+                    : "The backup job is not registered on this server."}
+            </p>
+        )}
+    </>
+);

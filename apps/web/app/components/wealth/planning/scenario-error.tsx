@@ -1,4 +1,10 @@
-export function PlanningError({ message }: { message: string | null }) {
+import type { JSX } from "react";
+
+export const PlanningError = ({
+    message,
+}: {
+    message: string | null;
+}): JSX.Element | null => {
     return message ? (
         <p
             role="alert"
@@ -7,4 +13,4 @@ export function PlanningError({ message }: { message: string | null }) {
             {message}
         </p>
     ) : null;
-}
+};

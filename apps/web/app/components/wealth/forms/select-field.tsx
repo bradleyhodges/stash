@@ -25,6 +25,7 @@ import {
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
+import type { JSX } from "react";
 import {
     Children,
     cloneElement,
@@ -35,13 +36,221 @@ import {
     useRef,
     useState,
 } from "react";
-
 import { FieldLayout } from "./field-layout";
 import {
     FieldError,
     useFieldBinding,
     useFieldErrorReporter,
 } from "./form-state";
+
+/** Select a timezone and include it in native form submissions. */
+export const TimezoneSelectField = ({
+    defaultValue,
+    value,
+    onValueChange,
+    containerClassName,
+    showLabel = true,
+    label,
+    hint,
+    help,
+    orientation = "vertical",
+    hintClassName,
+    className,
+    triggerContainerClassName,
+    suppressErrorMessage = false,
+    onFieldError,
+    onFieldErrorCleared,
+    ...props
+}: Omit<
+    SelectFieldProps,
+    "value" | "defaultValue" | "items" | "renderItem" | "children"
+> & {
+    defaultValue?: string | null;
+    value?: string | null;
+}): JSX.Element => {
+    const id = useId();
+    const timezoneFormatters = useRef<Map<string, Intl.DateTimeFormat> | null>(
+        null,
+    );
+    const [formattedTimezones, setFormattedTimezones] = useState<
+        TimezoneChoice[] | null
+    >(null);
+    const open = formattedTimezones !== null;
+    const [localValue, setLocalValue] = useState<string | null>(null);
+    const selectedValue =
+        value === undefined ? (localValue ?? defaultValue) : value;
+    const binding = useFieldBinding({
+        name: props.name,
+        label,
+        value: selectedValue,
+        required: props.required,
+        disabled: props.disabled,
+    });
+    useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
+
+    /** Allocate formatters on first use and take a fresh offset snapshot on each opening. */
+    const changeOpen = (nextOpen: boolean): void => {
+        if (!nextOpen) {
+            setFormattedTimezones(null);
+            return;
+        }
+
+        timezoneFormatters.current ??= new Map();
+        setFormattedTimezones(timezoneChoices(timezoneFormatters.current));
+    };
+
+    return (
+        <FieldLayout
+            id={id}
+            label={label}
+            hint={hint}
+            help={help}
+            showLabel={showLabel}
+            orientation={orientation}
+            containerClassName={containerClassName}
+            hintClassName={hintClassName}
+        >
+            {props.name && (
+                <input
+                    type="hidden"
+                    name={props.name}
+                    value={selectedValue ?? ""}
+                    disabled={props.disabled}
+                />
+            )}
+
+            <Popover onOpenChange={changeOpen} open={open}>
+                <div
+                    data-slot="input-container"
+                    className={cn(
+                        "group relative m-0 flex h-9 w-full flex-col items-start justify-start",
+                        triggerContainerClassName,
+                    )}
+                >
+                    <PopoverTrigger
+                        id={id}
+                        ref={binding.ref}
+                        aria-invalid={binding.error ? true : undefined}
+                        aria-describedby={controlDescription(
+                            id,
+                            hint,
+                            binding.error,
+                        )}
+                        disabled={props.disabled}
+                        aria-expanded={open}
+                        className={cn(
+                            "peer group/select-trigger relative z-20 flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-field-solid px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            className,
+                        )}
+                        role="combobox"
+                        type="button"
+                        tabIndex={0}
+                        aria-haspopup="listbox"
+                        data-slot="select-trigger"
+                        data-size="default"
+                    >
+                        <span
+                            className={cn(
+                                "truncate",
+                                !selectedValue && "text-muted-foreground",
+                            )}
+                        >
+                            {selectedValue
+                                ? selectedValue.replace(/_/g, " ")
+                                : "Select timezone"}
+                        </span>
+
+                        <span aria-hidden="true">
+                            <IconChevronDown className="size-4 shrink-0 opacity-50 transition-transform duration-200 group-aria-expanded/select-trigger:rotate-180 motion-reduce:transition-none" />
+                        </span>
+                    </PopoverTrigger>
+
+                    <div
+                        aria-hidden="true"
+                        data-slot="input-border"
+                        className="pointer-events-none absolute -inset-px z-10 rounded-[15px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-aria-invalid:opacity-100"
+                    />
+                </div>
+
+                <PopoverContent
+                    align="start"
+                    side="bottom"
+                    className="w-full min-w-(--anchor-width) border-input p-0!"
+                    naked
+                    id={`${id}-options`}
+                >
+                    <Command
+                        filter={(value, search) => {
+                            const normalizedValue = value.toLowerCase();
+                            const normalizedSearch = search
+                                .toLowerCase()
+                                .replace(/\s+/g, "");
+
+                            return normalizedValue.includes(normalizedSearch)
+                                ? 1
+                                : 0;
+                        }}
+                        className="p-0!"
+                    >
+                        <div className="border-b border-input p-1">
+                            <CommandInput placeholder="Search timezone..." />
+                        </div>
+
+                        <CommandList className="p-1">
+                            <CommandEmpty>No timezone found.</CommandEmpty>
+
+                            <CommandGroup>
+                                {formattedTimezones?.map(
+                                    ({ value: itemValue, label, offset }) => (
+                                        <CommandItem
+                                            key={itemValue}
+                                            onSelect={(currentValue) => {
+                                                const newValue =
+                                                    currentValue ===
+                                                    selectedValue
+                                                        ? ""
+                                                        : currentValue;
+                                                onValueChange?.(newValue);
+                                                setLocalValue(newValue);
+                                                binding.change(newValue);
+                                                changeOpen(false);
+                                            }}
+                                            value={itemValue}
+                                            className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                                        >
+                                            <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
+                                                <span className="flex flex-row items-center gap-3">
+                                                    <span className="text-sm leading-none text-muted-foreground">
+                                                        {offset}
+                                                    </span>
+
+                                                    <span>{label}</span>
+                                                </span>
+
+                                                {selectedValue ===
+                                                    itemValue && (
+                                                    <IconCheck
+                                                        aria-hidden="true"
+                                                        className="size-4 shrink-0 grow-0 self-end text-primary"
+                                                        size={16}
+                                                    />
+                                                )}
+                                            </div>
+                                        </CommandItem>
+                                    ),
+                                )}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+            </Popover>
+
+            {!suppressErrorMessage && (
+                <FieldError id={`${id}-error`} message={binding.error} />
+            )}
+        </FieldLayout>
+    );
+};
 
 interface SelectFieldHelp {
     label: string;
@@ -78,7 +287,6 @@ type SelectFieldProps = Omit<
         suppressErrorMessage?: boolean;
         advanced?: boolean;
     };
-
 interface OptionProps {
     children?: ReactNode;
     value?: string | number;
@@ -86,7 +294,7 @@ interface OptionProps {
     label?: string;
 }
 
-function optionText(children: ReactNode): string {
+const optionText = (children: ReactNode): string => {
     return Children.toArray(children)
         .map((child) =>
             isValidElement<OptionProps>(child)
@@ -96,17 +304,25 @@ function optionText(children: ReactNode): string {
         .join("")
         .replace(/\s+/g, " ")
         .trim();
-}
+};
 
-function optionContent(children: ReactNode) {
+const optionContent = (children: ReactNode) => {
     const nodes = Children.toArray(children).filter(
         (child) => typeof child !== "string" || child.trim() !== "",
     );
 
     return nodes.some((node) => isValidElement(node)) ? nodes : null;
-}
+};
 
-function choiceFromOption(child: ReactElement<OptionProps>): Choice {
+/**
+ * Converts a declarative option to the choice shape used by the select, with a null value
+ * for an empty option.
+ *
+ * @param child - The option element to read.
+ *
+ * @returns Its normalized label, value and optional rendered content.
+ */
+const choiceFromOption = (child: ReactElement<OptionProps>): Choice => {
     const text = optionText(child.props.children);
     const value = child.props.value ?? text;
 
@@ -116,9 +332,20 @@ function choiceFromOption(child: ReactElement<OptionProps>): Choice {
         disabled: child.props.disabled,
         content: optionContent(child.props.children) ?? undefined,
     };
-}
+};
 
-function choiceNode(item: Choice, renderItem?: (item: Choice) => ReactNode) {
+/**
+ * Uses a supplied renderer first, then falls back to the choice's content, icon or text.
+ *
+ * @param item - The selected choice.
+ * @param renderItem - An optional custom renderer.
+ *
+ * @returns The formatted option content.
+ */
+const choiceNode = (
+    item: Choice,
+    renderItem?: (item: Choice) => ReactNode,
+): ReactNode => {
     if (renderItem) return renderItem(item);
     if (item.content)
         return (
@@ -130,35 +357,42 @@ function choiceNode(item: Choice, renderItem?: (item: Choice) => ReactNode) {
         return (
             <span className="flex min-w-0 items-center gap-2">
                 {item.icon}
+
                 <span>{item.label}</span>
             </span>
         );
 
     return item.label;
-}
+};
 
-function renderChoice(
+const renderChoice = (
     item: Choice,
     renderItem: ((item: Choice) => ReactNode) | undefined,
     key?: string,
-) {
-    return (
-        <SelectItem
-            key={key}
-            className="min-h-6 cursor-pointer px-3 py-1.5 text-base font-medium"
-            disabled={item.disabled}
-            label={item.label}
-            value={item.value}
-        >
-            {choiceNode(item, renderItem)}
-        </SelectItem>
-    );
-}
+) => (
+    <SelectItem
+        key={key}
+        className="min-h-6 cursor-pointer px-3 py-1.5 text-base font-medium"
+        disabled={item.disabled}
+        label={item.label}
+        value={item.value}
+    >
+        {choiceNode(item, renderItem)}
+    </SelectItem>
+);
 
-function renderSelectedChoice(
+/**
+ * Supplies a selected-value renderer only when a choice needs custom presentation.
+ *
+ * @param items - The available choices.
+ * @param renderItem - An optional custom renderer.
+ *
+ * @returns A renderer that resolves the selected choice, if needed.
+ */
+const renderSelectedChoice = (
     items: Choice[],
     renderItem?: (item: Choice) => ReactNode,
-) {
+): ((value: string | null) => ReactNode) | undefined => {
     if (!renderItem && !items.some((item) => item.content ?? item.icon))
         return undefined;
 
@@ -167,9 +401,9 @@ function renderSelectedChoice(
 
         return item ? choiceNode(item, renderItem) : null;
     };
-}
+};
 
-function SelectMenu({
+const SelectMenu = ({
     items,
     groupLabel,
     renderItem,
@@ -177,7 +411,7 @@ function SelectMenu({
     items: Choice[];
     groupLabel?: string;
     renderItem?: (item: Choice) => ReactNode;
-}) {
+}) => {
     const options = items.map((item) =>
         renderChoice(item, renderItem, String(item.value)),
     );
@@ -185,28 +419,29 @@ function SelectMenu({
     return groupLabel ? (
         <SelectGroup>
             <SelectLabel>{groupLabel}</SelectLabel>
+
             {options}
         </SelectGroup>
     ) : (
         options
     );
-}
+};
 
 /** Options feed the shared Select. Groups, separators, and other children stay in the menu. */
-function readSelectChildren(
+const readSelectChildren = (
     children: ReactNode,
     renderItem?: (item: Choice) => ReactNode,
-) {
+) => {
     const items: Choice[] = [];
 
     return { items, menu: mapSelectChildren(children, items, renderItem) };
-}
+};
 
-function mapSelectChildren(
+const mapSelectChildren = (
     children: ReactNode,
     items: Choice[],
     renderItem?: (item: Choice) => ReactNode,
-): ReactNode {
+): ReactNode => {
     return Children.map(children, (child) => {
         if (!isValidElement<OptionProps>(child)) return child;
         if (child.type === "option") {
@@ -226,11 +461,10 @@ function mapSelectChildren(
 
         return cloneElement(child, undefined, mapped);
     });
-}
+};
 
-function selectValue(value: string | number | null) {
-    return value === null || value === "" ? null : String(value);
-}
+const selectValue = (value: string | number | null) =>
+    value === null || value === "" ? null : String(value);
 
 interface TimezoneChoice {
     value: string;
@@ -282,215 +516,7 @@ const timezoneChoices = (
         .sort((a, b) => a.numericOffset - b.numericOffset);
 };
 
-/** Select a timezone and include it in native form submissions. */
-export const TimezoneSelectField = ({
-    defaultValue,
-    value,
-    onValueChange,
-    containerClassName,
-    showLabel = true,
-    label,
-    hint,
-    help,
-    orientation = "vertical",
-    hintClassName,
-    className,
-    triggerContainerClassName,
-    suppressErrorMessage = false,
-    onFieldError,
-    onFieldErrorCleared,
-    ...props
-}: Omit<
-    SelectFieldProps,
-    "value" | "defaultValue" | "items" | "renderItem" | "children"
-> & {
-    defaultValue?: string | null;
-    value?: string | null;
-}) => {
-    const id = useId();
-    const timezoneFormatters = useRef<Map<string, Intl.DateTimeFormat> | null>(
-        null,
-    );
-    const [formattedTimezones, setFormattedTimezones] = useState<
-        TimezoneChoice[] | null
-    >(null);
-    const open = formattedTimezones !== null;
-    const [localValue, setLocalValue] = useState<string | null>(null);
-    const selectedValue =
-        value === undefined ? (localValue ?? defaultValue) : value;
-    const binding = useFieldBinding({
-        name: props.name,
-        label,
-        value: selectedValue,
-        required: props.required,
-        disabled: props.disabled,
-    });
-    useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
-
-    /** Allocate formatters on first use and take a fresh offset snapshot on each opening. */
-    const changeOpen = (nextOpen: boolean): void => {
-        if (!nextOpen) {
-            setFormattedTimezones(null);
-            return;
-        }
-
-        timezoneFormatters.current ??= new Map();
-        setFormattedTimezones(timezoneChoices(timezoneFormatters.current));
-    };
-
-    return (
-        <FieldLayout
-            id={id}
-            label={label}
-            hint={hint}
-            help={help}
-            showLabel={showLabel}
-            orientation={orientation}
-            containerClassName={containerClassName}
-            hintClassName={hintClassName}
-        >
-            {props.name && (
-                <input
-                    type="hidden"
-                    name={props.name}
-                    value={selectedValue ?? ""}
-                    disabled={props.disabled}
-                />
-            )}
-            <Popover onOpenChange={changeOpen} open={open}>
-                <div
-                    data-slot="input-container"
-                    className={cn(
-                        "group relative m-0 flex h-9 w-full flex-col items-start justify-start",
-                        triggerContainerClassName,
-                    )}
-                >
-                    <PopoverTrigger
-                        id={id}
-                        ref={binding.ref}
-                        aria-invalid={binding.error ? true : undefined}
-                        aria-describedby={controlDescription(
-                            id,
-                            hint,
-                            binding.error,
-                        )}
-                        disabled={props.disabled}
-                        aria-expanded={open}
-                        className={cn(
-                            "peer group/select-trigger bg-field-solid focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 relative z-20 flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
-                            className,
-                        )}
-                        role="combobox"
-                        type="button"
-                        tabIndex={0}
-                        aria-haspopup="listbox"
-                        data-slot="select-trigger"
-                        data-size="default"
-                    >
-                        <span
-                            className={cn(
-                                "truncate",
-                                !selectedValue && "text-muted-foreground",
-                            )}
-                        >
-                            {selectedValue
-                                ? selectedValue.replace(/_/g, " ")
-                                : "Select timezone"}
-                        </span>
-
-                        <span aria-hidden="true">
-                            <IconChevronDown className="size-4 shrink-0 opacity-50 transition-transform duration-200 group-aria-expanded/select-trigger:rotate-180 motion-reduce:transition-none" />
-                        </span>
-                    </PopoverTrigger>
-
-                    <div
-                        aria-hidden="true"
-                        data-slot="input-border"
-                        className="pointer-events-none absolute -inset-px z-10 rounded-[15px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-aria-invalid:opacity-100"
-                    />
-                </div>
-
-                <PopoverContent
-                    align="start"
-                    side="bottom"
-                    className="border-input w-full min-w-(--anchor-width) p-0!"
-                    naked
-                    id={`${id}-options`}
-                >
-                    <Command
-                        filter={(value, search) => {
-                            const normalizedValue = value.toLowerCase();
-                            const normalizedSearch = search
-                                .toLowerCase()
-                                .replace(/\s+/g, "");
-
-                            return normalizedValue.includes(normalizedSearch)
-                                ? 1
-                                : 0;
-                        }}
-                        className="p-0!"
-                    >
-                        <div className="border-input border-b p-1">
-                            <CommandInput placeholder="Search timezone..." />
-                        </div>
-
-                        <CommandList className="p-1">
-                            <CommandEmpty>No timezone found.</CommandEmpty>
-
-                            <CommandGroup>
-                                {formattedTimezones?.map(
-                                    ({ value: itemValue, label, offset }) => (
-                                        <CommandItem
-                                            key={itemValue}
-                                            onSelect={(currentValue) => {
-                                                const newValue =
-                                                    currentValue ===
-                                                    selectedValue
-                                                        ? ""
-                                                        : currentValue;
-                                                onValueChange?.(newValue);
-                                                setLocalValue(newValue);
-                                                binding.change(newValue);
-                                                changeOpen(false);
-                                            }}
-                                            value={itemValue}
-                                            className="focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
-                                        >
-                                            <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
-                                                <span className="flex flex-row items-center gap-3">
-                                                    <span className="text-muted-foreground text-sm leading-none">
-                                                        {offset}
-                                                    </span>
-
-                                                    <span>{label}</span>
-                                                </span>
-
-                                                {selectedValue ===
-                                                    itemValue && (
-                                                    <IconCheck
-                                                        aria-hidden="true"
-                                                        className="text-primary size-4 shrink-0 grow-0 self-end"
-                                                        size={16}
-                                                    />
-                                                )}
-                                            </div>
-                                        </CommandItem>
-                                    ),
-                                )}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-            </Popover>
-
-            {!suppressErrorMessage && (
-                <FieldError id={`${id}-error`} message={binding.error} />
-            )}
-        </FieldLayout>
-    );
-};
-
-export function SelectField({
+export const SelectField = ({
     children,
     items,
     defaultValue,
@@ -500,7 +526,7 @@ export function SelectField({
     renderItem,
     advanced = false,
     ...props
-}: SelectFieldProps) {
+}: SelectFieldProps): JSX.Element => {
     const parsed =
         items === undefined && children != null
             ? readSelectChildren(children, renderItem)
@@ -525,17 +551,23 @@ export function SelectField({
             advanced={advanced}
         />
     );
-}
+};
 
-function controlDescription(id: string, hint?: string, error?: string) {
+const controlDescription = (id: string, hint?: string, error?: string) => {
     return (
         [hint && `${id}-hint`, error && `${id}-error`]
             .filter(Boolean)
             .join(" ") || undefined
     );
-}
+};
 
-export function ListSelectField({
+/**
+ * Registers a controlled or local list selection with the shared form and exposes its
+ * validation errors.
+ *
+ * @param props - The available options, selection and field presentation.
+ */
+export const ListSelectField = ({
     label,
     hint,
     help,
@@ -577,7 +609,7 @@ export function ListSelectField({
     onFieldError?: (error: string) => void;
     onFieldErrorCleared?: () => void;
     advanced?: boolean;
-}) {
+}): JSX.Element => {
     const id = useId();
     const [localValue, setLocalValue] = useState(props.defaultValue ?? null);
     const value = props.value === undefined ? localValue : props.value;
@@ -634,12 +666,13 @@ export function ListSelectField({
                     )}
                     className={cn(
                         !rejectClassNames &&
-                            "data-placeholder:text-muted-foreground w-full min-w-0 bg-white text-base font-medium",
+                            "w-full min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground",
                         className,
                     )}
                     containerClassName={triggerContainerClassName}
                 >
                     {icon && icon}
+
                     <SelectValue>
                         {renderSelectedChoice(items, renderItem)}
                     </SelectValue>
@@ -661,4 +694,4 @@ export function ListSelectField({
             )}
         </FieldLayout>
     );
-}
+};

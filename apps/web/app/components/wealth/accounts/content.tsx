@@ -48,6 +48,7 @@ export const AccountsContent = ({
         groups.length > 0 &&
         groups.every(([name]) => collapsedGroups.has(name));
 
+    /** Restores the default filters and reopens any collapsed account groups. */
     const reset = (): void => {
         setFilters(INITIAL_FILTERS);
         setCollapsed([]);

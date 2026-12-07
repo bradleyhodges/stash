@@ -1,8 +1,7 @@
 import Link from "next/link";
-
+import type { JSX } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { DebtSummary, OweKey } from "@/lib/wealth/overview";
-
 import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
 import {
@@ -41,7 +40,7 @@ export const DebtsPanel = ({
 }: {
     debts: DebtSummary;
     currency: string;
-}) => {
+}): JSX.Element => {
     const amount = (value: number) => money(value, currency, true);
     const visible = debts.rows.slice(0, VISIBLE_DEBTS);
 
@@ -51,6 +50,7 @@ export const DebtsPanel = ({
                 <div>
                     <div className="flex items-center gap-0.5">
                         <SectionTitle>Debts</SectionTitle>
+
                         <InfoPopover title="Debts">
                             Loans and cards with an outstanding {currency}{" "}
                             balance, ordered by interest rate. The yearly
@@ -59,10 +59,12 @@ export const DebtsPanel = ({
                             fees and how each lender compounds.
                         </InfoPopover>
                     </div>
+
                     <SectionDescription>
                         Highest interest rate first
                     </SectionDescription>
                 </div>
+
                 <TextLink href="/liabilities">All debts</TextLink>
             </SectionHeader>
 
@@ -85,24 +87,29 @@ export const DebtsPanel = ({
                                 <dt className="text-sm text-kumo-subtle">
                                     Owed
                                 </dt>
+
                                 <dd className="mt-0.5 text-lg font-semibold">
                                     {amount(debts.total)}
                                 </dd>
                             </div>
+
                             <div>
                                 <dt className="text-sm text-kumo-subtle">
                                     Average rate
                                 </dt>
+
                                 <dd className="mt-0.5 text-lg font-semibold">
                                     {debts.weightedRate === null
                                         ? "Not available"
                                         : percent(debts.weightedRate, 2)}
                                 </dd>
                             </div>
+
                             <div>
                                 <dt className="text-sm text-kumo-subtle">
                                     Interest a year
                                 </dt>
+
                                 <dd className="mt-0.5 text-lg font-semibold">
                                     ~{amount(debts.annualInterest)}
                                 </dd>
@@ -122,6 +129,7 @@ export const DebtsPanel = ({
                                             <span className="block truncate text-sm font-medium">
                                                 {row.name}
                                             </span>
+
                                             {row.name.toLocaleLowerCase(
                                                 "en-AU",
                                             ) !==
@@ -135,9 +143,11 @@ export const DebtsPanel = ({
                                                 </span>
                                             )}
                                         </span>
+
                                         <span className="text-right text-sm text-kumo-subtle tabular-nums">
                                             {percent(row.rate, 2)}
                                         </span>
+
                                         <span className="w-24 text-right text-sm font-medium tabular-nums">
                                             {amount(row.balance)}
                                         </span>

@@ -3,13 +3,17 @@
 import { Breadcrumbs } from "@repo/design-system/components/breadcrumbs";
 import { IconHome } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
+import type { JSX } from "react";
 import { Fragment } from "react";
-
 import { getBreadcrumbTrail } from "@/app/conf/routes";
 import { type BreadcrumbItem, useBreadcrumbs } from "@/app/context/breadcrumbs";
 
 /** Render the committed App Router path and breadcrumb data still loading on that path. */
-export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
+export const HeaderBreadcrumbs = ({
+    className,
+}: {
+    className?: string;
+}): JSX.Element => {
     const pathname = usePathname();
     const { state } = useBreadcrumbs();
 
@@ -21,12 +25,11 @@ export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
     // Skip the root /dashboard crumb because we render it as a Home icon
     const automaticCrumbs = breadcrumbs.reduce<BreadcrumbItem[]>(
         (items, route) => {
-            if (route.path !== "/dashboard") {
+            if (route.path !== "/dashboard")
                 items.push({
                     href: route.path,
                     label: route.breadcrumb,
                 });
-            }
 
             return items;
         },
@@ -107,6 +110,7 @@ export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {
                                         </span>
                                     </Breadcrumbs.Link>
                                 )}
+
                                 {!isLast && <Breadcrumbs.Separator />}
                             </Fragment>
                         );

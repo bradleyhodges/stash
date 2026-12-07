@@ -7,7 +7,6 @@ import {
 import { ServiceRequestError } from "@/lib/instance-services/errors";
 
 const ACTIVATION_URL = "/_core/admin/pro/activate";
-
 const ACTIVATION_TIMEOUT_MS = 60_000;
 
 /**

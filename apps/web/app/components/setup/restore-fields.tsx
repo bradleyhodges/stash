@@ -5,8 +5,8 @@ import {
     type RecoveryStatus,
     recoveryInputSchema,
 } from "@repo/setup/recovery";
+import type { JSX } from "react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
-
 import { setupMessage } from "@/lib/setup/client";
 import {
     RecoveryRequestError,
@@ -14,7 +14,6 @@ import {
     recoveryMessage,
 } from "@/lib/setup/recovery-client";
 import type { useRecovery } from "@/lib/setup/use-recovery";
-
 import { useSetup } from "./context";
 import { FieldLabel } from "./form-fields/common";
 
@@ -36,7 +35,7 @@ export const RestoreFields = ({
     archive,
     product,
     keyFile,
-}: RestoreFieldsProps) => {
+}: RestoreFieldsProps): JSX.Element => {
     const prefix = useId();
 
     return (
@@ -44,6 +43,7 @@ export const RestoreFields = ({
             {source === "upload" ? (
                 <div className="flex flex-col gap-1">
                     <FieldLabel id={`${prefix}-archive`} label="Stash backup" />
+
                     <Input
                         ref={archive}
                         id={`${prefix}-archive`}
@@ -51,6 +51,7 @@ export const RestoreFields = ({
                         accept=".stashbackup,.gz,.tar.gz,application/octet-stream,application/gzip"
                         disabled={busy}
                     />
+
                     <p className="text-xs text-gray-500">
                         Maximum size: 16 GB.
                     </p>
@@ -61,6 +62,7 @@ export const RestoreFields = ({
                         id={`${prefix}-product`}
                         label="Stash Pro product key"
                     />
+
                     <Input
                         ref={product}
                         id={`${prefix}-product`}
@@ -69,6 +71,7 @@ export const RestoreFields = ({
                         spellCheck={false}
                         disabled={busy}
                     />
+
                     <p className="text-xs text-gray-500">
                         Moving to a different instance? Revoke the previous
                         instance and use a new, unused product key from the same
@@ -76,6 +79,7 @@ export const RestoreFields = ({
                     </p>
                 </div>
             )}
+
             {!awaitingUpload && (
                 <div className="flex flex-col gap-1">
                     <FieldLabel
@@ -83,6 +87,7 @@ export const RestoreFields = ({
                         label="Recovery key file"
                         optional
                     />
+
                     <Input
                         ref={keyFile}
                         id={`${prefix}-key`}
@@ -90,6 +95,7 @@ export const RestoreFields = ({
                         accept=".json,application/json"
                         disabled={busy}
                     />
+
                     <p className="text-xs text-gray-500">
                         Choose the key file downloaded when encryption was
                         enabled. Leave this blank for an unencrypted backup.
@@ -125,11 +131,19 @@ const readRestoreInput = async (
     return input.data;
 };
 
+type RestoreDraft = {
+    fields: RestoreFieldsProps;
+    busy: boolean;
+    error: string;
+    start: () => Promise<void>;
+    refreshAccess: () => Promise<void>;
+};
+
 /** Own the draft until admission, preserving selected files across access and progress checks. */
 export const useRestoreDraft = (
     source: RecoveryStatus["source"],
     recovery: ReturnType<typeof useRecovery>,
-) => {
+): RestoreDraft => {
     const setup = useSetup();
     const archive = useRef<HTMLInputElement>(null);
     const keyFile = useRef<HTMLInputElement>(null);

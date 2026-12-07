@@ -27,6 +27,41 @@ export interface PulseSource<T> {
     failed: boolean;
 }
 
+/** Renders the overview's three pulse metrics from their independent bank activity sources. */
+export const OverviewPulse = ({
+    periods,
+    currency,
+    spent,
+    savings,
+    buffer,
+    cash,
+}: {
+    periods: OverviewPeriods;
+    currency: string;
+    spent: SpendingSource;
+    savings: PulseSource<SavingsSummary>;
+    buffer: PulseSource<CashBuffer>;
+    cash: number;
+    upcoming: PulseSource<UpcomingPayments>;
+}): ReactElement => {
+    const amount = (value: number) => money(value, currency, true);
+
+    return (
+        <OverviewMetrics
+            items={[
+                spendingMetric(spent, periods, amount),
+                savingsMetric(
+                    savings,
+                    monthSpan(periods.baseline),
+                    !!spent.value?.pace,
+                    amount,
+                ),
+                cashBufferMetric(buffer, cash, amount),
+            ]}
+        />
+    );
+};
+
 /**
  * Chooses a tile's value for a source's loading, failed and ready states.
  *
@@ -75,12 +110,10 @@ type PulseMetric = MetricsItemProps & {
     icon: typeof IconTrendingUp;
     trendDirection: "good" | "bad" | "neutral";
 };
-
 type SpendingSource = PulseSource<{
     outflow: number;
     pace: SpendingPace | null;
 }>;
-
 type FormatAmount = (value: number) => string;
 
 /** Describes month-to-date spending using the dashboard's existing comparison thresholds. */
@@ -207,115 +240,79 @@ const cashBufferMetric = (
     };
 };
 
-/** Renders the overview's three pulse metrics from their independent bank activity sources. */
-export const OverviewPulse = ({
-    periods,
-    currency,
-    spent,
-    savings,
-    buffer,
-    cash,
-}: {
-    periods: OverviewPeriods;
-    currency: string;
-    spent: SpendingSource;
-    savings: PulseSource<SavingsSummary>;
-    buffer: PulseSource<CashBuffer>;
-    cash: number;
-    upcoming: PulseSource<UpcomingPayments>;
-}): ReactElement => {
-    const amount = (value: number) => money(value, currency, true);
-
-    return (
-        <OverviewMetrics
-            items={[
-                spendingMetric(spent, periods, amount),
-                savingsMetric(
-                    savings,
-                    monthSpan(periods.baseline),
-                    !!spent.value?.pace,
-                    amount,
-                ),
-                cashBufferMetric(buffer, cash, amount),
-            ]}
-        />
-    );
-};
-
 const OverviewMetrics = ({
     items,
     className,
     ...props
 }: ComponentProps<"dl"> & {
     items?: PulseMetric[];
-}) => {
-    return (
-        <dl
-            className={cn(
-                styles.metrics,
-                "flex flex-row items-stretch gap-3",
-                className,
-            )}
-            {...props}
-        >
-            {items?.map((item) => (
-                <div
-                    className={cn(
-                        "flex min-w-0 flex-1 flex-row items-center gap-4 rounded-xl bg-accent p-4 lg:p-5",
-                        className,
-                    )}
-                    key={item.label}
-                >
-                    {item?.icon && (
-                        <div className="flex size-12 items-center justify-center rounded-xl bg-white">
-                            <item.icon stroke={2} className="size-6" />
-                        </div>
-                    )}
-
-                    <div className="flex flex-col gap-0">
-                        {item?.label && (
-                            <dt className="relative flex h-full max-h-3 min-h-[unset]! shrink-0 grow-0 flex-row items-center gap-0 overflow-visible text-sm font-normal text-kumo-subtle">
-                                {item?.label}
-                                {item?.help && (
-                                    <InfoPopover
-                                        title={item?.label}
-                                        className="text-gray-400"
-                                    >
-                                        {item?.help}
-                                    </InfoPopover>
-                                )}
-                            </dt>
-                        )}
-
-                        {item?.value && (
-                            <dd
-                                className={cn(
-                                    item?.valueClassName,
-                                    "mt-2.25 truncate text-xl leading-none font-bold tracking-tight text-ellipsis tabular-nums",
-                                )}
-                            >
-                                {item?.value}
-                            </dd>
-                        )}
-
-                        {item?.detail && (
-                            <p
-                                className={cn(
-                                    "mt-1 truncate text-xs leading-5 font-medium text-pretty text-ellipsis text-kumo-subtle",
-                                    item?.trendDirection === "good" &&
-                                        "text-green-800",
-                                    item?.trendDirection === "bad" &&
-                                        "text-red-800",
-                                    item?.trendDirection === "neutral" &&
-                                        "font-normal! text-gray-600",
-                                )}
-                            >
-                                {item?.detail}
-                            </p>
-                        )}
+}) => (
+    <dl
+        className={cn(
+            styles.metrics,
+            "flex flex-row items-stretch gap-3",
+            className,
+        )}
+        {...props}
+    >
+        {items?.map((item) => (
+            <div
+                className={cn(
+                    "flex min-w-0 flex-1 flex-row items-center gap-4 rounded-xl bg-accent p-4 lg:p-5",
+                    className,
+                )}
+                key={item.label}
+            >
+                {item?.icon && (
+                    <div className="flex size-12 items-center justify-center rounded-xl bg-white">
+                        <item.icon stroke={2} className="size-6" />
                     </div>
+                )}
+
+                <div className="flex flex-col gap-0">
+                    {item?.label && (
+                        <dt className="relative flex h-full max-h-3 min-h-[unset]! shrink-0 grow-0 flex-row items-center gap-0 overflow-visible text-sm font-normal text-kumo-subtle">
+                            {item?.label}
+
+                            {item?.help && (
+                                <InfoPopover
+                                    title={item?.label}
+                                    className="text-gray-400"
+                                >
+                                    {item?.help}
+                                </InfoPopover>
+                            )}
+                        </dt>
+                    )}
+
+                    {item?.value && (
+                        <dd
+                            className={cn(
+                                item?.valueClassName,
+                                "mt-2.25 truncate text-xl leading-none font-bold tracking-tight text-ellipsis tabular-nums",
+                            )}
+                        >
+                            {item?.value}
+                        </dd>
+                    )}
+
+                    {item?.detail && (
+                        <p
+                            className={cn(
+                                "mt-1 truncate text-xs leading-5 font-medium text-pretty text-ellipsis text-kumo-subtle",
+                                item?.trendDirection === "good" &&
+                                    "text-green-800",
+                                item?.trendDirection === "bad" &&
+                                    "text-red-800",
+                                item?.trendDirection === "neutral" &&
+                                    "font-normal! text-gray-600",
+                            )}
+                        >
+                            {item?.detail}
+                        </p>
+                    )}
                 </div>
-            ))}
-        </dl>
-    );
-};
+            </div>
+        ))}
+    </dl>
+);

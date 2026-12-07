@@ -2,14 +2,13 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconArchive } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
-
 import { EntryDialog } from "../forms/entry-dialog";
 
-export function ArchiveLoan({ loan }: { loan: Liability }) {
+export const ArchiveLoan = ({ loan }: { loan: Liability }): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -34,4 +33,4 @@ export function ArchiveLoan({ loan }: { loan: Liability }) {
             </p>
         </EntryDialog>
     );
-}
+};

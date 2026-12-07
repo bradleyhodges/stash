@@ -1,10 +1,14 @@
+import type { JSX } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { SelectField } from "../../forms/select-field";
 import { PlanningNumber } from "../fields/number";
 import type { FireScenarioState } from "./use-scenario";
 
-export function PortfolioInputs({ state }: { state: FireScenarioState }) {
+export const PortfolioInputs = ({
+    state,
+}: {
+    state: FireScenarioState;
+}): JSX.Element => {
     const {
         portfolioSource,
         setPortfolioSource,
@@ -25,6 +29,7 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
                 hint="Primary residence, vehicles and super are excluded from accessible FIRE assets."
             >
                 <option value="manual">Enter an accessible amount</option>
+
                 <option
                     value="tracked"
                     disabled={
@@ -38,6 +43,7 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
                     {data?.summary.incomplete ? " · incomplete" : ""}
                 </option>
             </SelectField>
+
             {portfolioSource === "manual" ? (
                 <PlanningNumber
                     label="Accessible portfolio"
@@ -52,11 +58,13 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
                     <p className="text-sm font-medium">
                         Tracked {currency} investable assets
                     </p>
+
                     <p className="py-2 font-semibold tabular-nums">
                         {hasMatchingPortfolio
                             ? money(data?.summary.investable, currency)
                             : "Unavailable"}
                     </p>
+
                     <p className="text-sm leading-5 text-kumo-subtle">
                         Assets before debt, based on recorded balances and
                         prices. Switch to a manual amount to deduct debt or
@@ -69,4 +77,4 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
             )}
         </>
     );
-}
+};

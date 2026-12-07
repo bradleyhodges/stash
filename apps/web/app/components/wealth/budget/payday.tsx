@@ -10,23 +10,27 @@ import {
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { IconArrowRight } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
-
 import { money } from "@/lib/wealth/format";
-
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { TextLink } from "../shared/text-link";
 import { ToneBadge } from "../shared/visuals";
 
-export function BudgetPayday({
+/**
+ * Builds a payday preview from the selected income source and compatible receiving accounts.
+ *
+ * @param props - The current plan and the payday section heading.
+ */
+export const BudgetPayday = ({
     plan,
     heading,
 }: {
     plan: AllocationPlan;
     heading: ReactNode;
-}) {
+}): JSX.Element => {
     const [selected, setSelected] = useState<string | null>(null);
     const [payingFrom, setPayingFrom] = useState<string | null>(null);
     const source = resolvePaydaySource(
@@ -45,6 +49,7 @@ export function BudgetPayday({
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
+
             <SectionContent>
                 {!payday ? (
                     <p className="text-sm text-kumo-subtle">
@@ -62,11 +67,13 @@ export function BudgetPayday({
                                 items={paydaySourceOptions(plan)}
                                 containerClassName="min-w-52 flex-1 sm:max-w-sm"
                             />
+
                             <div className="text-right">
                                 <p className="text-sm text-kumo-subtle">
                                     {PLAN_FREQUENCIES[payday.income.frequency]}{" "}
                                     income
                                 </p>
+
                                 <p className="mt-1 text-2xl font-semibold tabular-nums">
                                     {money(
                                         payday.income.amount ?? 0,
@@ -75,6 +82,7 @@ export function BudgetPayday({
                                 </p>
                             </div>
                         </div>
+
                         {choosePayingFrom ? (
                             <ListSelectField
                                 label="Paying from"
@@ -109,6 +117,7 @@ export function BudgetPayday({
                                 )}
                             </p>
                         )}
+
                         {payday.issues.length > 0 && (
                             <div className="space-y-1 rounded-lg bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-200">
                                 {payday.issues.map((issue) => (
@@ -116,6 +125,7 @@ export function BudgetPayday({
                                 ))}
                             </div>
                         )}
+
                         <div className="divide-y divide-kumo-line">
                             {payday.destinations.map((destination) => (
                                 <div
@@ -125,6 +135,7 @@ export function BudgetPayday({
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <IconArrowRight className="size-4 text-kumo-subtle" />
+
                                             <p className="font-medium">
                                                 {destination.accountId ? (
                                                     <AccountLabel
@@ -143,6 +154,7 @@ export function BudgetPayday({
                                                     destination.accountName
                                                 )}
                                             </p>
+
                                             <ToneBadge
                                                 tone={
                                                     !destination.accountId
@@ -161,6 +173,7 @@ export function BudgetPayday({
                                                       : "Transfer"}
                                             </ToneBadge>
                                         </div>
+
                                         <p className="mt-2 pl-6 text-sm text-kumo-subtle">
                                             {destination.items
                                                 .map(
@@ -170,6 +183,7 @@ export function BudgetPayday({
                                                 .join(" · ")}
                                         </p>
                                     </div>
+
                                     <p className="pl-6 font-semibold tabular-nums sm:pl-0">
                                         {money(
                                             destination.amount,
@@ -179,10 +193,12 @@ export function BudgetPayday({
                                 </div>
                             ))}
                         </div>
+
                         <PaydayRemaining
                             unallocated={payday.unallocated}
                             currency={plan.currency}
                         />
+
                         <p className="text-sm leading-6 text-kumo-subtle">
                             Suggested transfers only. This does not send money
                             or assume a standing order exists. Weekly and
@@ -197,7 +213,7 @@ export function BudgetPayday({
             </SectionContent>
         </Section>
     );
-}
+};
 
 /** Format the remaining amount in the same currency as its income plan. */
 const PaydayRemaining = ({
@@ -206,23 +222,22 @@ const PaydayRemaining = ({
 }: {
     unallocated: number | null;
     currency: string;
-}) => {
-    return (
-        <div className="flex flex-wrap justify-between gap-3 border-t border-kumo-line pt-4 text-sm">
-            <span>
-                {unallocated === null
-                    ? "Complete your funding setup"
-                    : (unallocated ?? 0) < 0
-                      ? "More than this payment covers"
-                      : "Still unallocated from this payment"}
-            </span>
-            <strong
-                className={`tabular-nums ${(unallocated ?? 0) < 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
-            >
-                {unallocated === null
-                    ? "Needs review"
-                    : money(Math.abs(unallocated), currency)}
-            </strong>
-        </div>
-    );
-};
+}) => (
+    <div className="flex flex-wrap justify-between gap-3 border-t border-kumo-line pt-4 text-sm">
+        <span>
+            {unallocated === null
+                ? "Complete your funding setup"
+                : (unallocated ?? 0) < 0
+                  ? "More than this payment covers"
+                  : "Still unallocated from this payment"}
+        </span>
+
+        <strong
+            className={`tabular-nums ${(unallocated ?? 0) < 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
+        >
+            {unallocated === null
+                ? "Needs review"
+                : money(Math.abs(unallocated), currency)}
+        </strong>
+    </div>
+);

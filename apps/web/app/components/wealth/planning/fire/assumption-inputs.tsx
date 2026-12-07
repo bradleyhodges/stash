@@ -1,7 +1,12 @@
+import type { JSX } from "react";
 import { PlanningNumber } from "../fields/number";
 import type { FireScenarioState } from "./use-scenario";
 
-export function AssumptionInputs({ state }: { state: FireScenarioState }) {
+export const AssumptionInputs = ({
+    state,
+}: {
+    state: FireScenarioState;
+}): JSX.Element => {
     const { settings, update } = state;
 
     return (
@@ -14,6 +19,7 @@ export function AssumptionInputs({ state }: { state: FireScenarioState }) {
                 value={settings.currentAge}
                 onValueChange={(value) => update("currentAge", value)}
             />
+
             <PlanningNumber
                 label="Target age"
                 min={settings.currentAge}
@@ -22,6 +28,7 @@ export function AssumptionInputs({ state }: { state: FireScenarioState }) {
                 value={settings.retirementAge}
                 onValueChange={(value) => update("retirementAge", value)}
             />
+
             <PlanningNumber
                 label="Expected nominal return (%/year)"
                 help="Nominal return is the growth assumption before adjusting for inflation. This model then accounts for your inflation assumption. Enter a return after investment fees and taxes."
@@ -31,12 +38,14 @@ export function AssumptionInputs({ state }: { state: FireScenarioState }) {
                 onValueChange={(value) => update("expectedReturn", value)}
                 hint="After investment fees and taxes; an assumption, not a forecast."
             />
+
             <PlanningNumber
                 label="Inflation (%/year)"
                 max="20"
                 value={settings.inflation}
                 onValueChange={(value) => update("inflation", value)}
             />
+
             <PlanningNumber
                 label="Withdrawal rate (%/year)"
                 help="The target portfolio is based on annual spending divided by this rate. For example, 4% implies a target of 25 times yearly spending. This is a scenario assumption, not a guarantee."
@@ -48,4 +57,4 @@ export function AssumptionInputs({ state }: { state: FireScenarioState }) {
             />
         </>
     );
-}
+};

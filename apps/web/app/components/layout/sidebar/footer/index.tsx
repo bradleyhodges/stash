@@ -4,21 +4,13 @@ import { SidebarFooter as BaseSidebarFooter } from "@repo/design-system/componen
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import type { JSX } from "react";
 import { useState } from "react";
 import type { BuildInfo } from "@/app/api/build-info/route";
 import { version as installedVersion } from "../../../../../../../package.json";
 import { WhatsNewReopen } from "../../../settings/application/whats-new/reopen";
 
-async function load<T>(url: string, signal: AbortSignal): Promise<T> {
-    const response = await fetch(url, { signal, cache: "no-store" });
-    const body = await response.json();
-    if (!response.ok)
-        throw new Error(body.error || "Unable to load build info");
-
-    return body as T;
-}
-
-export const SidebarFooter = () => {
+export const SidebarFooter = (): JSX.Element => {
     const { data: buildInfo, isLoading } = useQuery<BuildInfo>({
         queryKey: ["build-info"],
         queryFn: ({ signal }) => load<BuildInfo>(`/api/build-info`, signal),
@@ -63,6 +55,7 @@ export const SidebarFooter = () => {
                         <span className="font-bold">
                             Stash {isLoading ? <Spinner /> : buildInfo?.tag}
                         </span>
+
                         <span className="truncate">
                             <code className="bg-transparent p-0">
                                 {installedVersion}
@@ -73,4 +66,23 @@ export const SidebarFooter = () => {
             </WhatsNewReopen>
         </BaseSidebarFooter>
     );
+};
+
+/**
+ * Fetches current build metadata and turns a failed response into query feedback.
+ *
+ * @param url - The build information endpoint.
+ * @param signal - Cancels the request when the query is disposed.
+ *
+ * @returns The successful response body.
+ *
+ * @throws An error containing the service's failure message.
+ */
+const load = async <T,>(url: string, signal: AbortSignal): Promise<T> => {
+    const response = await fetch(url, { signal, cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok)
+        throw new Error(body.error || "Unable to load build info");
+
+    return body as T;
 };

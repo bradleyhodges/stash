@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconRefresh } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { Skeleton } from "skullet/react";
 
 /** Stable keys for placeholder rows, which have no identity of their own. */
@@ -25,13 +26,14 @@ export const PanelSkeleton = ({
     label: string;
     rows?: number;
     className?: string;
-}) => (
+}): JSX.Element => (
     <div role="status" className={className}>
         <Skeleton loading label={label}>
             <div className="space-y-4">
                 {ROW_KEYS.slice(0, rows).map((key) => (
                     <div key={key} className="space-y-1">
                         <p className="text-sm font-medium">Monthly activity</p>
+
                         <p className="text-xs">
                             Activity for this reporting period
                         </p>
@@ -57,12 +59,13 @@ export const PanelError = ({
     message: string;
     retry: () => void;
     retrying?: boolean;
-}) => (
+}): JSX.Element => (
     <div
         role="alert"
         className="flex flex-col items-start gap-3 rounded-lg bg-kumo-tint/40 p-4 text-sm"
     >
         <p className="text-kumo-subtle">{message}</p>
+
         <Button
             type="button"
             variant="secondary"

@@ -2,10 +2,9 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { useSearchParams } from "next/navigation";
+import type { JSX } from "react";
 import { type ReactNode, useMemo } from "react";
-
 import { useTransactions } from "@/lib/transactions/client";
-
 import { TransactionInsights } from "../cash-flow/transaction-insights";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState } from "../shared/load-state";
@@ -18,13 +17,18 @@ import { type TransactionFilterState, TransactionFilters } from "./filters";
 import { TransactionPagination } from "./pagination";
 import { TransactionsTable } from "./table";
 
-export function TransactionsContent({
+/**
+ * Keeps transaction lists and insights synchronized with the current URL filters.
+ *
+ * @param props - The headings for the transaction filters and related insights.
+ */
+export const TransactionsContent = ({
     filterHeader,
     insightsHeader,
 }: {
     filterHeader: ReactNode;
     insightsHeader: ReactNode;
-}) {
+}): JSX.Element => {
     const params = useSearchParams();
     const queryString = params.toString();
     const filters = useMemo(
@@ -123,4 +127,4 @@ export function TransactionsContent({
             </Section>
         </>
     );
-}
+};

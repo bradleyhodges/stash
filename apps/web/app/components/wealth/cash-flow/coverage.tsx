@@ -1,10 +1,9 @@
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
-
+import type { JSX } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
-
 import { TextLink } from "../shared/text-link";
 
-export function FlowCoverage({ flow }: { flow: CashFlow }) {
+export const FlowCoverage = ({ flow }: { flow: CashFlow }): JSX.Element => {
     const coverage = flow.coverage;
     const other = flow.sources.find(
         (source) => source.name === "Other credits",
@@ -22,6 +21,7 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
                 Charts reflect saved records; gaps in bank-feed coverage may not
                 be apparent.
             </p>
+
             {(coverage.transfers > 0 ||
                 coverage.ignored > 0 ||
                 coverage.unavailable > 0 ||
@@ -47,6 +47,7 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
                     .
                 </p>
             )}
+
             {other && (
                 <p>
                     {other.count} other credits (
@@ -57,4 +58,4 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
             )}
         </div>
     );
-}
+};

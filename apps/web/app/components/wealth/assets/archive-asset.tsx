@@ -2,22 +2,20 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconArchive } from "@tabler/icons-react";
-import type { ReactElement } from "react";
-
+import type { JSX, ReactElement } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 
-export function ArchiveAsset({
+export const ArchiveAsset = ({
     asset,
     trigger,
     ...dialogControl
 }: {
     asset: Asset;
     trigger?: ReactElement;
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -51,4 +49,4 @@ export function ArchiveAsset({
             </p>
         </EntryDialog>
     );
-}
+};

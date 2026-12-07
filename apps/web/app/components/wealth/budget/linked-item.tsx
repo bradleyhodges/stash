@@ -1,14 +1,17 @@
 "use client";
 
 import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { useLocation } from "@/lib/navigation/location";
-
 import { BudgetItemDialog } from "./item-dialog";
 
 /** Resolve calendar links after the budget plan has loaded. */
-export function BudgetLinkedItem({ entries }: { entries: RoutedEntry[] }) {
+export const BudgetLinkedItem = ({
+    entries,
+}: {
+    entries: RoutedEntry[];
+}): JSX.Element | null => {
     const location = useLocation();
     const [dismissed, setDismissed] = useState<string | null>(null);
     const sourceKey = new URL(
@@ -26,4 +29,4 @@ export function BudgetLinkedItem({ entries }: { entries: RoutedEntry[] }) {
             onClose={() => setDismissed(location)}
         />
     );
-}
+};

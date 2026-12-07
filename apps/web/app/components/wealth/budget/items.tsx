@@ -22,8 +22,8 @@ import {
     useReducedMotion,
 } from "motion/react";
 import * as m from "motion/react-m";
+import type { JSX } from "react";
 import { type ReactNode, useRef, useState } from "react";
-
 import {
     type BudgetDraft,
     budgetDraftGroups,
@@ -34,13 +34,13 @@ import {
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
-
 import { ValidatedForm } from "../forms/validated-form";
 import { BudgetSavings } from "./allocation-list";
 import { BudgetBulkActions } from "./bulk-actions";
 import { BudgetCategoryGroup } from "./category-group";
 import { BudgetCategoryIcon } from "./category-icon";
-import { BudgetEditActions, columnLabels } from "./editor-actions";
+import { COLUMN_LABELS } from "./column-labels";
+import { BudgetEditActionBar, BudgetEditActions } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
 import { BudgetLinkedItem } from "./linked-item";
 import { useBudgetEditor } from "./plan-provider";
@@ -48,25 +48,28 @@ import { BudgetProgressTiles } from "./progress-tiles";
 import { BudgetSavingsHeading } from "./savings-heading";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
-const plugins: DragDropManagerInput["plugins"] = (defaults) => [
-    ...defaults,
-    Accessibility.configure({
-        announcements: {
-            dragstart: ({ operation: { source } }: DragStartEvent) =>
-                `Picked up ${source?.data.label ?? "budget item"}. Use arrow keys to move, Space to drop, or Escape to cancel.`,
-            dragend: ({ canceled }: DragEndEvent) =>
-                canceled
-                    ? "Move cancelled."
-                    : "Order updated in your budget draft.",
-        },
-    }),
-];
-
-export function BudgetItems({
-    categoryIcons = {},
-}: {
+interface BudgetItemsProps {
     categoryIcons?: Record<string, { icon: ReactNode; color: string | null }>;
-}) {
+}
+
+/** Keeps the edit actions and the form they submit in the same tab. */
+export const BudgetItemsView = (props: BudgetItemsProps): JSX.Element => (
+    <>
+        <BudgetEditActionBar />
+
+        <BudgetItems {...props} />
+    </>
+);
+
+/**
+ * Filters and orders the budget table while keeping a draft snapshot available for drag
+ * cancellation.
+ *
+ * @param props - The category icons available to the budget groups.
+ */
+export const BudgetItems = ({
+    categoryIcons = {},
+}: BudgetItemsProps): JSX.Element | null => {
     const editor = useBudgetEditor();
     const plan = editor.tablePlan;
     const [filters, setFilters] = useState(initialBudgetFilters);
@@ -74,6 +77,8 @@ export function BudgetItems({
     const snapshot = useRef<BudgetDraft | null>(null);
     const reduced = useReducedMotion();
     if (!plan) return null;
+
+    // Hide the matching status column while editing so row controls have space
     const columns = editor.visibleColumns.filter(
         (column) => !editor.editing || column !== "status",
     );
@@ -113,6 +118,7 @@ export function BudgetItems({
     return (
         <div className="min-w-0 space-y-10">
             <BudgetLinkedItem entries={plan.entries} />
+
             <BudgetProgressTiles
                 plan={editor.preview ?? plan}
                 reduced={reduced ?? false}
@@ -276,11 +282,13 @@ export function BudgetItems({
                                         ? "Add your first budget item"
                                         : "No matching budget items"}
                                 </p>
+
                                 <p className="text-sm text-kumo-subtle">
                                     {editor.editing
                                         ? "Choose Add new item above to get started."
                                         : "Clear the filters, or enter edit mode to add your first item."}
                                 </p>
+
                                 {!editor.editing && (
                                     <Button
                                         variant="secondary"
@@ -308,9 +316,23 @@ export function BudgetItems({
             <BudgetSavings plan={plan} heading={<BudgetSavingsHeading />} />
         </div>
     );
-}
+};
 
-function BudgetTableHeader({
+const plugins: DragDropManagerInput["plugins"] = (defaults) => [
+    ...defaults,
+    Accessibility.configure({
+        announcements: {
+            dragstart: ({ operation: { source } }: DragStartEvent) =>
+                `Picked up ${source?.data.label ?? "budget item"}. Use arrow keys to move, Space to drop, or Escape to cancel.`,
+            dragend: ({ canceled }: DragEndEvent) =>
+                canceled
+                    ? "Move cancelled."
+                    : "Order updated in your budget draft.",
+        },
+    }),
+];
+
+const BudgetTableHeader = ({
     editor,
     groups,
     columns,
@@ -322,101 +344,102 @@ function BudgetTableHeader({
     columns: ReturnType<typeof useBudgetEditor>["visibleColumns"];
     sort: BudgetSort;
     sortBy: (column: NonNullable<BudgetSort>["column"]) => void;
-}) {
-    return (
-        <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 text-base font-semibold text-kumo-subtle">
-            <tr className="border-b border-kumo-line">
-                {editor.editing && (
-                    <th scope="col" className="w-4 min-w-4 py-1 pl-3">
-                        <BudgetSelectionCheckbox
-                            keys={groups.flatMap((group) =>
-                                group.entries.map((entry) => entry.id),
-                            )}
-                            label="Select all budget items"
-                        />
-                    </th>
-                )}
-                {[
-                    {
-                        key: "name" as const,
-                        label: "Item",
-                    },
-                    ...columns.map((key) => ({
-                        key,
-                        label: columnLabels[key],
-                    })),
-                ].map(({ key, label }) => (
-                    <th
-                        key={key}
-                        scope="col"
-                        aria-sort={
-                            sort?.column === key && !editor.editing
-                                ? sort.direction === "asc"
-                                    ? "ascending"
-                                    : "descending"
-                                : "none"
-                        }
+}) => (
+    <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 text-base font-semibold text-kumo-subtle">
+        <tr className="border-b border-kumo-line">
+            {editor.editing && (
+                <th scope="col" className="w-4 min-w-4 py-1 pl-3">
+                    <BudgetSelectionCheckbox
+                        keys={groups.flatMap((group) =>
+                            group.entries.map((entry) => entry.id),
+                        )}
+                        label="Select all budget items"
+                    />
+                </th>
+            )}
+
+            {[
+                {
+                    key: "name" as const,
+                    label: "Item",
+                },
+                ...columns.map((key) => ({
+                    key,
+                    label: COLUMN_LABELS[key],
+                })),
+            ].map(({ key, label }) => (
+                <th
+                    key={key}
+                    scope="col"
+                    aria-sort={
+                        sort?.column === key && !editor.editing
+                            ? sort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                            : "none"
+                    }
+                    className={cn(
+                        "px-3 py-1 font-medium",
+                        key === "merchant" && "min-w-32",
+                        [
+                            "amount",
+                            "percent",
+                            "monthly",
+                            "weekly",
+                            "yearly",
+                        ].includes(key) && "min-w-28",
+                    )}
+                >
+                    <button
+                        type="button"
+                        disabled={editor.editing}
+                        onClick={() => sortBy(key)}
                         className={cn(
-                            "px-3 py-1 font-medium",
-                            key === "merchant" && "min-w-32",
+                            "group flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-primary dark:hover:text-gray-200",
                             [
                                 "amount",
                                 "percent",
                                 "monthly",
                                 "weekly",
                                 "yearly",
-                            ].includes(key) && "min-w-28",
+                            ].includes(key) && "ml-auto",
                         )}
                     >
-                        <button
-                            type="button"
-                            disabled={editor.editing}
-                            onClick={() => sortBy(key)}
-                            className={cn(
-                                "group flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-primary dark:hover:text-gray-200",
-                                [
-                                    "amount",
-                                    "percent",
-                                    "monthly",
-                                    "weekly",
-                                    "yearly",
-                                ].includes(key) && "ml-auto",
-                            )}
-                        >
-                            {label}
-                            {sort?.column === key &&
-                                !editor.editing &&
-                                (sort.direction === "asc" ? (
-                                    <IconArrowUp
-                                        className="-my-0.5 size-3.5 text-primary"
-                                        stroke={2.5}
-                                    />
-                                ) : (
-                                    <IconArrowDown
-                                        className="-my-0.5 size-3.5 text-primary"
-                                        stroke={2.5}
-                                    />
-                                ))}
-                            {sort?.column !== key && !editor.editing && (
-                                <IconArrowsSort
-                                    stroke={2}
-                                    className="-my-0.5 size-3.5 opacity-0 transition-opacity group-hover:opacity-50"
-                                    data-slot="hover-indicator"
+                        {label}
+
+                        {sort?.column === key &&
+                            !editor.editing &&
+                            (sort.direction === "asc" ? (
+                                <IconArrowUp
+                                    className="-my-0.5 size-3.5 text-primary"
+                                    stroke={2.5}
                                 />
-                            )}
-                        </button>
-                    </th>
-                ))}
+                            ) : (
+                                <IconArrowDown
+                                    className="-my-0.5 size-3.5 text-primary"
+                                    stroke={2.5}
+                                />
+                            ))}
 
-                <th scope="col">
-                    <span className="sr-only">Edit item</span>
+                        {sort?.column !== key && !editor.editing && (
+                            <IconArrowsSort
+                                stroke={2}
+                                className="-my-0.5 size-3.5 opacity-0 transition-opacity group-hover:opacity-50"
+                                data-slot="hover-indicator"
+                            />
+                        )}
+                    </button>
                 </th>
-            </tr>
-        </thead>
-    );
-}
+            ))}
 
-function BudgetItemsToolbar({
+            <th scope="col">
+                <span className="sr-only">Edit item</span>
+            </th>
+        </tr>
+    </thead>
+);
+
+const BudgetItemsToolbar = ({
     editor,
     filters,
     plan,
@@ -430,46 +453,45 @@ function BudgetItemsToolbar({
         React.SetStateAction<typeof initialBudgetFilters>
     >;
     reduced: boolean | null;
-}) {
-    return (
-        <LazyMotion features={domMax}>
-            <m.div
-                className={cn(
-                    "relative flex flex-row flex-nowrap items-center gap-3",
-                    !editor.editing ? "justify-between" : "justify-end",
+}) => (
+    <LazyMotion features={domMax}>
+        <m.div
+            className={cn(
+                "relative flex flex-row flex-nowrap items-center gap-3",
+                !editor.editing ? "justify-between" : "justify-end",
+            )}
+        >
+            <AnimatePresence initial={false} mode="popLayout">
+                {!editor.editing && (
+                    <m.div
+                        key="filters"
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        layout
+                        transition={{
+                            duration: reduced ? 0 : 0.18,
+                        }}
+                        className="min-w-0 flex-1 basis-full 2xl:basis-auto"
+                    >
+                        <BudgetFilters
+                            filters={filters}
+                            plan={plan}
+                            onChange={(field, value) =>
+                                setFilters((current) => ({
+                                    ...current,
+                                    [field]: value,
+                                }))
+                            }
+                            onReset={() => setFilters(initialBudgetFilters)}
+                        />
+                    </m.div>
                 )}
-            >
-                <AnimatePresence initial={false} mode="popLayout">
-                    {!editor.editing && (
-                        <m.div
-                            key="filters"
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            layout
-                            transition={{
-                                duration: reduced ? 0 : 0.18,
-                            }}
-                            className="min-w-0 flex-1 basis-full 2xl:basis-auto"
-                        >
-                            <BudgetFilters
-                                filters={filters}
-                                plan={plan}
-                                onChange={(field, value) =>
-                                    setFilters((current) => ({
-                                        ...current,
-                                        [field]: value,
-                                    }))
-                                }
-                                onReset={() => setFilters(initialBudgetFilters)}
-                            />
-                        </m.div>
-                    )}
-                </AnimatePresence>
+            </AnimatePresence>
 
-                {editor.editing && <BudgetBulkActions />}
-                <BudgetEditActions />
-            </m.div>
-        </LazyMotion>
-    );
-}
+            {editor.editing && <BudgetBulkActions />}
+
+            <BudgetEditActions />
+        </m.div>
+    </LazyMotion>
+);

@@ -1,5 +1,5 @@
 /** Keep provider pending markers out of the display title while preserving the raw record elsewhere. */
-export function transactionDescription(description: string) {
+export const transactionDescription = (description: string): string => {
     return description
         .replace(/^- pending - /gi, "")
         .replace(/^- pending /gi, "")
@@ -13,4 +13,4 @@ export function transactionDescription(description: string) {
         .replace(/ -$/gi, "")
         .replace(/ +/gi, " ")
         .trim();
-}
+};

@@ -39,6 +39,12 @@ interface ReleaseSectionProps {
     latest: boolean;
 }
 
+/**
+ * Displays a collapsible release and orders its changes by the release catalogue's type
+ * order.
+ *
+ * @param props - The release, its initial expansion state and the version badges to show.
+ */
 export const ReleaseSection = ({
     notes,
     defaultOpen,
