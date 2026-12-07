@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import { notificationFailureDetails } from "../reporting";
 
 test("notification database diagnostics retain causes but exclude delivery SQL, parameters and provider fields", () => {

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LogDetails } from "@repo/observability/log-record";
-
 import { settingsSchema } from "../schemas";
 import type { DeliveryInput } from "../transport";
 

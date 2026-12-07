@@ -2,27 +2,35 @@ import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { ulidSchema } from "@repo/shared/records/identifiers";
 import { z } from "zod/v4";
 
-export const channels = ["email", "push", "discord", "sms"] as const;
-export type Channel = (typeof channels)[number];
-export const events = [
+export { CHANNELS as channels, EVENT_LABELS as eventLabels, EVENTS as events };
+
+const CHANNELS = ["email", "push", "discord", "sms"] as const;
+
+export type Channel = (typeof CHANNELS)[number];
+
+const EVENTS = [
     "monthly_digest",
     "bill_due",
     "large_purchase",
     "rent_overdue",
     "pro_issue",
 ] as const;
-export type EventType = (typeof events)[number];
-export const eventLabels: Record<EventType, string> = {
+
+export type EventType = (typeof EVENTS)[number];
+
+const EVENT_LABELS: Record<EventType, string> = {
     monthly_digest: "Monthly digest",
     bill_due: "Upcoming bills",
     large_purchase: "Large purchases",
     rent_overdue: "Missed rent",
     pro_issue: "Stash Pro issues",
 };
-const timezone = z
+
+const timeZoneSchema = z
     .string()
     .max(100)
     .refine((value) => {
+        // Intl accepts the same time zones the delivery scheduler can use
         try {
             new Intl.DateTimeFormat("en", { timeZone: value });
 
@@ -31,12 +39,25 @@ const timezone = z
             return false;
         }
     }, "Choose an IANA time zone, such as Australia/Perth");
-const phone = z
+
+const phoneSchema = z
     .string()
     .regex(
         /^\+[1-9]\d{7,14}$/,
         "Use international format, such as +61412345678",
     );
+
+const discordIdSchema = z.union([
+    z.literal(""),
+    z.string().regex(/^\d{15,22}$/, "Use a Discord role or thread ID"),
+]);
+
+const eventSelectionSchema = z
+    .array(z.enum(EVENTS))
+    .max(EVENTS.length)
+    .refine((value) => new Set(value).size === value.length)
+    .default([]);
+
 export const discordUrl = z
     .string()
     .max(300)
@@ -44,10 +65,7 @@ export const discordUrl = z
         /^https:\/\/discord\.com\/api\/webhooks\/\d{15,22}\/[A-Za-z0-9_-]{30,200}$/,
         "Use a Discord channel webhook URL",
     );
-const discordId = z.union([
-    z.literal(""),
-    z.string().regex(/^\d{15,22}$/, "Use a Discord role or thread ID"),
-]);
+
 /** Fixed push-provider hosts prevent user-supplied subscription URLs becoming SSRF targets. */
 export const pushEndpoint = z
     .url()
@@ -66,6 +84,7 @@ export const pushEndpoint = z
                 url.hostname.endsWith(".notify.windows.com"))
         );
     }, "This browser's push service is not supported");
+
 export const subscriptionSchema = z.strictObject({
     endpoint: pushEndpoint,
     keys: z.strictObject({
@@ -73,10 +92,11 @@ export const subscriptionSchema = z.strictObject({
         auth: z.string().regex(/^[A-Za-z0-9_-]{22}={0,2}$/),
     }),
 });
+
 export const settingsSchema = z.strictObject({
     title: z.string().trim().min(1).max(60).default("Stash"),
     applicationUrl: instanceConfigFields.shape.instance_url,
-    timezone: timezone.default("Australia/Perth"),
+    timezone: timeZoneSchema.default("Australia/Perth"),
     digestEnabled: z.boolean().default(false),
     digestDay: z.number().int().min(1).max(28).default(2),
     digestHour: z.number().int().min(0).max(23).default(9),
@@ -86,14 +106,14 @@ export const settingsSchema = z.strictObject({
     discordUsername: z.string().trim().max(80).default(""),
     discordAvatarUrl: instanceConfigFields.shape.notify_discord_bot_avatar_url,
     discordUseMentions: z.boolean().default(false),
-    discordRoleId: discordId.default(""),
-    discordThreadId: discordId.default(""),
+    discordRoleId: discordIdSchema.default(""),
+    discordThreadId: discordIdSchema.default(""),
     smsEnabled: z.boolean().default(false),
     emailFrom: z.union([z.literal(""), z.email().max(254)]).default(""),
     twilioAccountSid: z
         .union([z.literal(""), z.string().regex(/^AC[0-9a-fA-F]{32}$/)])
         .default(""),
-    twilioFrom: z.union([z.literal(""), phone]).default(""),
+    twilioFrom: z.union([z.literal(""), phoneSchema]).default(""),
     vapidSubject: z
         .union([
             z.literal(""),
@@ -105,20 +125,21 @@ export const settingsSchema = z.strictObject({
         .default(""),
     vapidPublicKey: z.string().max(100).default(""),
 });
+
 export type ApplicationSettings = z.infer<typeof settingsSchema>;
-const selection = z
-    .array(z.enum(events))
-    .max(events.length)
-    .refine((value) => new Set(value).size === value.length)
-    .default([]);
+
 export const preferencesSchema = z
     .strictObject({
-        email: selection,
-        push: selection,
-        discord: selection.refine((value) => !value.includes("monthly_digest")),
-        sms: selection.refine((value) => !value.includes("monthly_digest")),
-        phone: z.union([z.literal(""), phone]).default(""),
-        timezone: timezone.default("Australia/Perth"),
+        email: eventSelectionSchema,
+        push: eventSelectionSchema,
+        discord: eventSelectionSchema.refine(
+            (value) => !value.includes("monthly_digest"),
+        ),
+        sms: eventSelectionSchema.refine(
+            (value) => !value.includes("monthly_digest"),
+        ),
+        phone: z.union([z.literal(""), phoneSchema]).default(""),
+        timezone: timeZoneSchema.default("Australia/Perth"),
         largePurchaseAmount: z.number().min(1).max(10000000).default(500),
         billLeadDays: z.number().int().min(0).max(14).default(3),
     })
@@ -126,7 +147,9 @@ export const preferencesSchema = z
         message: "Add your mobile number before enabling SMS",
         path: ["phone"],
     });
+
 export type NotificationPreferences = z.infer<typeof preferencesSchema>;
+
 export const notificationCommand = z.discriminatedUnion("action", [
     z.strictObject({
         action: z.literal("preferences"),
@@ -140,8 +163,9 @@ export const notificationCommand = z.discriminatedUnion("action", [
         subscription: subscriptionSchema,
     }),
     z.strictObject({ action: z.literal("unsubscribe"), id: ulidSchema }),
-    z.strictObject({ action: z.literal("test"), channel: z.enum(channels) }),
+    z.strictObject({ action: z.literal("test"), channel: z.enum(CHANNELS) }),
 ]);
+
 export const adminCommand = z.discriminatedUnion("action", [
     z.strictObject({
         action: z.literal("settings"),
