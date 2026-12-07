@@ -6,13 +6,11 @@ import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-
 import { authorizeServiceAction } from "@repo/database/administration";
 import { createJobStore } from "@repo/database/jobs";
 import { closeDatabase } from "@repo/database/transaction";
 import { encode } from "next-auth/jwt";
 import pg from "pg";
-
 import { readConfig } from "../../src/config.js";
 import { createDatabaseDependencies } from "../../src/database.js";
 import { jobRoutes } from "../../src/jobs/routes.js";

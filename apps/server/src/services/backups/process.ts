@@ -3,6 +3,17 @@ import { open, unlink } from "node:fs/promises";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+const MAX_PROCESS_TIMEOUT_MS = 3_600_000;
+const TERMINATION_GRACE_MS = 2_000;
+const CHILD_PASSWORD_DESCRIPTOR = 3;
+const PEER_CLOSED_CODES = new Set([
+    "EOF",
+    "EPIPE",
+    "ERR_STREAM_PREMATURE_CLOSE",
+]);
+
+export { CHILD_PASSWORD_DESCRIPTOR as childPasswordDescriptor };
+
 type FailureCode =
     | "command_not_found"
     | "command_failed"
@@ -10,9 +21,6 @@ type FailureCode =
     | "timeout"
     | "input_failed"
     | "output_failed";
-
-const peerClosedCodes = new Set(["EOF", "EPIPE", "ERR_STREAM_PREMATURE_CLOSE"]);
-export const childPasswordDescriptor = 3;
 
 /** Safe process diagnostics: never carry stderr, connection strings or executable arguments. */
 export class BackupProcessError extends Error {
@@ -26,7 +34,13 @@ export class BackupProcessError extends Error {
     }
 }
 
-/** Keep executable lookup errors distinct from failures writing the backup. */
+/**
+ * Classify launch errors without copying private process arguments into the message.
+ *
+ * @param cause - The failure raised by Node when starting the child.
+ *
+ * @returns The backup process error with its original cause.
+ */
 const processStartError = (cause: unknown): BackupProcessError =>
     new BackupProcessError(
         cause instanceof Error &&
@@ -38,8 +52,7 @@ const processStartError = (cause: unknown): BackupProcessError =>
         { cause },
     );
 
-/** Run one PostgreSQL tool without a shell, draining its streams and bounding its lifetime. */
-export async function runBackupProcess(options: {
+interface BackupProcessOptions {
     executable: string;
     args: readonly string[];
     env: Record<string, string | undefined>;
@@ -49,14 +62,30 @@ export async function runBackupProcess(options: {
     output?: string | Writable;
     signal?: AbortSignal;
     timeoutMs: number;
-}): Promise<{ hasWarnings: boolean }> {
+}
+
+/**
+ * Run a PostgreSQL tool without a shell and manage its streams under one deadline.
+ *
+ * @param options - The executable, arguments, private environment and I/O destinations.
+ *
+ * @returns Whether the tool wrote diagnostic output to stderr.
+ *
+ * @throws {BackupProcessError} If the tool fails, times out or is cancelled.
+ */
+export const runBackupProcess = async (
+    options: BackupProcessOptions,
+): Promise<{ hasWarnings: boolean }> => {
+    // Validate the deadline and cancellation before creating an output destination
     if (
         !Number.isSafeInteger(options.timeoutMs) ||
         options.timeoutMs < 1 ||
-        options.timeoutMs > 3_600_000
+        options.timeoutMs > MAX_PROCESS_TIMEOUT_MS
     )
         throw new Error("Invalid backup process timeout");
     if (options.signal?.aborted) throw new BackupProcessError("cancelled");
+
+    // Open file outputs exclusively so failed runs cannot overwrite an existing dump
     const filePath =
         typeof options.output === "string" ? options.output : undefined;
     const file = filePath
@@ -74,6 +103,7 @@ export async function runBackupProcess(options: {
                 done();
             },
         });
+
     let child: ReturnType<typeof spawn> | undefined;
     let failure: BackupProcessError | undefined;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,17 +112,29 @@ export async function runBackupProcess(options: {
     let completeInput = false;
     let closedInput: BackupProcessError | undefined;
     const inputAbort = new AbortController();
-    const stop = (code: FailureCode, cause?: unknown) => {
+
+    /**
+     * Record the first failure and stop native work and the input producer.
+     *
+     * @param code - The subsystem that ended the operation.
+     * @param cause - The original error when available.
+     */
+    const stop = (code: FailureCode, cause?: unknown): void => {
         failure ??= new BackupProcessError(code, undefined, { cause });
         inputAbort.abort();
         if (child && child.exitCode === null && child.signalCode === null) {
             child.kill("SIGTERM");
-            killTimer ??= setTimeout(() => child?.kill("SIGKILL"), 2000);
+            killTimer ??= setTimeout(
+                () => child?.kill("SIGKILL"),
+                TERMINATION_GRACE_MS,
+            );
             killTimer.unref();
         }
     };
-    const cancel = () => stop("cancelled");
+    const cancel = (): void => stop("cancelled");
+
     try {
+        // Inherit only the explicitly selected streams and anonymous password descriptor
         child = spawn(options.executable, [...options.args], {
             env: { NODE_ENV: "production", ...options.env },
             stdio: [
@@ -105,6 +147,8 @@ export async function runBackupProcess(options: {
             ],
             windowsHide: true,
         });
+
+        // Collect process status while draining diagnostics without retaining stderr
         const running = child;
         const ended = new Promise<void>((done) => {
             running.once("error", (error) => {
@@ -127,12 +171,15 @@ export async function runBackupProcess(options: {
         timeout = setTimeout(() => stop("timeout"), options.timeoutMs);
         timeout.unref();
         if (!running.stdout) throw new BackupProcessError("command_failed");
+
+        // Move binary data through the child's streams with backpressure
         const copied = pipeline(running.stdout, output).catch(
             (error: unknown) => stop("output_failed", error),
         );
         const input = options.input;
         if (input && running.stdin) {
-            const readInput = async function* () {
+            /** Defer input construction until the pipeline starts consuming it. */
+            const readInput = async function* (): AsyncGenerator<Uint8Array> {
                 yield* input(inputAbort.signal);
             };
             void pipeline(
@@ -149,9 +196,9 @@ export async function runBackupProcess(options: {
                         error instanceof Error &&
                         "code" in error &&
                         typeof error.code === "string" &&
-                        peerClosedCodes.has(error.code)
+                        PEER_CLOSED_CODES.has(error.code)
                     ) {
-                        // The child supplies its own failure status when it closes the pipe.
+                        // Let the child's exit status explain a peer-closed pipe
                         closedInput = new BackupProcessError(
                             "input_failed",
                             undefined,
@@ -166,7 +213,7 @@ export async function runBackupProcess(options: {
             );
         }
 
-        // After the process closes, a stalled input iterator must not extend the deadline.
+        // Wait for process close and output without letting a stalled input extend the deadline
         await Promise.all([ended, copied]);
         if (failure) throw failure;
         if (input && !completeInput)
@@ -174,6 +221,7 @@ export async function runBackupProcess(options: {
 
         return { hasWarnings };
     } catch (error) {
+        // Remove only an incomplete output created by this invocation
         output.destroy();
         if (file && filePath) {
             await file.close();
@@ -188,17 +236,18 @@ export async function runBackupProcess(options: {
         }
         if (error instanceof BackupProcessError) throw error;
 
-        // Node can throw before returning a child, without emitting a process error.
+        // Node can throw before returning a child or emitting a process error
         if (!child) throw processStartError(error);
 
         throw new BackupProcessError("output_failed", undefined, {
             cause: error,
         });
     } finally {
+        // Release process timers, caller listeners and file handles on every exit
         inputAbort.abort();
         if (timeout) clearTimeout(timeout);
         if (killTimer) clearTimeout(killTimer);
         options.signal?.removeEventListener("abort", cancel);
         await file?.close();
     }
-}
+};

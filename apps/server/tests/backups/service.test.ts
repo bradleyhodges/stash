@@ -15,26 +15,46 @@ import { join } from "node:path";
 import { Readable, type Writable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { sanitizeJobResult } from "@repo/database/jobs/result";
 import type { LogDetails } from "@repo/observability/log-record";
 import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 import { createBackupJob } from "../../src/services/backups/jobs.js";
-import { createBackupService } from "../../src/services/backups/service.js";
+import {
+    type BackupServiceOptions,
+    createBackupService,
+} from "../../src/services/backups/service.js";
 import { ProError } from "../../src/services/pro/errors.js";
 
-async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
+interface BackupFixture {
+    root: string;
+    directory: string;
+    service: ReturnType<typeof createBackupService>;
+    options: BackupServiceOptions;
+    failures: LogDetails[];
+}
+
+/**
+ * Create a backup service backed by test-owned roots and a synthetic dump stream.
+ *
+ * @param t - Owns service shutdown and directory cleanup.
+ *
+ * @returns The service, injectable options and captured diagnostics.
+ */
+const fixture = async (t: TestContext): Promise<BackupFixture> => {
     const root = await mkdtemp(join(tmpdir(), "stash-backup-service-"));
     t.after(() => rm(root, { recursive: true, force: true }));
-    const applicationDirectory = join(root, "application"),
-        storageDirectory = join(root, "storage"),
-        directory = join(root, "backups");
+    const applicationDirectory = join(root, "application");
+    const storageDirectory = join(root, "storage");
+    const directory = join(root, "backups");
+
     await mkdir(applicationDirectory);
     await mkdir(storageDirectory);
     await writeFile(join(storageDirectory, "logo.webp"), "image");
+
     let time = Date.parse("2026-10-28T10:00:00Z");
     const failures: LogDetails[] = [];
-    const options = {
+    const options: BackupServiceOptions = {
         directory,
         applicationDirectory,
         storageDirectory,
@@ -56,11 +76,12 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
             failures.push(details);
         },
     };
+
     const service = createBackupService(options);
     t.after(() => service.close());
 
     return { root, directory, service, options, failures };
-}
+};
 
 test("backup output and captured roots must be disjoint, including directory aliases", async (t) => {
     const f = await fixture(t);

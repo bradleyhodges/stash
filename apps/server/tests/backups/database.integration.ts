@@ -4,9 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-
 import pg from "pg";
-
 import { createDatabaseDependencies } from "../../src/database.js";
 import {
     dumpDatabase,

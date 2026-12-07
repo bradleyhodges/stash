@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { constants, type ReadStream } from "node:fs";
 import {
+    type FileHandle,
     lstat,
     mkdtemp,
     open,
@@ -23,7 +24,6 @@ import {
     PQ_BACKUP_ENCRYPTION,
     recoveryKeyFile,
 } from "@repo/shared/backup-integrity.ts";
-
 import {
     canonicalServicePath,
     containsPath,
@@ -53,6 +53,19 @@ import {
     writePrivateJson,
 } from "./private-files.js";
 import { type RecoveryDumpInput, stageDatabaseDump } from "./staged-dump.js";
+
+const MAX_DIRECTORY_ENTRIES = 1_000;
+const LOCAL_BACKUP_RETENTION = 5;
+const RECOVERY_KEY_BYTES = 32;
+
+const DEFAULT_SETTINGS: BackupSettings = {
+    version: 1,
+    revision: 1,
+    encryption: true,
+    remote: false,
+};
+
+const MISSING_RECOVERY_KEY = Symbol("missing recovery key");
 
 export interface BackupServiceOptions {
     /** Dedicated /data/backups; never a directory included in archive input. */
@@ -95,47 +108,63 @@ export interface BackupServiceOptions {
     reportFailure?: (details: LogDetails) => void;
 }
 
-const defaultSettings: BackupSettings = {
-    version: 1,
-    revision: 1,
-    encryption: true,
-    remote: false,
-};
-const missingRecoveryKey = Symbol("missing recovery key");
-
-/** Keep saved version 1 identifiers stable and fit new SHA-512 identifiers in the same wire field. */
-const recoveryKeyId = (
-    key: Uint8Array,
-    version: RecoveryKey["version"],
-): string =>
-    createHash(version === 1 ? "sha256" : "sha512")
-        .update(key)
-        .digest("hex")
-        .slice(0, 64);
-
-async function regularFile(path: string) {
-    const expected = await lstat(path);
-    if (!expected.isFile() || expected.isSymbolicLink())
-        throw new Error("Invalid backup file");
-    const file = await open(
-        path,
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-    );
-    const actual = await file.stat();
-    if (
-        !actual.isFile() ||
-        actual.ino !== expected.ino ||
-        actual.dev !== expected.dev
-    ) {
-        await file.close();
-        throw new Error("Backup file changed while opening");
-    }
-
-    return file;
+interface BackupSettingsStatus extends BackupSettings {
+    environmentKeys: string[];
+    recoveryKeyId: string | null;
+    recoveryKeyUnavailable: boolean;
 }
 
-/** Local backup controller. HTTP authorization and scheduled execution remain separate adapters. */
-export function createBackupService(options: BackupServiceOptions) {
+type BackupCreationResult = Omit<BackupResult, "warnings"> & {
+    warnings: BackupResult["warnings"][number][];
+};
+
+interface BackupDownload {
+    metadata: BackupRecord;
+    stream: ReadStream;
+    filename: string;
+}
+
+type PreparedBackup = Pick<
+    PreparedRecovery,
+    "replayFiles" | "manifest" | "databaseDump" | "instanceSecrets"
+>;
+
+interface BackupService {
+    initialize: (signal: AbortSignal) => Promise<void>;
+    settings: () => Promise<BackupSettingsStatus>;
+    list: () => Promise<BackupRecord[]>;
+    updateSettings: (
+        revision: number,
+        patch: unknown,
+        signal?: AbortSignal,
+    ) => Promise<BackupSettings>;
+    recoveryKey: (signal?: AbortSignal) => Promise<RecoveryKey>;
+    create: (
+        signal?: AbortSignal,
+        context?: { runId?: string },
+    ) => Promise<BackupCreationResult>;
+    download: (id: string) => Promise<BackupDownload>;
+    withPreparedRestore: <T>(
+        id: string,
+        key: string | undefined,
+        operation: (archive: PreparedBackup, signal: AbortSignal) => Promise<T>,
+        signal?: AbortSignal,
+    ) => Promise<T>;
+    close: () => Promise<void>;
+}
+
+/**
+ * Create the local backup service used by core routes and scheduled jobs.
+ *
+ * @param options - Storage roots and injected capture, restore and upload operations.
+ *
+ * @returns Operations sharing an exclusive writer lock and shutdown lifecycle.
+ *
+ * @throws {Error} If the service paths or archive limits are invalid.
+ */
+export const createBackupService = (
+    options: BackupServiceOptions,
+): BackupService => {
     const roots = [
         options.directory,
         options.storageDirectory,
@@ -166,10 +195,20 @@ export function createBackupService(options: BackupServiceOptions) {
                 );
         }
     };
+
     assertSeparateDirectories();
 
     const clock = options.clock ?? Date.now;
-    /** Retain failures locally while public results contain only fixed warning codes. */
+
+    /**
+     * Publish bounded diagnostics for an administrator-facing warning or failure.
+     *
+     * @param error - The original failure.
+     * @param stage - The backup phase that failed.
+     * @param backupId - The operation's planned or published archive ID.
+     * @param runId - The scheduler run, when present.
+     * @param localAvailable - Whether this run already published a downloadable archive.
+     */
     const reportFailure = (
         error: unknown,
         stage: string,
@@ -191,11 +230,13 @@ export function createBackupService(options: BackupServiceOptions) {
                 fallback: localAvailable ? "local_backup" : "previous_backups",
             },
         });
+
         if (options.reportFailure) options.reportFailure(details);
         else if (localAvailable)
             coreApplicationLogger().warn("backup.failed", details);
         else coreApplicationLogger().error("backup.failed", details);
     };
+
     const maxArchiveBytes =
         options.maxArchiveBytes ?? MAX_RECOVERY_UPLOAD_BYTES;
     if (
@@ -204,11 +245,13 @@ export function createBackupService(options: BackupServiceOptions) {
         maxArchiveBytes > MAX_RECOVERY_UPLOAD_BYTES
     )
         throw new Error("Invalid backup archive limit");
+
+    // Resolve private paths and inject deployment settings before accepting operations
     const overrides = settingsPatchSchema.parse(options.overrides ?? {});
-    const archives = join(options.directory, "archives"),
-        work = join(options.directory, "work");
-    const settingsPath = join(options.directory, "settings.json"),
-        keyPath = join(options.directory, "recovery.json");
+    const archives = join(options.directory, "archives");
+    const work = join(options.directory, "work");
+    const settingsPath = join(options.directory, "settings.json");
+    const keyPath = join(options.directory, "recovery.json");
     const keyCodec = createPrivateStateCodec(
         options.encryptionKey,
         "stash:backups:recovery-key",
@@ -216,41 +259,67 @@ export function createBackupService(options: BackupServiceOptions) {
     const stopping = new AbortController();
     const operations = new Set<Promise<unknown>>();
     const streams = new Set<ReadStream>();
-    async function initialize() {
+
+    /** Ensure only the service controls the backup, published archive and work directories. */
+    const initialize = async (): Promise<void> => {
         await privateDirectory(options.directory);
         await privateDirectory(archives);
         await privateDirectory(work);
-    }
-    function run<T>(
+    };
+
+    /**
+     * Track cancellable work so shutdown can drain it before returning.
+     *
+     * @param operation - The service operation to execute.
+     * @param signal - Optional caller cancellation.
+     *
+     * @returns The result or failure of the tracked operation.
+     */
+    const run = <T>(
         operation: (signal: AbortSignal) => Promise<T>,
         signal?: AbortSignal,
-    ): Promise<T> {
+    ): Promise<T> => {
         const combined = AbortSignal.any([
             stopping.signal,
             ...(signal ? [signal] : []),
         ]);
         const pending = Promise.resolve().then(() => {
             combined.throwIfAborted();
+
+            // Recheck roots because the filesystem may have changed since startup
             assertSeparateDirectories();
 
             return operation(combined);
         });
+
+        // Observe the original promise separately so bookkeeping never creates an unhandled rejection
         operations.add(pending);
         void pending.finally(() => operations.delete(pending)).catch(() => {});
 
         return pending;
-    }
-    async function storedSettings() {
+    };
+
+    /** Load persisted settings before applying any environment overrides. */
+    const storedSettings = async (): Promise<BackupSettings> => {
         await initialize();
 
         return settingsSchema.parse(
-            (await readPrivateJson(settingsPath)) ?? defaultSettings,
+            (await readPrivateJson(settingsPath)) ?? DEFAULT_SETTINGS,
         );
-    }
-    async function settings() {
-        return { ...(await storedSettings()), ...overrides };
-    }
-    /** Verify the key still matches the identifier attached to existing backups. */
+    };
+
+    const settings = async (): Promise<BackupSettings> => ({
+        ...(await storedSettings()),
+        ...overrides,
+    });
+
+    /**
+     * Verify the saved key still matches the identifier attached to existing backups.
+     *
+     * @param value - The untrusted contents of a saved key.
+     *
+     * @returns The validated key and its stable identifier.
+     */
     const parseKey = (value: unknown): RecoveryKey => {
         const key = recoveryKeyFile.parse(value);
         const material = Buffer.from(key.key, "hex");
@@ -263,16 +332,25 @@ export function createBackupService(options: BackupServiceOptions) {
 
         return key;
     };
+
     const sealKey = (key: RecoveryKey, signal: AbortSignal): Promise<void> =>
         writePrivateJson(keyPath, keyCodec.seal(key), signal);
 
-    /** Load and verify the saved key, resealing plaintext only under the writer lock. */
+    /**
+     * Load and verify the saved key, resealing legacy plaintext only under the writer lock.
+     *
+     * @param locked - The writer's cancellation signal when migration is allowed.
+     *
+     * @returns The verified key or null when none was saved.
+     *
+     * @throws {BackupError} If the saved key cannot be read.
+     */
     const readKey = async (
         locked?: AbortSignal,
     ): Promise<RecoveryKey | null> => {
         try {
-            const raw = await readPrivateJson(keyPath, missingRecoveryKey);
-            if (raw === missingRecoveryKey) return null;
+            const raw = await readPrivateJson(keyPath, MISSING_RECOVERY_KEY);
+            if (raw === MISSING_RECOVERY_KEY) return null;
             if (typeof raw === "string") return parseKey(keyCodec.open(raw));
 
             const key = parseKey(raw);
@@ -282,21 +360,25 @@ export function createBackupService(options: BackupServiceOptions) {
         } catch {
             locked?.throwIfAborted();
 
-            // Filesystem, parsing and decryption errors can expose recovery material.
+            // Return a fixed error because parsing and decryption can expose recovery material
             throw new BackupError("recovery_key_unavailable");
         }
     };
 
-    /** Protect an older key at startup without creating keys or requiring sealed keys to open. */
+    /**
+     * Protect a legacy plaintext key at startup and leave unreadable records available for repair.
+     *
+     * @param signal - The active writer lock's cancellation signal.
+     */
     const upgradeRecoveryKey = async (signal: AbortSignal): Promise<void> => {
         try {
-            const raw = await readPrivateJson(keyPath, missingRecoveryKey);
-            if (raw !== missingRecoveryKey && typeof raw !== "string")
+            const raw = await readPrivateJson(keyPath, MISSING_RECOVERY_KEY);
+            if (raw !== MISSING_RECOVERY_KEY && typeof raw !== "string")
                 await sealKey(parseKey(raw), signal);
         } catch {
             signal.throwIfAborted();
 
-            // Keep the original recovery material available for repair. Parsing errors can contain its bytes.
+            // Keep the original record and log only a fixed warning without key bytes
             const details: LogDetails = {
                 source: "core.backups",
                 operation: "backup.upgrade_recovery_key",
@@ -306,8 +388,17 @@ export function createBackupService(options: BackupServiceOptions) {
             else coreApplicationLogger().warn("backup.failed", details);
         }
     };
-    async function record(id: string) {
+
+    /**
+     * Read one published backup's metadata through its verified directory.
+     *
+     * @param id - The externally supplied backup identifier.
+     *
+     * @returns The metadata associated with that exact directory name.
+     */
+    const record = async (id: string): Promise<BackupRecord> => {
         backupId.parse(id);
+
         const directory = join(archives, id);
         const info = await lstat(directory).catch((error: unknown) => {
             if (
@@ -316,22 +407,27 @@ export function createBackupService(options: BackupServiceOptions) {
                 error.code === "ENOENT"
             )
                 throw new BackupError("not_found");
+
             throw error;
         });
         if (!info.isDirectory() || info.isSymbolicLink())
             throw new Error("Invalid backup directory");
+
         const item = backupSchema.parse(
             await readPrivateJson(join(directory, "metadata.json")),
         );
         if (item.id !== id) throw new Error("Invalid backup metadata");
 
         return item;
-    }
-    async function list() {
+    };
+
+    /** Read records newest first by publication sequence, independent of wall-clock jumps. */
+    const list = async (): Promise<BackupRecord[]> => {
         await initialize();
         const entries = await readdir(archives, { withFileTypes: true });
-        if (entries.length > 1000)
+        if (entries.length > MAX_DIRECTORY_ENTRIES)
             throw new Error("Backup directory contains too many entries");
+
         const result: BackupRecord[] = [];
         for (const entry of entries) {
             if (!backupId.safeParse(entry.name).success) continue;
@@ -341,10 +437,21 @@ export function createBackupService(options: BackupServiceOptions) {
         return result.sort(
             (a, b) => b.sequence - a.sequence || b.id.localeCompare(a.id),
         );
-    }
-    const pathFor = (id: string) =>
+    };
+
+    const pathFor = (id: string): string =>
         join(archives, backupId.parse(id), "archive.stash");
-    async function removeWorking(directory: string, originalError?: unknown) {
+
+    /**
+     * Remove an owned staging directory while retaining any original failure.
+     *
+     * @param directory - The operation's private temporary directory.
+     * @param originalError - A prior operation failure to include if cleanup also fails.
+     */
+    const removeWorking = async (
+        directory: string,
+        originalError?: unknown,
+    ): Promise<void> => {
         try {
             await rm(directory, { recursive: true, force: true });
         } catch (error) {
@@ -353,14 +460,19 @@ export function createBackupService(options: BackupServiceOptions) {
                 "Backup staging could not be removed",
             );
         }
-    }
-    /** Remove sensitive staging left by interrupted operations while holding the backup lock. */
+    };
+
+    /**
+     * Remove private staging left by interrupted work while holding the writer lock.
+     *
+     * @param signal - Cancels cleanup if ownership is lost or the caller stops.
+     */
     const cleanAbandonedWork = async (signal: AbortSignal): Promise<void> => {
-        // Backup creation and prepared-restore consumers both keep this lock until cleanup.
+        // Both creators and prepared restore consumers retain the lock while they own staging
         let visited = 0;
         for await (const entry of await opendir(work)) {
             signal.throwIfAborted();
-            if (++visited > 1000)
+            if (++visited > MAX_DIRECTORY_ENTRIES)
                 throw new Error(
                     "Backup work directory contains too many entries",
                 );
@@ -373,6 +485,7 @@ export function createBackupService(options: BackupServiceOptions) {
     };
 
     return {
+        /** Prepare private directories and clean abandoned work before accepting writes. */
         initialize: (signal: AbortSignal) =>
             run(
                 (combined) =>
@@ -387,6 +500,7 @@ export function createBackupService(options: BackupServiceOptions) {
                     ),
                 signal,
             ),
+        /** Report effective settings and key availability without blocking archive downloads. */
         settings: () =>
             run(async () => {
                 const current = await settings();
@@ -407,7 +521,7 @@ export function createBackupService(options: BackupServiceOptions) {
                     )
                         throw error;
 
-                    // Archive downloads need their own receipt, even when the saved key is unreadable.
+                    // Keep archive downloads available even when the saved key is unreadable
                     return {
                         ...current,
                         environmentKeys,
@@ -416,7 +530,10 @@ export function createBackupService(options: BackupServiceOptions) {
                     };
                 }
             }),
+
         list: () => run(() => list()),
+
+        /** Update writable settings when the caller holds the current revision. */
         updateSettings: (
             revision: number,
             patch: unknown,
@@ -431,6 +548,8 @@ export function createBackupService(options: BackupServiceOptions) {
                             const current = await storedSettings();
                             if (current.revision !== revision)
                                 throw new BackupError("settings_conflict");
+
+                            // Validate the requested patch before adding another settings revision
                             const changes = settingsPatchSchema.parse(patch);
                             if (
                                 Object.keys(changes).some(
@@ -444,7 +563,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                 revision: current.revision + 1,
                             });
 
-                            // Validate what the job will actually see, including server overrides.
+                            // Test the effective settings without persisting environment overrides
                             const effective = { ...next, ...overrides };
                             if (effective.remote && !effective.encryption)
                                 throw new BackupError(
@@ -459,6 +578,7 @@ export function createBackupService(options: BackupServiceOptions) {
                     ),
                 signal,
             ),
+        /** Return the existing recovery key or generate it under the writer lock. */
         recoveryKey: (signal?: AbortSignal) =>
             run(
                 async (combined) =>
@@ -469,7 +589,9 @@ export function createBackupService(options: BackupServiceOptions) {
                             await initialize();
                             const existing = await readKey(locked);
                             if (existing) return existing;
-                            const material = randomBytes(32);
+
+                            // Persist a sealed key record and drop its temporary raw bytes
+                            const material = randomBytes(RECOVERY_KEY_BYTES);
                             let key: RecoveryKey;
                             try {
                                 key = recoveryKeyFile.parse({
@@ -481,6 +603,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             } finally {
                                 material.fill(0);
                             }
+
                             locked.throwIfAborted();
                             await sealKey(key, locked);
 
@@ -489,6 +612,7 @@ export function createBackupService(options: BackupServiceOptions) {
                     ),
                 signal,
             ),
+        /** Publish a complete local backup before attempting upload or retention. */
         create: (signal?: AbortSignal, context: { runId?: string } = {}) =>
             run(
                 async (combined) =>
@@ -496,6 +620,7 @@ export function createBackupService(options: BackupServiceOptions) {
                         options.directory,
                         combined,
                         async (locked) => {
+                            // Check effective settings and recovery key availability before taking a snapshot
                             const config = await settings();
                             await cleanAbandonedWork(locked);
                             const recovery = config.encryption
@@ -503,6 +628,8 @@ export function createBackupService(options: BackupServiceOptions) {
                                 : null;
                             if (config.encryption && !recovery)
                                 throw new BackupError("recovery_key_required");
+
+                            // Order backups independently of wall-clock changes
                             const createdAt = new Date(clock()).toISOString();
                             const sequence =
                                 ((await list())[0]?.sequence ?? 0) + 1;
@@ -513,8 +640,13 @@ export function createBackupService(options: BackupServiceOptions) {
                             let backup: BackupRecord;
                             let stage = "manifest";
                             try {
-                                const dump = join(temporary, "database.dump"),
-                                    payload = join(temporary, "archive.stash");
+                                const dump = join(temporary, "database.dump");
+                                const payload = join(
+                                    temporary,
+                                    "archive.stash",
+                                );
+
+                                // Capture the metadata and original instance key together with the data
                                 const manifest: BackupManifest = {
                                     format: 1,
                                     createdAt,
@@ -533,6 +665,8 @@ export function createBackupService(options: BackupServiceOptions) {
                                 const recoveryKey = recovery
                                     ? Buffer.from(recovery.key, "hex")
                                     : undefined;
+
+                                // Pause mutations across both native dump staging and file capture
                                 stage = "snapshot";
                                 let captured: Awaited<
                                     ReturnType<typeof createArchive>
@@ -555,7 +689,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                                 );
                                             stage = "archive";
 
-                                            // Protect compressed bytes before they reach disk while the snapshot is held.
+                                            // Protect compressed bytes before writing them to the archive destination
                                             return createArchive({
                                                 destination: payload,
                                                 databaseDump,
@@ -586,6 +720,8 @@ export function createBackupService(options: BackupServiceOptions) {
                                     instanceMetadata.fill(0);
                                     recoveryKey?.fill(0);
                                 }
+
+                                // Publish the complete metadata and archive together after removing the staging dump
                                 stage = "publish";
                                 await unlink(dump);
                                 backup = backupSchema.parse({
@@ -620,13 +756,15 @@ export function createBackupService(options: BackupServiceOptions) {
                                 await removeWorking(temporary, error);
                                 throw error;
                             }
+
+                            // Upload failure can degrade the run without invalidating the published backup
                             const warnings: BackupResult["warnings"][number][] =
                                 [];
                             let remote: BackupResult["remote"] =
                                 "not_requested";
                             if (config.remote) {
                                 try {
-                                    // A legacy configuration can still keep local archives.
+                                    // Keep local legacy archives without sending plaintext to the provider
                                     if (backup.encryption === "none")
                                         throw new BackupError(
                                             "remote_encryption_required",
@@ -670,8 +808,12 @@ export function createBackupService(options: BackupServiceOptions) {
                                     );
                                 }
                             }
+
+                            // Enforce retention only after the new archive is safely published
                             try {
-                                const older = (await list()).slice(5);
+                                const older = (await list()).slice(
+                                    LOCAL_BACKUP_RETENTION,
+                                );
                                 for (const item of older) {
                                     locked.throwIfAborted();
                                     await rm(join(archives, item.id), {
@@ -699,12 +841,14 @@ export function createBackupService(options: BackupServiceOptions) {
                     ),
                 signal,
             ),
+        /** Open and track a validated archive download until its stream closes. */
         download: (id: string) =>
             run(async (signal) => {
                 await initialize();
                 const metadata = await record(id);
                 const file = await regularFile(pathFor(id));
                 try {
+                    // Transfer descriptor ownership only after validating the archive and cancellation state
                     if ((await file.stat()).size !== metadata.size)
                         throw new Error("Backup size does not match metadata");
                     signal.throwIfAborted();
@@ -722,18 +866,12 @@ export function createBackupService(options: BackupServiceOptions) {
                     throw error;
                 }
             }),
-        /** Use verified local backup contents only while holding the staging lock. */
+        /** Consume verified local recovery data within the staging lock and cleanup lifetime. */
         withPreparedRestore: <T>(
             id: string,
             key: string | undefined,
             operation: (
-                archive: Pick<
-                    PreparedRecovery,
-                    | "replayFiles"
-                    | "manifest"
-                    | "databaseDump"
-                    | "instanceSecrets"
-                >,
+                archive: PreparedBackup,
                 signal: AbortSignal,
             ) => Promise<T>,
             signal?: AbortSignal,
@@ -751,7 +889,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             );
                             let result: T;
                             try {
-                                // Recovery opens the pathname once and verifies the bytes it copies into private staging.
+                                // Verify the archive bytes once while copying from the owned path into private staging
                                 const archive = await prepareRecovery({
                                     source: pathFor(id),
                                     workDirectory: staging,
@@ -775,6 +913,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                         locked,
                                     );
                                 } catch (error) {
+                                    // Preserve the consumer failure if disposal also fails
                                     try {
                                         await archive.dispose();
                                     } catch (cleanup) {
@@ -785,21 +924,27 @@ export function createBackupService(options: BackupServiceOptions) {
                                     }
                                     throw error;
                                 }
+
                                 await archive.dispose();
                             } catch (error) {
                                 await removeWorking(staging, error);
                                 throw error;
                             }
+
                             await removeWorking(staging);
+
                             return result;
                         },
                     ),
                 signal,
             ),
-        async close() {
+        /** Cancel active work and wait until downloads release their file handles. */
+        close: async (): Promise<void> => {
             stopping.abort();
             for (const stream of streams) stream.destroy();
             await Promise.allSettled([...operations]);
+
+            // Download operations may still have been handing off streams during shutdown
             await Promise.all(
                 [...streams].map(
                     (stream) =>
@@ -816,4 +961,54 @@ export function createBackupService(options: BackupServiceOptions) {
             );
         },
     };
-}
+};
+
+/**
+ * Derive the identifier used to associate an exported key with its archives.
+ *
+ * @param key - The raw recovery key bytes.
+ * @param version - Selects the historical digest or the current SHA-512 digest.
+ *
+ * @returns The fixed-width identifier used by both key versions.
+ */
+const recoveryKeyId = (
+    key: Uint8Array,
+    version: RecoveryKey["version"],
+): string =>
+    createHash(version === 1 ? "sha256" : "sha512")
+        .update(key)
+        .digest("hex")
+        .slice(0, 64);
+
+/**
+ * Open a regular backup file and verify its identity across the open.
+ *
+ * @param path - The path inside an already verified backup directory.
+ *
+ * @returns An owned file handle.
+ *
+ * @throws {Error} If the file cannot be opened safely.
+ */
+const regularFile = async (path: string): Promise<FileHandle> => {
+    const expected = await lstat(path);
+    if (!expected.isFile() || expected.isSymbolicLink())
+        throw new Error("Invalid backup file");
+
+    const file = await open(
+        path,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+
+    // Check the descriptor against the original path to detect a replacement
+    const actual = await file.stat();
+    if (
+        !actual.isFile() ||
+        actual.ino !== expected.ino ||
+        actual.dev !== expected.dev
+    ) {
+        await file.close();
+        throw new Error("Backup file changed while opening");
+    }
+
+    return file;
+};
