@@ -16,27 +16,45 @@ import {
     readRentalCoverageSources,
     rentalPaymentCoverage,
 } from "./rental-payment-coverage";
-import { reconcileRentalPayments } from "./rental-payments";
+import {
+    type RentalPaymentStatus,
+    reconcileRentalPayments,
+} from "./rental-payments";
 
-/** Cached, owner-scoped reconciliation is shared by the rental view and notification rechecks. */
-export async function readRentalPaymentStatuses(
+const DEFAULT_TIME_ZONE = "Australia/Perth";
+
+const MAX_TRACKED_RENTALS = 1_000;
+
+type RentalPaymentReadOptions = {
+    now?: Date;
+    timezone?: string;
+    rentalIds?: string[];
+    db?: DatabaseClient;
+    signal?: AbortSignal;
+};
+
+/**
+ * Reconciles cached rent payments for the rental view and notification eligibility.
+ *
+ * @param user - The owner of the rentals and cached receipts.
+ * @param options - The optional rental scope, time zone and database read context.
+ *
+ * @returns Statuses for active rentals, with a review reason where source coverage is incomplete.
+ */
+export const readRentalPaymentStatuses = async (
     user: string,
-    options: {
-        now?: Date;
-        timezone?: string;
-        rentalIds?: string[];
-        db?: DatabaseClient;
-        signal?: AbortSignal;
-    } = {},
-) {
+    options: RentalPaymentReadOptions = {},
+): Promise<RentalPaymentStatus[]> => {
     const db = options.db ?? (await createDatabaseClient());
     const signal = queryTimeout(options.signal);
-    const timezone = options.timezone ?? "Australia/Perth";
+    const timezone = options.timezone ?? DEFAULT_TIME_ZONE;
     const today = receiptDate(
         (options.now ?? new Date()).toISOString(),
         timezone,
     );
     if (!today) throw new Error("rental_check_date_invalid");
+
+    // Limit the read to active rental agreements and properties in the caller's scope
     const rows = await collectRows(
         (from, to) =>
             incomeRentalsQuery(db, user, {
@@ -47,11 +65,12 @@ export async function readRentalPaymentStatuses(
                 ids: options.rentalIds,
                 signal,
             }),
-        1000,
+        MAX_TRACKED_RENTALS,
     );
     const rentals = rows.map((row) =>
         rentalDto(row, row.property.name ?? "Property"),
     );
+
     const configured = rentals.filter(
         (rental) =>
             rental.paymentProvider &&
@@ -61,12 +80,15 @@ export async function readRentalPaymentStatuses(
         return rentals.map((rental) =>
             reconcileRentalPayments(rental, [], today),
         );
+
+    // Include the earliest eligible receipt date across all configured rentals
     const from = configured.reduce((date, rental) => {
         const start = rental.paymentStartDate ?? rental.nextDue;
 
         // biome-ignore lint/complexity/useMathMinMax: The query boundary is an ISO date string.
         return start < date ? start : date;
     }, today);
+
     const query: ReceiptQuery = {
         from,
         to: today,
@@ -75,6 +97,8 @@ export async function readRentalPaymentStatuses(
         page: 1,
         limit: 200,
     };
+
+    // Load only configured providers and check that their caches are complete separately
     const [context, bank, stripe, coverage] = await Promise.all([
         incomeContext(db, user, signal),
         configured.some((rental) => rental.paymentProvider === "bank")
@@ -90,6 +114,7 @@ export async function readRentalPaymentStatuses(
             signal,
         ),
     ]);
+
     const receipts = await classifyIncomeCandidates(
         db,
         user,
@@ -98,9 +123,10 @@ export async function readRentalPaymentStatuses(
         signal,
     );
 
-    return rentals.map((rental) => {
+    return rentals.map((rental): RentalPaymentStatus => {
         const status = reconcileRentalPayments(rental, receipts, today);
         if (!rental.paymentProvider) return status;
+
         const source = rentalPaymentCoverage(
             rental,
             receipts,
@@ -113,9 +139,9 @@ export async function readRentalPaymentStatuses(
         return source.issue
             ? {
                   ...status,
-                  status: "review" as const,
+                  status: "review",
                   reviewReason: source.issue,
               }
             : { ...status, lastSyncedAt: source.lastSyncedAt ?? undefined };
     });
-}
+};
