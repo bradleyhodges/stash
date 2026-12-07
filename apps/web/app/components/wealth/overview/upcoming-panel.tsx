@@ -1,6 +1,6 @@
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import dayjs from "@repo/dayjs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Separator } from "@repo/design-system/components/separator";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconArrowRight } from "@tabler/icons-react";
@@ -71,7 +71,7 @@ export const UpcomingPanel = ({
             <>
                 <dl className="grid grid-cols-2 gap-4 px-3 py-3 text-center">
                     <div>
-                        <dt className="text-kumo-subtle flex flex-row items-center justify-center gap-1 text-sm">
+                        <dt className="flex flex-row items-center justify-center gap-1 text-sm text-kumo-subtle">
                             Going out{" "}
                         </dt>
 
@@ -80,8 +80,8 @@ export const UpcomingPanel = ({
                         </dd>
                     </div>
 
-                    <div className="border-kumo-line border-l-2">
-                        <dt className="text-kumo-subtle flex flex-row items-center justify-center gap-1 text-sm">
+                    <div className="border-l-2 border-kumo-line">
+                        <dt className="flex flex-row items-center justify-center gap-1 text-sm text-kumo-subtle">
                             Coming in
                         </dt>
                         <dd className="mt-0.5 flex flex-row items-center justify-center gap-1 text-lg font-semibold text-emerald-700">
@@ -101,12 +101,12 @@ export const UpcomingPanel = ({
                                 className="flex flex-row gap-3 px-3"
                             >
                                 <div className="flex flex-row items-start gap-2">
-                                    <div className="bg-accent flex size-11 shrink-0 grow-0 flex-col items-center justify-center gap-0.5 rounded-lg text-center">
+                                    <div className="flex size-11 shrink-0 grow-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-accent text-center">
                                         {/* {relativeDay(date, upcoming.range.from)} */}
                                         <span className="text-base leading-none font-bold">
                                             {dayjs(date).format("D")}
                                         </span>
-                                        <span className="text-kumo-subtle text-[11px] leading-none font-medium">
+                                        <span className="text-[11px] leading-none font-medium text-kumo-subtle">
                                             {dayjs(date).format("MMM")}
                                         </span>
                                     </div>
@@ -121,14 +121,14 @@ export const UpcomingPanel = ({
                                             <li key={row.id}>
                                                 <Link
                                                     href={row.entry.href}
-                                                    className={`${styles.rowLink} focus-visible:outline-primary flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-1.5 focus-visible:outline-2`}
+                                                    className={`${styles.rowLink} flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-primary`}
                                                 >
                                                     <span className="max-w-[80%] min-w-0">
                                                         <span className="block w-full truncate text-sm font-medium">
                                                             {row.entry.name}
                                                         </span>
 
-                                                        <span className="text-kumo-subtle block text-xs">
+                                                        <span className="block text-xs text-kumo-subtle">
                                                             {
                                                                 PLAN_FREQUENCIES[
                                                                     row.entry
@@ -171,7 +171,7 @@ export const UpcomingPanel = ({
                         >
                             <Button
                                 variant="secondary"
-                                className="group/button hover:text-primary not-disabled:hover:bg-primary/10 h-10 w-full items-center justify-center gap-1 text-center"
+                                className="group/button h-10 w-full items-center justify-center gap-1 text-center hover:text-primary not-disabled:hover:bg-primary/10"
                             >
                                 See {hidden} more in the bills calendar{" "}
                                 <IconArrowRight
@@ -195,14 +195,14 @@ export const UpcomingPanel = ({
     );
 
     return (
-        <section className="border-accent bg-accent rounded-xl border-2">
+        <section className="rounded-xl border-2 border-accent bg-accent">
             <div className="px-5 py-2.5">
                 <div className="flex flex-row items-center justify-between gap-2">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-[15px]! font-bold">
                             Upcoming payments
                         </h2>
-                        <p className="text-kumo-subtle text-xs font-normal">
+                        <p className="text-xs font-normal text-kumo-subtle">
                             Next 14 days
                         </p>
                     </div>

@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { parseTemporal } from "@repo/design-system/lib/time";
 import { cn } from "@repo/design-system/lib/utils";
@@ -39,9 +39,9 @@ export const JobHistoryPanel = ({
             {isFirstLoad ? (
                 <p
                     role="status"
-                    className="border-kumo-line text-kumo-subtle flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border p-6 py-6 font-semibold"
+                    className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-kumo-line p-6 py-6 font-semibold text-kumo-subtle"
                 >
-                    <Spinner className="text-primary size-4" />
+                    <Spinner className="size-4 text-primary" />
                     Loading run history…
                 </p>
             ) : history.error && page > 1 ? (
@@ -71,7 +71,7 @@ export const JobHistoryPanel = ({
                     cancel={cancel}
                 />
             ) : (
-                <p className="text-kumo-subtle py-6 text-sm">
+                <p className="py-6 text-sm text-kumo-subtle">
                     {page > 1
                         ? "These older runs are no longer available."
                         : "No runs recorded yet."}
@@ -82,7 +82,7 @@ export const JobHistoryPanel = ({
                 aria-label="Job history pages"
                 className="mt-4 flex flex-wrap items-center justify-between gap-3"
             >
-                <span className="text-kumo-subtle text-sm font-medium">
+                <span className="text-sm font-medium text-kumo-subtle">
                     Page {page}
                 </span>
 
@@ -151,7 +151,7 @@ export const RunHistoryTable = ({
         <div
             data-slot="table"
             className={cn(
-                "border-kumo-line bg-surface-secondary mt-4 w-full rounded-xl border [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]",
+                "mt-4 w-full rounded-xl border border-kumo-line bg-surface-secondary [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]",
                 isFirstLoad && "animate-pulse opacity-50",
             )}
             style={
@@ -163,7 +163,7 @@ export const RunHistoryTable = ({
                 } as CSSProperties
             }
         >
-            <div className="text-kumo-subtle hidden w-full grid-cols-(--cols) items-center gap-3 px-6 py-3 text-base font-semibold xl:grid xl:gap-6">
+            <div className="hidden w-full grid-cols-(--cols) items-center gap-3 px-6 py-3 text-base font-semibold text-kumo-subtle xl:grid xl:gap-6">
                 <span className="-ml-1">Job name</span>
 
                 <span>Status</span>
@@ -177,7 +177,7 @@ export const RunHistoryTable = ({
                 <span>Duration</span>
             </div>
 
-            <div className="border-t-kumo-line bg-kumo-base w-full rounded-lg border-t">
+            <div className="w-full rounded-lg border-t border-t-kumo-line bg-kumo-base">
                 {orderedRuns.map(({ run: row }) => (
                     <JobHistoryRow
                         key={row.id}

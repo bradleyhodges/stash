@@ -1,7 +1,7 @@
 "use client";
 
 import dayjs from "@repo/dayjs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -58,7 +58,7 @@ export const OverviewRecentTransactions = (): ReactElement => {
                     <Link href="/bills" className="w-full hover:no-underline!">
                         <Button
                             variant="ghost"
-                            className="group/button hover:bg-primary/10 hover:text-primary h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center"
+                            className="group/button h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center hover:bg-primary/10 hover:text-primary"
                         >
                             View all
                             <IconArrowRight

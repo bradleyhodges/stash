@@ -1,4 +1,4 @@
-import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
+import { LayerCard } from "@repo/design-system/components/layer-card";
 import { cn } from "cnfast";
 import type { ReactElement } from "react";
 import { Skeleton } from "skullet/react";

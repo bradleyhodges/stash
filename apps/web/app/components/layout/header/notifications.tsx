@@ -1,6 +1,6 @@
 "use client";
 
-import { LinkButton } from "@repo/design-system/components/kumo/components/button";
+import { LinkButton } from "@repo/design-system/components/button";
 import { IconCalendarDue } from "@tabler/icons-react";
 
 /** A direct path to real scheduled bills, without an empty notification feed. */

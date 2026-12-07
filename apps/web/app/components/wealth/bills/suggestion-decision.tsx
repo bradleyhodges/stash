@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 
 import { useTransactionCommand } from "@/lib/transactions/client";
 import type { RecurringSuggestion } from "@/lib/transactions/types";

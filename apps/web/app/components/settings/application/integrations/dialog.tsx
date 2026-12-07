@@ -6,13 +6,13 @@ import {
     instanceConfigPatchSchema,
     isSecretConfigKey,
 } from "@repo/database/instance-config/schema";
+import { Button } from "@repo/design-system/components/button";
 import {
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactElement, useMemo, useState } from "react";

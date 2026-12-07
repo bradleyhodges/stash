@@ -1,5 +1,5 @@
-import { cn } from "../../utils/cn";
-import { resolveVariant } from "../../utils/resolve-variant";
+import { cn } from "../lib/utils";
+import { resolveVariant } from "../lib/utils/resolve-variant";
 
 /** Button variant definitions mapping shape, size, and variant names to their Tailwind classes. */
 const KUMO_BUTTON_VARIANTS = {

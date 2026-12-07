@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/badge";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { ReactElement, ReactNode } from "react";
 import { useIncome } from "@/lib/income/client";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";

@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconArrowUpRight } from "@tabler/icons-react";
@@ -74,7 +74,7 @@ const CategoryMeter = ({
     const name = row.href ? (
         <Link
             href={row.href}
-            className="focus-visible:outline-primary truncate font-medium underline-offset-4 hover:underline focus-visible:outline-2"
+            className="truncate font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
         >
             {row.name}
         </Link>
@@ -93,7 +93,7 @@ const CategoryMeter = ({
 
             <div
                 aria-hidden="true"
-                className="bg-kumo-tint relative mt-2 h-2 rounded-full"
+                className="relative mt-2 h-2 rounded-full bg-kumo-tint"
             >
                 <div
                     className={cn(
@@ -104,7 +104,7 @@ const CategoryMeter = ({
                 />
                 {typical > 0 && (
                     <span
-                        className="bg-foreground/60 ring-background absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full ring-2"
+                        className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-foreground/60 ring-2 ring-background"
                         style={{ left: `${marker}%` }}
                     />
                 )}
@@ -163,7 +163,7 @@ const SpendingPacePanel = ({
                     <p className="text-2xl font-bold tracking-tight">
                         {amount(spent)}
                     </p>
-                    <p className="text-kumo-subtle mt-1 text-sm">
+                    <p className="mt-1 text-sm text-kumo-subtle">
                         spent by day{" "}
                         {pace?.day ?? Number(periods.today.slice(8, 10))}
                         {pace && pace.previousToDate > 0
@@ -178,11 +178,11 @@ const SpendingPacePanel = ({
                     <div className="mb-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                         <div />
 
-                        <ul className="text-kumo-subtle flex gap-4 text-xs">
+                        <ul className="flex gap-4 text-xs text-kumo-subtle">
                             <li className="flex items-center gap-1.5">
                                 <span
                                     aria-hidden="true"
-                                    className="bg-primary h-0.5 w-4 rounded-full dark:bg-[#6b93ff]"
+                                    className="h-0.5 w-4 rounded-full bg-primary dark:bg-[#6b93ff]"
                                 />
                                 {thisMonth}
                             </li>
@@ -209,9 +209,9 @@ const SpendingPacePanel = ({
                         {`By day ${pace.day} you have spent ${amount(pace.spent)} this month, compared with ${amount(pace.previousToDate)} by the same day in ${lastMonth}, which finished at ${amount(pace.previousTotal)}.`}
                     </p>
 
-                    <dl className="border-kumo-line mt-5 grid grid-cols-2 gap-4 border-t pt-4">
+                    <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-kumo-line pt-4">
                         <div>
-                            <dt className="text-kumo-subtle text-sm">
+                            <dt className="text-sm text-kumo-subtle">
                                 {lastMonth} in total
                             </dt>
                             <dd className="mt-0.5 text-lg font-semibold">
@@ -220,7 +220,7 @@ const SpendingPacePanel = ({
                         </div>
 
                         <div>
-                            <dt className="text-kumo-subtle flex items-center gap-0.5 text-sm">
+                            <dt className="flex items-center gap-0.5 text-sm text-kumo-subtle">
                                 Month-end estimate
                                 <InfoPopover title="Month-end estimate">
                                     Spending so far plus what you spent in{" "}
@@ -236,7 +236,7 @@ const SpendingPacePanel = ({
                     </dl>
                 </div>
             ) : (
-                <p className="text-kumo-subtle mt-4 text-sm">
+                <p className="mt-4 text-sm text-kumo-subtle">
                     The day-by-day comparison appears once {lastMonth}'s
                     activity has loaded.
                 </p>
@@ -267,10 +267,10 @@ const CategoryBreakdown = ({
                 <h3 className="text-lg! font-bold">By category</h3>
 
                 {hasTypical && (
-                    <p className="text-kumo-subtle flex items-center gap-1.5 text-xs">
+                    <p className="flex items-center gap-1.5 text-xs text-kumo-subtle">
                         <span
                             aria-hidden="true"
-                            className="bg-foreground/60 h-3 w-0.5 rounded-full"
+                            className="h-3 w-0.5 rounded-full bg-foreground/60"
                         />
                         Typical month, {monthSpan(periods.baseline)}
                     </p>
@@ -279,7 +279,7 @@ const CategoryBreakdown = ({
 
             <Separator className="my-4 opacity-60" />
 
-            <ul className="divide-kumo-line/50 space-y-2 divide-y *:pb-2">
+            <ul className="space-y-2 divide-y divide-kumo-line/50 *:pb-2">
                 {categories.map((row) => (
                     <CategoryMeter
                         key={row.name}
@@ -333,7 +333,7 @@ export const SpendingPanel = ({
             description={`Posted ${currency} spending from your connected accounts appears here, compared with last month and a typical month. Transfers between your own accounts are left out.`}
         />
     ) : (
-        <div className="bg-accent grid place-items-stretch gap-1 rounded-2xl p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="grid place-items-stretch gap-1 rounded-2xl bg-accent p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
             <SpendingPacePanel
                 periods={periods}
                 currency={currency}
@@ -369,7 +369,7 @@ export const SpendingPanel = ({
                     >
                         <Button
                             variant="ghost"
-                            className="group/button hover:bg-primary/10 hover:text-primary h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center"
+                            className="group/button h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center hover:bg-primary/10 hover:text-primary"
                         >
                             View transactions
                             <IconArrowRight

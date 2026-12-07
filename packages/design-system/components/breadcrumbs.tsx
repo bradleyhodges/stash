@@ -9,11 +9,11 @@ import {
     useEffect,
     useState,
 } from "react";
-import { Button } from "../../components/button/button";
-import { cn } from "../../utils/cn";
-import { useLinkComponent } from "../../utils/link-provider";
-import { resolveVariant } from "../../utils/resolve-variant";
-import { SkeletonLine } from "../skeleton-line";
+import { cn } from "../lib/utils";
+import { useLinkComponent } from "../lib/utils/link-provider";
+import { resolveVariant } from "../lib/utils/resolve-variant";
+import { Button } from "./button";
+import { SkeletonLine } from "./skeleton-line";
 
 /** Breadcrumbs size variant definitions. */
 const KUMO_BREADCRUMBS_VARIANTS = {
@@ -287,3 +287,5 @@ Breadcrumb.Link = Link;
 Breadcrumb.Current = Current;
 Breadcrumb.Separator = Separator;
 Breadcrumb.Clipboard = Clipboard;
+
+export { Breadcrumb as Breadcrumbs };

@@ -5,8 +5,8 @@ import {
     transactionDate,
     validFilterRange,
 } from "@repo/database/transactions/filters";
+import { Button } from "@repo/design-system/components/button";
 import { Calendar } from "@repo/design-system/components/calendar";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Popover,
     PopoverContent,
@@ -85,7 +85,7 @@ export function TransactionDateFilter({
                             />
                         }
                         className={cn(
-                            "data-placeholder:text-muted-foreground min-w-0 text-base",
+                            "min-w-0 text-base data-placeholder:text-muted-foreground",
                             rangeLabel(value) !== "All time"
                                 ? "bg-primary/5 text-primary ring-primary/20"
                                 : "bg-white font-medium",
@@ -105,7 +105,7 @@ export function TransactionDateFilter({
                         Date range
                     </PopoverTitle>
 
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-xs text-muted-foreground">
                         Australia/Perth (UTC+08:00)
                     </span>
                 </div>
@@ -143,7 +143,7 @@ export function TransactionDateFilter({
                     >
                         <span
                             aria-hidden="true"
-                            className="text-muted-foreground mb-0 w-full px-2 py-1 text-xs! font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base"
+                            className="mb-0 w-full px-2 py-1 text-xs! font-medium text-muted-foreground data-[variant=label]:text-sm data-[variant=legend]:text-base"
                         >
                             Preset range
                         </span>
@@ -220,7 +220,7 @@ export function TransactionDateFilter({
                     </FormGrid>
 
                     {!valid && (
-                        <p role="status" className="text-destructive text-xs">
+                        <p role="status" className="text-xs text-destructive">
                             Start date must be before the end date.
                         </p>
                     )}

@@ -4,6 +4,7 @@ import {
     type TransactionSelection,
     transactionQueryParams,
 } from "@repo/database/transactions/filters";
+import { Button } from "@repo/design-system/components/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -12,7 +13,6 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -81,7 +81,7 @@ export function TransactionExport({
                                 className="size-4 opacity-60"
                             />
                         }
-                        className="data-placeholder:text-muted-foreground min-w-0 bg-white text-base font-medium"
+                        className="min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground"
                     />
                 }
             >

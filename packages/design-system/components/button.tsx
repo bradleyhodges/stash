@@ -1,50 +1,242 @@
-import type * as React from "react";
-
+import { ArrowsClockwise, type Icon } from "@phosphor-icons/react";
+import React from "react";
 import { cn } from "../lib/utils";
-import { Button as BaseButton } from "./ui/button";
+import { useLinkComponent } from "../lib/utils/link-provider";
+import type {
+    KumoButtonSize,
+    KumoButtonVariant,
+    KumoButtonVariantsProps,
+} from "./button.variants.ts";
+import { buttonVariants } from "./button.variants.ts";
+import { Spinner } from "./spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
-export { buttonVariants } from "./ui/button";
+/** Render either a supplied icon element or an icon component. */
+const IconSlot = ({ icon }: { icon?: Icon | React.ReactNode }) => {
+    if (!icon) return null;
+    if (React.isValidElement(icon)) return icon;
 
-export type ButtonProps = React.ComponentProps<typeof BaseButton> & {
-    "data-haptic"?: string;
-    /** Keep the control still when scaling would interfere with its content. */
-    static?: boolean;
+    const IconComponent = icon as React.ComponentType<Record<string, unknown>>;
+
+    return <IconComponent />;
 };
 
-/** Apply Stash's typography, motion, and haptic feedback to a shared button. */
-export const Button = ({
-    className,
-    variant = "default",
-    size = "default",
-    nativeButton = true,
-    static: isStatic = false,
-    ...props
-}: ButtonProps): React.ReactElement => {
-    const haptic =
-        variant === "link"
-            ? undefined
-            : variant === "default" || variant === "destructive"
-              ? "medium"
-              : "light";
+/**
+ * Button component props.
+ *
+ * Uses a discriminated union on `shape` so that icon-only buttons
+ * (`shape="square"` or `shape="circle"`) require an `aria-label`.
+ *
+ * @example
+ * ```tsx
+ * <Button variant="primary">Save</Button>
+ * <Button variant="secondary" shape="square" icon={PlusIcon} aria-label="Add" />
+ * <Button variant="destructive" loading>Deleting...</Button>
+ * ```
+ */
+type ButtonBaseProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    /** Content rendered inside the button. */
+    children?: React.ReactNode;
+    /** Additional CSS classes merged via `cn()`. */
+    className?: string;
+    /** Icon from `@phosphor-icons/react` or a React element. Rendered before children. */
+    icon?: Icon | React.ReactNode;
+    /** Shows a loading spinner and disables interaction. */
+    loading?: boolean;
+    /** When set, wraps the button in a Tooltip with this content. */
+    title?: React.ReactNode;
+    /** Press feedback is enabled by default; pass false to keep the button still. */
+    animate?: boolean;
+};
 
-    return (
-        <BaseButton
-            variant={variant}
-            size={size}
-            nativeButton={nativeButton}
-            data-variant={variant}
-            data-size={size}
-            data-app-button=""
-            data-haptic={haptic}
+type ButtonWithTextProps = ButtonBaseProps & {
+    shape?: "base";
+    size?: KumoButtonSize;
+    variant?: KumoButtonVariant;
+};
+
+type IconOnlyButtonProps = ButtonBaseProps & {
+    shape: "square" | "circle";
+    size?: KumoButtonSize;
+    variant?: KumoButtonVariant;
+    /** Required for icon-only buttons to provide accessible label for screen readers */
+    "aria-label": string;
+};
+
+export type ButtonProps = ButtonWithTextProps | IconOnlyButtonProps;
+
+/**
+ * LinkButton component props — renders an anchor styled as a button.
+ *
+ * @example
+ * ```tsx
+ * <LinkButton href="/docs" variant="ghost" icon={BookIcon}>Docs</LinkButton>
+ * <LinkButton href="https://example.com" external>Visit Site</LinkButton>
+ * ```
+ */
+export type LinkButtonProps = React.AnchorHTMLAttributes<HTMLAnchorElement> &
+    KumoButtonVariantsProps & {
+        /** Content rendered inside the link button. */
+        children?: React.ReactNode;
+        /** Additional CSS classes merged via `cn()`. */
+        className?: string;
+        /** Icon from `@phosphor-icons/react` or a React element. Rendered before children. */
+        icon?: Icon | React.ReactNode;
+        /** When `true`, opens in a new tab with `rel="noopener noreferrer"`. */
+        external?: boolean;
+        linksExternal?: boolean;
+    };
+
+/**
+ * Primary action trigger. Supports multiple variants, sizes, shapes, icons, and loading state.
+ *
+ * @example
+ * ```tsx
+ * <Button variant="primary">Save</Button>
+ * <Button variant="secondary" icon={PlusIcon}>Create Worker</Button>
+ * ```
+ */
+export const Button = ({
+    children,
+    className,
+    disabled,
+    loading,
+    shape = "base",
+    size = "base",
+    variant = "secondary",
+    animate = true,
+    icon: IconComponent,
+    title,
+    ref,
+    ...props
+}: ButtonProps & {
+    ref?: React.Ref<HTMLButtonElement>;
+}): React.ReactElement => {
+    const { type, ...restProps } = props;
+
+    // Merge the caller's utilities after the variant and interaction defaults
+    const button = (
+        <button
+            ref={ref}
             className={cn(
-                "rounded-lg transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:not-aria-[haspopup]:translate-y-0 motion-reduce:transition-none",
-                nativeButton ? "font-bold" : "font-semibold",
-                !isStatic &&
-                    variant !== "link" &&
-                    "motion-safe:enabled:active:scale-[0.96]",
+                buttonVariants({ variant, size, shape }),
+                disabled && "cursor-not-allowed opacity-50",
+                "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none",
+                animate && "motion-safe:enabled:active:scale-[0.96]",
+                "font-semibold tracking-[0.005em] will-change-transform",
                 className,
             )}
-            {...props}
+            disabled={loading || disabled}
+            aria-busy={loading || undefined}
+            data-slot="kumo-button"
+            data-app-button=""
+            data-haptic={
+                variant === "primary"
+                    ? "medium"
+                    : variant === "destructive"
+                      ? "warning"
+                      : undefined
+            }
+            type={type ?? "button"}
+            {...restProps}
+        >
+            {loading ? (
+                <Spinner size={size === "lg" ? 16 : 14} />
+            ) : (
+                <IconSlot icon={IconComponent} />
+            )}
+            {children != null && <span className="contents">{children}</span>}
+        </button>
+    );
+
+    if (title)
+        return (
+            <Tooltip>
+                <TooltipTrigger render={button} />
+                <TooltipContent>{title}</TooltipContent>
+            </Tooltip>
+        );
+
+    return button;
+};
+
+/**
+ * Square button with a rotating arrows icon, used to trigger data refresh actions.
+ *
+ * @example
+ * ```tsx
+ * <RefreshButton loading={isRefreshing} onClick={refresh} />
+ * ```
+ */
+export const RefreshButton = ({
+    "aria-label": ariaLabel = "Refresh",
+    loading,
+    ...props
+}: ButtonProps) => (
+    <Button
+        shape="square"
+        aria-label={ariaLabel}
+        {...props}
+        disabled={loading || props.disabled}
+        aria-busy={loading || props["aria-busy"]}
+    >
+        <ArrowsClockwise
+            className={cn({
+                "animate-refresh": loading,
+                "size-4.5": props.size === "base" || !props.size,
+                "size-4": props.size === "sm",
+                "size-5": props.size === "lg",
+            })}
         />
+    </Button>
+);
+
+/**
+ * Anchor element styled as a button. Integrates with `LinkProvider` for framework routing.
+ *
+ * @example
+ * ```tsx
+ * <LinkButton href="/settings" variant="ghost">Settings</LinkButton>
+ * ```
+ */
+export const LinkButton = ({
+    children,
+    className,
+    external,
+    href,
+    shape = "base",
+    size = "base",
+    variant = "ghost",
+    icon: IconComponent,
+    // linksExternal = false,
+    ref,
+    ...props
+}: LinkButtonProps & {
+    ref?: React.Ref<HTMLAnchorElement>;
+}): React.ReactElement => {
+    const LinkComponent = useLinkComponent();
+
+    const externalProps = external
+        ? { target: "_blank", rel: "noopener noreferrer" }
+        : {};
+
+    return (
+        <LinkComponent
+            ref={ref}
+            className={cn(
+                buttonVariants({ variant, size, shape }),
+                "flex items-center no-underline",
+                className,
+            )}
+            href={href}
+            to={typeof href === "string" ? href : undefined}
+            {...props}
+            {...externalProps}
+        >
+            <IconSlot icon={IconComponent} />
+            {children}
+        </LinkComponent>
     );
 };
+
+export { buttonVariants } from "./button.variants.ts";

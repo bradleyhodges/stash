@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
@@ -9,7 +10,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconPlus } from "@tabler/icons-react";
@@ -79,7 +79,7 @@ function EntryDialogBody({
             {error && (
                 <p
                     role="alert"
-                    className={`${motionStyles.reveal} text-destructive text-sm`}
+                    className={`${motionStyles.reveal} text-sm text-destructive`}
                 >
                     {error}
                 </p>
@@ -277,7 +277,7 @@ export function EntryDialog({
                         dialogClassName,
                     )}
                 >
-                    <DialogHeader className="border-kumo-line shrink-0 border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+                    <DialogHeader className="shrink-0 border-b border-kumo-line px-5 py-5 pr-12 sm:px-6 sm:pr-12">
                         <DialogTitle className="text-[16px] font-semibold">
                             {title}
                         </DialogTitle>
@@ -322,7 +322,7 @@ export function EntryDialog({
                                 footerAside
                                     ? "sm:justify-between"
                                     : "justify-end",
-                                "border-kumo-line bg-kumo-tint/30 w-full shrink-0 flex-row items-center border-t px-5 py-4 sm:px-6",
+                                "w-full shrink-0 flex-row items-center border-t border-kumo-line bg-kumo-tint/30 px-5 py-4 sm:px-6",
                             )}
                         >
                             {footerAside}
@@ -351,7 +351,7 @@ export function EntryDialog({
                                 >
                                     {pending ? (
                                         <>
-                                            <Spinner className="text-kumo-subtle size-3" />
+                                            <Spinner className="size-3 text-kumo-subtle" />
                                             <span>Saving…</span>
                                         </>
                                     ) : (

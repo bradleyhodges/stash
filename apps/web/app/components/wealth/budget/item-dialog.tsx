@@ -1,7 +1,7 @@
 "use client";
 
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import {
     SelectGroup,
     SelectItem,

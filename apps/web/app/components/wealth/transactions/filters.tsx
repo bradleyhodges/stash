@@ -1,6 +1,6 @@
 "use client";
 import type { TransactionSelection } from "@repo/database/transactions/filters";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconSearch, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 
@@ -97,7 +97,7 @@ export function TransactionFilters({
                 />
             </div>
 
-            <div className="border-l-kumo-line text-muted-foreground flex min-h-8 flex-wrap items-center justify-between gap-3 border-l pl-4 text-sm">
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 border-l border-l-kumo-line pl-4 text-sm text-muted-foreground">
                 {/* <span role="status">
                     {busy
                         ? "Updating transactions…"
@@ -126,7 +126,7 @@ export function TransactionFilters({
                                 preset: undefined,
                             });
                         }}
-                        className="data-placeholder:text-muted-foreground min-w-0 bg-white text-base font-semibold"
+                        className="min-w-0 bg-white text-base font-semibold data-placeholder:text-muted-foreground"
                     >
                         Clear filters
                     </Button>
@@ -165,7 +165,7 @@ function TransactionSearch({
                     className="relative"
                     controlFooter={
                         <div
-                            className="border-l-kumo-line peer-data-[removing=true]/input:border-kumo-line/40! absolute top-0.5 right-0.5 z-20 h-8 w-11 border-l ring-0 transition-opacity duration-100"
+                            className="absolute top-0.5 right-0.5 z-20 h-8 w-11 border-l border-l-kumo-line ring-0 transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
                             data-slot="end-children"
                         >
                             <Button
@@ -176,7 +176,7 @@ function TransactionSearch({
                                     <IconSearch className="size-4" stroke={2} />
                                 }
                                 shape="square"
-                                className="group not-disabled:hover:text-primary flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50"
+                                className="group flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50 not-disabled:hover:text-primary"
                             />
                         </div>
                     }

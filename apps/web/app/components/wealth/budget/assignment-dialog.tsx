@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type {
     AllocationPlan,
     RoutedEntry,

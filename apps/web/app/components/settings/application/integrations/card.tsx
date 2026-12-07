@@ -9,12 +9,12 @@ import {
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/avatar";
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { Switch } from "@repo/design-system/components/switch";
 import { font } from "@repo/design-system/fonts";

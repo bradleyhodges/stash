@@ -1,11 +1,11 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactElement } from "react";
 import { useIncomeCommand } from "@/lib/income/client";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";

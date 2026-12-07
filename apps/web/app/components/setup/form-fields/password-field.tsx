@@ -1,8 +1,8 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Field, FieldError } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Tooltip,
     TooltipContent,
@@ -127,7 +127,7 @@ export const PasswordField = ({
                 />
 
                 <div
-                    className="border-l-kumo-line peer-data-[removing=true]/input:border-kumo-line/40! absolute top-0 right-0 z-20 h-9 w-11 border-l transition-opacity duration-100"
+                    className="absolute top-0 right-0 z-20 h-9 w-11 border-l border-l-kumo-line transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
                     data-slot="end-children"
                 >
                     <Tooltip>
@@ -193,7 +193,7 @@ export const PasswordField = ({
                             return (
                                 <div
                                     key={segment}
-                                    className="bg-border h-1 w-1/4 overflow-hidden rounded-full"
+                                    className="h-1 w-1/4 overflow-hidden rounded-full bg-border"
                                 >
                                     <div
                                         className={cn(

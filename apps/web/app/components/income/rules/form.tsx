@@ -1,7 +1,7 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactElement } from "react";
 import { useId, useState } from "react";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";

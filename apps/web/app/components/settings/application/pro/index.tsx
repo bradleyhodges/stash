@@ -1,7 +1,7 @@
 "use client";
 
 import StashPro from "@repo/design-system/branding/stash/stash-pro@colour.svg";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
@@ -196,7 +196,7 @@ export const ProPanel = (): ReactElement => {
                         "--mountains-image": `url("${MountainsBackgroundImage.src}")`,
                     } as React.CSSProperties
                 }
-                className="bg-kumo-tint grid gap-4 rounded-(--radius-2xl,18px) p-4 @3xl:min-h-[clamp(20rem,28cqw,25rem)] @3xl:grid-cols-[minmax(0,1fr)_clamp(21rem,32%,26rem)] @3xl:gap-8 @3xl:p-[clamp(1.5rem,2.6cqw,2.5rem)] @3xl:[background:linear-gradient(to_bottom,#e8f1ff_0%,transparent_48%),var(--mountains-image)_center_bottom/100%_auto_no-repeat,linear-gradient(#e8f1ff_20%,#c0dbff_60%,#164697)]"
+                className="grid gap-4 rounded-(--radius-2xl,18px) bg-kumo-tint p-4 @3xl:min-h-[clamp(20rem,28cqw,25rem)] @3xl:grid-cols-[minmax(0,1fr)_clamp(21rem,32%,26rem)] @3xl:gap-8 @3xl:p-[clamp(1.5rem,2.6cqw,2.5rem)] @3xl:[background:linear-gradient(to_bottom,#e8f1ff_0%,transparent_48%),var(--mountains-image)_center_bottom/100%_auto_no-repeat,linear-gradient(#e8f1ff_20%,#c0dbff_60%,#164697)]"
                 aria-label="Stash Pro"
             >
                 {/* Main content */}
@@ -210,7 +210,7 @@ export const ProPanel = (): ReactElement => {
                         />
                     </h2>
 
-                    <p className="font-figtree mt-4 max-w-md text-lg leading-snug font-bold tracking-tight text-pretty @lg:mt-8 @4xl:text-2xl">
+                    <p className="mt-4 max-w-md font-figtree text-lg leading-snug font-bold tracking-tight text-pretty @lg:mt-8 @4xl:text-2xl">
                         {offer ? (
                             <>
                                 Don&apos;t get lost in API keys and configs.{" "}
@@ -224,7 +224,7 @@ export const ProPanel = (): ReactElement => {
                 </div>
 
                 {/* Floating aside */}
-                <div className="border-kumo-line bg-card text-card-foreground min-w-0 self-center rounded-xl border p-5 shadow-lg">
+                <div className="min-w-0 self-center rounded-xl border border-kumo-line bg-card p-5 text-card-foreground shadow-lg">
                     {offer ? (
                         <Pricing />
                     ) : (
@@ -241,7 +241,7 @@ export const ProPanel = (): ReactElement => {
             </section>
 
             {message && (
-                <p className="text-kumo-subtle text-center text-base font-medium">
+                <p className="text-center text-base font-medium text-kumo-subtle">
                     {message}
                 </p>
             )}

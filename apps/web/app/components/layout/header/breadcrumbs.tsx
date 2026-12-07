@@ -1,6 +1,6 @@
 "use client";
 
-import { Breadcrumbs } from "@repo/design-system/components/kumo/components/breadcrumbs";
+import { Breadcrumbs } from "@repo/design-system/components/breadcrumbs";
 import { IconHome } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";

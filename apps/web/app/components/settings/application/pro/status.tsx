@@ -1,5 +1,5 @@
 import dayjs from "@repo/dayjs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import { cn } from "@repo/design-system/lib/utils";
 import {
@@ -72,7 +72,7 @@ export const ProStatusSummary = ({
     return (
         <div className="space-y-4 text-base">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-figtree flex items-center gap-2 text-lg font-bold">
+                <h3 className="flex items-center gap-2 font-figtree text-lg font-bold">
                     <IconCloudKey stroke={2} className="size-5.5" />
                     Instance licence
                 </h3>
@@ -149,7 +149,7 @@ export const ProStatusSummary = ({
             )}
 
             {status.state === "pending" && (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Check the saved status before trying the same product key
                     again.
                 </p>

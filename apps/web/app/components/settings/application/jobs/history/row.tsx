@@ -2,7 +2,7 @@
 
 import dayjs from "@repo/dayjs";
 import { Badge } from "@repo/design-system/components/badge";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { Timestamp, useTimeZone } from "@repo/design-system/components/time";
 import {
@@ -91,7 +91,7 @@ export const JobHistoryRow = ({
     return (
         <div
             id={`history-${run.job_id}`}
-            className="group text-body target:bg-info-soft border-b-kumo-line/60 focus-within:bg-primary/5 hover:bg-primary/5 grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b px-5 py-4 text-base transition-colors last:border-0 xl:gap-6"
+            className="group text-body target:bg-info-soft grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-5 py-4 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6"
         >
             <span
                 className="col-start-1 row-start-1 flex flex-row items-center gap-2 xl:col-start-auto xl:row-start-auto xl:text-base"
@@ -108,8 +108,8 @@ export const JobHistoryRow = ({
                                     className="z-0 size-5"
                                 />
 
-                                <span className="group-hover:bg-f3f6fe! dark:bg-kumo-base absolute right-0 bottom-0 z-1 flex size-3.5 items-center justify-center rounded-full bg-white">
-                                    <Spinner className="text-primary size-2.5" />
+                                <span className="group-hover:bg-f3f6fe! absolute right-0 bottom-0 z-1 flex size-3.5 items-center justify-center rounded-full bg-white dark:bg-kumo-base">
+                                    <Spinner className="size-2.5 text-primary" />
                                 </span>
                             </div>
                         </TooltipTrigger>
@@ -145,7 +145,7 @@ export const JobHistoryRow = ({
 
                                         return (
                                             <span
-                                                className="text-kumo-subtle flex flex-row items-center gap-0.5"
+                                                className="flex flex-row items-center gap-0.5 text-kumo-subtle"
                                                 key={label}
                                             >
                                                 <Icon
@@ -301,7 +301,7 @@ export const JobHistoryRow = ({
             </span>
 
             <span
-                className="text-kumo-subtle col-start-1 row-start-4 text-sm xl:col-start-auto xl:row-start-auto"
+                className="col-start-1 row-start-4 text-sm text-kumo-subtle xl:col-start-auto xl:row-start-auto"
                 data-slot="started-cell"
             >
                 <Timestamp
@@ -316,7 +316,7 @@ export const JobHistoryRow = ({
             </span>
 
             <span
-                className="text-kumo-subtle col-start-1 row-start-5 flex flex-row flex-wrap items-center gap-1 text-sm xl:col-start-auto xl:row-start-auto"
+                className="col-start-1 row-start-5 flex flex-row flex-wrap items-center gap-1 text-sm text-kumo-subtle xl:col-start-auto xl:row-start-auto"
                 data-slot="finished-cell"
             >
                 <Timestamp value={run.finished_at} preset="dateTime">
@@ -327,7 +327,7 @@ export const JobHistoryRow = ({
             </span>
 
             <span
-                className="text-kumo-subtle col-start-1 row-start-5 text-sm xl:col-start-auto xl:row-start-auto"
+                className="col-start-1 row-start-5 text-sm text-kumo-subtle xl:col-start-auto xl:row-start-auto"
                 data-slot="duration-cell"
             >
                 {!isRunning && runDurationMs != null && runDurationMs >= 0 ? (

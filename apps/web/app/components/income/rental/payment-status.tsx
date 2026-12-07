@@ -1,7 +1,7 @@
 "use client";
 
 import type { RentalPaymentStatus } from "@repo/database/income/rental-payments";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";

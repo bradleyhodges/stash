@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { Payee } from "@repo/shared/payees/types";
 import type { ReactElement } from "react";
 import { usePayeeCommand } from "@/lib/wealth/payees";

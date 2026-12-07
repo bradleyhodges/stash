@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { ReactElement } from "react";
 import { useState } from "react";
 import type { ReceiptPeriod } from "@/lib/income/receipt-view";

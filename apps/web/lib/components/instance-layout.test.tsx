@@ -6,7 +6,7 @@ const config = vi.hoisted(() => vi.fn());
 vi.mock("@repo/database/instance-config", () => ({
     getInstanceConfig: config,
 }));
-vi.mock("@repo/design-system/components/kumo/components/sidebar", () => ({
+vi.mock("@repo/design-system/components/sidebar", () => ({
     Sidebar: () => null,
     SidebarHeader: () => null,
     SidebarProvider: () => null,

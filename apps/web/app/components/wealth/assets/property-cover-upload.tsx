@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconPhoto, IconUpload, IconX } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 

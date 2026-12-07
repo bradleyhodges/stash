@@ -1,7 +1,7 @@
 "use client";
 
 import RedbarkIconWhite from "@repo/design-system/branding/redbark/icon@white.svg";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconExternalLink } from "@tabler/icons-react";
 import Image from "next/image";
 import Link from "next/link";

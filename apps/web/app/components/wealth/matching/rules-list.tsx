@@ -1,7 +1,7 @@
 "use client";
 
 import { billMerchantNames } from "@repo/database/budget-matching/matcher";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 

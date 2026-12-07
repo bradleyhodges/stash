@@ -4,6 +4,7 @@ import type {
     LoanPayoffDetails,
     PayoffProjection,
 } from "@repo/database/budget/loan-payoff";
+import { Button } from "@repo/design-system/components/button";
 import {
     Area,
     EvilAreaChart,
@@ -15,7 +16,6 @@ import {
     ChartTooltip,
     ChartTooltipContent,
 } from "@repo/design-system/components/evilcharts/ui/tooltip";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Slider } from "@repo/design-system/components/slider";
 import { cn } from "@repo/design-system/lib/utils";
 import { useMemo, useState } from "react";

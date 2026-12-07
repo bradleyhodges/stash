@@ -1,12 +1,12 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { JobCommand } from "@repo/shared/jobs/schema";
 import cron from "cron-validate";
 import cronstrue from "cronstrue";

@@ -10,8 +10,7 @@ import {
     type ReactNode,
     type Ref,
 } from "react";
-
-import { cn } from "../../utils/cn";
+import { cn } from "../lib/utils";
 
 const LAYER_CARD_SURFACE_CLASSES = "box rounded-xl bg-kumo-elevated p-0";
 const LAYER_CARD_LAYERED_ROOT_CLASSES = cn(

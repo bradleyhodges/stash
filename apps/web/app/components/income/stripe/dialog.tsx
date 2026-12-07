@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { ReactElement } from "react";
 import { useIncomeCommand } from "@/lib/income/client";
 import { EntryDialog } from "../../wealth/forms/entry-dialog";

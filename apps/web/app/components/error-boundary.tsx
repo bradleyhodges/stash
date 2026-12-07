@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
+import { Button } from "@repo/design-system/components/button";
+import { LayerCard } from "@repo/design-system/components/layer-card";
 import { captureSentryException } from "@repo/observability/error";
 import { IconAlertCircle, IconRotate } from "@tabler/icons-react";
 import type { ErrorInfo } from "react";
@@ -47,21 +47,21 @@ const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
                 role="alert"
                 aria-live="assertive"
             >
-                <div className="bg-kumo-danger-tint/25 text-kumo-danger mb-4 flex size-10 items-center justify-center rounded-lg">
+                <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-kumo-danger-tint/25 text-kumo-danger">
                     <IconAlertCircle className="size-5" aria-hidden="true" />
                 </div>
-                <p className="text-kumo-danger text-sm font-medium">
+                <p className="text-sm font-medium text-kumo-danger">
                     Something went wrong
                 </p>
-                <h1 className="text-kumo-default mt-2 text-2xl leading-tight font-semibold">
+                <h1 className="mt-2 text-2xl leading-tight font-semibold text-kumo-default">
                     This part of the portal could not load.
                 </h1>
-                <p className="text-kumo-subtle mt-3 text-sm leading-6">
+                <p className="mt-3 text-sm leading-6 text-kumo-subtle">
                     We have captured the error. Please try again, and contact us
                     if it keeps happening.
                 </p>
                 {shouldShowErrorDetails ? (
-                    <p className="bg-kumo-fill text-kumo-subtle mt-4 rounded-md px-3 py-2 text-xs leading-5">
+                    <p className="mt-4 rounded-md bg-kumo-fill px-3 py-2 text-xs leading-5 text-kumo-subtle">
                         {errorMessage}
                     </p>
                 ) : null}

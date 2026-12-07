@@ -1,7 +1,7 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Calendar } from "@repo/design-system/components/calendar";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Popover,
     PopoverContent,
