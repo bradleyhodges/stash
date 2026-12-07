@@ -5,6 +5,7 @@ import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import { IconKey } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { type ReactElement, useState } from "react";
@@ -31,6 +32,7 @@ import {
 } from "@/lib/instance-services/use-service-task";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
 import motion from "../../../wealth/shared/workspace-motion.module.css";
+import { ProActivation } from "./activation";
 import { Pricing } from "./pricing";
 import { ProStatusSummary } from "./status";
 import { WhatsIncluded } from "./whats-included";
@@ -236,7 +238,25 @@ export const ProPanel = (): ReactElement => {
                             refreshing={query.isFetching}
                             busy={task.busy}
                             refresh={refresh}
+                        />
+                    )}
+
+                    {/* Keep the form mounted when the offer gives way to a pending or failed result */}
+                    {status.state !== "active" && (
+                        <ProActivation
+                            configured={status.instanceId !== null}
+                            busy={task.busy}
                             activate={activate}
+                            trigger={
+                                <Button
+                                    variant="secondary"
+                                    size="lg"
+                                    className="mt-4 w-full justify-center"
+                                    icon={<IconKey aria-hidden="true" />}
+                                >
+                                    Enter product key
+                                </Button>
+                            }
                         />
                     )}
                 </div>
@@ -247,12 +267,6 @@ export const ProPanel = (): ReactElement => {
                     {message}
                 </p>
             )}
-
-            {/* <ProActivation
-                busy={task.busy}
-                activate={activate}
-                configured={status.instanceId !== null}
-            /> */}
 
             <WhatsIncluded />
         </div>

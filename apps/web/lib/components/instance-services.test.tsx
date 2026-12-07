@@ -214,48 +214,77 @@ function cached() {
     });
 }
 
-it("activation refreshes member branding from the confirmed response without caching admin fields", async () => {
-    let activated = false;
-    const request = vi.fn(async (url: string, options?: RequestInit) => {
-        if (options?.method === "POST") {
-            activated = true;
-            return response(pro);
-        }
-        if (url === "/_core/pro/entitlements")
-            return response({
-                confirmed: activated,
-                features: activated ? pro.features : [],
-            });
-        return response({
+it.each([
+    {
+        from: "an unconfigured instance",
+        initial: {
+            ...pro,
+            state: "unconfigured",
+            instanceId: null,
+            features: [],
+            subscriptionStatus: null,
+            lastConfirmedAt: null,
+            lastCheckedAt: null,
+        },
+    },
+    {
+        from: "an unverified saved identity",
+        initial: {
             ...REVOKED_PRO_STATUS,
             features: [],
+            issue: {
+                code: "invalid_credentials",
+                retryable: false,
+                since: date,
+            },
+        },
+    },
+])(
+    "activates $from and refreshes member branding without caching admin fields",
+    async ({ initial }) => {
+        let activated = false;
+        const request = vi.fn(async (url: string, options?: RequestInit) => {
+            if (options?.method === "POST") {
+                activated = true;
+                return response(pro);
+            }
+            if (url === "/_core/pro/entitlements")
+                return response({
+                    confirmed: activated,
+                    features: activated ? pro.features : [],
+                });
+            return response(initial);
         });
-    });
-    const activation = mockProActivation(request);
-    await render(
-        <>
-            <InstanceBrand />
-            <ProPanel />
-        </>,
-    );
-    await visible("Needs attention");
-    expect(container.querySelector('img[alt="Pro"]')).toBeNull();
-    await click("Enter product key");
-    await input("productKey", FORMATTED_PRODUCT_KEY);
-    await activation.click("Activate Stash Pro");
-    await act(async () =>
-        vi.waitFor(() =>
-            expect(container.querySelector('img[alt="Pro"]')).not.toBeNull(),
-        ),
-    );
-    expect(client.getQueryData(instanceEntitlementsQueryKey)).toEqual({
-        confirmed: true,
-        features: pro.features,
-    });
-    expect(
-        request.mock.calls.filter(([url]) => url === "/_core/pro/entitlements"),
-    ).toHaveLength(2);
-});
+        const activation = mockProActivation(request);
+        await render(
+            <>
+                <InstanceBrand />
+                <ProPanel />
+            </>,
+        );
+        await visible("Enter product key");
+        expect(container.querySelector('img[alt="Pro"]')).toBeNull();
+        await click("Enter product key");
+        await input("productKey", FORMATTED_PRODUCT_KEY);
+        await activation.click("Activate Stash Pro");
+        await act(async () =>
+            vi.waitFor(() =>
+                expect(
+                    container.querySelector('img[alt="Pro"]'),
+                ).not.toBeNull(),
+            ),
+        );
+        expect(client.getQueryData(instanceEntitlementsQueryKey)).toEqual({
+            confirmed: true,
+            features: pro.features,
+        });
+        expect(
+            request.mock.calls.filter(
+                ([url]) => url === "/_core/pro/entitlements",
+            ),
+        ).toHaveLength(2);
+    },
+);
 
 it("shows a fixed Pro TLS message while retaining confirmed features", async () => {
     vi.stubGlobal(

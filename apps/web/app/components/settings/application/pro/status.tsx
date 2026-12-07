@@ -1,13 +1,11 @@
 import dayjs from "@repo/dayjs";
 import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
-import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowUpRight,
     IconBook,
     IconCheck,
     IconCloudKey,
-    IconKey,
     IconRefresh,
 } from "@tabler/icons-react";
 import type { ReactElement } from "react";
@@ -15,7 +13,6 @@ import type { ProStatus } from "@/lib/instance-services/contracts";
 import { issueMessage, serviceMessage } from "@/lib/instance-services/errors";
 import { Status } from "../../../wealth/shared/status";
 import { TextLink } from "../../../wealth/shared/text-link";
-import { type ActivationFormProps, ProActivation } from "./activation";
 
 const INSTANCES_URL = "https://usestash.net/account/instances";
 const BILLING_URL = "https://usestash.net/account/billing";
@@ -37,7 +34,6 @@ type SummaryProps = {
     refreshing: boolean;
     busy: boolean;
     refresh: () => void;
-    activate: ActivationFormProps["activate"];
 };
 
 /**
@@ -52,7 +48,6 @@ export const ProStatusSummary = ({
     refreshing,
     busy,
     refresh,
-    activate,
 }: SummaryProps): ReactElement => {
     const state = STATES[status.state];
     const trial = status.subscriptionStatus === "trialing";
@@ -205,50 +200,21 @@ export const ProStatusSummary = ({
                 )}
             </dl>
 
-            <div className="flex flex-row items-center gap-2">
-                <Button
-                    variant={isLicenseRevoked ? "tertiary" : "primary"}
-                    size="lg"
-                    className={cn(
-                        "justify-center",
-                        isLicenseRevoked ? "w-1/3 px-0!" : "w-full",
-                    )}
-                    icon={<IconRefresh className="size-4" aria-hidden="true" />}
-                    loading={refreshing}
-                    disabled={busy}
-                    onClick={refresh}
-                >
-                    {refreshing
-                        ? "Checking…"
-                        : isLicenseRevoked
-                          ? "Re-check"
-                          : "Check now"}
-                </Button>
-
-                {isLicenseRevoked && (
-                    <ProActivation
-                        trigger={
-                            <Button
-                                variant="primary"
-                                size="lg"
-                                disabled={busy}
-                                className="w-2/3 justify-center font-semibold"
-                                icon={
-                                    <IconKey
-                                        className="-ml-2 size-4"
-                                        aria-hidden="true"
-                                    />
-                                }
-                            >
-                                Enter product key
-                            </Button>
-                        }
-                        configured={false}
-                        busy={busy}
-                        activate={activate}
-                    />
-                )}
-            </div>
+            <Button
+                variant={isLicenseRevoked ? "tertiary" : "primary"}
+                size="lg"
+                className="w-full justify-center"
+                icon={<IconRefresh className="size-4" aria-hidden="true" />}
+                loading={refreshing}
+                disabled={busy}
+                onClick={refresh}
+            >
+                {refreshing
+                    ? "Checking…"
+                    : isLicenseRevoked
+                      ? "Re-check"
+                      : "Check now"}
+            </Button>
 
             <TextLink
                 href={isExpiredLicense ? BILLING_URL : INSTANCES_URL}
