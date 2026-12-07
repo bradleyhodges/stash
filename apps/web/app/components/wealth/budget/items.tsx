@@ -40,13 +40,26 @@ import { BudgetBulkActions } from "./bulk-actions";
 import { BudgetCategoryGroup } from "./category-group";
 import { BudgetCategoryIcon } from "./category-icon";
 import { COLUMN_LABELS } from "./column-labels";
-import { BudgetEditActions } from "./editor-actions";
+import { BudgetEditActionBar, BudgetEditActions } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
 import { BudgetLinkedItem } from "./linked-item";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetProgressTiles } from "./progress-tiles";
 import { BudgetSavingsHeading } from "./savings-heading";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
+
+interface BudgetItemsProps {
+    categoryIcons?: Record<string, { icon: ReactNode; color: string | null }>;
+}
+
+/** Keeps the edit actions and the form they submit in the same tab. */
+export const BudgetItemsView = (props: BudgetItemsProps): JSX.Element => (
+    <>
+        <BudgetEditActionBar />
+
+        <BudgetItems {...props} />
+    </>
+);
 
 /**
  * Filters and orders the budget table while keeping a draft snapshot available for drag
@@ -56,9 +69,7 @@ import { BudgetSelectionCheckbox } from "./selection-checkbox";
  */
 export const BudgetItems = ({
     categoryIcons = {},
-}: {
-    categoryIcons?: Record<string, { icon: ReactNode; color: string | null }>;
-}): JSX.Element | null => {
+}: BudgetItemsProps): JSX.Element | null => {
     const editor = useBudgetEditor();
     const plan = editor.tablePlan;
     const [filters, setFilters] = useState(initialBudgetFilters);

@@ -5,7 +5,7 @@ import {
 } from "@repo/design-system/components/tabs";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
 import type { JSX } from "react";
-import { BudgetItems } from "@/app/components/wealth/budget/items";
+import { BudgetItemsPanel } from "@/app/components/wealth/budget/items-panel";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
     BudgetPlanContent,
@@ -31,7 +31,6 @@ import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
-import { BudgetEditActionBar } from "./editor-actions";
 import { BudgetSavingsHeading } from "./savings-heading";
 
 /** Loads the signed-in user's category icons before composing the budget workspace. */
@@ -230,13 +229,7 @@ export const BudgetPage = async (): Promise<JSX.Element> => {
                         </BudgetPlanContent>
                     </TabsContent>
 
-                    <TabsContent value="items">
-                        <BudgetPlanContent>
-                            <BudgetEditActionBar />
-
-                            <BudgetItems categoryIcons={categoryIcons} />
-                        </BudgetPlanContent>
-                    </TabsContent>
+                    <BudgetItemsPanel categoryIcons={categoryIcons} />
                 </UrlTabs>
             </Workspace>
         </BudgetPlanProvider>
