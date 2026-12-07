@@ -130,8 +130,8 @@ export const BACKUPS_TO_KEEP = 5;
 /** Schema version written to the manifest. */
 export const MANIFEST_SCHEMA_VERSION = 2;
 
-/** Schema version of cached upstream snapshots (bump to invalidate). */
-export const SNAPSHOT_SCHEMA_VERSION = 1;
+/** Schema version written for new and upgraded upstream snapshots. */
+export const SNAPSHOT_SCHEMA_VERSION = 2;
 
 /** Minimum supported Node.js version (matches the root `engines` field). */
 export const MINIMUM_NODE = Object.freeze([22, 19, 0]);

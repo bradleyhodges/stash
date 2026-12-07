@@ -54,8 +54,10 @@ export function createInstanceServices(options: Options) {
         postgresVersion: options.postgresVersion,
     });
     const network = createProNetwork({ dataDirectory: paths.application, env });
+    const encryptionKey = () => env.STASH_ENCRYPTION_KEY ?? "";
     const instancePro = createProService({
         dataDirectory: paths.application,
+        encryptionKey,
         metadata: (signal) => {
             if (env.NODE_ENV === "production" && !build.commit)
                 throw new ProError("service_unconfigured");
@@ -110,7 +112,7 @@ export function createInstanceServices(options: Options) {
         directory: paths.backups,
         storageDirectory: paths.storage,
         applicationDirectory: paths.application,
-        encryptionKey: () => env.STASH_ENCRYPTION_KEY ?? "",
+        encryptionKey,
         overrides: {
             ...(encryption === undefined ? {} : { encryption }),
             ...(remote === undefined ? {} : { remote }),

@@ -1,15 +1,16 @@
 "use client";
 
-import { signIn } from "@repo/auth/client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
 import { type FormSchema, setupPayload } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
+import { signInWithPassword } from "@/lib/auth/sign-in";
 
 import {
     type OpenSetupStatus,
+    prepareSetupProvision,
     provisionSchema,
     readSetupStatus,
     SetupRequestError,
@@ -84,11 +85,7 @@ export function useSetupProvision(
                 ? "/settings/application#pro"
                 : "/dashboard";
         try {
-            const login = await signIn("credentials", {
-                ...credentials,
-                callbackUrl: target,
-                redirect: false,
-            });
+            const login = await signInWithPassword(credentials, target, signal);
             signal.throwIfAborted();
             if (!login?.ok || login.error)
                 throw new Error("Sign-in unavailable");
@@ -136,7 +133,8 @@ export function useSetupProvision(
             );
         }
     }
-    async function submit(values: FormSchema) {
+    /** Prepare the credentials before sending the single request that can create the account. */
+    const submit = async (values: FormSchema): Promise<void> => {
         const signal = lifetime.current?.signal;
         if (
             !signal ||
@@ -149,31 +147,43 @@ export function useSetupProvision(
         setMessage("");
         setPhase("creating");
         move(8);
+        let submitted = false;
         try {
+            const payload = await prepareSetupProvision(
+                setupPayload(values),
+                status.csrfToken,
+                signal,
+            );
+            signal.throwIfAborted();
+            submitted = true;
             const result = await setupRequest(
                 "provision",
                 provisionSchema,
                 signal,
                 status.csrfToken,
-                setupPayload(values),
+                payload,
             );
             await finish(values, result.pro, signal);
         } catch (cause) {
             if (signal.aborted) return;
             if (
                 cause instanceof SetupRequestError &&
+                ["configured", "csrf_invalid"].includes(cause.code)
+            )
+                return await recover(values, signal);
+            const rejected =
+                cause instanceof SetupRequestError &&
                 cause.status >= 400 &&
-                cause.status < 500 &&
-                !["configured", "csrf_invalid"].includes(cause.code)
-            ) {
-                setPhase("editing");
-                move(7);
-                setMessage(setupMessage(cause));
-            } else await recover(values, signal);
+                cause.status < 500;
+            if (submitted && !rejected) return await recover(values, signal);
+
+            setPhase("editing");
+            move(7);
+            setMessage(setupMessage(cause));
         } finally {
             inFlight.current = false;
         }
-    }
+    };
     async function checkStatus() {
         const signal = lifetime.current?.signal;
         if (!signal || signal.aborted || inFlight.current) return;

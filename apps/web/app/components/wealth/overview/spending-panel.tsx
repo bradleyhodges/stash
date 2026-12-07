@@ -225,7 +225,7 @@ const SpendingPacePanel = ({
                                 <InfoPopover title="Month-end estimate">
                                     Spending so far plus what you spent in{" "}
                                     {lastMonth} after day {pace.day}. It assumes
-                                    the rest of {thisMonth} follows last month’s
+                                    the rest of {thisMonth} follows last month's
                                     pattern; it is a guide, not a forecast.
                                 </InfoPopover>
                             </dt>
@@ -237,7 +237,7 @@ const SpendingPacePanel = ({
                 </div>
             ) : (
                 <p className="mt-4 text-sm text-kumo-subtle">
-                    The day-by-day comparison appears once {lastMonth}’s
+                    The day-by-day comparison appears once {lastMonth}'s
                     activity has loaded.
                 </p>
             )}
@@ -319,10 +319,10 @@ export const SpendingPanel = ({
 }: SpendingPanelProps): ReactElement => {
     // Choose the body for the loading, failed, empty and ready states.
     const body = loading ? (
-        <PanelSkeleton label="Loading this month’s spending" rows={4} />
+        <PanelSkeleton label="Loading this month's spending" rows={4} />
     ) : error ? (
         <PanelError
-            message="This month’s bank activity could not be loaded. Saved balances above are unaffected."
+            message="This month's bank activity could not be loaded. Saved balances above are unaffected."
             retry={retry}
             retrying={retrying}
         />

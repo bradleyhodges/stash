@@ -27,6 +27,10 @@ import { servicePaths } from "../paths.js";
 import { ProError } from "../pro/errors.js";
 import type { RemoteBackup } from "../pro/remote-contracts.js";
 import type { ProService } from "../pro/service.js";
+import {
+    type CapturedRecoveryArchive,
+    captureRecoveryArchive,
+} from "./capture.js";
 import { resolveRecoveryCommit } from "./commit.js";
 import { configuration } from "./database-resources.js";
 import {
@@ -46,13 +50,29 @@ import {
 } from "./service-contract.js";
 import { RecoveryStateError } from "./state.js";
 
-const recordSchema = z.strictObject({
-    version: z.literal(1),
+const recordFields = {
     binding: z.string().regex(/^[a-f0-9]{64}$/),
-    tokenHash: z.string().regex(/^[a-f0-9]{64}$/),
     status: recoveryStatusSchema,
     commitStarted: z.boolean(),
-});
+};
+const recordSchema = z.discriminatedUnion("version", [
+    z.strictObject({
+        ...recordFields,
+        version: z.literal(1),
+        tokenHash: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
+    z.strictObject({
+        ...recordFields,
+        version: z.literal(2),
+        tokenHash: z.string().regex(/^[a-f0-9]{128}$/),
+    }),
+    z.strictObject({
+        ...recordFields,
+        version: z.literal(3),
+        binding: z.string().regex(/^[a-f0-9]{128}$/),
+        tokenHash: z.string().regex(/^[a-f0-9]{128}$/),
+    }),
+]);
 type Record = z.infer<typeof recordSchema>;
 interface Upload {
     stream: Readable;
@@ -127,10 +147,11 @@ const failureCode = (error: unknown): RecoveryErrorCode => {
     if (error instanceof RecoveryArchiveKeyError) return "wrong_key";
     if (error instanceof RecoveryStateError && error.code === "configured")
         return "configured";
-    if (error instanceof ProError)
-        return error.code === "data_unavailable"
-            ? "no_backup"
-            : "pro_unavailable";
+    if (error instanceof ProError) {
+        if (error.code === "data_unavailable") return "no_backup";
+        if (error.code === "pro_tls_failed") return error.code;
+        return "pro_unavailable";
+    }
     if (error instanceof Error && "code" in error && error.code === "ELOCKED")
         return "busy";
     if (
@@ -158,16 +179,23 @@ export const createRecoveryService = (
     let saved: Record | undefined;
     let writes = Promise.resolve();
     const workspace = (id: string) => join(directory, "operations", id);
-    const tokenHash = (token: string) => {
+    /** Preserve browser ownership across a restart on all durable record versions. */
+    const tokenHash = (token: string, version: Record["version"]): string => {
         if (!/^[a-f0-9]{64}$/.test(token))
             throw new RecoveryServiceError("access_denied");
-        return createHash("sha256").update(token).digest("hex");
+        return createHash(version === 1 ? "sha256" : "sha512")
+            .update(token)
+            .digest("hex");
     };
     const owns = (record: Record, token: string) =>
         timingSafeEqual(
             Buffer.from(record.tokenHash, "hex"),
-            Buffer.from(tokenHash(token), "hex"),
+            Buffer.from(tokenHash(token, record.version), "hex"),
         );
+    /** Check the database binding with the digest used by the writer. */
+    const matchesDatabase = (record: Record): boolean =>
+        record.binding ===
+        liveRecoveryIdentity(env, record.version === 3 ? "sha512" : "sha256");
     const persist = (record: Record) => {
         const next = writes.then(() => writePrivateJson(metadata, record));
         writes = next.catch(() => {});
@@ -199,7 +227,7 @@ export const createRecoveryService = (
                     const raw = await readPrivateJson(metadata);
                     if (raw !== null) {
                         const record = recordSchema.parse(raw);
-                        if (record.binding !== liveRecoveryIdentity(env))
+                        if (!matchesDatabase(record))
                             throw new Error(
                                 "Recovery operation belongs to a different database",
                             );
@@ -248,7 +276,7 @@ export const createRecoveryService = (
         async begin(raw, token, signal) {
             signal.throwIfAborted();
             if (!available()) throw new RecoveryServiceError("unavailable");
-            const digest = tokenHash(token);
+            const digest = tokenHash(token, 3);
             const input = recoveryInputSchema.safeParse(raw);
             if (!input.success) throw new RecoveryServiceError("invalid_input");
             if (current) {
@@ -257,7 +285,7 @@ export const createRecoveryService = (
                 throw new RecoveryServiceError("busy");
             }
             const record: Record = {
-                version: 1,
+                version: 3,
                 binding: liveRecoveryIdentity(env),
                 tokenHash: digest,
                 commitStarted: false,
@@ -294,7 +322,7 @@ export const createRecoveryService = (
                 shutdown.signal,
             ]);
             const workDirectory = workspace(record.status.id);
-            const source = join(workDirectory, "input.stashbackup");
+            const inputPath = join(workDirectory, "input.stashbackup");
             let accepted = false;
             let published = false;
             let inputValue: RecoveryInput | undefined = input.data;
@@ -345,6 +373,7 @@ export const createRecoveryService = (
                                     );
                                 await persist(record);
                             };
+                            let capture: CapturedRecoveryArchive | undefined;
                             try {
                                 signal.throwIfAborted();
                                 if (
@@ -363,8 +392,7 @@ export const createRecoveryService = (
                                         recordSchema.safeParse(previous);
                                     if (
                                         !parsed.success ||
-                                        parsed.data.binding !==
-                                            liveRecoveryIdentity(env)
+                                        !matchesDatabase(parsed.data)
                                     )
                                         throw new RecoveryServiceError(
                                             "recovery_required",
@@ -409,9 +437,9 @@ export const createRecoveryService = (
                                         locked,
                                         upload.signal,
                                     ]);
-                                    await captureRecoveryUpload({
+                                    capture = await captureRecoveryUpload({
                                         stream: upload.stream,
-                                        path: source,
+                                        path: inputPath,
                                         size: inputValue.archiveSize,
                                         signal: captureSignal,
                                         progress: (bytes) => {
@@ -438,7 +466,29 @@ export const createRecoveryService = (
                                     record.status.totalBytes = remote.size;
                                     await save();
                                     expected = await options.pro.downloadRemote(
-                                        source,
+                                        async (stream, receipt, signal) => {
+                                            // The current object can change while the client obtains a fresh grant.
+                                            if (receipt.size !== remote.size) {
+                                                await requireRecoverySpace(
+                                                    workDirectory,
+                                                    receipt.size,
+                                                );
+                                                record.status.totalBytes =
+                                                    receipt.size;
+                                            }
+                                            capture =
+                                                await captureRecoveryArchive({
+                                                    stream,
+                                                    size: receipt.size,
+                                                    path: inputPath,
+                                                    hash:
+                                                        receipt.sha256 ===
+                                                        undefined
+                                                            ? "sha512"
+                                                            : "sha256",
+                                                    signal,
+                                                });
+                                        },
                                         locked,
                                     );
                                     record.status.bytesReceived = expected.size;
@@ -446,6 +496,11 @@ export const createRecoveryService = (
                                     throw new RecoveryServiceError(
                                         "invalid_input",
                                     );
+                                if (!capture)
+                                    throw new RecoveryServiceError(
+                                        "invalid_backup",
+                                    );
+
                                 record.status.phase = "validating";
                                 await save();
                                 operation.upload?.resolve({ ...record.status });
@@ -454,7 +509,7 @@ export const createRecoveryService = (
                                     options.restore ?? restoreArchive
                                 )({
                                     id: record.status.id,
-                                    source,
+                                    source: capture,
                                     directory: workDirectory,
                                     encryptionKey: inputValue.encryptionKey,
                                     expected,
@@ -484,6 +539,15 @@ export const createRecoveryService = (
                                 if (published && ownsLock()) await save();
                                 else if (!ownsLock()) initialized = false;
                             } finally {
+                                await capture
+                                    ?.close()
+                                    .catch((error: unknown) =>
+                                        report(
+                                            "storage_unavailable",
+                                            error,
+                                            "cleanup",
+                                        ),
+                                    );
                                 if (ownsLock()) {
                                     try {
                                         await cleanupRecoveryOperation(

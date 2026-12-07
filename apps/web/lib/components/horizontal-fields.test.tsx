@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ConfigField } from "../../app/components/settings/application/config-field";
 import { ConfigSection } from "../../app/components/settings/application/config-section";
-import { configSections } from "../../app/components/settings/application/config-sections";
+import { CONFIG_SECTIONS } from "../../app/components/settings/application/config-sections";
 import { FormCheckbox } from "../../app/components/wealth/forms/form-checkbox";
 import { NumberField } from "../../app/components/wealth/forms/number-field";
 
@@ -48,7 +48,7 @@ function labelledControl(label: string) {
 }
 
 it("renders every application setting as a labelled list row with connected hints", async () => {
-    const sections = Object.values(configSections).flat();
+    const sections = Object.values(CONFIG_SECTIONS).flat();
     await act(async () =>
         root.render(
             <form>

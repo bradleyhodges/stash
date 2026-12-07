@@ -1,0 +1,29 @@
+---
+title: Transaction categorisation rules
+sidebarTitle: Categorisation rules
+description: Look up rule fields, literal phrase matching, AND and OR groups, and how manual reviews win.
+keywords: [transaction rules, categorisation, categories, AND OR, transfer flag]
+---
+
+Use **Transaction rules → Categorisation** to apply a shared category or identify transfers from a merchant name and bank description. The first active matching rule wins. A review saved on the transaction takes precedence. [Categorise transactions with rules](/features/transaction-rules)
+
+## Rule fields
+
+| Field | Options and limits |
+| --- | --- |
+| **Rule name** | A name up to 120 characters. |
+| Conditions | Up to 20 text phrases of 2 to 160 characters each. Stash looks for each phrase as literal text in the merchant name and description, ignoring case. |
+| **Category** | The shared category to apply. A saved category unavailable for new rules can remain on an existing rule. |
+| **Applies to** | **Money in or out** by default, **Money in** for positive amounts or **Money out** for negative amounts. |
+| **Mark matching transactions as transfers** | Sets the transfer flag for matching transactions. Leave clear for an ordinary category rule. |
+| **Rule is active** | On by default. Turn off to keep the rule without applying it. |
+
+## Condition groups and order
+
+Add **AND** for an extra phrase that must appear in the same payment. Use **OR** to start a separate group. The rule matches when a payment contains every phrase from at least one group. After reordering conditions, read the expression beneath the editor to check which phrases belong together.
+
+For example, `("Corner Market" AND "West End") OR "Corner Market Online"` matches purchases from the West End location and online purchases. A description containing only `Corner Market North` fails that rule.
+
+Stash checks the current rules in creation order, including when you open older transactions. A rule for `Market` can match before a later one for `Corner Market`. Narrow, pause or delete the earlier rule and the next eligible rule can apply to existing payments. Your manual review, if there is one, still wins. The bank's original description, date and amount stay with the transaction.
+
+Use [**Bill matching**](/reference/budget/bill-matching) to link a charge to a planned expense. Use [**Income → Matching rules**](/reference/income/receipts) to assign a deposit to a job or rental agreement.

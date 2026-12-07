@@ -1,4 +1,8 @@
-import { rules } from "./generated/catalogue.ts";
+import {
+    catalogueVersion,
+    legacyCatalogueVersion,
+    rules,
+} from "./generated/catalogue.ts";
 import { createMatcher } from "./matcher.ts";
 
 export {
@@ -16,3 +20,15 @@ export type { Rule, RuleInput } from "./schema.ts";
 
 /** The bundled catalogue is validated and compiled once per process. */
 export const matchTransaction = createMatcher(rules);
+
+/**
+ * Accept the pre-upgrade provenance only for the identical bundled catalogue.
+ * @param version - Version of the catalogue evaluating the transactions.
+ * @returns The provenance stamps that describe that catalogue.
+ */
+export const acceptedCatalogueVersions = (
+    version: string = catalogueVersion,
+): string[] =>
+    version === catalogueVersion
+        ? [version, legacyCatalogueVersion]
+        : [version];

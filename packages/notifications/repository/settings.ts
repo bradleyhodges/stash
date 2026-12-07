@@ -88,7 +88,13 @@ type UserChange =
           config: z.infer<typeof preferencesSchema>;
           webhook: string | null;
       }
-    | { action: "subscribe"; label: string; hash: string; subscription: string }
+    | {
+          action: "subscribe";
+          label: string;
+          hash: string;
+          legacyHash: string;
+          subscription: string;
+      }
     | { action: "unsubscribe"; id: string };
 export async function userInTransaction(
     sql: Transaction,
@@ -109,13 +115,25 @@ export async function userInTransaction(
     } else if (change.action === "subscribe") {
         const foreignMessage =
             "This browser is registered to another account. Remove its subscription first";
-        const [existing] = await sql<
-            { user: string }[]
-        >`select "user" from stash.push_subscription where endpoint_hash=${change.hash}`;
-        if (existing && existing.user !== user)
+        const devices = await sql<
+            { id: string; user: string; endpoint_hash: string }[]
+        >`select id,"user",endpoint_hash from stash.push_subscription
+            where endpoint_hash in (${change.hash},${change.legacyHash}) for update`;
+        if (devices.some((device) => device.user !== user))
             throw new NotificationError(foreignMessage, 409);
+
+        // Rekey the existing row so outstanding deliveries retain their device reference.
         if (
-            !existing &&
+            devices.length === 1 &&
+            devices[0]?.endpoint_hash === change.legacyHash
+        ) {
+            await sql`update stash.push_subscription
+                set endpoint_hash=${change.hash},subscription=${change.subscription},label=${change.label}
+                where id=${devices[0].id} and "user"=${user}`;
+            return;
+        }
+        if (
+            devices.length === 0 &&
             (
                 await sql`select id from stash.push_subscription where "user"=${user} limit 10`
             ).length >= 10

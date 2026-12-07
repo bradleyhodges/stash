@@ -4,6 +4,7 @@ import type { Duplex } from "node:stream";
 
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
+import { selectTlsPolicy, type TlsPolicySelection } from "./tls";
 
 /** An operation-scoped SDK agent that cannot reopen sockets after cancellation. */
 export class NetworkHttpsAgent extends Agent {
@@ -13,6 +14,7 @@ export class NetworkHttpsAgent extends Agent {
         private readonly policy: NetworkPolicy,
         dns: NetworkDns,
         private readonly signal: AbortSignal,
+        private readonly tlsPolicy?: TlsPolicySelection,
     ) {
         super({
             lookup: dns.lookup,
@@ -47,9 +49,19 @@ export class NetworkHttpsAgent extends Agent {
             );
         }
 
-        // Node destroys pending TLS handshakes as well as established sockets on abort.
+        // Match the same canonical HTTPS origin used by the fetch dispatcher.
+        const port = String(options.port || 443);
+        const hostname = isIP(host) === 6 ? `[${host}]` : host.toLowerCase();
+        const origin = `https://${hostname}${port === "443" ? "" : `:${port}`}`;
+        const tls = selectTlsPolicy(this.tlsPolicy, origin);
+
+        // Verify the peer for configured origins and cancel pending handshakes on abort.
         return super.createConnection(
-            { ...options, signal: this.signal },
+            {
+                ...options,
+                ...(tls && { ...tls, rejectUnauthorized: true }),
+                signal: this.signal,
+            },
             callback,
         );
     }

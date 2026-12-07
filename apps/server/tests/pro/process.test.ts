@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm, utimes } from "node:fs/promises";
+import { mkdtemp, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { ProError } from "../../src/services/pro/errors.js";
 import { createProService } from "../../src/services/pro/service.js";
+import { proFixtureKey, readProFixtureState } from "./state-fixture.js";
 
 test("a killed process leaves recoverable activation proof and excludes competing processes", async (t) => {
     const dataDirectory = await mkdtemp(join(tmpdir(), "stash-pro-process-"));
@@ -20,6 +21,7 @@ test("a killed process leaves recoverable activation proof and excludes competin
     const script = `import { createProService } from ${JSON.stringify(moduleUrl)};
         const service = createProService({
             dataDirectory: process.argv[1],
+            encryptionKey: () => ${JSON.stringify(proFixtureKey())},
             metadata: async () => ({isDocker:true,os:'linux',osVersion:'6.1',sourceVersion:'1',sourceCommit:'abc',postgresVersion:'18'}),
             fetch: async () => {process.stdout.write('started\\n'); return new Promise(() => {});}
         });
@@ -27,6 +29,7 @@ test("a killed process leaves recoverable activation proof and excludes competin
     const child = spawn(
         process.execPath,
         [
+            "--conditions=react-server",
             "--import",
             "tsx",
             "--input-type=module",
@@ -63,11 +66,12 @@ test("a killed process leaves recoverable activation proof and excludes competin
             reject(new Error(`Child exited before activation: ${stderr}`));
         });
     });
-    const before = JSON.parse(
-        await readFile(join(dataDirectory, "pro", "state.json"), "utf8"),
-    );
+    const before = await readProFixtureState(dataDirectory);
+    assert.ok(before.pending);
+    const pending = before.pending;
     const service = createProService({
         dataDirectory,
+        encryptionKey: proFixtureKey,
         metadata: async () => ({
             isDocker: true,
             os: "linux",
@@ -78,8 +82,8 @@ test("a killed process leaves recoverable activation proof and excludes competin
         }),
         fetch: async (_url, init) => {
             const sent = JSON.parse(String(init?.body));
-            assert.equal(sent.credential, before.pending.credential);
-            assert.equal(sent.activationProof, before.pending.activationProof);
+            assert.equal(sent.credential, pending.credential);
+            assert.equal(sent.activationProof, pending.activationProof);
             assert.equal(sent.fingerprint, before.identity.fingerprint);
 
             return new Response(

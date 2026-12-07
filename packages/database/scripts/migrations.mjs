@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
+import { migrateCredentialCipher } from "./credential-cipher-migration.mjs";
 import { migrateInstanceConfig } from "./instance-config-migration.mjs";
 import { migrateProProductKey } from "./pro-product-key-migration.mjs";
 
 const baselineUrl = new URL("../drizzle/bootstrap/schema.sql", import.meta.url);
+const sha512LedgerMigration = "0027-migration-ledger-sha512.sql";
 const migrations = [
     new URL("../drizzle/bootstrap/0001-local-postgres.sql", import.meta.url),
     new URL("../drizzle/bootstrap/0002-instance-defaults.sql", import.meta.url),
@@ -60,7 +62,35 @@ const migrations = [
         "../drizzle/bootstrap/0021-transaction-annotation-budget-owner.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0022-stripe-credential-envelope.sql",
+        import.meta.url,
+    ),
+    new URL(
+        "../drizzle/bootstrap/0023-credential-cipher-upgrade.sql",
+        import.meta.url,
+    ),
+    new URL(
+        "../drizzle/bootstrap/0024-push-endpoint-sha512.sql",
+        import.meta.url,
+    ),
+    new URL(
+        "../drizzle/bootstrap/0025-backup-job-outcomes.sql",
+        import.meta.url,
+    ),
+    new URL(
+        "../drizzle/bootstrap/0026-merchant-logo-sha512.sql",
+        import.meta.url,
+    ),
+    new URL(`../drizzle/bootstrap/${sha512LedgerMigration}`, import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0028-pro-backup-tls-outcome.sql",
+        import.meta.url,
+    ),
 ];
+const legacyLedgerLength = migrations.findIndex((url) =>
+    url.pathname.endsWith(`/${sha512LedgerMigration}`),
+);
 
 // Each companion is part of its migration's immutable checksum. Keep the
 // SQL + newline + canonical helper bytes format used by the original 0003.
@@ -77,6 +107,16 @@ const companions = new Map([
         {
             source: new URL("./pro-product-key-migration.mjs", import.meta.url),
             apply: migrateProProductKey,
+        },
+    ],
+    [
+        "0023-credential-cipher-upgrade.sql",
+        {
+            source: new URL(
+                "./credential-cipher-migration.mjs",
+                import.meta.url,
+            ),
+            apply: migrateCredentialCipher,
         },
     ],
 ]);
@@ -96,30 +136,40 @@ const historicalChecksums = new Map([
 /** Read installed sources once, preserving the historical companion checksum format. */
 const migrationSources = async () =>
     Promise.all(
-        migrations.map(async (url) => {
+        migrations.map(async (url, index) => {
             const name = url.pathname.split("/").at(-1);
             const source = (await readFile(url, "utf8")).replace(/\r\n/g, "\n");
             const companion = companions.get(name);
             const checksumSource = companion
                 ? `${source}\n${(await readFile(companion.source, "utf8")).replace(/\r\n/g, "\n")}`
                 : source;
+            const legacy = index < legacyLedgerLength;
             return {
                 name,
                 source,
                 companion,
-                sha256: createHash("sha256")
+                sha512: createHash("sha512")
                     .update(checksumSource)
                     .digest("hex"),
-                windowsHash: createHash("sha256")
-                    .update(checksumSource.replace(/\n/g, "\r\n"))
-                    .digest("hex"),
+                sha256: legacy
+                    ? createHash("sha256").update(checksumSource).digest("hex")
+                    : null,
+                windowsHash: legacy
+                    ? createHash("sha256")
+                          .update(checksumSource.replace(/\n/g, "\r\n"))
+                          .digest("hex")
+                    : null,
             };
         }),
     );
 
 /** Trusted ordered checksums for validating backups; never derived from restored SQL. */
 export const migrationManifest = async () =>
-    (await migrationSources()).map(({ name, sha256 }) => ({ name, sha256 }));
+    (await migrationSources()).map(({ name, sha512, sha256 }) => ({
+        name,
+        sha512,
+        sha256,
+    }));
 
 /**
  * Serialize migrations and roll back the entire change on failure.
@@ -171,41 +221,79 @@ export const migrateDatabase = async (client, options = {}) => {
             if (newer.rowCount)
                 throw new Error("Database is beyond the requested migration");
         }
+        const ledger = await client.query(`SELECT EXISTS (
+            SELECT 1 FROM pg_catalog.pg_attribute
+            WHERE attrelid='stash.schema_migration'::regclass
+            AND attname='sha512' AND NOT attisdropped
+        ) AS sha512`);
+        let current = ledger.rows[0].sha512;
         for (const {
             name,
             source,
             companion,
-            sha256: hash,
+            sha512,
+            sha256,
             windowsHash,
         } of selected) {
             const applied = await client.query(
-                "SELECT sha256 FROM stash.schema_migration WHERE name=$1",
+                current
+                    ? "SELECT sha512 AS checksum FROM stash.schema_migration WHERE name=$1"
+                    : "SELECT sha256 AS checksum FROM stash.schema_migration WHERE name=$1",
                 [name],
             );
             if (applied.rows.length) {
-                // Windows checkouts may have recorded CRLF before canonical hashing.
-                if (
-                    ![
-                        hash,
-                        windowsHash,
-                        ...(historicalChecksums.get(hash) ?? []),
-                    ].includes(applied.rows[0].sha256)
-                )
+                const { checksum } = applied.rows[0];
+                // Accept the known CRLF and historical variants only in the old ledger.
+                const matches = current
+                    ? checksum === sha512
+                    : sha256 !== null &&
+                      [
+                          sha256,
+                          windowsHash,
+                          ...(historicalChecksums.get(sha256) ?? []),
+                      ].includes(checksum);
+                if (!matches)
                     throw new Error(`Migration checksum changed: ${name}`);
-                if (applied.rows[0].sha256 !== hash)
+                if (!current && checksum !== sha256)
                     await client.query(
                         "UPDATE stash.schema_migration SET sha256=$2 WHERE name=$1",
-                        [name, hash],
+                        [name, sha256],
                     );
                 options.onProgress?.(++completed, selected.length);
                 continue;
             }
             await client.query(source);
             if (companion) await companion.apply(client);
-            await client.query(
-                "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
-                [name, hash],
-            );
+            if (name === sha512LedgerMigration) {
+                // Every earlier row has passed legacy verification in this transaction.
+                await client.query(
+                    `UPDATE stash.schema_migration AS recorded
+                    SET sha512=verified.sha512
+                    FROM jsonb_to_recordset($1::jsonb) AS verified(name text, sha512 text)
+                    WHERE recorded.name=verified.name`,
+                    [
+                        JSON.stringify(
+                            sources
+                                .slice(0, legacyLedgerLength)
+                                .map(({ name, sha512 }) => ({ name, sha512 })),
+                        ),
+                    ],
+                );
+                await client.query(
+                    "ALTER TABLE stash.schema_migration VALIDATE CONSTRAINT schema_migration_sha512_check",
+                );
+                current = true;
+            }
+            if (current)
+                await client.query(
+                    "INSERT INTO stash.schema_migration(name,sha512,sha256) VALUES($1,$2,$3)",
+                    [name, sha512, sha256],
+                );
+            else
+                await client.query(
+                    "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
+                    [name, sha256],
+                );
             options.onProgress?.(++completed, selected.length);
         }
         await client.query("COMMIT");

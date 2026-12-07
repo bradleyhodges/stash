@@ -93,6 +93,23 @@ test("malformed Redbark account responses cannot turn truthy strings into permis
         );
 });
 
+test("Redbark setup distinguishes a rejected TLS handshake from a bad API key", async () => {
+    const signal = new AbortController().signal;
+    const cause = Object.assign(new Error("private TLS diagnostic"), {
+        code: "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE",
+    });
+    await assert.rejects(
+        validateSetupRedbark("k".repeat(64), signal, async () => {
+            throw new TypeError("fetch failed", { cause });
+        }),
+        (error: unknown) =>
+            error instanceof SetupError &&
+            error.code === "redbark_tls_failed" &&
+            error.status === 503 &&
+            !error.message.includes("private"),
+    );
+});
+
 test("first-run service serializes setup and reports committed accounts when Pro activation fails", async () => {
     let complete = false,
         release = () => {};

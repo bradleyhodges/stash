@@ -2,10 +2,10 @@
 
 # Must match packageManager in package.json.
 # renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM_VERSION=12.23.0
+ARG PNPM_VERSION=12.25.1
 
 # Stash All-in-One (AIO) image
-FROM node:24-bookworm-slim AS dependencies
+FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS dependencies
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm's install script is what puts its native binary in place. corepack never runs it,
 # and npm 12 blocks it unless allowed, so both leave pnpm's shebang-less fallback shim instead.
-ARG PNPM_VERSION=12.23.0
+ARG PNPM_VERSION
 RUN npm install -g --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 
 # Copy source code and install dependencies
@@ -41,7 +41,7 @@ RUN STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS runtime
 WORKDIR /app
 
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
@@ -63,15 +63,15 @@ RUN set -eu; \
     printf '%s\n' \
         'Types: deb' \
         'URIs: https://apt.postgresql.org/pub/repos/apt' \
-        'Suites: bookworm-pgdg' \
+        'Suites: trixie-pgdg' \
         'Components: main' \
         'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' \
         > /etc/apt/sources.list.d/pgdg.sources; \
     curl --fail --silent --show-error --location \
-        https://pkgs.tailscale.com/stable/debian/bookworm.noarmor.gpg \
+        https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg \
         -o /usr/share/keyrings/tailscale-keyring.gpg; \
     printf '%s\n' \
-        'deb [signed-by=/usr/share/keyrings/tailscale-keyring.gpg] https://pkgs.tailscale.com/stable/debian bookworm main' \
+        'deb [signed-by=/usr/share/keyrings/tailscale-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main' \
         > /etc/apt/sources.list.d/tailscale.list; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -92,6 +92,7 @@ COPY --from=builder --chown=node:node /core/dist /app/apps/server/dist
 COPY --from=builder --chown=node:node /core/node_modules /app/apps/server/node_modules
 COPY --from=builder --chown=node:node /core/package.json /app/apps/server/package.json
 COPY --chown=node:node docker/core-supervisor.mjs docker/healthcheck.mjs /app/docker/
+COPY docker/postgresql-openssl.cnf /app/docker/
 
 # Copy the database initialization script
 COPY docker/init-database.sh /docker-entrypoint-initdb.d/10-stash.sh

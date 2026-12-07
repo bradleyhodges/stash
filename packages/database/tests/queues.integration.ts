@@ -19,7 +19,10 @@ async function main() {
                     other = randomUUID(),
                     user = `test-queue-${randomUUID()}`,
                     account = `account-${randomUUID()}`;
-                const credential = createHash("sha256")
+                const credential = createHash("sha512")
+                    .update(owner)
+                    .digest("hex");
+                const legacyCredential = createHash("sha256")
                     .update(owner)
                     .digest("hex");
                 await sql`insert into stash."user"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
@@ -40,18 +43,63 @@ async function main() {
                         commandSchema.parse({ credential, ...data, action }),
                     );
                 assert.deepEqual(await rb("renew"), { owned: true });
-                await rb("profile", { enqueue: true });
+                // Simulate a restarted importer with old and new gates for the same provider key.
+                await sql`insert into stash.redbark_request_gate
+                    (credential_id, operation, scope_id, retry_at, snapshot_pending, error_code, request_id)
+                    values (${legacyCredential}, 'get_me', '', now()+interval '120 seconds', true, 'rate_limit_exceeded', 'legacy-profile'),
+                        (${legacyCredential}, 'list_institutions', '', now()+interval '180 seconds', false, 'rate_limit_exceeded', 'legacy-read'),
+                        (${legacyCredential}, 'list_connections', 'scoped', now()+interval '60 seconds', false, 'rate_limit_exceeded', 'legacy-scoped')`;
                 await rb("cooldown", {
                     operations: ["get_me"],
                     scope: "",
-                    delay_seconds: 120,
+                    delay_seconds: 60,
                     code: "rate_limit_exceeded",
                     request_id: "fixture-profile",
                 });
-                assert.deepEqual(await rb("profile", { enqueue: false }), {
-                    deferred: true,
-                    enqueue: true,
+                await rb("cooldown", {
+                    operations: ["list_connections"],
+                    scope: "scoped",
+                    delay_seconds: 120,
+                    code: "rate_limit_exceeded",
+                    request_id: "fixture-scoped",
                 });
+                const profile = {
+                    enqueue: false,
+                    legacy_credential: legacyCredential,
+                };
+                await assert.rejects(
+                    () =>
+                        redbarkInTransaction(
+                            sql,
+                            other,
+                            commandSchema.parse({
+                                action: "profile",
+                                credential,
+                                ...profile,
+                            }),
+                        ),
+                    /lease_or_revision_lost/,
+                );
+                for (const replay of [profile, profile])
+                    assert.deepEqual(await rb("profile", replay), {
+                        deferred: true,
+                        enqueue: true,
+                    });
+                assert.deepEqual(
+                    (
+                        await sql<
+                            { request_id: string }[]
+                        >`select request_id from stash.redbark_request_gate
+                        where credential_id=${credential} order by operation`
+                    ).map((row) => row.request_id),
+                    ["legacy-profile", "fixture-scoped", "legacy-read"],
+                );
+                assert.equal(
+                    (
+                        await sql`select 1 from stash.redbark_request_gate where credential_id=${legacyCredential}`
+                    ).length,
+                    0,
+                );
                 await sql`update stash.redbark_request_gate set retry_at=now()
                     where credential_id=${credential} and operation='get_me'`;
                 assert.deepEqual(await rb("profile", { enqueue: false }), {
@@ -81,6 +129,9 @@ async function main() {
                     (await rb("profile", { enqueue: false })).enqueue,
                     false,
                 );
+                assert.deepEqual(await rb("next", { account }), {
+                    waiting: true,
+                });
                 await rb("cooldown", {
                     operations: ["list_institutions", "list_connections"],
                     scope: "",
@@ -95,11 +146,61 @@ async function main() {
                     waiting: true,
                 });
                 assert.ok(
-                    (await rb("next", { account, credential: "b".repeat(64) }))
+                    (await rb("next", { account, credential: "b".repeat(128) }))
                         .task,
                 );
                 await sql`update stash.redbark_request_gate set retry_at=now() where credential_id=${credential}`;
                 assert.ok((await rb("next", { account })).task);
+                const cycle = String(enqueued.cycle_id);
+                const previous = {
+                    operation: "list_connections",
+                    input: { query: { limit: 100, "include[]": ["accounts"] } },
+                    kind: "connection",
+                    scope: "",
+                    reconcile: true,
+                    priority: 20,
+                };
+                const legacyKey = createHash("sha256")
+                    .update(
+                        JSON.stringify([
+                            previous.operation,
+                            previous.input,
+                            previous.kind,
+                            previous.scope,
+                        ]),
+                    )
+                    .digest("hex");
+                const checkpoint = {
+                    page: "opaque-page-2",
+                    visited: ["opaque-page-1"],
+                };
+                const legacyTask = requireRow(
+                    await sql<{ id: string }[]>`
+                        insert into stash.redbark_consumer_task
+                            (cycle_id, job_key, kind, scope_id, spec, state, reconcile, priority, revision, pages)
+                        values (${cycle}, ${legacyKey}, ${previous.kind}, ${previous.scope},
+                            ${sql.json({ ...previous, key: legacyKey })}, ${sql.json(checkpoint)},
+                            ${previous.reconcile}, ${previous.priority}, 3, 3)
+                        returning id`,
+                );
+                // Discovery can produce the previous input in a different object key order.
+                const pending = [100, 50].map((limit) => {
+                    const input = {
+                        query: { "include[]": ["accounts"], limit },
+                    };
+                    const key = createHash("sha512")
+                        .update(
+                            JSON.stringify([
+                                previous.operation,
+                                input,
+                                previous.kind,
+                                previous.scope,
+                            ]),
+                        )
+                        .digest("hex");
+
+                    return { ...previous, input, key, priority: 30 };
+                });
                 const page = {
                     account,
                     task_id: task.id,
@@ -115,7 +216,7 @@ async function main() {
                             },
                         },
                     ],
-                    children: [],
+                    children: [...pending, pending[1]],
                     state: { cursor: "next" },
                     complete: true,
                 };
@@ -137,6 +238,45 @@ async function main() {
                         redbarkInTransaction(sql, other, { action: "release" }),
                     /lease_or_revision_lost/,
                 );
+                const remaining = await sql<
+                    {
+                        id: string;
+                        job_key: string;
+                        state: unknown;
+                        revision: number;
+                        pages: number;
+                    }[]
+                >`select id, job_key, state, revision, pages from stash.redbark_consumer_task
+                    where cycle_id=${cycle} and status='pending' order by priority`;
+                assert.deepEqual(
+                    remaining.map(({ job_key }) => job_key),
+                    [legacyKey, pending[1].key],
+                );
+                assert.deepEqual(remaining[0], {
+                    id: legacyTask.id,
+                    job_key: legacyKey,
+                    state: checkpoint,
+                    revision: 3,
+                    pages: 3,
+                });
+                for (const next of remaining) {
+                    const { task: visible } = await rb("next", { account });
+                    assert.ok(
+                        visible &&
+                            typeof visible === "object" &&
+                            "id" in visible,
+                    );
+                    assert.equal(visible.id, next.id);
+                    await rb("commit", {
+                        account,
+                        task_id: next.id,
+                        revision: next.revision,
+                        records: [],
+                        children: [],
+                        state: {},
+                        complete: true,
+                    });
+                }
                 assert.equal(
                     (await rb("finish", { account })).status,
                     "succeeded",
@@ -223,14 +363,14 @@ async function main() {
                 await merchant("identified", { identity });
                 await sql`update stash.merchant_enrichment_job set state='processing',owner=${owner},lease_until=now()+interval '4 minutes' where merchant_id=${mid}`;
                 const image = Buffer.from("RIFF0000WEBPfixture"),
-                    hash = createHash("sha256").update(image).digest("hex");
+                    hash = createHash("sha512").update(image).digest("hex");
                 await assert.rejects(
                     () =>
                         merchant("logo", {
                             base64: image.toString("base64"),
                             content_type: "image/webp",
                             domain: "example.invalid",
-                            sha256: "a".repeat(64),
+                            sha512: "a".repeat(128),
                         }),
                     /invalid_logo/,
                 );
@@ -238,14 +378,14 @@ async function main() {
                     base64: image.toString("base64"),
                     content_type: "image/webp",
                     domain: "example.invalid",
-                    sha256: hash,
+                    sha512: hash,
                 });
                 assert.equal(
                     requireRow(
                         await sql<
-                            { sha256: string }[]
-                        >`select sha256 from stash.merchant_logo where merchant_id=${mid}`,
-                    ).sha256,
+                            { sha512: string }[]
+                        >`select sha512 from stash.merchant_logo where merchant_id=${mid}`,
+                    ).sha512,
                     hash,
                 );
                 assert.equal(

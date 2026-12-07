@@ -29,16 +29,18 @@ Add MDX files and include their extensionless paths in `docs.json` navigation.
 Assets used by the hosted site must live here; the Stash logos in `images/`
 come from `packages/design-system/branding/stash`.
 
-The Budgeting priorities page was migrated from the current working copy.
-The old `/budget/item/priority` URL redirects to `/features/budgeting/priorities`.
+Use the [page map](PLAN.md) to check which guide covers a workflow and the
+[Stash documentation skill](../../.agents/skills/stash-documentation/SKILL.md)
+for writing and verification. The old `/budget/item/priority` URL redirects to
+`/features/budgeting/priorities`.
 
 ## CLI compatibility
 
 The CLI is pinned to a version allowed by this repo's minimum release age policy.
-Its image tools share Sharp 0.33.5 through a scoped override to prevent a Windows
-native-library conflict. The pnpm patch for `@mintlify/link-rot` normalizes URL
-paths before comparing them with filesystem paths, fixing nested link checks on
-Windows. Recheck these workarounds when upgrading Mintlify.
+Its image tools share a Sharp version through a scoped override to prevent a
+Windows native-library conflict. The docs tests run `mint broken-links` against
+a temporary site to verify that nested links resolve on the current platform.
+Run the tests when upgrading Mintlify.
 
 Optional keychain and telemetry install scripts are disabled. Local preview and
 validation do not require Mintlify login; preview search requires login.

@@ -14,12 +14,12 @@ export function Status({
             data-variant="default"
             className={cn(
                 badgeVariants(),
-                "flex items-center gap-1.5",
+                "flex items-center gap-1.5 border",
                 tone === "good"
-                    ? "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300"
+                    ? "border-green-200/50 bg-green-50 text-green-700 dark:border-green-900/40 dark:bg-green-950 dark:text-green-300"
                     : tone === "warning"
-                      ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                      : "bg-kumo-tint/60 text-kumo-subtle",
+                      ? "border-amber-200/50 bg-amber-50 text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/30 dark:text-amber-400"
+                      : "bg-kumo-tint/60 text-kumo-subtle border-kumo-line/50",
                 className,
             )}
             {...props}

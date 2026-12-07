@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { jobRequestError } from "../jobs/model";
 import { settingsAccessDenied, settingsResponse } from "./settings-response";
 
 describe("settings response failures", () => {
@@ -13,6 +14,18 @@ describe("settings response failures", () => {
         ).catch((error: unknown) => error);
         expect(settingsAccessDenied(error)).toBe(false);
         expect(error).toMatchObject({ status: 403, code: "csrf_invalid" });
+    });
+    it("shows the fixed recovery-key message for a blocked backup command", async () => {
+        const error = await settingsResponse(
+            Response.json(
+                { error: "Internal details", code: "recovery_key_unavailable" },
+                { status: 409 },
+            ),
+            "Unavailable",
+        ).catch((error: unknown) => error);
+        expect(jobRequestError(error, "Unavailable")).toBe(
+            "The saved backup recovery key could not be read. Check the Backups settings.",
+        );
     });
     it.each([401, 403])(
         "retains access denial %s even for an HTML proxy response",

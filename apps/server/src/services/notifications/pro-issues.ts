@@ -21,10 +21,14 @@ export const createProIssueReporter = (
         try {
             signal.throwIfAborted();
             const issue = issueSchema.parse(input);
-            const key = createHash("sha256")
-                .update(
-                    `stash-pro-issue:v1\0${issue.code}\0${new Date(issue.since).toISOString()}`,
-                )
+            const episode = `${issue.code}\0${new Date(issue.since).toISOString()}`;
+
+            // The legacy identity lets the queue recognize deliveries from before the upgrade.
+            const key = createHash("sha512")
+                .update(`stash-pro-issue:v2\0${episode}`)
+                .digest("hex");
+            const legacyKey = createHash("sha256")
+                .update(`stash-pro-issue:v1\0${episode}`)
                 .digest("hex");
             const kind = [
                 "invalid_credentials",
@@ -41,7 +45,7 @@ export const createProIssueReporter = (
                 (await import("@repo/notifications/pro-issues"))
                     .enqueueProIssue;
             signal.throwIfAborted();
-            await enqueue({ key, kind }, signal);
+            await enqueue({ key, legacyKey, kind }, signal);
         } catch {
             throw new Error("pro_issue_notification_unavailable");
         }

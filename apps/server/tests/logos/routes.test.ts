@@ -75,7 +75,7 @@ test("artwork requires a current signed-in user, rejects extra/private input and
                     return {
                         bytes: Buffer.from("verified"),
                         contentType: "image/webp",
-                        sha256: "a".repeat(64),
+                        sha512: "b".repeat(128),
                         cacheSeconds: 0,
                     };
                 },
@@ -128,6 +128,7 @@ test("artwork requires a current signed-in user, rejects extra/private input and
     assert.equal(accepted.statusCode, 200);
     assert.equal(accepted.headers["content-type"], "image/webp");
     assert.equal(accepted.headers["cache-control"], "private, no-store");
+    assert.equal(accepted.headers.etag, `"${"b".repeat(128)}"`);
     assert.equal(accepted.body, "verified");
     assert.equal(reads, 1);
     exists = false;

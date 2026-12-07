@@ -2,7 +2,12 @@ import { z } from "zod";
 
 import { licenseKeySchema } from "./stash-pro/schema";
 
+export { isSecureOrigin as isSecureRecoveryOrigin } from "@repo/shared/secure-origin.ts";
+
 export const MAX_RECOVERY_UPLOAD_BYTES = 16 * 1024 ** 3;
+export const recoveryTransportMessage =
+    "Open Stash over HTTPS or on localhost to download a recovery key or restore a backup.";
+
 const encryptionKey = z.union([
     z.literal(""),
     z.string().regex(/^[a-f0-9]{64}$/i),
@@ -31,6 +36,8 @@ export type RecoveryInput = z.infer<typeof recoveryInputSchema>;
 
 export const recoveryErrorCodeSchema = z.enum([
     "invalid_input",
+    "insecure_recovery_transport",
+    "recovery_recipient_expired",
     "configured",
     "busy",
     "unavailable",
@@ -38,6 +45,7 @@ export const recoveryErrorCodeSchema = z.enum([
     "wrong_key",
     "no_backup",
     "pro_unavailable",
+    "pro_tls_failed",
     "access_denied",
     "too_large",
     "storage_unavailable",

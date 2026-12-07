@@ -1,0 +1,56 @@
+---
+title: Receipts and income attribution
+sidebarTitle: Receipts and matching
+description: Look up receipt filters, income totals, reversal review, matching conditions and attribution priority.
+keywords: [income receipts, receipt matching, attribution, bank reversal, Stripe metadata]
+---
+
+Open **Income → Receipts** to see payments recorded by your bank or Stripe. To see how much you actually received from a job or a rental agreement, assign the payment to that source. Stash calls this **attribution**. It changes where the receipt is counted and keeps the original payment record. [Assign a receipt to an income source](/features/income#attribute-a-receipt)
+
+## Select the receipts to review
+
+<Frame>
+  <img src="/images/screenshots/income/received-payments.png" alt="Receipts tab with payment source and period filters above AUD totals and a bank deposit marked Unassigned" />
+</Frame>
+
+| Control | Options |
+| --- | --- |
+| **Payment source** | **Bank feeds** or **Stripe**. |
+| **Period** | **This month**, **Last month**, **Last 90 days** or **Custom dates**. For a custom range, choose **From** and **To** up to 366 days apart. |
+| **Bank transactions** | **Deposits and matched reversals** for income review, or **Debits to review for reversals** to inspect eligible bank money out. |
+| **Stripe mode** | **Live payments** or **Test payments**. Test receipts are separate from live income. |
+| **Search this page** | Search the loaded page by description, account, source or customer. |
+| **Attribution on this page** | **All receipts**, **Unassigned or needs review** or **Matched to income**. **Clear review filters** resets the page-level filters. |
+
+Begin with **Payment source** and **Period** if the list is long. **Search this page** and **Attribution on this page** only narrow the loaded rows. To find a receipt on another page, move through the results or pick closer dates. The totals use the whole selected period, source and mode.
+
+## Totals and reversals
+
+Stash shows separate totals by currency, such as **Receipts · AUD**. **Refunds & reversals** and **Fees** reduce **Net receipts**. A $100 payment with a $3 fee contributes $97 net before reversals. **Unassigned** or **Needs review** receipts can still count in this total. Assign them to see which job or agreement they belong to.
+
+A bank debit can be reviewed as a reversal of income from the **Debits to review for reversals** view. Check the original source before assigning it. A reversal reduces the total for its attributed income. Stripe can carry the original charge relationship through to refunds and related reversals where that relationship is available in the import. [Stripe connection and import](/reference/income/stripe)
+
+## Income matching fields
+
+| Field | Options and effect |
+| --- | --- |
+| **Rule name** | A label up to 160 characters. |
+| **Receipt provider** | **Bank feed** or **Stripe**. A rule is scoped to the provider you choose. |
+| **Connection** | A particular connection, or any connection for the chosen provider. |
+| **Bank account** | Scope a bank rule to the account that receives the payment. Stripe rules use the selected Stripe connection. |
+| **Match on** | **Description** for either provider. Stripe also offers **Stripe customer ID** and **Stripe metadata**. |
+| **Metadata key** | Required for **Stripe metadata**, up to 40 characters. Enter the key exactly as it appears. |
+| **Comparison** | **Contains** or **Equals**. Customer IDs always use **Equals**. Descriptions ignore case. IDs and metadata values are case-sensitive. |
+| **Value to match** | The exact value or text to look for, up to 200 characters. |
+| **Attribute to** | An employment record, rental agreement or **Transfer — exclude from income**. Manual review also offers **Ignore this receipt**. |
+| **Apply this rule automatically** | On by default. Turn it off to pause the rule. |
+
+For example, a bank rule for the rent account can look for a description containing `UNIT 4 RENT`. If another rule also matches, the payment needs review even when both rules choose the same agreement. Narrow one rule or assign the payment yourself.
+
+## Attribution priority
+
+1. Stash uses a valid manual assignment first. **Ignore this receipt** and **Transfer — exclude from income** are manual choices that remove the payment from receipt totals.
+2. Without a valid manual assignment, Stash applies a single eligible rule. Its target must use the same currency. For a bank receipt, the target's linked bank account, if any, must match. Automatic rental matching also checks agreement dates.
+3. When several eligible rules match, Stash shows **Needs review**, even if they point to the same source. If there's no eligible rule, the receipt stays **Unassigned**.
+
+A manual **Other income** item in **Budget** contributes to what you plan to receive. The assignment dialog takes employment, rental, transfer or ignore choices. When you link a receipt to a job or rental, the amount and dates already in the plan still apply. [Budget calculations](/reference/budget/calculations)

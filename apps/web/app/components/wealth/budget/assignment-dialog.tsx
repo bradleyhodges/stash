@@ -94,7 +94,7 @@ export function BudgetAssignmentDialog({
             </FormGrid>
             {sourceAccount ? (
                 <p className="text-sm text-kumo-subtle">
-                    The receiving account comes from this source’s{" "}
+                    The receiving account comes from this source's{" "}
                     <TextLink href={entry.href}>Income settings</TextLink>.
                 </p>
             ) : (

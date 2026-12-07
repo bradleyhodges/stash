@@ -17,6 +17,7 @@
         "test:integration": "pnpm build && tsx --conditions=react-server --env-file=../../packages/database/.env --test tests/database.integration.ts"
     },
     "dependencies": {
+        "@noble/post-quantum": "0.7.1",
         "@repo/auth": "workspace:*",
         "@repo/database": "workspace:*",
         "@repo/network": "workspace:*",

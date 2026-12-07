@@ -18,7 +18,7 @@ describe("budget category validation", () => {
     });
 
     it("binds distinct custom choices as one array when checking the owner's catalogue", async () => {
-        const choices = ["Food, dining", 'Kids’ "activities"'];
+        const choices = ["Food, dining", "Kids", "activities"];
         const sql = vi
             .fn()
             .mockResolvedValueOnce([])

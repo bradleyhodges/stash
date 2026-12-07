@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
-import { catalogueVersion, createMatcher, rules } from "@repo/txn-merchant";
+import {
+    acceptedCatalogueVersions,
+    catalogueVersion,
+    createMatcher,
+    rules,
+} from "@repo/txn-merchant";
 import { icons } from "@repo/txn-merchant/icons";
 import postgres from "postgres";
 import { claimMerchant } from "../merchants/claim";
@@ -131,8 +137,13 @@ async function main() {
                 false,
             );
             const [logo] =
-                await sql`select sha256,expires_at::text as expiry from stash.merchant_logo where merchant_id=${small.merchant_id}`;
-            assert.equal(logo.sha256, icons[narrow.id].sha256);
+                await sql`select sha512,expires_at::text as expiry from stash.merchant_logo where merchant_id=${small.merchant_id}`;
+            assert.equal(
+                logo.sha512,
+                createHash("sha512")
+                    .update(Buffer.from(icons[narrow.id].base64, "base64"))
+                    .digest("hex"),
+            );
             assert.equal(logo.expiry, "infinity");
             const [curated] =
                 await sql`select identity from stash.merchant where id=${small.merchant_id}`;
@@ -228,6 +239,23 @@ async function main() {
                 catalogueVersion,
             );
 
+            // Previous stamps for identical rules must stay eligible without reprocessing.
+            const [, legacyVersion] = acceptedCatalogueVersions();
+            assert.ok(legacyVersion);
+            assert.notEqual(legacyVersion, catalogueVersion);
+            await sql`update stash.redbark_transaction set merchant_rule_version=${legacyVersion}
+                where user_redbark_id=${ownerA} and remote_id='small'`;
+            const upgraded = await applyMerchantRules(sql as Transaction, 100);
+            assert.equal(upgraded.processed, 0);
+            assert.equal(upgraded.remaining, false);
+            assert.equal(
+                await merchantRulesReady(
+                    sql as Transaction,
+                    original.merchant_id,
+                ),
+                true,
+            );
+
             // A catalogue merchant cannot be overwritten by a provider identity.
             const owner = "a3557f60-d851-4928-94b8-50f206dbaac3";
             const payable = await claimMerchant(
@@ -304,7 +332,9 @@ async function main() {
                         id: small.merchant_id,
                         base64: bundledIcon.base64,
                         content_type: bundledIcon.content_type,
-                        sha256: bundledIcon.sha256,
+                        sha512: createHash("sha512")
+                            .update(Buffer.from(bundledIcon.base64, "base64"))
+                            .digest("hex"),
                         domain: "apple.com",
                     }),
                 ),

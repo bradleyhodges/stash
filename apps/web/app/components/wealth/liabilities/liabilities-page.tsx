@@ -48,7 +48,7 @@ export function LiabilitiesPage() {
                                                 Follow the balance in your
                                                 cached bank feed, or track
                                                 repayments manually using your
-                                                lender’s statement.
+                                                lender's statement.
                                             </HelpCalloutDescription>
                                         </HelpCalloutContent>
                                     </HelpCallout>
@@ -60,7 +60,7 @@ export function LiabilitiesPage() {
                     //     <Notice>
                     //         A bank debit can include interest and fees. Stash
                     //         only reduces principal by the amount you confirm, so
-                    //         payments don’t overstate how much debt you’ve
+                    //         payments don't overstate how much debt you've
                     //         cleared.
                     //     </Notice>
                     // }

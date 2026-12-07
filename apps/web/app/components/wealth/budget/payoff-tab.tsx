@@ -380,7 +380,7 @@ function PayoffResults({
                             <p className="text-sm text-destructive">
                                 The new budget is below the{" "}
                                 {loan.minimumSource === "bank"
-                                    ? "lender’s"
+                                    ? "lender's"
                                     : "configured"}{" "}
                                 minimum of{" "}
                                 {money(loan.minimumMonthlyPayment, currency)}{" "}
@@ -389,7 +389,7 @@ function PayoffResults({
                         )}
                     {aboveMaturity && (
                         <p className="text-sm text-kumo-subtle">
-                            At this rate, payoff would extend beyond the loan’s{" "}
+                            At this rate, payoff would extend beyond the loan's{" "}
                             {dateLabel(loan.loanEndDate)} end date.
                         </p>
                     )}
@@ -651,7 +651,7 @@ function PayoffAssumptions({
             </summary>
             <div className="space-y-2 pt-2">
                 <p>
-                    Monthly estimate using today’s balance and rate, with no
+                    Monthly estimate using today's balance and rate, with no
                     future borrowing.{" "}
                     {loan.repaymentType === null
                         ? "Assumes principal-and-interest repayments. "

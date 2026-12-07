@@ -1,0 +1,35 @@
+---
+title: FIFO scenario calculations
+sidebarTitle: FIFO scenarios
+description: Look up manual trade fields, matching order, cost base, proceeds and model limits.
+keywords: [FIFO, first in first out, brokerage, disposal lots, cost base, capital gain]
+---
+
+Open **Planning and tax → Salary & tax** and choose **Explore realised gains with a FIFO scenario**. FIFO means first in, first out. When you model a sale, Stash matches the units you sold against the oldest purchases first. Enter those trades in the scenario yourself. [Explore a FIFO investment scenario](/features/planning/fifo)
+
+## Trade fields
+
+| Field | What to enter |
+| --- | --- |
+| **Trade** | **Buy** opens a lot. **Sell** consumes units from open lots. |
+| **Contract date** | The transaction's contract date. Stash sorts by date and keeps your row order for trades on the same date. |
+| **Units** | A positive quantity. The sale can't exceed available units on its date. |
+| **Unit price** | The buy or sell price per unit in the scenario currency. |
+| **Brokerage** | Fees for this trade. |
+
+Use **Add trade** <img src="/images/ui-elements/planning/add-fifo-trade.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> for up to 100 trades in one investment. Use the currency shown when you open the scenario. Enter all purchases and sales for the scenario. If a purchase and sale share a date, put them in the intended order. Select **This is the complete acquisition and disposal history for this scenario** to see results. If you edit a trade, confirm the history again. If the available units look too low, check for missing purchases before the sale.
+
+## What the numbers mean
+
+Stash adds buy brokerage to the lot's purchase amount and divides by the units acquired to get its cost per unit. It subtracts sale brokerage from gross proceeds and allocates the result across the matched lots. For a partial sale, only the cost of the consumed units goes into that disposal.
+
+Suppose your first 10 units cost $205 including brokerage, and your next 10 cost $245. If you sell 12 for $30 each with $6 brokerage, Stash shows $354 in net proceeds. It takes all 10 units from the first lot and 2 from the second. Their costs are $205 and $49, so the realised gain is $100. The other 8 units stay in the second lot.
+
+| Result | Meaning |
+| --- | --- |
+| **Realised gain / loss** | Net proceeds minus matched cost bases, summed across disposals. |
+| **Gains before losses** and **Capital losses** | Totals for disposals that produced gains and those that produced losses. |
+| **Gains held over 12 months** | Positive gains from eligible matched lots that pass the holding period check. The result is before any tax discount. |
+| **Matched disposal lots** | The acquisition date, units, allocated proceeds and cost base for each part of a sale. |
+
+The scenario handles acquisitions from 22 September 1999 onward. It excludes indexation, corporate actions, transfers and other adjustments to cost base. It shows gains and losses before tax-year offsets and discounts. Your entries stay in the scenario. [Holdings, trades and distributions](/reference/wealth/investments)

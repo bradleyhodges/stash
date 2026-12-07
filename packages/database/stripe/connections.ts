@@ -34,7 +34,10 @@ const connectionSchema = z.strictObject({
     accountId: z.string().regex(/^acct_[A-Za-z0-9]+$/),
     name: z.string().min(1).max(160),
     livemode: z.boolean(),
-    encryptedKey: z.string().startsWith("v1.").max(8192),
+    encryptedKey: z
+        .string()
+        .regex(/^v[12]\./)
+        .max(8192),
 });
 export async function connectStripeInTransaction(
     sql: Transaction,
@@ -74,7 +77,7 @@ export function requestStripeSync(user: string, connection: string) {
         )
             return;
         requireRow(
-            await sql`update stash.stripe_connection set next_sync_at=least(next_sync_at,now()+interval '5 seconds') where "user"=${user} and id=${connection} and disabled_at is null and exists(select 1 from stash.user_preferences where "user"=${user} and is_stripe_integration_enabled and stripe_api_key like 'v1.%') returning id`,
+            await sql`update stash.stripe_connection set next_sync_at=least(next_sync_at,now()+interval '5 seconds') where "user"=${user} and id=${connection} and disabled_at is null and exists(select 1 from stash.user_preferences where "user"=${user} and is_stripe_integration_enabled and stripe_api_key like any (array['v1.%','v2.%'])) returning id`,
             "Stripe connection is unavailable",
         );
         await sql`insert into stash.stripe_attempt("user",kind) values(${user},'sync')`;

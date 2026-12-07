@@ -14,7 +14,9 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BackupRecord } from "../../src/services/backups/contracts.js";
+import { MAX_REMOTE_BYTES } from "../../src/services/pro/remote-contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
+import { proFixtureKey } from "./state-fixture.js";
 
 const remoteId = "11111111-1111-4111-8111-111111111111";
 const entitlement = {
@@ -64,8 +66,8 @@ function archive(bytes: Buffer): BackupRecord {
         createdAt: new Date().toISOString(),
         sequence: 1,
         size: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-        encryption: "aes-256-gcm",
+        sha512: createHash("sha512").update(bytes).digest("hex"),
+        encryption: "ml-kem-1024-chacha20-poly1305",
         recoveryKeyId: "a".repeat(64),
         appVersion: "1",
         sourceCommit: "abc",
@@ -171,6 +173,7 @@ test("remote backup persists reservation before IO and resumes a lost upload res
     };
     const options = {
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: send,
         clock: () => now,
@@ -218,6 +221,7 @@ test("health failure still sends an unhealthy pulse and paused state keeps statu
     let healthy: unknown;
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         health: async () => {
             throw new Error("database unavailable");
@@ -278,6 +282,7 @@ test("lost reservation responses reuse a durable request ID and recover without 
     };
     const options = {
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: send,
         clock: () => now,
@@ -307,6 +312,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
         const replacementId = "instance_replacement";
         const service = createProService({
             dataDirectory: directory,
+            encryptionKey: proFixtureKey,
             metadata: async () => metadata,
             clock: () => now,
             fetch: async (url, init) => {
@@ -368,7 +374,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
     }
 });
 
-test("quota, untrusted upload grants and verification failure preserve confirmed local features", async (t) => {
+test("invalid metadata, untrusted upload grants and verification failure preserve confirmed local features", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-reject-"));
     t.after(() => rm(directory, { recursive: true, force: true }));
     const bytes = Buffer.alloc(64, 9),
@@ -380,6 +386,7 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
         now = Date.now();
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         clock: () => now,
         fetch: async (url) => {
@@ -402,7 +409,7 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
     });
     await service.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
     await assert.rejects(
-        service.uploadBackup({ ...backup, size: 536870913 }, path),
+        service.uploadBackup({ ...backup, size: 0 }, path),
         /could not be read safely/,
     );
     assert.equal(requests, 0);
@@ -427,6 +434,65 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
     await service.close();
 });
 
+test("an oversized remote archive cannot strand a later smaller upload", async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "stash-pro-oversize-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const larger = archive(Buffer.alloc(4096));
+    const smaller = archive(Buffer.alloc(2048));
+    const path = join(directory, "archive.stash");
+    const journal = join(directory, "pro", "remote", "upload.json");
+    const requests: number[] = [];
+    const options = {
+        dataDirectory: directory,
+        encryptionKey: proFixtureKey,
+        metadata: async () => metadata,
+        fetch: async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+            const address = String(url);
+            if (address.endsWith("/activate")) return json(entitlement);
+            if (address.endsWith("/reserve")) {
+                const { size } = JSON.parse(String(init?.body));
+                requests.push(size);
+                return size > smaller.size
+                    ? remoteError("payload_too_large", 413)
+                    : json({
+                          apiVersion: "1",
+                          backupId: remoteId,
+                          status: "complete",
+                          upload: null,
+                      });
+            }
+            if (address.endsWith(`/backups/${remoteId}`))
+                return json(complete());
+            throw new Error("Unexpected provider request");
+        },
+    };
+    const client = createProService(options);
+    t.after(() => client.close());
+    await client.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
+    await assert.rejects(
+        client.uploadBackup({ ...larger, size: MAX_REMOTE_BYTES + 1 }, path),
+        { code: "payload_too_large" },
+    );
+    assert.deepEqual(requests, []);
+    await assert.rejects(stat(journal), { code: "ENOENT" });
+    await assert.rejects(client.uploadBackup(larger, path), {
+        code: "payload_too_large",
+    });
+    await assert.rejects(client.uploadBackup(larger, path), {
+        code: "payload_too_large",
+    });
+    assert.deepEqual(requests, [larger.size]);
+
+    // Releases before the size check left rejected backups pending without a lease ID.
+    const legacy = JSON.parse(await readFile(journal, "utf8"));
+    delete legacy.failure;
+    await writeFile(journal, JSON.stringify({ ...legacy, status: "pending" }));
+    const restarted = createProService(options);
+    t.after(() => restarted.close());
+    await restarted.uploadBackup(smaller, path);
+    assert.deepEqual(requests, [larger.size, larger.size, smaller.size]);
+});
+
 test("service pause aborts and drains an active upload while status remains available", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-pause-"));
     t.after(() => rm(directory, { recursive: true, force: true }));
@@ -441,6 +507,7 @@ test("service pause aborts and drains an active upload while status remains avai
     let uploadSignal: AbortSignal | null | undefined;
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: async (url, init) => {
             const address = String(url);
@@ -484,6 +551,7 @@ test("service close drains a download and removes its file without waiting for p
     });
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: async (url) => {
             const address = String(url);
@@ -584,7 +652,7 @@ test("current/download methods authenticate each boundary and reject changed gra
     const remote = {
         backupId: remoteId,
         size: backup.size,
-        sha256: backup.sha256,
+        sha512: backup.sha512,
         encryption: backup.encryption,
         recoveryKeyId: backup.recoveryKeyId,
         archiveFormat: 1,
@@ -595,6 +663,7 @@ test("current/download methods authenticate each boundary and reject changed gra
     };
     const service = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata: async () => metadata,
         fetch: async (url, init) => {
             const address = String(url),
@@ -610,8 +679,10 @@ test("current/download methods authenticate each boundary and reject changed gra
                     /^[a-f0-9]{64}$/,
                 );
                 if (revoked) return remoteError("license_revoked", 403);
-                if (address.endsWith("/current"))
+                if (address.endsWith("/current")) {
+                    assert.equal(headers.get("X-Stash-Backup-Envelope"), "2");
                     return json({ apiVersion: "1", backup: remote });
+                }
                 assert.ok(address.endsWith("/download"));
 
                 return json({

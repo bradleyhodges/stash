@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import fsPromises, {
+    mkdtemp,
+    readFile,
+    rename,
+    rm,
+    stat,
+    writeFile,
+} from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
 import { ProError } from "../../src/services/pro/errors.js";
 import { createProService } from "../../src/services/pro/service.js";
+import { proFixtureKey, readProFixtureState } from "./state-fixture.js";
 
 const productKey = "abcde-fghij-klmno-pqrst-uvwxy";
 const metadata = {
@@ -51,6 +61,7 @@ async function fixture(t: TestContext, fetch: typeof globalThis.fetch) {
     let now = Date.parse("2026-10-28T00:00:00Z");
     const options = {
         dataDirectory,
+        encryptionKey: proFixtureKey,
         fetch,
         metadata: async () => metadata,
         clock: () => now,
@@ -69,21 +80,43 @@ async function fixture(t: TestContext, fetch: typeof globalThis.fetch) {
 
 test("activation persists distinct secrets before IO, retries a lost response after restart, and exposes no secrets", async (t) => {
     const sent: Record<string, unknown>[] = [];
+    const expectedHash = createHash("sha512")
+        .update(productKey.toUpperCase())
+        .digest("hex");
     let fail = true;
     const f = await fixture(t, async (_url, init) => {
         const request = JSON.parse(String(init?.body));
         sent.push(request);
-        const saved = JSON.parse(
-            await readFile(join(f.dataDirectory, "pro", "state.json"), "utf8"),
-        );
-        assert.equal(saved.pending.credential, request.credential);
-        assert.equal(saved.pending.activationProof, request.activationProof);
+        const saved = await readProFixtureState(f.dataDirectory);
+        assert.equal(saved.pending?.keyHash, expectedHash);
+        assert.equal(saved.pending?.credential, request.credential);
+        assert.equal(saved.pending?.activationProof, request.activationProof);
         assert.equal(saved.identity.fingerprint, request.fingerprint);
         assert.notEqual(request.credential, request.activationProof);
         assert.match(request.credential, /^[a-f0-9]{64}$/);
         if (fail) throw new Error("transport-secret");
 
         return json(entitlement);
+    });
+    const hostId = "fixture-pro-host";
+    const hostFile = join(f.dataDirectory, "fixture-host-id");
+    await writeFile(hostFile, hostId);
+    const originalOpen = fsPromises.open;
+    t.mock.method(
+        fsPromises,
+        "open",
+        (...[path, ...options]: Parameters<typeof originalOpen>) =>
+            originalOpen(
+                path === "/host/sys/class/dmi/id/product_uuid"
+                    ? hostFile
+                    : path,
+                ...options,
+            ),
+    );
+    syncBuiltinESMExports();
+    t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
     });
     await assert.rejects(
         f.service.activate(productKey),
@@ -94,20 +127,59 @@ test("activation persists distinct secrets before IO, retries a lost response af
     );
     f.advance();
     fail = false;
+    const legacy = await readProFixtureState(f.dataDirectory);
+    assert.equal(
+        legacy.identity.fingerprint,
+        createHash("sha512")
+            .update(
+                JSON.stringify([
+                    "stash-pro",
+                    1,
+                    legacy.identity.installationId,
+                    hostId,
+                ]),
+            )
+            .digest("hex")
+            .slice(0, 64),
+    );
+    assert.ok(legacy.pending);
+    legacy.pending.keyHash = createHash("sha256")
+        .update(productKey.toUpperCase())
+        .digest("hex");
+    const stored = join(f.dataDirectory, "pro", "state.json");
+    await writeFile(stored, JSON.stringify(legacy));
     const restarted = createProService(f.options);
     const status = await restarted.activate(
         productKey.replaceAll("-", "").toUpperCase(),
     );
     assert.deepEqual(sent[0], sent[1]);
     assert.equal(status.state, "active");
+    assert.equal(
+        (await readProFixtureState(f.dataDirectory)).active?.keyHash,
+        expectedHash,
+    );
     assert.deepEqual(status.features, entitlement.entitlement.features);
+    const encrypted = await readFile(stored, "utf8");
+    const wrongKey = createProService({
+        ...f.options,
+        encryptionKey: () => "ee".repeat(32),
+    });
+    t.after(() => wrongKey.close());
+    await assert.rejects(wrongKey.activate(productKey), {
+        code: "storage_unavailable",
+    });
+    assert.equal(await readFile(stored, "utf8"), encrypted);
+    assert.equal(sent.length, 2);
     for (const secret of [
         sent[0]?.credential,
         sent[0]?.activationProof,
         sent[0]?.fingerprint,
         productKey,
     ])
-        assert.ok(!JSON.stringify(status).includes(String(secret)));
+        assert.ok(
+            !JSON.stringify(status).includes(String(secret)) &&
+                !encrypted.includes(String(secret)),
+        );
     if (process.platform !== "win32") {
         assert.equal(
             (await stat(join(f.dataDirectory, "pro"))).mode & 0o777,
@@ -118,6 +190,66 @@ test("activation persists distinct secrets before IO, retries a lost response af
                 0o777,
             0o600,
         );
+    }
+});
+
+test("the first background heartbeat seals a saved activation before network access", async (t) => {
+    let stored: string;
+    const f = await fixture(t, async (input) => {
+        if (String(input).endsWith("/activate")) return json(entitlement);
+        const envelope = JSON.parse(await readFile(stored, "utf8"));
+        assert.equal(typeof envelope, "string");
+        throw new Error("Fixture network is offline");
+    });
+    t.after(() => f.service.close());
+    stored = join(f.dataDirectory, "pro", "state.json");
+    await f.service.activate(productKey);
+    const legacy = await readProFixtureState(f.dataDirectory);
+    await writeFile(stored, JSON.stringify(legacy));
+
+    const restarted = createProService({
+        ...f.options,
+        health: async () => true,
+    });
+    t.after(() => restarted.close());
+    await assert.rejects(restarted.heartbeat(), {
+        code: "service_unavailable",
+    });
+    assert.equal(typeof JSON.parse(await readFile(stored, "utf8")), "string");
+    const updated = await readProFixtureState(f.dataDirectory);
+    assert.deepEqual(updated.identity, legacy.identity);
+    assert.deepEqual(updated.active, legacy.active);
+});
+
+test("status remains available across a concurrent atomic replacement of sealed state", async (t) => {
+    const f = await fixture(t, async () => json(entitlement));
+    await f.service.activate(productKey);
+    const state = join(f.dataDirectory, "pro", "state.json");
+    const replacement = join(f.dataDirectory, "pro", "replacement.json");
+    await writeFile(replacement, await readFile(state));
+
+    const open = fsPromises.open;
+    let replaced = false;
+    t.mock.method(
+        fsPromises,
+        "open",
+        async (...args: Parameters<typeof open>) => {
+            if (args[0] === state && !replaced) {
+                await rename(replacement, state);
+                replaced = true;
+            }
+
+            return open(...args);
+        },
+    );
+    syncBuiltinESMExports();
+    try {
+        const status = await f.service.getStatus();
+        assert.ok(replaced);
+        assert.equal(status.state, "active");
+    } finally {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
     }
 });
 
@@ -303,9 +435,7 @@ test("an hourly check recovers a lost activation response using the persisted pe
     activate = false;
     const restarted = createProService(f.options);
     assert.equal((await restarted.refreshEntitlement()).state, "active");
-    const saved = JSON.parse(
-        await readFile(join(f.dataDirectory, "pro", "state.json"), "utf8"),
-    );
+    const saved = await readProFixtureState(f.dataDirectory);
     assert.equal(saved.pending, null);
 });
 
@@ -381,12 +511,7 @@ test("explicitly returning to the confirmed key clears a different pending ident
                 throw new Error("lost replacement response");
             }
             if (returning) {
-                const saved = JSON.parse(
-                    await readFile(
-                        join(f.dataDirectory, "pro", "state.json"),
-                        "utf8",
-                    ),
-                );
+                const saved = await readProFixtureState(f.dataDirectory);
                 clearedBeforeRetry = saved.pending === null;
                 assert.equal(request.credential, confirmedCredential);
             } else {
@@ -420,10 +545,8 @@ test("explicitly returning to the confirmed key clears a different pending ident
     await f.service.close();
     const restarted = createProService(f.options);
     assert.equal((await restarted.refreshEntitlement()).state, "active");
-    const saved = JSON.parse(
-        await readFile(join(f.dataDirectory, "pro", "state.json"), "utf8"),
-    );
+    const saved = await readProFixtureState(f.dataDirectory);
     assert.equal(saved.pending, null);
-    assert.equal(saved.active.credential, confirmedCredential);
+    assert.equal(saved.active?.credential, confirmedCredential);
     await restarted.close();
 });

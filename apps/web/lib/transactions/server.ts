@@ -605,22 +605,31 @@ async function presentFeed(
     const counterparts = new Map<string, TransferAccount>();
     const transactions = shaped.map((transaction, index): Transaction => {
         const row = rows[index];
+        const key = transactionKey(transaction);
         const account = accounts.get(
             JSON.stringify([
                 row.presentation_transfer_connection_id,
                 row.presentation_transfer_account_id,
             ]),
         );
-        if (account) counterparts.set(transactionKey(transaction), account);
-        if (!row.transfer_counterpart_id) return transaction;
+        if (account) counterparts.set(key, account);
 
+        // Scope each fragment to its connection and account without hashing on every render.
+        const digest = createHash("sha512")
+            .update(`stash:transaction-row:v2\0${key}`)
+            .digest()
+            .subarray(0, 32)
+            .toString("base64url");
         return {
             ...transaction,
-            transfer: {
-                direction:
-                    (transaction.amount ?? 0) < 0 ? "outgoing" : "incoming",
-                counterpartId: row.transfer_counterpart_id,
-            },
+            anchorId: `transaction-${digest}`,
+            ...(row.transfer_counterpart_id && {
+                transfer: {
+                    direction:
+                        (transaction.amount ?? 0) < 0 ? "outgoing" : "incoming",
+                    counterpartId: row.transfer_counterpart_id,
+                },
+            }),
         };
     });
 
@@ -714,25 +723,41 @@ export async function readTransaction(
     return { transaction, categories: ctx.categories };
 }
 /** Limit scans to the latest 5,000 rows and disclose the sample boundary. */
-export async function readSuggestions(
+export const readSuggestions = async (
     userId: string,
-): Promise<SuggestionState> {
-    const state = await readRecurringCandidates(userId);
+): Promise<SuggestionState> => {
+    const { suggestions, ...scan } = await readRecurringCandidates(userId);
+    const decided = await readRecurringDecisions(userId, suggestions);
 
     return {
-        ...state,
-        suggestions: state.suggestions.map(
-            ({ seedTransactions, incomeSeedVersions, ...suggestion }) =>
-                suggestion,
-        ),
+        ...scan,
+        suggestions: suggestions
+            .filter(
+                (row) => !decided.has(row.key) && !decided.has(row.legacyKey),
+            )
+            .map(
+                ({
+                    seedTransactions,
+                    incomeSeedVersions,
+                    legacyKey,
+                    ...suggestion
+                }) => suggestion,
+            ),
     };
-}
+};
 
-async function readRecurringCandidates(userId: string): Promise<
+type RecurringCandidate = RecurringSuggestionWithEvidence & {
+    legacyKey: string;
+};
+
+/** Recalculate candidate evidence from owned transactions and derive both decision identities. */
+const readRecurringCandidates = async (
+    userId: string,
+): Promise<
     Omit<SuggestionState, "suggestions"> & {
-        suggestions: RecurringSuggestionWithEvidence[];
+        suggestions: RecurringCandidate[];
     }
-> {
+> => {
     const db = getDatabase();
     const ctx = await context(db, userId);
     if (!ctx.connections.length || !ctx.accounts.length)
@@ -768,12 +793,13 @@ async function readRecurringCandidates(userId: string): Promise<
         if (rows.length < 500) break;
         if (page === 9) limited = true;
     }
-    const candidates = detectRecurring(
+    const suggestions = detectRecurring(
         transactions,
         new Date().toISOString().slice(0, 10),
     ).map((row) => ({
         ...row,
-        key: createHash("sha256").update(row.key).digest("hex"),
+        key: createHash("sha512").update(row.key).digest("hex"),
+        legacyKey: createHash("sha256").update(row.key).digest("hex"),
         ...(row.direction === "income"
             ? {
                   incomeSeedVersions: row.seedTransactions.map(
@@ -789,13 +815,23 @@ async function readRecurringCandidates(userId: string): Promise<
               }
             : {}),
     }));
+
+    return { suggestions, sampleSize: transactions.length, limited };
+};
+
+/** Look up saved decisions under both digest lengths without recomputing historical records. */
+const readRecurringDecisions = async (
+    userId: string,
+    candidates: RecurringCandidate[],
+): Promise<Set<string>> => {
+    const db = getDatabase();
     const decided = new Set<string>();
     const decisionLookups: (() => Promise<void>)[] = [];
-    // Keep candidate filters bounded and share the same request budget as enrichment.
-    for (let offset = 0; offset < candidates.length; offset += 100) {
+    // Query two digests per candidate within the existing 100-parameter batches.
+    for (let offset = 0; offset < candidates.length; offset += 50) {
         const keys = candidates
-            .slice(offset, offset + 100)
-            .map((row) => row.key);
+            .slice(offset, offset + 50)
+            .flatMap((row) => [row.key, row.legacyKey]);
         decisionLookups.push(async () => {
             const rows = await checked(
                 queryRows<{ group_key: string }>(
@@ -815,10 +851,9 @@ async function readRecurringCandidates(userId: string): Promise<
         });
     }
     await runTransactionLookups(decisionLookups);
-    const suggestions = candidates.filter((row) => !decided.has(row.key));
 
-    return { suggestions, sampleSize: transactions.length, limited };
-}
+    return decided;
+};
 export async function updateTransactions(
     userId: string,
     command: TransactionCommand,
@@ -841,9 +876,11 @@ export async function updateTransactions(
                 "decision_check",
             );
             if (existing) return { success: true };
-            suggestion = (
-                await readRecurringCandidates(userId)
-            ).suggestions.find((row) => row.key === command.key);
+            const { suggestions } = await readRecurringCandidates(userId);
+            suggestion = suggestions.find(
+                (row) =>
+                    row.key === command.key || row.legacyKey === command.key,
+            );
         }
 
         return await writeTransaction(userId, command, suggestion);

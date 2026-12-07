@@ -2615,7 +2615,7 @@ export const TIMEZONES: Timezone[] = [
         code: "Antarctica/DumontDUrville",
         name: {
             iana: "Antarctica/DumontDUrville",
-            localised: "Dumont d’Urville Time",
+            localised: "Dumont d'Urville Time",
         },
         offset: {
             numeric: 10,

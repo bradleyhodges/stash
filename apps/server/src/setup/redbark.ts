@@ -1,5 +1,10 @@
 import { configuredFetch } from "@repo/network";
-import { RedbarkApiError, RedbarkClient } from "@repo/redbark";
+import { tlsErrorCause } from "@repo/network/tls";
+import {
+    RedbarkApiError,
+    RedbarkClient,
+    RedbarkClientError,
+} from "@repo/redbark";
 import { z } from "zod";
 
 import { SetupError } from "./errors.js";
@@ -66,6 +71,13 @@ export async function validateSetupRedbark(
             [401, 403].includes(error.status)
         )
             throw new SetupError("redbark_invalid");
+        if (
+            error instanceof RedbarkClientError &&
+            error.code === "network" &&
+            tlsErrorCause(error.cause)
+        )
+            throw new SetupError("redbark_tls_failed", 503);
+
         throw new SetupError("unavailable", 503);
     }
 }

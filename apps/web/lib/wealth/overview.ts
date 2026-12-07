@@ -1079,17 +1079,17 @@ export const overviewInsights = (input: InsightInput, limit = 4): Insight[] => {
                 title: "Spending is ahead of last month",
                 detail: `${amount(pace.spent)} so far, ${amount(gap)} more than by the same day in ${lastMonth}.`,
                 href: transactionsHref(periods.current),
-                action: "See this month’s spending",
+                action: "See this month's spending",
             });
         else if (meaningful)
             insights.push({
                 id: "pace-behind",
                 kind: "pace",
                 tone: "positive",
-                title: "Spending is below last month’s pace",
+                title: "Spending is below last month's pace",
                 detail: `${amount(pace.spent)} so far, ${amount(gap)} less than by the same day in ${lastMonth}.`,
                 href: transactionsHref(periods.current),
-                action: "See this month’s spending",
+                action: "See this month's spending",
             });
     }
 

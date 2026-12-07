@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { ApplicationSections } from "../../app/components/settings/application/sections";
-import { SettingsForm } from "../../app/components/settings/application/settings-form";
+import { SettingsForm } from "../../app/components/settings/application/tabs";
 
 vi.mock("@/lib/notifications/client", () => ({
     useSettingsMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),

@@ -1,9 +1,11 @@
+type SettingsErrorCode = "csrf_invalid" | "recovery_key_unavailable";
+
 /** Preserve access failures even when a proxy returns a non-JSON response. */
 export class SettingsRequestError extends Error {
     constructor(
         message: string,
         readonly status: number,
-        readonly code?: "csrf_invalid",
+        readonly code?: SettingsErrorCode,
     ) {
         super(message);
         this.name = "SettingsRequestError";
@@ -36,8 +38,9 @@ export async function settingsResponse<T>(
             data &&
             typeof data === "object" &&
             "code" in data &&
-            data.code === "csrf_invalid"
-                ? "csrf_invalid"
+            (data.code === "csrf_invalid" ||
+                data.code === "recovery_key_unavailable")
+                ? data.code
                 : undefined;
         throw new SettingsRequestError(message, response.status, code);
     }

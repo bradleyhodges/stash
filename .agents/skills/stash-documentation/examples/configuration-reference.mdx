@@ -1,0 +1,28 @@
+---
+title: Docker Compose web address
+description: Look up the host port and instance URL in the Stash Docker Compose template.
+---
+
+The Stash Docker Compose template reads these values from Compose's environment. Use the `.env` file next to `docker-compose.yaml` to set them. Values already exported in your shell take precedence over `.env`.
+
+| Variable | Template default | Effect |
+| --- | --- | --- |
+| `STASH_WEB_PORT` | `6350` | Publishes the Stash web service on this host port. Compose forwards requests to port `6350` inside the container. |
+| `STASH_INSTANCE_URL` | `http://localhost:6350` | Gives Stash the origin you use to open the app. Include the scheme and any non-default port. |
+
+## Use another local port
+
+If you open Stash on the Docker host, set both values in `.env` to use port `7350`.
+
+```dotenv
+STASH_WEB_PORT=7350
+STASH_INSTANCE_URL=http://localhost:7350
+```
+
+From the directory with `docker-compose.yaml`, apply the changes to the running Compose project.
+
+```bash
+docker compose up -d
+```
+
+Open `http://localhost:7350` and check that Stash loads. If you use a reverse proxy, set `STASH_INSTANCE_URL` to the HTTPS origin you open in your browser. Set `STASH_WEB_PORT` to the host port your proxy forwards to when it connects through the host.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { constants, createReadStream, createWriteStream } from "node:fs";
 import {
     lstat,
@@ -6,7 +7,6 @@ import {
     opendir,
     realpath,
     rm,
-    statfs,
     unlink,
 } from "node:fs/promises";
 import {
@@ -24,6 +24,15 @@ import { createGunzip, createGzip } from "node:zlib";
 
 import { extract, pack } from "tar-stream";
 
+import { encryptArchiveChunks } from "./archive-crypto.js";
+import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "./contracts.js";
+import {
+    BACKUP_STORAGE_CHECK_BYTES,
+    backupWriteBudget,
+    checkExtractionSpace,
+} from "./private-files.js";
+import type { DatabaseDumpSource } from "./staged-dump.js";
+
 export interface BackupManifest {
     format: 1;
     createdAt: string;
@@ -40,22 +49,10 @@ export interface ArchiveLimits {
 
 const defaultLimits: ArchiveLimits = {
     maxFiles: 100_000,
-    maxFileBytes: 64 * 1024 ** 3,
+    maxFileBytes: MAX_BACKUP_ARCHIVE_ENTRY_BYTES,
     maxTotalBytes: 128 * 1024 ** 3,
 };
 const manifestLimit = 16 * 1024;
-const storageReserveBytes = 64 * 1024 ** 2;
-const storageCheckBytes = 8 * 1024 ** 2;
-
-/** Leave room for other services and filesystem metadata before writing staging data. */
-const checkExtractionSpace = async (
-    directory: string,
-    bytes: number,
-): Promise<void> => {
-    const { bavail, bsize } = await statfs(directory, { bigint: true });
-    if (bavail * bsize < BigInt(bytes + storageReserveBytes))
-        throw new Error("Insufficient backup extraction space");
-};
 
 function hasControlCharacters(value: string): boolean {
     return [...value].some(
@@ -179,6 +176,7 @@ async function* directoryFiles(
     prefix: string,
     visit: () => void,
     signal?: AbortSignal,
+    excludeRootEntries: readonly string[] = [],
 ): AsyncGenerator<{ path: string; name: string }> {
     signal?.throwIfAborted();
     visit();
@@ -188,6 +186,13 @@ async function* directoryFiles(
         throw new Error("Backup source directory must not be a link");
     for await (const entry of await opendir(path)) {
         signal?.throwIfAborted();
+        // Match portable names before descending so installation-local state is never read.
+        if (
+            excludeRootEntries.some(
+                (name) => name.toLowerCase() === entry.name.toLowerCase(),
+            )
+        )
+            continue;
         const child = join(path, entry.name);
         const name = `${prefix}/${entry.name}`;
         validPath(name);
@@ -201,16 +206,22 @@ async function* directoryFiles(
     }
 }
 
-/** Stream a gzip-compressed, portable backup into a new private file. */
-export async function createArchive(options: {
+/** Stream a portable backup into a private file and return the size and digest of its stored bytes. */
+export const createArchive = async (options: {
     destination: string;
     manifest: BackupManifest;
-    databaseDump: string;
-    instanceMetadata?: string;
-    directories: readonly { path: string; prefix: "storage" | "application" }[];
+    databaseDump: DatabaseDumpSource;
+    instanceMetadata?: string | Buffer;
+    directories: readonly {
+        path: string;
+        prefix: "storage" | "application";
+        excludeRootEntries?: readonly string[];
+    }[];
     limits?: Partial<ArchiveLimits>;
+    maxStoredBytes?: number;
+    recoveryKey?: Uint8Array;
     signal?: AbortSignal;
-}): Promise<void> {
+}): Promise<{ size: number; sha512: string }> => {
     const manifest = Buffer.from(
         JSON.stringify(parseManifest(options.manifest)),
     );
@@ -247,13 +258,61 @@ export async function createArchive(options: {
     output.once("open", () => {
         created = true;
     });
+    // Measure the exact output, including the envelope, before writing bytes past the restore limit.
+    const digest = createHash("sha512");
+    const checkSpace = backupWriteBudget(dirname(destination));
+    let size = 0;
+    const meter = async function* (chunks: AsyncIterable<Buffer>) {
+        for await (const chunk of chunks) {
+            size += chunk.length;
+            if (
+                options.maxStoredBytes !== undefined &&
+                size > options.maxStoredBytes
+            )
+                throw new Error(
+                    "Backup exceeds the supported restore archive limit",
+                );
+
+            await checkSpace(chunk.length);
+            digest.update(chunk);
+            yield chunk;
+        }
+    };
+    const protect = (source: AsyncIterable<Buffer>): AsyncIterable<Buffer> =>
+        options.recoveryKey
+            ? encryptArchiveChunks(source, options.recoveryKey, options.signal)
+            : source;
     let pumpError: unknown;
-    const pumping = pipeline(archive, createGzip({ level: 9 }), output, {
-        signal: options.signal,
-    }).catch((error) => {
+    const pumping = pipeline(
+        archive,
+        createGzip({ level: 9 }),
+        protect,
+        meter,
+        output,
+        { signal: options.signal },
+    ).catch((error) => {
         pumpError = error;
     });
-    const addFile = async (path: string, name: string) => {
+    /** Add a bounded in-memory entry without staging its contents as a file. */
+    const addBytes = (name: string, bytes: Buffer): Promise<void> => {
+        counted.add(name, bytes.length);
+
+        return pipeline(
+            Readable.from([bytes]),
+            archive.entry({
+                name,
+                size: bytes.length,
+                type: "file",
+                mode: 0o600,
+            }),
+            { signal: options.signal },
+        );
+    };
+    const addFile = async (
+        path: string,
+        name: string,
+        decipher?: Transform,
+    ) => {
         options.signal?.throwIfAborted();
         const info = await lstat(path);
         if (!info.isFile() || info.isSymbolicLink())
@@ -271,22 +330,23 @@ export async function createArchive(options: {
             )
                 throw new Error("Backup source changed while opening");
             counted.add(name, before.size);
-            await pipeline(
+            const contents =
                 before.size === 0
                     ? Readable.from([])
                     : file.createReadStream({
                           autoClose: false,
                           start: 0,
                           end: before.size - 1,
-                      }),
-                archive.entry({
-                    name,
-                    size: before.size,
-                    type: "file",
-                    mode: 0o600,
-                }),
-                { signal: options.signal },
-            );
+                      });
+            const entry = archive.entry({
+                name,
+                size: before.size,
+                type: "file",
+                mode: 0o600,
+            });
+            const signal = options.signal;
+            if (decipher) await pipeline(contents, decipher, entry, { signal });
+            else await pipeline(contents, entry, { signal });
             const after = await file.stat();
             if (
                 after.size !== before.size ||
@@ -299,29 +359,34 @@ export async function createArchive(options: {
         }
     };
     try {
-        counted.add("manifest.json", manifest.length);
-        await new Promise<void>((done, fail) =>
-            archive.entry(
-                { name: "manifest.json", mode: 0o600 },
-                manifest,
-                (error) => (error ? fail(error) : done()),
-            ),
-        );
-        await addFile(options.databaseDump, "database.dump");
-        if (options.instanceMetadata)
+        await addBytes("manifest.json", manifest);
+        if (typeof options.databaseDump === "string")
+            await addFile(options.databaseDump, "database.dump");
+        else
+            await addFile(
+                options.databaseDump.path,
+                "database.dump",
+                options.databaseDump.decipher,
+            );
+        if (typeof options.instanceMetadata === "string")
             await addFile(options.instanceMetadata, "instance.json");
+        else if (options.instanceMetadata)
+            await addBytes("instance.json", options.instanceMetadata);
         for (const directory of options.directories) {
             for await (const file of directoryFiles(
                 directory.path,
                 directory.prefix,
                 visit,
                 options.signal,
+                directory.excludeRootEntries,
             ))
                 await addFile(file.path, file.name);
         }
         archive.finalize();
         await pumping;
         if (pumpError) throw pumpError;
+
+        return { size, sha512: digest.digest("hex") };
     } catch (error) {
         archive.destroy(
             error instanceof Error
@@ -339,29 +404,33 @@ export async function createArchive(options: {
                 );
             }
         }
-        throw error;
+        throw pumpError ?? error;
     }
+};
+
+export interface ArchiveFile {
+    name: string;
+    size: number;
+    stream: AsyncIterable<Uint8Array>;
 }
 
-/**
- * Validate and extract into an exclusively created staging directory. The caller
- * may restore only after this resolves; it never modifies application data.
- */
-export async function extractArchive(options: {
-    source: string;
-    stagingDirectory: string;
+interface ArchiveInput {
+    source: string | AsyncIterable<Uint8Array>;
     limits?: Partial<ArchiveLimits>;
     signal?: AbortSignal;
-}): Promise<{ manifest: BackupManifest; files: number; bytes: number }> {
+}
+
+/** Parse bounded tar entries in order, consuming skipped files before reading the next header. */
+export const readArchive = async (
+    options: ArchiveInput,
+    receive: (file: ArchiveFile) => Promise<void>,
+): Promise<{ manifest: BackupManifest; files: number; bytes: number }> => {
     const limits = limitsFor(options.limits);
     const counted = counter(limits);
-    const staging = resolve(options.stagingDirectory);
     options.signal?.throwIfAborted();
-    await checkExtractionSpace(dirname(staging), 0);
-    await mkdir(staging, { mode: 0o700 });
     const archive = extract();
     let expanded = 0;
-    // Includes padding/extended headers, so hostile metadata cannot bypass payload limits.
+    // Include padding and extended headers so they cannot bypass the expansion limit.
     const expansionLimit = limits.maxTotalBytes + limits.maxFiles * 8192;
     const bound = new Transform({
         transform(chunk: Buffer, _encoding, done) {
@@ -376,7 +445,9 @@ export async function extractArchive(options: {
     });
     let pumpError: unknown;
     const pumping = pipeline(
-        createReadStream(options.source),
+        typeof options.source === "string"
+            ? createReadStream(options.source)
+            : Readable.from(options.source, { objectMode: false }),
         createGunzip(),
         bound,
         archive,
@@ -384,6 +455,7 @@ export async function extractArchive(options: {
     ).catch((error) => {
         pumpError = error;
     });
+
     let manifest: BackupManifest | undefined;
     let database = false;
     try {
@@ -394,49 +466,31 @@ export async function extractArchive(options: {
             counted.add(name, size);
             if (!manifest && name !== "manifest.json")
                 throw new Error("Backup manifest must be the first entry");
+
+            /** Validate byte chunks and allow cancellation even while an unused entry is drained. */
+            const contents = async function* () {
+                for await (const chunk of entry) {
+                    options.signal?.throwIfAborted();
+                    if (!(chunk instanceof Uint8Array))
+                        throw new Error("Invalid archive payload");
+                    yield chunk;
+                }
+            };
+            const stream = contents();
             if (name === "manifest.json") {
                 if (size > manifestLimit)
                     throw new Error("Backup manifest limit exceeded");
                 const chunks: Buffer[] = [];
-                for await (const chunk of entry) {
-                    if (!(chunk instanceof Uint8Array))
-                        throw new Error("Invalid archive payload");
+                for await (const chunk of stream)
                     chunks.push(Buffer.from(chunk));
-                }
                 manifest = parseManifest(
                     JSON.parse(Buffer.concat(chunks).toString("utf8")),
                 );
             } else {
-                // Admit the declared file before creating it, then recheck during long writes.
-                await checkExtractionSpace(staging, size);
-                const target = join(staging, ...name.split("/"));
-                await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-                let pending = 0;
-                const space = new Transform({
-                    transform(chunk: Buffer, _encoding, done) {
-                        pending += chunk.length;
-                        if (pending < storageCheckBytes)
-                            return done(null, chunk);
-                        pending = 0;
-                        void checkExtractionSpace(
-                            staging,
-                            storageCheckBytes,
-                        ).then(
-                            () => done(null, chunk),
-                            (error: Error) => done(error),
-                        );
-                    },
-                });
-                await pipeline(
-                    entry,
-                    space,
-                    createWriteStream(target, {
-                        flags: "wx",
-                        mode: 0o600,
-                        flush: true,
-                    }),
-                    { signal: options.signal },
-                );
+                await receive({ name, size, stream });
+                for await (const _chunk of stream) {
+                    // Continue consuming an entry when the caller does not need its contents.
+                }
                 if (name === "database.dump") database = true;
             }
         }
@@ -453,6 +507,75 @@ export async function extractArchive(options: {
                 : new Error("Backup extraction failed"),
         );
         await pumping;
+        throw error;
+    }
+};
+
+/** Admit the declared entry and keep checking the destination during long writes. */
+export const meterArchiveFile = async (
+    file: Pick<ArchiveFile, "size" | "stream">,
+    directory: string,
+    signal?: AbortSignal,
+): Promise<AsyncIterable<Uint8Array>> => {
+    signal?.throwIfAborted();
+    await checkExtractionSpace(directory, file.size);
+    return (async function* () {
+        let written = 0;
+        let pending = 0;
+        for await (const chunk of file.stream) {
+            signal?.throwIfAborted();
+            written += chunk.length;
+            if (written > file.size)
+                throw new Error("Backup file size changed");
+
+            pending += chunk.length;
+            if (pending >= BACKUP_STORAGE_CHECK_BYTES) {
+                pending = 0;
+                await checkExtractionSpace(
+                    directory,
+                    BACKUP_STORAGE_CHECK_BYTES,
+                );
+            }
+            yield chunk;
+        }
+        if (written !== file.size) throw new Error("Backup file size changed");
+    })();
+};
+
+/** Write a regular file exclusively into an already private directory. */
+export const writeArchiveFile = async (
+    file: Pick<ArchiveFile, "size" | "stream">,
+    destination: string,
+    signal?: AbortSignal,
+): Promise<void> => {
+    const source = await meterArchiveFile(file, dirname(destination), signal);
+    await pipeline(
+        Readable.from(source, { objectMode: false }),
+        createWriteStream(destination, {
+            flags: "wx",
+            mode: 0o600,
+            flush: true,
+        }),
+        { signal },
+    );
+};
+
+/** Validate and extract into an exclusively created staging directory. */
+export const extractArchive = async (
+    options: ArchiveInput & { stagingDirectory: string },
+) => {
+    const staging = resolve(options.stagingDirectory);
+    options.signal?.throwIfAborted();
+    await checkExtractionSpace(dirname(staging), 0);
+    await mkdir(staging, { mode: 0o700 });
+
+    try {
+        return await readArchive(options, async (file) => {
+            const target = join(staging, ...file.name.split("/"));
+            await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+            await writeArchiveFile(file, target, options.signal);
+        });
+    } catch (error) {
         try {
             await rm(staging, { recursive: true, force: true });
         } catch (cleanupError) {
@@ -463,4 +586,4 @@ export async function extractArchive(options: {
         }
         throw error;
     }
-}
+};

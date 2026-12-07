@@ -12,6 +12,7 @@ import { createProNetwork } from "../../src/services/network-policy.js";
 import { createProMonitor } from "../../src/services/pro/monitor.js";
 import { createProService } from "../../src/services/pro/service.js";
 import { createRecoveryBackgroundBarrier } from "../../src/services/recovery/startup-background.js";
+import { proFixtureKey } from "../pro/state-fixture.js";
 
 const settings: NetworkSettings = {
     is_network_use_dns_cache: true,
@@ -51,6 +52,7 @@ test("an activated Pro monitor cannot write restored application state before re
     t.after(() => rm(directory, { recursive: true, force: true }));
     const seed = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata,
         fetch: async () => Response.json(entitlement),
     });
@@ -94,6 +96,7 @@ test("an activated Pro monitor cannot write restored application state before re
     });
     const pro = createProService({
         dataDirectory: directory,
+        encryptionKey: proFixtureKey,
         metadata,
         fetch: network.fetch,
         health: async () => false,

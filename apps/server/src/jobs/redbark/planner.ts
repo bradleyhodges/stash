@@ -12,21 +12,21 @@ import {
     text,
 } from "./model.ts";
 
-/** Stable identities make discovery/page retries safe to replay. */
-export function job<K extends ReadOperation>(
+/** Identify a planned request across discovery retries with SHA-512. */
+export const job = <K extends ReadOperation>(
     operation: K,
     input: Input<K>,
     kind: string,
     scope = "",
     reconcile = true,
     priority = 30,
-): Job {
-    const key = createHash("sha256")
+): Job => {
+    const key = createHash("sha512")
         .update(JSON.stringify([operation, input, kind, scope]))
         .digest("hex");
 
     return { key, operation, input, kind, scope, reconcile, priority };
-}
+};
 
 /** Root inventory includes every independently enumerable API resource family. */
 export function roots(): Job[] {

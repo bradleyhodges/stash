@@ -3,6 +3,8 @@
     "version": "0.0.0",
     "private": true,
     "scripts": {
+        "build": "node scripts/generate-fonts-css.mjs",
+        "dev:fonts": "node --watch-path=fonts scripts/generate-fonts-css.mjs",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "test": "vitest run",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
@@ -18,8 +20,8 @@
         "@radix-ui/react-slot": "^1.5.0",
         "@shadcn/react": "^0.3.1",
         "@tabler/icons-react": "^3.52.0",
-        "@ui-sdk/core": "0.1.0-beta.17",
-        "@ui-sdk/react": "0.1.0-beta.17",
+        "@ui-sdk/core": "0.1.0-beta.20",
+        "@ui-sdk/react": "0.1.0-beta.20",
         "canvas-confetti": "^1.9.4",
         "class-variance-authority": "^0.7.1",
         "cmdk": "^1.1.1",
@@ -42,7 +44,7 @@
         "react-dom": "^19.3.1",
         "react-hook-form": "7.92.0",
         "react-resizable-panels": "^4.24.1",
-        "recharts": "3.11.1",
+        "recharts": "3.11.3",
         "shadcn": "^4.23.0",
         "shiki": "^4.6.0",
         "sonner": "^2.0.8",

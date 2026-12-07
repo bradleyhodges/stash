@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 
 import { JobAccessError } from "@repo/database/jobs/types";
+import {
+    createRecoveryKeyRecipient,
+    credentialRecipient,
+    sealCredentials,
+} from "@repo/shared/recovery-key-transport.ts";
 import Fastify from "fastify";
 import { encode } from "next-auth/jwt";
 
@@ -35,12 +42,10 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
             postgresVersion: "18",
         }),
         snapshot: (operation, signal) => operation(signal),
-        dump: async (output) => {
-            await writeFile(output, "fixture");
-        },
+        dump: (output) => pipeline(Readable.from(["fixture"]), output),
         validateDump: async () => {},
     });
-    const status: ProStatus = {
+    let status: ProStatus = {
         state: "unconfigured",
         instanceId: null,
         features: [],
@@ -53,13 +58,15 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     const secret = "instance-administration-test-secret-at-least-32";
     const csrf = "a".repeat(128),
         origin = "https://stash.example.test";
+    let configuredOrigin = origin;
     let admin = true;
     let activationError: Error | undefined;
+    let activationInput: unknown;
     const audit: string[] = [];
     const boundary = createAdministratorBoundary({
         secret: () => secret,
         readRestoreEpoch: async () => null,
-        configuredOrigin: async () => origin,
+        configuredOrigin: async () => configuredOrigin,
         checkAdministrator: async (actor) => {
             if (!admin || actor !== "admin")
                 throw new JobAccessError("Administrator access required", 403);
@@ -72,9 +79,13 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
             backups,
             pro: {
                 getStatus: async () => status,
-                activate: async (_key, signal) => {
+                activate: async (productKey, signal, options) => {
                     signal?.throwIfAborted();
                     if (activationError) throw activationError;
+                    activationInput = {
+                        productKey,
+                        replacePending: options?.replacePending,
+                    };
 
                     return status;
                 },
@@ -116,21 +127,54 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     assert.equal(denied.statusCode, 403);
     assert.equal(denied.json().code, "csrf_invalid");
     assert.deepEqual(audit, []);
+    configuredOrigin = "http://stash.example.test";
+    const insecure = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers: {
+            ...headers,
+            origin: configuredOrigin,
+            cookie: `next-auth.session-token=${token}; csrfToken=${csrf}`,
+        },
+        payload: {},
+    });
+    assert.equal(insecure.statusCode, 400);
+    assert.equal(insecure.json().code, "insecure_recovery_transport");
+    assert.deepEqual(audit, []);
+    configuredOrigin = origin;
     const initial = await app.inject({ url: "/_core/admin/backups", headers });
     assert.equal(initial.json().settings.recoveryKeyId, null);
+    assert.equal(initial.json().settings.recoveryKeyUnavailable, false);
     assert.equal(initial.headers["cache-control"], "private, no-store");
-    const keyResponse = await app.inject({
+    const missingRecipient = await app.inject({
         method: "POST",
         url: "/_core/admin/backups/recovery-key",
         headers,
         payload: {},
     });
+    assert.equal(missingRecipient.statusCode, 400);
+    assert.deepEqual(audit, []);
+    const recipient = await createRecoveryKeyRecipient();
+    const keyResponse = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers,
+        payload: recipient.request,
+    });
     assert.equal(keyResponse.statusCode, 200);
-    assert.match(
-        String(keyResponse.headers["content-disposition"]),
-        /^attachment;/,
+    assert.equal(keyResponse.headers["cache-control"], "private, no-store");
+    const envelope = keyResponse.json();
+    const key = await recipient.open(envelope);
+    assert.equal(keyResponse.body.includes(key.key), false);
+    const anotherRecipient = await createRecoveryKeyRecipient();
+    await assert.rejects(anotherRecipient.open(envelope));
+    const firstByte = envelope.ciphertext.startsWith("A") ? "B" : "A";
+    await assert.rejects(
+        recipient.open({
+            ...envelope,
+            ciphertext: firstByte + envelope.ciphertext.slice(1),
+        }),
     );
-    const key = keyResponse.json();
     const backup = await backups.create();
     const listing = await app.inject({ url: "/_core/admin/backups", headers });
     assert.equal(listing.body.includes(key.key), false);
@@ -146,7 +190,41 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
         String(download.headers["content-disposition"]),
         /^attachment;/,
     );
-    assert.equal(download.rawPayload.subarray(0, 8).toString(), "STASHBK1");
+    assert.equal(download.rawPayload.subarray(0, 8).toString(), "STASHBK2");
+    assert.match(backup.backup.sha512 ?? "", /^[a-f0-9]{128}$/);
+    assert.equal(backup.backup.sha256, undefined);
+
+    const recoveryPath = join(root, "backups", "recovery.json");
+    const savedRecovery = await readFile(recoveryPath);
+    await writeFile(recoveryPath, "null");
+    const unavailable = await app.inject({
+        url: "/_core/admin/backups",
+        headers,
+    });
+    assert.equal(unavailable.statusCode, 200);
+    assert.equal(unavailable.json().settings.recoveryKeyId, null);
+    assert.equal(unavailable.json().settings.recoveryKeyUnavailable, true);
+    assert.deepEqual(unavailable.json().backups, [backup.backup]);
+    const retained = await app.inject({
+        url: `/_core/admin/backups/${backup.backup.id}/download`,
+        headers,
+    });
+    assert.equal(retained.statusCode, 200);
+    assert.deepEqual(retained.rawPayload, download.rawPayload);
+    const keyUnavailable = await app.inject({
+        method: "POST",
+        url: "/_core/admin/backups/recovery-key",
+        headers,
+        payload: anotherRecipient.request,
+    });
+    assert.equal(keyUnavailable.statusCode, 503);
+    assert.equal(keyUnavailable.json().code, "recovery_key_unavailable");
+    await assert.rejects(backups.create(), {
+        code: "recovery_key_unavailable",
+    });
+    assert.equal(await readFile(recoveryPath, "utf8"), "null");
+    await writeFile(recoveryPath, savedRecovery);
+
     const conflict = await app.inject({
         method: "PATCH",
         url: "/_core/admin/backups/settings",
@@ -163,6 +241,25 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     });
     assert.equal(remote.statusCode, 409);
     assert.equal((await backups.settings()).remote, false);
+    status = {
+        ...status,
+        state: "active",
+        instanceId: "instance_1234567890",
+        features: ["market_data", "remote_backups", "uptime_monitoring"],
+        subscriptionStatus: "active",
+    };
+    const unsafe = await app.inject({
+        method: "PATCH",
+        url: "/_core/admin/backups/settings",
+        headers,
+        payload: {
+            revision: 1,
+            changes: { remote: true, encryption: false },
+        },
+    });
+    assert.equal(unsafe.statusCode, 422);
+    assert.equal(unsafe.json().code, "remote_encryption_required");
+    assert.equal((await backups.settings()).revision, 1);
     const invalid = await app.inject({
         method: "POST",
         url: "/_core/admin/pro/activate",
@@ -170,24 +267,67 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
         payload: { productKey: "a".repeat(25), credential: "injected" },
     });
     assert.equal(invalid.statusCode, 400);
+    const plaintext = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers,
+        payload: { productKey: "a".repeat(25) },
+    });
+    assert.equal(plaintext.statusCode, 400);
+    assert.equal(activationInput, undefined);
+    const productKey = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+    const sealActivation = async (replacePending = false) => {
+        const response = await app.inject({
+            method: "POST",
+            url: "/_core/admin/pro/activate/recipient",
+            headers,
+        });
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.headers["cache-control"], "private, no-store");
+        return sealCredentials(
+            "pro-activation",
+            credentialRecipient.parse(response.json()),
+            {
+                productKey,
+                replacePending,
+            },
+        );
+    };
+    const activation = await sealActivation(true);
+    assert.equal(JSON.stringify(activation).includes(productKey), false);
+    const newCsrf = "b".repeat(128);
+    const mismatch = await app.inject({
+        method: "POST",
+        url: "/_core/admin/pro/activate",
+        headers: {
+            ...headers,
+            cookie: `__Secure-next-auth.session-token=${token}; csrfToken=${newCsrf}`,
+            "x-portal-csrf-token": newCsrf,
+        },
+        payload: activation,
+    });
+    assert.equal(mismatch.statusCode, 409);
+    assert.equal(activationInput, undefined);
+    const activate = (payload: Awaited<ReturnType<typeof sealActivation>>) =>
+        app.inject({
+            method: "POST",
+            url: "/_core/admin/pro/activate",
+            headers,
+            payload,
+        });
+    assert.equal((await activate(activation)).statusCode, 200);
+    assert.deepEqual(activationInput, { productKey, replacePending: true });
+    const replay = await activate(activation);
+    assert.equal(replay.statusCode, 409);
+    assert.equal(replay.json().code, "credential_recipient_expired");
     activationError = new Error(
         "secret-token filesystem-path database-password",
     );
-    const failed = await app.inject({
-        method: "POST",
-        url: "/_core/admin/pro/activate",
-        headers,
-        payload: { productKey: "a".repeat(25) },
-    });
+    const failed = await activate(await sealActivation());
     assert.equal(failed.statusCode, 503);
     assert.equal(failed.body.includes("secret-token"), false);
     activationError = new ProError("activation_conflict");
-    const taken = await app.inject({
-        method: "POST",
-        url: "/_core/admin/pro/activate",
-        headers,
-        payload: { productKey: "a".repeat(25) },
-    });
+    const taken = await activate(await sealActivation());
     assert.equal(taken.statusCode, 409);
     admin = false;
     const auditCount = audit.length;
@@ -244,7 +384,11 @@ test("backup job propagates its identity to the maintenance barrier and preserve
 });
 
 test("generic job controls cannot enable or manually run encrypted backups without a recovery key", async () => {
-    const settings = async () => ({ encryption: true, recoveryKeyId: null });
+    const settings = async () => ({
+        encryption: true,
+        recoveryKeyId: null,
+        recoveryKeyUnavailable: false,
+    });
     const command = {
         action: "configure" as const,
         jobId: "backups",
@@ -268,12 +412,23 @@ test("generic job controls cannot enable or manually run encrypted backups witho
         { status: 409 },
     );
     await assertBackupCommandReady({ ...command, enabled: false }, settings);
-    await assertBackupCommandReady(command, async () => ({
+    const unreadable = async () => ({
         encryption: true,
+        recoveryKeyId: null,
+        recoveryKeyUnavailable: true,
+    });
+    await assert.rejects(assertBackupCommandReady(command, unreadable), {
+        status: 409,
+        message: /could not be read/,
+        code: "recovery_key_unavailable",
+    });
+    await assertBackupCommandReady({ ...command, enabled: false }, unreadable);
+    await assertBackupCommandReady(command, async () => ({
+        ...(await settings()),
         recoveryKeyId: "key-id",
     }));
     await assertBackupCommandReady(command, async () => ({
+        ...(await unreadable()),
         encryption: false,
-        recoveryKeyId: null,
     }));
 });

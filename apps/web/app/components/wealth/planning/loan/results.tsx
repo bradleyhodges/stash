@@ -23,7 +23,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                 <>
                     {result.status === "non-amortising" && (
                         <Notice>
-                            Your payment does not cover the first month’s
+                            Your payment does not cover the first month's
                             interest and fees. The balance will not reduce under
                             these assumptions.
                         </Notice>

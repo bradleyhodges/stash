@@ -1,4 +1,3 @@
-import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -7,13 +6,10 @@ import {
 } from "@repo/database/scripts/migrations.mjs";
 
 import type { Environment } from "../../config.js";
-import {
-    type BackupRecord,
-    instanceSecretsSchema,
-} from "../backups/contracts.js";
+import type { BackupIntegrity } from "../backups/contracts.js";
 import { validateDatabaseDump } from "../backups/database.js";
-import { readPrivateJson } from "../backups/private-files.js";
 import type { BackupServiceOptions } from "../backups/service.js";
+import type { CapturedRecoveryArchive } from "./capture.js";
 import {
     type RecoveryDatabaseCandidate,
     readRecoveryDatabase,
@@ -30,24 +26,6 @@ import {
     withRecoveryTarget,
 } from "./target.js";
 
-/** Empty archive roots mean empty replacement directories, never an inferred host path. */
-const archiveRoot = async (path: string): Promise<string | null> => {
-    try {
-        const entry = await lstat(path);
-        if (!entry.isDirectory() || entry.isSymbolicLink())
-            throw new Error("Invalid recovery archive root");
-        return path;
-    } catch (error) {
-        if (
-            error instanceof Error &&
-            "code" in error &&
-            error.code === "ENOENT"
-        )
-            return null;
-        throw error;
-    }
-};
-
 /**
  * Authenticate an archive, reconstruct its data through installed schemas, and
  * promote only the independently validated result. Archived executable database
@@ -56,10 +34,10 @@ const archiveRoot = async (path: string): Promise<string | null> => {
  */
 export const restoreArchive = async (options: {
     id: string;
-    source: string;
+    source: string | CapturedRecoveryArchive;
     directory: string;
     encryptionKey: string;
-    expected?: Pick<BackupRecord, "sha256" | "size" | "encryption">;
+    expected?: BackupIntegrity;
     env: Environment;
     signal: AbortSignal;
     snapshot: BackupServiceOptions["snapshot"];
@@ -85,17 +63,14 @@ export const restoreArchive = async (options: {
                     env: options.env,
                 }),
         });
-        const secrets = instanceSecretsSchema.parse(
-            await readPrivateJson(join(prepared.directory, "instance.json")),
-        );
         const transformRow = recoveryCredentialTransform(
-            secrets.encryptionKey,
+            prepared.instanceSecrets.encryptionKey,
             options.env.STASH_ENCRYPTION_KEY ?? "",
         );
         const installed = await migrationManifest();
         const resources = join(options.directory, "resources");
         candidate = await restoreRecoveryDatabase({
-            input: join(prepared.directory, "database.dump"),
+            input: prepared.databaseDump,
             workingDirectory: resources,
             env: options.env,
             signal: options.signal,
@@ -153,16 +128,11 @@ export const restoreArchive = async (options: {
         );
         options.signal.throwIfAborted();
         await options.restoring();
-        const preparedDirectory = prepared.directory;
         await promoteRecovery({
             id: options.id,
             env: options.env,
             targetMetadataPath: target.metadataPath,
-            sources: await Promise.all(
-                ["storage", "application"].map((root) =>
-                    archiveRoot(join(preparedDirectory, root)),
-                ),
-            ),
+            sources: prepared.replayFiles,
             snapshot: options.snapshot,
             signal: options.signal,
             committing: options.committing,

@@ -79,7 +79,7 @@ export const logoRoutes = (
 
                 return reply
                     .type(logo.contentType)
-                    .header("ETag", `"${logo.sha256}"`)
+                    .header("ETag", `"${logo.sha512}"`)
                     .send(logo.bytes);
             } catch (error) {
                 return reply

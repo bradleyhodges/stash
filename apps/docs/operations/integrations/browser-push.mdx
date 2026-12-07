@@ -1,0 +1,17 @@
+---
+title: Enable browser push notifications
+sidebarTitle: Browser push
+description: Configure VAPID keys, register a browser and verify that Stash can deliver push alerts.
+---
+
+Set up browser push if you want Stash reminders on the devices you use to open it. Each browser or Home Screen app needs permission and a registration. Stash uses its VAPID signing keys to prove which installation sends the alert. Open Stash over HTTPS to set it up on a server.
+
+1. Sign in as an administrator, select your avatar and choose **Application settings**. Open **Notifications** and enter a **VAPID contact email**. This gives push services a contact address for your Stash installation. If you set **VAPID subject**, use a value such as `mailto:admin@example.com`. That value takes precedence over the contact email. Select **Save changes**.
+2. Select **Generate push keys** so Stash can sign the notifications it sends. Wait for **Push signing keys generated.** If you already use a key pair for this installation, keep it and enter the matching values in **VAPID public key** and **VAPID private key**.
+3. Turn on **Enable browser notifications** and select **Save changes**.
+4. Select your avatar and choose **Notifications** to open your personal settings. Select **Enable on this browser** and grant the browser permission. On iPhone or iPad, add Stash to the Home Screen and open it from there. Repeat this on each device where you want alerts.
+5. Look for **This browser is registered** and select **Send test web push**. Stash sends the test to the last browser you registered. Check for the alert there after the notification job runs. If it doesn't arrive, open **Delivery history**.
+
+If you denied permission, open the browser's settings for the Stash site and allow notifications, then select **Enable on this browser** again. If you changed the signing key pair, register existing browsers again. If only the public key is missing and you still have the matching private key, supplying the matching public key preserves existing registrations.
+
+[Browser push settings and environment variables](/reference/admin/notification-providers#email-and-browser-push)

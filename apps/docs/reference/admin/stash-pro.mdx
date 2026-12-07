@@ -1,0 +1,32 @@
+---
+title: Stash Pro activation and entitlements
+sidebarTitle: Stash Pro
+description: Look up product key activation, instance identity, confirmation states and available Pro services.
+keywords: [Stash Pro, product key, entitlement, activation pending, market data, uptime]
+---
+
+Select your avatar and open **Application settings → Stash Pro**. Activation links a product key to the installation ID saved on the Stash data volume. Keep that volume when replacing the app container. [Activate and check Stash Pro](/operations/stash-pro)
+
+## Fields and status
+
+| Item | Meaning |
+| --- | --- |
+| **Stash Pro product key** | A 25-character code from your Stash Pro account. You can enter it with or without hyphens. |
+| **Not activated** | The instance has no confirmed activation. |
+| **Activation pending** | A key was submitted and confirmation is pending. Review the current message before replacing it. |
+| **Keep pending activation**, **Replace pending activation** | Keep the submitted activation and dismiss the replacement prompt, or confirm a different key. A service-side activation already accepted may need revocation in your Pro account before the key can be replaced or used on a different instance. |
+| **Active**, **Trial** | The instance has a confirmed licence. The trial badge shows when the service reports the subscription is trialling. |
+| **Needs attention** | Read the issue beside the status. Previously confirmed features can stay available during a temporary check failure. The hosted services still check the licence when you use them. |
+| **Last confirmed**, **Last checked**, **Next service retry** | Last successful entitlement confirmation, latest check and scheduled retry where applicable. |
+
+## Feature badges
+
+Look under **Instance status** for these feature badges. A badge confirms that the licence includes the service. An individual feature can still need setup, such as enabling remote backups.
+
+| Badge | What it provides |
+| --- | --- |
+| **Market data** | Supported exchange-rate, cryptocurrency, precious metal and Australian property observations. Use the feature's own price or valuation setting to opt in where applicable. |
+| **Remote backups** | Lets the instance upload an encrypted backup and supports eligible restore paths. Enable it in **Backups**. |
+| **Uptime monitoring** | Allows the **Pro heartbeat** job to report instance health to the uptime service. |
+
+Review **Pro license** and **Pro heartbeat** in **Jobs** when checking an interrupted service. If you want to move to a different installation, check the restore mode and required product key first. [Background jobs and logs](/reference/admin/jobs) · [Backup and recovery options](/reference/admin/backups)

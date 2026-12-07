@@ -3,13 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { JobsPanel } from "@/app/components/settings/application/jobs/jobs-panel";
+import { JobsPanel } from "@/app/components/settings/application/jobs";
 
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "job-csrf" }),
-}));
-vi.mock("@repo/design-system/components/time", () => ({
-    Timestamp: ({ value }: { value: string }) => <time>{value}</time>,
 }));
 
 const runId = "01JAAAAAAAAAAAAAAAAAAAAAAA";

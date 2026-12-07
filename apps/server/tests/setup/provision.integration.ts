@@ -16,7 +16,7 @@ import {
 import { validateSetupRedbark } from "../../src/setup/redbark.js";
 import { setupRoutes } from "../../src/setup/routes.js";
 import { createSetupService } from "../../src/setup/service.js";
-import { redbarkAccount, setupInput } from "./fixtures.js";
+import { redbarkAccount, sealedSetupBody, setupInput } from "./fixtures.js";
 
 test("first-run provisioning rolls back configuration failures and creates exactly one encrypted administrator atomically", {
     timeout: 60_000,
@@ -93,7 +93,7 @@ test("first-run provisioning rolls back configuration failures and creates exact
         assert.equal(config.is_setup_complete, true);
         assert.equal(config.country, "AU");
         assert.equal(config.region, "WA");
-        assert.match(config.redbark_api_key, /^v1\./);
+        assert.equal(config.redbark_api_key.slice(0, 3), "v2.");
         assert.equal(config.stash_pro_product_key, null);
         const { getInstanceConfig } = await import(
             "@repo/database/instance-config"
@@ -115,6 +115,7 @@ test("first-run provisioning rolls back configuration failures and creates exact
         await assert.rejects(provisionInstance(setupInput, signal));
         // Start a second first-run scenario inside this disposable database only.
         await database.query('delete from stash."user"');
+        let activatedKey: string | undefined;
         app = await buildServer({
             config: readConfig({}),
             dependencies,
@@ -123,7 +124,8 @@ test("first-run provisioning rolls back configuration failures and creates exact
                 secret: () => "setup-native-integration-secret-at-least-32",
                 service: createSetupService({
                     pro: {
-                        activate: async () => {
+                        activate: async (productKey) => {
+                            activatedKey = productKey;
                             throw new Error(
                                 "private-activation-provider-details",
                             );
@@ -156,13 +158,14 @@ test("first-run provisioning rolls back configuration failures and creates exact
             cookie: status.headers.get("set-cookie")?.split(";")[0] ?? "",
             "x-stash-setup-token": initial.csrfToken,
         };
+        const productKey = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
         const created = await fetch(`${origin}/_core/setup/provision`, {
             method: "POST",
             headers,
-            body: JSON.stringify({
+            body: await sealedSetupBody(origin, headers, "provision", {
                 ...setupInput,
                 servicesMode: "stash-pro",
-                stashProProductKey: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE",
+                stashProProductKey: productKey,
             }),
         });
         assert.equal(created.status, 201);
@@ -170,6 +173,7 @@ test("first-run provisioning rolls back configuration failures and creates exact
             created: true,
             pro: "needs_attention",
         });
+        assert.equal(activatedKey, productKey);
         assert.equal(
             (await getInstanceConfig()).redbark_api_key,
             `rbk_live_${setupInput.redbarkApiKey}`,

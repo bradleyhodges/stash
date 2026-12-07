@@ -1,7 +1,7 @@
 match:
     description:
         regex:
-            pattern: "^\\s*(?:SQ\\s*\\*\\s*)?MCDONALD['’]?S(?:\\s|$)"
+            pattern: "^\\s*(?:SQ\\s*\\*\\s*)?MCDONALD['']?S(?:\\s|$)"
             flags: i
     amount:
         currency:

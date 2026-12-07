@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import { test } from "node:test";
 import { createProIssueReporter } from "../../src/services/notifications/pro-issues.js";
 import { createProService } from "../../src/services/pro/service.js";
 import type { ProIssue } from "../../src/services/pro/state.js";
+import { proFixtureKey } from "../pro/state-fixture.js";
 
 const issue: ProIssue = {
     code: "license_revoked",
@@ -33,7 +35,16 @@ test("Pro issue reports use stable episode keys and fixed categories only", asyn
 
     assert.deepEqual(notices[0], notices[1]);
     assert.notDeepEqual(notices[1], notices[2]);
-    assert.deepEqual(Object.keys(notices[0] as object).sort(), ["key", "kind"]);
+    const timestamp = new Date(issue.since).toISOString();
+    assert.deepEqual(notices[0], {
+        key: createHash("sha512")
+            .update(`stash-pro-issue:v2\0${issue.code}\0${timestamp}`)
+            .digest("hex"),
+        legacyKey: createHash("sha256")
+            .update(`stash-pro-issue:v1\0${issue.code}\0${timestamp}`)
+            .digest("hex"),
+        kind: "licensing",
+    });
     assert.match(JSON.stringify(notices[0]), /licensing/);
     assert.match(JSON.stringify(notices[3]), /connectivity/);
     assert.doesNotMatch(
@@ -84,6 +95,7 @@ test("restart retries the same durable report while retaining confirmed entitlem
     let healthy = true;
     const options = {
         dataDirectory,
+        encryptionKey: proFixtureKey,
         metadata: async () => ({
             isDocker: true,
             os: "linux",

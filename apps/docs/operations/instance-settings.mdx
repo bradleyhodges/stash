@@ -1,0 +1,45 @@
+---
+title: Manage instance settings
+description: Configure reporting defaults, display formats, feature switches and outbound DNS on a Stash instance.
+---
+
+Sign in as an administrator, select your avatar and open **Application settings** to change defaults, integrations or background work for everyone on this installation. **General** is where you set reporting currency and display formats. Your own theme and alerts belong under [Preferences](/features/preferences) and [Notifications](/features/notifications).
+
+| Tab | What you can do there |
+| --- | --- |
+| **General** | [Set reporting and display defaults](#general). |
+| **Integrations** | [Configure bank, pricing, merchant and Stripe providers](/operations/integrations). |
+| **Network** | [Change outbound DNS and request timeouts](/operations/network). |
+| **Notifications** | [Configure delivery providers and digest timing](/operations/notification-providers). |
+| **Jobs** | [Schedule jobs, run them on demand and review outcomes](/operations/jobs-and-logs). |
+| **Backups** | [Create and download archives or schedule automatic backups](/features/backups). To restore an archive, open [first-run setup on a new instance](/features/backups#restore-an-archive). |
+| **Stash Pro** | [Activate or manage the instance's licence](/operations/stash-pro). |
+| **Users** | [Manage access](/operations/users). |
+| **Activity** and **Application logs** | [Investigate a delivery, job or application error](/operations/jobs-and-logs). |
+| **About** | [Check the running version and upgrade](/operations/upgrade). |
+
+## General
+
+Change the fields you need and select **Save changes**. Wait for **Application settings saved.** If you change **Country**, choose **State or region** again where available. Stash clears the previous region when you change the country.
+
+| Setting | Effect |
+| --- | --- |
+| **Application name** and **Application URL** | Name the installation and set the base address people use to open it. Include `http://` or `https://` and any port shown in the browser, such as `http://localhost:6350`. When Compose supplies `STASH_INSTANCE_URL`, change it in the [deployment settings](/operations/deployment-settings). |
+| **Country** and **State or region** | Set the holiday location used for payment-date guidance. |
+| **Default currency** | Sets the currency Stash uses for reporting and offers on new records, planning scenarios and metal quotes. Existing records keep the currency you entered. |
+| **Default time zone** | Supplies a default for notification schedules. Displayed timestamps follow the relevant view and browser context. |
+| **Date format** and **Time format** | Choose the displayed numeric date and 12- or 24-hour format. Inputs still use the formats expected by their fields. |
+| **Check for new versions** | Enables release checks and version notices. Install an update through your deployment. |
+| **Share and reuse business logos** | Lets Stash use the shared logo cache. On installations without Stash Pro, contributions use business domains and hashed brand names. Stash keeps transaction details and credentials out of the contribution. |
+
+## Understand environment overrides
+
+If a field says **Managed by** and names a variable such as `STASH_INSTANCE_URL`, its current value comes from the server environment. In Compose, `.env` supplies values to the Compose file. The container only sees variables the service passes through. Change the value at that source and recreate the Stash container.
+
+For a new override, add the variable to the Stash service's `environment` block in your Compose file. Use a supported value, then run `docker compose up -d` from your deployment directory. To use the value you saved in Stash again, remove the override from the service environment and recreate the container. For text settings that accept an empty value, an empty variable clears the setting.
+
+## Configure outbound DNS
+
+If Stash can't reach a provider, use [Network](/operations/network) to check DNS and request timeouts.
+
+[Instance defaults, DNS ranges and environment variables](/reference/admin/instance-settings)

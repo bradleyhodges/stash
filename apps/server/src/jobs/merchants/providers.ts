@@ -459,7 +459,7 @@ export function createProviders(
                     return {
                         base64: shared.bytes.toString("base64"),
                         content_type: shared.contentType,
-                        sha256: shared.sha256,
+                        sha512: shared.sha512,
                         domain: identifiedDomain,
                         cache_seconds: shared.cacheSeconds,
                     };
@@ -550,7 +550,7 @@ export function createProviders(
             return {
                 base64: bytes.toString("base64"),
                 content_type: type,
-                sha256: createHash("sha256").update(bytes).digest("hex"),
+                sha512: createHash("sha512").update(bytes).digest("hex"),
                 domain: host,
             };
         },

@@ -1,7 +1,7 @@
 import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 
-import { NotificationsPage } from "@/app/components/settings/notifications/notifications-page";
+import { NotificationsPage } from "@/app/components/settings/notifications";
 
 export const metadata: Metadata = createPrivateMetadata({
     title: "Notification Settings",

@@ -1,0 +1,28 @@
+---
+title: Configure notification delivery
+sidebarTitle: Notification providers
+description: Enable Resend, browser push, Discord or Twilio and set the instance's monthly digest schedule.
+---
+
+Open your avatar menu as an administrator and choose **Application settings → Notifications**. Enable a channel to make it available on that installation. Each person can opt into the events they want in [their own Notifications settings](/features/notifications).
+
+| Channel | What it delivers | Setup |
+| --- | --- | --- |
+| **Email** | Alerts and the full monthly digest to a user's saved email address. | [Resend](/operations/integrations/resend) |
+| **Web push** | Alerts and a link to the monthly digest on a registered browser. | [Browser push](/operations/integrations/browser-push) |
+| **Discord** | Short alerts in a channel the user configures. | [Discord](/operations/integrations/discord) |
+| **SMS** | Short alerts to a user's saved mobile number. | [Twilio](/operations/integrations/twilio) |
+
+## Schedule the monthly digest
+
+The monthly digest covers the previous calendar month. Under **Monthly digest schedule**, turn on **Enable monthly digests** and set **Day of the month** from 1 to 28. Set **Delivery hour (0–23)** using the 24-hour clock. For example, day 2 and hour 18 make the report eligible at 6 pm on the 2nd in each recipient's delivery time zone. The next notification run sends eligible deliveries. Daily bill and purchase alerts use the same hour.
+
+Choose **Save changes**. Each person can enable **Monthly digest** for email or browser push in their own settings. They can also [preview a report](/features/notifications#preview-the-digest) before turning on delivery.
+
+## Check delivery
+
+Save and test one channel at a time. After sending a test from your personal notification settings, check the destination, such as your inbox. If it doesn't arrive, check **Delivery history** after the notification job runs. **Accepted by provider** means Stash handed the message over to the service.
+
+If the provider rejected the delivery, check the error for a problem with the sender credentials or recipient address. If the test is still waiting, open **Application settings → Jobs** and check the latest **Notifications** run. **Application settings → Activity** also shows **Notification processing** and **Recent deliveries** across the installation.
+
+[Notification field defaults and environment overrides](/reference/admin/notification-providers)

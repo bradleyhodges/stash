@@ -112,7 +112,7 @@ test("instance configuration protects credentials and serializes administrator c
                 );
                 const [raw] =
                     await sql`select redbark_api_key,stash_pro_product_key from stash.instance_config`;
-                assert.match(raw.stash_pro_product_key, /^v1\./);
+                assert.match(raw.stash_pro_product_key, /^v2\./);
                 const { decrypt } = await import("@repo/crypto");
                 assert.deepEqual(
                     JSON.parse(decrypt(raw.stash_pro_product_key)),
@@ -121,7 +121,7 @@ test("instance configuration protects credentials and serializes administrator c
                         value: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
                     },
                 );
-                assert.match(raw.redbark_api_key, /^v1\./);
+                assert.match(raw.redbark_api_key, /^v2\./);
                 assert.notEqual(raw.redbark_api_key, secret);
                 const publicState = await readInstanceConfig("config-admin");
                 for (const key of secretConfigKeys)

@@ -1,0 +1,89 @@
+---
+title: Deployment settings
+description: Look up the Stash web port, public address, secret values, database roles and reverse proxy settings.
+---
+
+Use this page if you need to change where Stash runs, how you open it or which database it uses. If you followed the [Docker Compose installation guide](/getting-started/install), start in the directory where you saved `compose.yaml` and `.env`.
+
+`compose.yaml` says which services Docker runs, what it passes in and where it stores their data. `.env` supplies values such as passwords and the browser address to that file. A value in the shell takes precedence over the value with the same name in `.env`. Reuse the project directory and project name when you update a running instance so Compose uses the same volumes. [Docker Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
+
+| Setting | Default in the guide | Effect |
+| --- | --- | --- |
+| `STASH_IMAGE` | `stash:local` | Chooses the built image or registry tag to run. |
+| `STASH_WEB_PORT` | `6350` | Changes the port on the Docker host. The app still listens on port `6350` inside its container. |
+| `STASH_INSTANCE_URL` | `http://localhost:6350` | Sets the browser origin Stash uses for sign-in and origin checks, including its scheme and any non-default port. |
+| `STASH_ENCRYPTION_KEY` | Required | A random 32-byte value encoded as 64 hexadecimal characters. Keep it with your deployment records so Stash can still open its encrypted settings. A backup recovery key is separate. |
+| `AUTH_SECRET` | Required | An independent secret used to protect signed sessions. |
+| `PG_PASSWORD` | Required | Password for the PostgreSQL owner used for migrations and full backups. |
+| `DB_PASSWORD` | Required | Password for the restricted login the app uses for ordinary reads and writes. |
+| `TRUST_PROXY` | Empty | Identifies the trusted reverse proxy by address or CIDR. Empty suits a direct loopback connection. |
+
+After changing a value that Compose passes to a container, run `docker compose up -d` from the deployment directory. PostgreSQL creates both logins the first time it starts with a new data volume. When you recreate the containers with the original volume, use its existing passwords. Change passwords in PostgreSQL itself if you need to rotate them, then update the deployment to match.
+
+## Use another local port
+
+For example, change both values in `.env` to use port `7350`.
+
+```dotenv
+STASH_WEB_PORT=7350
+STASH_INSTANCE_URL=http://localhost:7350
+```
+
+Run `docker compose up -d`, then `docker compose port stash 6350` to confirm Docker publishes the new host port. Open `http://localhost:7350/health` and check for `OK` before signing in.
+
+## Put Stash behind HTTPS
+
+A reverse proxy receives requests to a public address such as `https://stash.example.com` and forwards them to Stash. On the Docker host, the proxy can forward to `http://127.0.0.1:6350` with the guide's defaults. On a shared Docker network, it can use the Stash service name and port `6350`.
+
+1. Set `STASH_INSTANCE_URL` to the address you open in the browser, including `https://` and any port. Use the base address without a path such as `/auth`.
+2. Set `TRUST_PROXY` to the IP address or CIDR of the proxy peer as seen by Stash. Docker network addresses can differ from the proxy host address.
+3. Configure the proxy to set the forwarded host and scheme for the public address and replace forwarded client-address headers with its own trusted values.
+4. Run `docker compose up -d` from the deployment directory and open the HTTPS address. Sign in and check that the browser stays on the same address as you move between pages.
+
+## Connect an existing PostgreSQL server
+
+Use a PostgreSQL database dedicated to your Stash installation. Create the two logins described in the [installation guide](/getting-started/install). In your Compose file, replace both connection URLs under `environment` for the `stash` service. Set `MIGRATION_DATABASE_URL` to the owner login for schema updates, backups and restores. Set `DATABASE_URL` to the restricted login for everyday use. If you'll run only Stash in this Compose project, remove its `depends_on` entry for `postgres` and remove the bundled `postgres` service. Keep any existing database volume until you've verified the data on the new server.
+
+For a database on another server, change `DATABASE_SSL` to `"true"` in the same `environment` block. If the server uses a private CA, set `DATABASE_SSL_CA` to the trusted PEM certificate. Configure TLS through these settings and keep SSL options out of the database URLs. Percent-encode reserved characters in usernames or passwords used in a connection URL.
+
+If this is a move from the bundled database, [back up the original instance and restore the archive on a fresh installation](/features/backups#restore-an-archive).
+
+Keep the PostgreSQL volume, the Stash `/data` volume and the deployment secrets when you move or recreate containers. See [Back up and restore](/features/backups) to create an archive you can restore separately.
+
+## Database connection environment
+
+| Setting | Accepted values or default |
+| --- | --- |
+| `DATABASE_URL` | Runtime login URL using `postgres://` or `postgresql://`. Credentials need access to the Stash runtime schema. |
+| `MIGRATION_DATABASE_URL` | Owner login URL for the same database. Used for migrations, full backups and recovery. |
+| `STASH_DATABASE_URL_FILE` | Optional readable file containing the runtime URL. Used when `DATABASE_URL` is unset or empty. |
+| `DATABASE_SSL` | `true` for verified TLS or `false` for plaintext. If unset, Stash uses TLS for non-loopback connections and when a CA is configured. |
+| `DATABASE_SSL_CA` | Trusted PEM CA for a private database certificate authority. |
+| `STASH_PG_CHANNEL_BINDING` | Optional libpq policy for backup and recovery tooling. `disable`, `prefer` and `require` are accepted with verified TLS. Leave it empty for the guide's plaintext Docker network. |
+| `DATABASE_POOL_MAX` | Runtime connection pool size. Default 5, accepted 1 to 100. |
+| `DATABASE_IDLE_TIMEOUT_SECONDS` | Runtime pool idle timeout. Default 20, accepted 1 to 3,600. |
+| `DATABASE_CONNECT_TIMEOUT_SECONDS` | Connection timeout. Default 10, accepted 1 to 120. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | Runtime statement timeout. Default 15,000, accepted 1 to 300,000. |
+| `DATABASE_LOCK_TIMEOUT_MS` | Runtime lock wait timeout. Default 5,000, accepted 1 to 60,000. |
+| `DATABASE_TRANSACTION_TIMEOUT_MS` | Runtime transaction timeout. Default 20,000, accepted 1 to 300,000. |
+
+For file-mounted secrets, the image supports the `_FILE` suffix on `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `DB_PASSWORD`, `PG_PASSWORD`, `STASH_ENCRYPTION_KEY`, `AUTH_SECRET` and `STASH_INTEGRATION_ENCRYPTION_KEY`. A non-empty direct value takes precedence. Point the suffix variable at a readable, non-empty file inside the container. If you're adapting the Compose guide to use file mounts, also update the service environment so Compose doesn't require the replaced direct values.
+
+`STASH_INTEGRATION_ENCRYPTION_KEY` is for older saved integration credentials that require it. Preserve the existing value when moving such an installation. A restore from an encrypted Stash archive also needs the archive's separate recovery key.
+
+## Container runtime and paths
+
+| Setting | Effect |
+| --- | --- |
+| `PORT` | Public application port inside the container, normally 6350. Use `STASH_WEB_PORT` for a host port change in the installation guide. |
+| `STASH_NEXT_PORT` | Private web process port, normally 6351. It must differ from `PORT`. Forward external traffic to the public port. |
+| `STASH_DATA_DIR` | Application data directory, normally `/data` in the image. Keep it on persistent storage. |
+| `STASH_STORAGE_DIR` | File storage directory, normally `/data/storage`. Keep it separate from internal application state and backups. |
+| `STASH_LOG_DIR` | Log directory. Check the effective path in **About**. |
+| `CORE_CONNECTIVITY_RETRY_MS` | Time before retrying database connectivity. Default 10,000, accepted 1 to 300,000. |
+| `CORE_MIGRATION_RETRY_MS` | Time before retrying a migration failure. Default 60,000, accepted 1 to 3,600,000. |
+| `CORE_HEALTH_INTERVAL_MS` | Periodic health check interval. Default 10,000, accepted 1 to 60,000. |
+| `SHUTDOWN_GRACE_MS` | Time allowed for graceful core shutdown. Default 8,000, accepted 1 to 60,000. |
+| `NEXT_PROXY_IDLE_TIMEOUT_MS` | Internal proxy idle timeout. Default 60,000, accepted 1 to 300,000. |
+
+The standard Compose project supplies the deployment values it passes to the container. Add optional variables to the service environment when using them. For application defaults and integration overrides, see [Instance settings and overrides](/reference/admin/instance-settings).

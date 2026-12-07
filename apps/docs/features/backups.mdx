@@ -1,0 +1,41 @@
+---
+title: Back up and restore your Stash instance
+sidebarTitle: Backups and recovery
+description: Create encrypted backups, keep your recovery key, and restore your data from a local archive or Stash Pro.
+---
+
+A Stash backup gives you a copy of your accounts, financial records and uploaded files. To restore an encrypted one, keep the archive and the key Stash used to protect it. Save them separately where you can reach both if the server is lost.
+
+Open Stash over HTTPS or on localhost to download a recovery key or use the restore wizard. If you access Stash through a reverse proxy, [match the instance URL to the browser origin](/operations/deployment-settings#put-stash-behind-https).
+
+## Create an encrypted backup
+
+1. As an administrator, select your avatar <img src="/images/ui-elements/account/menu.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> at the top right, choose **Application settings** and open the **Backups** tab. Check **Encrypt backups** and save any change using **Save backup settings**.
+2. Under **Recovery key**, choose **Download recovery key** or **Generate and download recovery key** <img src="/images/ui-elements/backups/generate-key.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Store the file separately and make sure **I have safely stored the current recovery key** is selected. If you already have the current key saved, confirm that copy.
+3. Select **Create backup** <img src="/images/ui-elements/backups/create.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and wait for **Completed** in **Recent backup runs**. Use **Edit backup schedule** to set up future runs.
+4. Under **Local backups**, choose **Download backup** for the completed archive and save it away from the Stash server. If the run says **Completed** and the archive hasn't appeared, select **Refresh backups**. The archive entry shows its date, size, Stash version and protection status.
+
+Stash keeps the five latest completed archives locally. Download anything you need to keep longer. Save older recovery keys as long as you keep any archive that used them. If you create an unencrypted backup, anyone who obtains it can read the data and credentials, including the original application encryption key. [Archive protection and recovery paths](/reference/admin/backups)
+
+## Keep a copy in Stash Pro
+
+With encryption enabled and the **Remote backups** feature active on your [Stash Pro licence](/reference/admin/stash-pro), turn on **Remote backups** and choose **Save backup settings**. Stash sends a copy after the local backup completes. Your recovery key stays with you.
+
+Open **Remote backups** in your Stash Pro account and check the current archive's date and protection status. **Post-quantum encrypted** confirms the archive uses the new format. After an upgrade, the previous archive stays current until Stash Pro verifies a new upload.
+
+If the remote upload fails or the archive exceeds the service's size limit, use **Recent backup runs** to check the error and download the completed local archive.
+
+## Restore an archive
+
+Whether you're moving Stash or testing an archive, start with a fresh installation with its own database and storage. Open the **Welcome!** screen before creating a user. Use the Stash version shown on the archive or a newer version that supports its format.
+
+1. Download the archive from your previous instance or from **Remote backups** in Stash Pro. Have its matching key ready for an encrypted archive.
+2. On the setup welcome screen, choose **Upload backup**. In **Restore a backup**, choose the file under **Stash backup** and select its **Recovery key file**. Leave the key field blank for an unencrypted archive.
+3. Select **Restore backup** <img src="/images/ui-elements/backups/restore.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> and follow the progress through upload, verification and application. When you see **Your Stash is restored**, sign in with an account and password from the original instance.
+4. Open a known budget item and check one of your uploaded files. Once both look right, you've confirmed that the new instance can read your records and files.
+
+If the progress view stops updating before you see **Your Stash is restored**, select **Check progress** to reconnect to the running operation.
+
+To restore straight from Stash Pro, select **Stash Pro** on the welcome screen. In **Restore from Stash Pro**, enter the eligible product key and matching recovery key. To move to another instance, revoke the old activation and use an unused key from the same Pro account. For a restore test that keeps the activation in place, download the archive and use **Upload backup** on a separate instance.
+
+[Backup settings, recovery keys and archive limits](/reference/admin/backups)

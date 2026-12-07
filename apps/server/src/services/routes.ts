@@ -1,8 +1,15 @@
 import type { ServiceAction } from "@repo/database/administration";
 import { JobAccessError } from "@repo/database/jobs/types";
+import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import {
+    createRecoveryKeySender,
+    credentialEnvelope,
+    recoveryKeyExportRequest,
+} from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+import { credentialRecipients } from "../lib/credential-recipients.js";
 import { reportCoreRequestFailure } from "../logging.js";
 import { backupId, settingsPatchSchema } from "./backups/contracts.js";
 import { BackupError } from "./backups/errors.js";
@@ -20,6 +27,16 @@ const activationInput = z.strictObject({
     replacePending: z.boolean().optional(),
 });
 const downloadInput = z.strictObject({ id: backupId });
+
+/** The enclosing administrator hook has already matched this Origin and CSRF proof. */
+const activationOwner = (request: FastifyRequest, actor: string): string => {
+    const origin = request.headers.origin;
+    if (typeof origin !== "string" || !isSecureRecoveryOrigin(origin))
+        throw new ProError("insecure_pro_activation_transport");
+    const csrf = request.headers["x-portal-csrf-token"];
+    if (typeof csrf !== "string") throw new ProError("invalid_request");
+    return `${actor}:${csrf}`;
+};
 
 interface ServiceRoutesOptions {
     backups: Pick<
@@ -39,22 +56,23 @@ const failure = (error: unknown, reply: FastifyReply) => {
             ...(error instanceof BackupError ? { code: error.code } : {}),
         });
     if (error instanceof ProError) {
-        const status =
-            error.code === "invalid_request"
-                ? 400
-                : [
-                        "activation_conflict",
-                        "activation_pending",
-                        "busy",
-                    ].includes(error.code)
-                  ? 409
-                  : ["rate_limited", "retry_deferred"].includes(error.code)
-                    ? 429
-                    : ["invalid_license", "license_revoked"].includes(
-                            error.code,
-                        )
-                      ? 422
-                      : 503;
+        const status = [
+            "invalid_request",
+            "insecure_pro_activation_transport",
+        ].includes(error.code)
+            ? 400
+            : [
+                    "activation_conflict",
+                    "activation_pending",
+                    "credential_recipient_expired",
+                    "busy",
+                ].includes(error.code)
+              ? 409
+              : ["rate_limited", "retry_deferred"].includes(error.code)
+                ? 429
+                : ["invalid_license", "license_revoked"].includes(error.code)
+                  ? 422
+                  : 503;
         if (error.retryable)
             reply.header(
                 "Retry-After",
@@ -117,6 +135,7 @@ export function serviceRoutes(
     options: ServiceRoutesOptions,
 ): FastifyPluginAsync {
     return async (app) => {
+        const recipients = credentialRecipients(app);
         app.get(
             "/backups",
             { config: { maintenanceRead: true }, handlerTimeout: 15_000 },
@@ -171,7 +190,7 @@ export function serviceRoutes(
         app.post(
             "/backups/recovery-key",
             {
-                bodyLimit: 1024,
+                bodyLimit: 4096,
                 handlerTimeout: 30_000,
                 onRequest: async (_request, reply) => {
                     reply.header("Cache-Control", "private, no-store");
@@ -179,10 +198,16 @@ export function serviceRoutes(
             },
             async (request, reply) => {
                 try {
+                    const origin = request.headers.origin;
                     if (
-                        !z.strictObject({}).safeParse(request.body ?? {})
-                            .success
+                        typeof origin !== "string" ||
+                        !isSecureRecoveryOrigin(origin)
                     )
+                        throw new BackupError("insecure_recovery_transport");
+                    const parsed = recoveryKeyExportRequest.safeParse(
+                        request.body,
+                    );
+                    if (!parsed.success)
                         throw new JobAccessError(
                             "Invalid recovery key request",
                         );
@@ -190,19 +215,26 @@ export function serviceRoutes(
                         options.actor(request),
                         "backup_recovery_key",
                     );
-                    const key = await requestOperation(
+                    const envelope = await requestOperation(
                         request,
                         reply,
-                        (signal) => options.backups.recoveryKey(signal),
+                        async (signal) => {
+                            const seal = await createRecoveryKeySender(
+                                parsed.data.publicKey,
+                            ).catch(() => {
+                                throw new JobAccessError(
+                                    "Invalid recovery key recipient",
+                                );
+                            });
+                            signal.throwIfAborted();
+
+                            return seal(
+                                await options.backups.recoveryKey(signal),
+                            );
+                        },
                     );
 
-                    return reply
-                        .type("application/json")
-                        .header(
-                            "Content-Disposition",
-                            'attachment; filename="stash-recovery-key.json"',
-                        )
-                        .send(key);
+                    return reply.type("application/json").send(envelope);
                 } catch (error) {
                     return failure(error, reply);
                 }
@@ -254,22 +286,69 @@ export function serviceRoutes(
             },
         );
         app.post(
+            "/pro/activate/recipient",
+            { bodyLimit: 1024, handlerTimeout: 15_000 },
+            async (request, reply) => {
+                try {
+                    const actor = options.actor(request);
+                    const owner = activationOwner(request, actor);
+                    const recipient = await requestOperation(
+                        request,
+                        reply,
+                        (signal) =>
+                            recipients.issue(owner, "pro-activation", signal),
+                    );
+                    if (!recipient) throw new ProError("rate_limited", 60_000);
+                    return recipient;
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.post(
             "/pro/activate",
             { bodyLimit: 4096, handlerTimeout: 30_000 },
             async (request, reply) => {
                 try {
-                    const parsed = activationInput.safeParse(request.body);
-                    if (!parsed.success)
-                        throw new JobAccessError("Check the product key");
-                    await options.authorizeAction(
-                        options.actor(request),
-                        "pro_activate",
-                    );
+                    const sealed = credentialEnvelope.safeParse(request.body);
+                    if (!sealed.success) throw new ProError("invalid_request");
+                    const actor = options.actor(request);
+                    const owner = activationOwner(request, actor);
 
-                    return await requestOperation(request, reply, (signal) =>
-                        options.pro.activate(parsed.data.productKey, signal, {
-                            replacePending: parsed.data.replacePending,
-                        }),
+                    return await requestOperation(
+                        request,
+                        reply,
+                        async (signal) => {
+                            const opened = await recipients.open(
+                                owner,
+                                "pro-activation",
+                                sealed.data,
+                            );
+                            if (opened.status === "expired")
+                                throw new ProError(
+                                    "credential_recipient_expired",
+                                );
+                            const parsed = activationInput.safeParse(
+                                opened.status === "opened"
+                                    ? opened.value
+                                    : null,
+                            );
+                            if (!parsed.success)
+                                throw new ProError("invalid_request");
+
+                            await options.authorizeAction(
+                                actor,
+                                "pro_activate",
+                            );
+                            signal.throwIfAborted();
+                            return options.pro.activate(
+                                parsed.data.productKey,
+                                signal,
+                                {
+                                    replacePending: parsed.data.replacePending,
+                                },
+                            );
+                        },
                     );
                 } catch (error) {
                     return failure(error, reply);

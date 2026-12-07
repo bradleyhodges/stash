@@ -3,12 +3,11 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
-import { useId } from "react";
-
+import { type ReactElement, useId } from "react";
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { InfoPopover } from "../../wealth/shared/info-popover";
 
-export function ToggleRow({
+export const ToggleRow = ({
     label,
     description,
     checked,
@@ -30,7 +29,7 @@ export function ToggleRow({
     required?: boolean;
     advanced?: boolean;
     containerClassName?: string;
-}) {
+}): ReactElement => {
     const checkboxId = useId();
     if (orientation === "horizontal")
         return (
@@ -77,9 +76,11 @@ export function ToggleRow({
 
                         <span>
                             {label}
+
                             {advanced && (
                                 <Badge variant="destructive">Advanced</Badge>
                             )}
+
                             <span className="mt-1 block max-w-xl text-sm leading-5 font-normal text-kumo-subtle">
                                 {description}
                             </span>
@@ -91,4 +92,4 @@ export function ToggleRow({
             </div>
         </div>
     );
-}
+};

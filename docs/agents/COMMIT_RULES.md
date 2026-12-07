@@ -1,219 +1,173 @@
-# COMMIT_RULES.md
+# Stash commit rules
 
-These instructions apply to all automated coding agents working in this repository, including Codex and similar agentic development tools.
+These rules apply to all coding agents working in this repository. Use
+Conventional Commits for every commit.
 
-## Git Commit Expectations
+## When to commit
 
-After each major change, the agent must commit the completed changes to the GitHub repository.
+Unless explicitly instructed otherwise, **commit each major change to the
+GitHub repository as soon as it is complete**. Apply the completion checks
+in `AGENTS.md` before committing.
 
-A “major change” includes, but is not limited to:
+Major changes include the following.
 
-- Adding, removing, or materially changing application functionality.
-- Refactoring a meaningful area of the codebase.
-- Updating configuration, build tooling, deployment logic, or package structure.
-- Adding or materially changing tests.
-- Implementing a requested feature, fix, or task milestone.
-- Making a change which a subsequent or planned change requires before it can 
-  be implemented, or will rely on in a meaningful way to work.
+- New, removed or materially changed functionality.
+- Completed features, fixes and task milestones.
+- Substantive refactoring, new tests or material changes to existing tests.
+- Changes to configuration, build tooling, deployment or package structure.
+- Prerequisites on which later work materially depends.
 
-Minor exploratory edits, temporary debugging changes, or work-in-progress changes do not need 
-to be committed until they form part of a coherent completed change.
+Commit completed prerequisites before building on them. Exploratory edits,
+temporary debugging and unfinished work can wait until the change is coherent.
+Exclude debugging artefacts and unrelated edits.
 
-## Commit Message Format
+Assess backwards compatibility separately. Even a small fix can be breaking.
 
-All commits must use the Conventional Commits format in accordance with the below rules. 
+## Message format
 
-Each commit message consists of a **header**, a **body** and a **footer**.  The header has a special 
-format that includes a **type**, a **scope** and a **subject**:
+**Limit every line to 100 characters.** Include a header in every commit.
+Leave one blank line between the header, optional body and any footer block.
 
 ```text
 <type>(<scope>/<theme>): <subject>
-<BLANK LINE>
+
 <body>
-<BLANK LINE>
+
 <footer>
 ```
 
-The **header** is mandatory and the **scope** of the header is optional. If providing a scope, the scope 
-**theme** is also optional, but should be included if an appropriate theme is applicable.
+Omit unused separators and parentheses. Insert `!` immediately before the
+colon for breaking changes. Follow the colon with one space.
 
-Any line of the commit message cannot be longer than 100 characters! This allows the message to be easier
-to read on GitHub as well as in various git tools.
+## Type
 
-The footer should contain a [closing reference to an issue](https://help.github.com/articles/closing-issues-via-commit-messages/) if any.
+Choose the most specific type that describes the purpose of the change.
 
-Examples:
+| Type | Use for |
+| --- | --- |
+| `feat` | New application functionality. |
+| `fix` | Correction of faulty behaviour. |
+| `perf` | Performance improvements. |
+| `refactor` | Restructuring application code without changing behaviour. |
+| `style` | Formatting, whitespace or lint corrections with no semantic effect. |
+| `test` | Adding, correcting or improving tests. |
+| `docs` | Documentation-only changes. |
+| `build` | Build systems, packaging or dependencies that change how the project builds. |
+| `ci` | Continuous integration or delivery workflows, configuration and scripts. |
+| `infra` | Operational infrastructure, deployment, monitoring, backups or recovery procedures. |
+| `release` | Preparing an application release. |
+| `revert` | Reversing a previous commit. Follow the revert format below. |
+| `chore` | Routine maintenance for which no more specific type applies. |
+
+**Never use `chore` for production application code.** Prefer `refactor` for
+internal restructuring and `style` for formatting alone. Reserve `chore` for
+routine dependency or tooling updates, ignore files and similar housekeeping.
+Use `build` for build changes and `ci` for pipelines. Breaking maintenance,
+such as dropping runtime support, may warrant `chore!`.
+
+## Scope
+
+**Include a scope** when one supported scope describes the change. Choose
+the most useful term for changelog readers. Omit it when none fits.
+
+| Scope | Applies to |
+| --- | --- |
+| `web` | Next.js application in `apps/web`. |
+| `core` | Node.js service in `apps/server`. |
+| `packages/<name>` | One shared package. Use its directory name, such as `packages/auth`. |
+| `app/<area>` | Changes to a particular area of Stash functionality, as listed below. |
+| `docker` | Container images, Compose configuration and container runtime tooling. |
+| `script` | Top-level repository scripts in `scripts/`. |
+| `release-notes` | Versioned release notes and the release catalogue. |
+| `major` | Reserved for the exact combination `release(major)`. |
+
+### Application areas
+
+Prefer `app/<area>` for changes to a feature as a whole. Use a technical
+scope for work specific to a service, application or package.
+
+Supported areas are `accounts`, `assets`, `auth`, `bills`, `budget`, `dashboard`,
+`goals`, `history`, `income`, `investments`, `liabilities`, `payees`, `planning`,
+`property`, `rules`, `settings`, `super`, `transactions` and `vehicles`.
+
+### Themes
+
+Append a supported theme when applicable. Use at most one slash inside
+the parentheses.
+Never append a theme to `packages/<name>`, `app/<area>` or `major`.
+
+| Category | Supported themes |
+| --- | --- |
+| Presentation | `animation`, `layout`, `ui`, `forms`, `style`, `assets` |
+| Application logic | `functionality`, `hooks`, `state`, `context`, `localisation` |
+| Interfaces and data | `api`, `http`, `proxy`, `schemas`, `service-worker` |
+| Operations | `logging`, `diagnostics`, `maintenance`, `startup` |
+| Shared code | `utilities`, `common` |
+| Restricted | `services` applies only to core services. Use `setup` only for Stash setup screens, tasks or related logic. |
+
+## Subject, body and footer
+
+- **Subject.** Begin with a lower-case imperative verb in the present tense.
+  Summarise the change and omit the final full stop.
+- **Body.** Where useful, describe the change in the imperative present tense.
+  Explain the previous behaviour and the motivation.
+- **Footer.** Record breaking changes. Include a
+  [closing reference](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+  for each issue fully resolved by the commit, such as `Closes #42`.
+
+### Example headers
 
 ```text
-feat(web/setup): add user invitation flow
-fix(packages/api): correct token refresh handling
-refactor(web/auth): simplify role permission checks
-chore(repo): update dependency lockfile
-test(web): add coverage for login redirects
-docs(release-notes): add release notes for v0.2.460
+feat(web/setup): add the user invitation form
+fix(packages/auth): refresh expired session tokens
+refactor(core/services): simplify job registration
+perf(app/transactions): reduce merchant lookup time
+test(web): cover redirects after sign-in
+docs(release-notes): document the backup changes
+build(docker): include the production web bundle
+ci: run type checks on pull requests
+chore: update development dependencies
 ```
 
-### Breaking changes
-**Breaking Changes** must include an exclamation mark in the commit message, which will trigger the 
-major version to be automatically bumped. Examples:
+### Example with a body and issue reference
 
 ```text
-fix(core/api)!: removed faulty `/status` api endpoint
+fix(app/budget): preserve excluded payment dates when editing a bill
 
-**BREAKING CHANGE**: This change removes the `/status` api endpoint. Verify that you are not using this endpoint before upgrading!
+Retain the existing exclusions when the editor omits the field.
+Previously, saving an unrelated change restored excluded payments.
 
+Closes #42
+```
+
+## Breaking changes
+
+For every incompatible change, use both `!` in the header and a literal
+`BREAKING CHANGE:` footer. Explain the incompatibility and any migration
+steps. The following example illustrates a hypothetical endpoint removal.
+
+```text
+fix(core/api)!: remove the legacy status endpoint
+
+BREAKING CHANGE: Replace requests to /status with requests to /health before upgrading.
 Resolves #3
 ```
 
-### Revert
-If the commit reverts a previous commit, it should begin with `revert: `, followed by the header of the 
-reverted commit. In the body it should say: `This reverts commit <hash>.`, where the hash is the SHA 
-of the commit being reverted.
+The release workflow turns breaking changes into major version bumps.
+The reserved `release(major)` form alone does not trigger a major bump.
+See `docs/agents/RELEASING.md` for release preparation and publishing.
 
-### Type
-Must be one of the following:
+## Reverts
 
-* **build**: Changes that affect the build system or external dependencies (example scopes: husky, 
-             docker, pnpm)
-* **ci**: Changes to our CI configuration files and scripts (example scopes: biome, knip, sherif)
-* **docs**: Documentation only changes
-* **feat**: A new feature
-* **fix**: A bug fix
-* **perf**: A code change that improves performance
-* **refactor**: A code change that neither fixes a bug nor adds a feature
-* **style**: Changes that do not affect the meaning of the code (white-space, formatting, 
-             missing semi-colons, etc)
-* **test**: Adding missing tests or correcting existing tests
-* **infra**: Commits that affect operational aspects like infrastructure (IaC), deployment scripts, 
-             backups, monitoring, or recovery procedures
-* **chore**: Commits that cover maintenance and routine tasks that do not change application 
-             behaviour, add features, or fix bugs (initial commit, configuration and ignore files, 
-             dependency and tooling updates, etc.)
-* **release**: Commits which accompany application releases
+Use `revert: <original header>`, retaining the original scope. Include
+`This reverts commit <hash>.` in the body with the full original SHA.
 
-#### When to use `chore` over something else
-`chore` should be used for changes made to dependencies and tooling, configuration and ignore files, repo/project 
-housekeeping, and breaking maintenance. A `chore` cannot be a change which touches production application 
-code. If a commit does touch application code, but doesn't fix a bug or add a feature, you should 
-use `refactor` instead of `chore`.
+If necessary, shorten the original subject to meet the line limit and include
+the complete original header in the body, wrapped to fit. For a breaking
+revert, use `revert!:` and include the breaking change footer.
 
-Other types are always preferred when a cleared label applies. For example changes to;
-
-* **CI/CD pipelines** should use `ci` (eg. `ci: add GitHub actions workflow`).
-* **Build and packaging** should use `build` (eg. `build: update Dockerfile`).
-* **Formatting and linting only** should use `style` (eg. `style: lint and format code`).
-* **Documentation** should use `docs` (eg. `docs: update quickstart instructions`).
-
-Examples of when `chore` is applicable:
-
-##### Dependencies & tooling
 ```text
-chore: update dependencies
-chore(deps): bump eslint to v9
+revert: feat(web/setup): add the user invitation form
+
+This reverts commit 0123456789abcdef0123456789abcdef01234567.
 ```
-
-##### Configuration & ignore files
-```text
-chore: update .gitignore
-chore(config): add editorconfig rules
-```
-
-##### Repo & project housekeeping
-```text
-chore: remove unused temp files
-chore: initialize repository
-chore(repo): archive legacy scripts
-```
-
-##### Breaking maintenance
-```text
-chore!: drop support for Node 12 (when a routine/maintenance change breaks compatibility)
-```
-
-### Scope
-Where a change only affects a particular app, package, service, or logical area, the commit message 
-must include an appropriate scope. 
-
-The scope should be the name of the app or package affected (as perceived by the person reading the changelog 
-generated from commit messages). 
-
-The following scopes are supported:
-
-* **docker**
-* **package/<package-name>** (eg. `packages/auth`, `packages/crypto`)
-* **script** (top-level repo scripts)
-* **web** (the `apps/web` app)
-* **core** (the `apps/server` app)
-* **release-notes**
-* **major** - can only be used with scope `release` (eg. `release(major)`)
-
-The following Stash application-functionality specific scope themes are also supported and should be used 
-where the commit targets broad fixes, features, performance, functionality, and other changes to that 
-specific area of the app:
-
-* **app/accounts**
-* **app/assets**
-* **app/bills**
-* **app/budget**
-* **app/dashboard**
-* **app/goals**
-* **app/history**
-* **app/income**
-* **app/investments**
-* **app/liabilities**
-* **app/payees**
-* **app/planning**
-* **app/property**
-* **app/rules**
-* **app/settings**
-* **app/auth**
-* **app/super**
-* **app/transactions**
-* **app/vehicles**
-
-#### Theme
-The scope theme describes the overarching area/nature of the change that is being commited. Commits which 
-target packages or a Stash-specific scope **cannot have a theme** as themes cannot contain slashes (`/`).
-
-The following scope themes are supported:
-
-* **animation**
-* **layout**
-* **ui**
-* **forms**
-* **style**
-* **functionality**
-* **logging**
-* **services** - applies only to core (`apps/server`) services
-* **setup** - applies only to Stash setup ui/tasks/etc.
-* **diagnostics**
-* **maintenance**
-* **proxy**
-* **startup**
-* **api**
-* **http**
-* **localisation**
-* **service-worker**
-* **schemas**
-* **hooks**
-* **state**
-* **utilities**
-* **assets**
-* **context**
-* **common**
-
-### Subject
-The subject contains a succinct description of the change:
-
-* use the imperative, present tense: "change" not "changed" nor "changes"
-* don't capitalize the first letter
-* no dot (.) at the end
-
-### Body
-Generally not required. 
-Just as in the **subject**, use the imperative, present tense: "change" not "changed" nor "changes".
-The body should include the motivation for the change and contrast this with previous behavior.
-
-### Footer
-The footer should contain any information about **Breaking Changes** and is also the place to
-reference GitHub issues that this commit **Closes**.

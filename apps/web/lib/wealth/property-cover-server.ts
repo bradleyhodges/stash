@@ -14,10 +14,18 @@ import { readPropertyPhoto } from "./property-cover-image";
 import { WealthAccessError } from "./security";
 import { reportWealthFailure } from "./server";
 
-const scope = (user: string, id: string) =>
-    createHash("sha256")
+const coverPathPattern = /^([0-9a-f]{64})\/[0-9a-f-]{36}\.webp$/;
+
+/** Derive the owner directory within the existing 32-byte storage key format. */
+const scope = (
+    user: string,
+    id: string,
+    algorithm: "sha256" | "sha512" = "sha512",
+) =>
+    createHash(algorithm)
         .update(JSON.stringify([user, id]))
-        .digest("hex");
+        .digest("hex")
+        .slice(0, 64);
 const photoUrl = (id: string, path: string | null) =>
     path
         ? `/api/properties/${toPublicId("property", id)}/cover?v=${encodeURIComponent(path.split("/").pop() ?? "")}`
@@ -36,13 +44,14 @@ async function ownedProperty(db: DatabaseClient, user: string, id: string) {
         AbortSignal.timeout(10_000),
     );
     if (!data) throw new WealthAccessError("Property is unavailable", 404);
-    if (
-        data.cover_photo_path &&
-        !new RegExp(`^${scope(user, id)}/[0-9a-f-]{36}\\.webp$`).test(
-            data.cover_photo_path,
+    if (data.cover_photo_path) {
+        const owner = coverPathPattern.exec(data.cover_photo_path)?.[1];
+        if (
+            !owner ||
+            (owner !== scope(user, id) && owner !== scope(user, id, "sha256"))
         )
-    )
-        throw new Error("property_cover_scope_failed");
+            throw new Error("property_cover_scope_failed");
+    }
 
     return data;
 }

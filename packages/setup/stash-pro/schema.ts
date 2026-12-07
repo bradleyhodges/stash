@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const proActivationTransportMessage =
+    "Open Stash over HTTPS or on localhost to activate Stash Pro.";
+
 const licenseKeyWithDelimetersSchema = z
     .string()
     .length(29)

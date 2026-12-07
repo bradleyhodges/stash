@@ -1,0 +1,24 @@
+---
+title: Connect Redbark
+sidebarTitle: Redbark
+description: Create a scoped Redbark key, configure it in Stash and check that connected bank accounts import.
+---
+
+Stash uses Redbark to read balances and transactions from the bank accounts you choose to share. First, verify a key that gives Stash access to your Redbark account. Then authorise the bank in Redbark and return to Stash to check the import.
+
+## Create a Redbark key
+
+1. [Create a Redbark account](https://app.redbark.com/sign-up) or [sign in](https://app.redbark.com/sign-in) to an existing account with API access. If Redbark's onboarding wizard asks how you'll connect, choose **API**.
+2. Select **Generate API Key**. On an existing account, open [API & MCP settings](https://app.redbark.com/settings/api-mcp) to create a key.
+3. Choose a live key and grant the six [permissions Stash checks](/getting-started/set-up#before-you-start). Copy the key for setup. When creating a replacement, keep the old key active until the replacement works.
+
+Keep the key private. The [Redbark API guide](https://redbark.com/blog/build-personal-finance-app-developer-api) explains what the key can access and how it relates to your connections.
+
+## Add the key to Stash
+
+- During [first-run setup](/getting-started/set-up#create-the-administrator), enter the key in **Redbark API Key** and select **Validate API key** <img src="/images/ui-elements/setup/validate-key.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Continue when Stash shows **API key verified.**
+- After setup, open Stash over HTTPS or on `localhost` and sign in as an administrator. Select your avatar, then choose **Application settings → Integrations**. Select **Configure Redbark** <img src="/images/ui-elements/admin/integration-configure.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />, enter the replacement in **Redbark API key** and select **Save credentials**. If the field says **Managed by**, change [STASH_REDBARK_API_KEY](/reference/admin/integrations) where you run Stash and recreate the container.
+
+To connect your first bank, open **Accounts** in the sidebar and select **Connect more** <img src="/images/ui-elements/accounts/connect.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom />. Finish authorising the bank in Redbark. Back in Stash, look for an account balance in **Accounts** and its activity in **Transactions** after the next [bank import](/operations/jobs-and-logs).
+
+If an existing bank asks you to reauthorise, [renew its connection](/features/accounts#connect-or-renew-a-bank) in Redbark. If several accounts stop refreshing after a key change, check whether the key belongs to the original Redbark account. If setup verified the key but imports report **Redbark account has no local association**, [check the bank job error](/troubleshooting/data#the-bank-job-cannot-find-a-local-redbark-association).

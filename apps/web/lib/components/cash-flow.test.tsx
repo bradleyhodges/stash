@@ -223,7 +223,7 @@ describe("cash-flow chart states", () => {
                 />,
             ),
         );
-        expect(container.textContent).toContain("couldn’t be loaded");
+        expect(container.textContent).toContain("couldn't be loaded");
         expect(container.textContent).not.toContain("Narrow the period");
         expect(container.textContent).not.toContain("$100.00");
         const retry = [...container.querySelectorAll("button")].find((b) =>

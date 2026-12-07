@@ -69,7 +69,7 @@ export function AssetsTable({
                 ) : (
                     <EmptyState
                         title="Add your first asset"
-                        description="Record a current value and, if it’s financed, create or link the loan in the same step."
+                        description="Record a current value and, if it's financed, create or link the loan in the same step."
                         action={
                             <AssetDialog
                                 kind="other"

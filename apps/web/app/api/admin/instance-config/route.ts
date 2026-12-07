@@ -4,13 +4,14 @@ import {
     saveInstanceConfig,
 } from "@repo/database/instance-config";
 import { instanceConfigPatchSchema } from "@repo/database/instance-config/schema";
+import { NotificationError, requireAdmin } from "@repo/notifications/store";
 import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
+import { readSettingsMutation } from "@/lib/auth/settings-credential-server";
 import {
-    readWealthJson,
     validConfiguredWealthOrigin,
     validWealthCsrf,
     WealthAccessError,
@@ -23,7 +24,9 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 /** Preserve administrator diagnostics without changing public settings errors. */
 const failure = (error: unknown, operation: string) => {
     if (
-        (error instanceof InstanceConfigError && error.status < 500) ||
+        ((error instanceof InstanceConfigError ||
+            error instanceof NotificationError) &&
+            error.status < 500) ||
         error instanceof WealthAccessError
     )
         return NextResponse.json(
@@ -52,15 +55,15 @@ export async function GET() {
     }
 }
 
-export async function POST(request: NextRequest) {
+/** Accept a versioned patch or issue a one-time recipient for a secret-bearing patch. */
+export const POST = async (request: NextRequest): Promise<NextResponse> => {
     try {
         const actor = await requireWealthUser();
+        const csrf = request.cookies.get(CSRF_COOKIE_NAME)?.value;
         if (
+            !csrf ||
             !(await validConfiguredWealthOrigin(request)) ||
-            !validWealthCsrf(
-                request.cookies.get(CSRF_COOKIE_NAME)?.value,
-                request.headers.get(PORTAL_CSRF_HEADER),
-            )
+            !validWealthCsrf(csrf, request.headers.get(PORTAL_CSRF_HEADER))
         )
             return NextResponse.json(
                 {
@@ -69,9 +72,17 @@ export async function POST(request: NextRequest) {
                 },
                 { status: 403, headers },
             );
-        const parsed = instanceConfigPatchSchema.safeParse(
-            await readWealthJson(request),
+        const mutation = await readSettingsMutation(
+            request,
+            actor,
+            csrf,
+            "instance-settings",
+            requireAdmin,
         );
+        if ("recipient" in mutation)
+            return NextResponse.json(mutation.recipient, { headers });
+
+        const parsed = instanceConfigPatchSchema.safeParse(mutation.body);
         if (!parsed.success)
             throw new InstanceConfigError(
                 parsed.error.issues[0]?.message ?? "Check the settings",
@@ -85,4 +96,4 @@ export async function POST(request: NextRequest) {
     } catch (error) {
         return failure(error, "instance_config_write");
     }
-}
+};

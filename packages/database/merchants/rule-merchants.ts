@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Rule } from "@repo/txn-merchant";
+import { acceptedCatalogueVersions, type Rule } from "@repo/txn-merchant";
 
 import type { Transaction } from "../transaction";
 import type { MerchantCatalogue } from "./rules";
@@ -34,12 +34,13 @@ export async function persistRuleMerchants(
     const byKey = new Map(
         merchants.map((merchant) => [merchant.lookup_key, merchant]),
     );
+    const versions = acceptedCatalogueVersions(catalogue.version);
     const updates = rules.flatMap((rule) => {
         const merchant = byKey.get(`rule:${rule.id}`);
         if (!merchant) throw new Error("catalogue_merchant_missing");
         ids.set(rule.id, merchant.id);
-        if (merchant.identity?.catalogue_version === catalogue.version)
-            return [];
+        const version = merchant.identity?.catalogue_version;
+        if (version && versions.includes(version)) return [];
         const icon = catalogue.icons[rule.id];
         const identity = {
             ...rule.identity,
@@ -87,7 +88,6 @@ export async function persistRuleMerchants(
                       id: row.id,
                       base64: row.icon.base64,
                       content_type: row.icon.content_type,
-                      sha256: row.icon.sha256,
                       domain:
                           row.identity.domain ?? `rule:${row.identity.rule_id}`,
                   },
@@ -95,14 +95,14 @@ export async function persistRuleMerchants(
             : [],
     );
     if (artwork.length)
-        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
-        select id,decode(base64,'base64'),content_type,sha256,domain,'infinity'::timestamptz from jsonb_to_recordset(${sql.json(artwork)}) as v(id text,base64 text,content_type text,sha256 text,domain text)
-        on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
+        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,domain,expires_at)
+        select id,decode(base64,'base64'),content_type,domain,'infinity'::timestamptz from jsonb_to_recordset(${sql.json(artwork)}) as v(id text,base64 text,content_type text,domain text)
+        on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=null,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
     // A canonical brand can reuse verified cached artwork from the same official domain.
-    await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
-        select v.id,l.content,l.content_type,l.sha256,l.domain,l.expires_at
+    await sql`insert into stash.merchant_logo(merchant_id,content,content_type,domain,expires_at)
+        select v.id,l.content,l.content_type,l.domain,l.expires_at
         from jsonb_to_recordset(${sql.json(updates.filter((row) => row.needs_logo).map((row) => ({ id: row.id, domain: row.identity.domain })))}) as v(id text,domain text)
-        cross join lateral (select content,content_type,sha256,domain,expires_at from stash.merchant_logo where domain=v.domain and expires_at>now() order by expires_at desc,merchant_id limit 1) l
+        cross join lateral (select content,content_type,domain,expires_at from stash.merchant_logo where domain=v.domain and expires_at>now() and sha512 is not null order by expires_at desc,merchant_id limit 1) l
         on conflict(merchant_id) do nothing`;
     await sql`insert into stash.merchant_enrichment_job(merchant_id,stage,state,available_at,last_completed_at)
         select id,'logo',case when needs_logo then 'pending' else 'idle' end,case when needs_logo then now() else 'infinity'::timestamptz end,case when needs_logo then null else now() end

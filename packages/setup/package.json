@@ -15,6 +15,7 @@
         "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json"
     },
     "dependencies": {
+        "@repo/shared": "workspace:*",
         "zod": "4.6.7"
     },
     "devDependencies": {

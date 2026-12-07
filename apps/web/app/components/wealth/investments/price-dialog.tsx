@@ -37,7 +37,7 @@ export const PriceDialog = ({
             returnUrl={"/investments#holdings"}
             {...control}
             title="Update holding price"
-            description="Choose how this holding’s recorded price is updated."
+            description="Choose how this holding's recorded price is updated."
             successMessage="Holding price updated"
             onOpen={() => setSource(defaultSource)}
             trigger={

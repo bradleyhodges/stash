@@ -4,14 +4,43 @@ import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 import type { Cycle, RedbarkCommand } from "./commands";
 
-export async function insertJobs(
+/** Add discovered jobs without creating a second task for an existing checkpoint. */
+export const insertJobs = async (
     sql: Transaction,
     cycle: string,
     jobs: Extract<RedbarkCommand, { action: "enqueue" }>["jobs"],
-) {
+): Promise<void> => {
     if (!jobs.length) return;
-    await sql`insert into stash.redbark_consumer_task ${sql(jobs.map((j) => ({ cycle_id: cycle, job_key: j.key, kind: j.kind, scope_id: j.scope, spec: j, reconcile: j.reconcile, priority: j.priority })))} on conflict do nothing`;
-}
+    const rows = jobs.map((spec) => ({
+        job_key: spec.key,
+        kind: spec.kind,
+        scope_id: spec.scope,
+        spec,
+        reconcile: spec.reconcile,
+        priority: spec.priority,
+    }));
+
+    // Compare the stored request for an older task and keep its existing state and revision.
+    await sql`
+        insert into stash.redbark_consumer_task
+            (cycle_id, job_key, kind, scope_id, spec, reconcile, priority)
+        select ${cycle}, planned.job_key, planned.kind, planned.scope_id,
+            planned.spec, planned.reconcile, planned.priority
+        from jsonb_to_recordset(${sql.json(rows)}) as planned(
+            job_key text, kind text, scope_id text, spec jsonb, reconcile boolean, priority integer
+        )
+        where not exists (
+            select 1 from stash.redbark_consumer_task as previous
+            where planned.job_key ~ '^[0-9a-f]{128}$'
+                and previous.cycle_id = ${cycle}
+                and previous.kind = planned.kind
+                and previous.scope_id = planned.scope_id
+                and previous.job_key ~ '^[0-9a-f]{64}$'
+                and previous.spec->>'operation' = planned.spec->>'operation'
+                and previous.spec->'input' = planned.spec->'input'
+        )
+        on conflict (cycle_id, job_key) do nothing`;
+};
 export async function enqueueCycle(
     sql: Transaction,
     c: Extract<RedbarkCommand, { action: "enqueue" }>,

@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { LoanProjectionPreferences } from "../../app/components/settings/preferences/loan-projection-preferences";
+import { LoanProjectionPreferences } from "../../app/components/settings/preferences/loan-projection";
 
 const api = vi.hoisted(() => ({ query: vi.fn(), save: vi.fn() }));
 vi.mock("@/lib/wealth/preferences", () => ({
@@ -89,7 +89,7 @@ it("offers retry instead of displaying a misleading default after a read failure
     await render();
     expect(container.querySelector('[role="checkbox"]')).toBeNull();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-        "couldn’t be loaded",
+        "couldn't be loaded",
     );
     expect(container.textContent).not.toContain("Unable to load preferences");
     await act(async () =>

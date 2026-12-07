@@ -1,0 +1,31 @@
+---
+title: Other assets and metal values
+sidebarTitle: Other assets
+description: Look up manually valued assets, metal weights and estimates, currency and finance.
+keywords: [other assets, precious metals, gold, silver, platinum, GoldAPI, valuation]
+---
+
+**Other assets** tracks valuables that don't belong in property, vehicles, investments or super. Choose **Other** for a dated manual valuation. Choose **Gold**, **Silver** or **Platinum** to use a cached metal price when one is available. [Record valuables and precious metals](/features/wealth/other-assets)
+
+## Fields
+
+| Field | What it controls |
+| --- | --- |
+| **Name** | The display name, up to 160 characters. |
+| **Type** | **Other**, **Gold**, **Silver** or **Platinum**. New assets start as **Other**. |
+| **Quantity in grams** | For a metal, enter the pure metal weight above zero, up to 1,000,000 grams and six decimal places. Exclude packaging and other materials. |
+| **Purchase value** | What you paid for the asset. |
+| **Estimated metal value**, **Price date** | When a cached quote is available, Stash shows the calculated value and its market observation date. |
+| **Current value**, **Valuation date** | Enter a dated estimate when tracking **Other** or when a usable metal quote is unavailable. |
+| **Currency** | The currency of the asset, its price and any linked loan. |
+| **How is it financed?** | **Owned outright**, **Link an existing loan**, or **Create a loan now** when adding an asset. |
+
+## Metal estimates
+
+Stash multiplies the pure metal weight in grams by the saved price per gram in the asset's currency and rounds to two decimal places. At $98.50 per gram, 10 grams gives $985. The quote excludes dealer margins and collectible premiums.
+
+GoldAPI and eligible Stash Pro market data can supply the price. Stash keeps the previous price if a refresh fails, so check **Price date**. You can enter a manual value when there's no usable quote. A later quote can update it if the metal and currency match and its date is newer. [Configure integrations](/operations/integrations)
+
+## Valuations and archiving
+
+For an asset of type **Other**, open its actions menu and choose **Record asset valuation**. Enter a date on or after the last saved value. Check earlier ones under **History → Asset values**. Archive a sold or disposed asset to take it out of your current net worth while keeping its history.

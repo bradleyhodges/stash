@@ -1,24 +1,19 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import {
-    chmod,
-    lstat,
-    mkdir,
-    open,
-    readFile,
-    rename,
-    rm,
-} from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { chmod, lstat, mkdir, open } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
 import lockfile from "proper-lockfile";
 import { z } from "zod";
 
+import { readPrivateJson, writePrivateJson } from "../backups/private-files.js";
+import { PRO_STATE_DIRECTORY } from "../paths.js";
+import { createPrivateStateCodec } from "../private-state-crypto.js";
 import { entitlementSchema, hexSecret } from "./contracts.js";
 import { cancelled, ProError, proErrorCodes } from "./errors.js";
 
 const credentialsSchema = z
     .strictObject({
-        keyHash: hexSecret,
+        keyHash: z.string().regex(/^(?:[a-f0-9]{64}|[a-f0-9]{128})$/),
         credential: hexSecret,
         activationProof: hexSecret,
     })
@@ -48,7 +43,8 @@ const stateSchema = z.strictObject({
 });
 export type ProState = z.infer<typeof stateSchema>;
 export type Credentials = z.infer<typeof credentialsSchema>;
-export const digest = (value: string) =>
+/** Match a local product key identifier stored by an earlier release. */
+export const legacyProDigest = (value: string): string =>
     createHash("sha256").update(value).digest("hex");
 export function newCredentials(keyHash: string): Credentials {
     return {
@@ -95,9 +91,13 @@ async function initialState(): Promise<ProState> {
         version: 1,
         identity: {
             installationId,
-            fingerprint: digest(
-                JSON.stringify(["stash-pro", 1, installationId, hostId]),
-            ),
+            // The Pro API treats the fingerprint as an opaque 32-byte value.
+            fingerprint: createHash("sha512")
+                .update(
+                    JSON.stringify(["stash-pro", 1, installationId, hostId]),
+                )
+                .digest("hex")
+                .slice(0, 64),
             fingerprintVersion: 1,
         },
         pending: null,
@@ -110,11 +110,18 @@ async function initialState(): Promise<ProState> {
     };
 }
 
-/** Atomic, private instance state; a compromised lock prevents further writes. */
-export function createProStateStore(dataDirectory: string) {
+/** Persist private activation state under the instance key and fence writes with the state lock. */
+export const createProStateStore = (
+    dataDirectory: string,
+    encryptionKey: () => string,
+) => {
     if (!isAbsolute(dataDirectory)) throw new ProError("storage_unavailable");
-    const directory = join(dataDirectory, "pro");
+    const directory = join(dataDirectory, PRO_STATE_DIRECTORY);
     const path = join(directory, "state.json");
+    const codec = createPrivateStateCodec(
+        encryptionKey,
+        "stash:pro:activation-state",
+    );
     async function prepare() {
         await mkdir(directory, { recursive: true, mode: 0o700 });
         const info = await lstat(directory);
@@ -122,20 +129,24 @@ export function createProStateStore(dataDirectory: string) {
             throw new ProError("storage_unavailable");
         await chmod(directory, 0o700);
     }
-    async function read(): Promise<ProState | null> {
+    /** Read current sealed state or a validated plaintext record written by an earlier release. */
+    const readStored = async (): Promise<{
+        state: ProState;
+        legacy: boolean;
+    } | null> => {
         try {
             const directoryInfo = await lstat(directory);
             if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink())
                 throw new ProError("storage_unavailable");
             const info = await lstat(path);
-            if (!info.isFile() || info.isSymbolicLink() || info.size > 16_384)
+            if (!info.isFile() || info.isSymbolicLink())
                 throw new ProError("storage_unavailable");
-            const state = stateSchema.safeParse(
-                JSON.parse(await readFile(path, "utf8")),
-            );
+            const raw = await readPrivateJson(path);
+            const legacy = typeof raw !== "string";
+            const state = stateSchema.safeParse(legacy ? raw : codec.open(raw));
             if (!state.success) throw new ProError("storage_unavailable");
 
-            return state.data;
+            return { state: state.data, legacy };
         } catch (error) {
             if (
                 error instanceof Error &&
@@ -145,7 +156,9 @@ export function createProStateStore(dataDirectory: string) {
                 return null;
             throw new ProError("storage_unavailable");
         }
-    }
+    };
+    const read = async (): Promise<ProState | null> =>
+        (await readStored())?.state ?? null;
     async function locked<T>(
         operation: (
             state: ProState,
@@ -171,34 +184,13 @@ export function createProStateStore(dataDirectory: string) {
                 onCompromised: () => compromised.abort(),
             });
             cancelled(signal);
-            const state = (await read()) ?? (await initialState());
-            async function write() {
-                if (compromised.signal.aborted)
-                    throw new ProError("storage_unavailable");
-                const temporary = join(directory, `.state-${randomUUID()}.tmp`);
-                try {
-                    const file = await open(temporary, "wx", 0o600);
-                    try {
-                        await file.writeFile(JSON.stringify(state));
-                        await file.sync();
-                    } finally {
-                        await file.close();
-                    }
-                    if (compromised.signal.aborted)
-                        throw new ProError("storage_unavailable");
-                    await rename(temporary, path);
-                    if (process.platform !== "win32") {
-                        const folder = await open(directory, "r");
-                        try {
-                            await folder.sync();
-                        } finally {
-                            await folder.close();
-                        }
-                    }
-                } finally {
-                    await rm(temporary, { force: true });
-                }
-            }
+            const stored = await readStored();
+            const state = stored?.state ?? (await initialState());
+            const write = () =>
+                writePrivateJson(path, codec.seal(state), compromised.signal);
+
+            // Protect a pending activation or confirmed identity before making any service request.
+            if (stored?.legacy) await write();
             const value = await operation(
                 state,
                 write,
@@ -238,4 +230,4 @@ export function createProStateStore(dataDirectory: string) {
     }
 
     return { read, locked };
-}
+};

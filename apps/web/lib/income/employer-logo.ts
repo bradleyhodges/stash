@@ -39,14 +39,14 @@ export async function employerLogo(user: string, employerId: string) {
             merchantId: string;
             content: Buffer;
             content_type: string;
-            sha256: string;
+            sha512: string;
             expires_at: string;
         }>(
             db,
             sql`
-            select m.id as "merchantId", logo.content, logo.content_type, logo.sha256, logo.expires_at
+            select m.id as "merchantId", logo.content, logo.content_type, logo.sha512, logo.expires_at
             from ${merchantInStash} m inner join ${merchant_logoInStash} logo on logo.merchant_id = m.id
-            where logo.expires_at > now() and ${
+            where logo.expires_at > now() and logo.sha512 is not null and ${
                 employer.domain
                     ? sql`m.identity->>'domain' = ${employer.domain.toLowerCase()}`
                     : sql`m.identity->>'au_abn' = ${employer.au_abn}`

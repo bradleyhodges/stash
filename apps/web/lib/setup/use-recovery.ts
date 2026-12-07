@@ -232,8 +232,7 @@ export const useRecovery = () => {
             setError(recoveryMessage(cause));
             setUncertain(
                 !(cause instanceof RecoveryRequestError) ||
-                    cause.status === 0 ||
-                    cause.status >= 500,
+                    cause.outcomeUncertain,
             );
             await checkStatus(signal, "reconcile");
         } finally {

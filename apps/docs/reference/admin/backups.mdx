@@ -1,0 +1,34 @@
+---
+title: Backup and recovery options
+sidebarTitle: Backups and recovery
+description: Look up encryption, recovery keys, retention, remote archive limits and the supported restore paths.
+keywords: [backup archive, recovery key, restore, post-quantum encryption, retention, remote backup]
+---
+
+A Stash archive contains the records and files needed to restore an installation. Keep the key that was current when Stash made an encrypted archive, including for the optional copy sent to Pro. [Back up and restore your Stash instance](/features/backups)
+
+## Backup settings
+
+| Field or action | Effect |
+| --- | --- |
+| **Encrypt backups** | Protects new archives with the current recovery key. Current encrypted backups use ML-KEM-1024 and ChaCha20-Poly1305. An unencrypted archive can be read by anyone who obtains it, including its credential material. |
+| **Generate and download recovery key** | Creates the key when you need one and gives you the file to keep. The key is separate from your deployment's application encryption key and session secret. |
+| **Download recovery key** | Downloads the current key over a compatible secure browser origin. Preserve earlier key files for their corresponding older archives. |
+| **I have safely stored the current recovery key** | Confirms you have a recoverable copy. Stash checks the current key confirmation before starting or enabling encrypted backups. |
+| **Remote backups** | Enable with a confirmed **Remote backups** entitlement and encryption. Stash completes the local archive before uploading an eligible copy. |
+| **Create backup** | Starts a manual run. Check **Recent backup runs** for completion or an upload issue. |
+| **Edit backup schedule** | Uses the same schedule editor as other jobs. The stored default schedule is daily at 03:00 UTC, initially disabled. |
+| **Local backups** | Shows the latest five completed archives with version, date, size and protection details. Download an archive to retain it beyond the local window. |
+
+Read **Recent backup runs** to see whether Stash created the local archive and whether Pro accepted the upload. If an upload fails, the new local archive can still be downloaded. Pro keeps the previous remote copy until it accepts a replacement. The service configuration sets the upload limit.
+
+## Restore paths
+
+| Path | What to have ready |
+| --- | --- |
+| **Upload backup** | A compatible archive file, up to 16 GiB, and the matching **Recovery key file** when encrypted. Allow room for the upload, expanded contents and restored database. |
+| **Stash Pro** on the welcome screen | The eligible remote archive, a product key accepted for the target instance and the matching recovery key. To test without changing a live activation, download the remote archive and use the file restore mode on a separate instance. |
+
+Use **Restore backup** <img src="/images/ui-elements/backups/restore.png" alt="" className="inline-block my-0 h-[1.6em] w-auto align-middle" noZoom /> after selecting the matching files. Stash uploads or downloads the archive, verifies it, then restores the database and files. Leave the key blank for an unencrypted archive. If you lose the browser connection during a restore, use **Check progress** to reconnect before uploading again. If recovery fails during validation, check the archive format, key and displayed error before retrying.
+
+After **Your Stash is restored**, sign in using credentials from the original instance. Open a known record and check its data and any files. If you're replacing a running instance, keep the original data and deployment secrets until you have verified the restored one. [Upgrade a Stash instance](/operations/upgrade)
