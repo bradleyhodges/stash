@@ -8,50 +8,59 @@ import {
 import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
-
 import { WealthAccessError } from "@/lib/wealth/security";
 import { requireWealthUser } from "@/lib/wealth/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const headers = {
+
+const LOG_HEADERS = {
     "Cache-Control": "private, no-store, max-age=0",
     Vary: "Cookie",
     "X-Content-Type-Options": "nosniff",
 };
 
-/** Short tail requests revalidate the current role before every bounded file read. */
-export async function GET(request: NextRequest) {
+/**
+ * Reads one bounded page of application logs after revalidating the administrator's role.
+ *
+ * @param request - The log viewer request with an optional read cursor.
+ *
+ * @returns Redacted log entries, availability and a cursor for the next request.
+ */
+export const GET = async (request: NextRequest): Promise<NextResponse> => {
     try {
         const userId = await requireWealthUser();
         await requireAdmin(userId);
+
         if (request.headers.get("sec-fetch-site") === "cross-site")
             return NextResponse.json(
                 { error: "Open logs from application settings" },
-                { status: 403, headers },
+                { status: 403, headers: LOG_HEADERS },
             );
+
+        // Accept only one cursor and reject query parameters the viewer does not use
+        const params = request.nextUrl.searchParams;
         if (
-            [...request.nextUrl.searchParams.keys()].some(
-                (key) => key !== "cursor",
-            ) ||
-            request.nextUrl.searchParams.getAll("cursor").length > 1
+            [...params.keys()].some((key) => key !== "cursor") ||
+            params.getAll("cursor").length > 1
         )
             throw new InvalidLogCursor();
-        // Logs remain available during a settings read failure. Environment redaction still applies.
+
+        // Keep environment-based redaction available if instance settings cannot be read
         const credentials = await getInstanceConfig().then(
             (config) =>
                 secretConfigKeys.map((key) => config[key]).filter(Boolean),
             () => [],
         );
         const page = await readApplicationLogs(
-            request.nextUrl.searchParams.get("cursor"),
+            params.get("cursor"),
             request.signal,
             undefined,
             credentials,
         );
         if (!applicationLogger().fileAvailable()) page.state = "unavailable";
 
-        return NextResponse.json(page, { headers });
+        return NextResponse.json(page, { headers: LOG_HEADERS });
     } catch (error) {
         if (
             error instanceof NotificationError ||
@@ -59,15 +68,18 @@ export async function GET(request: NextRequest) {
         )
             return NextResponse.json(
                 { error: error.message },
-                { status: error.status, headers },
+                { status: error.status, headers: LOG_HEADERS },
             );
         if (error instanceof InvalidLogCursor)
             return NextResponse.json(
                 { error: "Reload logs to start a new session" },
-                { status: 400, headers },
+                { status: 400, headers: LOG_HEADERS },
             );
         if (request.signal.aborted)
-            return new NextResponse(null, { status: 499, headers });
+            return new NextResponse(null, {
+                status: 499,
+                headers: LOG_HEADERS,
+            });
 
         applicationLogger().error("logs.unavailable", {
             ...safeErrorDetails(error),
@@ -76,7 +88,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json(
             { error: "Application logs are temporarily unavailable" },
-            { status: 503, headers },
+            { status: 503, headers: LOG_HEADERS },
         );
     }
-}
+};

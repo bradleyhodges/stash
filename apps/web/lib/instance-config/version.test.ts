@@ -66,4 +66,20 @@ describe("instance version checks", () => {
         expect(newerRelease("4.2.9", "4.1.99")).toBe(false);
         expect(newerRelease("4.2.9", "4.3.0-beta")).toBe(false);
     });
+
+    it("releases the reader when the release response stream fails", async () => {
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.error(new Error("Release connection interrupted"));
+            },
+        });
+        request.mockResolvedValue(new Response(body));
+
+        const { checkInstanceVersion } = await import("./version");
+
+        expect(await checkInstanceVersion(true)).toMatchObject({
+            status: "unavailable",
+        });
+        expect(body.locked).toBe(false);
+    });
 });
