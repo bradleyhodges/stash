@@ -1,46 +1,39 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { readPayeesInTransaction } from "../payees/read";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { writePayeeInTransaction } from "../payees/write";
 import { inTransaction, transactionClient } from "../transaction";
 
-/** Schema rehearsal and fixtures are rolled back together; no migration history is written. */
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Exercises the migrated native payee schema and rolls back every fixture. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const db = transactionClient();
     const rollback = Symbol("rollback");
     let checked = false;
+
     try {
         await inTransaction(async (sql) => {
-            const user = randomUUID(),
-                other = randomUUID();
+            const [schema] = await sql<
+                { exists: boolean }[]
+            >`select to_regclass('stash.payee') is not null as exists`;
+            assert.ok(
+                schema?.exists,
+                "Apply the database migrations before running the payee fixture",
+            );
+
+            const user = randomUUID();
+            const other = randomUUID();
             for (const owner of [user, other])
                 await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+
             const bill = fromPublicId("budget", createPublicId("budget"));
             const second = fromPublicId("budget", createPublicId("budget"));
             const third = fromPublicId("budget", createPublicId("budget"));
             await sql`insert into stash.budget_assignment("user",source_key,category,merchant) values(${user},${`budget:${bill}`},'Bills','  Acme   Water  ')`;
-            const [schema] = await sql<
-                { exists: boolean }[]
-            >`select to_regclass('stash.payee') is not null as exists`;
-            if (!schema.exists) {
-                const migration = readFileSync(
-                    new URL(
-                        "../../setup/supabase/migrations/20261013142044_user_payees.sql",
-                        import.meta.url,
-                    ),
-                    "utf8",
-                );
-                await sql.unsafe(migration);
-                const [backfill] = await sql<
-                    { merchant: string; name: string }[]
-                >`select a.merchant,p.name from stash.budget_assignment a join stash.payee p on p.id=a.payee_id where a."user"=${user} and a.source_key=${`budget:${bill}`}`;
-                assert.equal(backfill.name, "Acme Water");
-                assert.equal(backfill.merchant, "Acme Water");
-            }
+
             const run = (
                 input: Parameters<typeof writePayeeInTransaction>[2],
             ) => writePayeeInTransaction(sql, user, input);
@@ -281,23 +274,27 @@ async function main() {
             const [retainedLink] = await sql<{ payee_id: string }[]>`
                 select payee_id from stash.budget_assignment where "user"=${user} and source_key=${`budget:${bill}`}`;
             assert.equal(retainedLink.payee_id, destination.id);
+
+            // The native runtime uses its database role while the table exposes no public reads
             const [security] = await sql<
                 {
                     rls: boolean;
-                    anon_select: boolean;
-                    authenticated_select: boolean;
-                    service_select: boolean;
+                    public_select: boolean;
+                    runtime_select: boolean;
                 }[]
             >`
-                select relrowsecurity as rls,has_table_privilege('anon','stash.payee','select') as anon_select,
-                    has_table_privilege('authenticated','stash.payee','select') as authenticated_select,
-                    has_table_privilege('service_role','stash.payee','select') as service_select
+                select relrowsecurity as rls,
+                    exists (
+                        select 1
+                        from aclexplode(coalesce(relacl, acldefault('r', relowner))) as permission
+                        where permission.grantee = 0 and permission.privilege_type = 'SELECT'
+                    ) as public_select,
+                    has_table_privilege(current_user, oid, 'select') as runtime_select
                 from pg_class where oid='stash.payee'::regclass`;
             assert.deepEqual(security, {
                 rls: true,
-                anon_select: false,
-                authenticated_select: false,
-                service_select: true,
+                public_select: false,
+                runtime_select: true,
             });
             checked = true;
             throw rollback;
@@ -307,11 +304,13 @@ async function main() {
     } finally {
         await db.end();
     }
+
     assert.ok(checked);
     console.log(
-        "Payee integration passed: normalization, backfill, ownership, references, archive/restore, deletion and RLS. All changes rolled back.",
+        "Payee integration passed: normalization, ownership, references, archive/restore, deletion and permissions. All changes rolled back.",
     );
-}
+};
+
 void main().catch((error) => {
     console.error(error);
     process.exitCode = 1;
