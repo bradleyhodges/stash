@@ -12,11 +12,13 @@ interface ProJobService {
 }
 
 /**
- * Creates the Pro jobs that Core registers after database migrations complete.
+ * Adapts Pro checks for integrations that use the database-backed job scheduler.
  *
  * @param service - The adapter that checks entitlements and sends heartbeats.
  *
  * @returns The job definitions, which skip unactivated instances.
+ *
+ * @remarks Use these jobs only when the independent Pro monitor is disabled.
  */
 export const createProJobs = (service: ProJobService): JobDefinition[] => [
     defineJob(

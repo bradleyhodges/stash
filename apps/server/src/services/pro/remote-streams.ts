@@ -4,29 +4,62 @@ import { link, lstat, open, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-
 import { z } from "zod";
 import type { BackupChecksum } from "../backups/contracts.js";
 import { syncDirectory } from "../backups/private-files.js";
 import { cancelled, ProError } from "./errors.js";
 import type { RemoteBackup } from "./remote-contracts.js";
 
-// This exact project origin was verified from the deployed backend configuration.
+// This exact project origin was verified from the deployed backend configuration
 const STORAGE_ORIGIN = "https://povjzlybledcbjhiqwup.supabase.co";
+const MAX_UPLOAD_GRANT_MS = 7_200_000;
+const MAX_DOWNLOAD_GRANT_MS = 60_000;
+const GRANT_CLOCK_SKEW_MS = 5_000;
+const MAX_STORAGE_JSON_BYTES = 65_536;
+const ARCHIVE_CHUNK_BYTES = 65_536;
 
-/** Validate signed capabilities before any network operation; never trust a returned host. */
-export function validateSignedUrl(
+interface TransferDeadline {
+    signal: AbortSignal;
+    timedOut: () => boolean;
+    close: () => void;
+}
+
+export type ArchiveDownloadDestination =
+    | string
+    | ((
+          stream: AsyncIterable<Buffer>,
+          expected: RemoteBackup,
+          signal: AbortSignal,
+      ) => Promise<void>);
+
+/**
+ * Restrict a signed capability to the configured Storage project and backup object.
+ *
+ * @param url - The signed URL supplied by Pro.
+ * @param id - The backup ID the request authenticated.
+ * @param kind - The transfer direction, which determines the path and grant lifetime.
+ * @param expiresAt - The expiry declared by the authenticated endpoint.
+ * @param now - The current time in milliseconds since the Unix epoch.
+ *
+ * @returns The validated Storage URL.
+ *
+ * @throws {ProError} If the origin, path, token query or expiry is invalid.
+ */
+export const validateSignedUrl = (
     url: string,
     id: string,
     kind: "upload" | "download",
     expiresAt: string,
     now: number,
-): URL {
+): URL => {
     try {
-        const parsed = new URL(url),
-            expiry = Date.parse(expiresAt),
-            age = kind === "upload" ? 7200000 : 60000;
+        const parsed = new URL(url);
+        const expiry = Date.parse(expiresAt);
+        const age =
+            kind === "upload" ? MAX_UPLOAD_GRANT_MS : MAX_DOWNLOAD_GRANT_MS;
         const expected = `/storage/v1/object/${kind === "upload" ? "upload/sign" : "sign"}/stash_backup/pro-v1/${id}.stash`;
+
+        // Match the complete capability scope before any network operation
         if (
             parsed.origin !== STORAGE_ORIGIN ||
             parsed.pathname !== expected ||
@@ -39,7 +72,7 @@ export function validateSignedUrl(
             ) ||
             !Number.isFinite(expiry) ||
             expiry <= now ||
-            expiry > now + age + 5000
+            expiry > now + age + GRANT_CLOCK_SKEW_MS
         )
             throw new Error();
 
@@ -47,13 +80,13 @@ export function validateSignedUrl(
     } catch {
         throw new ProError("invalid_response");
     }
-}
+};
 
 /** Abort waiting for a transport even when an injected adapter ignores its signal. */
-async function abortable<T>(
+const abortable = async <T>(
     promise: Promise<T>,
     signal: AbortSignal,
-): Promise<T> {
+): Promise<T> => {
     cancelled(signal);
 
     return new Promise<T>((resolve, reject) => {
@@ -64,13 +97,15 @@ async function abortable<T>(
             .finally(() => signal.removeEventListener("abort", abort));
         if (signal.aborted) abort();
     });
-}
-async function send(
+};
+
+/** Use the signed URL without redirects or caching and dispose of a response that arrives after cancellation. */
+const send = async (
     fetcher: typeof fetch,
     url: URL,
     init: RequestInit,
     signal: AbortSignal,
-) {
+): Promise<Response> => {
     const operation = Promise.resolve()
         .then(() => {
             cancelled(signal);
@@ -92,11 +127,13 @@ async function send(
         });
 
     return abortable(operation, signal);
-}
-async function smallJson(
+};
+
+/** Bound Storage acknowledgments by both bytes and cancellation before parsing them. */
+const smallJson = async (
     response: Response,
     signal: AbortSignal,
-): Promise<unknown> {
+): Promise<unknown> => {
     if (
         response.headers
             .get("Content-Type")
@@ -107,8 +144,13 @@ async function smallJson(
     )
         throw new ProError("invalid_response");
     const length = response.headers.get("Content-Length");
-    if (length && (!/^\d+$/.test(length) || Number(length) > 65536))
+    if (
+        length &&
+        (!/^\d+$/.test(length) || Number(length) > MAX_STORAGE_JSON_BYTES)
+    )
         throw new ProError("invalid_response");
+
+    // Bound the bytes read even when Storage omits Content-Length
     const reader = response.body.getReader();
     const abort = () => {
         void reader.cancel().catch(() => {});
@@ -122,7 +164,8 @@ async function smallJson(
             const part = await abortable(reader.read(), signal);
             if (part.done) break;
             total += part.value.byteLength;
-            if (total > 65536) throw new ProError("invalid_response");
+            if (total > MAX_STORAGE_JSON_BYTES)
+                throw new ProError("invalid_response");
             chunks.push(part.value);
         }
 
@@ -139,7 +182,8 @@ async function smallJson(
         void reader.cancel().catch(() => {});
         reader.releaseLock();
     }
-}
+};
+
 /** Validate the byte count and declared checksum while forwarding the stream. */
 const counter = (expected: BackupChecksum): Transform => {
     let size = 0;
@@ -168,9 +212,11 @@ const counter = (expected: BackupChecksum): Transform => {
         },
     });
 };
-function deadline(signal: AbortSignal, timeoutMs: number) {
-    const controller = new AbortController(),
-        timer = setTimeout(() => controller.abort(), timeoutMs);
+
+/** Combine caller cancellation and a transfer timer while retaining the cause for error mapping. */
+const deadline = (signal: AbortSignal, timeoutMs: number): TransferDeadline => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     return {
         signal: AbortSignal.any([signal, controller.signal]),
@@ -180,12 +226,13 @@ function deadline(signal: AbortSignal, timeoutMs: number) {
             controller.abort();
         },
     };
-}
+};
 
+/** Read response chunks until the local pipeline ends or cancels. */
 async function* responseChunks(
     body: ReadableStream<Uint8Array>,
     signal: AbortSignal,
-) {
+): AsyncGenerator<Uint8Array, void, unknown> {
     const reader = body.getReader();
     try {
         for (;;) {
@@ -195,22 +242,32 @@ async function* responseChunks(
             yield part.value;
         }
     } finally {
-        // Provider cancellation can remain pending. It must never retain ownership of our file.
-        // Stop requesting/yielding bytes first, then release the lock without awaiting that acknowledgment.
+        // Release the reader before any provider cancellation acknowledgment so it cannot hold the local file open
         void reader.cancel().catch(() => {});
         reader.releaseLock();
     }
 }
 
-/** Upload through a verified regular file handle with bounded streaming and no Pro headers. */
-export async function uploadArchive(
+/**
+ * Upload through a verified regular file handle with bounded streaming and no Pro headers.
+ *
+ * @param fetcher - The instance-configured transport.
+ * @param url - The validated signed upload capability.
+ * @param path - The absolute path to the local archive.
+ * @param expected - The captured byte count and checksum.
+ * @param signal - The caller cancellation signal.
+ * @param timeoutMs - The upload deadline in milliseconds.
+ *
+ * @throws {ProError} If the archive changed, Storage rejects the transfer or the deadline expires.
+ */
+export const uploadArchive = async (
     fetcher: typeof fetch,
     url: URL,
     path: string,
     expected: BackupChecksum,
     signal: AbortSignal,
     timeoutMs: number,
-): Promise<void> {
+): Promise<void> => {
     if (!isAbsolute(path)) throw new ProError("backup_invalid");
     const limit = deadline(signal, timeoutMs);
     let response: Response | undefined;
@@ -221,8 +278,11 @@ export async function uploadArchive(
     let checking: Transform | undefined;
     let pumping: Promise<void> | undefined;
     let streamError: unknown;
+
     try {
         cancelled(limit.signal);
+
+        // Compare the opened file with the path inspection before streaming it
         const before = await lstat(path);
         if (
             !before.isFile() ||
@@ -242,10 +302,12 @@ export async function uploadArchive(
             actual.size !== expected.size
         )
             throw new ProError("backup_invalid");
+
+        // Enforce the captured size and checksum on the bytes sent to Storage
         source = file.createReadStream({
             autoClose: false,
             start: 0,
-            highWaterMark: 65536,
+            highWaterMark: ARCHIVE_CHUNK_BYTES,
             signal: limit.signal,
         });
         checking = counter(expected);
@@ -263,10 +325,11 @@ export async function uploadArchive(
             duplex: "half",
         };
         response = await send(fetcher, url, init, limit.signal);
-        // A lost earlier response may leave an immutable object. Only the authenticated complete RPC can accept it.
+
+        // Treat duplicate receipts as tentative until the authenticated completion request verifies the object
         if (response.status === 409) return;
         if (response.status === 400) {
-            // Storage can wrap the duplicate status in its JSON error response.
+            // Storage can wrap the duplicate status in its JSON error response
             const duplicate = z
                 .object({
                     statusCode: z.literal("409"),
@@ -308,25 +371,28 @@ export async function uploadArchive(
         await file?.close();
         void response?.body?.cancel().catch(() => {});
     }
-}
+};
 
-export type ArchiveDownloadDestination =
-    | string
-    | ((
-          stream: AsyncIterable<Buffer>,
-          expected: RemoteBackup,
-          signal: AbortSignal,
-      ) => Promise<void>);
-
-/** Deliver a verified stream to a caller or create an exclusive private archive. */
-export async function downloadArchive(
+/**
+ * Verify the archive while streaming to a caller or staging a private file.
+ *
+ * @param fetcher - The instance-configured transport.
+ * @param url - The validated signed download capability.
+ * @param destination - An absolute new file path or a callback that consumes the stream.
+ * @param expected - The authenticated archive metadata and checksum.
+ * @param signal - The caller cancellation signal.
+ * @param timeoutMs - The transfer deadline in milliseconds.
+ *
+ * @throws {ProError} If the transfer cannot be verified or the destination cannot be published safely.
+ */
+export const downloadArchive = async (
     fetcher: typeof fetch,
     url: URL,
     destination: ArchiveDownloadDestination,
     expected: RemoteBackup,
     signal: AbortSignal,
     timeoutMs: number,
-): Promise<void> {
+): Promise<void> => {
     if (typeof destination === "string" && !isAbsolute(destination))
         throw new ProError("backup_invalid");
     const limit = deadline(signal, timeoutMs);
@@ -337,6 +403,7 @@ export async function downloadArchive(
     let output:
         | ReturnType<Awaited<ReturnType<typeof open>>["createWriteStream"]>
         | undefined;
+
     try {
         response = await send(
             fetcher,
@@ -344,6 +411,8 @@ export async function downloadArchive(
             { headers: { "Accept-Encoding": "identity" } },
             limit.signal,
         );
+
+        // Require the expected uncompressed response before exposing its bytes to the pipeline
         if (
             response.status !== 200 ||
             !response.body ||
@@ -372,6 +441,7 @@ export async function downloadArchive(
             return;
         }
 
+        // Stage file downloads privately until the stream and file sync have completed
         const directory = dirname(destination);
         const temporary = join(directory, `.download-${randomUUID()}.tmp`);
         file = await open(temporary, "wx", 0o600);
@@ -381,11 +451,13 @@ export async function downloadArchive(
             signal: limit.signal,
         });
         await file.sync();
-        // The stream retains a FileHandle reference until destroyed, even after finish.
+
+        // Destroy the stream before closing the handle because it retains a reference after finish
         output.destroy();
         await file.close();
         cancelled(limit.signal);
-        // Link a complete archive atomically while preserving an existing destination.
+
+        // Link the complete archive atomically while preserving any existing destination
         await link(staging, destination);
         await syncDirectory(directory);
     } catch (error) {
@@ -398,7 +470,8 @@ export async function downloadArchive(
         output?.destroy();
         void response?.body?.cancel().catch(() => {});
     }
-    // Attempt both cleanup steps and retain the original transfer failure if cleanup also fails.
+
+    // Attempt both cleanup steps and retain the original transfer failure if cleanup also fails
     const cleanup: unknown[] = [];
     await file?.close().catch((error: unknown) => cleanup.push(error));
     if (staging)
@@ -410,4 +483,4 @@ export async function downloadArchive(
             ),
         });
     if (failure) throw failure;
-}
+};

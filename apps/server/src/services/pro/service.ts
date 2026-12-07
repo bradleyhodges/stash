@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-
 import type { BackupRecord } from "../backups/contracts.js";
-import { createProClient } from "./client.js";
+import { createProClient, type ProClient } from "./client.js";
 import type {
     ActivationRequest,
     EntitlementResponse,
     FxResponse,
     InstanceAuth,
     MarketQuery,
+    MarketResponse,
     ProMetadata,
     QuoteResponse,
 } from "./contracts.js";
@@ -15,6 +15,7 @@ import { metadataSchema, productKeySchema } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import { createRemoteBackupTransport, type RemoteOptions } from "./remote.js";
+import type { RemoteBackup } from "./remote-contracts.js";
 import type { ArchiveDownloadDestination } from "./remote-streams.js";
 import {
     type Credentials,
@@ -24,6 +25,10 @@ import {
     type ProIssue,
     type ProState,
 } from "./state.js";
+
+const STATE_DRAIN_TIMEOUT_MS = 45_000;
+const LEGACY_KEY_HASH_LENGTH = 64;
+const RETRY_JITTER_FRACTION = 0.1;
 
 export interface ProStatus {
     state: "unconfigured" | "pending" | "active" | "issue";
@@ -35,6 +40,7 @@ export interface ProStatus {
     retryAt: string | null;
     issue: ProIssue | null;
 }
+
 export interface ProServiceOptions extends RemoteOptions {
     /** Absolute persistent application-state root, normally /data/application. */
     dataDirectory: string;
@@ -47,11 +53,72 @@ export interface ProServiceOptions extends RemoteOptions {
     timeoutMs?: number;
     clock?: () => number;
     random?: () => number;
-    /** Receives only safe issue codes, after the state is durable. Deduplicate by code. */
+    /** Receives durable issue evidence. Deduplicate by code and the incident timestamp. */
     reportIssue?: (issue: ProIssue, signal: AbortSignal) => Promise<void>;
 }
 
-function status(state: ProState | null): ProStatus {
+export type ProService = {
+    /** Read the administrator status while maintenance is draining writers. */
+    getStatus: () => Promise<ProStatus>;
+
+    /** Pause writers and return an idempotent release function for the maintenance owner. */
+    pause(settings?: { signal?: AbortSignal }): Promise<() => void>;
+
+    /** Resolve only after the hosted service has verified the captured archive. */
+    uploadBackup: (
+        backup: BackupRecord,
+        path: string,
+        signal?: AbortSignal,
+    ) => Promise<void>;
+
+    getRemoteBackup: (signal?: AbortSignal) => Promise<RemoteBackup | null>;
+
+    /** Stream the current archive or publish it to a new absolute file path after verification. */
+    downloadRemote: (
+        destination: ArchiveDownloadDestination,
+        signal?: AbortSignal,
+    ) => Promise<RemoteBackup>;
+
+    /** Retry with saved proof. A different pending key requires explicit replacement. */
+    activate: (
+        productKey: string,
+        signal?: AbortSignal,
+        settings?: { replacePending?: boolean },
+    ) => Promise<ProStatus>;
+
+    /** Retry confirmation of a pending identity or refresh the confirmed identity. */
+    refreshEntitlement: (signal?: AbortSignal) => Promise<ProStatus>;
+
+    propertySearch: (
+        query: string,
+        signal?: AbortSignal,
+    ) => ReturnType<ProClient["propertySearch"]>;
+    propertyValue: (
+        addressId: string,
+        signal?: AbortSignal,
+    ) => ReturnType<ProClient["propertyValue"]>;
+    market: (
+        query: MarketQuery,
+        signal?: AbortSignal,
+    ) => Promise<MarketResponse>;
+    heartbeat: (signal?: AbortSignal) => ReturnType<ProClient["heartbeat"]>;
+
+    fx(from: string, to: string, signal?: AbortSignal): Promise<FxResponse>;
+    crypto(
+        symbol: "BTC" | "ETH",
+        signal?: AbortSignal,
+    ): Promise<Extract<QuoteResponse, { kind: "crypto" }>>;
+    metal(
+        symbol: "XAU" | "XAG" | "XPT" | "XPD",
+        signal?: AbortSignal,
+    ): Promise<Extract<QuoteResponse, { kind: "metal" }>>;
+
+    /** Permanently cancel the service and drain its operations. */
+    close(): Promise<void>;
+};
+
+/** Project durable state into administrator status while keeping all credentials private. */
+const status = (state: ProState | null): ProStatus => {
     const confirmed = state?.active?.confirmed;
 
     return {
@@ -70,10 +137,18 @@ function status(state: ProState | null): ProStatus {
         retryAt: state?.retryAt ? new Date(state.retryAt).toISOString() : null,
         issue: state?.issue ? { ...state.issue } : null,
     };
-}
+};
 
-/** Durable instance activation and last-confirmed entitlements; no database import. */
-export function createProService(options: ProServiceOptions) {
+/**
+ * Manage instance activation, last-confirmed entitlements and licensed operations independently of database availability.
+ *
+ * @param options - The persistent storage root, instance key and cancellable runtime adapters.
+ *
+ * @returns A service whose operations share cancellation and maintenance barriers.
+ *
+ * @throws {ProError} If the persistent path or a configured request deadline is invalid.
+ */
+export const createProService = (options: ProServiceOptions): ProService => {
     const store = createProStateStore(
         options.dataDirectory,
         options.encryptionKey,
@@ -85,13 +160,15 @@ export function createProService(options: ProServiceOptions) {
     const shutdown = new AbortController();
     const operations = new Set<Promise<unknown>>();
     const writers = new Set<Promise<unknown>>();
-    let paused = 0,
-        writeEpoch = new AbortController();
-    function run<T>(
+    let paused = 0;
+    let writeEpoch = new AbortController();
+
+    /** Register an operation with shutdown and, for mutations, the current maintenance barrier. */
+    const run = <T>(
         task: (signal: AbortSignal) => Promise<T>,
         signal?: AbortSignal,
         readOnly = false,
-    ): Promise<T> {
+    ): Promise<T> => {
         if (!readOnly && paused) return Promise.reject(new ProError("busy"));
         const combined = AbortSignal.any([
             shutdown.signal,
@@ -103,6 +180,8 @@ export function createProService(options: ProServiceOptions) {
 
             return task(combined);
         });
+
+        // Track work until settlement so shutdown and maintenance can drain it
         operations.add(operation);
         if (!readOnly) writers.add(operation);
         void operation
@@ -113,33 +192,40 @@ export function createProService(options: ProServiceOptions) {
             .catch(() => {});
 
         return operation;
-    }
-    function auth(state: ProState, credentials: Credentials): InstanceAuth {
-        return {
-            credential: credentials.credential,
-            fingerprint: state.identity.fingerprint,
-            fingerprintVersion: 1,
-        };
-    }
-    function readyToRetry(state: ProState) {
+    };
+
+    /** Select the instance authentication fields without exposing activation retry proof. */
+    const auth = (state: ProState, credentials: Credentials): InstanceAuth => ({
+        credential: credentials.credential,
+        fingerprint: state.identity.fingerprint,
+        fingerprintVersion: 1,
+    });
+
+    /** Honor the stored retry deadline across activation, entitlement checks and process restarts. */
+    const readyToRetry = (state: ProState): void => {
         if (state.retryAt > clock())
             throw new ProError("retry_deferred", state.retryAt - clock());
-    }
-    async function checked(
+    };
+
+    /** Persist successful confirmation or a safe issue without discarding the prior confirmed entitlement on failure. */
+    const checked = async (
         state: ProState,
         credentials: Credentials,
         write: () => Promise<void>,
         request: () => Promise<EntitlementResponse>,
         signal: AbortSignal,
-    ): Promise<ProStatus> {
+    ): Promise<ProStatus> => {
         state.lastCheckedAt = new Date(clock()).toISOString();
         try {
             const confirmed = await request();
+
+            // Reject identity changes except when confirming replacement credentials
             if (
                 state.active?.credential === credentials.credential &&
                 state.active.confirmed.instanceId !== confirmed.instanceId
             )
                 throw new ProError("invalid_response");
+
             state.active = { ...credentials, confirmed };
             if (state.pending?.credential === credentials.credential)
                 state.pending = null;
@@ -156,6 +242,8 @@ export function createProService(options: ProServiceOptions) {
                 error.code === "storage_unavailable"
             )
                 throw error;
+
+            // Keep the original incident timestamp and persist its retry schedule before notifying administrators
             const changed = state.issue?.code !== error.code;
             state.issue = {
                 code: error.code,
@@ -171,14 +259,13 @@ export function createProService(options: ProServiceOptions) {
                   Math.floor(
                       Math.max(0, Math.min(1, random())) *
                           error.retryAfterMs *
-                          0.1,
+                          RETRY_JITTER_FRACTION,
                   )
                 : 0;
             await write();
             const reportIssue = options.reportIssue;
             if (!state.issueReported && reportIssue) {
                 const issue = { ...state.issue };
-                // A notification outage must not overwrite the licensing evidence.
                 try {
                     await withDeadline(
                         (reportSignal) => reportIssue(issue, reportSignal),
@@ -187,22 +274,29 @@ export function createProService(options: ProServiceOptions) {
                     state.issueReported = true;
                     await write();
                 } catch {
-                    /* Retry the durable notification on the next check. */
+                    // Keep the stored issue unacknowledged so the next check can retry delivery
                 }
             }
             throw error;
         }
-    }
-    const service = {
+    };
+
+    const service: ProService = {
+        /** Read the durable administrator status even while state writers are paused. */
         getStatus: () =>
             run(async () => status(await store.read()), undefined, true),
-        /** Gate new mutations/transfers and drain prior state writers; reads remain available. */
-        async pause(settings: { signal?: AbortSignal } = {}) {
+
+        /** Gate new mutations and transfers, then cancel and drain existing state writers. */
+        pause: async (
+            settings: { signal?: AbortSignal } = {},
+        ): Promise<() => void> => {
             cancelled(settings.signal);
             paused++;
             writeEpoch.abort();
             let released = false;
-            const release = () => {
+
+            /** Reopen the writer epoch only after the final maintenance pause is released. */
+            const release = (): void => {
                 if (released) return;
                 released = true;
                 paused--;
@@ -214,7 +308,7 @@ export function createProService(options: ProServiceOptions) {
                         await Promise.allSettled([...writers]);
                     },
                     settings.signal,
-                    45000,
+                    STATE_DRAIN_TIMEOUT_MS,
                 );
 
                 return release;
@@ -223,6 +317,8 @@ export function createProService(options: ProServiceOptions) {
                 throw error;
             }
         },
+
+        /** Upload a captured archive under the current confirmed instance identity. */
         uploadBackup: (
             backup: BackupRecord,
             path: string,
@@ -239,6 +335,8 @@ export function createProService(options: ProServiceOptions) {
                     operationSignal,
                 );
             }, signal),
+
+        /** Authorize a metadata read with the confirmed instance credential. */
         getRemoteBackup: (signal?: AbortSignal) =>
             run(async (operationSignal) => {
                 const state = await store.read();
@@ -249,6 +347,8 @@ export function createProService(options: ProServiceOptions) {
                     operationSignal,
                 );
             }, signal),
+
+        /** Authenticate a download and pass the archive to a file or streaming destination. */
         downloadRemote: (
             destination: ArchiveDownloadDestination,
             signal?: AbortSignal,
@@ -263,6 +363,8 @@ export function createProService(options: ProServiceOptions) {
                     operationSignal,
                 );
             }, signal),
+
+        /** Persist retry credentials before activating or replacing a pending product key. */
         activate: (
             productKey: string,
             signal?: AbortSignal,
@@ -277,11 +379,12 @@ export function createProService(options: ProServiceOptions) {
                         .update(parsed.data)
                         .digest("hex");
                     const legacyHash =
-                        state.pending?.keyHash.length === 64 ||
-                        state.active?.keyHash.length === 64
+                        state.pending?.keyHash.length ===
+                            LEGACY_KEY_HASH_LENGTH ||
+                        state.active?.keyHash.length === LEGACY_KEY_HASH_LENGTH
                             ? legacyProDigest(parsed.data)
                             : undefined;
-                    const matchesKey = (record: Credentials) =>
+                    const matchesKey = (record: Credentials): boolean =>
                         record.keyHash === keyHash ||
                         record.keyHash === legacyHash;
                     if (
@@ -292,7 +395,7 @@ export function createProService(options: ProServiceOptions) {
                         throw new ProError("activation_pending");
                     readyToRetry(state);
 
-                    // Upgrade the identifier while retaining the original retry credentials.
+                    // Upgrade the key identifier while retaining the original retry credentials
                     const credentials =
                         state.pending && matchesKey(state.pending)
                             ? state.pending
@@ -309,6 +412,7 @@ export function createProService(options: ProServiceOptions) {
                         credentials,
                         write,
                         async () => {
+                            // Collect and validate activation metadata within the lock's cancellation scope
                             const metadata = metadataSchema.safeParse(
                                 await withDeadline(
                                     options.metadata,
@@ -331,6 +435,8 @@ export function createProService(options: ProServiceOptions) {
                     );
                 }, operationSignal);
             }, signal),
+
+        /** Check the saved pending identity when one exists, otherwise refresh the confirmed identity. */
         refreshEntitlement: (signal?: AbortSignal) =>
             run(
                 async (operationSignal) =>
@@ -377,6 +483,8 @@ export function createProService(options: ProServiceOptions) {
                     operationSignal,
                 );
             }, signal),
+
+        /** Request validated market data under the confirmed instance identity. */
         market: (query: MarketQuery, signal?: AbortSignal) =>
             run(async (operationSignal) => {
                 const state = await store.read();
@@ -388,6 +496,8 @@ export function createProService(options: ProServiceOptions) {
                     operationSignal,
                 );
             }, signal),
+
+        /** Report bounded health evidence while keeping heartbeat retries separate from activation. */
         heartbeat: (signal?: AbortSignal) =>
             run(
                 async (operationSignal) =>
@@ -401,6 +511,7 @@ export function createProService(options: ProServiceOptions) {
                                 state.heartbeatRetryAt - clock(),
                             );
                         try {
+                            // Treat an unavailable local health probe as unhealthy unless the lock was cancelled
                             let healthy = false;
                             try {
                                 healthy =
@@ -435,11 +546,13 @@ export function createProService(options: ProServiceOptions) {
                     }, operationSignal),
                 signal,
             ),
-        async fx(
+
+        /** Read USD exchange rates for an inclusive validated date range. */
+        fx: async (
             from: string,
             to: string,
             signal?: AbortSignal,
-        ): Promise<FxResponse> {
+        ): Promise<FxResponse> => {
             const result = await service.market(
                 { kind: "fx", from, to },
                 signal,
@@ -448,10 +561,12 @@ export function createProService(options: ProServiceOptions) {
 
             return result;
         },
-        async crypto(
+
+        /** Read a USD quote per coin for a supported cryptocurrency. */
+        crypto: async (
             symbol: "BTC" | "ETH",
             signal?: AbortSignal,
-        ): Promise<Extract<QuoteResponse, { kind: "crypto" }>> {
+        ): Promise<Extract<QuoteResponse, { kind: "crypto" }>> => {
             const result = await service.market(
                 { kind: "crypto", symbol },
                 signal,
@@ -461,10 +576,12 @@ export function createProService(options: ProServiceOptions) {
 
             return result;
         },
-        async metal(
+
+        /** Read a USD quote per troy ounce for a supported precious metal. */
+        metal: async (
             symbol: "XAU" | "XAG" | "XPT" | "XPD",
             signal?: AbortSignal,
-        ): Promise<Extract<QuoteResponse, { kind: "metal" }>> {
+        ): Promise<Extract<QuoteResponse, { kind: "metal" }>> => {
             const result = await service.market(
                 { kind: "metal", symbol },
                 signal,
@@ -473,12 +590,13 @@ export function createProService(options: ProServiceOptions) {
 
             return result;
         },
-        async close() {
+
+        /** Cancel remaining operations and wait until they have released their local resources. */
+        close: async (): Promise<void> => {
             shutdown.abort();
             await Promise.allSettled([...operations]);
         },
     };
 
     return service;
-}
-export type ProService = ReturnType<typeof createProService>;
+};
