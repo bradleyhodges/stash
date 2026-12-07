@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@heroui/styles";
 @import "tailwind-rounded-out";
+@import "@repo/design-system/styles/fonts.css";
 
 @plugin "@tailwindcss/typography";
 
@@ -300,7 +301,7 @@
         @apply hidden!;
     }
     .maplibregl-ctrl-attrib {
-        @apply rounded-md! border! border-border! bg-background! text-muted-foreground! shadow-sm!;
+        @apply border-border! bg-background! text-muted-foreground! rounded-md! border! shadow-sm!;
     }
     .maplibregl-ctrl-attrib a {
         @apply text-muted-foreground!;

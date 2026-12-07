@@ -3,6 +3,8 @@
     "version": "0.0.0",
     "private": true,
     "scripts": {
+        "build": "node scripts/generate-fonts-css.mjs",
+        "dev:fonts": "node --watch-path=fonts scripts/generate-fonts-css.mjs",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "test": "vitest run",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
