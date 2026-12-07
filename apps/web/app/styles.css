@@ -1,6 +1,5 @@
 @import "@repo/design-system/styles/globals.css";
 @import "./interaction.css";
-@import "animate.css";
 
 @source "../lib/**/*.{ts,tsx}";
 @source "./**/*.{ts,tsx}";

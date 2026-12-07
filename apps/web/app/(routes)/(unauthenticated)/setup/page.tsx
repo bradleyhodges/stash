@@ -1,3 +1,4 @@
+import "animate.css";
 import StashLogoBlack from "@repo/design-system/branding/stash/logo@white.svg";
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { createMetadata } from "@repo/seo/metadata";
