@@ -374,6 +374,49 @@ test("logo cache rejects HTML and SVG, checks signatures, and stores binary once
     );
     await assert.rejects(invalid.logo(identity, signal), /invalid_logo/);
 });
+test("cancels streamed logos above the CDN byte limit before caching", async () => {
+    // Supply a valid WebP signature so an oversized body cannot fail at the format check
+    const header = Buffer.alloc(128 * 1024);
+    header.write("RIFF0000WEBP");
+    const chunks = [header, Buffer.alloc(128 * 1024), Buffer.of(0)].values();
+    const contributions = [];
+    let cancelled = false;
+    const body = new ReadableStream(
+        {
+            pull(controller) {
+                const next = chunks.next();
+                if (next.done) controller.close();
+                else controller.enqueue(next.value);
+            },
+            cancel() {
+                cancelled = true;
+            },
+        },
+        { highWaterMark: 0 },
+    );
+    const providers = createProviders(
+        config,
+        async (url) =>
+            new URL(url).hostname === "api.brandfetch.io"
+                ? searchLogo()
+                : new Response(body, {
+                      headers: { "content-type": "image/webp" },
+                  }),
+        {
+            lookup: async () => null,
+            contribute: async (artwork) => {
+                contributions.push(artwork);
+            },
+        },
+    );
+
+    await assert.rejects(providers.logo(identity, signal), {
+        code: "response_too_large",
+    });
+    assert.equal(cancelled, true);
+    assert.deepEqual(contributions, []);
+});
+
 test("no Logo API downloads without custom cache authorization", async () => {
     const providers = createProviders(
         { ...config, logoCaching: false },

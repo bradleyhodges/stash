@@ -198,6 +198,21 @@ test("retries safe reads and returns response metadata", async () => {
     assert.equal(response.metadata.idempotentReplayed, true);
 });
 
+test("preserves truncation in the public transaction response", async () => {
+    const truncated = client(async () =>
+        json(list(), 200, { "X-Redbark-Truncated": "true" }),
+    );
+    const complete = client(async () => json(list()));
+
+    const partialPage =
+        await truncated.requestWithResponse("list_transactions");
+    const completePage =
+        await complete.requestWithResponse("list_transactions");
+
+    assert.equal(partialPage.metadata.truncated, true);
+    assert.equal(completePage.metadata.truncated, false);
+});
+
 test("mutation retry requires a caller key and preserves exact body and key", async () => {
     const calls = [];
     const sdk = client(async (_url, init) => {
