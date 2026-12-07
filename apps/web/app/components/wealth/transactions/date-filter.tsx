@@ -5,8 +5,8 @@ import {
     transactionDate,
     validFilterRange,
 } from "@repo/database/transactions/filters";
+import { Button } from "@repo/design-system/components/button";
 import { Calendar } from "@repo/design-system/components/calendar";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Popover,
     PopoverContent,
@@ -16,8 +16,8 @@ import {
 import { Separator } from "@repo/design-system/components/ui/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCalendar, IconCheck } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import {
     type DateSelection,
     datePresets,
@@ -26,36 +26,40 @@ import {
     rangeInput,
     rangeLabel,
 } from "@/lib/transactions/date-range";
-
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 
-/** Day Picker consumes local date fields but transaction filters use Perth civil days. */
-const calendarDay = (value: string): Date | undefined => {
-    const day = value ? filterDay(value) : "";
-    return day ? new Date(`${day}T12:00:00`) : undefined;
-};
-const dayText = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-export function TransactionDateFilter({
+/**
+ * Keeps typed and calendar date edits in a draft until a valid range is applied.
+ *
+ * @param props - The applied date range and its update callback.
+ */
+export const TransactionDateFilter = ({
     value,
     onApply,
 }: {
     value: DateSelection;
     onApply: (value: DateSelection) => void;
-}) {
+}): JSX.Element => {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(value);
     const [month, setMonth] = useState(
         () => calendarDay(value.to) ?? calendarDay(new Date().toISOString()),
     );
+
+    // Allow either boundary to be open while validating the dates that are present
     const valid =
         Boolean(draft.from || draft.to) &&
         (!draft.from || transactionDate.safeParse(draft.from).success) &&
         (!draft.to || transactionDate.safeParse(draft.to).success) &&
         validFilterRange(draft);
-    const apply = (next: DateSelection) => {
+
+    /**
+     * Commits the selected date range and dismisses the editor.
+     *
+     * @param next - The date bounds to apply.
+     */
+    const apply = (next: DateSelection): void => {
         onApply(next);
         setOpen(false);
     };
@@ -87,8 +91,8 @@ export function TransactionDateFilter({
                         className={cn(
                             "min-w-0 text-base data-placeholder:text-muted-foreground",
                             rangeLabel(value) !== "All time"
-                                ? "bg-primary/5 text-primary! ring-primary/20"
-                                : "bg-white font-medium!",
+                                ? "bg-primary/5 text-primary ring-primary/20"
+                                : "bg-white font-medium",
                         )}
                     />
                 }
@@ -165,6 +169,7 @@ export function TransactionDateFilter({
                                 }}
                             >
                                 {preset.label}
+
                                 {draft.preset === preset.id && (
                                     <IconCheck className="size-4" />
                                 )}
@@ -247,4 +252,13 @@ export function TransactionDateFilter({
             </PopoverContent>
         </Popover>
     );
-}
+};
+
+/** Day Picker consumes local date fields but transaction filters use Perth civil days. */
+const calendarDay = (value: string): Date | undefined => {
+    const day = value ? filterDay(value) : "";
+    return day ? new Date(`${day}T12:00:00`) : undefined;
+};
+
+const dayText = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

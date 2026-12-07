@@ -1,13 +1,18 @@
 import { createHash, randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { isAbsolute } from "node:path";
-
 import { connectionSettings } from "@repo/database/connection-settings";
 import pg from "pg";
 import { z } from "zod";
-
 import type { Environment } from "../../config.js";
 import { readPrivateJson, writePrivateJson } from "../backups/private-files.js";
+
+const DEFAULT_QUERY_TIMEOUT_MS = 11_000;
+const CONNECTION_TIMEOUT_MS = 10_000;
+const STATEMENT_TIMEOUT_MS = 10_000;
+const LOCK_TIMEOUT_MS = 5_000;
+const CLEANUP_TIMEOUT_MS = 30_000;
+const RESOURCE_PASSWORD_BYTES = 32;
 
 export const recoveryClusterDigest = z
     .string()
@@ -49,12 +54,21 @@ export class RecoveryDatabaseError extends Error {
     }
 }
 
-/** Refuse URL startup overrides so a restricted connection cannot inherit a different user or database. */
+/**
+ * Load the owner database configuration used to manage isolated resources.
+ *
+ * @param env - The instance's migration URL and TLS settings.
+ *
+ * @returns The endpoint, credential-independent cluster digest and TLS options.
+ *
+ * @throws {RecoveryDatabaseError} If the configured URL can override the intended connection.
+ */
 export const configuration = (
     env: Environment,
 ): { url: URL; cluster: string; ssl: pg.ClientConfig["ssl"] } => {
     if (!env.MIGRATION_DATABASE_URL)
         throw new RecoveryDatabaseError("invalid_configuration");
+
     const settings = connectionSettings({
         DATABASE_URL: env.MIGRATION_DATABASE_URL,
         DATABASE_SSL: env.DATABASE_SSL,
@@ -74,7 +88,14 @@ export const configuration = (
     };
 };
 
-/** Recognize a journal created for this cluster before or after the digest upgrade. */
+/**
+ * Verify a journal's cluster identifier across the digest upgrade.
+ *
+ * @param config - The current owner connection and cluster identifier.
+ * @param digest - The stored SHA-256 or SHA-512 digest.
+ *
+ * @returns Whether the journal belongs to this cluster.
+ */
 export const matchesRecoveryCluster = (
     config: ReturnType<typeof configuration>,
     digest: string,
@@ -84,37 +105,51 @@ export const matchesRecoveryCluster = (
           createHash("sha256").update(clusterAddress(config.url)).digest("hex")
         : digest === config.cluster;
 
-/** Bound every control/validation connection and close it on cancellation, including idle errors. */
+/**
+ * Run and settle a callback on a dedicated, bounded database connection.
+ *
+ * @param config - The owner or restricted connection configuration.
+ * @param signal - Cancels connection startup and closes the live session.
+ * @param operation - The callback that owns any application queries and transactions.
+ * @param queryTimeoutMs - The driver deadline for each query.
+ *
+ * @returns The settled callback result.
+ */
 export const session = async <T>(
     config: ReturnType<typeof configuration>,
     signal: AbortSignal,
     operation: (client: pg.Client) => Promise<T>,
-    queryTimeoutMs = 11_000,
+    queryTimeoutMs: number = DEFAULT_QUERY_TIMEOUT_MS,
 ): Promise<T> => {
     signal.throwIfAborted();
     const client = new pg.Client({
         connectionString: config.url.href,
         ssl: config.ssl,
-        connectionTimeoutMillis: 10_000,
+        connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
         query_timeout: queryTimeoutMs,
-        statement_timeout: 10_000,
-        lock_timeout: 5000,
+        statement_timeout: STATEMENT_TIMEOUT_MS,
+        lock_timeout: LOCK_TIMEOUT_MS,
         application_name: "stash-recovery",
         options: "-c search_path=pg_catalog",
     });
+
     let ending: Promise<void> | undefined;
+
+    /** Share close so cancellation, idle errors and finalization end the session once. */
     const end = (): Promise<void> => {
         ending ??= client.end();
+
         return ending;
     };
+
     const cancel = (): void => {
         void end().catch(() => {});
     };
+
     client.on("error", cancel);
     signal.addEventListener("abort", cancel, { once: true });
     try {
-        // pg does not settle connect() when end() interrupts startup. Observe its public end event
-        // only for this handshake; application callbacks are still always awaited to completion.
+        // Observe end during startup because pg connect can remain pending when close interrupts it
         await new Promise<void>((resolve, reject) => {
             const ended = (): void =>
                 reject(new RecoveryDatabaseError("cancelled"));
@@ -130,7 +165,10 @@ export const session = async <T>(
                 },
             );
         });
+
         signal.throwIfAborted();
+
+        // Await callback settlement so later cleanup cannot race its outstanding writes
         return await operation(client);
     } finally {
         signal.removeEventListener("abort", cancel);
@@ -139,7 +177,16 @@ export const session = async <T>(
     }
 };
 
-/** Match exact owned resources before cleanup; a crash before recording OIDs uses the random role marker. */
+/**
+ * Confirm ownership of any database and role named in the resource journal.
+ *
+ * @param client - The dedicated owner session.
+ * @param metadata - The validated role marker and any recorded OIDs.
+ *
+ * @returns The exact owned OIDs, with null for resources that do not exist.
+ *
+ * @throws {RecoveryDatabaseError} If a named resource has a different identity.
+ */
 export const resources = async (
     client: pg.Client,
     metadata: DatabaseResourceMetadata,
@@ -156,6 +203,8 @@ export const resources = async (
             (metadata.roleOid !== null && role.oid !== metadata.roleOid))
     )
         throw new RecoveryDatabaseError("cleanup_failed");
+
+    // Before OIDs are durable, the marked role still proves the database's owner
     const database = (
         await client.query<{ oid: number; datdba: number }>(
             "SELECT oid,datdba FROM pg_catalog.pg_database WHERE datname=$1",
@@ -174,7 +223,12 @@ export const resources = async (
     return { roleOid: role?.oid ?? null, databaseOid: database?.oid ?? null };
 };
 
-/** Seal a verified candidate and terminate only its dedicated login, including sessions in other databases. */
+/**
+ * Seal a verified candidate and terminate sessions only for its dedicated role.
+ *
+ * @param client - The dedicated owner session.
+ * @param metadata - The parsed journal that identifies the candidate and its role.
+ */
 export const sealCandidate = async (
     client: pg.Client,
     metadata: DatabaseResourceMetadata,
@@ -182,6 +236,7 @@ export const sealCandidate = async (
     const owned = await resources(client, metadata);
     if (owned.databaseOid === null || owned.roleOid === null)
         throw new RecoveryDatabaseError("read_failed");
+
     await client.query(`ALTER ROLE "${metadata.role}" NOLOGIN PASSWORD NULL`);
     await client.query(
         `ALTER DATABASE "${metadata.database}" ALLOW_CONNECTIONS false`,
@@ -192,7 +247,15 @@ export const sealCandidate = async (
     );
 };
 
-/** Create only journal-owned resources; durable role markers cover a lost creation acknowledgment. */
+/**
+ * Create the restricted database and role after the resource journal is durable.
+ *
+ * @param config - The owner connection configuration.
+ * @param metadata - The allocated journal identity, updated as OIDs become known.
+ * @param metadataPath - The private journal to update after each creation step.
+ * @param password - The temporary credential for the restricted role.
+ * @param signal - The creation lifetime.
+ */
 export const createDatabaseResources = async (
     config: ReturnType<typeof configuration>,
     metadata: DatabaseResourceMetadata,
@@ -206,6 +269,8 @@ export const createDatabaseResources = async (
         }>("SHOW max_prepared_transactions");
         if (prepared.rows[0]?.max_prepared_transactions !== "0")
             throw new RecoveryDatabaseError("invalid_configuration");
+
+        // Commit the role and its ownership marker together
         await client.query("BEGIN");
         await client.query(
             `CREATE ROLE "${metadata.role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2 PASSWORD '${password}'`,
@@ -214,6 +279,8 @@ export const createDatabaseResources = async (
             `COMMENT ON ROLE "${metadata.role}" IS '${metadata.token}'`,
         );
         await client.query("COMMIT");
+
+        // Persist the role before creating the database under that owner
         metadata.roleOid = (await resources(client, metadata)).roleOid;
         await writePrivateJson(metadataPath, metadata);
         await client.query(
@@ -224,28 +291,35 @@ export const createDatabaseResources = async (
     });
 };
 
+interface ResourceAccessOptions {
+    config: ReturnType<typeof configuration>;
+    metadata: DatabaseResourceMetadata;
+    metadataPath: string;
+    signal: AbortSignal;
+    timeoutMs: number;
+    activePhase: string;
+    sealedPhase: string;
+    failureCode: "read_failed" | "target_failed";
+    queryTimeoutMs?: number;
+}
+
 /**
  * Open a verified dedicated login without handing its credential to trusted callers.
- * Each callback must settle cooperatively on the combined signal; sealing never races late writes.
+ *
+ * @param options - The private journal, verified connection and active and sealed phases.
+ * @param operation - The callback that cooperatively settles on the combined signal.
+ *
+ * @returns The callback result after the temporary login has been resealed.
  */
 export const withDatabaseResources = async <T>(
-    options: {
-        config: ReturnType<typeof configuration>;
-        metadata: DatabaseResourceMetadata;
-        metadataPath: string;
-        signal: AbortSignal;
-        timeoutMs: number;
-        activePhase: string;
-        sealedPhase: string;
-        failureCode: "read_failed" | "target_failed";
-        queryTimeoutMs?: number;
-    },
+    options: ResourceAccessOptions,
     operation: (client: pg.Client, signal: AbortSignal) => Promise<T>,
 ): Promise<T> => {
     const { config, metadata, metadataPath, timeoutMs } = options;
     if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
+
     const deadline = AbortSignal.timeout(timeoutMs);
-    const controlLifetime = AbortSignal.timeout(timeoutMs + 30_000);
+    const controlLifetime = AbortSignal.timeout(timeoutMs + CLEANUP_TIMEOUT_MS);
     let requiresSeal = false;
     try {
         return await session(config, controlLifetime, async (control) => {
@@ -255,6 +329,8 @@ export const withDatabaseResources = async <T>(
             );
             if (!locked.rows[0]?.locked)
                 throw new RecoveryDatabaseError("busy");
+
+            // Cancel the callback if the owner session that holds the lock is lost
             const lost = new AbortController();
             const controlLost = (): void => lost.abort();
             control.on("error", controlLost);
@@ -264,13 +340,16 @@ export const withDatabaseResources = async <T>(
                 lost.signal,
             ]);
             try {
-                // Seal orphaned sessions before issuing a fresh credential after process interruption.
+                // Close orphaned sessions before issuing a fresh credential
                 requiresSeal = true;
                 await sealCandidate(control, metadata);
                 metadata.phase = options.activePhase;
                 await writePrivateJson(metadataPath, metadata);
                 signal.throwIfAborted();
-                const password = randomBytes(32).toString("hex");
+
+                const password = randomBytes(RESOURCE_PASSWORD_BYTES).toString(
+                    "hex",
+                );
                 await control.query(
                     `ALTER ROLE "${metadata.role}" LOGIN PASSWORD '${password}'`,
                 );
@@ -281,6 +360,7 @@ export const withDatabaseResources = async <T>(
                 restrictedURL.pathname = `/${metadata.database}`;
                 restrictedURL.username = metadata.role;
                 restrictedURL.password = password;
+
                 return await session(
                     { ...config, url: restrictedURL },
                     signal,
@@ -288,6 +368,7 @@ export const withDatabaseResources = async <T>(
                         signal.throwIfAborted();
                         const value = await operation(client, signal);
                         signal.throwIfAborted();
+
                         return value;
                     },
                     options.queryTimeoutMs,
@@ -303,12 +384,12 @@ export const withDatabaseResources = async <T>(
             }
         });
     } catch (error) {
-        // Reacquire the private lock after losing control; a newer callback must finish before repair.
+        // Reacquire the private lock before repair so a newer callback can finish first
         if (requiresSeal) {
             try {
                 await session(
                     config,
-                    AbortSignal.timeout(30_000),
+                    AbortSignal.timeout(CLEANUP_TIMEOUT_MS),
                     async (control) => {
                         await control.query(
                             "SELECT pg_catalog.pg_advisory_lock($1,$2)",
@@ -323,6 +404,7 @@ export const withDatabaseResources = async <T>(
                 throw new RecoveryDatabaseError("cleanup_failed");
             }
         }
+
         if (options.signal.aborted)
             throw new RecoveryDatabaseError("cancelled");
         if (deadline.aborted) throw new RecoveryDatabaseError("timeout");
@@ -333,7 +415,15 @@ export const withDatabaseResources = async <T>(
     }
 };
 
-/** Dispose only the exact recorded candidate; failures retain metadata for an explicit retry after restart. */
+/**
+ * Dispose only the owned resources named in the journal.
+ *
+ * @param options - The absolute journal path, owner settings and metadata parser.
+ *
+ * @throws {RecoveryDatabaseError} If ownership or complete disposal cannot be verified.
+ *
+ * @remarks Retain metadata on failure so startup can retry.
+ */
 export const cleanupDatabaseResources = async (options: {
     metadataPath: string;
     env?: Environment;
@@ -342,6 +432,7 @@ export const cleanupDatabaseResources = async (options: {
     try {
         if (!isAbsolute(options.metadataPath))
             throw new RecoveryDatabaseError("cleanup_failed");
+
         const value = await readPrivateJson(options.metadataPath);
         if (value === null) return;
         const metadata = options.parseMetadata(value);
@@ -353,34 +444,39 @@ export const cleanupDatabaseResources = async (options: {
         )
             throw new RecoveryDatabaseError("cleanup_failed");
 
-        // Cleanup deliberately ignores the aborted restore signal, but has its own finite budget.
-        await session(config, AbortSignal.timeout(30_000), async (client) => {
-            // Session locks work outside transactions, which CREATE/DROP DATABASE require.
-            await client.query(
-                "SELECT pg_catalog.pg_advisory_lock($1,$2)",
-                metadata.lockKey,
-            );
-            const owned = await resources(client, metadata);
-            if (owned.roleOid !== null)
+        // Use a separate cleanup deadline even when the restore signal is cancelled
+        await session(
+            config,
+            AbortSignal.timeout(CLEANUP_TIMEOUT_MS),
+            async (client) => {
+                // Hold a session lock across database commands that cannot run in a transaction
                 await client.query(
-                    `ALTER ROLE "${metadata.role}" NOLOGIN PASSWORD NULL`,
+                    "SELECT pg_catalog.pg_advisory_lock($1,$2)",
+                    metadata.lockKey,
                 );
-            if (owned.roleOid !== null)
-                await client.query(
-                    "SELECT pg_catalog.pg_terminate_backend(pid) FROM pg_catalog.pg_stat_activity WHERE usesysid=$1",
-                    [owned.roleOid],
-                );
-            if (owned.databaseOid !== null) {
-                await client.query(
-                    `ALTER DATABASE "${metadata.database}" ALLOW_CONNECTIONS false`,
-                );
-                await client.query(
-                    `DROP DATABASE "${metadata.database}" WITH (FORCE)`,
-                );
-            }
-            if (owned.roleOid !== null)
-                await client.query(`DROP ROLE "${metadata.role}"`);
-        });
+                const owned = await resources(client, metadata);
+                if (owned.roleOid !== null)
+                    await client.query(
+                        `ALTER ROLE "${metadata.role}" NOLOGIN PASSWORD NULL`,
+                    );
+                if (owned.roleOid !== null)
+                    await client.query(
+                        "SELECT pg_catalog.pg_terminate_backend(pid) FROM pg_catalog.pg_stat_activity WHERE usesysid=$1",
+                        [owned.roleOid],
+                    );
+                if (owned.databaseOid !== null) {
+                    await client.query(
+                        `ALTER DATABASE "${metadata.database}" ALLOW_CONNECTIONS false`,
+                    );
+                    await client.query(
+                        `DROP DATABASE "${metadata.database}" WITH (FORCE)`,
+                    );
+                }
+                if (owned.roleOid !== null)
+                    await client.query(`DROP ROLE "${metadata.role}"`);
+            },
+        );
+
         await rm(options.metadataPath, { force: true });
     } catch {
         throw new RecoveryDatabaseError("cleanup_failed");

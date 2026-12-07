@@ -1,9 +1,14 @@
+import type { JSX } from "react";
 import { FormGrid } from "../../forms/form-layout";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
 import type { FireScenarioState } from "./use-scenario";
 
-export function SuperInputs({ state }: { state: FireScenarioState }) {
+export const SuperInputs = ({
+    state,
+}: {
+    state: FireScenarioState;
+}): JSX.Element => {
     const {
         settings,
         update,
@@ -28,6 +33,7 @@ export function SuperInputs({ state }: { state: FireScenarioState }) {
                 checked={settings.includeSuper}
                 onChange={(value) => update("includeSuper", value)}
             />
+
             {settings.includeSuper && (
                 <FormGrid>
                     <PlanningNumber
@@ -35,6 +41,7 @@ export function SuperInputs({ state }: { state: FireScenarioState }) {
                         value={superBalance}
                         onValueChange={setSuperBalance}
                     />
+
                     <PlanningNumber
                         label="Annual net super contribution (AUD)"
                         value={superContribution}
@@ -45,4 +52,4 @@ export function SuperInputs({ state }: { state: FireScenarioState }) {
             )}
         </>
     );
-}
+};

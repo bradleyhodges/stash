@@ -10,14 +10,13 @@ import {
     it,
     vi,
 } from "vitest";
-
-import { EmploymentForm } from "../../app/components/income/employment/employment-form";
-import { IncomePage } from "../../app/components/income/income-page";
+import { IncomePage } from "../../app/components/income";
+import { EmploymentForm } from "../../app/components/income/employment/form";
+import { RentalForm } from "../../app/components/income/rental/form";
 import { RentalPaymentDetails } from "../../app/components/income/rental/payment-status";
-import { RentalForm } from "../../app/components/income/rental/rental-form";
 import { AccountField } from "../../app/components/income/shared/account-field";
 import { TargetField } from "../../app/components/income/shared/target-field";
-import { StripeSection } from "../../app/components/income/stripe/section";
+import { StripeSection } from "../../app/components/income/stripe";
 import type {
     Employment,
     IncomeReceipts,

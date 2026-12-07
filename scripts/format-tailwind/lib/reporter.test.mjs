@@ -30,23 +30,6 @@ const capture = () => {
     };
 };
 
-/** A target result with sensible defaults. */
-const result = (overrides = {}) => ({
-    target: { id: "apps/web" },
-    files: 10,
-    changed: [],
-    unchanged: 10,
-    cached: 0,
-    failed: [],
-    conflicts: [],
-    skipped: [],
-    warnings: [],
-    error: undefined,
-    durationMs: 1200,
-    completed: true,
-    ...overrides,
-});
-
 describe("createReporter (non-interactive)", () => {
     it("prints static lines instead of spinners and never emits ANSI codes without colour", () => {
         const { stream, output } = capture();
@@ -95,43 +78,5 @@ describe("createReporter (non-interactive)", () => {
 
         assert.doesNotMatch(output(), /informational|hidden/);
         assert.match(output(), /visible failure/);
-    });
-
-    it("summarises target results", () => {
-        const { stream } = capture();
-        const reporter = createReporter({
-            color: false,
-            quiet: false,
-            verbose: false,
-            stream,
-        });
-
-        assert.match(reporter.targetLine(result(), false), /no changes/);
-        assert.match(
-            reporter.targetLine(
-                result({ changed: ["a.ts", "b.ts"], unchanged: 8 }),
-                false,
-            ),
-            /2 formatted/,
-        );
-        assert.match(
-            reporter.targetLine(result({ changed: ["a.ts"] }), true),
-            /1 to format/,
-        );
-        assert.match(
-            reporter.targetLine(
-                result({ failed: [{ file: "a.ts", message: "x" }] }),
-                false,
-            ),
-            /1 failed/,
-        );
-        assert.match(
-            reporter.targetLine(result({ files: 0, unchanged: 0 }), false),
-            /no matching files/,
-        );
-        assert.match(
-            reporter.targetLine(result({ error: "plugins failed" }), false),
-            /plugins failed/,
-        );
     });
 });

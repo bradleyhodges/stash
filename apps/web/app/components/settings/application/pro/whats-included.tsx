@@ -39,7 +39,7 @@ export const WhatsIncluded = (): ReactElement => (
             </FeatureCard>
         </ul>
 
-        <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm leading-5 lg:mt-18">
+        <p className="flex items-center justify-center gap-2 text-sm leading-5 text-muted-foreground lg:mt-18">
             <IconHeart
                 aria-hidden="true"
                 stroke={2.5}
@@ -65,10 +65,10 @@ const FeatureCard = ({
     description,
     children,
 }: FeatureCardProps): ReactElement => (
-    <li className="border-kumo-line bg-card text-card-foreground min-w-0 rounded-xl border p-1">
+    <li className="min-w-0 rounded-xl border border-kumo-line bg-card p-1 text-card-foreground">
         <div
             aria-hidden="true"
-            className="from-primary/5 via-kumo-elevated to-primary/5 dark:from-primary/10 dark:via-kumo-recessed dark:to-primary/10 @container flex h-32 items-center justify-center rounded-lg bg-linear-to-br lg:h-40"
+            className="@container flex h-32 items-center justify-center rounded-lg bg-linear-to-br from-primary/5 via-kumo-elevated to-primary/5 lg:h-40 dark:from-primary/10 dark:via-kumo-recessed dark:to-primary/10"
         >
             {children}
         </div>
@@ -78,7 +78,7 @@ const FeatureCard = ({
                 {title}
             </h3>
 
-            <p className="text-kumo-default/80 text-base leading-5">
+            <p className="text-base leading-5 text-kumo-default/80">
                 {description}
             </p>
         </div>
@@ -90,13 +90,13 @@ const MarketPreview = (): ReactElement => {
     const gradientId = useId();
 
     return (
-        <div className="border-kumo-hairline bg-card text-card-foreground relative h-26 w-full max-w-sm overflow-hidden rounded-lg border tabular-nums shadow-[0_5px_16px_-5px_rgb(15_23_42/0.18)]">
+        <div className="relative h-26 w-full max-w-sm overflow-hidden rounded-lg border border-kumo-hairline bg-card text-card-foreground tabular-nums shadow-[0_5px_16px_-5px_rgb(15_23_42/0.18)]">
             <div className="absolute top-3 left-3 z-10">
                 <p className="flex flex-row items-center gap-0.5 text-xs font-bold">
                     <span className="text-kumo-subtle">USD</span>{" "}
                     <IconArrowNarrowRight
                         stroke={2}
-                        className="text-primary-600/80 size-3.5"
+                        className="size-3.5 text-primary-600/80"
                     />{" "}
                     <span className="text-primary-800">AUD</span>
                 </p>
@@ -115,7 +115,7 @@ const MarketPreview = (): ReactElement => {
             <svg
                 viewBox="0 0 332 68"
                 preserveAspectRatio="none"
-                className="text-primary absolute inset-x-0 bottom-0 h-16 w-full dark:text-blue-400"
+                className="absolute inset-x-0 bottom-0 h-16 w-full text-primary dark:text-blue-400"
             >
                 <title>Example exchange rate</title>
 
@@ -150,18 +150,18 @@ const MarketPreview = (): ReactElement => {
 };
 
 const BackupPreview = (): ReactElement => (
-    <div className="border-kumo-hairline bg-card text-card-foreground flex w-full max-w-sm flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-5 py-4 shadow-[0_5px_16px_-5px_rgb(15_23_42/0.18)]">
-        <span className="text-primary relative grid size-10 shrink-0 place-items-center dark:text-blue-400">
+    <div className="flex w-full max-w-sm flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-kumo-hairline bg-card px-5 py-4 text-card-foreground shadow-[0_5px_16px_-5px_rgb(15_23_42/0.18)]">
+        <span className="relative grid size-10 shrink-0 place-items-center text-primary dark:text-blue-400">
             <IconCloudCheck stroke={2} className="size-full" />
         </span>
 
         <div className="flex-1 space-y-0.5">
             <p className="text-sm leading-5 font-semibold">Backup complete</p>
 
-            <p className="text-muted-foreground text-xs">Today, 8:42 am</p>
+            <p className="text-xs text-muted-foreground">Today, 8:42 am</p>
         </div>
 
-        <span className="text-kumo-default/80 flex w-full items-center gap-1 pl-13 text-xs @min-[17rem]:w-auto @min-[17rem]:pl-0">
+        <span className="flex w-full items-center gap-1 pl-13 text-xs text-kumo-default/80 @min-[17rem]:w-auto @min-[17rem]:pl-0">
             <IconLock className="size-4" stroke={1.6} />
 
             <span>Encrypted</span>
@@ -174,7 +174,7 @@ const UptimePreview = (): ReactElement => {
     const patternId = useId();
 
     return (
-        <div className="border-kumo-hairline bg-card text-card-foreground w-full max-w-sm space-y-4 rounded-lg border px-5 py-4 shadow-[0_5px_16px_-5px_rgb(15_23_42/0.18)]">
+        <div className="w-full max-w-sm space-y-4 rounded-lg border border-kumo-hairline bg-card px-5 py-4 text-card-foreground shadow-[0_5px_16px_-5px_rgb(15_23_42/0.18)]">
             <div className="flex items-center justify-between text-sm font-semibold">
                 <span className="flex items-center gap-2">
                     <span className="size-2.5 rounded-full bg-green-500" />

@@ -12,7 +12,7 @@ export const creditCardMinimum = (
     const owing = decimalUnits(balance, 2);
     const baseline = decimalUnits(floor ?? 0, 2);
 
-    // Four decimal places of percentage precision give a denominator of one million.
+    // Four decimal places of percentage precision give a denominator of one million
     let payment = (owing * decimalUnits(percentage, 4) + 500_000n) / 1_000_000n;
     if (payment < baseline) payment = baseline;
     if (payment > owing) payment = owing;

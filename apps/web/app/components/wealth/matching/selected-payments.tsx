@@ -1,7 +1,7 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import {
@@ -10,13 +10,18 @@ import {
     type TransactionIdentity,
 } from "@repo/shared/budget-matching/types";
 import { IconTags } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useId } from "react";
-
 import type { Transaction } from "@/lib/transactions/types";
-
 import { PaymentChoice } from "./payment-choice";
 
-export function SelectedPayments({
+/**
+ * Shows chosen payments even when their transaction details are deferred or fail to load.
+ *
+ * @param props - Saved and selected identities, loaded details and actions for retry or
+ *   selection.
+ */
+export const SelectedPayments = ({
     identities,
     rows,
     selected,
@@ -38,7 +43,7 @@ export function SelectedPayments({
         checked: boolean,
         row?: Transaction,
     ) => void;
-}) {
+}): JSX.Element | null => {
     const id = useId();
     if (!identities.length) return null;
     const selectedKeys = new Set(selected.map(billTransactionKey));
@@ -50,6 +55,7 @@ export function SelectedPayments({
                 className="flex flex-row items-center gap-1 text-sm! font-semibold text-[#32373d]"
             >
                 <IconTags stroke={2} className="size-5" />
+
                 <span>Previously selected payments</span>
             </h3>
 
@@ -102,6 +108,7 @@ export function SelectedPayments({
                                     onToggle(identity, value === true)
                                 }
                             />
+
                             <span className="min-w-0 text-sm">
                                 {detailsDeferred ? (
                                     "Details load after reducing the selection"
@@ -118,6 +125,7 @@ export function SelectedPayments({
                                 ) : (
                                     "Payment details could not be loaded"
                                 )}
+
                                 {unavailable && (
                                     <span className="mt-1 block text-xs text-kumo-subtle">
                                         This payment is no longer available.
@@ -135,6 +143,7 @@ export function SelectedPayments({
                     <p role="alert" className="text-sm text-destructive">
                         {error.message}
                     </p>
+
                     <Button variant="secondary" onClick={onRetry}>
                         Retry selected payments
                     </Button>
@@ -142,4 +151,4 @@ export function SelectedPayments({
             )}
         </section>
     );
-}
+};

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
-
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { redbarkCommand } from "@repo/database/redbark/commands";
 import { configuredFetch } from "@repo/network";
@@ -13,7 +12,10 @@ import { ConsumerError } from "./model.ts";
 import { createStore } from "./store.ts";
 import { consume } from "./worker.ts";
 
-const configuration = z.object({
+const REDBARK_ORIGIN = "https://api.redbark.com";
+const DEFAULT_BASE_URL = `${REDBARK_ORIGIN}/v2`;
+
+const CONFIGURATION_SCHEMA = z.object({
     apiKey: z.string().min(1),
     baseUrl: z
         .url()
@@ -21,7 +23,7 @@ const configuration = z.object({
             const url = new URL(value);
 
             return (
-                url.origin === "https://api.redbark.com" &&
+                url.origin === REDBARK_ORIGIN &&
                 /^\/v2\/?$/.test(url.pathname) &&
                 !url.search &&
                 !url.hash &&
@@ -29,19 +31,36 @@ const configuration = z.object({
                 !url.password
             );
         })
-        .default("https://api.redbark.com/v2"),
+        .default(DEFAULT_BASE_URL),
 });
 
-/** Retain the domain lease and checkpoints underneath the scheduler's shared group. */
-export async function runRedbark(
+type RunOutcome = Awaited<ReturnType<typeof consume>> & {
+    skippedReason?: string;
+};
+
+/**
+ * Run Redbark discovery or drain its saved work using the instance credential.
+ *
+ * @param enqueue - Enables new discovery when the persisted queue permits it.
+ * @param context - The scheduler's cancellation and diagnostic run identity.
+ *
+ * @returns The worker outcome or a skip before claiming work when no key is configured.
+ *
+ * @throws {ConsumerError} If the configuration could send credentials off the official API.
+ */
+export const runRedbark = async (
     enqueue: boolean,
-    { signal, runId }: Parameters<JobDefinition["run"]>[0],
-) {
+    context: Parameters<JobDefinition["run"]>[0],
+): Promise<RunOutcome> => {
+    const { signal, runId } = context;
+
     signal.throwIfAborted();
     const instance = await getInstanceConfig();
     if (!instance.redbark_api_key)
         return { status: "complete", skippedReason: "not_configured" };
-    const parsed = configuration.safeParse({
+
+    // Validate the destination before constructing a credentialed client
+    const parsed = CONFIGURATION_SCHEMA.safeParse({
         apiKey: instance.redbark_api_key,
         baseUrl: process.env.REDBARK_API_BASE_URL,
     });
@@ -58,6 +77,7 @@ export async function runRedbark(
         fetch: configuredFetch,
     });
 
+    // Carry both credential hashes so the worker can respect older persisted cooldowns
     return consume({
         client,
         credentialId: createHash("sha512")
@@ -76,4 +96,4 @@ export async function runRedbark(
             [parsed.data.apiKey],
         ),
     });
-}
+};

@@ -5,7 +5,6 @@ import { configuredFetch, withConfiguredHttpsAgent } from "@repo/network";
 import { tlsErrorCause } from "@repo/network/tls";
 import webpush from "web-push";
 import { z } from "zod/v4";
-
 import { emailProps, type Payload } from "./message";
 import {
     type NotificationFailureReporter,
@@ -19,6 +18,16 @@ import {
     subscriptionSchema,
 } from "./schemas";
 
+const MINIMUM_RETRY_SECONDS = 60;
+
+const MAXIMUM_RETRY_SECONDS = 86_400;
+
+const REQUEST_TIMEOUT_MS = 12_000;
+
+const PUSH_TIMEOUT_MS = 10_000;
+
+const TWILIO_ACCOUNTS_URL = "https://api.twilio.com/2010-04-01/Accounts";
+
 export interface DeliveryResult {
     status: "accepted" | "pending" | "failed" | "uncertain" | "cancelled";
     code?: string;
@@ -26,41 +35,7 @@ export interface DeliveryResult {
     retrySeconds?: number;
     expiredDevice?: boolean;
 }
-/** Convert a provider retry hint to seconds within the queue's supported interval. */
-const retryDelay = (header: string | null): number => {
-    const value = header?.trim() ?? "";
-    const seconds = /^\d+(?:\.\d+)?$/.test(value)
-        ? Number(value)
-        : (Date.parse(value) - Date.now()) / 1000;
 
-    return Number.isNaN(seconds)
-        ? 60
-        : Math.max(60, Math.min(86400, Math.ceil(seconds)));
-};
-
-/** Classify provider responses without retrying a request that may have succeeded. */
-export const responseResult = (
-    status: number,
-    retryAfter: string | null = null,
-): DeliveryResult => {
-    if (status >= 200 && status < 300) return { status: "accepted" };
-    if (status === 429)
-        return {
-            status: "pending",
-            code: "provider_rate_limited",
-            retrySeconds: retryDelay(retryAfter),
-        };
-    if (status >= 500)
-        return { status: "uncertain", code: "provider_response_uncertain" };
-
-    return {
-        status: "failed",
-        code:
-            status === 401 || status === 403
-                ? "provider_credentials_rejected"
-                : "provider_request_rejected",
-    };
-};
 export interface DeliveryInput {
     id: string;
     attempt?: number;
@@ -71,27 +46,42 @@ export interface DeliveryInput {
     credential: string;
     pushPrivateKey?: string;
 }
+
 export interface TransportDependencies {
     request: typeof fetch;
     push: typeof webpush.sendNotification;
     reportFailure?: NotificationFailureReporter;
 }
 
-/** Only fixed provider hosts are contacted; redirects are never followed. */
-export async function deliver(
+/**
+ * Sends the notification through its configured provider without following redirects.
+ *
+ * @param input - The validated queue message, destination and credentials.
+ * @param signal - The worker's cancellation boundary.
+ * @param deps - Optional transport and logging dependencies for isolated tests.
+ *
+ * @returns The outcome needed to update the queue and any expired push device.
+ */
+export const deliver = async (
     input: DeliveryInput,
     signal: AbortSignal,
     deps?: TransportDependencies,
-): Promise<DeliveryResult> {
+): Promise<DeliveryResult> => {
     if (signal.aborted)
         return {
             status: "pending",
             code: "delivery_deferred",
-            retrySeconds: 60,
+            retrySeconds: MINIMUM_RETRY_SECONDS,
         };
-    const combined = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+
+    // Keep provider work inside the worker's cancellation boundary and request budget
+    const combined = AbortSignal.any([
+        signal,
+        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    ]);
     const request = deps?.request ?? configuredFetch;
     const { app, payload } = input;
+
     /** Provider errors must not carry destinations, message content or credentials into logs. */
     const reportFailure = (
         error: unknown,
@@ -125,13 +115,16 @@ export async function deliver(
             deps?.reportFailure,
         );
     };
+
     let response: Response;
+
     try {
         if (input.channel === "push") {
             const subscription = subscriptionSchema.parse(
                 JSON.parse(input.recipient),
             );
-            // The service worker renders a fixed preview from the destination.
+
+            // The service worker renders a fixed preview from the destination
             const body = JSON.stringify({
                 title: app.title,
                 path: payload.path,
@@ -143,11 +136,12 @@ export async function deliver(
                     publicKey: app.vapidPublicKey,
                     privateKey: input.pushPrivateKey ?? "",
                 },
-                timeout: 10_000,
+                timeout: PUSH_TIMEOUT_MS,
                 TTL: 3600,
                 urgency: "normal",
                 topic: input.id.replaceAll("-", "").slice(0, 32),
             };
+
             if (deps) await deps.push(subscription, body, options);
             else
                 await withConfiguredHttpsAgent(
@@ -162,10 +156,12 @@ export async function deliver(
 
             return { status: "accepted" };
         }
+
         if (input.channel === "email") {
             const recipient = z.email().safeParse(input.recipient);
             if (!recipient.success)
                 return { status: "failed", code: "email_address_missing" };
+
             response = await sendNotificationEmail(
                 {
                     token: input.credential,
@@ -183,6 +179,8 @@ export async function deliver(
             url.searchParams.set("wait", "true");
             if (discord.discordThreadId)
                 url.searchParams.set("thread_id", discord.discordThreadId);
+
+            // Disable parsing of mentions in message text and allow only the configured role
             const role = discord.discordUseMentions
                 ? discord.discordRoleId
                 : "";
@@ -209,8 +207,9 @@ export async function deliver(
         } else {
             if (!/^\+[1-9]\d{7,14}$/.test(input.recipient))
                 return { status: "failed", code: "phone_number_missing" };
+
             response = await request(
-                `https://api.twilio.com/2010-04-01/Accounts/${app.twilioAccountSid}/Messages.json`,
+                `${TWILIO_ACCOUNTS_URL}/${app.twilioAccountSid}/Messages.json`,
                 {
                     method: "POST",
                     redirect: "error",
@@ -228,13 +227,15 @@ export async function deliver(
                 },
             );
         }
+
         const result = responseResult(
             response.status,
             response.headers.get("retry-after"),
         );
         if (result.status !== "accepted")
             reportFailure(new Error(result.code), result, response.status);
-        // Provider response bodies can contain addresses, message contents or secrets. Do not log them.
+
+        // Discard provider bodies without reading private addresses, content or secrets
         await response.body?.cancel();
 
         return result;
@@ -248,6 +249,7 @@ export async function deliver(
 
             return result;
         }
+
         if (
             input.channel === "push" &&
             typeof error === "object" &&
@@ -263,13 +265,14 @@ export async function deliver(
                 };
 
             const result = responseResult(error.statusCode);
-            // Web Push's error message may contain its entire provider response body.
+
+            // Web Push errors can embed the entire provider response body
             reportFailure(new Error(result.code), result, error.statusCode);
 
             return result;
         }
 
-        // The request may have reached the provider. Blind retries could duplicate paid SMS.
+        // Mark an unanswered request uncertain because another attempt could duplicate a paid SMS
         const result: DeliveryResult = {
             status: "uncertain",
             code: tlsErrorCause(error)
@@ -280,4 +283,46 @@ export async function deliver(
 
         return result;
     }
-}
+};
+
+/** Classify provider responses without retrying a request that may have succeeded. */
+export const responseResult = (
+    status: number,
+    retryAfter: string | null = null,
+): DeliveryResult => {
+    if (status >= 200 && status < 300) return { status: "accepted" };
+
+    if (status === 429)
+        return {
+            status: "pending",
+            code: "provider_rate_limited",
+            retrySeconds: retryDelay(retryAfter),
+        };
+
+    if (status >= 500)
+        return { status: "uncertain", code: "provider_response_uncertain" };
+
+    return {
+        status: "failed",
+        code:
+            status === 401 || status === 403
+                ? "provider_credentials_rejected"
+                : "provider_request_rejected",
+    };
+};
+
+/** Bounds an HTTP Retry-After delay to the interval supported by the queue. */
+const retryDelay = (header: string | null): number => {
+    // Providers can report delta seconds or an absolute HTTP date
+    const value = header?.trim() ?? "";
+    const seconds = /^\d+(?:\.\d+)?$/.test(value)
+        ? Number(value)
+        : (Date.parse(value) - Date.now()) / 1000;
+
+    return Number.isNaN(seconds)
+        ? MINIMUM_RETRY_SECONDS
+        : Math.max(
+              MINIMUM_RETRY_SECONDS,
+              Math.min(MAXIMUM_RETRY_SECONDS, Math.ceil(seconds)),
+          );
+};

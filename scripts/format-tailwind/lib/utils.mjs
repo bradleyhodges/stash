@@ -360,7 +360,7 @@ export const plural = (count, singular, plural = `${singular}s`) =>
  * @param {string} b - Second string.
  * @returns {number} Minimum number of single-character edits.
  */
-export const editDistance = (a, b) => {
+const editDistance = (a, b) => {
     if (a === b) return 0;
     if (!a.length) return b.length;
     if (!b.length) return a.length;

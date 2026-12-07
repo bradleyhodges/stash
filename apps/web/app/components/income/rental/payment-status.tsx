@@ -1,16 +1,31 @@
 "use client";
 
 import type { RentalPaymentStatus } from "@repo/database/income/rental-payments";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
-import { useQuery } from "@tanstack/react-query";
-
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
-
 import { TextLink } from "../../wealth/shared/text-link";
 
-/** Load visible rental statuses in request-sized groups using one cancellation signal. */
-export function useRentalPayments(ids: string[]) {
+const RENTAL_IDS_PER_REQUEST = 50;
+const RENTAL_PAYMENT_STALE_TIME_MS = 30_000;
+
+interface RentalPaymentResult {
+    timezone: string;
+    statuses: RentalPaymentStatus[];
+}
+
+/**
+ * Loads visible rental statuses in bounded batches with one cancellation signal.
+ *
+ * @param ids - The public IDs for the currently visible rental agreements.
+ *
+ * @returns The query for the merged statuses and reporting time zone.
+ */
+export const useRentalPayments = (
+    ids: string[],
+): UseQueryResult<RentalPaymentResult> => {
     const selected = [...new Set(ids)].sort();
 
     return useQuery({
@@ -18,32 +33,38 @@ export function useRentalPayments(ids: string[]) {
         queryFn: async ({ signal }) => {
             const statuses: RentalPaymentStatus[] = [];
             let timezone: string | undefined;
-            // A group of 50 rental identifiers stays below common request URL limits.
-            for (let start = 0; start < selected.length; start += 50) {
-                const batch = selected.slice(start, start + 50).join(",");
+
+            // Keep each URL short and stop before starting another batch if a request fails
+            for (
+                let start = 0;
+                start < selected.length;
+                start += RENTAL_IDS_PER_REQUEST
+            ) {
+                const batch = selected
+                    .slice(start, start + RENTAL_IDS_PER_REQUEST)
+                    .join(",");
                 const response = await fetch(
                     `/api/income/rental-payments?ids=${encodeURIComponent(batch)}`,
                     { signal, cache: "no-store" },
                 );
                 if (!response.ok)
                     throw new Error("Rent payment status could not be loaded.");
-                const body: {
-                    timezone: string;
-                    statuses: RentalPaymentStatus[];
-                } = await response.json();
+
+                const body: RentalPaymentResult = await response.json();
                 timezone ??= body.timezone;
                 statuses.push(...body.statuses);
             }
+
             if (timezone === undefined)
                 throw new Error("Choose a rental agreement to load payments.");
 
             return { timezone, statuses };
         },
         enabled: ids.length > 0,
-        staleTime: 30_000,
+        staleTime: RENTAL_PAYMENT_STALE_TIME_MS,
         retry: false,
     });
-}
+};
 
 /** Choose the agreement summary in the same order that a payment needs attention. */
 const rentalPaymentSummary = (status: RentalPaymentStatus): string => {
@@ -77,6 +98,7 @@ export const RentalPaymentDetails = ({
             <summary className="cursor-pointer rounded-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
                 {rentalPaymentSummary(status)}
             </summary>
+
             <div className="mt-2 space-y-2 text-kumo-subtle">
                 {status.reviewReason && (
                     <p>
@@ -84,6 +106,7 @@ export const RentalPaymentDetails = ({
                         paused until this can be checked.
                     </p>
                 )}
+
                 <p>
                     Tracking from {dateLabel(status.trackingFrom)} through{" "}
                     {dateLabel(status.checkedThrough)} ({timezone}).{" "}
@@ -92,6 +115,7 @@ export const RentalPaymentDetails = ({
                     Earlier receipts are excluded; edit the payment start date
                     to include rent paid in advance.
                 </p>
+
                 <p>
                     {money(status.received, status.currency)} matched against{" "}
                     {money(status.expected, status.currency)} scheduled.
@@ -99,6 +123,7 @@ export const RentalPaymentDetails = ({
                     reversals reduce coverage. Processing fees do not reduce
                     rent paid.
                 </p>
+
                 {status.lastSyncedAt && (
                     <p>
                         Oldest completed source sync:{" "}
@@ -112,12 +137,14 @@ export const RentalPaymentDetails = ({
                         within the last 24 hours.
                     </p>
                 )}
+
                 {status.oldestUnpaidDue && (
                     <p>
                         Oldest unpaid due date:{" "}
                         {dateLabel(status.oldestUnpaidDue)}.
                     </p>
                 )}
+
                 {status.unassignedReversals > 0 && (
                     <p>
                         {status.unassignedReversals} Stripe reversal(s) in the
@@ -125,6 +152,7 @@ export const RentalPaymentDetails = ({
                         be confirmed.
                     </p>
                 )}
+
                 {status.payments.length ? (
                     <ul
                         className="space-y-1"
@@ -143,6 +171,7 @@ export const RentalPaymentDetails = ({
                                               status.currency,
                                           )}
                                 </span>
+
                                 {payment.description && (
                                     <span className="block wrap-break-word">
                                         {payment.description}
@@ -157,6 +186,7 @@ export const RentalPaymentDetails = ({
                         period.
                     </p>
                 )}
+
                 {status.paymentCount > status.payments.length && (
                     <p>
                         Showing the latest {status.payments.length} of{" "}
@@ -164,11 +194,13 @@ export const RentalPaymentDetails = ({
                         every payment in the tracking period.
                     </p>
                 )}
+
                 <p>
                     Based on saved transactions. Pending payments, missing
                     history and delayed feeds may change this result. Unmatched
                     reversals need a matching rule or receipt assignment.
                 </p>
+
                 <TextLink href="/income?section=receipts">
                     Review received payments
                 </TextLink>
@@ -177,25 +209,24 @@ export const RentalPaymentDetails = ({
     );
 };
 
-export function RentalPaymentLoadState({
+/** Surfaces a rental payment load failure while giving the user a retry action. */
+export const RentalPaymentLoadState = ({
     error,
     retry,
 }: {
     error: Error | null;
     retry: () => void;
-}) {
-    return (
-        <p className="text-sm text-kumo-subtle">
-            {error ? (
-                <>
-                    Rent payment status could not be loaded.{" "}
-                    <Button variant="ghost" onClick={retry}>
-                        Retry
-                    </Button>
-                </>
-            ) : (
-                "Checking matched rent payments…"
-            )}
-        </p>
-    );
-}
+}): ReactElement => (
+    <p className="text-sm text-kumo-subtle">
+        {error ? (
+            <>
+                Rent payment status could not be loaded.{" "}
+                <Button variant="ghost" onClick={retry}>
+                    Retry
+                </Button>
+            </>
+        ) : (
+            "Checking matched rent payments…"
+        )}
+    </p>
+);

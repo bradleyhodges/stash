@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { createDialogHandle } from "@repo/design-system/components/dialog";
 import {
     DropdownMenu,
@@ -8,7 +9,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Tooltip,
     TooltipContent,
@@ -16,13 +16,13 @@ import {
 } from "@repo/design-system/components/tooltip";
 import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
 import { IconArchive, IconDots, IconPencil } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useId, useRef, useState } from "react";
-
 import { ArchiveBudgetItemDialog } from "./archive-item-dialog";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
 
-const sourceSettings = {
+const SOURCE_SETTINGS = {
     employment: "Income",
     rental: "Income",
     liability: "Liabilities",
@@ -30,14 +30,18 @@ const sourceSettings = {
 } satisfies Record<RoutedEntry["source"], string>;
 
 /** Dialogs live outside the menu so closing it cannot unmount the active form. */
-export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
+export const BudgetGridRowActions = ({
+    entry,
+}: {
+    entry: RoutedEntry;
+}): JSX.Element => {
     const editor = useBudgetEditor();
     const actionTrigger = useRef<HTMLButtonElement>(null);
     const archiveHelpId = useId();
     const [editDialog] = useState(() => createDialogHandle());
     const [archiveDialog] = useState(() => createDialogHandle());
     const canArchive = entry.source === "budget" && Boolean(entry.budget);
-    const archiveReason = `Archive this item in the ${sourceSettings[entry.source]} settings.`;
+    const archiveReason = `Archive this item in the ${SOURCE_SETTINGS[entry.source]} settings.`;
 
     return (
         <div className="flex items-center gap-1">
@@ -59,6 +63,7 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
                         className="size-5 shrink-0 opacity-60"
                     />
                 </DropdownMenuTrigger>
+
                 <DropdownMenuContent
                     side="top"
                     align="end"
@@ -68,7 +73,9 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
                         <IconPencil aria-hidden="true" className="size-4" />
                         Modify
                     </DropdownMenuItem>
+
                     <DropdownMenuSeparator />
+
                     {canArchive ? (
                         <DropdownMenuItem
                             variant="destructive"
@@ -99,6 +106,7 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
                                 />
                                 Archive
                             </TooltipTrigger>
+
                             <TooltipContent
                                 id={archiveHelpId}
                                 role="tooltip"
@@ -110,11 +118,13 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
                     )}
                 </DropdownMenuContent>
             </DropdownMenu>
+
             <BudgetItemDialog
                 entry={entry}
                 handle={editDialog}
                 finalFocus={actionTrigger}
             />
+
             {canArchive && (
                 <ArchiveBudgetItemDialog
                     entry={entry}
@@ -124,4 +134,4 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
             )}
         </div>
     );
-}
+};

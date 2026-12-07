@@ -20,6 +20,7 @@ import type {
     RuleRow,
     StripeRow,
 } from "./projections";
+/** Shape employer references with the public business identifiers. */
 export const employerDto = (r: EmployerRow): Employer => ({
     id: r.id,
     href: recordHref("employer", r.id),
@@ -28,10 +29,11 @@ export const employerDto = (r: EmployerRow): Employer => ({
     domain: r.domain,
     shared: r.user === null,
 });
-export function employmentDto(
+/** Shape employment details with the authorized employer reference and pay schedule. */
+export const employmentDto = (
     r: EmploymentRow,
     employers: Employer[],
-): Employment {
+): Employment => {
     const employer = employers.find((e) => e.id === r.employer) ?? null;
 
     return {
@@ -74,8 +76,10 @@ export function employmentDto(
         salarySacrificeFrequency: r.au_salary_sacrifice_frequency,
         voluntarySuperAmount: r.au_voluntary_super_amount,
     };
-}
-export function rentalDto(r: RentalRow, propertyName: string): RentalIncome {
+};
+
+/** Shape a rental record with its payment terms and property display name. */
+export const rentalDto = (r: RentalRow, propertyName: string): RentalIncome => {
     return {
         id: r.id,
         href: recordHref("rental", r.id),
@@ -101,11 +105,13 @@ export function rentalDto(r: RentalRow, propertyName: string): RentalIncome {
                 ? r.payment_provider
                 : undefined,
     };
-}
-export function ruleDto(
+};
+
+/** Map a stored rule to the public target and resolve legacy Stripe scopes. */
+export const ruleDto = (
     r: RuleRow,
     stripe: Pick<StripeRow, "id">[] = [],
-): IncomeRule {
+): IncomeRule => {
     if (!["employment", "rental", "transfer"].includes(r.target_type))
         throw new DomainError("Income target is invalid", 503);
     const connections =
@@ -153,8 +159,10 @@ export function ruleDto(
                   },
         enabled: r.enabled,
     };
-}
-export function stripeDto(r: StripeRow): StripeConnection {
+};
+
+/** Expose connection health and scheduling without the stored Stripe key. */
+export const stripeDto = (r: StripeRow): StripeConnection => {
     return {
         id: r.id,
         href: recordHref("stripe", r.id),
@@ -169,8 +177,12 @@ export function stripeDto(r: StripeRow): StripeConnection {
         syncing:
             r.lease_until !== null && Date.parse(r.lease_until) > Date.now(),
     };
-}
-export function accountDto(row: AccountRow): IncomeState["accounts"][number] {
+};
+
+/** Shape an account choice with its institution and display name. */
+export const accountDto = (
+    row: AccountRow,
+): IncomeState["accounts"][number] => {
     return {
         id: row.id,
         href: recordHref("account", row.id),
@@ -180,14 +192,16 @@ export function accountDto(row: AccountRow): IncomeState["accounts"][number] {
         institutionLogo: row.institution_logo,
         currency: (row.currency ?? "UNKNOWN").toUpperCase(),
     };
-}
-export function propertyDto(
+};
+
+/** Shape a property choice with its display name and currency. */
+export const propertyDto = (
     row: PropertyRow,
-): IncomeState["properties"][number] {
+): IncomeState["properties"][number] => {
     return {
         id: row.id,
         href: recordHref("property", row.id),
         name: row.name ?? "Property",
         currency: row.currency,
     };
-}
+};

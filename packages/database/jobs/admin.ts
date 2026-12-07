@@ -18,16 +18,32 @@ interface RunRow {
     cancel_requested_at: string | null;
 }
 
-export async function assertAdministrator(actor: string): Promise<void> {
+/** Checks the current administrator role using the database. */
+export const assertAdministrator = async (actor: string): Promise<void> => {
     await inTransaction((sql) => administrator(sql, actor));
-}
+};
 
-export function createJobAdministration(
+type JobHistory = {
+    schedules: (ScheduleRow &
+        Pick<JobMetadata, "label" | "description" | "timeoutMs">)[];
+    runs: RunRow[];
+    nextCursor: string | null;
+};
+
+type JobAdministration = {
+    read(actor: string, input?: unknown): Promise<JobHistory>;
+    command(actor: string, input: unknown): Promise<{ runId?: string }>;
+};
+
+/** Creates administrator operations constrained to the runtime job registry. */
+export const createJobAdministration = (
     registry: ReadonlyMap<string, JobMetadata>,
     next: NextOccurrence,
-) {
+): JobAdministration => {
     const ids = [...registry.keys()];
-    const definition = (id: string) => {
+
+    /** Resolves a requested job only if the runtime registry recognises it. */
+    const definition = (id: string): JobMetadata => {
         const item = registry.get(id);
         if (!item) throw new JobAccessError("Job is unavailable", 404);
 
@@ -35,7 +51,11 @@ export function createJobAdministration(
     };
 
     return {
-        async read(actor: string, input: unknown = {}) {
+        /** Reads schedules and cursor-paginated history after authorising the administrator. */
+        read: async (
+            actor: string,
+            input: unknown = {},
+        ): Promise<JobHistory> => {
             const parsed = jobHistorySchema.safeParse(input);
             if (!parsed.success)
                 throw new JobAccessError("Check history filters");
@@ -44,12 +64,15 @@ export function createJobAdministration(
 
             return inTransaction(async (sql) => {
                 await administrator(sql, actor);
+
                 const schedules = await sql<
                     ScheduleRow[]
                 >`select id,enabled,schedule,timezone,version,next_run_at,updated_at from stash.job_schedule where id=any(${ids}) order by id`;
                 const runs = await sql<
                     RunRow[]
                 >`select id,job_id,trigger,status,requested_at,started_at,finished_at,scheduled_for,counts,error_code,cancel_requested_at from stash.job_run where job_id=any(${ids}) ${query.jobId ? sql`and job_id=${query.jobId}` : sql``} ${query.cursor ? sql`and id<${query.cursor}` : sql``} order by id desc limit ${query.limit + 1}`;
+
+                // The extra row establishes whether to issue the next cursor
                 const more = runs.length > query.limit;
                 if (more) runs.pop();
 
@@ -65,10 +88,11 @@ export function createJobAdministration(
                 };
             });
         },
-        async command(
+        /** Applies a versioned schedule edit or an idempotent run or cancellation request. */
+        command: async (
             actor: string,
             input: unknown,
-        ): Promise<{ runId?: string }> {
+        ): Promise<{ runId?: string }> => {
             const parsed = jobCommandSchema.safeParse(input);
             if (!parsed.success)
                 throw new JobAccessError("Check the job command");
@@ -77,6 +101,7 @@ export function createJobAdministration(
 
             return inTransaction(async (sql) => {
                 await administrator(sql, actor, true);
+
                 if (command.action === "configure") {
                     await mutationLimit(sql, actor);
                     const nextRun = next(
@@ -84,6 +109,8 @@ export function createJobAdministration(
                         command.timezone,
                         await databaseNow(sql),
                     );
+
+                    // Use the editor's version so concurrent settings changes cannot overwrite it
                     const rows =
                         await sql`update stash.job_schedule set enabled=${command.enabled},schedule=${command.schedule},timezone=${command.timezone},version=version+1,next_run_at=${nextRun.toISOString()},updated_at=clock_timestamp(),updated_by=${actor} where id=${command.jobId} and version=${command.version} returning id`;
                     if (!rows.length)
@@ -95,6 +122,8 @@ export function createJobAdministration(
 
                     return {};
                 }
+
+                // Replayed requests return the recorded result before consuming mutation capacity
                 const target =
                     command.action === "run" ? command.jobId : command.runId;
                 const [prior] = await sql<
@@ -112,6 +141,7 @@ export function createJobAdministration(
 
                     return { runId: prior.run_id };
                 }
+
                 await mutationLimit(sql, actor);
                 let runId: string;
                 if (command.action === "run") {
@@ -133,6 +163,8 @@ export function createJobAdministration(
                         throw new JobAccessError("Run is unavailable", 404);
                     runId = run.id;
                 }
+
+                // Record the command and audit entry in the same transaction as the outcome
                 await sql`insert into stash.job_request(actor,request_id,action,target,run_id) values(${actor},${command.requestId},${command.action},${target},${runId})`;
                 await sql`insert into stash.application_audit(actor,action,target) values(${actor},${`job_${command.action}`},${target})`;
 
@@ -140,4 +172,4 @@ export function createJobAdministration(
             });
         },
     };
-}
+};

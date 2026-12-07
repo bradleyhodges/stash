@@ -5,10 +5,11 @@ import {
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/avatar";
+import type { JSX } from "react";
+import { useUser } from "@/app/context/user/use-user";
 
-import { useUser } from "@/app/context/user/useUser";
-
-export const SidebarUser = () => {
+/** Shows the signed-in identity with initials as an avatar fallback. */
+export const SidebarUser = (): JSX.Element | null => {
     const user = useUser();
 
     if (!user) return null;
@@ -23,6 +24,7 @@ export const SidebarUser = () => {
                     src={user?.user?.image ?? undefined}
                     alt={`${user?.user?.name}`}
                 />
+
                 <AvatarFallback className="rounded-lg">
                     {initials}
                 </AvatarFallback>
@@ -30,6 +32,7 @@ export const SidebarUser = () => {
 
             <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user?.user?.name}</span>
+
                 <span className="truncate text-xs text-muted-foreground">
                     {user?.user?.email}
                 </span>

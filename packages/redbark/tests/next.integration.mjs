@@ -35,9 +35,10 @@ await writeFile(
     join(fixture, "package.json"),
     JSON.stringify({ private: true, type: "module" }),
 );
+// Run Webpack in-process so the fixture captures the server-only diagnostic
 await writeFile(
     join(fixture, "next.config.mjs"),
-    `export default { outputFileTracingRoot: ${JSON.stringify(fileURLToPath(new URL("../../../", import.meta.url)))}, experimental: { cpus: 1 }, poweredByHeader: false };\n`,
+    `export default { outputFileTracingRoot: ${JSON.stringify(fileURLToPath(new URL("../../../", import.meta.url)))}, experimental: { cpus: 1, webpackBuildWorker: false }, poweredByHeader: false };\n`,
 );
 await writeFile(
     join(app, "layout.js"),
@@ -64,8 +65,13 @@ export async function GET() {
 `,
 );
 
-function build() {
-    return new Promise((resolve, reject) => {
+/**
+ * Build the disposable fixture with the installed Next.js compiler.
+ *
+ * @returns {Promise<{code: number | null, output: string}>} The exit status and compiler output.
+ */
+const build = () =>
+    new Promise((resolve, reject) => {
         const child = spawn(process.execPath, [next, "build", "--webpack"], {
             cwd: fixture,
             env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
@@ -81,10 +87,9 @@ function build() {
             process.stderr.write(data);
         });
         child.on("error", reject);
-        // Wait for both pipes to drain before checking the compiler diagnostic.
+        // Wait for both pipes to drain before checking the compiler diagnostic
         child.on("close", (code) => resolve({ code, output }));
     });
-}
 
 const server = await build();
 assert.equal(

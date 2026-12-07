@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import Holidays from "date-holidays";
-
 import { paymentDay } from "../calendar/holidays";
 import {
     holidayLocations,
     validHolidayLocation,
 } from "../instance-config/location";
 import { instanceConfigSchema } from "../instance-config/schema";
+import setupCountries from "../instance-config/setup-countries.json";
+
+test("setup country labels match the calendar library's default locale", () => {
+    assert.deepEqual(setupCountries, new Holidays().getCountries());
+});
 
 test("location catalogue covers every installed country, state and nested region", () => {
     const source = new Holidays();
@@ -18,18 +21,54 @@ test("location catalogue covers every installed country, state and nested region
     );
     for (const location of holidayLocations) {
         assert.ok(validHolidayLocation(location.code, ""));
+
+        // Case-only upstream renames can still use the original preference ID
+        const codes = new Map(
+            location.regions.map(({ code }) => [code.toUpperCase(), code]),
+        );
+        assert.equal(codes.size, location.regions.length);
+
+        /** Verifies that a library region has an accepted persisted code. */
+        const assertRegion = (region: string): void => {
+            const persisted = codes.get(region.toUpperCase());
+            assert.ok(persisted, `Missing region ${location.code}/${region}`);
+            assert.ok(validHolidayLocation(location.code, persisted));
+        };
+
         for (const state of Object.keys(
             source.getStates(location.code) || {},
         )) {
-            assert.ok(validHolidayLocation(location.code, state));
+            assertRegion(state);
             for (const region of Object.keys(
                 source.getRegions(location.code, state) || {},
             ))
-                assert.ok(
-                    validHolidayLocation(location.code, `${state}/${region}`),
-                );
+                assertRegion(`${state}/${region}`);
         }
     }
+});
+
+test("case changes preserve stored locations and their regional holiday rules", () => {
+    const locations = [
+        { country: "CK", legacy: "Rarotonga", current: "RAROTONGA" },
+        { country: "NZ", legacy: "CAN/Timaru", current: "CAN/TIMARU" },
+    ];
+
+    for (const { country, legacy, current } of locations) {
+        assert.ok(validHolidayLocation(country, legacy));
+
+        const rules = (value: string) => {
+            const [state, region] = value.split("/");
+            return new Holidays(
+                { country, state, region },
+                { timezone: "UTC", languages: "en", types: ["public", "bank"] },
+            ).getHolidays(2026);
+        };
+
+        assert.deepEqual(rules(legacy), rules(current));
+    }
+
+    assert.ok(validHolidayLocation("NL", "LI"));
+    assert.ok(validHolidayLocation("NL", "NB"));
 });
 test("location validation rejects unknown and mismatched regions without assuming a country", () => {
     assert.equal(paymentDay("2026-12-25", { country: "", region: "" }), null);

@@ -1,31 +1,27 @@
 import { Progress } from "@repo/design-system/components/progress";
 import { cn } from "@repo/design-system/lib/utils";
-import type { CSSProperties, ReactNode } from "react";
-
+import type { CSSProperties, JSX, ReactNode } from "react";
 import type { VisualTone } from "./visual-tones";
+import { TONE_STYLES } from "./visual-tones";
 
 export type { VisualTone } from "./visual-tones";
 
-import { toneStyles } from "./visual-tones";
-
-export function ToneBadge({
+export const ToneBadge = ({
     children,
     tone = "blue",
 }: {
     children: ReactNode;
     tone?: VisualTone;
-}) {
-    return (
-        <span
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${toneStyles[tone].badge}`}
-        >
-            {children}
-        </span>
-    );
-}
+}): JSX.Element => (
+    <span
+        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${TONE_STYLES[tone].badge}`}
+    >
+        {children}
+    </span>
+);
 
 /** Announce the exact value; animate only the decorative fill, never the number. */
-export function ProgressTrack({
+export const ProgressTrack = ({
     value,
     label,
     tone = "blue",
@@ -37,7 +33,7 @@ export function ProgressTrack({
     tone?: VisualTone;
     trackColor?: string;
     className?: string;
-}) {
+}): JSX.Element => {
     const bounded = Math.max(0, Math.min(100, value));
 
     return (
@@ -49,7 +45,7 @@ export function ProgressTrack({
             )}
             style={
                 {
-                    "--indicator-fill": `var(--${toneStyles[tone].fill?.replace("bg-", "color-")})`,
+                    "--indicator-fill": `var(--${TONE_STYLES[tone].fill?.replace("bg-", "color-")})`,
                     "--track-fill":
                         trackColor?.includes("bg-") ||
                         /^\w+-\w+$/.test(trackColor)
@@ -60,4 +56,4 @@ export function ProgressTrack({
             aria-label={label}
         />
     );
-}
+};

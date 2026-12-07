@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
@@ -9,23 +7,25 @@ import { inTransaction, transactionClient } from "../transaction";
 import { writeWealthInTransaction } from "../wealth/write";
 
 /** Calendar preferences use the same owner lock and retry ledger as budget editing. */
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const rollback = Symbol("rollback");
     let verified = false;
     try {
         try {
             await inTransaction(async (sql) => {
-                const [installed] = await sql<
-                    { installed: boolean }[]
-                >`select exists(select 1 from information_schema.columns where table_schema='public' and table_name='budget_assignment' and column_name='show_in_bills_calendar') as installed`;
-                if (!installed.installed)
-                    await sql.unsafe(
-                        await readFile(
-                            "../setup/supabase/migrations/20261013163144_budget_calendar_preferences.sql",
-                            "utf8",
-                        ),
-                    );
+                // Require both calendar fields from the migrated native table
+                const installed = await sql<{ column_name: string }[]>`
+                    select column_name from information_schema.columns
+                    where table_schema = 'stash' and table_name = 'budget_assignment'
+                        and column_name in ('notify_upcoming_payments', 'show_in_bills_calendar')
+                    order by column_name`;
+                assert.deepEqual(
+                    installed.map((column) => column.column_name),
+                    ["notify_upcoming_payments", "show_in_bills_calendar"],
+                );
+
                 const user = randomUUID(),
                     other = randomUUID();
                 for (const id of [user, other])
@@ -231,7 +231,8 @@ async function main() {
     } finally {
         await transactionClient().end({ timeout: 1 });
     }
-}
+};
+
 main().catch((error) => {
     console.error(
         error instanceof Error ? error.message : "Verification failed",

@@ -1,12 +1,12 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconRefresh } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-
+import type { JSX } from "react";
 import { useOverview } from "./overview-provider";
 
-export function OverviewActions() {
+export const OverviewActions = (): JSX.Element => {
     const query = useOverview();
     const cache = useQueryClient();
 
@@ -29,4 +29,4 @@ export function OverviewActions() {
             Refresh
         </Button>
     );
-}
+};

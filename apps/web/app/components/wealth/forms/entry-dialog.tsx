@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
@@ -9,10 +10,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconPlus } from "@tabler/icons-react";
+import type { JSX } from "react";
 import {
     type ComponentProps,
     createContext,
@@ -21,7 +22,6 @@ import {
     useContext,
     useRef,
 } from "react";
-
 import { Tabs } from "../shared/view-tabs";
 import { FormCurrency } from "./currency-context";
 import motionStyles from "./form-motion.module.css";
@@ -30,7 +30,7 @@ import { useEntrySession } from "./use-entry-session";
 
 const NestedDialog = createContext(false);
 
-function EntryDialogBody({
+const EntryDialogBody = ({
     children,
     className,
     currency,
@@ -48,45 +48,43 @@ function EntryDialogBody({
     hasTabs: boolean;
     pending: boolean;
     tabsList?: ReactNode;
-}) {
-    return (
+}) => (
+    <div
+        className={cn(
+            !hasTabs
+                ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
+                : "flex min-h-0 flex-1 flex-col",
+            className,
+        )}
+    >
+        {tabsList}
+
         <div
+            inert={pending}
+            aria-disabled={pending ? "true" : "false"}
+            role="group"
             className={cn(
                 !hasTabs
-                    ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
-                    : "flex min-h-0 flex-1 flex-col",
-                className,
+                    ? "space-y-6 disabled:opacity-70"
+                    : "flex min-h-0 flex-1 flex-col p-1",
+                fieldsetClassName,
             )}
         >
-            {tabsList}
-
-            <div
-                inert={pending}
-                aria-disabled={pending ? "true" : "false"}
-                role="group"
-                className={cn(
-                    !hasTabs
-                        ? "space-y-6 disabled:opacity-70"
-                        : "flex min-h-0 flex-1 flex-col p-1",
-                    fieldsetClassName,
-                )}
-            >
-                <NestedDialog value={true}>
-                    <FormCurrency value={currency}>{children}</FormCurrency>
-                </NestedDialog>
-            </div>
-
-            {error && (
-                <p
-                    role="alert"
-                    className={`${motionStyles.reveal} text-destructive text-sm`}
-                >
-                    {error}
-                </p>
-            )}
+            <NestedDialog value={true}>
+                <FormCurrency value={currency}>{children}</FormCurrency>
+            </NestedDialog>
         </div>
-    );
-}
+
+        {error && (
+            <p
+                role="alert"
+                className={`${motionStyles.reveal} text-sm text-destructive`}
+            >
+                {error}
+            </p>
+        )}
+    </div>
+);
 
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
 export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
@@ -98,7 +96,7 @@ export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
     };
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
-export function EntryDialog({
+export const EntryDialog = ({
     title,
     description,
     trigger,
@@ -153,7 +151,7 @@ export function EntryDialog({
     dialogClassName?: string;
     validate?: FormValidation;
     footerAside?: ReactNode | undefined;
-} & EntryDialogControl) {
+} & EntryDialogControl): JSX.Element => {
     const popup = useRef<HTMLDivElement>(null);
     const nested = useContext(NestedDialog);
     const {
@@ -250,6 +248,7 @@ export function EntryDialog({
                         }
                     />
                 )}
+
                 <DialogContent
                     ref={popup}
                     finalFocus={finalFocus}
@@ -277,7 +276,7 @@ export function EntryDialog({
                         dialogClassName,
                     )}
                 >
-                    <DialogHeader className="border-kumo-line shrink-0 border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+                    <DialogHeader className="shrink-0 border-b border-kumo-line px-5 py-5 pr-12 sm:px-6 sm:pr-12">
                         <DialogTitle className="text-[16px] font-semibold">
                             {title}
                         </DialogTitle>
@@ -322,7 +321,7 @@ export function EntryDialog({
                                 footerAside
                                     ? "sm:justify-between"
                                     : "justify-end",
-                                "border-kumo-line bg-kumo-tint/30 w-full shrink-0 flex-row items-center border-t px-5 py-4 sm:px-6",
+                                "w-full shrink-0 flex-row items-center border-t border-kumo-line bg-kumo-tint/30 px-5 py-4 sm:px-6",
                             )}
                         >
                             {footerAside}
@@ -351,7 +350,8 @@ export function EntryDialog({
                                 >
                                     {pending ? (
                                         <>
-                                            <Spinner className="text-kumo-subtle size-3" />
+                                            <Spinner className="size-3 text-kumo-subtle" />
+
                                             <span>Saving…</span>
                                         </>
                                     ) : (
@@ -365,4 +365,4 @@ export function EntryDialog({
             </Dialog>
         </AppFormProvider>
     );
-}
+};

@@ -14,12 +14,9 @@ import { reconstructRecoveryDataInTransaction } from "./reconstruct.js";
 import { assertRecoveryFirstRunInTransaction } from "./state.js";
 import { readRecoveryTarget } from "./target.js";
 
-/**
- * Promote validated data while every application writer is paused. The database
- * marker and restored rows share one transaction; files retain rollback evidence
- * until a fresh owner connection proves which side of COMMIT survived.
- */
-export const promoteRecovery = async (options: {
+const COMMIT_RESOLUTION_TIMEOUT_MS = 30_000;
+
+interface PromoteOptions {
     id: string;
     env: Environment;
     targetMetadataPath: string;
@@ -27,7 +24,21 @@ export const promoteRecovery = async (options: {
     signal: AbortSignal;
     snapshot: BackupServiceOptions["snapshot"];
     committing(): Promise<void>;
-}): Promise<void> => {
+}
+
+/**
+ * Promote validated data and staged files while application writers are paused.
+ *
+ * @param options - The validated target, replayable files and maintenance callbacks.
+ *
+ * @throws {MaintenanceError} If the database outcome or filesystem journal needs reconciliation.
+ *
+ * @remarks The live rows and commit marker share a transaction. Files retain rollback
+ * evidence until a live owner session proves the commit decision.
+ */
+export const promoteRecovery = async (
+    options: PromoteOptions,
+): Promise<void> => {
     let committed = false;
     let failure: unknown;
     try {
@@ -36,12 +47,14 @@ export const promoteRecovery = async (options: {
                 let files: RecoveryFileTransaction | undefined;
                 let attempted = false;
                 try {
+                    // Stage files in the journal workspace before opening the live transaction
                     files = await prepareRecoveryFiles({
                         ...recoveryFileConfiguration(options.env),
                         id: options.id,
                         sources: options.sources,
                         signal,
                     });
+
                     await readRecoveryTarget(
                         {
                             metadataPath: options.targetMetadataPath,
@@ -57,6 +70,7 @@ export const promoteRecovery = async (options: {
                                 options.env,
                                 combined,
                                 async (client) => {
+                                    // Fence first-run writers before copying any data to the live database
                                     await client.query("BEGIN");
                                     await assertRecoveryFirstRunInTransaction(
                                         client,
@@ -71,6 +85,8 @@ export const promoteRecovery = async (options: {
                                         client,
                                         options.id,
                                     );
+
+                                    // Install files with rollback evidence before crossing the commit boundary
                                     await files?.install(combined);
                                     combined.throwIfAborted();
                                     await options.committing();
@@ -84,12 +100,15 @@ export const promoteRecovery = async (options: {
                     );
                 } catch (error) {
                     failure = error;
+
                     if (attempted && !committed) {
                         try {
-                            // Cancellation is no longer evidence of rollback once COMMIT was sent.
+                            // Resolve a sent COMMIT on a fresh signal even if the caller cancelled
                             committed = await withLiveRecoveryDatabase(
                                 options.env,
-                                AbortSignal.timeout(30_000),
+                                AbortSignal.timeout(
+                                    COMMIT_RESOLUTION_TIMEOUT_MS,
+                                ),
                                 (client) =>
                                     resolveRecoveryCommit(client, options.id),
                             );
@@ -98,6 +117,8 @@ export const promoteRecovery = async (options: {
                         }
                     }
                 }
+
+                // Apply the proven decision while maintenance still owns the file journal
                 try {
                     files ??=
                         (await openRecoveryFiles(
@@ -112,6 +133,7 @@ export const promoteRecovery = async (options: {
                 } catch {
                     throw new MaintenanceError("recovery_required");
                 }
+
                 if (!committed)
                     throw failure ?? new Error("Recovery promotion failed");
             },
@@ -124,8 +146,10 @@ export const promoteRecovery = async (options: {
             ["recovery_required", "resume_failed"].includes(error.code)
         )
             throw new MaintenanceError("recovery_required");
-        // An abort after a proven commit cannot turn a successful restoration into cancellation.
+
+        // A proven commit remains a success even after caller cancellation
         if (committed) return;
+
         throw failure ?? error;
     }
 };

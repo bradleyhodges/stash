@@ -8,6 +8,12 @@ import {
 } from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 
+const MAX_CAUSE_DEPTH = 3;
+
+const MAX_NESTED_ERRORS = 10;
+
+const MAX_STACK_FRAMES = 30;
+
 export interface NotificationFailureContext {
     stage: string;
     deliveryId?: string;
@@ -24,18 +30,24 @@ export type NotificationFailureReporter = (details: LogDetails) => void;
 
 /**
  * Keeps local error identities and causes without recording notification content.
- * SQL parameters, validation inputs and provider body/header fields are deliberately
- * excluded; stack frames remain useful without repeating a multiline private message.
+ *
+ * @param error - A failure from the notification pipeline.
+ * @param context - Delivery identifiers, stage and retry outcome.
+ * @param privateValues - Credentials, destinations and message fields to redact.
+ *
+ * @returns Structured log details with a bounded error cause tree.
  */
 export const notificationFailureDetails = (
     error: unknown,
     context: NotificationFailureContext,
     privateValues: readonly string[] = [],
 ): LogDetails => {
+    // Redact the most specific values first when two sensitive strings overlap
     const privateStrings = [...new Set(privateValues.filter(Boolean))].sort(
         (left, right) => right.length - left.length,
     );
-    /** Remove known message/destination values before the shared credential redactor. */
+
+    /** Removes message values and PII before the shared credential redactor runs. */
     const scrub = (text: string): string => {
         let output = text;
         for (const value of privateStrings)
@@ -49,8 +61,9 @@ export const notificationFailureDetails = (
             )
             .replace(/\+[1-9]\d{7,14}\b/g, "[redacted phone]");
     };
-    /** Project only operational fields; never traverse arbitrary driver/provider data. */
-    const project = (value: unknown, depth = 0): SerializedError => {
+
+    /** Projects operational fields without traversing arbitrary driver or provider payloads. */
+    const project = (value: unknown, depth: number = 0): SerializedError => {
         if (!value || typeof value !== "object")
             return {
                 name: typeof value,
@@ -64,6 +77,8 @@ export const notificationFailureDetails = (
         const name = typeof source.name === "string" ? source.name : "Error";
         const sourceMessage =
             typeof source.message === "string" ? source.message : "";
+
+        // Replace known private error formats wholesale before recording their safe metadata
         const message =
             name === "ZodError" || name === "SyntaxError"
                 ? "Notification input validation failed"
@@ -85,20 +100,24 @@ export const notificationFailureDetails = (
             result.errno = String(source.errno);
         if (typeof source.syscall === "string")
             result.syscall = scrub(source.syscall);
+
+        // Keep only stack frames because a stack header can repeat a private multiline message
         if (typeof source.stack === "string")
             result.stack = [
                 `${result.name}: ${message}`,
                 ...source.stack
                     .split("\n")
                     .filter((line) => /^\s+at /.test(line))
-                    .slice(0, 30)
+                    .slice(0, MAX_STACK_FRAMES)
                     .map(scrub),
             ].join("\n");
-        if (depth < 3 && source.cause !== undefined)
+
+        // Limit depth and breadth so cycles or large aggregate errors cannot expand indefinitely
+        if (depth < MAX_CAUSE_DEPTH && source.cause !== undefined)
             result.cause = project(source.cause, depth + 1);
-        if (depth < 3 && Array.isArray(source.errors))
+        if (depth < MAX_CAUSE_DEPTH && Array.isArray(source.errors))
             result.errors = source.errors
-                .slice(0, 10)
+                .slice(0, MAX_NESTED_ERRORS)
                 .map((item) => project(item, depth + 1));
 
         return result;

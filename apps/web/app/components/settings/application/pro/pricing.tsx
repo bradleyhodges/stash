@@ -1,4 +1,4 @@
-import { LinkButton } from "@repo/design-system/components/kumo/components/button";
+import { LinkButton } from "@repo/design-system/components/button";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { type ReactElement, useId, useState } from "react";
 import { money } from "@/lib/wealth/format";
@@ -32,13 +32,13 @@ export const Pricing = (): ReactElement => {
 
     return (
         <div className="space-y-4">
-            <fieldset className="bg-kumo-tint grid min-w-0 grid-cols-[2fr_3fr] rounded-lg p-1">
+            <fieldset className="grid min-w-0 grid-cols-[2fr_3fr] rounded-lg bg-kumo-tint p-1">
                 <legend className="sr-only">Compare billing periods</legend>
 
                 {(["monthly", "yearly"] as const).map((option: Period) => (
                     <label
                         key={option}
-                        className="text-muted-foreground has-checked:bg-kumo-control has-checked:text-kumo-link has-focus-visible:outline-primary flex min-h-9 cursor-pointer flex-wrap items-center justify-center gap-1.5 rounded-md px-1 py-1 text-sm font-semibold has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 dark:has-focus-visible:outline-blue-300 pointer-coarse:min-h-11"
+                        className="flex min-h-9 cursor-pointer flex-wrap items-center justify-center gap-1.5 rounded-md px-1 py-1 text-sm font-semibold text-muted-foreground has-checked:bg-kumo-control has-checked:text-kumo-link has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary dark:has-focus-visible:outline-blue-300 pointer-coarse:min-h-11"
                     >
                         <input
                             className="sr-only"
@@ -52,7 +52,7 @@ export const Pricing = (): ReactElement => {
                         {option === "monthly" ? "Monthly" : "Yearly"}
 
                         {option === "yearly" && SAVING > 0 && (
-                            <span className="bg-primary/10 text-primary rounded-full px-2 py-1 text-xs font-medium dark:bg-blue-400/15 dark:text-blue-200">
+                            <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary dark:bg-blue-400/15 dark:text-blue-200">
                                 Save {SAVING}%
                             </span>
                         )}
@@ -77,12 +77,12 @@ export const Pricing = (): ReactElement => {
                     <span>{PLAN.currency} / month</span>
                 </p>
 
-                <p className="text-muted-foreground text-base">
+                <p className="text-base text-muted-foreground">
                     {money(charge, PLAN.currency, Number.isInteger(charge))}{" "}
                     {PLAN.currency} billed {period} after your trial
                 </p>
 
-                <p className="text-muted-foreground text-base">
+                <p className="text-base text-muted-foreground">
                     Includes {PLAN.instances} instances
                 </p>
             </div>
@@ -93,14 +93,14 @@ export const Pricing = (): ReactElement => {
                     external
                     variant="primary"
                     size="lg"
-                    className="font-figtree bg-primary hover:bg-primary-hover w-full justify-center font-semibold"
+                    className="w-full justify-center bg-primary font-figtree font-semibold hover:bg-primary-hover"
                 >
                     <span>Start {PLAN.trialDays}-day free trial</span>
 
                     <IconArrowUpRight className="size-4" aria-hidden="true" />
                 </LinkButton>
 
-                <p className="text-muted-foreground text-center text-xs leading-5">
+                <p className="text-center text-xs leading-5 text-muted-foreground">
                     New customers only. Choose billing at checkout. Cancel
                     anytime.
                 </p>

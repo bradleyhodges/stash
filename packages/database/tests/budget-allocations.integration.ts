@@ -1,7 +1,5 @@
-/** Verifies account ownership, persistence, idempotency and database grants; every fixture is rolled back. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { incomeCommandSchema } from "@repo/shared/income/schemas";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
@@ -14,28 +12,49 @@ import { writeWealthInTransaction } from "../wealth/write";
 const allocationId = () =>
     fromPublicId("allocation", createPublicId("allocation"));
 
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Verifies allocations and database permissions on migrated PostgreSQL using rollback-only fixtures. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const db = transactionClient();
     const rollback = Symbol("rollback");
     const owners = [randomUUID(), randomUUID()];
     let checked = false;
+
     try {
+        // The native tables grant runtime access while keeping table privileges private
         const grants = await db<
             {
-                relname: string;
+                name: string;
                 rls: boolean;
-                anon: boolean;
-                authenticated: boolean;
-                service: boolean;
+                public_access: boolean;
+                runtime_access: boolean;
             }[]
-        >`select c.relname,c.relrowsecurity as rls,has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') as anon,has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') as authenticated,has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE') as service from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('budget_assignment','budget_allocation')`;
-        assert.equal(grants.length, 2);
+        >`
+            select c.relname as name, c.relrowsecurity as rls,
+                exists (
+                    select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as permission
+                    where permission.grantee = 0
+                ) as public_access,
+                has_table_privilege(current_user, c.oid, 'SELECT')
+                    and has_table_privilege(current_user, c.oid, 'INSERT')
+                    and has_table_privilege(current_user, c.oid, 'UPDATE')
+                    and has_table_privilege(current_user, c.oid, 'DELETE') as runtime_access
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'stash' and c.relkind = 'r'
+                and c.relname in ('budget_allocation', 'budget_assignment')
+            order by c.relname`;
+        assert.deepEqual(
+            grants.map((grant) => grant.name),
+            ["budget_allocation", "budget_assignment"],
+        );
         for (const grant of grants)
             assert.deepEqual(
-                [grant.rls, grant.anon, grant.authenticated, grant.service],
-                [true, false, false, true],
+                [grant.rls, grant.public_access, grant.runtime_access],
+                [true, false, true],
+                grant.name,
             );
+
         try {
             await inTransaction(async (sql) => {
                 const [user, other] = owners;
@@ -501,7 +520,8 @@ async function main() {
     } finally {
         await db.end();
     }
-}
+};
+
 main().catch((error: unknown) => {
     console.error(
         error instanceof assert.AssertionError

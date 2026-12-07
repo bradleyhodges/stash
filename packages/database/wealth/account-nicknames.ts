@@ -4,11 +4,11 @@ import type { WealthCommand } from "@repo/shared/wealth/types";
 import { requireRow, type Transaction } from "../transaction";
 
 /** A user label never changes provider fields or their synchronization timestamps. */
-export async function saveAccountNickname(
+export const saveAccountNickname = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "account.nickname" }>,
-): Promise<string> {
+): Promise<string> => {
     const account = requireRow(
         await sql<{ id: string }[]>`
             update stash.redbark_account a set nickname=${command.nickname}
@@ -20,4 +20,4 @@ export async function saveAccountNickname(
     );
 
     return account.id;
-}
+};

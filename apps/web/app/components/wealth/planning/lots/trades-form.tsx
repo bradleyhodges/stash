@@ -1,7 +1,6 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconPlus } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { today } from "../../forms/values";
 import { EmptyState } from "../../shared/empty-state";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
@@ -9,19 +8,20 @@ import { ScenarioCurrency } from "../scenario-currency";
 import { TradeFields } from "./trade-fields";
 import type { LotsScenarioState } from "./use-scenario";
 
-export function TradesForm({
+export const TradesForm = ({
     state,
     heading,
 }: {
     state: LotsScenarioState;
     heading: ReactNode;
-}) {
+}): JSX.Element => {
     const { trades, setTrades, nextId, setNextId, currency } = state;
 
     return (
         <Section>
             <SectionHeader>
                 {heading}
+
                 <Button
                     variant="secondary"
                     disabled={trades.length >= 100}
@@ -46,8 +46,10 @@ export function TradesForm({
                     Add trade
                 </Button>
             </SectionHeader>
+
             <SectionContent>
                 <ScenarioCurrency currency={currency} />
+
                 {trades.length === 0 ? (
                     <EmptyState
                         title="Build a trade scenario"
@@ -68,4 +70,4 @@ export function TradesForm({
             </SectionContent>
         </Section>
     );
-}
+};

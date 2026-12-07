@@ -1,20 +1,18 @@
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { money, percent } from "@/lib/wealth/format";
-
 import { Metrics } from "../../shared/metrics";
 import { Notice } from "../../shared/notice";
 import { PlanningChart } from "../chart";
 import { FireProjectionTable } from "./projection-table";
 import type { FireScenarioState } from "./use-scenario";
 
-export function FireResults({
+export const FireResults = ({
     state,
     footer,
 }: {
     state: FireScenarioState;
     footer: ReactNode;
-}) {
+}): JSX.Element | null => {
     const { settings, result, currency } = state;
     if (!result) return null;
 
@@ -49,6 +47,7 @@ export function FireResults({
                     },
                 ]}
             />
+
             {result.depletedAfterYears !== null && (
                 <Notice>
                     Accessible assets are depleted after{" "}
@@ -57,12 +56,14 @@ export function FireResults({
                     shortfall is not modelled.
                 </Notice>
             )}
+
             {settings.annualExpenses > 0 && result.yearsToFire === null && (
                 <Notice>
                     The accessible portfolio does not reach the target within
                     100 years under these assumptions.
                 </Notice>
             )}
+
             <PlanningChart
                 currency={currency}
                 xLabel="Age"
@@ -95,8 +96,10 @@ export function FireResults({
                             : undefined,
                     }))}
             />
+
             <FireProjectionTable state={state} />
+
             {footer}
         </>
     );
-}
+};

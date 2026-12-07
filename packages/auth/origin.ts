@@ -1,8 +1,16 @@
 import type { NextAuthOptions } from "next-auth";
-import { encode } from "next-auth/jwt";
+import { encode, type JWTEncodeParams } from "next-auth/jwt";
 
-/** Validate explicitly configured origins before trusting them across a proxy. */
-export function configuredAuthOrigin(value: string): string {
+/**
+ * Validate an explicitly configured authentication origin.
+ *
+ * @param value - The configured HTTP or HTTPS origin.
+ *
+ * @returns The normalized origin for cookies and redirects.
+ *
+ * @throws {Error} If the URL contains a path, credentials or other disallowed parts.
+ */
+export const configuredAuthOrigin = (value: string): string => {
     const url = new URL(value);
     if (
         !["https:", "http:"].includes(url.protocol) ||
@@ -11,20 +19,31 @@ export function configuredAuthOrigin(value: string): string {
         url.pathname !== "/" ||
         url.search ||
         url.hash
-    ) {
+    )
         throw new Error("Invalid configured authentication origin");
-    }
 
     return url.origin;
-}
+};
 
-/** Use the direct Host authority because standalone Next URLs may contain its bind address. */
-export function resolveAuthOrigin(
+/**
+ * Resolve an authentication origin from configuration or the direct request.
+ *
+ * @param configured - The preferred explicit origin, if configured.
+ * @param requestUrl - The framework request URL.
+ * @param directHost - The direct Host authority when available.
+ *
+ * @returns The normalized authentication origin.
+ *
+ * @throws {Error} If the selected origin or Host authority is invalid.
+ */
+export const resolveAuthOrigin = (
     configured: string,
     requestUrl: string,
     directHost?: string | null,
-): string {
+): string => {
     if (configured) return configuredAuthOrigin(configured);
+
+    // Standalone Next request URLs may contain the process's binding address
     const request = new URL(requestUrl);
     if (directHost === undefined || directHost === null)
         return configuredAuthOrigin(request.origin);
@@ -32,9 +51,18 @@ export function resolveAuthOrigin(
         throw new Error("Invalid request host");
 
     return configuredAuthOrigin(`${request.protocol}//${directHost}`);
-}
+};
 
-/** Production authentication has no request-derived origin fallback. */
+/**
+ * Require a configured authentication origin in production.
+ *
+ * @param configured - The deployment's configured origin.
+ * @param requestUrl - The request URL used for development fallback.
+ * @param directHost - The direct Host authority used for development fallback.
+ * @param production - Whether request-derived origins are forbidden.
+ *
+ * @returns The selected origin or null when production configuration is missing.
+ */
 export const canonicalAuthenticationOrigin = (
     configured: string,
     requestUrl: string,
@@ -45,32 +73,54 @@ export const canonicalAuthenticationOrigin = (
         ? null
         : resolveAuthOrigin(configured, requestUrl, directHost);
 
-export function authSessionCookieName(secure: boolean): string {
-    return `${secure ? "__Secure-" : ""}next-auth.session-token`;
-}
+export const authSessionCookieName = (secure: boolean): string =>
+    `${secure ? "__Secure-" : ""}next-auth.session-token`;
 
-const matchesCookie = (name: string, base: string) =>
+const matchesCookie = (name: string, base: string): boolean =>
     name === base ||
     new RegExp(`^${base.replaceAll(".", "\\.")}\\.\\d+$`).test(name);
 
-/** Write browser-session cookies when the signed JWT carries that preference. */
-export const authSessionPersistence = (options: NextAuthOptions) => {
+interface AuthSessionPersistence {
+    options: NextAuthOptions;
+    apply: (response: Response) => Response;
+}
+
+/**
+ * Apply the signed JWT's cookie persistence preference to a single response.
+ *
+ * @param options - The NextAuth options for the current request.
+ *
+ * @returns Request-scoped options and the response cookie updater.
+ */
+export const authSessionPersistence = (
+    options: NextAuthOptions,
+): AuthSessionPersistence => {
     let sessionOnly = false;
+
+    // Observe the preference on the signed token while delegating encoding
     const scopedOptions: NextAuthOptions = {
         ...options,
         jwt: {
             ...options.jwt,
-            encode: async (params) => {
+            encode: async (params: JWTEncodeParams): Promise<string> => {
                 sessionOnly = params.token?.stashSessionOnly === true;
+
                 return (options.jwt?.encode ?? encode)(params);
             },
         },
     };
 
-    /** Strip expiration from live session chunks while retaining explicit deletions. */
+    /**
+     * Strip expiration from live session chunks while retaining explicit deletions.
+     *
+     * @param response - The response returned by NextAuth.
+     *
+     * @returns The response with its session cookies rewritten when applicable.
+     */
     const apply = (response: Response): Response => {
         if (!sessionOnly) return response;
 
+        // Keep cleanup cookies and non-session headers such as CSRF cookies intact
         const updated = response.headers.getSetCookie().map((cookie) => {
             const separator = cookie.indexOf("=");
             const name = cookie.slice(0, separator);
@@ -84,6 +134,7 @@ export const authSessionPersistence = (options: NextAuthOptions) => {
 
             return cookie.replace(/;\s*(?:Expires|Max-Age)=[^;]*/giu, "");
         });
+
         response.headers.delete("set-cookie");
         for (const cookie of updated)
             response.headers.append("set-cookie", cookie);
@@ -94,32 +145,49 @@ export const authSessionPersistence = (options: NextAuthOptions) => {
     return { options: scopedOptions, apply };
 };
 
-/** Read old signed cookies during an HTTP-to-HTTPS transition, preferring the secure cookie. */
-export function authSessionCookieForRequest(
+/**
+ * Select a session cookie during an HTTP-to-HTTPS transition.
+ *
+ * @param secure - Whether the current request uses HTTPS.
+ * @param names - The incoming cookie names, including any numbered chunks.
+ *
+ * @returns The secure cookie name when available or the legacy name during migration.
+ */
+export const authSessionCookieForRequest = (
     secure: boolean,
     names: readonly string[] = [],
-): string {
+): string => {
     const canonical = authSessionCookieName(secure);
     if (!secure || names.some((name) => matchesCookie(name, canonical)))
         return canonical;
+
     const legacy = authSessionCookieName(false);
 
     return names.some((name) => matchesCookie(name, legacy))
         ? legacy
         : canonical;
-}
+};
 
-/** Promote refreshed legacy session cookies and retire their old names atomically in one response. */
-export function promoteSecureSessionCookies(
+/**
+ * Promote refreshed legacy cookies and retire their old names in one response.
+ *
+ * @param response - The response carrying NextAuth's cookie updates.
+ * @param incomingNames - Legacy or secure cookie names received on the request.
+ *
+ * @returns The response with secure cookies and cleanup entries when a session changed.
+ */
+export const promoteSecureSessionCookies = (
     response: Response,
     incomingNames: readonly string[],
-): Response {
+): Response => {
     const cookies = response.headers.getSetCookie();
     const legacy = authSessionCookieName(false);
     const secure = authSessionCookieName(true);
     const replaced = new Set(
         incomingNames.filter((name) => matchesCookie(name, legacy)),
     );
+
+    // Collect every legacy name that needs cleanup, including numbered chunks
     let sessionChanged = false;
     const normalized = cookies.map((cookie) => {
         const name = cookie.slice(0, cookie.indexOf("="));
@@ -130,7 +198,10 @@ export function promoteSecureSessionCookies(
 
         return `__Secure-${cookie}`;
     });
+
     if (!sessionChanged) return response;
+
+    // Publish the secure values and expire their legacy names together
     response.headers.delete("set-cookie");
     for (const cookie of normalized)
         response.headers.append("set-cookie", cookie);
@@ -141,10 +212,17 @@ export function promoteSecureSessionCookies(
         );
 
     return response;
-}
+};
 
-/** Callback URLs are restricted to the selected origin, including in local development. */
-export function authRedirect(url: string, origin: string): string {
+/**
+ * Restrict authentication redirects to the selected origin.
+ *
+ * @param url - The relative or absolute destination supplied by NextAuth.
+ * @param origin - The canonical authentication origin.
+ *
+ * @returns The destination on that origin or the origin itself for invalid input.
+ */
+export const authRedirect = (url: string, origin: string): string => {
     try {
         const destination = new URL(url, origin);
         if (
@@ -154,29 +232,29 @@ export function authRedirect(url: string, origin: string): string {
         )
             return destination.toString();
     } catch {
-        // Invalid destinations return to the configured application origin.
+        // Malformed destinations use the same fallback as cross-origin destinations
     }
 
     return origin;
-}
+};
 
-/** Preserve the requested path when a proxy's internal origin differs from the public one. */
-function rebaseOrigin(destination: URL, origin: string): string {
-    const target = new URL(origin);
-    target.pathname = destination.pathname;
-    target.search = destination.search;
-    target.hash = destination.hash;
-
-    return target.toString();
-}
-
-export function authMiddlewareRedirect(
+/**
+ * Rewrite middleware redirects to the canonical origin while preserving safe callback paths.
+ *
+ * @param location - The location returned by NextAuth middleware.
+ * @param requestUrl - The request URL, which may use the proxy's internal origin.
+ * @param origin - The canonical authentication origin.
+ *
+ * @returns The rewritten sign-in location.
+ */
+export const authMiddlewareRedirect = (
     location: string,
     requestUrl: string,
     origin: string,
-): string {
+): string => {
     const target = new URL(location, requestUrl);
-    // Middleware validates the callback against the request and public origins before returning a redirect.
+
+    // Validate the callback against the internal and canonical origins before redirecting
     // react-doctor-disable-next-line url-prefilled-privileged-action
     const callback = target.searchParams.get("callbackUrl");
     if (callback) {
@@ -200,14 +278,24 @@ export function authMiddlewareRedirect(
     }
 
     return rebaseOrigin(target, origin);
-}
+};
 
-/** Copy options per request so concurrent requests cannot change each other's origin. */
-export function authOptionsForOrigin(
+/**
+ * Scope NextAuth to the selected origin and matching session cookie.
+ *
+ * @param config - The base options shared by the authentication entry points.
+ * @param origin - The selected origin for this request.
+ * @param cookieNames - The available session cookie names and chunks.
+ *
+ * @returns An independent options object for a single request.
+ *
+ * @throws {Error} If the supplied origin is invalid.
+ */
+export const authOptionsForOrigin = (
     config: NextAuthOptions,
     origin: string,
     cookieNames: readonly string[] = [],
-): NextAuthOptions {
+): NextAuthOptions => {
     const canonicalOrigin = configuredAuthOrigin(origin);
     const secure = canonicalOrigin.startsWith("https://");
 
@@ -227,4 +315,21 @@ export function authOptionsForOrigin(
             },
         },
     };
-}
+};
+
+/**
+ * Replace a proxy URL's origin while preserving the requested resource.
+ *
+ * @param destination - The parsed URL containing the path, query and fragment.
+ * @param origin - The canonical origin to use.
+ *
+ * @returns The rebased URL.
+ */
+const rebaseOrigin = (destination: URL, origin: string): string => {
+    const target = new URL(origin);
+    target.pathname = destination.pathname;
+    target.search = destination.search;
+    target.hash = destination.hash;
+
+    return target.toString();
+};

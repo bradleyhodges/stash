@@ -2,139 +2,25 @@ import type {
     BillConditions,
     BillMatchingRule,
     BillTransaction,
+    TransactionIdentity,
 } from "@repo/shared/budget-matching/types";
 import { billTransactionKey } from "@repo/shared/budget-matching/types";
 import { receiptDate } from "../income/matching";
 
-const normalise = (s: string) =>
-    s.normalize("NFKC").toLocaleLowerCase("en-AU").trim();
-export const transactionIdentity = (row: BillTransaction) => ({
-    connectionId: row.connectionId,
-    accountId: row.accountId,
-    transactionId: row.id,
-});
-export function isBillCharge(row: BillTransaction) {
-    return (
-        ["posted", "booked"].includes(row.status.toLowerCase()) &&
-        !row.isTransfer &&
-        row.amount !== null &&
-        Number.isFinite(row.amount) &&
-        row.amount < 0 &&
-        receiptDate(row.date) !== null
-    );
-}
-/** Explicit examples establish ownership; future-charge conditions can be narrower. */
-export function isEligibleBillSeed(
-    rule: Pick<BillConditions, "currency">,
-    row: BillTransaction,
-) {
-    return isBillCharge(row) && row.currency.toUpperCase() === rule.currency;
-}
-export function billMerchantNames(
-    rule: Pick<BillConditions, "merchantName" | "merchantNames">,
-) {
-    return [
-        ...new Map(
-            [rule.merchantName, ...(rule.merchantNames ?? [])]
-                .filter((name): name is string => Boolean(name?.trim()))
-                .map((name) => [normalise(name), name.trim()]),
-        ).values(),
-    ];
-}
-/** All enabled conditions apply; signed bank expenses are compared in currency major units. */
-export function matchesBillConditions(
-    rule: BillConditions,
-    row: BillTransaction,
-) {
-    const names = billMerchantNames(rule);
+const MILLISECONDS_PER_DAY = 86_400_000;
+const AMOUNT_COMPARISON_EPSILON = 1e-8;
 
-    return (
-        isEligibleBillSeed(rule, row) &&
-        ((!rule.merchantId && !names.length) ||
-            (rule.merchantId !== null && rule.merchantId === row.merchantId) ||
-            names.some(
-                (name) => normalise(name) === normalise(row.merchant),
-            )) &&
-        (rule.amount === null ||
-            Math.abs(Math.abs(row.amount ?? 0) - rule.amount) <=
-                rule.amountTolerance + 1e-8) &&
-        rule.descriptionKeywords.every((word) =>
-            normalise(row.description).includes(normalise(word)),
-        )
-    );
-}
-/** Stateful matching consumes chronological pages without retaining the owner's history. */
-export function createBillMatcher(rules: BillMatchingRule[]) {
-    const active = rules.filter((r) => r.enabled);
-    const previous = new Map<string, string>();
-    const reserved = new Map<string, BillMatchingRule[]>();
-    for (const rule of rules)
-        for (const seed of rule.seedTransactions) {
-            const key = billTransactionKey(seed);
-            reserved.set(key, [...(reserved.get(key) ?? []), rule]);
-        }
+const CALENDAR_CADENCES = [
+    { minimum: 7, maximum: 7, days: 7, tolerance: 1 },
+    { minimum: 14, maximum: 14, days: 14, tolerance: 2 },
+    { minimum: 28, maximum: 31, days: 30, tolerance: 3 },
+    { minimum: 59, maximum: 62, days: 61, tolerance: 4 },
+    { minimum: 89, maximum: 92, days: 91, tolerance: 4 },
+    { minimum: 181, maximum: 184, days: 183, tolerance: 4 },
+    { minimum: 365, maximum: 366, days: 365, tolerance: 2 },
+];
 
-    return {
-        match(row: BillTransaction): BillMatchingRule | null {
-            if (!isBillCharge(row)) return null;
-            const day = receiptDate(row.date);
-            if (!day) return null;
-            const explicit = reserved.get(
-                billTransactionKey(transactionIdentity(row)),
-            );
-            const candidates = explicit ?? active;
-            const eligible = candidates.filter((rule) => {
-                if (!rule.enabled || !isEligibleBillSeed(rule, row))
-                    return false;
-                if (explicit) return true;
-                if (!matchesBillConditions(rule, row)) return false;
-                if (rule.intervalDays === null) return true;
-                const prior = previous.get(rule.id);
-
-                return (
-                    !!prior &&
-                    Math.abs(
-                        (Date.parse(day) - Date.parse(prior)) / 86400000 -
-                            rule.intervalDays,
-                    ) <= rule.intervalToleranceDays
-                );
-            });
-            // Explicit ownership is never reassigned, and overlapping automatic rules remain ambiguous.
-            if ((explicit && explicit.length !== 1) || eligible.length !== 1)
-                return null;
-            const rule = eligible[0];
-            previous.set(rule.id, day);
-
-            return rule;
-        },
-    };
-}
-export function compareBillTransactions(
-    a: BillTransaction,
-    b: BillTransaction,
-) {
-    return (
-        (receiptDate(a.date) ?? "").localeCompare(receiptDate(b.date) ?? "") ||
-        billTransactionKey(transactionIdentity(a)).localeCompare(
-            billTransactionKey(transactionIdentity(b)),
-        )
-    );
-}
-/** A charge has one verified explicit source or one unambiguous automatic match. */
-export function matchBillTransactions(
-    rules: BillMatchingRule[],
-    transactions: BillTransaction[],
-) {
-    const matcher = createBillMatcher(rules);
-    const links = new Map<string, BillMatchingRule>();
-    for (const row of [...transactions].sort(compareBillTransactions)) {
-        const rule = matcher.match(row);
-        if (rule) links.set(billTransactionKey(transactionIdentity(row)), rule);
-    }
-
-    return links;
-}
-const ignored = new Set([
+const GENERIC_DESCRIPTION_WORDS = new Set([
     "the",
     "and",
     "for",
@@ -150,21 +36,166 @@ const ignored = new Set([
     "online",
     "direct",
 ]);
-function words(value: string) {
-    return [...new Set(normalise(value).match(/\p{L}{3,}/gu) ?? [])].filter(
-        (w) => !ignored.has(w),
+
+export const transactionIdentity = (
+    row: BillTransaction,
+): Pick<
+    TransactionIdentity,
+    "connectionId" | "accountId" | "transactionId"
+> => ({
+    connectionId: row.connectionId,
+    accountId: row.accountId,
+    transactionId: row.id,
+});
+
+/** Bill matching uses settled outgoing charges with a readable amount and date. */
+export const isBillCharge = (row: BillTransaction): boolean =>
+    ["posted", "booked"].includes(row.status.toLowerCase()) &&
+    !row.isTransfer &&
+    row.amount !== null &&
+    Number.isFinite(row.amount) &&
+    row.amount < 0 &&
+    receiptDate(row.date) !== null;
+
+/** Explicit examples establish ownership; future-charge conditions can be narrower. */
+export const isEligibleBillSeed = (
+    rule: Pick<BillConditions, "currency">,
+    row: BillTransaction,
+): boolean => isBillCharge(row) && row.currency.toUpperCase() === rule.currency;
+
+/** Deduplicates aliases by their normalised value and preserves display text. */
+export const billMerchantNames = (
+    rule: Pick<BillConditions, "merchantName" | "merchantNames">,
+): string[] => [
+    ...new Map(
+        [rule.merchantName, ...(rule.merchantNames ?? [])]
+            .filter((name): name is string => Boolean(name?.trim()))
+            .map((name) => [normalise(name), name.trim()]),
+    ).values(),
+];
+
+/** All enabled conditions apply; signed bank expenses are compared in currency major units. */
+export const matchesBillConditions = (
+    rule: BillConditions,
+    row: BillTransaction,
+): boolean => {
+    const names = billMerchantNames(rule);
+
+    return (
+        isEligibleBillSeed(rule, row) &&
+        ((!rule.merchantId && !names.length) ||
+            (rule.merchantId !== null && rule.merchantId === row.merchantId) ||
+            names.some(
+                (name) => normalise(name) === normalise(row.merchant),
+            )) &&
+        (rule.amount === null ||
+            Math.abs(Math.abs(row.amount ?? 0) - rule.amount) <=
+                rule.amountTolerance + AMOUNT_COMPARISON_EPSILON) &&
+        rule.descriptionKeywords.every((word) =>
+            normalise(row.description).includes(normalise(word)),
+        )
     );
-}
-/** Suggestions are editable defaults, derived only from common observed fields. */
-export function suggestBillConditions(
+};
+
+type BillMatcher = { match(row: BillTransaction): BillMatchingRule | null };
+
+/**
+ * Creates a matcher that can consume chronological pages of charges.
+ *
+ * @param rules - The owner's matching rules, including reserved examples for disabled rules.
+ *
+ * @returns A matcher that tracks the last charge date for each rule.
+ */
+export const createBillMatcher = (rules: BillMatchingRule[]): BillMatcher => {
+    const active = rules.filter((r) => r.enabled);
+    const previous = new Map<string, string>();
+    const reserved = new Map<string, BillMatchingRule[]>();
+
+    // Reserve explicit examples even when the rule that owns one is disabled
+    for (const rule of rules)
+        for (const seed of rule.seedTransactions) {
+            const key = billTransactionKey(seed);
+            reserved.set(key, [...(reserved.get(key) ?? []), rule]);
+        }
+
+    return {
+        match: (row: BillTransaction): BillMatchingRule | null => {
+            if (!isBillCharge(row)) return null;
+            const day = receiptDate(row.date);
+            if (!day) return null;
+
+            const explicit = reserved.get(
+                billTransactionKey(transactionIdentity(row)),
+            );
+            const candidates = explicit ?? active;
+            const eligible = candidates.filter((rule) => {
+                if (!rule.enabled || !isEligibleBillSeed(rule, row))
+                    return false;
+                if (explicit) return true;
+                if (!matchesBillConditions(rule, row)) return false;
+                if (rule.intervalDays === null) return true;
+                const prior = previous.get(rule.id);
+
+                return (
+                    !!prior &&
+                    Math.abs(
+                        (Date.parse(day) - Date.parse(prior)) /
+                            MILLISECONDS_PER_DAY -
+                            rule.intervalDays,
+                    ) <= rule.intervalToleranceDays
+                );
+            });
+
+            // Assign a charge only when the eligible rule has a unique claim
+            if ((explicit && explicit.length !== 1) || eligible.length !== 1)
+                return null;
+
+            const rule = eligible[0];
+            previous.set(rule.id, day);
+
+            return rule;
+        },
+    };
+};
+
+/** Orders charges chronologically with a stable identity tie break. */
+export const compareBillTransactions = (
+    a: BillTransaction,
+    b: BillTransaction,
+): number =>
+    (receiptDate(a.date) ?? "").localeCompare(receiptDate(b.date) ?? "") ||
+    billTransactionKey(transactionIdentity(a)).localeCompare(
+        billTransactionKey(transactionIdentity(b)),
+    );
+
+/** A charge has one verified explicit source or one unambiguous automatic match. */
+export const matchBillTransactions = (
+    rules: BillMatchingRule[],
     transactions: BillTransaction[],
-): BillConditions {
+): Map<string, BillMatchingRule> => {
+    const matcher = createBillMatcher(rules);
+    const links = new Map<string, BillMatchingRule>();
+
+    for (const row of [...transactions].sort(compareBillTransactions)) {
+        const rule = matcher.match(row);
+        if (rule) links.set(billTransactionKey(transactionIdentity(row)), rule);
+    }
+
+    return links;
+};
+
+/** Suggestions are editable defaults, derived only from common observed fields. */
+export const suggestBillConditions = (
+    transactions: BillTransaction[],
+): BillConditions => {
     const rows = transactions.filter(isBillCharge);
     if (
         !rows.length ||
         new Set(rows.map((r) => r.currency.toUpperCase())).size !== 1
     )
         throw new Error("Choose booked expenses in one currency");
+
+    // Prefer a shared merchant ID and fall back to a common normalised name
     const first = rows[0];
     const commonId =
         first.merchantId && rows.every((r) => r.merchantId === first.merchantId)
@@ -175,19 +206,27 @@ export function suggestBillConditions(
         rows.every((r) => normalise(r.merchant) === normalise(first.merchant))
             ? first.merchant
             : null;
+
+    // Centre the amount range between the observed extremes
     const amounts = rows.map((r) => Math.abs(r.amount ?? 0));
     const amount =
         Math.round((Math.min(...amounts) + Math.max(...amounts)) * 50) / 100;
     const amountTolerance =
         Math.ceil(
-            Math.max(...amounts.map((a) => Math.abs(a - amount))) * 100 - 1e-8,
+            Math.max(...amounts.map((a) => Math.abs(a - amount))) * 100 -
+                AMOUNT_COMPARISON_EPSILON,
         ) / 100;
+
     const days = [
         ...new Set(rows.flatMap((r) => receiptDate(r.date) ?? [])),
     ].sort();
     const intervals = days
         .slice(1)
-        .map((d, i) => (Date.parse(d) - Date.parse(days[i])) / 86400000);
+        .map(
+            (day, index) =>
+                (Date.parse(day) - Date.parse(days[index])) /
+                MILLISECONDS_PER_DAY,
+        );
     const observedInterval = intervals.length
         ? Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length)
         : null;
@@ -199,17 +238,10 @@ export function suggestBillConditions(
                       ...intervals.map((v) => Math.abs(v - observedInterval)),
                   ),
               );
-    // Calendar cadences vary with month lengths and payment processing days.
+
+    // Recognise calendar cadences despite varying month lengths and processing days
     const cadence = intervals.length
-        ? [
-              { minimum: 7, maximum: 7, days: 7, tolerance: 1 },
-              { minimum: 14, maximum: 14, days: 14, tolerance: 2 },
-              { minimum: 28, maximum: 31, days: 30, tolerance: 3 },
-              { minimum: 59, maximum: 62, days: 61, tolerance: 4 },
-              { minimum: 89, maximum: 92, days: 91, tolerance: 4 },
-              { minimum: 181, maximum: 184, days: 183, tolerance: 4 },
-              { minimum: 365, maximum: 366, days: 365, tolerance: 2 },
-          ].find((candidate) =>
+        ? CALENDAR_CADENCES.find((candidate) =>
               intervals.every(
                   (days) =>
                       days >= candidate.minimum && days <= candidate.maximum,
@@ -224,6 +256,7 @@ export function suggestBillConditions(
         intervalDays <= 730 &&
         intervalToleranceDays < intervalDays &&
         intervalToleranceDays <= 60;
+
     const otherDescriptions = rows
         .slice(1)
         .map((row) => new Set(words(row.description)));
@@ -249,4 +282,13 @@ export function suggestBillConditions(
             )
             .slice(0, 12),
     };
-}
+};
+
+const normalise = (value: string): string =>
+    value.normalize("NFKC").toLocaleLowerCase("en-AU").trim();
+
+/** Extracts distinct descriptive words after removing generic payment terms. */
+const words = (value: string): string[] =>
+    [...new Set(normalise(value).match(/\p{L}{3,}/gu) ?? [])].filter(
+        (word) => !GENERIC_DESCRIPTION_WORDS.has(word),
+    );

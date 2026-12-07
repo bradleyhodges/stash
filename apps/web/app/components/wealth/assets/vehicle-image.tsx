@@ -3,9 +3,10 @@
 import { cn } from "@repo/design-system/lib/utils";
 import { IconPhoto } from "@tabler/icons-react";
 import Image, { type ImageProps } from "next/image";
+import type { JSX } from "react";
 import { useState } from "react";
 
-export function VehicleImage({
+export const VehicleImage = ({
     src,
     name,
     className,
@@ -18,7 +19,7 @@ export function VehicleImage({
     containerClassName?: string;
     placeholderClassName?: string;
     alt?: string;
-} & Omit<ImageProps, "src" | "alt">) {
+} & Omit<ImageProps, "src" | "alt">): JSX.Element => {
     const [failed, setFailed] = useState<string | null>(null);
 
     return (
@@ -57,4 +58,4 @@ export function VehicleImage({
             )}
         </div>
     );
-}
+};

@@ -9,12 +9,18 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@repo/design-system/components/select";
-
+import type { JSX } from "react";
 import type { TransactionCategory } from "@/lib/transactions/types";
-
 import { Field } from "../forms/field";
 
-export function TransactionCategoryField({
+/**
+ * Groups category choices and retains a saved value after it stops being offered for new
+ * assignments.
+ *
+ * @param props - Available categories, current and previous values, and a selection
+ *   callback.
+ */
+export const TransactionCategoryField = ({
     categories,
     value,
     onValueChange,
@@ -26,13 +32,15 @@ export function TransactionCategoryField({
     onValueChange: (value: string) => void;
     previousValue?: string;
     retainedValue?: string;
-}) {
+}): JSX.Element => {
     const groups = new Map<string, TransactionCategory[]>();
     for (const category of categories) {
         const entries = groups.get(category.group) ?? [];
         entries.push(category);
         groups.set(category.group, entries);
     }
+
+    // Keep an unavailable saved category visible until the user deliberately changes it
     const retained =
         retainedValue &&
         !categories.some((category) => category.name === retainedValue)
@@ -75,7 +83,7 @@ export function TransactionCategoryField({
                 >
                     <SelectTrigger
                         {...control}
-                        className="w-full min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground"
+                        className="w-full min-w-0 bg-field-solid text-base font-medium data-placeholder:text-muted-foreground"
                     >
                         <SelectValue placeholder="Choose a category" />
                     </SelectTrigger>
@@ -84,6 +92,7 @@ export function TransactionCategoryField({
                         {retained && (
                             <SelectGroup>
                                 <SelectLabel>Saved category</SelectLabel>
+
                                 <SelectItem
                                     value={retained}
                                     className="*:[span]:last:gap- relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center"
@@ -96,6 +105,7 @@ export function TransactionCategoryField({
                         {Array.from(groups, ([group, entries]) => (
                             <SelectGroup key={group}>
                                 <SelectLabel>{group}</SelectLabel>
+
                                 {entries.map((category) => (
                                     <SelectItem
                                         key={category.id}
@@ -112,4 +122,4 @@ export function TransactionCategoryField({
             )}
         </Field>
     );
-}
+};

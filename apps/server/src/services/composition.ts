@@ -3,8 +3,8 @@ import {
     type LogDetails,
     safeErrorDetails,
 } from "@repo/observability/log-record";
-
 import type { Environment } from "../config.js";
+import type { JobDefinition } from "../jobs/types.js";
 import { dumpDatabase, validateDatabaseDump } from "./backups/database.js";
 import { createBackupJob } from "./backups/jobs.js";
 import { privateDirectory } from "./backups/private-files.js";
@@ -13,16 +13,24 @@ import {
     createBackupService,
 } from "./backups/service.js";
 import { buildInfo } from "./build-info.js";
-import { createLogoService, type LogoIssue } from "./logos/service.js";
+import {
+    createLogoService,
+    type LogoIssue,
+    type LogoService,
+} from "./logos/service.js";
 import { createProNetwork } from "./network-policy.js";
 import { servicePaths } from "./paths.js";
 import { ProError } from "./pro/errors.js";
 import { createMetadataProvider } from "./pro/metadata.js";
-import { createProMonitor } from "./pro/monitor.js";
-import { createProService, type ProServiceOptions } from "./pro/service.js";
+import { createProMonitor, type ProMonitor } from "./pro/monitor.js";
+import {
+    createProService,
+    type ProService,
+    type ProServiceOptions,
+} from "./pro/service.js";
 import { createRecoveryService } from "./recovery/service.js";
 
-interface Options {
+interface InstanceServiceOptions {
     env?: Environment;
     postgresVersion(signal: AbortSignal): Promise<string>;
     snapshot: BackupServiceOptions["snapshot"];
@@ -34,17 +42,28 @@ interface Options {
     ): void;
 }
 
-function booleanOverride(env: Environment, key: string): boolean | undefined {
-    const value = env[key];
-    if (value === undefined) return undefined;
-    if (value !== "true" && value !== "false")
-        throw new Error(`Invalid ${key}`);
-
-    return value === "true";
+interface InstanceServices {
+    pro: ProService;
+    monitor: ProMonitor;
+    backups: ReturnType<typeof createBackupService>;
+    logos: LogoService;
+    recovery: ReturnType<typeof createRecoveryService>;
+    paths: ReturnType<typeof servicePaths>;
+    jobs: JobDefinition[];
+    close: () => Promise<void>;
 }
 
-/** Compose production adapters without database access or private-file reads during construction. */
-export function createInstanceServices(options: Options) {
+/**
+ * Composes Core's instance adapters without reading private state or querying the database.
+ *
+ * @param options - The environment and lifecycle callbacks supplied by Core.
+ *
+ * @returns The services, their job registrations and the shutdown operation.
+ */
+export const createInstanceServices = (
+    options: InstanceServiceOptions,
+): InstanceServices => {
+    // Resolve configuration and server metadata before constructing any adapter
     const env = options.env ?? process.env;
     const paths = servicePaths(env);
     const build = buildInfo(env);
@@ -54,7 +73,7 @@ export function createInstanceServices(options: Options) {
         postgresVersion: options.postgresVersion,
     });
     const network = createProNetwork({ dataDirectory: paths.application, env });
-    const encryptionKey = () => env.STASH_ENCRYPTION_KEY ?? "";
+    const encryptionKey = (): string => env.STASH_ENCRYPTION_KEY ?? "";
     const instancePro = createProService({
         dataDirectory: paths.application,
         encryptionKey,
@@ -68,15 +87,20 @@ export function createInstanceServices(options: Options) {
         health: options.health,
         reportIssue: options.reportIssue,
     });
-    const pro = {
+
+    const pro: ProService = {
         ...instancePro,
-        async pause(settings: { signal?: AbortSignal } = {}) {
+        /** Holds both Pro and network writers paused before maintenance can proceed. */
+        pause: async (
+            settings: { signal?: AbortSignal } = {},
+        ): Promise<() => void> => {
             const releaseService = await instancePro.pause(settings);
+
             try {
                 const releaseNetwork = await network.pause(settings);
                 let released = false;
 
-                return () => {
+                return (): void => {
                     if (released) return;
                     released = true;
                     releaseNetwork();
@@ -87,18 +111,21 @@ export function createInstanceServices(options: Options) {
                 throw error;
             }
         },
-        async close() {
+        /** Closes the client even if Pro shutdown fails and retains both errors. */
+        close: async (): Promise<void> => {
             const failures: unknown[] = [];
             try {
                 await instancePro.close();
             } catch (error) {
                 failures.push(error);
             }
+
             try {
                 await network.close();
             } catch (error) {
                 failures.push(error);
             }
+
             if (failures.length)
                 throw new AggregateError(
                     failures,
@@ -106,6 +133,8 @@ export function createInstanceServices(options: Options) {
                 );
         },
     };
+
+    // Pass deployment overrides through without replacing unset database preferences
     const encryption = booleanOverride(env, "STASH_BACKUP_ENCRYPTION");
     const remote = booleanOverride(env, "STASH_BACKUP_REMOTE");
     const backups = createBackupService({
@@ -139,6 +168,8 @@ export function createInstanceServices(options: Options) {
         upload: (backup, path, signal) =>
             pro.uploadBackup(backup, path, signal),
     });
+
+    // Configure the monitor and recovery paths with the same pause and metadata contracts
     const monitor = createProMonitor(pro);
     const recovery = createRecoveryService({
         env,
@@ -156,7 +187,7 @@ export function createInstanceServices(options: Options) {
                     try {
                         return await operation(captureSignal);
                     } finally {
-                        // Core remains alive across restore; Next's restarted process starts with an empty cache.
+                        // Clear Core's cached settings after restore because only the web process restarts
                         invalidateInstanceConfig();
                     }
                 },
@@ -171,15 +202,16 @@ export function createInstanceServices(options: Options) {
                 context,
             }),
     });
+
     const logos = createLogoService({
         enabled: async () => {
-            // Startup and liveness must remain available before configuration secrets are loaded.
+            // Read configuration only on demand so startup and liveness work before setup
             const { getInstanceConfig } = await import(
                 "@repo/database/instance-config"
             );
             return (await getInstanceConfig()).is_logo_contribution_enabled;
         },
-        // A temporary entitlement-check failure must not opt a paying instance into contributions.
+        // Keep paying instances opted out of contributions during a temporary entitlement failure
         isPro: async () => Boolean((await pro.getStatus()).instanceId),
         fetch: configuredFetch,
         report: (code, error, context) =>
@@ -198,7 +230,8 @@ export function createInstanceServices(options: Options) {
         recovery,
         paths,
         jobs: [createBackupJob(backups)],
-        async close() {
+        /** Stops recovery first, then closes the adapters it may have been using. */
+        close: async (): Promise<void> => {
             const recoveryResult = await Promise.allSettled([recovery.close()]);
             const results = await Promise.allSettled([
                 monitor.close(),
@@ -209,6 +242,7 @@ export function createInstanceServices(options: Options) {
             const failures = [...recoveryResult, ...results].filter(
                 (result) => result.status === "rejected",
             );
+
             if (failures.length)
                 throw new AggregateError(
                     failures.map((result) => result.reason),
@@ -216,4 +250,17 @@ export function createInstanceServices(options: Options) {
                 );
         },
     };
-}
+};
+
+/** Reads a strict boolean environment override while preserving an unset value. */
+const booleanOverride = (
+    env: Environment,
+    key: string,
+): boolean | undefined => {
+    const value = env[key];
+    if (value === undefined) return undefined;
+    if (value !== "true" && value !== "false")
+        throw new Error(`Invalid ${key}`);
+
+    return value === "true";
+};

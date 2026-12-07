@@ -2,11 +2,11 @@
 
 import type { PaymentDay } from "@repo/database/calendar/holidays";
 import { useQuery } from "@tanstack/react-query";
-
+import type { JSX } from "react";
 import { dateLabel } from "@/lib/wealth/format";
 
 /** Fetch only the selected payment date; holiday datasets never enter the browser. */
-export function PaymentDayNotice({ date }: { date: string }) {
+export const PaymentDayNotice = ({ date }: { date: string }): JSX.Element => {
     const query = useQuery({
         queryKey: ["payment-day", date],
         queryFn: async ({ signal }): Promise<{ day: PaymentDay | null }> => {
@@ -63,4 +63,4 @@ export function PaymentDayNotice({ date }: { date: string }) {
             date has not changed.
         </p>
     );
-}
+};

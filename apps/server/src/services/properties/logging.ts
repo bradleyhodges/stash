@@ -5,7 +5,6 @@ import {
 } from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 import { IdentifierError } from "@repo/shared/records/identifiers";
-
 import {
     ProError,
     type PropertyFailureReason,
@@ -14,19 +13,7 @@ import {
     propertyFailureStages,
 } from "../pro/errors.js";
 
-type Operation = "search" | "save" | "monthly";
-type Phase = "entitlement" | "claim" | "fetch" | "complete" | "retry";
-interface FailureOptions {
-    status: number;
-    signal?: AbortSignal;
-    propertyId?: string;
-    phase?: Phase;
-    retryAt?: Date;
-    retryScheduled?: boolean;
-    superseded?: boolean;
-}
-
-const providerReasons: Record<PropertyFailureReason, string> = {
+const PROVIDER_FAILURE_EXPLANATIONS: Record<PropertyFailureReason, string> = {
     browser_unavailable: "The hosted browser could not be started",
     browser_setup_failed: "The hosted browser could not be configured",
     provider_blocked: "Realestate.com.au refused automated access",
@@ -52,7 +39,8 @@ const providerReasons: Record<PropertyFailureReason, string> = {
     cache_read_failed: "The hosted property cache could not be read",
     cache_write_failed: "The hosted property cache could not be updated",
 };
-const expected = new Set([
+
+const EXPECTED_FAILURE_CODES = new Set([
     "data_unavailable",
     "fx_unavailable",
     "rate_limited",
@@ -63,92 +51,48 @@ const expected = new Set([
     "write_rejected",
     "invalid_reference",
 ]);
-const requestId =
+
+const REQUEST_ID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Classify failures independently from the original exception retained for administrator diagnostics. */
-const failureCode = (error: unknown): string => {
-    if (error instanceof ProError) return error.code;
-    if (error instanceof IdentifierError) return "invalid_reference";
-    if (error instanceof DomainError) return "write_rejected";
-    if (
-        error &&
-        typeof error === "object" &&
-        "code" in error &&
-        typeof error.code === "string"
-    ) {
-        if (
-            error.code === "fx_unavailable" ||
-            /^[0-9]{2}[0-9A-Z]{3}$/.test(error.code)
-        )
-            return error.code;
-    }
+type Operation = "search" | "save" | "monthly";
+type Phase = "entitlement" | "claim" | "fetch" | "complete" | "retry";
 
-    return "internal_error";
+interface FailureOptions {
+    status: number;
+    signal?: AbortSignal;
+    propertyId?: string;
+    phase?: Phase;
+    retryAt?: Date;
+    retryScheduled?: boolean;
+    superseded?: boolean;
+}
+
+type FailureContext = {
+    stage?: string;
+    upstreamStatus?: number;
+    upstreamRequestId?: string;
+    providerOperation?: string;
+    providerStage?: string;
+    providerReason?: PropertyFailureReason;
+    providerStatus?: number;
+    propertyId?: string;
+    phase?: Phase;
+    retryAt?: string;
+    retryScheduled?: boolean;
+    superseded?: boolean;
+    summary?: string;
+    consequence?: string;
+    action?: string;
 };
 
-/** Explain the observed failure without attributing a generic hosted error to an unverified provider cause. */
-const failureExplanation = (
-    error: unknown,
-    code: string,
-    context: Record<string, unknown>,
-    phase?: Phase,
-): string => {
-    if (phase === "retry")
-        return "The property retry could not be recorded in the local database";
-    if (phase === "claim")
-        return "Due properties could not be claimed from the local database";
-    if (phase === "complete")
-        return "The property estimate could not be applied locally";
-    if (context.providerReason) {
-        const reason = context.providerReason as PropertyFailureReason;
-        return `${providerReasons[reason]}${context.providerStatus ? ` (HTTP ${context.providerStatus})` : ""}`;
-    }
-    if (code === "fx_unavailable")
-        return "The exchange rate needed to apply the property estimate is unavailable";
-    if (code === "data_unavailable")
-        return "The hosted property service could not provide an estimate";
-    if (code === "request_timeout") return "The request to Stash Pro timed out";
-    if (code === "rate_limited") return "Stash Pro limited the request rate";
-    if (
-        code === "not_activated" ||
-        code === "invalid_credentials" ||
-        code === "invalid_license" ||
-        code === "license_revoked"
-    )
-        return "Stash Pro activation or subscription verification failed";
-    if (error instanceof ProError && error.diagnostics?.stage === "response")
-        return "The hosted property service failed without supplying a cause";
-    if (error instanceof ProError && error.diagnostics?.stage === "transport")
-        return "The connection to Stash Pro failed";
-    if (code === "invalid_response")
-        return "The Stash Pro response failed local validation";
-    if (error instanceof ProError)
-        return new ProError(error.code).message.replace(/\.$/, "");
-
-    return "The local property operation failed; the original error is included below";
-};
-
-/** Keep Pro messages fixed while preserving the original local exception and its source stack. */
-const propertyErrorDetails = (error: unknown): LogDetails => {
-    if (!(error instanceof ProError)) return safeErrorDetails(error);
-
-    const message = new ProError(error.code).message;
-    const stack = error.stack;
-    const frames = stack?.indexOf("\n    at ") ?? -1;
-
-    return safeErrorDetails({
-        name: error.name,
-        code: error.code,
-        message,
-        ...(frames >= 0
-            ? { stack: `${error.name}: ${message}${stack?.slice(frames)}` }
-            : {}),
-        ...(error.cause instanceof Error ? { cause: error.cause } : {}),
-    });
-};
-
-/** Persist an actionable, allowlisted property failure in the existing administrator log stream. */
+/**
+ * Reports a property failure with actionable context for the administrator.
+ *
+ * @param operation - The property workflow that failed.
+ * @param error - The exception from the local or hosted operation.
+ * @param options - The result status, request lifetime and optional retry context.
+ */
 export const reportPropertyFailure = (
     operation: Operation,
     error: unknown,
@@ -159,10 +103,11 @@ export const reportPropertyFailure = (
         (error instanceof ProError && error.code === "cancelled")
     )
         return;
-    const code = failureCode(error);
-    const context: Record<string, unknown> = {};
 
-    // Transport and provider failures are separate layers; retain both for hosted request correlation.
+    const code = failureCode(error);
+    const context: FailureContext = {};
+
+    // Keep transport data and allowlisted provider evidence distinct for hosted request correlation
     if (error instanceof ProError && error.diagnostics) {
         const diagnostics = error.diagnostics;
         if (["transport", "response", "validation"].includes(diagnostics.stage))
@@ -176,7 +121,7 @@ export const reportPropertyFailure = (
             context.upstreamStatus = diagnostics.status;
         if (
             typeof diagnostics.requestId === "string" &&
-            requestId.test(diagnostics.requestId)
+            REQUEST_ID_PATTERN.test(diagnostics.requestId)
         )
             context.upstreamRequestId = diagnostics.requestId;
         const property = diagnostics.property;
@@ -198,6 +143,8 @@ export const reportPropertyFailure = (
                 context.providerStatus = property.providerStatus;
         }
     }
+
+    // Include the local operation identity and retry outcome when available
     if (options.propertyId && /^[a-z0-9_-]{1,100}$/i.test(options.propertyId))
         context.propertyId = options.propertyId;
     if (options.phase) context.phase = options.phase;
@@ -210,6 +157,7 @@ export const reportPropertyFailure = (
         context.retryScheduled = options.retryScheduled;
     if (options.superseded) context.superseded = true;
 
+    // Explain what the failure prevented and give the administrator a next step
     const operationLabel =
         operation === "search"
             ? "Property address search"
@@ -273,6 +221,88 @@ export const reportPropertyFailure = (
         context,
     };
     const logger = coreApplicationLogger();
-    if (expected.has(code)) logger.warn("property.failed", details);
+    if (EXPECTED_FAILURE_CODES.has(code))
+        logger.warn("property.failed", details);
     else logger.error("property.failed", details);
+};
+
+/** Classify failures independently from the original exception retained for administrator diagnostics. */
+const failureCode = (error: unknown): string => {
+    if (error instanceof ProError) return error.code;
+    if (error instanceof IdentifierError) return "invalid_reference";
+    if (error instanceof DomainError) return "write_rejected";
+    if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        typeof error.code === "string"
+    ) {
+        if (
+            error.code === "fx_unavailable" ||
+            /^[0-9]{2}[0-9A-Z]{3}$/.test(error.code)
+        )
+            return error.code;
+    }
+
+    return "internal_error";
+};
+
+/** Explain the observed failure without attributing a generic hosted error to an unverified provider cause. */
+const failureExplanation = (
+    error: unknown,
+    code: string,
+    context: FailureContext,
+    phase?: Phase,
+): string => {
+    if (phase === "retry")
+        return "The property retry could not be recorded in the local database";
+    if (phase === "claim")
+        return "Due properties could not be claimed from the local database";
+    if (phase === "complete")
+        return "The property estimate could not be applied locally";
+    if (context.providerReason) {
+        return `${PROVIDER_FAILURE_EXPLANATIONS[context.providerReason]}${context.providerStatus ? ` (HTTP ${context.providerStatus})` : ""}`;
+    }
+    if (code === "fx_unavailable")
+        return "The exchange rate needed to apply the property estimate is unavailable";
+    if (code === "data_unavailable")
+        return "The hosted property service could not provide an estimate";
+    if (code === "request_timeout") return "The request to Stash Pro timed out";
+    if (code === "rate_limited") return "Stash Pro limited the request rate";
+    if (
+        code === "not_activated" ||
+        code === "invalid_credentials" ||
+        code === "invalid_license" ||
+        code === "license_revoked"
+    )
+        return "Stash Pro activation or subscription verification failed";
+    if (error instanceof ProError && error.diagnostics?.stage === "response")
+        return "The hosted property service failed without supplying a cause";
+    if (error instanceof ProError && error.diagnostics?.stage === "transport")
+        return "The connection to Stash Pro failed";
+    if (code === "invalid_response")
+        return "The Stash Pro response failed local validation";
+    if (error instanceof ProError)
+        return new ProError(error.code).message.replace(/\.$/, "");
+
+    return "The local property operation failed; the original error is included below";
+};
+
+/** Keep Pro messages fixed while preserving the original local exception and its source stack. */
+const propertyErrorDetails = (error: unknown): LogDetails => {
+    if (!(error instanceof ProError)) return safeErrorDetails(error);
+
+    const message = new ProError(error.code).message;
+    const stack = error.stack;
+    const frames = stack?.indexOf("\n    at ") ?? -1;
+
+    return safeErrorDetails({
+        name: error.name,
+        code: error.code,
+        message,
+        ...(frames >= 0
+            ? { stack: `${error.name}: ${message}${stack?.slice(frames)}` }
+            : {}),
+        ...(error.cause instanceof Error ? { cause: error.cause } : {}),
+    });
 };

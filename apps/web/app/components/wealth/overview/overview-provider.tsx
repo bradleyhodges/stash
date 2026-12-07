@@ -1,7 +1,7 @@
 "use client";
 
+import type { JSX } from "react";
 import { createContext, type ReactNode, useContext } from "react";
-
 import { useWealth } from "@/lib/wealth/client";
 
 const OverviewContext = createContext<ReturnType<typeof useWealth> | null>(
@@ -9,7 +9,11 @@ const OverviewContext = createContext<ReturnType<typeof useWealth> | null>(
 );
 
 /** Share the latest saved wealth data with the snapshot action and dashboard content. */
-export function OverviewProvider({ children }: { children: ReactNode }) {
+export const OverviewProvider = ({
+    children,
+}: {
+    children: ReactNode;
+}): JSX.Element => {
     const query = useWealth(1, "overview");
 
     return (
@@ -17,9 +21,16 @@ export function OverviewProvider({ children }: { children: ReactNode }) {
             {children}
         </OverviewContext.Provider>
     );
-}
+};
 
-export function useOverview() {
+/**
+ * Reuses the wealth data query started by the overview provider.
+ *
+ * @returns The overview query with its cached data and refresh state.
+ *
+ * @throws If called outside the overview provider.
+ */
+export const useOverview = (): ReturnType<typeof useWealth> => {
     const query = useContext(OverviewContext);
     if (!query)
         throw new Error(
@@ -27,4 +38,4 @@ export function useOverview() {
         );
 
     return query;
-}
+};

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { createDialogHandle } from "@repo/design-system/components/dialog";
 import {
     DropdownMenu,
@@ -8,16 +9,23 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDots, IconPencil, IconPlus } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useRef, useState } from "react";
-
 import type { SuperAccount } from "@/lib/wealth/types";
-
 import { ContributionDialog } from "./contribution-dialog";
 import { SuperDialog } from "./super-dialog";
 
-export function SuperAccountActions({ account }: { account: SuperAccount }) {
+/**
+ * Opens the edit and contribution dialogs independently from the account menu.
+ *
+ * @param props - The super account used by both actions.
+ */
+export const SuperAccountActions = ({
+    account,
+}: {
+    account: SuperAccount;
+}): JSX.Element => {
     const trigger = useRef<HTMLButtonElement>(null);
     const [edit] = useState(() => createDialogHandle());
     const [contribution] = useState(() => createDialogHandle());
@@ -41,12 +49,14 @@ export function SuperAccountActions({ account }: { account: SuperAccount }) {
                         className="size-5 text-kumo-subtle"
                     />
                 </DropdownMenuTrigger>
+
                 <DropdownMenuContent align="end" className="min-w-52">
                     <DropdownMenuGroup>
                         <DropdownMenuItem onClick={() => edit.open(null)}>
                             <IconPencil aria-hidden="true" className="size-4" />
                             Edit account & balance
                         </DropdownMenuItem>
+
                         <DropdownMenuItem
                             onClick={() => contribution.open(null)}
                         >
@@ -56,7 +66,9 @@ export function SuperAccountActions({ account }: { account: SuperAccount }) {
                     </DropdownMenuGroup>
                 </DropdownMenuContent>
             </DropdownMenu>
+
             <SuperDialog account={account} handle={edit} finalFocus={trigger} />
+
             <ContributionDialog
                 account={account}
                 handle={contribution}
@@ -64,4 +76,4 @@ export function SuperAccountActions({ account }: { account: SuperAccount }) {
             />
         </>
     );
-}
+};

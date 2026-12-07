@@ -1,4 +1,6 @@
-import { Checkbox } from "@repo/design-system/components/kumo/components/checkbox";
+import { Checkbox } from "@repo/design-system/components/checkbox";
+import { Label } from "@repo/design-system/components/label";
+import type { JSX } from "react";
 
 /** Explain the saved monthly setting while keeping opt-out available after Pro access ends. */
 export const PropertyAutomationControl = ({
@@ -13,7 +15,7 @@ export const PropertyAutomationControl = ({
     reference: string;
     automatic: boolean;
     onAutomaticChange: (checked: boolean) => void;
-}) => {
+}): JSX.Element => {
     const canEnable = pro && country === "AU" && Boolean(reference);
 
     return (
@@ -23,15 +25,20 @@ export const PropertyAutomationControl = ({
                 name="realestatePropertyId"
                 value={reference}
             />
+
             <input
                 type="hidden"
                 name="automaticValuation"
                 value={String(automatic)}
             />
+
             <div className="space-y-2">
                 <div className="flex min-h-11 items-center">
+                    <Label htmlFor="automaticValuation">
+                        Update value monthly
+                    </Label>
+
                     <Checkbox
-                        label="Update value monthly"
                         aria-label="Update value monthly"
                         className="after:-inset-x-3.5! after:-inset-y-3.5!"
                         checked={automatic}
@@ -39,12 +46,14 @@ export const PropertyAutomationControl = ({
                         onCheckedChange={onAutomaticChange}
                     />
                 </div>
+
                 <p className="text-sm text-pretty text-kumo-subtle">
                     After saving, Stash uses the realestate.com.au midpoint
                     estimate to replace the current value each month. Stash
                     converts AUD estimates into the property's currency when
                     needed.
                 </p>
+
                 {reference ? (
                     <p className="text-sm wrap-break-word text-kumo-subtle">
                         Linked reference: {reference}.{" "}
@@ -58,6 +67,7 @@ export const PropertyAutomationControl = ({
                         property.
                     </p>
                 )}
+
                 {!pro && automatic && (
                     <p className="text-sm text-kumo-subtle">
                         Monthly checks need an active Pro subscription. You can

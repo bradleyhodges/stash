@@ -4,10 +4,13 @@ import {
 } from "@repo/shared/backup-integrity.ts";
 import { z } from "zod";
 
-export const MAX_REMOTE_BYTES = 536870912;
-export const remoteId = z.uuid().regex(/^[a-f0-9-]+$/);
-const version = { apiVersion: z.literal("1") };
-const metadata = {
+/** Maximum remote archive size in bytes, equivalent to 512 MiB. */
+export const MAX_REMOTE_BYTES = 536_870_912;
+const MAX_GRANT_URL_LENGTH = 12_000;
+
+const ENVELOPE_VERSION = { apiVersion: z.literal("1") };
+
+const ARCHIVE_METADATA = {
     size: z.number().int().positive().max(MAX_REMOTE_BYTES),
     ...backupProtectionFields,
     archiveFormat: z.literal(1),
@@ -15,12 +18,28 @@ const metadata = {
     sourceCommit: z.string().min(1).max(128).nullable(),
     postgresVersion: z.string().min(1).max(128),
 };
+
+const RESERVATION_STATUS = z.enum([
+    "pending",
+    "verifying",
+    "complete",
+    "failed",
+]);
+
+export const remoteId = z.uuid().regex(/^[a-f0-9-]+$/);
+
 export const remoteReserveRequest = z
-    .strictObject({ ...version, requestId: remoteId, ...metadata })
+    .strictObject({
+        ...ENVELOPE_VERSION,
+        requestId: remoteId,
+        ...ARCHIVE_METADATA,
+    })
     .refine(validBackupProtection);
+
 export type RemoteReserveRequest = z.infer<typeof remoteReserveRequest>;
+
 export const uploadGrant = z.strictObject({
-    url: z.string().min(1).max(12000),
+    url: z.string().min(1).max(MAX_GRANT_URL_LENGTH),
     method: z.literal("PUT"),
     headers: z.strictObject({
         "Content-Type": z.literal("application/octet-stream"),
@@ -28,46 +47,57 @@ export const uploadGrant = z.strictObject({
     }),
     expiresAt: z.iso.datetime({ offset: true }),
 });
-const status = z.enum(["pending", "verifying", "complete", "failed"]);
+
 export const remoteReservation = z
     .strictObject({
-        ...version,
+        ...ENVELOPE_VERSION,
         backupId: remoteId,
-        status,
+        status: RESERVATION_STATUS,
         upload: uploadGrant.nullable(),
     })
-    .refine((x) => (x.status === "pending") === (x.upload !== null));
+    .refine(
+        (reservation) =>
+            (reservation.status === "pending") ===
+            (reservation.upload !== null),
+    );
+
 export const remoteStatus = z
     .strictObject({
-        ...version,
+        ...ENVELOPE_VERSION,
         backupId: remoteId,
-        status,
+        status: RESERVATION_STATUS,
         completedAt: z.iso.datetime({ offset: true }).nullable(),
         failure: z
             .enum(["verification_failed", "license_revoked", "upload_expired"])
             .nullable(),
     })
     .refine(
-        (x) =>
-            (x.status === "complete") === (x.completedAt !== null) &&
-            (x.status === "failed") === (x.failure !== null),
+        (receipt) =>
+            (receipt.status === "complete") ===
+                (receipt.completedAt !== null) &&
+            (receipt.status === "failed") === (receipt.failure !== null),
     );
+
 export type RemoteStatus = z.infer<typeof remoteStatus>;
+
 export const remoteBackup = z
     .strictObject({
         backupId: remoteId,
-        ...metadata,
+        ...ARCHIVE_METADATA,
         completedAt: z.iso.datetime({ offset: true }),
     })
     .refine(validBackupProtection);
+
 export type RemoteBackup = z.infer<typeof remoteBackup>;
+
 export const remoteCurrent = z.strictObject({
-    ...version,
+    ...ENVELOPE_VERSION,
     backup: remoteBackup.nullable(),
 });
+
 export const downloadGrant = z.strictObject({
-    ...version,
+    ...ENVELOPE_VERSION,
     backupId: remoteId,
-    url: z.string().min(1).max(12000),
+    url: z.string().min(1).max(MAX_GRANT_URL_LENGTH),
     expiresAt: z.iso.datetime({ offset: true }),
 });

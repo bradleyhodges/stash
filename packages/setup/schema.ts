@@ -1,8 +1,7 @@
 import { z } from "zod";
-
 import { licenseKeySchema } from "./stash-pro/schema";
 
-const optionalCredential = z.string().trim().max(8192).default("");
+const OPTIONAL_CREDENTIAL_SCHEMA = z.string().trim().max(8192).default("");
 
 /** Shared first-run input. Passwords retain spaces; secrets are never response fields. */
 export const setupInputSchema = z
@@ -20,14 +19,15 @@ export const setupInputSchema = z
         acceptFinancialAdvice: z.literal(true),
         currency: z
             .string()
-            .refine((value) =>
+            .refine((value: string): boolean =>
                 Intl.supportedValuesOf("currency").includes(value),
             ),
         timezone: z
             .string()
             .max(100)
-            .refine((value) => {
+            .refine((value: string): boolean => {
                 try {
+                    // Use the same time zone validation as the runtime formatter
                     new Intl.DateTimeFormat("en", { timeZone: value });
 
                     return true;
@@ -39,19 +39,22 @@ export const setupInputSchema = z
             .number()
             .int()
             .min(1900)
-            .refine((value) => value <= new Date().getUTCFullYear() - 18),
+            .refine(
+                (value: number): boolean =>
+                    value <= new Date().getUTCFullYear() - 18,
+            ),
         holidaysCountry: z
             .string()
             .regex(/^[A-Za-z]{2}$/u)
             .toUpperCase(),
         holidaysState: z.string().max(100).default(""),
-        redbarkApiKey: optionalCredential,
+        redbarkApiKey: OPTIONAL_CREDENTIAL_SCHEMA,
         servicesMode: z.enum(["manual", "stash-pro"]),
         manualServices: z
             .strictObject({
-                coinmarketcapApiKey: optionalCredential,
-                goldapiApiKey: optionalCredential,
-                openaiApiKey: optionalCredential,
+                coinmarketcapApiKey: OPTIONAL_CREDENTIAL_SCHEMA,
+                goldapiApiKey: OPTIONAL_CREDENTIAL_SCHEMA,
+                openaiApiKey: OPTIONAL_CREDENTIAL_SCHEMA,
             })
             .default({
                 coinmarketcapApiKey: "",
@@ -63,6 +66,7 @@ export const setupInputSchema = z
             .default(""),
     })
     .refine(
+        // Require a product key only when setup will activate Stash Pro
         (value) =>
             value.servicesMode !== "stash-pro" || !!value.stashProProductKey,
         {

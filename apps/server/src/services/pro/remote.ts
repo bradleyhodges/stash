@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-
 import { z } from "zod";
-
 import { type BackupRecord, backupSchema } from "../backups/contracts.js";
 import {
     privateDirectory,
@@ -18,6 +16,7 @@ import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import {
     MAX_REMOTE_BYTES,
+    type RemoteBackup,
     type RemoteStatus,
     remoteId,
     remoteReserveRequest,
@@ -29,7 +28,13 @@ import {
     validateSignedUrl,
 } from "./remote-streams.js";
 
-const stateSchema = z.strictObject({
+const DEFAULT_TRANSFER_TIMEOUT_MS = 120_000;
+const DEFAULT_COMPLETION_TIMEOUT_MS = 600_000;
+const MAX_BACKUP_TIMEOUT_MS = 1_800_000;
+const COMPLETION_POLL_INTERVAL_MS = 5_000;
+const COMPLETION_POLL_TIMEOUT_MS = 6_000;
+
+const UPLOAD_STATE_SCHEMA = z.strictObject({
     version: z.literal(1),
     localId: z.string().min(1).max(100),
     instanceId: z.string().min(1).max(100),
@@ -37,9 +42,11 @@ const stateSchema = z.strictObject({
     backupId: remoteId.nullable(),
     status: z.enum(["pending", "verifying", "complete", "failed"]),
     failure: z.literal("payload_too_large").optional(),
-    retryAt: z.number().int().nonnegative().max(8640000000000000),
+    retryAt: z.number().int().nonnegative().max(8_640_000_000_000_000),
 });
-type UploadState = z.infer<typeof stateSchema>;
+
+type UploadState = z.infer<typeof UPLOAD_STATE_SCHEMA>;
+
 export interface RemoteOptions {
     dataDirectory: string;
     fetch?: typeof fetch;
@@ -52,51 +59,88 @@ export interface RemoteOptions {
         signal: AbortSignal,
     ) => Promise<void>;
 }
-const failure = (error: unknown) =>
+
+interface RemoteBackupTransport {
+    upload: (
+        backup: BackupRecord,
+        file: string,
+        auth: InstanceAuth,
+        instanceId: string,
+        signal: AbortSignal,
+    ) => Promise<void>;
+    current(
+        auth: InstanceAuth,
+        signal: AbortSignal,
+    ): Promise<RemoteBackup | null>;
+    download(
+        auth: InstanceAuth,
+        destination: ArchiveDownloadDestination,
+        signal: AbortSignal,
+    ): Promise<RemoteBackup>;
+}
+
+/** Preserve application errors and translate journal contention into the public busy status. */
+const failure = (error: unknown): ProError =>
     error instanceof ProError
         ? error
         : error instanceof Error && "code" in error && error.code === "ELOCKED"
           ? new ProError("busy")
           : new ProError("storage_unavailable");
 
-/** Owns only the resumable upload journal; license state and credentials remain in ProService. */
-export function createRemoteBackupTransport(
+/**
+ * Manage authenticated remote archive transfers and a private resumable upload journal.
+ *
+ * @param client - The fixed-origin client for authenticated backup requests.
+ * @param options - The durable state root, signed-transfer transport and timeout settings.
+ *
+ * @returns Operations for uploading, finding and downloading a remote archive.
+ *
+ * @throws {ProError} If the state path or configured timeout is invalid.
+ */
+export const createRemoteBackupTransport = (
     client: ProClient,
     options: RemoteOptions,
-) {
+): RemoteBackupTransport => {
     if (!isAbsolute(options.dataDirectory))
         throw new ProError("storage_unavailable");
-    const root = join(options.dataDirectory, PRO_STATE_DIRECTORY),
-        directory = join(root, "remote"),
-        path = join(directory, "upload.json");
-    const clock = options.clock ?? Date.now,
-        transferTimeout = options.backupTransferTimeoutMs ?? 120000,
-        completionTimeout = options.backupCompletionTimeoutMs ?? 600000;
+    const root = join(options.dataDirectory, PRO_STATE_DIRECTORY);
+    const directory = join(root, "remote");
+    const path = join(directory, "upload.json");
+    const clock = options.clock ?? Date.now;
+    const transferTimeout =
+        options.backupTransferTimeoutMs ?? DEFAULT_TRANSFER_TIMEOUT_MS;
+    const completionTimeout =
+        options.backupCompletionTimeoutMs ?? DEFAULT_COMPLETION_TIMEOUT_MS;
+
     if (
         !Number.isSafeInteger(transferTimeout) ||
         transferTimeout < 1 ||
-        transferTimeout > 1800000 ||
+        transferTimeout > MAX_BACKUP_TIMEOUT_MS ||
         !Number.isSafeInteger(completionTimeout) ||
         completionTimeout < 1 ||
-        completionTimeout > 1800000
+        completionTimeout > MAX_BACKUP_TIMEOUT_MS
     )
         throw new ProError("invalid_request");
     const wait =
         options.backupPollWait ??
         ((ms: number, signal: AbortSignal) => sleep(ms, undefined, { signal }));
-    const fetcher = () => {
+
+    /** Require the instance transport so signed transfers use the configured connection policy. */
+    const fetcher = (): typeof fetch => {
         if (!options.fetch) throw new ProError("service_unconfigured");
 
         return options.fetch;
     };
-    async function locked<T>(
+
+    /** Limit journal reads and writes to the lifetime of a single cancellable filesystem lock. */
+    const locked = async <T>(
         signal: AbortSignal,
         run: (
             read: () => Promise<UploadState | null>,
             write: (state: UploadState) => Promise<void>,
             lockedSignal: AbortSignal,
         ) => Promise<T>,
-    ) {
+    ): Promise<T> => {
         try {
             await privateDirectory(root);
 
@@ -105,7 +149,7 @@ export function createRemoteBackupTransport(
                     async () => {
                         const raw = await readPrivateJson(path);
                         if (raw === null) return null;
-                        const parsed = stateSchema.safeParse(raw);
+                        const parsed = UPLOAD_STATE_SCHEMA.safeParse(raw);
                         if (!parsed.success)
                             throw new ProError("storage_unavailable");
 
@@ -122,14 +166,16 @@ export function createRemoteBackupTransport(
             if (signal.aborted) throw new ProError("cancelled");
             throw failure(error);
         }
-    }
-    async function upload(
+    };
+
+    /** Reconcile any active reservation, then upload an encrypted archive and await hosted verification. */
+    const upload = async (
         backup: BackupRecord,
         file: string,
         auth: InstanceAuth,
         instanceId: string,
         signal: AbortSignal,
-    ): Promise<void> {
+    ): Promise<void> => {
         const parsed = backupSchema.safeParse(backup);
         if (!parsed.success) throw new ProError("backup_invalid");
         const {
@@ -145,7 +191,7 @@ export function createRemoteBackupTransport(
         if (encryption === "none" || !recoveryKeyId)
             throw new ProError("backup_encryption_required");
 
-        // An archive beyond the protocol ceiling needs no reservation or retry state.
+        // Reject oversized archives before creating a reservation or retry state
         if (size > MAX_REMOTE_BYTES) throw new ProError("payload_too_large");
 
         fetcher();
@@ -167,10 +213,11 @@ export function createRemoteBackupTransport(
             }).success
         )
             throw new ProError("backup_invalid");
+
         await locked(signal, async (read, write, lockSignal) => {
             let state = await read();
-            // The newly confirmed identity cannot reconcile the previous identity's reservation.
-            // Replace only its local journal; the worker still owns expiry and remote cleanup.
+
+            // Replace stale local journals without assuming ownership of the previous identity's remote archive
             if (
                 state &&
                 (state.instanceId !== instanceId ||
@@ -180,13 +227,15 @@ export function createRemoteBackupTransport(
                 state = null;
             if (state && state.retryAt > clock())
                 throw new ProError("retry_deferred", state.retryAt - clock());
+
+            // Resolve another local archive's reservation before claiming the upload slot
             if (state && state.localId !== backup.id) {
                 if (state.status !== "complete" && state.status !== "failed") {
                     if (!state.backupId) {
                         const previous = await client
                             .reserveBackup(auth, state.request, lockSignal)
                             .catch((error: unknown) => {
-                                // Older clients could leave a size rejection pending without a reservation ID.
+                                // Older clients could leave a size rejection pending without a reservation ID
                                 if (
                                     error instanceof ProError &&
                                     error.code === "payload_too_large"
@@ -219,6 +268,8 @@ export function createRemoteBackupTransport(
                 }
                 state = null;
             }
+
+            // Preserve the request ID across retries and freeze the captured metadata before network activity
             if (state) {
                 const savedRequest = state.request;
                 const same = Object.entries(metadata).every(
@@ -238,14 +289,17 @@ export function createRemoteBackupTransport(
                 };
                 await write(state);
             }
+
             const current = state;
             if (current.status === "complete") return;
             if (current.status === "failed")
                 throw new ProError(current.failure ?? "verification_failed");
-            const timeout = new AbortController(),
-                timer = setTimeout(() => timeout.abort(), completionTimeout),
-                combined = AbortSignal.any([lockSignal, timeout.signal]);
-            async function record(receipt: RemoteStatus) {
+            const timeout = new AbortController();
+            const timer = setTimeout(() => timeout.abort(), completionTimeout);
+            const combined = AbortSignal.any([lockSignal, timeout.signal]);
+
+            /** Persist progress before propagating a verification failure to the caller. */
+            const record = async (receipt: RemoteStatus): Promise<void> => {
                 current.status = receipt.status;
                 current.retryAt = 0;
                 await write(current);
@@ -253,9 +307,12 @@ export function createRemoteBackupTransport(
                     throw new ProError(
                         receipt.failure ?? "verification_failed",
                     );
-            }
+            };
+
             try {
                 let receipt: RemoteStatus | undefined;
+
+                // Recover a completed or verifying upload first so retries can skip the signed PUT
                 if (current.backupId) {
                     try {
                         receipt = await client.completeBackup(
@@ -272,6 +329,7 @@ export function createRemoteBackupTransport(
                             throw error;
                     }
                 }
+
                 if (!receipt) {
                     const reservation = await client.reserveBackup(
                         auth,
@@ -301,7 +359,8 @@ export function createRemoteBackupTransport(
                             grant.expiresAt,
                             clock(),
                         );
-                        // Probe first: the upload may have succeeded before a lost reserve/upload acknowledgment.
+
+                        // Probe again after a recovered reservation in case the previous signed PUT succeeded
                         try {
                             receipt = await client.completeBackup(
                                 auth,
@@ -341,13 +400,16 @@ export function createRemoteBackupTransport(
                         await record(receipt);
                     }
                 }
+
+                // Accept the remote backup only after hosted verification completes
                 if (!current.backupId) throw new ProError("invalid_response");
                 while (receipt?.status !== "complete") {
                     cancelled(combined);
                     await withDeadline(
-                        (waitSignal) => wait(5000, waitSignal),
+                        (waitSignal) =>
+                            wait(COMPLETION_POLL_INTERVAL_MS, waitSignal),
                         combined,
-                        6000,
+                        COMPLETION_POLL_TIMEOUT_MS,
                     );
                     cancelled(combined);
                     receipt = await client.backupStatus(
@@ -381,18 +443,23 @@ export function createRemoteBackupTransport(
                 timeout.abort();
             }
         });
-    }
+    };
 
     return {
         upload,
-        async current(auth: InstanceAuth, signal: AbortSignal) {
-            return (await client.currentBackup(auth, signal)).backup;
-        },
-        async download(
+        /** Fetch the latest authenticated archive metadata, if the instance has a remote backup. */
+        current: async (
+            auth: InstanceAuth,
+            signal: AbortSignal,
+        ): Promise<RemoteBackup | null> =>
+            (await client.currentBackup(auth, signal)).backup,
+
+        /** Bind the separately authenticated download grant to current backup metadata before opening the stream. */
+        download: async (
             auth: InstanceAuth,
             destination: ArchiveDownloadDestination,
             signal: AbortSignal,
-        ) {
+        ): Promise<RemoteBackup> => {
             try {
                 const fetch = fetcher();
                 const current = (await client.currentBackup(auth, signal))
@@ -401,6 +468,7 @@ export function createRemoteBackupTransport(
                 const grant = await client.downloadBackup(auth, signal);
                 if (grant.backupId !== current.backupId)
                     throw new ProError("backup_conflict");
+
                 const url = validateSignedUrl(
                     grant.url,
                     current.backupId,
@@ -424,4 +492,4 @@ export function createRemoteBackupTransport(
             }
         },
     };
-}
+};

@@ -33,10 +33,11 @@ export class RedbarkApiError extends Error {
         this.error = error;
     }
 
-    get status() {
+    get status(): number {
         return this.metadata.status;
     }
-    get requestId() {
+
+    get requestId(): string | null {
         return this.metadata.requestId;
     }
 }

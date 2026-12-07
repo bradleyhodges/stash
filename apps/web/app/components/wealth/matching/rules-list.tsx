@@ -1,46 +1,23 @@
 "use client";
 
 import { billMerchantNames } from "@repo/database/budget-matching/matcher";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import {
     useBillMatchingCommand,
     useBillMatchingRules,
 } from "@/lib/wealth/bill-matching";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
-
 import { EntryDialog } from "../forms/entry-dialog";
 import { LoadState } from "../shared/load-state";
 import { TextLink } from "../shared/text-link";
 import { BillRuleDialog } from "./rule-dialog";
 
-function describeRule(rule: BillMatchingRule) {
-    const names = billMerchantNames(rule);
-
-    return [
-        rule.merchantId || names.length
-            ? names.length
-                ? `Merchant: ${[...(rule.merchantId ? ["selected merchant"] : []), ...names].join(" or ")}`
-                : "Same merchant"
-            : null,
-        rule.amount !== null
-            ? `${money(rule.amount, rule.currency)}${rule.amountTolerance ? ` ± ${money(rule.amountTolerance, rule.currency)}` : " exactly"}`
-            : null,
-        rule.intervalDays !== null
-            ? `${rule.intervalDays} days since the last charge${rule.intervalToleranceDays ? ` ± ${rule.intervalToleranceDays} days` : ""}`
-            : null,
-        rule.descriptionKeywords.length
-            ? `Description contains ${rule.descriptionKeywords.map((word) => `“${word}”`).join(" and ")}`
-            : null,
-    ]
-        .filter(Boolean)
-        .join(" · ");
-}
-
-export function BillMatchingRulesList() {
+/** Lists saved rules and identifies expense sources that still need matching criteria. */
+export const BillMatchingRulesList = (): JSX.Element => {
     const query = useBillMatchingRules();
     const budget = useBudgetPlan();
     const save = useBillMatchingCommand();
@@ -79,6 +56,7 @@ export function BillMatchingRulesList() {
                     Link bank charges to budget items. All enabled conditions
                     must match, and transfers are excluded.
                 </p>
+
                 {unconfigured.length > 0 && (
                     <BillRuleDialog
                         sources={unconfigured}
@@ -94,12 +72,14 @@ export function BillMatchingRulesList() {
                     />
                 )}
             </div>
+
             {(query.error || budget.error) && (
                 <p role="alert" className="text-sm text-destructive">
                     The latest matching rules could not be loaded. Refresh
                     before making changes.
                 </p>
             )}
+
             {query.data.rules.length ? (
                 <ul className="divide-y divide-kumo-line rounded-lg border border-kumo-line">
                     {query.data.rules.map((rule) => {
@@ -121,6 +101,7 @@ export function BillMatchingRulesList() {
                                 <div className="min-w-0 flex-1">
                                     <p className="text-sm font-medium">
                                         {rule.name}
+
                                         <span className="ml-2 text-xs font-normal text-kumo-subtle">
                                             {!available
                                                 ? "Needs review"
@@ -129,20 +110,24 @@ export function BillMatchingRulesList() {
                                                   : "Paused"}
                                         </span>
                                     </p>
+
                                     {!available && (
                                         <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
                                             {sourceIssue} Remove this rule to
                                             set up matching again.
                                         </p>
                                     )}
+
                                     <p className="mt-1 text-sm text-kumo-subtle">
                                         {describeRule(rule)}
                                     </p>
+
                                     <p className="mt-1 text-xs text-kumo-subtle">
                                         Budget item:{" "}
                                         {source?.name ?? "Unavailable item"}
                                     </p>
                                 </div>
+
                                 {available && (
                                     <BillRuleDialog
                                         rule={rule}
@@ -152,6 +137,7 @@ export function BillMatchingRulesList() {
                                         triggerLabel="Edit rule"
                                     />
                                 )}
+
                                 <EntryDialog
                                     title={`Remove ${rule.name}?`}
                                     description="Future payments will no longer be linked by this rule."
@@ -187,10 +173,12 @@ export function BillMatchingRulesList() {
             ) : (
                 <div className="rounded-lg border border-dashed border-kumo-line px-6 py-10 text-center">
                     <p className="font-medium">Link your first bill</p>
+
                     <p className="mt-2 text-sm text-kumo-subtle">
                         Choose an expense and select past payments to build a
                         matching rule.
                     </p>
+
                     {!sources.length && (
                         <p className="mt-3 text-sm">
                             <TextLink href="/budget">
@@ -203,4 +191,34 @@ export function BillMatchingRulesList() {
             )}
         </div>
     );
-}
+};
+
+/**
+ * Summarizes a rule's saved merchant and other criteria as readable list text.
+ *
+ * @param rule - The saved matching rule whose criteria are shown.
+ *
+ * @returns The description strings for its configured criteria.
+ */
+const describeRule = (rule: BillMatchingRule): string => {
+    const names = billMerchantNames(rule);
+
+    return [
+        rule.merchantId || names.length
+            ? names.length
+                ? `Merchant: ${[...(rule.merchantId ? ["selected merchant"] : []), ...names].join(" or ")}`
+                : "Same merchant"
+            : null,
+        rule.amount !== null
+            ? `${money(rule.amount, rule.currency)}${rule.amountTolerance ? ` ± ${money(rule.amountTolerance, rule.currency)}` : " exactly"}`
+            : null,
+        rule.intervalDays !== null
+            ? `${rule.intervalDays} days since the last charge${rule.intervalToleranceDays ? ` ± ${rule.intervalToleranceDays} days` : ""}`
+            : null,
+        rule.descriptionKeywords.length
+            ? `Description contains ${rule.descriptionKeywords.map((word) => `“${word}”`).join(" and ")}`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+};

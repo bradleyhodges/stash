@@ -1,18 +1,17 @@
 "use client";
 
 import type { RoutedEntry } from "@repo/shared/budget/allocation-types";
-
+import type { JSX } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { useBudgetEditor } from "./plan-provider";
 
-export function ArchiveBudgetItemDialog({
+export const ArchiveBudgetItemDialog = ({
     entry,
     ...control
 }: {
     entry: RoutedEntry;
-} & Pick<EntryDialogControl, "handle" | "finalFocus">) {
+} & Pick<EntryDialogControl, "handle" | "finalFocus">): JSX.Element | null => {
     const editor = useBudgetEditor();
     if (entry.source !== "budget" || !entry.budget) return null;
 
@@ -31,4 +30,4 @@ export function ArchiveBudgetItemDialog({
             </p>
         </EntryDialog>
     );
-}
+};

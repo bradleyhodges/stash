@@ -1,17 +1,11 @@
 import type { AssetInput, AssetKind } from "@repo/shared/wealth/types";
-
 import { fieldNumber, fieldText } from "../forms/values";
 
-const textOrNull = (form: FormData, key: string) =>
-    fieldText(form, key) || null;
-const numberOrNull = (form: FormData, key: string) =>
-    fieldText(form, key) ? fieldNumber(form, key) : null;
-
 /** Blank optional fields clear a value, while zero remains a recorded value. */
-export function readAssetDetails(
+export const readAssetDetails = (
     form: FormData,
     kind: AssetKind,
-): Pick<AssetInput, "vehicle" | "property" | "other"> {
+): Pick<AssetInput, "vehicle" | "property" | "other"> => {
     if (kind === "other" && form.has("otherType")) {
         const type = fieldText(form, "otherType") as NonNullable<
             AssetInput["other"]
@@ -74,4 +68,10 @@ export function readAssetDetails(
         };
 
     return {};
-}
+};
+
+const textOrNull = (form: FormData, key: string) =>
+    fieldText(form, key) || null;
+
+const numberOrNull = (form: FormData, key: string) =>
+    fieldText(form, key) ? fieldNumber(form, key) : null;

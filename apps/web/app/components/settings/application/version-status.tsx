@@ -3,9 +3,14 @@
 import { Badge } from "@repo/design-system/components/badge";
 import Link from "next/link";
 import type { ReactElement } from "react";
-import { useVersion } from "@/app/hooks/queries/useVersion";
+import { useVersion } from "@/app/hooks/queries/use-version";
 import { FieldLayout } from "../../wealth/forms/field-layout";
 
+/**
+ * Reports build information and update status once the version query resolves.
+ *
+ * @param props - Whether version checks are enabled.
+ */
 export const VersionStatus = ({
     enabled,
 }: {

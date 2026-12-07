@@ -1,17 +1,25 @@
 import type { DurableJobStore } from "@repo/database/jobs";
 import { SettingsRequestError } from "../../notifications/settings-response";
-import type { RawJobCounts } from "./jobCounts";
+import type { RawJobCounts } from "./counts";
+
+export * from "./counts";
+export { SCHEDULE_PRESETS as schedulePresets };
+
+const MAX_CRON_LENGTH = 100;
+const MAX_ZONE_LENGTH = 64;
 
 export type JobsPage = Awaited<ReturnType<DurableJobStore["read"]>>;
+
 export type JobSchedule = JobsPage["schedules"][number];
+
 export type JobRun = JobsPage["runs"][number];
+
 export type ScheduleDraft = Pick<
     JobSchedule,
     "enabled" | "schedule" | "timezone"
 >;
-export * from "./jobCounts";
 
-const statuses = new Map([
+const STATUS_LABELS = new Map([
     ["queued", "Queued"],
     ["running", "Running"],
     ["completed", "Completed"],
@@ -24,7 +32,8 @@ const statuses = new Map([
     ["timed_out", "Timed out"],
     ["interrupted", "Interrupted"],
 ]);
-const errors = new Map([
+
+const RUN_ERRORS = new Map([
     ["provider_unavailable", "The provider was unavailable."],
     ["work_failed", "Some work could not be completed."],
     [
@@ -43,52 +52,51 @@ const errors = new Map([
     ["runtime_stopped", "The server stopped before this run finished."],
     ["deadline_exceeded", "The run exceeded its time limit."],
 ]);
-export const schedulePresets = [
+
+const SCHEDULE_PRESETS = [
     { label: "Daily at 9 am", value: "0 9 * * *" },
     { label: "Mondays at 9 am", value: "0 9 * * 1" },
     { label: "Monthly on the 1st at 9 am", value: "0 9 1 * *" },
 ];
-export function jobStatus(status: string, counts: RawJobCounts) {
-    const resolved = statuses.get(status) ?? "Unknown status";
 
-    // If the status is resolving as "Deferred", but actually has both successful and deferred counts, return it as "Partially completed"
-    if (
-        resolved === "Deferred" &&
-        counts?.length > 0 &&
-        counts.some((count) => count.key === "succeeded" && count.count > 0)
-    )
+/**
+ * Maps a stored job status to the label shown in run history.
+ *
+ * @param status - The server's status for the run.
+ * @param counts - Validated counters that clarify deferred results.
+ *
+ * @returns The display label for the run's outcome.
+ */
+export const jobStatus = (status: string, counts: RawJobCounts): string => {
+    const resolved = STATUS_LABELS.get(status) ?? "Unknown status";
+    if (resolved !== "Deferred" || !counts?.length) return resolved;
+
+    // Show completion when deferred work also records successful work
+    if (counts.some((count) => count.key === "succeeded" && count.count > 0))
         return "Completed";
 
-    // If the status is resolving as "Deferred", but no work completed at all, and there are no failures, then return it as "Completed"
+    // Deferred work alone is complete for this run
     if (
-        resolved === "Deferred" &&
-        counts?.length > 0 &&
         counts
             .filter((count) => count.key !== "deferred")
             .every((count) => count.count === 0)
     )
         return "Completed";
 
-    // If the status is resolving as "Deferred", but no work completed at all, and there are failures, then return it as "Failed"
-    if (
-        resolved === "Deferred" &&
-        counts?.length > 0 &&
-        counts.some((count) => count.key === "failed" && count.count > 0)
-    )
+    if (counts.some((count) => count.key === "failed" && count.count > 0))
         return "Failed";
 
-    // Otherwise, return the resolved status.
-    return statuses.get(status) ?? "Unknown status";
-}
-export function jobRunError(code: string | null) {
-    return code ? (errors.get(code) ?? "This run needs attention.") : null;
-}
-export function activeRun(run: JobRun) {
-    return run.status === "queued" || run.status === "running";
-}
+    return resolved;
+};
+
+export const jobRunError = (code: string | null): string | null =>
+    code ? (RUN_ERRORS.get(code) ?? "This run needs attention.") : null;
+
+export const activeRun = (run: JobRun): boolean =>
+    run.status === "queued" || run.status === "running";
 
 /** Never surface provider, proxy or transport error text in administrator feedback. */
-export function jobRequestError(error: unknown, fallback: string) {
+export const jobRequestError = (error: unknown, fallback: string): string => {
     if (!(error instanceof SettingsRequestError)) return fallback;
     if (error.code === "csrf_invalid")
         return "Your security token expired. Reload this page before trying again.";
@@ -104,19 +112,23 @@ export function jobRequestError(error: unknown, fallback: string) {
         return "This job or run is no longer available. Refresh to see the latest jobs.";
 
     return fallback;
-}
+};
 
 /** The server validates cron grammar and computes the next occurrence in the selected zone. */
-export function scheduleErrors(draft: ScheduleDraft) {
+export const scheduleErrors = (
+    draft: ScheduleDraft,
+): Record<string, string> => {
     const errors: Record<string, string> = {};
     if (
         draft.schedule.trim().split(/\s+/).length !== 5 ||
-        draft.schedule.length > 100
+        draft.schedule.length > MAX_CRON_LENGTH
     )
         errors.schedule =
             "Enter five fields: minute, hour, day of month, month and day of week.";
+
+    // Check that this runtime's Intl implementation supports the submitted time zone
     try {
-        if (!draft.timezone.trim() || draft.timezone.length > 64)
+        if (!draft.timezone.trim() || draft.timezone.length > MAX_ZONE_LENGTH)
             throw new Error();
         new Intl.DateTimeFormat("en", { timeZone: draft.timezone.trim() });
     } catch {
@@ -125,4 +137,4 @@ export function scheduleErrors(draft: ScheduleDraft) {
     }
 
     return errors;
-}
+};

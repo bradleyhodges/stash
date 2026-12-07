@@ -1,30 +1,15 @@
 "use client";
 
-import type { ComponentProps } from "react";
-
+import type { ComponentProps, JSX } from "react";
 import type { Frequency } from "@/lib/wealth/types";
-
+import { FREQUENCIES } from "./frequencies";
 import { MoneyField } from "./number-field";
 import { ListSelectField, SelectField } from "./select-field";
 
 export { FREQUENCIES } from "./frequencies";
 
-import { FREQUENCIES } from "./frequencies";
-
-function _FrequencyField({ value = "month" }: { value?: Frequency }) {
-    return (
-        <SelectField name="frequency" label="Frequency" defaultValue={value}>
-            {FREQUENCIES.map((item) => (
-                <option key={item.value} value={item.value}>
-                    {item.label}
-                </option>
-            ))}
-        </SelectField>
-    );
-}
-
 /** Keep the payment amount and its period together while preserving both form values. */
-export function RecurringAmount({
+export const RecurringAmount = ({
     frequency = "month",
     frequencyName = "frequency",
     frequencyValue,
@@ -35,19 +20,27 @@ export function RecurringAmount({
     frequencyName?: string;
     frequencyValue?: string;
     onFrequencyChange?: (value: string) => void;
-}) {
-    return (
-        <MoneyField {...props}>
-            <ListSelectField
-                name={frequencyName}
-                label={`${props.label} frequency`}
-                showLabel={false}
-                defaultValue={frequency}
-                value={frequencyValue}
-                onValueChange={(value) => onFrequencyChange?.(value ?? "month")}
-                items={FREQUENCIES}
-                className="text-base! text-black"
-            />
-        </MoneyField>
-    );
-}
+}): JSX.Element => (
+    <MoneyField {...props}>
+        <ListSelectField
+            name={frequencyName}
+            label={`${props.label} frequency`}
+            showLabel={false}
+            defaultValue={frequency}
+            value={frequencyValue}
+            onValueChange={(value) => onFrequencyChange?.(value ?? "month")}
+            items={FREQUENCIES}
+            className="text-base! text-black"
+        />
+    </MoneyField>
+);
+
+const _FrequencyField = ({ value = "month" }: { value?: Frequency }) => (
+    <SelectField name="frequency" label="Frequency" defaultValue={value}>
+        {FREQUENCIES.map((item) => (
+            <option key={item.value} value={item.value}>
+                {item.label}
+            </option>
+        ))}
+    </SelectField>
+);

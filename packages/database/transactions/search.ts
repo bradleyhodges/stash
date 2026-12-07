@@ -1,10 +1,6 @@
-/** Escape literal LIKE characters before quoting a raw PostgREST OR filter. */
-export function transactionSearch(search: string) {
-    const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
-    const quoted = `"${pattern.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+type TransactionSearch = { pattern: string };
 
-    return {
-        pattern,
-        filter: `description.ilike.${quoted},merchant_name.ilike.${quoted},reference.ilike.${quoted},search_merchant.not.is.null`,
-    };
-}
+/** Escapes literal LIKE characters for substring searches in PostgreSQL. */
+export const transactionSearch = (search: string): TransactionSearch => ({
+    pattern: `%${search.replace(/[\\%_]/g, "\\$&")}%`,
+});

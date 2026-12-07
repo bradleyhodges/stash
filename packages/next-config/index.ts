@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
-const enableTurbopack = process.env.NEXT_TURBOPACK === "true";
-const isProduction = process.env.NODE_ENV === "production";
+export { NEXT_CONFIG as config };
 
-export const config: NextConfig = {
+const ENABLE_TURBOPACK = process.env.NEXT_TURBOPACK === "true";
+
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+const NEXT_CONFIG: NextConfig = {
     allowedDevOrigins: ["web.stash.localhost", "*.stash.localhost"],
     images: {
         formats: ["image/avif", "image/webp"],
@@ -12,7 +15,7 @@ export const config: NextConfig = {
                 protocol: "https",
                 hostname: "icon.horse",
             },
-            ...(!isProduction
+            ...(!IS_PRODUCTION
                 ? [
                       {
                           protocol: "https" as const,
@@ -23,20 +26,17 @@ export const config: NextConfig = {
         ],
         qualities: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
     },
-    // Keep experimental defined so consumers can safely spread it.
+    // Keep experimental defined so consumers can safely spread it
     experimental: {
         clientTraceMetadata: ["sentry-trace", "baggage"],
         serverActions: {
             allowedOrigins: ["*.stash.localhost", "web.stash.localhost"],
         },
     },
-    // Opt-in to Turbopack only when explicitly requested to avoid
-    // unexpected crashes from the default build path.
-    ...(enableTurbopack ? { turbopack: {} } : {}),
-    // This is required to support PostHog trailing slash API requests
+    // Only enable Turbopack when the deployment explicitly requests it
+    ...(ENABLE_TURBOPACK ? { turbopack: {} } : {}),
+    // Preserve trailing slashes in PostHog API requests
     skipTrailingSlashRedirect: true,
-    // Turn off the powered-by header
     poweredByHeader: false,
-    // Disable production source maps
     productionBrowserSourceMaps: false,
 };

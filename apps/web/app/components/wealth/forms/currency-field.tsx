@@ -1,9 +1,8 @@
 "use client";
 
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
-
 import { Field } from "./field";
 
 /** Keep the record or creation currency fixed for the lifetime of an editing session. */
@@ -15,7 +14,7 @@ export const CurrencyField = ({
     value?: string;
     hint?: string;
     onCurrencyChange?: (currency: string) => void;
-}) => {
+}): JSX.Element => {
     const { currency } = useInstanceIdentity();
     const [initialCurrency] = useState(value ?? currency);
 

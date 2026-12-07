@@ -17,6 +17,10 @@ type DisplayPreference = keyof Pick<
     "showCategoryTotals" | "showCents" | "paydaySource"
 >;
 
+/**
+ * Updates each budget display preference and reports failures while keeping the current
+ * settings visible.
+ */
 export const BudgetPreferences = (): ReactElement => {
     const query = useBudgetPlan();
     const save = useBudgetPlanCommand();

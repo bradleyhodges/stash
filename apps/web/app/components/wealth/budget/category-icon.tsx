@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 
 /** Linked source groups still have an identity when no transaction category is assigned. */
-export function BudgetCategoryIcon({
+export const BudgetCategoryIcon = ({
     category,
     entries,
     configured,
@@ -24,7 +24,7 @@ export function BudgetCategoryIcon({
     className?: string;
     income?: boolean;
     style?: React.CSSProperties;
-}) {
+}): ReactNode => {
     if (configured) return configured.icon;
     const source = entries.find(
         (entry) =>
@@ -51,4 +51,4 @@ export function BudgetCategoryIcon({
             style={style}
         />
     ) : null;
-}
+};

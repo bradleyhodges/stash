@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-
 import type { Database } from "@repo/database";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
@@ -13,12 +12,20 @@ import type {
 } from "next";
 import { cookies, headers } from "next/headers";
 import type { NextFetchEvent, NextRequest } from "next/server";
-import type { DefaultSession, NextAuthOptions } from "next-auth";
-import NextAuth, { getServerSession } from "next-auth";
-import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
-import CredentialsProvider from "next-auth/providers/credentials";
+import NextAuth, {
+    type DefaultSession,
+    getServerSession,
+    type NextAuthOptions,
+    type Session as NextAuthSession,
+} from "next-auth";
+import withAuth, {
+    type NextMiddlewareWithAuth,
+    type NextRequestWithAuth,
+} from "next-auth/middleware";
+import CredentialsProvider, {
+    type CredentialsConfig,
+} from "next-auth/providers/credentials";
 import { cache } from "react";
-
 import { createCredentialAttemptLimit } from "./credential-attempts";
 import {
     issueSignInRecipient,
@@ -41,55 +48,60 @@ import {
 import { createRestoreEpochAuth } from "./restore-epoch";
 import { signInSchema } from "./schema";
 
-export type SessionUser = Omit<
-    Database["public"]["Tables"]["User"]["Row"],
-    "password"
->;
+type UserRow = Database["public"]["Tables"]["User"]["Row"];
+
+export type SessionUser = Omit<UserRow, "password">;
 
 declare module "next-auth" {
-    /**
-     * Returned by `auth`, `useSession`, `getSession` and received as a prop on the `SessionProvider` React Context
-     */
     interface Session {
-        user: SessionUser &
-            /**
-             * By default, TypeScript merges new interface properties and overwrites existing ones.
-             * In this case, the default session user properties will be overwritten,
-             * with the new ones defined above. To keep the default session user properties,
-             * you need to add them back into the newly declared interface.
-             */ DefaultSession["user"];
+        /** Keep NextAuth's default profile fields when extending the user shape. */
+        user: SessionUser & DefaultSession["user"];
     }
 }
 
-const authPages = {
+const AUTH_PAGES = {
     signIn: "/auth",
 } satisfies NonNullable<NextAuthOptions["pages"]>;
+
+const CREDENTIAL_FIELDS = {
+    username: {
+        label: "Username",
+        type: "text",
+        placeholder: "jsmith",
+    },
+    password: { label: "Password", type: "password" },
+    staySignedIn: { type: "hidden", label: "Stay signed in" },
+};
+
 const restoreEpochAuth = createRestoreEpochAuth();
 const limitCredentialAttempts = createCredentialAttemptLimit();
-const dummyPasswordHash = `${randomBytes(16).toString("hex")}:${randomBytes(64).toString("hex")}`;
+const DUMMY_PASSWORD_HASH = `${randomBytes(16).toString("hex")}:${randomBytes(64).toString("hex")}`;
 
-/** Use the same password check for sealed credentials and legacy HTTP sign-ins. */
+/**
+ * Provide one credential verification path for protected and legacy sign-ins.
+ *
+ * @param open - Optional decoder for a browser-bound credential submission.
+ *
+ * @returns A NextAuth credentials provider using the per-process attempt limits.
+ */
 const credentialsProvider = (
     open?: (
         credentials: Record<string, string> | undefined,
     ) => Promise<unknown>,
-) =>
+): CredentialsConfig<typeof CREDENTIAL_FIELDS> =>
     CredentialsProvider({
         name: "Stash",
         credentials: {
-            username: {
-                label: "Username",
-                type: "text",
-                placeholder: "jsmith",
-            },
-            password: { label: "Password", type: "password" },
-            staySignedIn: { type: "hidden", label: "Stay signed in" },
+            username: { ...CREDENTIAL_FIELDS.username },
+            password: { ...CREDENTIAL_FIELDS.password },
+            staySignedIn: { ...CREDENTIAL_FIELDS.staySignedIn },
         },
         /** Check credentials within the process-wide attempt limits. */
         authorize: async (
             credentials,
             request,
         ): Promise<SessionUser & { stashSessionOnly: boolean }> => {
+            // Normalize the legacy form or open the protected submission before validation
             const staySignedIn = credentials?.staySignedIn;
             const input = open
                 ? await open(credentials)
@@ -105,16 +117,17 @@ const credentialsProvider = (
             const parsed = signInSchema.safeParse(input);
             if (!parsed.success) throw new Error("Invalid credentials.");
 
+            // Apply admission limits before the account lookup and password check
             const { username, password } = parsed.data;
             const sessionUser = await limitCredentialAttempts(
                 username,
                 request.headers?.["x-forwarded-for"],
                 async () => {
                     const user = await getUserFromDb(username);
-                    // Missing accounts and accounts without a password still perform scrypt.
+                    // Perform scrypt even if the account has no stored password
                     const valid = await verifyPassword(
                         password,
-                        user?.password || dummyPasswordHash,
+                        user?.password || DUMMY_PASSWORD_HASH,
                     );
                     if (!user?.password || !valid) return null;
 
@@ -139,26 +152,33 @@ export const config = {
         strategy: "jwt",
     },
     jwt: { decode: restoreEpochAuth.decode, encode: restoreEpochAuth.encode },
-    pages: authPages,
+    pages: AUTH_PAGES,
     callbacks: {
         jwt: restoreEpochAuth.jwt,
-        session({ session, token }) {
+        session: ({ session, token }): NextAuthSession => {
             const id = authenticatedUserId(token.sub);
             if (session.user) session.user.id = id ?? "";
 
             return session;
         },
-        redirect({ url, baseUrl }) {
-            return authRedirect(url, baseUrl);
-        },
+        redirect: ({ url, baseUrl }): string => authRedirect(url, baseUrl),
     },
     secret: env().AUTH_SECRET,
 } satisfies NextAuthOptions;
 
-const getUserFromDb = async (username: string) => {
+/**
+ * Read the credential profile for an exact username.
+ *
+ * @param username - The validated username supplied to the credentials provider.
+ *
+ * @returns The account row or null when the username is unknown.
+ *
+ * @throws {Error} If the authentication database is unavailable.
+ */
+const getUserFromDb = async (username: string): Promise<UserRow | null> => {
     try {
         const result = await queryOne<{
-            profile: Database["public"]["Tables"]["User"]["Row"];
+            profile: UserRow;
         }>(
             getDatabase(),
             sql`select row_to_json(profile) as profile from ${userInStash} profile where username = ${username} limit 1`,
@@ -171,11 +191,14 @@ const getUserFromDb = async (username: string) => {
 };
 
 /**
- * NextAuth handlers
+ * Resolve the deployment's configured public origin without using request headers.
+ *
+ * @returns The configured origin or an empty string when none is available.
  */
-async function configuredOrigin(): Promise<string> {
+const configuredOrigin = async (): Promise<string> => {
     const instance = await getInstanceConfig();
 
+    // Honor the explicit instance URL setting before legacy deployment variables
     return (
         instance.instance_url ||
         (process.env.STASH_INSTANCE_URL === undefined
@@ -184,7 +207,7 @@ async function configuredOrigin(): Promise<string> {
               "")
             : "")
     );
-}
+};
 
 /** Return a deployment error without redirecting through a request-derived host. */
 const missingAuthenticationOrigin = (): Response =>
@@ -193,10 +216,22 @@ const missingAuthenticationOrigin = (): Response =>
         { status: 503, headers: { "Cache-Control": "no-store" } },
     );
 
-async function handler(
+interface AuthRouteContext {
+    params: Promise<{ nextauth: string[] }>;
+}
+
+/**
+ * Dispatch an authentication request using the configured origin and cookie policy.
+ *
+ * @param request - The incoming NextAuth route request.
+ * @param context - Resolves the requested NextAuth action.
+ *
+ * @returns The response from the recipient endpoint or NextAuth.
+ */
+const handler = async (
     request: NextRequest,
-    context: { params: Promise<{ nextauth: string[] }> },
-) {
+    context: AuthRouteContext,
+): Promise<Response> => {
     const origin = canonicalAuthenticationOrigin(
         await configuredOrigin(),
         request.url,
@@ -209,7 +244,7 @@ async function handler(
     if (nextauth.length === 1 && nextauth[0] === "credential-recipient")
         return issueSignInRecipient(request, origin);
 
-    // Open credentials inside authorize so NextAuth runs its CSRF check first.
+    // Open credentials inside authorize so NextAuth checks CSRF first
     const callbackOptions =
         request.method === "POST" && isSecureOrigin(origin)
             ? {
@@ -221,6 +256,8 @@ async function handler(
                   ],
               }
             : config;
+
+    // Scope cookies to this origin and apply the preference from the signed token
     const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
     const persistence = authSessionPersistence(
         authOptionsForOrigin(callbackOptions, origin, cookieNames),
@@ -232,16 +269,29 @@ async function handler(
     );
     persistence.apply(response);
 
+    // Promote any refreshed legacy cookie when the deployment is using HTTPS
     return origin.startsWith("https://")
         ? promoteSecureSessionCookies(response, cookieNames)
         : response;
-}
+};
+
 export const handlers = {
     GET: handler,
     POST: handler,
 };
 
-export async function middleware(request: NextRequest, _event: NextFetchEvent) {
+/**
+ * Check authentication and rewrite middleware redirects to the public origin.
+ *
+ * @param request - The incoming Next middleware request.
+ * @param _event - The framework middleware event for the required signature.
+ *
+ * @returns The middleware result or a configuration error response.
+ */
+export const middleware = async (
+    request: NextRequest,
+    _event: NextFetchEvent,
+): Promise<Awaited<ReturnType<NextMiddlewareWithAuth>>> => {
     const origin = canonicalAuthenticationOrigin(
         await configuredOrigin(),
         request.url,
@@ -249,7 +299,8 @@ export async function middleware(request: NextRequest, _event: NextFetchEvent) {
         process.env.NODE_ENV === "production",
     );
     if (!origin) return missingAuthenticationOrigin();
-    // v4 types require the nextauth field that its custom-middleware branch creates.
+
+    // NextAuth v4 types require a field that its middleware attaches at runtime
     const response = await withAuth(request as NextRequestWithAuth, {
         secret: config.secret,
         jwt: { decode: restoreEpochAuth.decode },
@@ -263,7 +314,8 @@ export async function middleware(request: NextRequest, _event: NextFetchEvent) {
             },
         },
     });
-    // NextAuth middleware otherwise builds its sign-in URL from the proxy's internal host.
+
+    // Replace the internal proxy host when NextAuth returns a sign-in redirect
     const location =
         response instanceof Response ? response.headers.get("location") : null;
     if (location && response instanceof Response) {
@@ -274,24 +326,26 @@ export async function middleware(request: NextRequest, _event: NextFetchEvent) {
     }
 
     return response;
-}
+};
+
+type SessionRequestArgs =
+    | [GetServerSidePropsContext["req"], GetServerSidePropsContext["res"]]
+    | [NextApiRequest, NextApiResponse]
+    | [];
 
 /**
- * Get the server session
+ * Read the server session with the same origin, cookie and token rules as sign-in.
+ *
+ * @param args - An optional legacy Next.js request and response pair.
+ *
+ * @returns The signed session or null when no valid session is present.
  */
 export const getSession = cache(
-    async (
-        ...args:
-            | [
-                  GetServerSidePropsContext["req"],
-                  GetServerSidePropsContext["res"],
-              ]
-            | [NextApiRequest, NextApiResponse]
-            | []
-    ) => {
+    async (...args: SessionRequestArgs): Promise<NextAuthSession | null> => {
         let origin = await configuredOrigin();
         if (!origin && process.env.NODE_ENV === "production") return null;
 
+        // Select the existing session cookie format from the actual incoming names
         const names = args.length
             ? Object.keys(args[0].cookies)
             : (await cookies()).getAll().map((cookie) => cookie.name);
@@ -301,8 +355,8 @@ export const getSession = cache(
                 (name) =>
                     name === secureName || name.startsWith(`${secureName}.`),
             );
-            // Server components have no request URL. Cookie selection uses only
-            // actual cookie names; forwarded scheme/host headers are never trusted.
+
+            // Server Components have no request URL, so combine the direct host with the cookie scheme
             const host = args.length
                 ? args[0].headers.host
                 : (await headers()).get("host");

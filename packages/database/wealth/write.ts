@@ -23,13 +23,17 @@ import { lockMetalValuations } from "./metals/repository";
 import { savePlanning, writeBudget, writeGoal } from "./planning";
 import { captureSnapshot } from "./snapshots";
 
+const MAX_WEALTH_UPDATES_PER_MINUTE = 60;
+
+type WealthWriteResult = { success: true; id: string };
+
 /** Visible routing only: each domain owns its queries and validation in a named module. */
-async function dispatch(
+const dispatch = async (
     sql: Transaction,
     user: string,
     command: WealthCommand,
     options: WealthWriteOptions,
-): Promise<string> {
+): Promise<string> => {
     switch (command.action) {
         case "investment.pricing":
             return selectHoldingPriceSource(
@@ -77,16 +81,16 @@ async function dispatch(
         case "snapshot.create":
             return captureSnapshot(sql, user, command.date);
     }
-}
+};
 
 /** Retries, rate checks, ledger entries and aggregate changes commit or roll back together. */
-export async function writeWealthInTransaction(
+export const writeWealthInTransaction = async (
     sql: Transaction,
     user: string,
     command: WealthCommand,
     options: WealthWriteOptions = {},
-): Promise<{ success: true; id: string }> {
-    // Quote history takes a User foreign-key lock; acquire the shared asset lock before the owner lock to avoid a cycle.
+): Promise<WealthWriteResult> => {
+    // Acquire the metal lock before the owner lock to match the quote history lock order
     if (
         "asset" in command
             ? command.asset.kind === "other"
@@ -94,11 +98,14 @@ export async function writeWealthInTransaction(
     )
         await lockMetalValuations(sql);
     await lockOwner(sql, user);
-    // Keep the old advisory lock during rolling upgrades, while old application instances exist.
+
+    // Retain the advisory lock for older application instances and the snapshot scheduler
     await sql`select pg_advisory_xact_lock(hashtextextended(${`wealth:${user}`},0))`;
+
+    // Replay a completed request before it consumes another mutation slot
     const body = sql.json(JSON.parse(JSON.stringify(command)));
     const [existing] = await sql<
-        { matches: boolean; result: { success: true; id: string } }[]
+        { matches: boolean; result: WealthWriteResult }[]
     >`select command=${body} as matches,result from stash.wealth_request where "user"=${user} and request_id=${command.requestId}`;
     if (existing) {
         if (!existing.matches)
@@ -108,22 +115,27 @@ export async function writeWealthInTransaction(
 
         return existing.result;
     }
+
     const [{ count }] = await sql<
         { count: number }[]
     >`select count(*)::int as count from stash.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
-    if (count >= 60)
+    if (count >= MAX_WEALTH_UPDATES_PER_MINUTE)
         throw new DomainError(
             "Too many updates; wait a minute and try again",
             429,
         );
-    const result = {
-        success: true as const,
+
+    const result: WealthWriteResult = {
+        success: true,
         id: await dispatch(sql, user, command, options),
     };
+
+    // Commit the resource change and the replay result together
     await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
 
     return result;
-}
+};
+
 /** Server-owned permissions supplied only after fresh subscription verification. */
 export interface WealthWriteOptions {
     allowPropertyAutomation?: boolean;
@@ -134,7 +146,7 @@ export const writeWealth = async (
     user: string,
     command: WealthCommand,
     options: WealthWriteOptions = {},
-) => {
+): Promise<WealthWriteResult> => {
     const parsed = wealthCommandSchema.safeParse(command);
     if (!parsed.success)
         throw new DomainError("Check the amounts and required fields", 400);

@@ -1,12 +1,11 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconCash } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { parseMoney } from "@/lib/maskito";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Holding } from "@/lib/wealth/types";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -14,10 +13,10 @@ import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 import { HoldingSummary } from "./holding-summary";
 
-export function DividendDialog({
+export const DividendDialog = ({
     holding,
     ...control
-}: { holding: Holding } & EntryDialogControl) {
+}: { holding: Holding } & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -57,6 +56,7 @@ export function DividendDialog({
             }
         >
             <HoldingSummary holding={holding} />
+
             <FormSection title="Payment">
                 <FormGrid>
                     <MoneyField
@@ -66,6 +66,7 @@ export function DividendDialog({
                         min="0.01"
                         help="The cash distribution before withholding, excluding franking credits."
                     />
+
                     <Field
                         name="date"
                         label="Payment date"
@@ -76,6 +77,7 @@ export function DividendDialog({
                     />
                 </FormGrid>
             </FormSection>
+
             <FormSection title="Tax details">
                 <FormGrid>
                     <MoneyField
@@ -85,6 +87,7 @@ export function DividendDialog({
                         min="0"
                         defaultValue={0}
                     />
+
                     <MoneyField
                         currency={holding?.currency}
                         name="franking"
@@ -96,4 +99,4 @@ export function DividendDialog({
             </FormSection>
         </EntryDialog>
     );
-}
+};

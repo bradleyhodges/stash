@@ -4,20 +4,29 @@ import type {
     EmploymentInput,
     PayFrequency,
 } from "@/lib/income/types";
-
 import { fieldText } from "../../wealth/forms/values";
 import { optionalNumber, optionalText } from "../shared/values";
-/** Read the dialog payload without changing nullable amounts or pay-cycle fields. */
-export function readEmployment(
+
+/**
+ * Converts the payroll dialog to the employment command payload.
+ *
+ * @param form - The submitted fields across the employer, pay, bonus and tax tabs.
+ * @param employer - The existing linked employer when editing an employment record.
+ *
+ * @returns The payload, including explicit nulls for disabled or cleared controls.
+ */
+export const readEmployment = (
     form: FormData,
     employer?: Employment["employer"],
-): EmploymentInput {
+): EmploymentInput => {
+    // Clear optional payroll settings when their controls are disabled
     const paysBonuses = form.get("paysBonuses") === "on";
     const salarySacrifice = form.get("salarySacrificeEnabled") === "on";
     const voluntarySuper = form.get("voluntarySuperEnabled") === "on";
     const proRata =
         fieldText(form, "type") !== "full" &&
         optionalNumber(form, "proRataCasualHours") !== null;
+
     const payFrequency = fieldText(form, "payFrequency") as PayFrequency;
     const input: EmploymentInput = {
         employer: {
@@ -88,18 +97,26 @@ export function readEmployment(
     };
 
     return input;
-}
+};
 
-/** Use the server's schema before sending the request, preserving field-level paths. */
-export function validateEmployment(
+/**
+ * Runs the shared employment schema before submission.
+ *
+ * @param form - The employment dialog payload.
+ * @param employer - The existing employer association used by the dialog.
+ *
+ * @returns The validation messages keyed by the fields that display them.
+ */
+export const validateEmployment = (
     form: FormData,
     employer?: Employment["employer"],
-): Record<string, string> {
+): Record<string, string> => {
     const parsed = employmentInputSchema.safeParse(
         readEmployment(form, employer),
     );
     if (parsed.success) return {};
 
+    // The dialog mounts employer fields without the command payload's employer prefix
     return Object.fromEntries(
         parsed.error.issues.map((issue) => [
             issue.path[0] === "employer"
@@ -108,4 +125,4 @@ export function validateEmployment(
             issue.message,
         ]),
     );
-}
+};

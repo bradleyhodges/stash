@@ -5,6 +5,7 @@ import {
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/avatar";
+import { Button } from "@repo/design-system/components/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,7 +15,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import {
@@ -24,14 +24,17 @@ import {
     IconShield,
 } from "@tabler/icons-react";
 import Link from "next/link";
+import type { JSX } from "react";
 import { useId } from "react";
-
 import { useCsrf } from "@/app/context/csrf-provider";
-import { useUser } from "@/app/context/user/useUser";
+import { useUser } from "@/app/context/user/use-user";
 
-export const HeaderUser = () => {
+/** Surfaces account actions and associates sign-out with its CSRF-protected form. */
+export const HeaderUser = (): JSX.Element | null => {
     const user = useUser();
     const { csrfToken } = useCsrf();
+
+    // Keep the menu action associated with the form even when the menu renders in a portal
     const signoutFormId = useId();
 
     if (!user) return null;
@@ -102,19 +105,24 @@ export const HeaderUser = () => {
                             render={<Link href="/settings/preferences" />}
                         >
                             <IconSettings size={16} aria-hidden="true" />
+
                             <span>Preferences</span>
                         </DropdownMenuItem>
+
                         <DropdownMenuItem
                             render={<Link href="/settings/notifications" />}
                         >
                             <IconBell size={16} aria-hidden="true" />
+
                             <span>Notifications</span>
                         </DropdownMenuItem>
+
                         {user.user?.role === "admin" && (
                             <DropdownMenuItem
                                 render={<Link href="/settings/application" />}
                             >
                                 <IconShield size={16} aria-hidden="true" />
+
                                 <span>Application settings</span>
                             </DropdownMenuItem>
                         )}
@@ -132,6 +140,7 @@ export const HeaderUser = () => {
                             variant="destructive"
                         >
                             <IconLogout size={16} aria-hidden="true" />
+
                             <span>Logout</span>
                         </DropdownMenuItem>
                     </DropdownMenuGroup>

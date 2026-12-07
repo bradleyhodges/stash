@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { useUser } from "@/app/context/user/useUser";
+import { useUser } from "@/app/context/user/use-user";
 import { TextLink } from "../../wealth/shared/text-link";
 
 export const AccountDetails = (): ReactElement => {

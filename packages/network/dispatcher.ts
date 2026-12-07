@@ -1,11 +1,14 @@
 import { Dispatcher, Pool } from "undici";
-
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
 import { selectTlsPolicy, type TlsPolicySelection } from "./tls";
 
 const MAX_ORIGINS = 64;
 const MAX_REQUESTS_PER_ORIGIN = 64;
+
+const CONNECTIONS_PER_ORIGIN = 8;
+const KEEP_ALIVE_TIMEOUT_MS = 10_000;
+const KEEP_ALIVE_MAX_TIMEOUT_MS = 30_000;
 
 /** Bound live origins and queued requests independently of Undici's connection pools. */
 export class NetworkDispatcher extends Dispatcher {
@@ -24,47 +27,59 @@ export class NetworkDispatcher extends Dispatcher {
         super();
     }
 
+    /**
+     * Dispatch a request through a pool for the request's canonical origin.
+     *
+     * @param options - The origin and request options supplied by Undici.
+     * @param handler - The consumer of request and response events.
+     *
+     * @returns Whether the pool can accept more work immediately.
+     *
+     * @throws {Error} If the origin is disallowed or a pool limit prevents dispatch.
+     */
     override dispatch(
         options: Dispatcher.DispatchOptions,
         handler: Dispatcher.DispatchHandler,
     ): boolean {
-        if (this.isClosed) {
+        // Reject work after shutdown or an incomplete pool cleanup
+        if (this.isClosed)
             throw new Error("The instance network client is closed.");
-        }
-        if (this.closeFailure) {
+
+        if (this.closeFailure)
             throw new Error(
                 "An instance network connection pool failed to close.",
                 {
                     cause: this.closeFailure,
                 },
             );
-        }
+
+        // Use the original origin for HTTP and TLS identity even with custom DNS
         const origin = new URL(String(options.origin));
-        if (!["http:", "https:"].includes(origin.protocol)) {
+        if (!["http:", "https:"].includes(origin.protocol))
             throw new Error(
                 "The instance network client requires HTTP or HTTPS.",
             );
-        }
-        if (this.policy.forceIpv4 && origin.hostname.startsWith("[")) {
+
+        if (this.policy.forceIpv4 && origin.hostname.startsWith("["))
             throw new Error(
                 "IPv6 destinations are disabled by the instance network settings.",
             );
-        }
+
+        // Create pools on demand while bounding the number of active origins
         const key = origin.origin;
         let pool = this.pools.get(key);
         if (!pool) {
-            if (this.pools.size >= MAX_ORIGINS) {
-                this.evictIdlePool();
-            }
+            if (this.pools.size >= MAX_ORIGINS) this.evictIdlePool();
+
             const tls =
                 origin.protocol === "https:"
                     ? selectTlsPolicy(this.tlsPolicy, key)
                     : undefined;
             pool = new Pool(key, {
-                connections: 8,
+                connections: CONNECTIONS_PER_ORIGIN,
                 pipelining: 1,
-                keepAliveTimeout: 10_000,
-                keepAliveMaxTimeout: 30_000,
+                keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS,
+                keepAliveMaxTimeout: KEEP_ALIVE_MAX_TIMEOUT_MS,
                 headersTimeout: this.policy.timeoutMs,
                 bodyTimeout: this.policy.timeoutMs,
                 connect: {
@@ -75,27 +90,30 @@ export class NetworkDispatcher extends Dispatcher {
                     minVersion: tls?.minVersion,
                     ciphers: tls?.ciphers,
                     ecdhCurve: tls?.ecdhCurve,
-                    // A process-wide opt-out must not bypass a dedicated TLS policy.
+                    // Dedicated TLS policies require certificate checks even after a process-wide opt-out
                     rejectUnauthorized: tls ? true : undefined,
                 },
             });
         }
+
+        // Refresh the origin's eviction order before checking queue capacity
         this.pools.delete(key);
         this.pools.set(key, pool);
-        if (pool.stats.size >= MAX_REQUESTS_PER_ORIGIN) {
+        if (pool.stats.size >= MAX_REQUESTS_PER_ORIGIN)
             throw new Error("The instance network connection queue is full.");
-        }
 
         let finished = false;
-        const finish = () => {
-            if (!finished) {
-                finished = true;
-                this.activeRequests -= 1;
-                this.onActivity();
-            }
+
+        /** Release the request once even if a consumer's terminal handler throws. */
+        const finish = (): void => {
+            if (finished) return;
+
+            finished = true;
+            this.activeRequests -= 1;
+            this.onActivity();
         };
-        // Handlers may define prototype methods and hold private state;
-        // forwarding must preserve their original receiver.
+
+        // Keep the handler's receiver when forwarding events that may access private state
         const tracked: Dispatcher.DispatchHandler = {
             onRequestStart: handler.onRequestStart?.bind(handler),
             onResponseStart: handler.onResponseStart?.bind(handler),
@@ -131,6 +149,8 @@ export class NetworkDispatcher extends Dispatcher {
                 }
             },
         };
+
+        // Acquire the request before dispatch because the handler can complete synchronously
         this.activeRequests += 1;
         try {
             return pool.dispatch(options, tracked);
@@ -140,19 +160,25 @@ export class NetworkDispatcher extends Dispatcher {
         }
     }
 
+    /**
+     * Retire the least recently used idle pool to make room for another origin.
+     *
+     * @throws {Error} If all pools are in use or too many are still closing.
+     */
     private evictIdlePool(): void {
-        // Bound pools still releasing sockets, as well as the live origin map.
-        if (this.closingPools.size >= MAX_ORIGINS) {
+        // Count pools still releasing sockets separately from live origins
+        if (this.closingPools.size >= MAX_ORIGINS)
             throw new Error(
                 "The instance network connection limit has been reached.",
             );
-        }
+
         const idle = [...this.pools].find(([, pool]) => pool.stats.size === 0);
-        if (!idle) {
+        if (!idle)
             throw new Error(
                 "The instance network origin limit has been reached.",
             );
-        }
+
+        // Track asynchronous cleanup so shutdown can surface failures
         this.pools.delete(idle[0]);
         const closing = idle[1]
             .close()
@@ -163,21 +189,27 @@ export class NetworkDispatcher extends Dispatcher {
         this.closingPools.add(closing);
     }
 
-    /** Called only after all fetch dispatches and SDK operations have drained. */
+    /**
+     * Close every connection pool after the owner has drained active requests.
+     *
+     * @throws {Error} If any pool fails to close, including an evicted pool.
+     */
     async shutdown(): Promise<void> {
         this.isClosed = true;
+
+        // Wait for both already-evicted pools and those still indexed by origin
         await Promise.all([
             ...this.closingPools,
             ...[...this.pools.values()].map((pool) => pool.close()),
         ]);
         this.pools.clear();
-        if (this.closeFailure) {
+
+        if (this.closeFailure)
             throw new Error(
                 "An instance network connection pool failed to close.",
                 {
                     cause: this.closeFailure,
                 },
             );
-        }
     }
 }

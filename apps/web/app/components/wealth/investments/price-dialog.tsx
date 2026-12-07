@@ -1,13 +1,12 @@
 "use client";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+
+import { Button } from "@repo/design-system/components/button";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
-
 import { useWealthCommand } from "@/lib/wealth/client";
 import { dateLabel } from "@/lib/wealth/format";
 import type { Holding } from "@/lib/wealth/types";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -66,6 +65,7 @@ export const PriceDialog = ({
             }
         >
             <HoldingSummary holding={holding} />
+
             <FormSection title="Valuation">
                 {supportsPro && (
                     <SelectField
@@ -84,11 +84,13 @@ export const PriceDialog = ({
                         hint="Pro requires an activated instance. Prices refresh hourly when available."
                     />
                 )}
+
                 {usesPro ? (
                     <p className="text-sm text-kumo-subtle">
                         {holding.priceObservedAt
                             ? `Latest Pro observation: ${dateLabel(holding.priceDate)}.`
                             : "Pro price unavailable. Keeping the recorded price until a valid quote is available."}
+
                         {holding.priceFxDate
                             ? ` Currency rate from ${dateLabel(holding.priceFxDate)}.`
                             : ""}
@@ -104,6 +106,7 @@ export const PriceDialog = ({
                             defaultValue={holding.currentPrice}
                             required
                         />
+
                         <Field
                             name="date"
                             label="Price date"

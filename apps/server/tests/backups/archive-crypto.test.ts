@@ -20,16 +20,23 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
-
 import {
     encryptArchive,
     openAuthenticatedArchive,
 } from "../../src/services/backups/archive-crypto.js";
 import acvp from "./ml-kem-1024-acvp.json" with { type: "json" };
 
-async function fixture(t: { after: (cleanup: () => Promise<void>) => void }) {
+interface ArchiveCryptoFixture {
+    input: string;
+    archive: string;
+    output: string;
+    directory: string;
+}
+
+/** Give each test isolated paths for sources and encrypted output. */
+const fixture = async (t: TestContext): Promise<ArchiveCryptoFixture> => {
     const directory = await mkdtemp(join(tmpdir(), "stash-backup-crypto-"));
     t.after(() => rm(directory, { recursive: true, force: true }));
 
@@ -39,15 +46,28 @@ async function fixture(t: { after: (cleanup: () => Promise<void>) => void }) {
         output: join(directory, "output"),
         directory,
     };
-}
+};
 
-/** Collect only an authenticated plaintext stream for assertions. */
-const readArchive = async (path: string, key: Buffer, signal?: AbortSignal) => {
+/**
+ * Collect an authenticated plaintext stream for assertions.
+ *
+ * @param path - The encrypted fixture archive.
+ * @param key - The fixture's recovery key.
+ * @param signal - Optional cancellation for authentication and replay.
+ *
+ * @returns The fully replayed plaintext bytes.
+ */
+const readArchive = async (
+    path: string,
+    key: Buffer,
+    signal?: AbortSignal,
+): Promise<Buffer> => {
     const file = await open(path, "r");
     try {
         const replay = await openAuthenticatedArchive(file, key, signal);
         const chunks: Buffer[] = [];
         for await (const chunk of replay()) chunks.push(chunk);
+
         return Buffer.concat(chunks);
     } finally {
         await file.close();
@@ -206,11 +226,24 @@ test("wrong keys and modified header, nonce, ciphertext or tag reject before ret
     }
 });
 
-test("truncated archives fail before returning a reader", async (t) => {
+test("rejects a truncated authenticated archive before handing off a reader", async (t) => {
     const f = await fixture(t);
-    for (const size of [0, 7, 19, 35]) {
-        await writeFile(f.archive, Buffer.alloc(size));
-        await assert.rejects(readArchive(f.archive, randomBytes(32)));
+    const key = Buffer.alloc(32, 42);
+    await writeFile(f.input, "A restore depends on this payload");
+    await encryptArchive(f.input, f.archive, key);
+
+    // Preserve the format and header while simulating a download cut short during the tag
+    const complete = await readFile(f.archive);
+    await writeFile(f.archive, complete.subarray(0, -1));
+
+    const file = await open(f.archive, "r");
+    try {
+        await assert.rejects(
+            openAuthenticatedArchive(file, key),
+            /authenticate/i,
+        );
+    } finally {
+        await file.close();
     }
 });
 

@@ -1,8 +1,20 @@
 import type { NotificationEmailProps } from "@repo/email/notification";
 import { z } from "zod/v4";
-
 import { aud, digestSchema, type WealthMetric, wealthChange } from "./digest";
 import type { ApplicationSettings } from "./schemas";
+
+const WEALTH_METRICS = [
+    { name: "Net worth", metric: "value" },
+    { name: "Assets", metric: "assets" },
+    { name: "Liabilities", metric: "liabilities" },
+    { name: "Superannuation", metric: "super" },
+] satisfies { name: string; metric: WealthMetric }[];
+
+const MONTH_FORMATTER = new Intl.DateTimeFormat("en-AU", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+});
 
 export const payloadSchema = z.object({
     title: z.string().max(160),
@@ -18,25 +30,21 @@ export const payloadSchema = z.object({
     ]),
     digest: digestSchema.optional(),
 });
-export type Payload = z.infer<typeof payloadSchema>;
-const wealthMetrics = [
-    { name: "Net worth", metric: "value" },
-    { name: "Assets", metric: "assets" },
-    { name: "Liabilities", metric: "liabilities" },
-    { name: "Superannuation", metric: "super" },
-] satisfies { name: string; metric: WealthMetric }[];
-const formatChange = (change: number) =>
-    `${change >= 0 ? "+" : "−"}${aud(Math.abs(change))} over the month`;
-const monthFormatter = new Intl.DateTimeFormat("en-AU", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-});
 
-export function emailProps(
+export type Payload = z.infer<typeof payloadSchema>;
+
+/**
+ * Turns a queue payload into email template props for this Stash instance.
+ *
+ * @param app - The instance title and application URL.
+ * @param payload - The notification copy, destination and optional digest.
+ *
+ * @returns The message with resolved links and any formatted digest figures.
+ */
+export const emailProps = (
     app: ApplicationSettings,
     payload: Payload,
-): NotificationEmailProps {
+): NotificationEmailProps => {
     const base = {
         application: app.title,
         title: payload.title,
@@ -45,20 +53,25 @@ export function emailProps(
         preferencesUrl: new URL("/settings/notifications", app.applicationUrl)
             .href,
     };
-    const d = payload.digest;
-    if (!d) return base;
-    const change = wealthChange(d);
-    const month = monthFormatter.format(new Date(`${d.month}T12:00:00Z`));
-    const snapshot = d.closing;
+
+    const digest = payload.digest;
+    if (!digest) return base;
+
+    // A partial snapshot can supply a balance, while monthly change requires both endpoints
+    const change = wealthChange(digest);
+    const month = MONTH_FORMATTER.format(new Date(`${digest.month}T12:00:00Z`));
+    const snapshot = digest.closing;
+
+    // Describe data gaps alongside the figures they can affect
     const warnings = [
         "Based on cached, posted bank expenses. Transfers, pending payments and refunds are excluded; Stripe receipts are not added to bank spending.",
         "Reporting dates use Australia/Perth. This is a spending view, not total cash flow.",
-        !d.accountCount ? "No bank accounts are connected." : null,
-        d.excludedCurrencies.length
-            ? `Other currencies excluded from spending: ${d.excludedCurrencies.join(", ")}.`
+        !digest.accountCount ? "No bank accounts are connected." : null,
+        digest.excludedCurrencies.length
+            ? `Other currencies excluded from spending: ${digest.excludedCurrencies.join(", ")}.`
             : null,
-        d.unknownAmounts
-            ? `${d.unknownAmounts} amounts could not be read.`
+        digest.unknownAmounts
+            ? `${digest.unknownAmounts} amounts could not be read.`
             : null,
         snapshot?.excludedCurrencies.length
             ? `Other currencies excluded from wealth: ${snapshot.excludedCurrencies.join(", ")}.`
@@ -80,9 +93,9 @@ export function emailProps(
                 change === null
                     ? "Monthly change will appear once automatic history includes complete snapshots at both month ends."
                     : formatChange(change),
-            wealthSummary: wealthMetrics.map(({ name, metric }) => {
+            wealthSummary: WEALTH_METRICS.map(({ name, metric }) => {
                 const value = snapshot?.[metric];
-                const delta = wealthChange(d, metric);
+                const delta = wealthChange(digest, metric);
 
                 return {
                     name,
@@ -90,23 +103,26 @@ export function emailProps(
                     change: delta === null ? null : formatChange(delta),
                 };
             }),
-            spend: aud(d.spend),
-            spendCaption: `${d.count} posted expenses. Previous month in the cache: ${aud(d.previousSpend)}.`,
-            categories: d.categories.map((x) => ({
-                name: x.name,
-                amount: aud(x.amount),
-                share: d.spend ? (100 * x.amount) / d.spend : 0,
+            spend: aud(digest.spend),
+            spendCaption: `${digest.count} posted expenses. Previous month in the cache: ${aud(digest.previousSpend)}.`,
+            categories: digest.categories.map(({ name, amount }) => ({
+                name,
+                amount: aud(amount),
+                share: digest.spend ? (100 * amount) / digest.spend : 0,
             })),
-            merchants: d.merchants.map((x) => ({
-                name: x.name,
-                amount: aud(x.amount),
+            merchants: digest.merchants.map(({ name, amount }) => ({
+                name,
+                amount: aud(amount),
             })),
-            purchases: d.purchases.map((x) => ({
-                name: x.name,
-                amount: aud(x.amount),
-                date: x.date,
+            purchases: digest.purchases.map(({ name, amount, date }) => ({
+                name,
+                amount: aud(amount),
+                date,
             })),
             coverage: warnings,
         },
     };
-}
+};
+
+const formatChange = (change: number): string =>
+    `${change >= 0 ? "+" : "−"}${aud(Math.abs(change))} over the month`;

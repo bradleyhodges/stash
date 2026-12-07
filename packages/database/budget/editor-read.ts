@@ -11,11 +11,12 @@ import type { DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { DEFAULT_PAYDAY_SOURCE } from "./payday-options";
 
-export async function readBudgetEditor(
+/** Reads owner-specific editor preferences and supplies the initial defaults. */
+export const readBudgetEditor = async (
     client: DatabaseReader,
     user: string,
     signal?: AbortSignal,
-): Promise<BudgetEditorState> {
+): Promise<BudgetEditorState> => {
     const row = queryData(
         await queryRecordResult<
             Pick<
@@ -46,14 +47,14 @@ export async function readBudgetEditor(
             ? BUDGET_COLUMNS.filter((c) => row.visible_columns.includes(c))
             : [...DEFAULT_BUDGET_COLUMNS],
     };
-}
+};
 
 /** Check a composed plan's revision without loading the editor's order arrays again. */
-export async function readBudgetRevision(
+export const readBudgetRevision = async (
     client: DatabaseClient,
     user: string,
     signal?: AbortSignal,
-): Promise<string> {
+): Promise<string> => {
     const row = queryData(
         await queryRecordResult<
             Pick<Tables<"budget_editor_state">, "revision">
@@ -65,4 +66,4 @@ export async function readBudgetRevision(
     );
 
     return row?.revision ?? "initial";
-}
+};

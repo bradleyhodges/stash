@@ -1,11 +1,12 @@
 "use client";
+
 import { ruleConditionsSchema } from "@repo/database/transactions/rule-conditions";
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { createPublicId } from "@repo/shared/records/identifiers";
 import { IconPencil } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactElement, useId, useRef, useState } from "react";
-
 import { useTransactionCommand } from "@/lib/transactions/client";
 import {
     conditionGroups,
@@ -17,7 +18,6 @@ import type {
     TransactionCategory,
     TransactionRule,
 } from "@/lib/transactions/types";
-
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -26,7 +26,13 @@ import { fieldText } from "../forms/values";
 import { TransactionCategoryField } from "../transactions/category-field";
 import { RuleConditionEditor } from "./condition-editor";
 
-export function RuleDialog({
+/**
+ * Edits an existing transaction rule or prepares a new draft with the supplied category and
+ * conditions.
+ *
+ * @param props - The saved rule or defaults, available categories and trigger.
+ */
+export const RuleDialog = ({
     rule,
     initial,
     categories,
@@ -36,7 +42,7 @@ export function RuleDialog({
     initial?: Omit<TransactionRule, "id">;
     categories: TransactionCategory[];
     trigger?: ReactElement;
-}) {
+}): JSX.Element => {
     const defaults = rule ?? initial;
     const draftId = useRef("");
     const [category, setCategory] = useState("");
@@ -105,11 +111,13 @@ export function RuleDialog({
                 defaultValue={defaults?.name}
                 required
             />
+
             <RuleConditionEditor
                 rows={conditions}
                 onChange={setConditions}
                 onDraggingChange={setDragging}
             />
+
             <FormGrid>
                 <TransactionCategoryField
                     categories={categories}
@@ -118,16 +126,20 @@ export function RuleDialog({
                     previousValue={defaults?.category}
                     retainedValue={rule?.category}
                 />
+
                 <SelectField
                     label="Applies to"
                     name="direction"
                     defaultValue={defaults?.direction ?? "any"}
                 >
                     <option value="any">Money in or out</option>
+
                     <option value="income">Money in</option>
+
                     <option value="expense">Money out</option>
                 </SelectField>
             </FormGrid>
+
             <label
                 htmlFor={`${checkboxId}-1`}
                 className="flex items-center gap-2 text-sm"
@@ -139,6 +151,7 @@ export function RuleDialog({
                 />
                 Mark matching transactions as transfers
             </label>
+
             <label
                 htmlFor={`${checkboxId}-2`}
                 className="flex items-center gap-2 text-sm"
@@ -152,4 +165,4 @@ export function RuleDialog({
             </label>
         </EntryDialog>
     );
-}
+};

@@ -11,13 +11,13 @@ import {
 } from "@repo/design-system/components/input-group";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGripVertical, IconPlus, IconX } from "@tabler/icons-react";
-
+import type { ReactElement } from "react";
 import type { RuleConditionRow } from "@/lib/transactions/rule-conditions";
-
 import { FieldError, useFieldBinding } from "../forms/form-state";
 import { SelectField } from "../forms/select-field";
 
-export function ConditionRow({
+/** Connects a rule condition's validation, sorting and group editing controls. */
+export const ConditionRow = ({
     row,
     index,
     startsGroup,
@@ -37,7 +37,7 @@ export function ConditionRow({
     onChange: (changes: Partial<RuleConditionRow>) => void;
     onAdd: () => void;
     onRemove: () => void;
-}) {
+}): ReactElement => {
     const binding = useFieldBinding({
         name: `condition-${row.id}`,
         label: `Condition ${index + 1}`,
@@ -49,6 +49,8 @@ export function ConditionRow({
                 : undefined,
     });
     const errorId = `condition-${row.id}-error`;
+
+    // Keep the sort handle available to keyboard and pointer interactions
     const { ref, handleRef, isDragging } = useSortable({
         id: row.id,
         index,
@@ -73,13 +75,15 @@ export function ConditionRow({
                 ref={handleRef}
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                shape="square"
                 aria-label={`Move condition ${index + 1}`}
                 disabled={count === 1}
-                className="shrink-0 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing"
+                className="size-8 shrink-0 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing"
             >
-                <IconGripVertical aria-hidden="true" />
+                <IconGripVertical className="size-4" aria-hidden="true" />
             </Button>
+
             <div className="w-18 shrink-0">
                 {index === 0 ? (
                     <span className="block px-2 text-xs font-semibold text-kumo-subtle">
@@ -96,10 +100,12 @@ export function ConditionRow({
                         className="h-10! min-h-10! px-2! text-xs! font-semibold"
                     >
                         <option value="AND">AND</option>
+
                         <option value="OR">OR</option>
                     </SelectField>
                 )}
             </div>
+
             <div className="min-w-0 flex-1">
                 <InputGroup className="h-11 bg-background">
                     <InputGroupInput
@@ -127,6 +133,7 @@ export function ConditionRow({
                         placeholder="e.g. electricity provider"
                         className="h-full text-base"
                     />
+
                     <InputGroupAddon align="inline-end" className="gap-0">
                         <InputGroupButton
                             size="icon-sm"
@@ -137,6 +144,7 @@ export function ConditionRow({
                         >
                             <IconPlus aria-hidden="true" />
                         </InputGroupButton>
+
                         {count > 1 && (
                             <InputGroupButton
                                 size="icon-sm"
@@ -149,8 +157,9 @@ export function ConditionRow({
                         )}
                     </InputGroupAddon>
                 </InputGroup>
+
                 <FieldError id={errorId} message={binding.error} />
             </div>
         </li>
     );
-}
+};

@@ -1,4 +1,9 @@
-export const jobCountKeys = [
+export {
+    JOB_COUNT_KEYS as jobCountKeys,
+    JOB_RESULT_ERROR_CODES as jobResultErrorCodes,
+};
+
+const JOB_COUNT_KEYS = [
     "processed",
     "succeeded",
     "failed",
@@ -9,7 +14,17 @@ export const jobCountKeys = [
     "uncertain",
     "claimed",
 ] as const;
-export type JobCountKey = (typeof jobCountKeys)[number];
+
+const JOB_RESULT_ERROR_CODES = [
+    "provider_unavailable",
+    "work_failed",
+    "remote_archive_too_large",
+    "remote_encryption_required",
+    "pro_tls_failed",
+] as const;
+
+export type JobCountKey = (typeof JOB_COUNT_KEYS)[number];
+
 export type JobCounts = Partial<Record<JobCountKey, number>>;
 export type JobOutcome =
     | "completed"
@@ -25,14 +40,8 @@ export type JobStatus =
     | "cancelled"
     | "timed_out"
     | "interrupted";
-export const jobResultErrorCodes = [
-    "provider_unavailable",
-    "work_failed",
-    "remote_archive_too_large",
-    "remote_encryption_required",
-    "pro_tls_failed",
-] as const;
-type JobResultErrorCode = (typeof jobResultErrorCodes)[number];
+
+type JobResultErrorCode = (typeof JOB_RESULT_ERROR_CODES)[number];
 export type JobErrorCode =
     | JobResultErrorCode
     | "lease_lost"

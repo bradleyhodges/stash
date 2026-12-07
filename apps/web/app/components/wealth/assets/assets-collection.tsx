@@ -1,5 +1,5 @@
+import type { JSX } from "react";
 import type { AssetKind } from "@/lib/wealth/types";
-
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
 import { ArchiveAsset } from "./archive-asset";
@@ -12,18 +12,21 @@ import {
 import { ASSET_LABELS } from "./labels";
 import { ValueDialog } from "./value-dialog";
 
-export function AssetsCollection({
+export const AssetsCollection = ({
     kind,
     assets,
     liabilities,
     sectionHeader,
     ...pagination
-}: AssetCollectionProps & { kind: Exclude<AssetKind, "property"> }) {
+}: AssetCollectionProps & {
+    kind: Exclude<AssetKind, "property">;
+}): JSX.Element => {
     const label = ASSET_LABELS[kind];
 
     return (
         <Section>
             {sectionHeader}
+
             <SectionContent>
                 {assets.length === 0 ? (
                     <EmptyState
@@ -48,11 +51,13 @@ export function AssetsCollection({
                                 actions={
                                     <>
                                         <ValueDialog asset={asset} />
+
                                         <AssetDialog
                                             kind={kind}
                                             asset={asset}
                                             liabilities={liabilities}
                                         />
+
                                         <ArchiveAsset asset={asset} />
                                     </>
                                 }
@@ -60,6 +65,7 @@ export function AssetsCollection({
                         ))}
                     </div>
                 )}
+
                 <CollectionPagination
                     {...pagination}
                     count={assets.length}
@@ -68,4 +74,4 @@ export function AssetsCollection({
             </SectionContent>
         </Section>
     );
-}
+};

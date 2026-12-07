@@ -1,6 +1,7 @@
 "use client";
 
 import { holidayRegions } from "@repo/database/instance-config/location";
+import setupCountries from "@repo/database/instance-config/setup-countries.json";
 import { CommandItem } from "@repo/design-system/components/command";
 import {
     SelectItem,
@@ -11,13 +12,9 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
-import {
-    HOLIDAYS_COUNTRIES,
-    SUPPORTED_CURRENCIES,
-    TIMEZONES,
-} from "@repo/shared/constants";
+import { SUPPORTED_CURRENCIES, TIMEZONES } from "@repo/shared/constants";
 import { IconCheck } from "@tabler/icons-react";
-import { useMemo } from "react";
+import { type ReactElement, useMemo } from "react";
 import {
     type Control,
     type UseFormClearErrors,
@@ -38,7 +35,13 @@ const ALLOWED_CURRENCIES = SUPPORTED_CURRENCIES.map((currency) => ({
     label: currency.name,
 }));
 
-export const SettingsStep = () => {
+/**
+ * Renders local preferences with the same country labels and region identifiers
+ * that setup uses to validate and save the user's choices.
+ *
+ * @returns The setup form fields for personal and regional preferences.
+ */
+export const SettingsStep = (): ReactElement => {
     const { watch, control, clearErrors, setValue } =
         useFormContext<FormSchema>();
 
@@ -54,9 +57,9 @@ export const SettingsStep = () => {
     }, []);
 
     const countries = useMemo(() => {
-        // We'll always put Australia first as it's the default country
+        // Keep the default first and sort the generated labels in the reader's locale
         const australia = { value: "AU", label: "Australia" };
-        const otherCountries = Object.entries(HOLIDAYS_COUNTRIES)
+        const otherCountries = Object.entries(setupCountries)
             .filter(([code]) => !DEFAULT_COUNTRIES.includes(code))
             .map(([code, name]) => ({
                 value: code,

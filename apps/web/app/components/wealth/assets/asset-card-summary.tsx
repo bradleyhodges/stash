@@ -6,14 +6,12 @@ import {
     IconCoins,
     IconLineDashed,
 } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
-
 import { BankLogo } from "../shared/bank-logo";
 
-export function AssetValueSummary({ asset }: { asset: Asset }) {
+export const AssetValueSummary = ({ asset }: { asset: Asset }): JSX.Element => {
     const change = asset.currentValue - asset.purchaseValue;
 
     return (
@@ -23,7 +21,9 @@ export function AssetValueSummary({ asset }: { asset: Asset }) {
             <dd className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
                 {money(asset.currentValue, asset.currency, true)}
             </dd>
+
             <dt className="sr-only">Value change</dt>
+
             <dd
                 className={cn(
                     "mt-2 flex flex-wrap items-center gap-1 text-sm font-medium normal-nums",
@@ -74,15 +74,15 @@ export function AssetValueSummary({ asset }: { asset: Asset }) {
             </dd>
         </dl>
     );
-}
+};
 
-export function AssetLinkedFinance({
+export const AssetLinkedFinance = ({
     asset,
     loans,
 }: {
     asset: Asset;
     loans: Liability[];
-}) {
+}): JSX.Element => {
     const linkedLoans = asset.liabilityIds.map((id) =>
         loans.find((loan) => loan.id === id),
     );
@@ -106,6 +106,7 @@ export function AssetLinkedFinance({
                                             containerClassName="size-6 rounded-full"
                                             className="size-5 rounded-full"
                                         />
+
                                         {loan?.name ?? "Linked loan"}
                                     </span>
 
@@ -131,45 +132,43 @@ export function AssetLinkedFinance({
             )}
         </>
     );
-}
+};
 
-export function AssetValueFooter({
+export const AssetValueFooter = ({
     asset,
     children,
 }: {
     asset: Asset;
     children: ReactNode;
-}) {
-    return (
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-kumo-line bg-kumo-tint/30 px-4 py-3">
-            <div className="flex flex-col gap-1 text-sm leading-none">
-                <span className="flex items-center gap-1">
-                    {asset.liabilityIds.length ? (
-                        <>
-                            <IconBuildingBank
-                                stroke={2}
-                                className="size-4 text-[#898989]/80"
-                            />
-                            {asset.liabilityIds.length} linked{" "}
-                            {asset.liabilityIds.length === 1 ? "loan" : "loans"}
-                        </>
-                    ) : (
-                        <>
-                            <IconCoins
-                                stroke={2}
-                                className="size-4 text-[#898989]/80"
-                            />
-                            Owned outright
-                        </>
-                    )}
-                </span>
+}): JSX.Element => (
+    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-kumo-line bg-kumo-tint/30 px-4 py-3">
+        <div className="flex flex-col gap-1 text-sm leading-none">
+            <span className="flex items-center gap-1">
+                {asset.liabilityIds.length ? (
+                    <>
+                        <IconBuildingBank
+                            stroke={2}
+                            className="size-4 text-[#898989]/80"
+                        />
+                        {asset.liabilityIds.length} linked{" "}
+                        {asset.liabilityIds.length === 1 ? "loan" : "loans"}
+                    </>
+                ) : (
+                    <>
+                        <IconCoins
+                            stroke={2}
+                            className="size-4 text-[#898989]/80"
+                        />
+                        Owned outright
+                    </>
+                )}
+            </span>
 
-                <span className="text-muted-foreground">
-                    Value last updated: {dateLabel(asset.valuationDate)}
-                </span>
-            </div>
-
-            {children}
+            <span className="text-muted-foreground">
+                Value last updated: {dateLabel(asset.valuationDate)}
+            </span>
         </div>
-    );
-}
+
+        {children}
+    </div>
+);

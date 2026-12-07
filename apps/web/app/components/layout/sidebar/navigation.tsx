@@ -1,5 +1,6 @@
 "use client";
 
+import { Separator } from "@repo/design-system/components/separator";
 import {
     SidebarContent,
     SidebarGroup,
@@ -8,8 +9,7 @@ import {
     SidebarMenuButton,
     SidebarResizeHandle,
     useSidebar,
-} from "@repo/design-system/components/kumo/components/sidebar";
-import { Separator } from "@repo/design-system/components/separator";
+} from "@repo/design-system/components/sidebar";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import {
@@ -32,13 +32,12 @@ import {
     IconWand,
 } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
+import type { JSX } from "react";
 import { Fragment, useEffect, useRef } from "react";
-
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
-
 import { getActiveNavigationHref } from "./navigation-state";
 
-const standaloneLinks = [
+const STANDALONE_LINKS = [
     { title: "Overview", href: "/dashboard", icon: IconHome },
     { title: "Budget", href: "/budget", icon: IconChartPie },
     {
@@ -48,7 +47,7 @@ const standaloneLinks = [
     },
 ];
 
-const sections = [
+const NAVIGATION_SECTIONS = [
     {
         title: "Your money",
         items: [
@@ -91,17 +90,20 @@ const sections = [
         ],
     },
 ];
-export const SidebarNavigation = () => (
+
+export const SidebarNavigation = (): JSX.Element => (
     <NavigationLinkProvider>
         <SidebarNavigationContent />
     </NavigationLinkProvider>
 );
 
+/** Highlights the active destination and closes mobile navigation when the route changes. */
 const SidebarNavigationContent = () => {
     const pathname = usePathname();
     const previousPathname = useRef(pathname);
     const { setOpenMobile } = useSidebar();
 
+    // Keep the mobile sidebar open until navigation actually commits
     useEffect(() => {
         if (previousPathname.current === pathname) return;
         previousPathname.current = pathname;
@@ -109,8 +111,8 @@ const SidebarNavigationContent = () => {
     }, [pathname, setOpenMobile]);
 
     const active = getActiveNavigationHref(pathname, [
-        ...sections.flatMap((section) => section.items),
-        ...standaloneLinks,
+        ...NAVIGATION_SECTIONS.flatMap((section) => section.items),
+        ...STANDALONE_LINKS,
     ]);
 
     return (
@@ -119,7 +121,7 @@ const SidebarNavigationContent = () => {
             aria-label="Main navigation"
             className="gap-1 [&_>_*:last-child[data-slot='separator']]:hidden"
         >
-            {standaloneLinks.map((item) => (
+            {STANDALONE_LINKS.map((item) => (
                 <Fragment key={item.href}>
                     <SidebarMenuButton
                         key={item.href}
@@ -140,7 +142,7 @@ const SidebarNavigationContent = () => {
 
             <Separator />
 
-            {sections.map((section) => (
+            {NAVIGATION_SECTIONS.map((section) => (
                 <Fragment key={section.title}>
                     <SidebarGroup className="gap-0">
                         <SidebarGroupLabel
@@ -175,6 +177,7 @@ const SidebarNavigationContent = () => {
                     <Separator />
                 </Fragment>
             ))}
+
             <SidebarResizeHandle />
         </SidebarContent>
     );

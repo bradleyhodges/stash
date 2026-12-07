@@ -1,14 +1,17 @@
 import { Button } from "@repo/design-system/components/button";
-
+import type { JSX } from "react";
 import type { FamilyBenefitChild } from "@/lib/finance/family-benefits";
-
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
 import type { FamilyBenefitsState } from "./use-family-benefits";
 
-export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
+export const FamilyChildren = ({
+    state,
+}: {
+    state: FamilyBenefitsState;
+}): JSX.Element => {
     const { household, update, updateChild } = state;
 
     return (
@@ -17,6 +20,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                 Add each child separately. Use assessed care for you and your
                 current partner combined. No names or dates of birth are needed.
             </p>
+
             {household.children.map((child, index) => (
                 <fieldset
                     key={child.id}
@@ -25,6 +29,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                     <legend className="text-sm font-medium">
                         Child {index + 1}
                     </legend>
+
                     <FormGrid>
                         <PlanningNumber
                             label={`Child ${index + 1} age`}
@@ -36,6 +41,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                                 updateChild(child.id, { age })
                             }
                         />
+
                         <PlanningNumber
                             label={`Child ${index + 1} assessed care (%)`}
                             required
@@ -46,6 +52,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                                 updateChild(child.id, { carePercent })
                             }
                         />
+
                         <SelectField
                             label={`Child ${index + 1} maintenance action`}
                             value={child.maintenanceAction ?? "not-required"}
@@ -59,12 +66,16 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             <option value="not-required">
                                 Child support action not required
                             </option>
+
                             <option value="met">Required action taken</option>
+
                             <option value="exempt">Confirmed exemption</option>
+
                             <option value="not-met">
                                 Required action not taken
                             </option>
                         </SelectField>
+
                         <SelectField
                             label={`Child ${index + 1} child-support case`}
                             value={child.maintenanceCaseId ?? "none"}
@@ -78,6 +89,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             <option value="none">
                                 No child-support income
                             </option>
+
                             {household.maintenanceCases?.map(
                                 (item, caseIndex) => (
                                     <option key={item.id} value={item.id}>
@@ -87,6 +99,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             )}
                         </SelectField>
                     </FormGrid>
+
                     {child.age >= 16 && (
                         <PlanningCheck
                             label={`Child ${index + 1} meets senior secondary study or exemption requirements`}
@@ -96,6 +109,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             }
                         />
                     )}
+
                     {child.age === 18 && (
                         <PlanningCheck
                             label={`Child ${index + 1} is still in the calendar year of their 18th birthday`}
@@ -107,6 +121,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             }
                         />
                     )}
+
                     {child.age === 19 && (
                         <PlanningCheck
                             label={`Child ${index + 1} is still in the calendar year of their 19th birthday`}
@@ -118,6 +133,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             }
                         />
                     )}
+
                     <PlanningCheck
                         label={`Child ${index + 1} receives a payment that excludes Family Tax Benefit`}
                         checked={child.receivesIncomeSupport ?? false}
@@ -125,6 +141,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                             updateChild(child.id, { receivesIncomeSupport })
                         }
                     />
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -141,6 +158,7 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
                     </Button>
                 </fieldset>
             ))}
+
             <Button
                 type="button"
                 variant="secondary"
@@ -161,9 +179,13 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
             </Button>
         </div>
     );
-}
+};
 
-export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
+export const FamilyMaintenance = ({
+    state,
+}: {
+    state: FamilyBenefitsState;
+}): JSX.Element => {
     const { household, update, updateCase } = state;
 
     return (
@@ -175,6 +197,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                 unequal assessed allocation needs a separate Services Australia
                 assessment.
             </p>
+
             {household.maintenanceCases?.map((item, index) => (
                 <fieldset
                     key={item.id}
@@ -183,6 +206,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                     <legend className="text-sm font-medium">
                         Child-support case {index + 1}
                     </legend>
+
                     <FormGrid>
                         <PlanningNumber
                             label={`Case ${index + 1} assessable child support (AUD/year)`}
@@ -192,6 +216,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                                 updateCase(item.id, { annualAmount })
                             }
                         />
+
                         <SelectField
                             label={`Case ${index + 1} recipient`}
                             value={item.recipient}
@@ -202,6 +227,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                             }
                         >
                             <option value="self">Me</option>
+
                             <option
                                 value="partner"
                                 disabled={!state.input.partnered}
@@ -210,6 +236,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                             </option>
                         </SelectField>
                     </FormGrid>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -237,6 +264,7 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
                     </Button>
                 </fieldset>
             ))}
+
             <Button
                 type="button"
                 variant="secondary"
@@ -256,4 +284,4 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
             </Button>
         </div>
     );
-}
+};

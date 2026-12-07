@@ -16,7 +16,12 @@ import type { DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { ownedRecord, unavailable } from "./owned";
 
-async function employer(db: DatabaseClient, user: string, id: string) {
+/** Reads an employer visible to the owner by its stored identity. */
+const employer = async (
+    db: DatabaseClient,
+    user: string,
+    id: string,
+): Promise<ReturnType<typeof employerDto> | null> => {
     const row = queryData(
         await incomeEmployersQuery(db, user, {
             ids: [id],
@@ -25,14 +30,15 @@ async function employer(db: DatabaseClient, user: string, id: string) {
     );
 
     return row?.[0] ? employerDto(row[0]) : null;
-}
+};
 
-export async function readIncomeRecord(
+/** Loads an owned income record and the choices used by its editor. */
+export const readIncomeRecord = async (
     db: DatabaseClient,
     user: string,
     kind: "employment" | "rental" | "employer" | "stripe",
     id: string,
-): Promise<RecordDetail> {
+): Promise<RecordDetail> => {
     if (kind === "employer")
         return {
             kind,
@@ -98,4 +104,4 @@ export async function readIncomeRecord(
             },
         },
     };
-}
+};

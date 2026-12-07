@@ -1,4 +1,4 @@
-import { IncomePage } from "@/app/components/income/income-page";
+import { IncomePage } from "@/app/components/income";
 
 export { metadata } from "../../page";
 

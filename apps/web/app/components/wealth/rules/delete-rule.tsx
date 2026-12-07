@@ -1,14 +1,17 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconTrash } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useTransactionCommand } from "@/lib/transactions/client";
 import type { TransactionRule } from "@/lib/transactions/types";
-
 import { EntryDialog } from "../forms/entry-dialog";
 
-export function DeleteRule({ rule }: { rule: TransactionRule }) {
+export const DeleteRule = ({
+    rule,
+}: {
+    rule: TransactionRule;
+}): JSX.Element => {
     const save = useTransactionCommand();
 
     return (
@@ -29,4 +32,4 @@ export function DeleteRule({ rule }: { rule: TransactionRule }) {
             <p className="text-sm">This removes the rule permanently.</p>
         </EntryDialog>
     );
-}
+};

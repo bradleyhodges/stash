@@ -1,24 +1,23 @@
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import {
     BUDGET_PRIORITIES,
     type BudgetPriority,
 } from "@repo/shared/budget/editor-types";
 import { IconSearch } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import {
     type BudgetItemFilters,
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
-
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { BudgetPriorityIcon } from "./priority-icon";
 
-export function BudgetFilters({
+export const BudgetFilters = ({
     filters,
     plan,
     onChange,
@@ -28,7 +27,7 @@ export function BudgetFilters({
     plan: AllocationPlan;
     onChange: (field: keyof BudgetItemFilters, value: string) => void;
     onReset: () => void;
-}) {
+}): JSX.Element => {
     const choices = [
         {
             key: "category" as const,
@@ -101,6 +100,7 @@ export function BudgetFilters({
                     />
                 }
             />
+
             {choices.map((choice) => (
                 <ListSelectField
                     key={choice.key}
@@ -140,6 +140,7 @@ export function BudgetFilters({
                     className="h-10 text-sm"
                 />
             ))}
+
             {filtered && (
                 <Button variant="ghost" onClick={onReset}>
                     Clear filters
@@ -147,4 +148,4 @@ export function BudgetFilters({
             )}
         </div>
     );
-}
+};

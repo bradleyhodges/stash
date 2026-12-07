@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowRight,
@@ -17,20 +17,16 @@ import {
 } from "@tabler/icons-react";
 import { domMax, m } from "motion/react";
 import Link from "next/link";
+import type { JSX } from "react";
 import { useState } from "react";
 import { LazyPresence } from "@/app/components/lazy-presence";
 import type { Insight, InsightKind, InsightTone } from "@/lib/wealth/overview";
-import { toneStyles } from "../../shared/visual-tones";
+import { TONE_STYLES } from "../../shared/visual-tones";
 
 const TONE_BADGE: Record<InsightTone, string> = {
-    attention: toneStyles.amber.badge,
-    positive: toneStyles.green.badge,
-    neutral: toneStyles.blue.badge,
-};
-const _TONE_BORDER: Record<InsightTone, string> = {
-    attention: toneStyles.amber.border,
-    positive: toneStyles.green.border,
-    neutral: toneStyles.blue.border,
+    attention: TONE_STYLES.amber.badge,
+    positive: TONE_STYLES.green.badge,
+    neutral: TONE_STYLES.blue.badge,
 };
 
 const TONE_LABEL: Record<InsightTone, string> = {
@@ -39,7 +35,11 @@ const TONE_LABEL: Record<InsightTone, string> = {
     neutral: "Note",
 };
 
-export const InsightsList = ({ insights }: { insights: Insight[] }) => {
+export const InsightsList = ({
+    insights,
+}: {
+    insights: Insight[];
+}): JSX.Element => {
     const [isHovered, setIsHovered] = useState(false);
 
     return (
@@ -104,6 +104,7 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
                                         className="size-4"
                                         aria-hidden={true}
                                     />
+
                                     <span className="sr-only">
                                         {TONE_LABEL[insight.tone]}
                                     </span>
@@ -135,6 +136,7 @@ export const InsightsList = ({ insights }: { insights: Insight[] }) => {
                                     )}
                                 >
                                     {insight.action}
+
                                     <IconArrowRight
                                         stroke={3}
                                         className="size-4 opacity-30 transition-[opacity,translate] duration-200 group-hover/button:translate-x-0.5 group-hover/button:opacity-100"

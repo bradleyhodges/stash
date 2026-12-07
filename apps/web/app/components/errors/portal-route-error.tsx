@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
+import { Button } from "@repo/design-system/components/button";
+import { LayerCard } from "@repo/design-system/components/layer-card";
 import { captureSentryException } from "@repo/observability/error";
 import {
     IconAlertTriangle,
@@ -9,6 +9,7 @@ import {
     IconRefresh,
 } from "@tabler/icons-react";
 import Link from "next/link";
+import type { JSX } from "react";
 import { useEffect, useState } from "react";
 
 interface PortalRouteErrorProps {
@@ -18,16 +19,24 @@ interface PortalRouteErrorProps {
     unstable_retry?: () => void;
 }
 
-export function PortalRouteError({
+/**
+ * Shows a recoverable error with a captured Sentry ID or Next.js error digest.
+ *
+ * @param props - The failed route, its error and the available retry callbacks.
+ */
+export const PortalRouteError = ({
     error,
     reset,
     routeLabel,
     unstable_retry,
-}: PortalRouteErrorProps) {
+}: PortalRouteErrorProps): JSX.Element => {
     const [eventId, setEventId] = useState<string | null>(null);
+
+    // Prefer the route-specific retry when Next.js supplies one
     const retry = unstable_retry ?? reset;
     const reference = eventId ?? error.digest;
 
+    // Report the error after render and retain the event ID for support
     useEffect(() => {
         const capturedEventId = captureSentryException(error, {
             tags: {
@@ -47,7 +56,7 @@ export function PortalRouteError({
 
     return (
         <div className="content flex min-h-[min(32rem,calc(100vh-8rem))] items-center justify-center px-6 py-10 lg:px-8">
-            <LayerCard className="w-full max-w-2xl p-6 sm:p-8">
+            <LayerCard className="w-full max-w-2xl">
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-kumo-danger/10 text-kumo-danger">
                         <IconAlertTriangle
@@ -60,9 +69,11 @@ export function PortalRouteError({
                         <p className="text-sm font-medium text-kumo-danger">
                             Could not load {routeLabel}
                         </p>
+
                         <h1 className="mt-2 text-2xl font-semibold text-balance text-kumo-default">
                             This portal area could not load.
                         </h1>
+
                         <p className="mt-3 max-w-xl text-sm leading-6 text-kumo-subtle">
                             We have captured the error for review. Try again
                             now; if it keeps failing, the reference below will
@@ -74,6 +85,7 @@ export function PortalRouteError({
                                 <dt className="text-xs font-medium text-kumo-subtle">
                                     Error reference
                                 </dt>
+
                                 <dd className="mt-1 font-mono text-xs break-all text-kumo-default">
                                     {reference}
                                 </dd>
@@ -94,6 +106,7 @@ export function PortalRouteError({
                             >
                                 Try again
                             </Button>
+
                             <Link
                                 className="inline-flex h-9 w-max items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-kumo-default outline-none hover:bg-kumo-tint focus-visible:ring-2 focus-visible:ring-kumo-brand"
                                 href="/dashboard"
@@ -110,4 +123,4 @@ export function PortalRouteError({
             </LayerCard>
         </div>
     );
-}
+};

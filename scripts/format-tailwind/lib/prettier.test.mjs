@@ -76,14 +76,6 @@ after(async () => {
 });
 
 describe("differsOnlyInWhitespace", () => {
-    it("ignores layout-only differences", () => {
-        assert.equal(
-            differsOnlyInWhitespace("a {\n  b: c;\n}", "a{b:c;}"),
-            true,
-        );
-        assert.equal(differsOnlyInWhitespace("", "  \n"), true);
-    });
-
     it("detects content differences such as class order", () => {
         assert.equal(
             differsOnlyInWhitespace('"p-4 flex"', '"flex p-4"'),

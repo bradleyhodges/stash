@@ -4,11 +4,12 @@ import type { WealthCommand } from "@repo/shared/wealth/types";
 import { saveCalendarPreferences } from "../budget/calendar-preferences";
 import { requireRow, type Transaction } from "../transaction";
 
-export async function writeBudget(
+/** Creates, updates or archives an owned budget item with its calendar preferences. */
+export const writeBudget = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: `budget.${string}` }>,
-) {
+): Promise<string> => {
     if (command.action === "budget.archive")
         return requireRow(
             await sql<
@@ -46,13 +47,14 @@ export async function writeBudget(
         await saveCalendarPreferences(sql, user, `budget:${id}`, "budget", b);
 
     return id;
-}
+};
 
-export async function writeGoal(
+/** Creates, updates or archives an owned savings goal. */
+export const writeGoal = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: `goal.${string}` }>,
-) {
+): Promise<string> => {
     if (command.action === "goal.archive")
         return requireRow(
             await sql<
@@ -77,13 +79,14 @@ export async function writeGoal(
                   { id: string }[]
               >`update stash.wealth_goal set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
     ).id;
-}
+};
 
-export async function savePlanning(
+/** Saves the owner's plan assumptions for the effective reporting currency. */
+export const savePlanning = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "planning.save" }>,
-) {
+): Promise<string> => {
     const p = command.settings,
         values = {
             annual_income: p.annualIncome,
@@ -100,4 +103,4 @@ export async function savePlanning(
     await sql`insert into stash.wealth_planning ${sql({ ...values, user, currency })} on conflict("user",currency) do update set ${sql(values)},updated_at=now()`;
 
     return user;
-}
+};

@@ -1,11 +1,12 @@
 "use client";
 
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { BalanceSheet, OwnKey, SheetPart } from "@/lib/wealth/overview";
 
-const fillColours = [
+const FILL_COLOURS = [
     "bg-primary-500",
     "bg-primary-200",
     "bg-primary-100",
@@ -17,6 +18,110 @@ const fillColours = [
     "bg-primary-100/50",
     "bg-primary-100/50",
 ];
+
+/** The number of pills that make up a full-width bar. */
+const SEGMENT_COUNT = 40;
+
+/**
+ * Compares owned and owed values on a shared scale and links the asset breakdown with its
+ * legend.
+ *
+ * @param props - The balance sheet and reporting currency.
+ */
+export const WealthDistribution = ({
+    sheet,
+    currency,
+}: {
+    sheet: BalanceSheet;
+    currency: string;
+}): JSX.Element => {
+    const [hoveredPart, setHoveredPart] = useState<OwnKey | null>(null);
+
+    // Give the longer bar the same meaning on both sides by sharing the maximum total
+    const scale = Math.max(sheet.ownTotal, sheet.oweTotal);
+
+    // The legend and bar share one display order without reordering the source balance sheet.
+    const ownParts = [...sheet.own].sort((a, b) => b.amount - a.amount);
+
+    return (
+        <section className="rounded-xl border-2 border-accent bg-accent">
+            <div className="flex flex-row items-center justify-between gap-2 px-5 py-2.5">
+                <h2 className="text-[15px]! font-bold">Wealth distribution</h2>
+
+                <p className="text-[15px]! font-normal">
+                    {money(sheet.ownTotal, currency, true)}
+                </p>
+            </div>
+
+            <div className="rounded-xl bg-white p-5">
+                <div className="w-full py-1">
+                    {sheet.own.length ? (
+                        <SegmentedBar
+                            label="What you own"
+                            hoveredPart={hoveredPart}
+                            onMouseEnter={(part) => setHoveredPart(part)}
+                            onMouseLeave={(part) =>
+                                setHoveredPart((current) =>
+                                    current === part ? null : current,
+                                )
+                            }
+                            parts={ownParts}
+                            total={sheet.ownTotal}
+                            scale={scale}
+                            currency={currency}
+                        />
+                    ) : (
+                        <p className="text-sm text-kumo-subtle">
+                            No assets recorded yet
+                        </p>
+                    )}
+                </div>
+
+                {sheet.own.length > 0 && (
+                    <dl className="mt-2 flex flex-col gap-2 px-2">
+                        {ownParts.map((part, index) => (
+                            <div
+                                key={part.key}
+                                className={cn(
+                                    "flex min-w-0 flex-row items-center justify-between transition-all",
+                                    hoveredPart &&
+                                        hoveredPart !== part.key &&
+                                        "opacity-30",
+                                )}
+                            >
+                                <dt className="flex items-center gap-2 text-sm text-kumo-subtle">
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            "size-2.5 shrink-0 rounded-sm",
+                                            FILL_COLOURS[index],
+                                            hoveredPart
+                                                ? hoveredPart !== part.key
+                                                    ? "bg-primary-200"
+                                                    : "bg-primary"
+                                                : FILL_COLOURS[index],
+                                        )}
+                                    />
+
+                                    {part.label}
+                                </dt>
+
+                                <dd className="mt-0.5 flex flex-row items-center gap-2 pl-4.5 text-sm">
+                                    <span className="font-medium tabular-nums">
+                                        {money(part.amount, currency, true)}
+                                    </span>{" "}
+                                    <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
+                                        {share(part.amount, sheet.ownTotal)}
+                                    </span>
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </div>
+        </section>
+    );
+};
 
 /**
  * Formats a part's share of its whole, keeping very small shares visible.
@@ -30,9 +135,6 @@ const share = (amount: number, total: number): string => {
 
     return value > 0 && value < 1 ? "<1%" : percent(value, 0);
 };
-
-/** The number of pills that make up a full-width bar. */
-const SEGMENT_COUNT = 40;
 
 /**
  * Splits a fixed number of segments between parts in proportion to their amounts.
@@ -152,7 +254,7 @@ const SegmentedBar = <K extends string>({
     const segments = parts
         .map((part, index) => ({
             key: part.key,
-            colour: fillColours[index],
+            colour: FILL_COLOURS[index],
             size: sizes[index],
         }))
         .sort((a, b) => b.size - a.size)
@@ -189,97 +291,5 @@ const SegmentedBar = <K extends string>({
                 />
             ))}
         </div>
-    );
-};
-
-export const WealthDistribution = ({
-    sheet,
-    currency,
-}: {
-    sheet: BalanceSheet;
-    currency: string;
-}) => {
-    const [hoveredPart, setHoveredPart] = useState<OwnKey | null>(null);
-    const scale = Math.max(sheet.ownTotal, sheet.oweTotal);
-
-    // The legend and bar share one display order without reordering the source balance sheet.
-    const ownParts = [...sheet.own].sort((a, b) => b.amount - a.amount);
-
-    return (
-        <section className="rounded-xl border-2 border-accent bg-accent">
-            <div className="flex flex-row items-center justify-between gap-2 px-5 py-2.5">
-                <h2 className="text-[15px]! font-bold">Wealth distribution</h2>
-
-                <p className="text-[15px]! font-normal">
-                    {money(sheet.ownTotal, currency, true)}
-                </p>
-            </div>
-
-            <div className="rounded-xl bg-white p-5">
-                <div className="w-full py-1">
-                    {sheet.own.length ? (
-                        <SegmentedBar
-                            label="What you own"
-                            hoveredPart={hoveredPart}
-                            onMouseEnter={(part) => setHoveredPart(part)}
-                            onMouseLeave={(part) =>
-                                setHoveredPart((current) =>
-                                    current === part ? null : current,
-                                )
-                            }
-                            parts={ownParts}
-                            total={sheet.ownTotal}
-                            scale={scale}
-                            currency={currency}
-                        />
-                    ) : (
-                        <p className="text-sm text-kumo-subtle">
-                            No assets recorded yet
-                        </p>
-                    )}
-                </div>
-
-                {sheet.own.length > 0 && (
-                    <dl className="mt-2 flex flex-col gap-2 px-2">
-                        {ownParts.map((part, index) => (
-                            <div
-                                key={part.key}
-                                className={cn(
-                                    "flex min-w-0 flex-row items-center justify-between transition-all",
-                                    hoveredPart &&
-                                        hoveredPart !== part.key &&
-                                        "opacity-30",
-                                )}
-                            >
-                                <dt className="flex items-center gap-2 text-sm text-kumo-subtle">
-                                    <span
-                                        aria-hidden="true"
-                                        className={cn(
-                                            "size-2.5 shrink-0 rounded-sm",
-                                            fillColours[index],
-                                            hoveredPart
-                                                ? hoveredPart !== part.key
-                                                    ? "bg-primary-200"
-                                                    : "bg-primary"
-                                                : fillColours[index],
-                                        )}
-                                    />
-                                    {part.label}
-                                </dt>
-
-                                <dd className="mt-0.5 flex flex-row items-center gap-2 pl-4.5 text-sm">
-                                    <span className="font-medium tabular-nums">
-                                        {money(part.amount, currency, true)}
-                                    </span>{" "}
-                                    <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
-                                        {share(part.amount, sheet.ownTotal)}
-                                    </span>
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                )}
-            </div>
-        </section>
     );
 };

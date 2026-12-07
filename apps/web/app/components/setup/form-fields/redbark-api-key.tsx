@@ -1,28 +1,32 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Field, FieldError } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconX } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useEffect, useId } from "react";
 import { useController } from "react-hook-form";
-
 import { useSetupStore } from "@/app/state/setup";
 import type { OpenSetupStatus } from "@/lib/setup/client";
 import { useRedbarkValidation } from "@/lib/setup/use-redbark-validation";
-
 import { useSetup } from "../context";
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
-export function RedbarkApiKeyField({
+/**
+ * Validates the Redbark key and blocks progression until verification succeeds.
+ *
+ * @param props - The field's label, form controller and error reset callback.
+ */
+export const RedbarkApiKeyField = ({
     label,
     control,
     clearErrors,
-}: CommonFieldProps) {
+}: CommonFieldProps): JSX.Element => {
     const id = useId();
     const { status, refreshStatus } = useSetup();
     const { field, fieldState } = useController({
@@ -37,6 +41,8 @@ export function RedbarkApiKeyField({
         control,
         invalid,
     );
+
+    // Disable progression while the key is invalid or still being verified
     useEffect(() => {
         useSetupStore.getState().setNextButtonDisabled(!valid || pending);
 
@@ -46,6 +52,7 @@ export function RedbarkApiKeyField({
     return (
         <Field data-invalid={invalid} className="flex w-full flex-col gap-1">
             <FieldLabel id={id} label={label} />
+
             <div
                 ref={errorAnimationRef}
                 className="animate__animated relative h-9"
@@ -59,7 +66,7 @@ export function RedbarkApiKeyField({
                     autoCapitalize="off"
                     spellCheck={false}
                     disabled={status.redbarkManaged}
-                    className="peer z-20 bg-white ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
+                    className="peer z-20 bg-field-solid ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
                     onChange={(event) => {
                         invalidate();
                         clearErrors("redbarkApiKey");
@@ -70,17 +77,20 @@ export function RedbarkApiKeyField({
                     aria-invalid={invalid}
                     aria-describedby={`${id}-help ${id}-error`}
                 />
+
                 <span
                     className={cn(
-                        "pointer-events-none absolute inset-y-0 inset-s-0 z-30 flex items-center justify-center ps-3 text-sm peer-disabled:opacity-50",
+                        "inset-s-0 pointer-events-none absolute inset-y-0 z-30 flex items-center justify-center ps-3 text-sm peer-disabled:opacity-50",
                         font.GeistMono.className,
                     )}
                 >
                     rbk_live_
                 </span>
-                <span className="pointer-events-none absolute inset-y-0 inset-e-2.5 z-30 flex items-center justify-center ps-3 text-sm">
+
+                <span className="inset-e-2.5 pointer-events-none absolute inset-y-0 z-30 flex items-center justify-center ps-3 text-sm">
                     <ValidationIcon validation={validation} />
                 </span>
+
                 <div
                     className={cn(
                         "pointer-events-none absolute -inset-px z-10 rounded-xl bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-[aria-invalid=true]:opacity-100",
@@ -90,6 +100,7 @@ export function RedbarkApiKeyField({
                     data-slot="input-border"
                 />
             </div>
+
             <ValidationFeedback
                 id={id}
                 status={status}
@@ -99,21 +110,23 @@ export function RedbarkApiKeyField({
             />
         </Field>
     );
-}
+};
 
 type Validation = ReturnType<typeof useRedbarkValidation>;
-function ValidationIcon({
+
+const ValidationIcon = ({
     validation: { pending, valid, error },
 }: {
     validation: Validation;
-}) {
+}) => {
     if (pending) return <Spinner className="size-4 text-primary" />;
     if (valid)
         return <IconCheck className="size-4 text-green-500" stroke={2} />;
 
     return error ? <IconX className="size-4 text-red-500" stroke={2} /> : null;
-}
-function ValidationFeedback({
+};
+
+const ValidationFeedback = ({
     id,
     status,
     value,
@@ -125,7 +138,7 @@ function ValidationFeedback({
     value: string;
     validation: Validation;
     fieldError?: string;
-}) {
+}) => {
     const message = error || fieldError;
 
     return (
@@ -137,6 +150,7 @@ function ValidationFeedback({
                       ? "Leave blank to validate the saved key, or enter a replacement."
                       : "Enter your key, then validate it to continue."}
             </p>
+
             <Button
                 variant="secondary"
                 type="button"
@@ -145,14 +159,16 @@ function ValidationFeedback({
             >
                 {pending ? "Validating API key…" : "Validate API key"}
             </Button>
+
             {valid && (
                 <p role="status" className="text-sm text-green-700">
                     API key verified.
                 </p>
             )}
+
             {message && (
                 <FieldError id={`${id}-error`} errors={[{ message }]} />
             )}
         </>
     );
-}
+};

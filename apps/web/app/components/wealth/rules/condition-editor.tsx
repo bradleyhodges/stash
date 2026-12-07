@@ -9,15 +9,14 @@ import {
 } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
 import { MAX_RULE_CONDITIONS } from "@repo/database/transactions/rule-conditions";
+import type { JSX } from "react";
 import { useEffect, useId, useRef } from "react";
-
 import {
     conditionGroups,
     moveRuleCondition,
     type RuleConditionRow,
     removeRuleCondition,
 } from "@/lib/transactions/rule-conditions";
-
 import { ConditionRow } from "./condition-row";
 
 const accessibility = Accessibility.configure({
@@ -37,13 +36,9 @@ const accessibility = Accessibility.configure({
         },
     },
 });
-const conditionPlugins: DragDropManagerInput["plugins"] = (defaults) => [
-    ...defaults,
-    accessibility,
-];
 
 /** A flat sortable list with visible AND groups, matching the persisted OR-of-AND expression. */
-export function RuleConditionEditor({
+export const RuleConditionEditor = ({
     rows,
     onChange,
     onDraggingChange,
@@ -51,7 +46,7 @@ export function RuleConditionEditor({
     rows: RuleConditionRow[];
     onChange: (rows: RuleConditionRow[]) => void;
     onDraggingChange: (dragging: boolean) => void;
-}) {
+}): JSX.Element => {
     const id = useId();
     const list = useRef<HTMLOListElement>(null);
     const focusId = useRef<string | null>(null);
@@ -72,7 +67,13 @@ export function RuleConditionEditor({
             ),
         );
     };
-    const add = (index: number) => {
+
+    /**
+     * Inserts a condition after the selected row and moves focus to the new field.
+     *
+     * @param index - The zero-based position of the preceding condition.
+     */
+    const add = (index: number): void => {
         if (rows.length >= MAX_RULE_CONDITIONS) return;
         const row: RuleConditionRow = {
             id: crypto.randomUUID(),
@@ -84,7 +85,14 @@ export function RuleConditionEditor({
         focusId.current = row.id;
         onChange(next);
     };
-    const remove = (index: number) => {
+
+    /**
+     * Removes a condition while keeping at least one row and identifying a nearby focus
+     * target.
+     *
+     * @param index - The zero-based position of the condition to remove.
+     */
+    const remove = (index: number): void => {
         if (rows.length === 1) return;
         const next = removeRuleCondition(rows, index);
         focusId.current = next[Math.min(index, next.length - 1)].id;
@@ -99,11 +107,13 @@ export function RuleConditionEditor({
             <legend className="mb-2 w-full text-sm font-medium">
                 <span className="flex items-center justify-between gap-2">
                     <span>Merchant or description contains</span>
+
                     <span className="text-xs font-normal text-kumo-subtle">
                         {rows.length} / {MAX_RULE_CONDITIONS}
                     </span>
                 </span>
             </legend>
+
             <DragDropProvider
                 plugins={conditionPlugins}
                 onDragStart={() => onDraggingChange(true)}
@@ -145,15 +155,18 @@ export function RuleConditionEditor({
                     ))}
                 </ol>
             </DragDropProvider>
+
             <p id={`${id}-help`} className="text-xs leading-5 text-kumo-subtle">
                 Match every phrase in a group, or any alternative group.
                 Capitalisation doesn't matter.
                 {rows.length > 1 &&
                     " Drag phrases to regroup them; AND/OR joins stay in place. On a handle, press Space, then use arrow keys to move and Space to drop."}
             </p>
+
             {rows.length > 1 && (
                 <div className="rounded-lg border border-kumo-line bg-kumo-tint/30 px-3 py-2 text-xs leading-5">
                     <span className="font-medium">Matches: </span>
+
                     <output
                         aria-label="Rule expression"
                         className="wrap-break-word text-kumo-subtle"
@@ -176,4 +189,9 @@ export function RuleConditionEditor({
             )}
         </fieldset>
     );
-}
+};
+
+const conditionPlugins: DragDropManagerInput["plugins"] = (defaults) => [
+    ...defaults,
+    accessibility,
+];

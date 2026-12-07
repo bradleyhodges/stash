@@ -1,5 +1,5 @@
+import type { InstanceConfig } from "@repo/database/instance-config/schema";
 import { setupInputSchema } from "@repo/setup/schema";
-
 import type { createProService } from "../services/pro/service.js";
 import { SetupError } from "./errors.js";
 import {
@@ -17,11 +17,50 @@ interface Options {
     redbarkKey?: typeof setupRedbarkKey;
 }
 
-/** Bound expensive anonymous setup work; database locking still arbitrates across processes. */
-export function createSetupService(options: Options) {
+type SetupStatus =
+    | { configured: true }
+    | {
+          configured: false;
+          defaults: {
+              currency: InstanceConfig["currency"];
+              timezone: InstanceConfig["timezone"];
+              holidaysCountry: InstanceConfig["country"];
+              holidaysState: InstanceConfig["region"];
+          };
+          redbarkManaged: boolean;
+          redbarkConfigured: boolean;
+      };
+
+type ProvisionOutcome = {
+    created: true;
+    pro: "active" | "needs_attention" | "not_requested";
+};
+
+interface SetupService {
+    available: () => Promise<boolean>;
+    status: () => Promise<SetupStatus>;
+    validateRedbark: (
+        value: string,
+        signal: AbortSignal,
+    ) => Promise<{ valid: true }>;
+    provision: (raw: unknown, signal: AbortSignal) => Promise<ProvisionOutcome>;
+}
+
+/**
+ * Coordinates first-run setup and serializes expensive anonymous writes in this process.
+ *
+ * @param options - Pro activation and optional setup dependency overrides.
+ *
+ * @returns The availability, status, validation and provisioning operations.
+ */
+export const createSetupService = (options: Options): SetupService => {
     const readAvailable = options.available ?? isSetupAvailable;
+    const validate = options.validateRedbark ?? validateSetupRedbark;
     let checking: Promise<boolean> | undefined;
-    const available = () => {
+    let busy = false;
+
+    /** Shares a pending availability check and clears the slot after either outcome. */
+    const available = (): Promise<boolean> => {
         checking ??= Promise.resolve()
             .then(readAvailable)
             .finally(() => {
@@ -30,10 +69,18 @@ export function createSetupService(options: Options) {
 
         return checking;
     };
-    const validate = options.validateRedbark ?? validateSetupRedbark;
-    let busy = false;
-    async function run<T>(operation: () => Promise<T>) {
+
+    /**
+     * Admits one write in this process while the database arbitrates across processes.
+     *
+     * @param operation - The setup operation to run if setup is still available.
+     *
+     * @returns The value produced by the operation.
+     */
+    const run = async <T>(operation: () => Promise<T>): Promise<T> => {
         if (busy) throw new SetupError("busy", 409);
+
+        // Hold the local slot while checking availability and running the write
         busy = true;
         try {
             if (!(await available())) throw new SetupError("configured", 409);
@@ -42,19 +89,21 @@ export function createSetupService(options: Options) {
         } finally {
             busy = false;
         }
-    }
+    };
 
     return {
         available,
-        async status() {
-            if (!(await available())) return { configured: true as const };
+        status: async (): Promise<SetupStatus> => {
+            // Read setup defaults only while the instance still admits anonymous setup
+            if (!(await available())) return { configured: true };
+
             const { getInstanceConfig } = await import(
                 "@repo/database/instance-config"
             );
             const config = await getInstanceConfig();
 
             return {
-                configured: false as const,
+                configured: false,
                 defaults: {
                     currency: config.currency,
                     timezone: config.timezone,
@@ -65,8 +114,9 @@ export function createSetupService(options: Options) {
                 redbarkConfigured: !!config.redbark_api_key,
             };
         },
-        validateRedbark(value: string, signal: AbortSignal) {
-            return run(async () => {
+        validateRedbark: (value: string, signal: AbortSignal) =>
+            run(async () => {
+                // Reject normalization that would change a deployment-managed credential
                 const managed = process.env.STASH_REDBARK_API_KEY;
                 const key = await (options.redbarkKey ?? setupRedbarkKey)({
                     redbarkApiKey: value,
@@ -76,10 +126,10 @@ export function createSetupService(options: Options) {
                     throw new SetupError("redbark_invalid");
 
                 return { valid: true as const };
-            });
-        },
-        provision(raw: unknown, signal: AbortSignal) {
-            return run(async () => {
+            }),
+        provision: (raw: unknown, signal: AbortSignal) =>
+            run(async (): Promise<ProvisionOutcome> => {
+                // Validate the wizard payload and verify the effective credential before writes
                 const result = setupInputSchema.safeParse(raw);
                 if (!result.success) throw new SetupError("invalid_input");
                 const input = result.data;
@@ -92,14 +142,16 @@ export function createSetupService(options: Options) {
                     normalized !== key
                 )
                     throw new SetupError("redbark_invalid");
+
+                // Create the administrator and persist the validated configuration together
                 signal.throwIfAborted();
                 await (options.provision ?? provisionInstance)(
                     { ...input, redbarkApiKey: normalized },
                     signal,
                 );
-                // The administrator exists now. A provider outage must not pretend account creation rolled back.
-                let pro: "active" | "needs_attention" | "not_requested" =
-                    "not_requested";
+
+                // Report activation separately because the administrator already exists
+                let pro: ProvisionOutcome["pro"] = "not_requested";
                 if (input.servicesMode === "stash-pro") {
                     try {
                         signal.throwIfAborted();
@@ -113,8 +165,7 @@ export function createSetupService(options: Options) {
                     }
                 }
 
-                return { created: true as const, pro };
-            });
-        },
+                return { created: true, pro };
+            }),
     };
-}
+};

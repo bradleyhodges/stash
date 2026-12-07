@@ -4,6 +4,7 @@ import {
     type TransactionSelection,
     transactionQueryParams,
 } from "@repo/database/transactions/filters";
+import { Button } from "@repo/design-system/components/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -12,27 +13,33 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDownload } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-
 import type { TransactionExportFormat } from "@/lib/transactions/export";
 
-export function TransactionExport({
+export const TransactionExport = ({
     filters,
     disabled,
 }: {
     filters: TransactionSelection;
     disabled?: boolean;
-}) {
+}): JSX.Element => {
     const [pending, setPending] = useState(false);
 
-    const download = async (format: TransactionExportFormat) => {
+    /**
+     * Downloads the selected export format with the current transaction filters and prevents
+     * overlapping requests.
+     *
+     * @param format - The requested export file format.
+     */
+    const download = async (format: TransactionExportFormat): Promise<void> => {
         if (pending) return;
         setPending(true);
 
         try {
+            // Reuse the list's query parameters so the export contains the same selection
             const params = transactionQueryParams(filters);
             params.set("format", format);
 
@@ -81,7 +88,7 @@ export function TransactionExport({
                                 className="size-4 opacity-60"
                             />
                         }
-                        className="min-w-0 bg-white text-base font-medium! data-placeholder:text-muted-foreground"
+                        className="min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground"
                     />
                 }
             >
@@ -109,4 +116,4 @@ export function TransactionExport({
             </DropdownMenuContent>
         </DropdownMenu>
     );
-}
+};

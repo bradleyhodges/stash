@@ -4,10 +4,14 @@ import type {
     AdminSettingsState,
     UserNotificationState,
 } from "@repo/notifications/store";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
+import {
+    type UseMutationResult,
+    type UseQueryResult,
+    useMutation,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
-
 import { postSettingsMutation } from "../auth/settings-credential-client";
 import {
     SettingsRequestError,
@@ -15,46 +19,60 @@ import {
     settingsResponse,
 } from "./settings-response";
 
-async function read<T>(url: string, signal: AbortSignal): Promise<T> {
-    const response = await fetch(url, { signal, cache: "no-store" });
+const NOTIFICATION_SETTINGS_URL = "/api/notifications";
+const ADMIN_SETTINGS_URL = "/api/admin/settings";
+const SETTINGS_STALE_TIME_MS = 30_000;
+const DELIVERY_POLL_INTERVAL_MS = 15_000;
 
-    return settingsResponse<T>(response, "Settings could not be loaded");
-}
-export function useNotificationSettings() {
-    return useQuery({
-        queryKey: ["notifications"],
-        queryFn: ({ signal }) =>
-            read<UserNotificationState>("/api/notifications", signal),
-        retry: false,
-        staleTime: 30000,
-        refetchInterval: (query) =>
-            query.state.data?.history?.some(
-                (row) => row.status === "pending" || row.status === "sending",
-            )
-                ? 15000
-                : false,
-    });
-}
-export function useApplicationSettings(page: number) {
-    return useQuery({
+/** Reads notification settings and polls only while a delivery is active. */
+export const useNotificationSettings =
+    (): UseQueryResult<UserNotificationState> =>
+        useQuery({
+            queryKey: ["notifications"],
+            queryFn: ({ signal }) =>
+                read<UserNotificationState>(NOTIFICATION_SETTINGS_URL, signal),
+            retry: false,
+            staleTime: SETTINGS_STALE_TIME_MS,
+            refetchInterval: (query) =>
+                query.state.data?.history?.some(
+                    (row) =>
+                        row.status === "pending" || row.status === "sending",
+                )
+                    ? DELIVERY_POLL_INTERVAL_MS
+                    : false,
+        });
+
+export const useApplicationSettings = (
+    page: number,
+): UseQueryResult<AdminSettingsState> =>
+    useQuery({
         queryKey: ["application-settings", page],
         queryFn: ({ signal }) =>
             read<AdminSettingsState>(
-                `/api/admin/settings?page=${page}`,
+                `${ADMIN_SETTINGS_URL}?page=${page}`,
                 signal,
             ),
         retry: false,
-        staleTime: 30000,
+        staleTime: SETTINGS_STALE_TIME_MS,
     });
-}
-export function useSettingsMutation(admin = false) {
+
+/**
+ * Submits a settings command under the selected access scope and refreshes dependent views.
+ *
+ * @param admin - Whether the command uses the administrator settings endpoint.
+ *
+ * @returns A mutation that clears protected cached settings when access is revoked.
+ */
+export const useSettingsMutation = (
+    admin: boolean = false,
+): UseMutationResult<void, Error, unknown> => {
     const { csrfToken } = useCsrf();
     const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: async (command: unknown) => {
             await postSettingsMutation(
-                admin ? "/api/admin/settings" : "/api/notifications",
+                admin ? ADMIN_SETTINGS_URL : NOTIFICATION_SETTINGS_URL,
                 admin ? "admin-notification-settings" : "notification-settings",
                 command,
                 csrfToken,
@@ -71,12 +89,14 @@ export function useSettingsMutation(admin = false) {
         },
         onError: async (error) => {
             if (!settingsAccessDenied(error)) return;
+
+            // A revoked session loses both views, while a forbidden role only loses the requested view
             const keys =
                 error instanceof SettingsRequestError && error.status === 401
                     ? ["notifications", "application-settings"]
                     : [admin ? "application-settings" : "notifications"];
-            // Reset clears protected drafts before rechecking access, including
-            // inactive pages. A failed recheck must not restore revoked data.
+
+            // Reset inactive pages as well so failed rechecks cannot restore earlier settings
             await Promise.all(
                 keys.map((key) =>
                     queryClient.resetQueries({ queryKey: [key] }),
@@ -84,4 +104,10 @@ export function useSettingsMutation(admin = false) {
             );
         },
     });
-}
+};
+
+const read = async <T>(url: string, signal: AbortSignal): Promise<T> => {
+    const response = await fetch(url, { signal, cache: "no-store" });
+
+    return settingsResponse<T>(response, "Settings could not be loaded");
+};

@@ -1,10 +1,8 @@
 import { join } from "node:path";
-
 import {
     migrateDatabase,
     migrationManifest,
 } from "@repo/database/scripts/migrations.mjs";
-
 import type { Environment } from "../../config.js";
 import type { BackupIntegrity } from "../backups/contracts.js";
 import { validateDatabaseDump } from "../backups/database.js";
@@ -26,13 +24,7 @@ import {
     withRecoveryTarget,
 } from "./target.js";
 
-/**
- * Authenticate an archive, reconstruct its data through installed schemas, and
- * promote only the independently validated result. Archived executable database
- * objects never run with owner authority or become part of the live database.
- * Caller serializes recovery and retains the workspace if resource cleanup fails.
- */
-export const restoreArchive = async (options: {
+interface RestoreOptions {
     id: string;
     source: string | CapturedRecoveryArchive;
     directory: string;
@@ -43,12 +35,27 @@ export const restoreArchive = async (options: {
     snapshot: BackupServiceOptions["snapshot"];
     restoring(): Promise<void>;
     committing(): Promise<void>;
-}): Promise<{ cleanupRequired: boolean }> => {
+}
+
+/**
+ * Authenticate an archive and promote data reconstructed in the installed schema.
+ *
+ * @param options - The archive, owned workspace, destination and phase callbacks.
+ *
+ * @returns Whether cleanup still needs the operation's private journals.
+ *
+ * @remarks The caller serializes restoration. Archived executable objects never
+ * run with live owner authority or become part of the live database.
+ */
+export const restoreArchive = async (
+    options: RestoreOptions,
+): Promise<{ cleanupRequired: boolean }> => {
     let prepared: Awaited<ReturnType<typeof prepareRecovery>> | undefined;
     let candidate: RecoveryDatabaseCandidate | undefined;
     let target: RecoveryTarget | undefined;
     let failure: unknown;
     try {
+        // Validate the archive and its native dump before creating isolated databases
         prepared = await prepareRecovery({
             source: options.source,
             workDirectory: options.directory,
@@ -63,10 +70,14 @@ export const restoreArchive = async (options: {
                     env: options.env,
                 }),
         });
+
+        // Authenticate source credentials and derive the transform for the destination key
         const transformRow = recoveryCredentialTransform(
             prepared.instanceSecrets.encryptionKey,
             options.env.STASH_ENCRYPTION_KEY ?? "",
         );
+
+        // Use the installed migration manifest for both the quarantined source and trusted target
         const installed = await migrationManifest();
         const resources = join(options.directory, "resources");
         candidate = await restoreRecoveryDatabase({
@@ -90,6 +101,7 @@ export const restoreArchive = async (options: {
                 signal: options.signal,
             },
             async ({ client, signal }) => {
+                // Reconstruct only table data before applying newer trusted migrations
                 await client.query("BEGIN");
                 try {
                     await readRecoveryDatabase(
@@ -113,11 +125,13 @@ export const restoreArchive = async (options: {
                     await client.query("ROLLBACK");
                     throw error;
                 }
-                // Only immutable installed migrations run against the reconstructed trusted schema.
+
+                // Apply only immutable installed migrations to the reconstructed data
                 await migrateDatabase(client);
                 signal.throwIfAborted();
                 await client.query("BEGIN");
                 try {
+                    // Expire restored execution and session authority before promotion
                     await finalizeRecoveryStateInTransaction(client, signal);
                     await client.query("COMMIT");
                 } catch (error) {
@@ -126,6 +140,7 @@ export const restoreArchive = async (options: {
                 }
             },
         );
+
         options.signal.throwIfAborted();
         await options.restoring();
         await promoteRecovery({
@@ -140,6 +155,8 @@ export const restoreArchive = async (options: {
     } catch (error) {
         failure = error;
     }
+
+    // Dispose in reverse dependency order and preserve both operation and cleanup failures
     const cleanup: unknown[] = [];
     for (const resource of [target, candidate, prepared]) {
         try {
@@ -154,6 +171,7 @@ export const restoreArchive = async (options: {
             "Recovery resources could not be removed",
         );
     if (failure) throw failure;
-    // Isolated staging cleanup cannot undo a proven live restore. Keep its journals for the caller/startup retry.
+
+    // Preserve cleanup journals without changing an already proven live commit
     return { cleanupRequired: cleanup.length > 0 };
 };

@@ -2,16 +2,17 @@
 
 import { IconPhoto } from "@tabler/icons-react";
 import Image from "next/image";
+import type { JSX } from "react";
 import { useEffect, useState } from "react";
 
 /** Private image requests keep the browser's session; the image optimizer must not proxy them. */
-export function PropertyCoverImage({
+export const PropertyCoverImage = ({
     src,
     name,
 }: {
     src: string;
     name: string;
-}) {
+}): JSX.Element => {
     const [failed, setFailed] = useState<string | null>(null);
 
     return (
@@ -35,9 +36,14 @@ export function PropertyCoverImage({
             )}
         </div>
     );
-}
+};
 
-export function PropertyCoverPreview({
+/**
+ * Previews a selected file via a temporary URL and releases it when the selection changes.
+ *
+ * @param props - The selected photo, saved photo and property name.
+ */
+export const PropertyCoverPreview = ({
     file,
     saved,
     name,
@@ -45,7 +51,7 @@ export function PropertyCoverPreview({
     file: File | null;
     saved: string | null;
     name: string;
-}) {
+}): JSX.Element | null => {
     const [url, setUrl] = useState<string | null>(null);
     useEffect(() => {
         if (!file) {
@@ -65,4 +71,4 @@ export function PropertyCoverPreview({
             <PropertyCoverImage src={src} name={name} />
         </div>
     ) : null;
-}
+};

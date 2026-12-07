@@ -7,13 +7,13 @@ import {
     useMemo,
     useState,
 } from "react";
-
 import { useWealth, type WealthCollectionQuery } from "@/lib/wealth/client";
 
 interface LiabilitiesContextValue {
     query: WealthCollectionQuery;
     setPage: (page: number) => void;
 }
+
 const LiabilitiesContext = createContext<LiabilitiesContextValue | null>(null);
 
 /** Shares the loaded account choices between the page action and the loan table. */
@@ -37,7 +37,15 @@ export const LiabilitiesProvider = ({
         </LiabilitiesContext.Provider>
     );
 };
-export function useLiabilities() {
+
+/**
+ * Reads the liabilities data and selection shared by the page.
+ *
+ * @returns The active liabilities context.
+ *
+ * @throws If called outside the liabilities provider.
+ */
+export const useLiabilities = (): LiabilitiesContextValue => {
     const context = useContext(LiabilitiesContext);
     if (!context)
         throw new Error(
@@ -45,4 +53,4 @@ export function useLiabilities() {
         );
 
     return context;
-}
+};

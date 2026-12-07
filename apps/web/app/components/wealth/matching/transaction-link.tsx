@@ -1,16 +1,21 @@
 "use client";
 
+import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
-
 import { BillRuleDialog } from "./rule-dialog";
 
-export function TransactionBillLink({
+/**
+ * Offers to link a transaction only to expense sources that use the same currency.
+ *
+ * @param props - The transaction to use as matching evidence.
+ */
+export const TransactionBillLink = ({
     transaction,
 }: {
     transaction: Transaction;
-}) {
+}): JSX.Element | null => {
     const plan = useBudgetPlan();
     const rules = useBillMatchingRules();
     if (!plan.data || !rules.data)
@@ -51,4 +56,4 @@ export function TransactionBillLink({
             }
         />
     );
-}
+};

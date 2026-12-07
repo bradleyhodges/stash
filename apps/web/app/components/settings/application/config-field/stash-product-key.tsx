@@ -28,6 +28,12 @@ import {
     useFieldErrorReporter,
 } from "../../../wealth/forms/form-state";
 
+/**
+ * Normalizes controlled and uncontrolled key values so pasted or existing values use the
+ * same mask.
+ *
+ * @param props - Input options and any content passed to the shared field.
+ */
 export const StashProductKeyField = ({
     children,
     ...props
@@ -106,7 +112,7 @@ export const StashProductKeyField = ({
                         {props.prefix && (
                             <span
                                 aria-hidden="true"
-                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! peer-disabled:opacity-50 md:text-sm"
+                                className="inset-s-0 pointer-events-none absolute inset-y-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50"
                             >
                                 {props.prefix}
                             </span>
@@ -124,6 +130,10 @@ export const StashProductKeyField = ({
     );
 };
 
+/**
+ * Binds the 25 key characters to the shared form and exposes validation through the grouped
+ * control.
+ */
 export const SegmentedStashProductKeyField = ({
     label,
     hint,
@@ -156,6 +166,8 @@ export const SegmentedStashProductKeyField = ({
         label,
     });
     useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
+
+    // Associate hints and field errors with the single accessible input
     const control = fieldControl(id, hint, props["aria-describedby"], binding);
     const attachInput = useCallback(
         (node: HTMLInputElement | null) => {
@@ -183,10 +195,10 @@ export const SegmentedStashProductKeyField = ({
         <InputOTP
             containerClassName={cn(
                 "keeper-ignore flex h-9 flex-row items-center justify-center gap-x-1 bg-white",
-                "[&_[data-slot=input-otp-slot]]:font-geist-mono [&_[data-slot=input-otp-slot]]:border-gray-100! [&_[data-slot=input-otp-slot]]:font-semibold [&_[data-slot=input-otp-slot]]:uppercase [&_[data-slot=input-otp-slot]]:shadow-none! [&_[data-slot=input-otp-slot]]:ring-0!",
-                "*:data-[slot=input-otp-group]:has-aria-invalid:border-destructive [&_[data-slot=input-otp-slot][data-active=true]]:bg-primary/5 *:data-[slot=input-otp-group]:border",
-                "*:data-[slot=input-otp-group]:has-data-[active=true]:border-ring *:data-[slot=input-otp-group]:has-data-[active=true]:ring-ring/50 *:data-[slot=input-otp-group]:has-data-[active=true]:aria-invalid:border-destructive *:data-[slot=input-otp-group]:has-data-[active=true]:aria-invalid:ring-destructive/20 *:data-[slot=input-otp-group]:has-data-[active=true]:ring-3",
-                "dark:bg-input/30 *:data-[slot=input-otp-group]:has-[[data-active=true][aria-invalid=true]]:ring-destructive/20 dark:bg-input/30 dark:*:data-[slot=input-otp-group]:has-[[data-active=true][aria-invalid=true]]:ring-destructive/40",
+                "[&_[data-slot=input-otp-slot]]:border-gray-100! [&_[data-slot=input-otp-slot]]:font-geist-mono [&_[data-slot=input-otp-slot]]:font-semibold [&_[data-slot=input-otp-slot]]:uppercase [&_[data-slot=input-otp-slot]]:shadow-none! [&_[data-slot=input-otp-slot]]:ring-0!",
+                "*:data-[slot=input-otp-group]:border *:data-[slot=input-otp-group]:has-aria-invalid:border-destructive [&_[data-slot=input-otp-slot][data-active=true]]:bg-primary/5",
+                "*:data-[slot=input-otp-group]:has-data-[active=true]:border-ring *:data-[slot=input-otp-group]:has-data-[active=true]:ring-3 *:data-[slot=input-otp-group]:has-data-[active=true]:ring-ring/50 *:data-[slot=input-otp-group]:has-data-[active=true]:aria-invalid:border-destructive *:data-[slot=input-otp-group]:has-data-[active=true]:aria-invalid:ring-destructive/20",
+                "*:data-[slot=input-otp-group]:has-[[data-active=true][aria-invalid=true]]:ring-destructive/20 dark:bg-input/30 dark:*:data-[slot=input-otp-group]:has-[[data-active=true][aria-invalid=true]]:ring-destructive/40",
                 className,
             )}
             data-1p-ignore
@@ -239,25 +251,33 @@ export const SegmentedStashProductKeyField = ({
                     <InputOTPSlot key={index} index={index} />
                 ))}
             </InputOTPGroup>
+
             <InputOTPSeparator />
+
             <InputOTPGroup>
                 {slots.slice(5, 10).map((index) => (
                     <InputOTPSlot key={index} index={index} />
                 ))}
             </InputOTPGroup>
+
             <InputOTPSeparator />
+
             <InputOTPGroup>
                 {slots.slice(10, 15).map((index) => (
                     <InputOTPSlot key={index} index={index} />
                 ))}
             </InputOTPGroup>
+
             <InputOTPSeparator />
+
             <InputOTPGroup>
                 {slots.slice(15, 20).map((index) => (
                     <InputOTPSlot key={index} index={index} />
                 ))}
             </InputOTPGroup>
+
             <InputOTPSeparator />
+
             <InputOTPGroup>
                 {slots.slice(20, 25).map((index) => (
                     <InputOTPSlot key={index} index={index} />

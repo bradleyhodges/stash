@@ -1,20 +1,20 @@
 "use client";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+
+import { Button } from "@repo/design-system/components/button";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
-
+import type { ReactElement } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { BankAccount } from "@/lib/wealth/types";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { fieldText } from "../forms/values";
 import { AccountLabel } from "../shared/account-label";
 
-export function AccountNicknameDialog({
+export const AccountNicknameDialog = ({
     account,
     ...control
-}: { account: BankAccount } & EntryDialogControl) {
+}: { account: BankAccount } & EntryDialogControl): ReactElement => {
     const save = useWealthCommand();
 
     return (
@@ -50,6 +50,7 @@ export function AccountNicknameDialog({
                     logo={account.institutionLogo}
                 />
             </p>
+
             <Field
                 label="Nickname"
                 name="nickname"
@@ -60,4 +61,4 @@ export function AccountNicknameDialog({
             />
         </EntryDialog>
     );
-}
+};

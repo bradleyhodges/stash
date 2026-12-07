@@ -1,59 +1,54 @@
-import _arcjet, {
+import createArcjet, {
     type ArcjetBotCategory,
     type ArcjetWellKnownBot,
     detectBot,
     request,
     shield,
 } from "@arcjet/next";
-
 import { keys } from "./keys";
-
-const arcjetKey = keys().SECRET_ARCJET_APIKEY;
-
-const arcjet = arcjetKey
-    ? _arcjet({
-          // Get your site key from https://app.arcjet.com
-          key: arcjetKey,
-          // Identify the user by their IP address
-          characteristics: ["ip.src"],
-          rules: [
-              // Protect against common attacks with Arcjet Shield
-              shield({
-                  // Will block requests. Use "DRY_RUN" to log only
-                  mode: "LIVE",
-              }),
-              // Other rules are added in different routes
-          ],
-      })
-    : null;
 
 export * from "@arcjet/next";
 
+const ARCJET_KEY = keys().SECRET_ARCJET_APIKEY;
+
+const arcjet = ARCJET_KEY
+    ? createArcjet({
+          key: ARCJET_KEY,
+          characteristics: ["ip.src"],
+          // Apply Shield before adding request-specific rules
+          rules: [shield({ mode: "LIVE" })],
+      })
+    : null;
+
+/**
+ * Checks a request against the configured Shield and bot rules when Arcjet is enabled.
+ *
+ * @param allow - Bot identifiers and categories that may access the route.
+ * @param sourceRequest - The request to check or the current Next.js request when omitted.
+ *
+ * @throws {Error} If Arcjet denies the request.
+ */
 const _secure = async (
     allow: (ArcjetWellKnownBot | ArcjetBotCategory)[],
     sourceRequest?: Request,
-) => {
-    if (!arcjet) {
-        return;
-    }
+): Promise<void> => {
+    if (!arcjet) return;
 
+    // Use the caller's request when available to avoid rereading the Next.js context
     const req = sourceRequest ?? (await request());
-    const aj = arcjet.withRule(detectBot({ mode: "LIVE", allow }));
-    const decision = await aj.protect(req);
+    const decision = await arcjet
+        .withRule(detectBot({ mode: "LIVE", allow }))
+        .protect(req);
 
-    if (decision.isDenied()) {
-        console.warn(
-            `Arcjet decision: ${JSON.stringify(decision.reason, null, 2)}`,
-        );
+    if (!decision.isDenied()) return;
 
-        if (decision.reason.isBot()) {
-            throw new Error("No bots allowed");
-        }
+    // Keep the provider's decision in the diagnostic log and throw the corresponding application error
+    console.warn(
+        `Arcjet decision: ${JSON.stringify(decision.reason, null, 2)}`,
+    );
 
-        if (decision.reason.isRateLimit()) {
-            throw new Error("Rate limit exceeded");
-        }
+    if (decision.reason.isBot()) throw new Error("No bots allowed");
+    if (decision.reason.isRateLimit()) throw new Error("Rate limit exceeded");
 
-        throw new Error("Access denied");
-    }
+    throw new Error("Access denied");
 };

@@ -115,6 +115,11 @@ export const LogEntryRow = ({
     );
 };
 
+/**
+ * Maps severity to badge emphasis while keeping the level visible as text.
+ *
+ * @param props - The log level assigned to the entry.
+ */
 const LogEntryLevelBadge = ({
     level,
 }: {
@@ -125,7 +130,7 @@ const LogEntryLevelBadge = ({
         font.inter.className,
     );
 
-    if (level === "error") {
+    if (level === "error")
         return (
             <Badge
                 variant="destructive"
@@ -134,9 +139,8 @@ const LogEntryLevelBadge = ({
                 {level}
             </Badge>
         );
-    }
 
-    if (level === "warn") {
+    if (level === "warn")
         return (
             <Badge
                 className={cn(
@@ -147,9 +151,8 @@ const LogEntryLevelBadge = ({
                 {level}
             </Badge>
         );
-    }
 
-    if (level === "info") {
+    if (level === "info")
         return (
             <Badge
                 className={cn(
@@ -160,15 +163,13 @@ const LogEntryLevelBadge = ({
                 {level}
             </Badge>
         );
-    }
 
-    if (level === "debug") {
+    if (level === "debug")
         return (
             <Badge variant="secondary" className={className}>
                 {level}
             </Badge>
         );
-    }
 
     return (
         <Badge variant="outline" className={className}>

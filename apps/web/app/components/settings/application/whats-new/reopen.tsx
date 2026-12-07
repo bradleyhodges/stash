@@ -5,10 +5,16 @@ import {
     type ButtonProps,
 } from "@repo/design-system/components/button";
 import { type ReactElement, useState } from "react";
-import { useWhatsNew } from "@/app/hooks/queries/useWhatsNew";
+import { useWhatsNew } from "@/app/hooks/queries/use-whats-new";
 import { RELEASE_NOTES, selectReopen } from "@/lib/releaseNotes";
 import { WhatsNewDialog } from "./dialog";
 
+/**
+ * Opens release notes from an explicit action, supporting both controlled and local dialog
+ * state.
+ *
+ * @param props - The trigger and optional controlled dialog state.
+ */
 export const WhatsNewReopen = ({
     children,
     open,

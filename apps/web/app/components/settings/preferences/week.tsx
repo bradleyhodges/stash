@@ -1,9 +1,14 @@
 "use client";
+
 import { type ReactElement, useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
 import { SelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
 
+/**
+ * Edits the start-of-week preference used by Income while retaining the saved value on
+ * failure.
+ */
 export const WeekPreference = (): ReactElement => {
     const query = useIncome();
     const save = useIncomeCommand();

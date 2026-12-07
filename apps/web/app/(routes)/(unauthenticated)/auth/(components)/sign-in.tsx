@@ -1,6 +1,7 @@
 "use client";
 
 import { signInSchema } from "@repo/auth/schema";
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
     Field,
@@ -8,7 +9,6 @@ import {
     FieldLabel,
 } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Label } from "@repo/design-system/components/label";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "cn";

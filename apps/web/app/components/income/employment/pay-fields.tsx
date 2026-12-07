@@ -1,11 +1,10 @@
 "use client";
 
 import { SelectSeparator } from "@repo/design-system/components/select";
+import type { ReactElement } from "react";
 import { useState } from "react";
-
 import type { useIncomeChoices } from "@/lib/income/client";
 import type { Employment, PayFrequency } from "@/lib/income/types";
-
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
@@ -15,13 +14,14 @@ import { AccountField } from "../shared/account-field";
 import { MoreIncomeChoices } from "../shared/choices";
 import { payFrequencies } from "../shared/pay-frequency";
 
-export function PayFields({
+/** Presents payroll amounts and scheduling controls for the selected pay cadence. */
+export const PayFields = ({
     employment,
     choices,
 }: {
     employment?: Employment;
     choices: ReturnType<typeof useIncomeChoices>;
-}) {
+}): ReactElement => {
     const state = choices.state;
     const [payFrequency, setPayFrequency] = useState<PayFrequency>(
         employment?.payFrequency ?? "2w",
@@ -39,6 +39,7 @@ export function PayFields({
                     help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own tabs."
                     className="normal-nums"
                 />
+
                 <MoneyField
                     name="netPay"
                     label="Take-home pay"
@@ -74,6 +75,7 @@ export function PayFields({
                     aria-describedby="pay-fields-hint"
                     required
                 />
+
                 <SelectField
                     name="payDayOfWeek"
                     label="Pay weekday"
@@ -110,6 +112,7 @@ export function PayFields({
             </p>
 
             <AccountField state={state} value={employment?.linkedAccountId} />
+
             <MoreIncomeChoices choices={choices} />
 
             {!["w", "2w", "4w"].includes(payFrequency) && (
@@ -142,4 +145,4 @@ export function PayFields({
             )}
         </>
     );
-}
+};

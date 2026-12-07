@@ -13,8 +13,9 @@ import {
     IconHome,
     IconUser,
 } from "@tabler/icons-react";
+import type { Dispatch, JSX, SetStateAction } from "react";
 import { Fragment, type ReactNode, useContext, useState } from "react";
-
+import type { LoanFormState, LoanFormValues } from "@/lib/wealth/loan-form";
 import {
     createLoanForm,
     linkLoanForm,
@@ -29,7 +30,6 @@ import type {
     LiabilityInput,
     LoanSyncedField,
 } from "@/lib/wealth/types";
-
 import { AccountSelectField } from "../forms/account-select-field";
 import { FormCurrency } from "./currency-context";
 import { Field } from "./field";
@@ -40,7 +40,84 @@ import { SelectField } from "./select-field";
 import { SyncedLoanField } from "./synced-loan-field";
 import { today } from "./values";
 
-function useLoanFieldSession({
+type LoanFieldsProps = Parameters<typeof useLoanFieldSession>[0];
+
+export const LoanFields = (props: LoanFieldsProps): JSX.Element => {
+    const form = useLoanFieldSession(props);
+    const { loan, state, values, bankTracking, linkedBalance } = form;
+
+    return (
+        <div className="space-y-3">
+            <input
+                type="hidden"
+                name="syncedFields"
+                value={JSON.stringify(
+                    values.loanType === "credit"
+                        ? state.syncedFields.filter(
+                              (field) => field !== "minimumPayment",
+                          )
+                        : state.syncedFields,
+                )}
+            />
+
+            {bankTracking && (
+                <input
+                    type="hidden"
+                    name="balance"
+                    value={loan?.currentBalance ?? linkedBalance}
+                />
+            )}
+
+            <LoanBasicDetails form={form} />
+
+            <LoanBalanceDetails form={form} />
+
+            <LoanRepaymentDetails form={form} />
+
+            {/* {available.length > 0 && (
+                <p className="text-kumo-subtle text-xs">
+                    Locked values follow your linked account. Unlock a value to
+                    maintain it yourself, or use its link button to resume
+                    syncing.
+                </p>
+            )} */}
+        </div>
+    );
+};
+
+type LoanFieldSession = {
+    loan: Liability | undefined;
+    state: LoanFormState;
+    values: LoanFormValues;
+    synced: (
+        field: LoanSyncedField,
+        label: string,
+        controls: Record<string, string>,
+        children: ReactNode,
+    ) => JSX.Element;
+    change: (field: keyof LoanFormValues, value: string) => void;
+    manualBalance: string;
+    setManualBalance: Dispatch<SetStateAction<string>>;
+    bankTracking: boolean;
+    linkedBalance: string | number;
+    accounts: BankAccount[];
+    currency: string;
+    reset: () => void;
+    accountId: string;
+    setAccountId: (value: string) => void;
+    setBalanceSource: (value: string) => void;
+    selectedAccount: BankAccount | null;
+};
+
+/**
+ * Keeps manual loan values alongside the fields synchronized from the currently linked
+ * account.
+ *
+ * @param props - Initial terms, the selected account and its balance tracking controls.
+ *
+ * @returns The active field state, formatted values and update actions.
+ */
+const useLoanFieldSession = ({
     loan,
     name,
     type = "personal",
@@ -72,11 +149,13 @@ function useLoanFieldSession({
     setAccountId: (value: string) => void;
     setBalanceSource: (value: string) => void;
     selectedAccount: BankAccount | null;
-}) {
+}): LoanFieldSession => {
     const formCurrency = useContext(FormCurrency);
     const [state, setState] = useState(() =>
         createLoanForm(loan, { loanName: name, loanType: type }),
     );
+
+    // Keep the manual edit available if the user switches away from bank tracking
     const [manualBalance, setManualBalance] = useState(
         String(loan?.currentBalance ?? ""),
     );
@@ -89,6 +168,8 @@ function useLoanFieldSession({
         );
     const values = loanFormValues(state);
     const available = availableLoanFields(bankTerms);
+
+    // Preserve a missing bank balance separately from a bank balance of zero
     const linkedBalance =
         bankBalance === undefined
             ? (loan?.effectiveBalance ?? "")
@@ -135,9 +216,9 @@ function useLoanFieldSession({
         setBalanceSource,
         selectedAccount,
     };
-}
+};
 
-function LoanAccountSelectField({
+const LoanAccountSelectField = ({
     loan,
     accounts,
     accountId,
@@ -155,7 +236,7 @@ function LoanAccountSelectField({
     setBalanceSource: (value: string) => void;
     selectedAccount: BankAccount | null;
     className?: string;
-}) {
+}) => {
     // Get the unique institution names for the categories
     const groups = Array.from(
         new Set(accounts.map((account) => account.institution)),
@@ -228,54 +309,9 @@ function LoanAccountSelectField({
                 ))}
         </AccountSelectField>
     );
-}
+};
 
-type LoanFieldsProps = Parameters<typeof useLoanFieldSession>[0];
-type LoanFieldSession = ReturnType<typeof useLoanFieldSession>;
-
-export function LoanFields(props: LoanFieldsProps) {
-    const form = useLoanFieldSession(props);
-    const { loan, state, values, bankTracking, linkedBalance } = form;
-
-    return (
-        <div className="space-y-3">
-            <input
-                type="hidden"
-                name="syncedFields"
-                value={JSON.stringify(
-                    values.loanType === "credit"
-                        ? state.syncedFields.filter(
-                              (field) => field !== "minimumPayment",
-                          )
-                        : state.syncedFields,
-                )}
-            />
-            {bankTracking && (
-                <input
-                    type="hidden"
-                    name="balance"
-                    value={loan?.currentBalance ?? linkedBalance}
-                />
-            )}
-
-            <LoanBasicDetails form={form} />
-
-            <LoanBalanceDetails form={form} />
-
-            <LoanRepaymentDetails form={form} />
-
-            {/* {available.length > 0 && (
-                <p className="text-kumo-subtle text-xs">
-                    Locked values follow your linked account. Unlock a value to
-                    maintain it yourself, or use its link button to resume
-                    syncing.
-                </p>
-            )} */}
-        </div>
-    );
-}
-
-function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
+const LoanBasicDetails = ({ form }: { form: LoanFieldSession }) => {
     const {
         loan,
         values,
@@ -292,6 +328,7 @@ function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
             <h3 className="text-[15px] font-[650]">Basic details</h3>
+
             <p className="mb-6 text-xs text-kumo-subtle">
                 These details make it easier to find and track your liability
                 later on.
@@ -324,22 +361,31 @@ function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
                     >
                         <option value="mortgage">
                             <IconHome className="size-4" stroke={2} />
+
                             <span>Mortgage</span>
                         </option>
+
                         <option value="vehicle">
                             <IconCar className="size-4" stroke={2} />
+
                             <span>Vehicle finance</span>
                         </option>
+
                         <option value="personal">
                             <IconUser className="size-4" stroke={2} />
+
                             <span>Personal loan</span>
                         </option>
+
                         <option value="credit">
                             <IconCreditCard className="size-4" stroke={2} />
+
                             <span>Credit card</span>
                         </option>
+
                         <option value="other">
                             <IconCashRegister className="size-4" stroke={2} />
+
                             <span>Other</span>
                         </option>
                     </SelectField>
@@ -356,6 +402,7 @@ function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
                         setBalanceSource={setBalanceSource}
                         selectedAccount={selectedAccount}
                     />
+
                     {(loan || !selectedAccount) && (
                         <p className="mt-1 text-xs text-kumo-subtle">
                             Link a bank account to import balances, interest
@@ -366,9 +413,9 @@ function LoanBasicDetails({ form }: { form: LoanFieldSession }) {
             </div>
         </section>
     );
-}
+};
 
-function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
+const LoanBalanceDetails = ({ form }: { form: LoanFieldSession }) => {
     const {
         values,
         synced,
@@ -383,6 +430,7 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
             <h3 className="text-[15px] font-[650]">About your loan</h3>
+
             <p className="mb-6 text-xs text-kumo-subtle">
                 Provide the key details of your loan to help Stash track it
                 accurately.
@@ -475,7 +523,9 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
                                 }
                             >
                                 <option value="">Not specified</option>
+
                                 <option value="VARIABLE">Variable</option>
+
                                 <option value="FIXED">Fixed</option>
                             </SelectField>,
                         )}
@@ -504,14 +554,15 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
             </div>
         </section>
     );
-}
+};
 
-function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
+const LoanRepaymentDetails = ({ form }: { form: LoanFieldSession }) => {
     const { values, synced, change, currency } = form;
 
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
             <h3 className="text-[15px] font-[650]">Repayments</h3>
+
             <p className="mb-6 text-xs text-kumo-subtle">
                 Tell us about how you currently repay your loan.
             </p>
@@ -538,6 +589,7 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                     }
                                     help="Percentage of the balance owing to repay each month."
                                 />
+
                                 <MoneyField
                                     currency={currency}
                                     name="creditMinimumFloor"
@@ -553,11 +605,13 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                     help="Optional minimum dollar amount each month. Leave blank to use only the percentage."
                                 />
                             </FormGrid>
+
                             <input
                                 type="hidden"
                                 name="frequency"
                                 value="month"
                             />
+
                             <p className="mt-1 text-xs text-kumo-subtle">
                                 Monthly: the greater amount, up to the balance
                                 owing.
@@ -601,6 +655,7 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                 change("nextPaymentDate", value)
                             }
                         />
+
                         <p className="mt-1 text-xs text-kumo-subtle">
                             The repayment will be added to your bills calendar.
                         </p>
@@ -621,9 +676,11 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                             }
                         >
                             <option value="">Not specified</option>
+
                             <option value="PRINCIPAL_AND_INTEREST">
                                 Principal and interest
                             </option>
+
                             <option value="INTEREST_ONLY">Interest only</option>
                         </SelectField>,
                     )}
@@ -646,4 +703,4 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
             </div>
         </section>
     );
-}
+};

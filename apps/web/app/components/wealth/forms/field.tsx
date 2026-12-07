@@ -3,6 +3,7 @@
 import type { CalendarProps } from "@repo/design-system/components/calendar";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import {
     type ComponentProps,
     type FocusEvent,
@@ -11,7 +12,6 @@ import {
     useCallback,
     useId,
 } from "react";
-
 import { DateInput } from "./date-input";
 import { FieldLayout } from "./field-layout";
 import {
@@ -28,6 +28,7 @@ interface FieldControl {
     onInput: (event: InputEvent<HTMLElement>) => void;
     onBlur: (event: FocusEvent<HTMLElement>) => void;
 }
+
 export type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onValueChange?: (value: string) => void;
     label: string;
@@ -46,10 +47,12 @@ export type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     controlFooter?: ReactNode;
     advanced?: boolean;
 };
+
 type DateFieldProps = InputFieldProps & {
     type: "date";
     calendarProps?: CalendarProps;
 };
+
 export type FieldProps = DateFieldProps | InputFieldProps;
 
 export const fieldControl = (
@@ -77,7 +80,12 @@ export const fieldControl = (
     };
 };
 
-export function Field({
+/**
+ * Connects an input to form validation and forwards the shared ref to its caller.
+ *
+ * @param props - Input props, presentation and callbacks for validation state.
+ */
+export const Field = ({
     label,
     hint,
     help,
@@ -100,11 +108,13 @@ export function Field({
     advanced = false,
     rejectClassNames = false,
     ...props
-}: FieldProps) {
+}: FieldProps): JSX.Element => {
     const generatedId = useId();
     const id = providedId ?? generatedId;
     const binding = useFieldBinding({ ...props, required, label });
     useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
+
+    // Include hints and error IDs alongside any accessibility references supplied by the caller
     const control = fieldControl(id, hint, props["aria-describedby"], binding);
     const attachInput = useCallback(
         (node: HTMLInputElement | null) => {
@@ -153,12 +163,15 @@ export function Field({
                     onValueChange={onValueChange}
                     required={required}
                     label={label}
-                    className={cn("h-9 bg-white", className)}
+                    className={cn("h-9 bg-field-solid", className)}
                 />
             ) : (
                 <Input
                     placeholders={placeholders}
-                    className={cn("keeper-ignore h-9 bg-white", className)}
+                    className={cn(
+                        "keeper-ignore h-9 bg-field-solid",
+                        className,
+                    )}
                     data-1p-ignore
                     data-bwignore="true"
                     autoComplete="off"
@@ -186,4 +199,4 @@ export function Field({
             {controlFooter}
         </FieldLayout>
     );
-}
+};

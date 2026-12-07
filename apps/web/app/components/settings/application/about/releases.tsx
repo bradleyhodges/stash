@@ -24,6 +24,10 @@ const DISPLAY_RELEASES_SCHEMA = z.array(
     }),
 );
 
+/**
+ * Loads the release list alongside the installed build and highlights both current and
+ * latest releases.
+ */
 export const AboutReleases = (): ReactElement => {
     const versionQuery = useInstanceVersion(true);
     const { data, error, isPending } = useQuery({
@@ -32,6 +36,7 @@ export const AboutReleases = (): ReactElement => {
         retry: false,
     });
 
+    // Keep the installed release distinct from the latest available release
     const latestRelease = data?.[0];
     const currentRelease = data?.find(
         (release) =>

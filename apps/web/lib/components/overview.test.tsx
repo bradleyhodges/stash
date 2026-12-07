@@ -34,17 +34,19 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
     flow: vi.fn(),
     plan: vi.fn(),
+    recent: vi.fn(),
+    calendar: vi.fn(),
 }));
 vi.mock("@/lib/wealth/client", () => ({
     useWealth: mocks.wealth,
     useWealthCommand: () => mocks.save,
 }));
-vi.mock("@/app/context/user/useUser", () => ({
+vi.mock("@/app/context/user/use-user", () => ({
     useUser: () => ({ user: { name: "Test user" } }),
 }));
 vi.mock("@/lib/transactions/client", () => ({
     useCashFlow: mocks.flow,
-    useTransactions: () => ({
+    useTransactions: mocks.recent.mockReturnValue({
         data: { transactions: [] },
         error: null,
         isFetching: false,
@@ -53,7 +55,7 @@ vi.mock("@/lib/transactions/client", () => ({
 }));
 vi.mock("@/lib/wealth/budget-plan", () => ({ useBudgetPlan: mocks.plan }));
 vi.mock("@/lib/wealth/calendar-preferences", () => ({
-    useCalendarPreferences: () => ({
+    useCalendarPreferences: mocks.calendar.mockReturnValue({
         data: { startMonth: 7, startDay: 1, timeZone: "Australia/Perth" },
         error: null,
         isFetching: false,
@@ -525,6 +527,29 @@ describe("overview dashboard", () => {
             refetch: mocks.refetch,
             isFetching: false,
         });
+    });
+
+    it("starts recent transactions and calendar preferences while wealth is still loading", async () => {
+        mocks.wealth.mockReturnValue({
+            data: undefined,
+            error: null,
+            refetch: mocks.refetch,
+            isFetching: true,
+        });
+
+        await renderOverview();
+
+        expect(mocks.recent).toHaveBeenCalledWith({
+            from: "2026-10-29",
+            to: "2026-11-12",
+        });
+        expect(mocks.calendar).toHaveBeenCalled();
+        expect(
+            container.querySelector(
+                '[aria-label="Loading financial information"]',
+            ),
+        ).not.toBeNull();
+        expect(container.textContent).not.toContain("Recent transactions");
     });
 
     it("requests this month, last month and three complete baseline months", async () => {

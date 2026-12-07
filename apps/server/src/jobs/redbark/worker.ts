@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-
 import { REDBARK_CONSUMER_LEASE_SECONDS } from "@repo/database/redbark/commands";
 import {
     RedbarkApiError,
@@ -7,7 +6,6 @@ import {
     RedbarkClientError,
 } from "@repo/redbark";
 import type { Account } from "@repo/redbark/types";
-
 import type { JobFailureReporter } from "../reporting.js";
 import { deferRateLimit } from "./limits.ts";
 import { ConsumerError, object, sanitize, type Task, text } from "./model.ts";
@@ -15,6 +13,14 @@ import { operations } from "./operations.ts";
 import { pageCommit, requestInput } from "./page.ts";
 import { hasScope, roots } from "./planner.ts";
 import type { Store } from "./store.ts";
+
+const CHEAP_REQUEST_INTERVAL_MS = 1_100;
+const OTHER_REQUEST_INTERVAL_MS = 2_100;
+const MAX_BATCH_RECORDS = 500;
+const MAX_RETRY_ATTEMPTS = 4;
+const RETRY_BASE_DELAY_MS = 60_000;
+const RETRYABLE_STATUSES = [500, 502, 503, 504, 424];
+const RETRYABLE_TRANSPORT_ERRORS = ["network", "timeout"];
 
 export interface WorkerOptions {
     client: RedbarkClient;
@@ -31,13 +37,42 @@ export interface WorkerOptions {
     reportFailure?: JobFailureReporter;
 }
 
-/** Bounded, sequential, checkpointed worker. Pending work survives crashes and deployment restarts. */
-export const consume = async (options: WorkerOptions) => {
+type PageOutcome = {
+    pages: number;
+    failures: number;
+    status?: string;
+    deferred?: number;
+};
+
+type WorkerOutcome =
+    | PageOutcome
+    | {
+          status: string;
+          pages?: undefined;
+          failures?: undefined;
+          deferred?: undefined;
+      };
+
+/**
+ * Process sequential Redbark pages under a renewable database fence.
+ *
+ * @param options - The leased store, credential identity, cancellable client and pacing controls.
+ *
+ * @returns The durable run outcome and aggregate page counters.
+ *
+ * @throws {Error} If credentials are rejected or database ownership becomes uncertain.
+ *
+ * @remarks Completed checkpoints survive interrupted runs and deployment restarts.
+ */
+export const consume = async (
+    options: WorkerOptions,
+): Promise<WorkerOutcome> => {
     const { store, client, credentialId: credential } = options;
     options.signal.throwIfAborted();
     const acquired = await store.call("acquire");
     if (!acquired.acquired) return { status: "busy" };
 
+    // Combine caller cancellation and lease loss before requesting any provider data
     const lease = new AbortController();
     const signal = AbortSignal.any([options.signal, lease.signal]);
     let heartbeat: ReturnType<typeof setTimeout> | undefined;
@@ -65,20 +100,22 @@ export const consume = async (options: WorkerOptions) => {
         );
         heartbeat.unref();
     };
+
     scheduleRenewal();
 
     const now = options.now ?? Date.now;
     const pause =
         options.pause ??
-        (async (ms, signal) => {
+        (async (ms: number, signal: AbortSignal): Promise<void> => {
             await sleep(ms, undefined, { signal });
         });
     const nextAllowed: Record<string, number> = {};
     let pages = 0;
     let failures = 0;
+
     /** Page and checkpoint while this invocation owns the renewable database fence. */
-    const consumePages = async () => {
-        // Charge the profile read to the cheap tier and honour an earlier process's cooldown.
+    const consumePages = async (): Promise<PageOutcome> => {
+        // Charge the profile read to the cheap tier and honour persisted cooldowns
         const gate = await store.call("profile", {
             credential,
             legacy_credential: options.legacyCredentialId,
@@ -86,7 +123,7 @@ export const consume = async (options: WorkerOptions) => {
         });
         if (gate.deferred)
             return { status: "deferred", pages, failures, deferred: 1 };
-        nextAllowed.cheap = now() + 1100;
+        nextAllowed.cheap = now() + CHEAP_REQUEST_INTERVAL_MS;
 
         let profile: Account;
         try {
@@ -101,12 +138,15 @@ export const consume = async (options: WorkerOptions) => {
         signal.throwIfAborted();
         if (!profile.id || profile.object !== "account")
             throw new ConsumerError("invalid_account_profile");
+
+        // Start discovery only when the durable profile gate permits it
         if (gate.enqueue)
             await store.call("enqueue", {
                 credential,
                 profile: sanitize(profile),
                 jobs: roots(),
             });
+
         while (!signal.aborted) {
             const next = await store.call("next", {
                 account: profile.id,
@@ -119,6 +159,7 @@ export const consume = async (options: WorkerOptions) => {
 
                 return { ...finish, pages, failures };
             }
+
             const task = object(next.task) as unknown as Task;
             const startedAt = text(next.started_at);
             const common = {
@@ -128,6 +169,7 @@ export const consume = async (options: WorkerOptions) => {
             };
             let stage = "prepare";
             try {
+                // Restrict reads to known operations and skip unavailable scopes
                 if (!Object.hasOwn(operations, task.spec.operation))
                     throw new ConsumerError("unsupported_operation");
                 const [path, scope, tier] =
@@ -142,10 +184,17 @@ export const consume = async (options: WorkerOptions) => {
                     });
                     continue;
                 }
-                // Below per-key documented ceilings (cheap 60/min; mid/heavy 30/min).
+
+                // Pace requests below the per-key tier ceilings
                 const delay = Math.max(0, (nextAllowed[tier] ?? 0) - now());
                 if (delay) await pause(delay, signal);
-                nextAllowed[tier] = now() + (tier === "cheap" ? 1100 : 2100);
+                nextAllowed[tier] =
+                    now() +
+                    (tier === "cheap"
+                        ? CHEAP_REQUEST_INTERVAL_MS
+                        : OTHER_REQUEST_INTERVAL_MS);
+
+                // Derive the only valid continuation path from the trusted operation and its input
                 const input = requestInput(task);
                 const expectedPath = path.replace(
                     /\{([^}]+)\}/g,
@@ -166,6 +215,7 @@ export const consume = async (options: WorkerOptions) => {
                     input,
                     { signal },
                 );
+
                 signal.throwIfAborted();
                 stage = "transform";
                 const commit = pageCommit(
@@ -175,15 +225,15 @@ export const consume = async (options: WorkerOptions) => {
                     expectedUrl,
                     startedAt,
                 );
-                // Non-paginated resources can exceed a normal API page. Bound each
-                // database write; only the final batch advances the upstream cursor.
+
+                // Bound each write and advance the page cursor only with the final batch
                 const batches = Math.max(
                     1,
                     Math.ceil(
                         Math.max(
                             commit.records.length,
                             commit.children.length,
-                        ) / 500,
+                        ) / MAX_BATCH_RECORDS,
                     ),
                 );
                 for (let batch = 0; batch < batches; batch++) {
@@ -194,12 +244,12 @@ export const consume = async (options: WorkerOptions) => {
                         ...common,
                         revision: task.revision + batch,
                         records: commit.records.slice(
-                            batch * 500,
-                            (batch + 1) * 500,
+                            batch * MAX_BATCH_RECORDS,
+                            (batch + 1) * MAX_BATCH_RECORDS,
                         ),
                         children: commit.children.slice(
-                            batch * 500,
-                            (batch + 1) * 500,
+                            batch * MAX_BATCH_RECORDS,
+                            (batch + 1) * MAX_BATCH_RECORDS,
                         ),
                         state: last ? commit.state : task.state,
                         complete: last && commit.complete,
@@ -216,8 +266,8 @@ export const consume = async (options: WorkerOptions) => {
                     stage,
                     attempt: task.attempts + 1,
                 };
-                // An ambiguous database response must end the invocation; the next run
-                // reloads the committed revision instead of marking an already-saved page failed.
+
+                // Reload the durable revision next run rather than replaying an ambiguous commit
                 if (
                     error instanceof ConsumerError &&
                     [
@@ -234,27 +284,29 @@ export const consume = async (options: WorkerOptions) => {
                 const api =
                     error instanceof RedbarkApiError ? error : undefined;
                 if (api?.status === 429) {
-                    // Leave the checkpoint untouched; the queue can still select unaffected operations.
+                    // Leave the checkpoint intact so unaffected operations can continue
                     await deferRateLimit(store, credential, api, task.spec);
                     continue;
                 }
+
+                // Preserve provider backoff when bounded retries are still available
                 const skip =
                     api?.status === 403 ||
                     api?.status === 404 ||
                     api?.status === 410;
                 const retry =
-                    task.attempts < 4 &&
+                    task.attempts < MAX_RETRY_ATTEMPTS &&
                     ((api !== undefined &&
-                        [500, 502, 503, 504, 424].includes(api.status)) ||
+                        RETRYABLE_STATUSES.includes(api.status)) ||
                         (error instanceof RedbarkClientError &&
-                            ["network", "timeout"].includes(error.code)));
+                            RETRYABLE_TRANSPORT_ERRORS.includes(error.code)));
                 const code =
                     api?.error?.code ??
                     (error instanceof ConsumerError
                         ? error.code
                         : "upstream_request_failed");
                 const retryAfterMs = Math.max(
-                    60_000 * 2 ** task.attempts,
+                    RETRY_BASE_DELAY_MS * 2 ** task.attempts,
                     api?.metadata.retryAfterMs ?? 0,
                 );
                 options.reportFailure?.(error, {
@@ -296,11 +348,13 @@ export const consume = async (options: WorkerOptions) => {
             error: lease.signal.aborted ? lease.signal.reason : error,
         };
     }
+
+    // Stop renewal and await any pending heartbeat before releasing the lease
     finishing = true;
     clearTimeout(heartbeat);
     await renewal;
 
-    // A late lease loss or cleanup failure cannot replace an earlier operation failure.
+    // Keep the operation's original failure if the lease release also fails
     try {
         await store.call("release");
     } catch (error) {
@@ -309,7 +363,9 @@ export const consume = async (options: WorkerOptions) => {
             error.code === "lease_or_revision_lost";
         if (outcome.ok && !lease.signal.aborted && !lost) throw error;
     }
+
     if (!outcome.ok) throw outcome.error;
     lease.signal.throwIfAborted();
+
     return outcome.value;
 };

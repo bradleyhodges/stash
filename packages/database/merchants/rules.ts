@@ -9,25 +9,32 @@ import {
     type TransactionInput,
 } from "@repo/txn-merchant";
 import { type CatalogueIcon, icons } from "@repo/txn-merchant/icons";
-
 import type { Transaction } from "../transaction";
 import { persistRuleMerchants } from "./rule-merchants";
+
+export { BUNDLED_CATALOGUE as bundledCatalogue };
+
+const DEFAULT_RULE_BATCH_SIZE = 200;
+const MAX_RULE_BATCH_SIZE = 1_000;
 
 export interface MerchantCatalogue {
     version: string;
     match(input: TransactionInput): MatchResult;
     icons: Readonly<Record<string, CatalogueIcon>>;
 }
-export const bundledCatalogue: MerchantCatalogue = {
+
+const BUNDLED_CATALOGUE: MerchantCatalogue = {
     version: catalogueVersion,
     match: matchTransaction,
     icons,
 };
+
 export interface RuleScope {
     sourceAccountId: string;
     accountId: string;
     ids: string[];
 }
+
 export interface RulePassResult {
     processed: number;
     matched: number;
@@ -35,6 +42,7 @@ export interface RulePassResult {
     remaining: boolean;
     version: string;
 }
+
 interface RuleRow {
     user_redbark_id: string;
     account_id: string;
@@ -46,12 +54,20 @@ interface RuleRow {
     merchant_rule_id: string | null;
 }
 
-/** Only merchants whose live transactions have all been evaluated may consume provider quota. */
-export async function merchantRulesReady(
+/**
+ * Checks whether a merchant's live transactions have all been evaluated under an accepted catalogue.
+ *
+ * @param sql - The transaction checking the merchant's current work.
+ * @param id - The private merchant identifier.
+ * @param version - The current catalogue version.
+ *
+ * @returns Whether the merchant has eligible transactions and can consume provider quota.
+ */
+export const merchantRulesReady = async (
     sql: Transaction,
     id: string,
     version = catalogueVersion,
-) {
+): Promise<boolean> => {
     const versions = sql(acceptedCatalogueVersions(version));
     const [row] = await sql<{ ready: boolean }[]>`select
         exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null)
@@ -59,16 +75,25 @@ export async function merchantRulesReady(
             and (merchant_rule_version is null or merchant_rule_version not in ${versions})) as ready`;
 
     return row?.ready === true;
-}
+};
 
-/** Bounded, restartable rematching. No provider calls or cross-owner identifier shortcuts. */
-export async function applyMerchantRules(
+/**
+ * Applies one restartable batch of catalogue rules to live transactions.
+ *
+ * @param sql - The transaction selecting and updating the batch.
+ * @param limit - The maximum number of transactions in this batch.
+ * @param scope - The optional source account and public transaction IDs to restrict the batch to.
+ * @param catalogue - The catalogue used to match identities and resolve artwork.
+ *
+ * @returns The batch outcomes and whether eligible work remains.
+ */
+export const applyMerchantRules = async (
     sql: Transaction,
-    limit = 200,
+    limit = DEFAULT_RULE_BATCH_SIZE,
     scope?: RuleScope,
-    catalogue: MerchantCatalogue = bundledCatalogue,
-): Promise<RulePassResult> {
-    if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
+    catalogue: MerchantCatalogue = BUNDLED_CATALOGUE,
+): Promise<RulePassResult> => {
+    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_RULE_BATCH_SIZE)
         throw new Error("invalid_rule_batch_limit");
     const scoped = scope
         ? sql`and t.user_redbark_id in (select id from stash.user_redbark where remote_id=${scope.sourceAccountId}) and exists(select 1 from stash.redbark_account a where a.id=t.account_id and a.user_redbark_id=t.user_redbark_id and a.remote_id=${scope.accountId}) and t.remote_id in ${sql(scope.ids)}`
@@ -81,6 +106,8 @@ export async function applyMerchantRules(
             remaining: false,
             version: catalogue.version,
         };
+
+    // Lock only this batch so other workers can continue on different rows
     const versions = sql(acceptedCatalogueVersions(catalogue.version));
     const rows = await sql<
         RuleRow[]
@@ -95,13 +122,14 @@ export async function applyMerchantRules(
         remaining: false,
         version: catalogue.version,
     };
-    // Resolve rule merchants in stable order across batches to avoid reversed locks.
+
+    // Match in memory before persisting fallback and catalogue links
     const matches = rows.map((row) => ({
         row,
         match: catalogue.match(fromRedbark(row)),
     }));
-    // Restore fallback links before locking curated merchants: ingestion also locks
-    // fallback merchants first, so reversing that order could deadlock.
+
+    // Restore fallback links before locking curated merchants to match ingestion's lock order
     const restores = matches
         .filter(
             ({ row, match }) =>
@@ -122,8 +150,9 @@ export async function applyMerchantRules(
         from jsonb_to_recordset(${sql.json(restores)}) as v(user_redbark_id text,account_id text,id text)
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id returning t.user_redbark_id,t.account_id,t.id,t.merchant_id`
         : [];
-    const key = (row: Pick<RuleRow, "user_redbark_id" | "account_id" | "id">) =>
-        JSON.stringify([row.user_redbark_id, row.account_id, row.id]);
+    const key = (
+        row: Pick<RuleRow, "user_redbark_id" | "account_id" | "id">,
+    ): string => JSON.stringify([row.user_redbark_id, row.account_id, row.id]);
     const fallbackIds = new Map(
         restored.map((row) => [key(row), row.merchant_id]),
     );
@@ -139,6 +168,8 @@ export async function applyMerchantRules(
         [...matchedRules.values()],
         catalogue,
     );
+
+    // Persist the chosen identity and catalogue provenance together for each transaction
     const updates = matches.map(({ row, match }) => {
         const matched = match.status === "matched";
         if (matched) result.matched++;
@@ -160,6 +191,8 @@ export async function applyMerchantRules(
         await sql`update stash.redbark_transaction t set merchant_id=v.merchant_id,merchant_rule_id=v.rule_id,merchant_rule_version=${catalogue.version}
         from jsonb_to_recordset(${sql.json(updates)}) as v(user_redbark_id text,account_id text,id text,merchant_id text,rule_id text)
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id`;
+
+    // Tell the caller when this pass leaves further work within the original scope
     const [pending] = await sql<
         { remaining: boolean }[]
     >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null
@@ -167,4 +200,4 @@ export async function applyMerchantRules(
     result.remaining = pending?.remaining === true;
 
     return result;
-}
+};

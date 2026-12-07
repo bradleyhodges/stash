@@ -10,10 +10,9 @@ import {
     useReducedMotion,
 } from "motion/react";
 import * as m from "motion/react-m";
+import type { ReactElement } from "react";
 import { useId, useState } from "react";
-
 import type { Employment } from "@/lib/income/types";
-
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
@@ -21,7 +20,12 @@ import { SelectField } from "../../wealth/forms/select-field";
 
 type BonusType = "amount" | "percent";
 
-export function BonusFields({ employment }: { employment?: Employment }) {
+/** Lets users switch between fixed and percentage bonuses and clears the controls when bonuses are disabled. */
+export const BonusFields = ({
+    employment,
+}: {
+    employment?: Employment;
+}): ReactElement => {
     const checkboxId = useId();
     const reducedMotion = useReducedMotion();
     const [bonusType, setBonusType] = useState<BonusType>(
@@ -41,17 +45,22 @@ export function BonusFields({ employment }: { employment?: Employment }) {
         employment?.annualBonusPercent ?? null,
     );
 
-    const clearBonusFields = () => {
+    /** Clears hidden controls so reopening bonuses starts with an empty value. */
+    const clearBonusFields = (): void => {
         setBonusAmount(null);
         setBonusFrequency(null);
         setBonusPercent(null);
     };
 
-    const handlePaysBonusesChange = (checked: boolean) => {
+    /**
+     * Toggles the bonus fields and clears their values when disabled.
+     *
+     * @param checked - Whether the employer currently pays bonuses.
+     */
+    const handlePaysBonusesChange = (checked: boolean): void => {
         setPaysBonuses(checked);
-        if (!checked) {
-            clearBonusFields();
-        }
+
+        if (!checked) clearBonusFields();
     };
 
     return (
@@ -159,7 +168,9 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                                 <option value="" disabled>
                                     Not set
                                 </option>
+
                                 <SelectSeparator />
+
                                 {Object.entries({
                                     annum: "Annually",
                                     month: "Monthly",
@@ -179,4 +190,4 @@ export function BonusFields({ employment }: { employment?: Employment }) {
             </AnimatePresence>
         </LazyMotion>
     );
-}
+};

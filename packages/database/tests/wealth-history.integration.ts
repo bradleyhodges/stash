@@ -1,31 +1,33 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { wealthCommandSchema } from "@repo/shared/wealth/schemas";
 import { inTransaction, transactionClient } from "../transaction";
 import { snapshotDetailsSchema } from "../wealth/snapshot-details";
 import { captureSnapshot } from "../wealth/snapshots";
 import { writeWealthInTransaction } from "../wealth/write";
 
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Exercises monthly promotion and durable history on the migrated wealth schema. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const rollback = Symbol("rollback");
     let verified = false;
     try {
         try {
             await inTransaction(async (sql) => {
-                const [installed] = await sql<
-                    { installed: boolean }[]
-                >`select exists(select 1 from information_schema.columns where table_schema='public' and table_name='wealth_snapshot' and column_name='details') as installed`;
-                if (!installed.installed)
-                    await sql.unsafe(
-                        await readFile(
-                            "../setup/supabase/migrations/20261013165751_automatic_monthly_wealth_history.sql",
-                            "utf8",
-                        ),
-                    );
-                const user = randomUUID(),
-                    other = randomUUID();
+                const installed = await sql<{ column_name: string }[]>`
+                    select column_name from information_schema.columns
+                    where table_schema = 'stash' and table_name = 'wealth_snapshot'
+                        and column_name in ('capture_kind', 'details')
+                    order by column_name`;
+                assert.deepEqual(
+                    installed.map((column) => column.column_name),
+                    ["capture_kind", "details"],
+                    "Apply the database migrations before running the wealth history fixture",
+                );
+
+                const user = randomUUID();
+                const other = randomUUID();
                 for (const owner of [user, other])
                     await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                 const run = (command: Record<string, unknown>) =>
@@ -187,11 +189,25 @@ async function main() {
                         .length,
                     0,
                 );
-                const [privateTable] =
-                    await sql`select has_table_privilege('anon','stash.wealth_snapshot','select') as anon,has_table_privilege('authenticated','stash.wealth_snapshot','select') as authenticated`;
+                const [privateTable] = await sql<
+                    {
+                        rls: boolean;
+                        public_select: boolean;
+                        runtime_select: boolean;
+                    }[]
+                >`
+                    select relrowsecurity as rls,
+                        exists (
+                            select 1
+                            from aclexplode(coalesce(relacl, acldefault('r', relowner))) as permission
+                            where permission.grantee = 0 and permission.privilege_type = 'SELECT'
+                        ) as public_select,
+                        has_table_privilege('stash_app', oid, 'SELECT') as runtime_select
+                    from pg_class where oid = 'stash.wealth_snapshot'::regclass`;
                 assert.deepEqual(privateTable, {
-                    anon: false,
-                    authenticated: false,
+                    rls: true,
+                    public_select: false,
+                    runtime_select: true,
                 });
                 await assert.rejects(
                     () =>
@@ -214,7 +230,7 @@ async function main() {
     } finally {
         await transactionClient().end({ timeout: 1 });
     }
-}
+};
 main().catch((error) => {
     console.error(
         error instanceof Error ? error.message : "History verification failed",

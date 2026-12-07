@@ -10,7 +10,6 @@
 import { Chalk } from "chalk";
 import cliProgress from "cli-progress";
 import ora from "ora";
-
 import { formatCount, formatDuration, plural } from "./utils.mjs";
 
 /**
@@ -74,7 +73,7 @@ const isCI = () => {
 };
 
 /**
- * Create the reporter.
+ * Chooses animated or static output using the capabilities of the calling terminal.
  *
  * @param {object} options
  * @param {boolean} options.color - Allow colours.
@@ -89,17 +88,21 @@ export const createReporter = ({
     verbose,
     stream = process.stdout,
 }) => {
-    // Animated output needs a real, sized terminal. A TTY that reports zero
-    // columns (some PTYs and IDE consoles) sends ora's line arithmetic into
-    // an endless redraw loop, so treat it like a pipe.
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone formatter reads the calling terminal type outside Turbo.
+    const terminalType = process.env.TERM;
+
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone formatter honours the user's terminal colour preference outside Turbo.
+    const noColorSetting = process.env.NO_COLOR;
+
+    // Treat zero-width terminals like pipes to avoid an endless spinner redraw loop
     const interactive =
         Boolean(stream.isTTY) &&
         (stream.columns ?? 0) > 0 &&
         !isCI() &&
-        process.env.TERM !== "dumb";
-    const noColor =
-        !color ||
-        (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "");
+        terminalType !== "dumb";
+
+    // Any nonempty NO_COLOR value disables colour, including "0"
+    const noColor = !color || Boolean(noColorSetting);
     const c = noColor ? new Chalk({ level: 0 }) : new Chalk();
     const unicode = supportsUnicode();
 

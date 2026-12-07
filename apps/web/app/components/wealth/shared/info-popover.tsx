@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -11,7 +10,7 @@ import {
 } from "./help-callout";
 
 /** Compatibility convenience for help with one title and explanation. */
-export function InfoPopover({
+export const InfoPopover = ({
     title,
     className,
     children,
@@ -19,22 +18,21 @@ export function InfoPopover({
     title: string;
     className?: string;
     children: ReactNode;
-}) {
-    return (
-        <HelpCallout>
-            <HelpCalloutTrigger
-                className={className}
-                aria-label={`About ${title.toLowerCase()}`}
-            />
+}): JSX.Element => (
+    <HelpCallout>
+        <HelpCalloutTrigger
+            className={className}
+            aria-label={`About ${title.toLowerCase()}`}
+        />
 
-            <HelpCalloutContent>
-                <HelpCalloutHeader>
-                    <HelpCalloutTitle>{title}</HelpCalloutTitle>
-                    <HelpCalloutClose />
-                </HelpCalloutHeader>
+        <HelpCalloutContent>
+            <HelpCalloutHeader>
+                <HelpCalloutTitle>{title}</HelpCalloutTitle>
 
-                <HelpCalloutDescription>{children}</HelpCalloutDescription>
-            </HelpCalloutContent>
-        </HelpCallout>
-    );
-}
+                <HelpCalloutClose />
+            </HelpCalloutHeader>
+
+            <HelpCalloutDescription>{children}</HelpCalloutDescription>
+        </HelpCalloutContent>
+    </HelpCallout>
+);

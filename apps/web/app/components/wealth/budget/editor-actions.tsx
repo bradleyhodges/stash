@@ -1,12 +1,12 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { BUDGET_COLUMNS } from "@repo/shared/budget/editor-types";
 import {
@@ -17,18 +17,14 @@ import {
 } from "@tabler/icons-react";
 import { AnimatePresence, domMax, LazyMotion } from "motion/react";
 import * as m from "motion/react-m";
+import type { JSX } from "react";
 import { useMemo } from "react";
-
 import { changedBudgetItems } from "@/lib/wealth/budget-editor";
-
+import { COLUMN_LABELS } from "./column-labels";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
 
-export { columnLabels } from "./column-labels";
-
-import { columnLabels } from "./column-labels";
-
-export function BudgetEditActions() {
+export const BudgetEditActions = (): JSX.Element => {
     const editor = useBudgetEditor();
     const disabled = !editor.dirty || editor.saving;
 
@@ -68,7 +64,8 @@ export function BudgetEditActions() {
                                     void editor.saveColumns(next);
                                 }}
                             >
-                                {columnLabels[column]}
+                                {COLUMN_LABELS[column]}
+
                                 {column === "status" && editor.editing
                                     ? " (view mode)"
                                     : ""}
@@ -92,6 +89,7 @@ export function BudgetEditActions() {
                             </Button>
                         }
                     />
+
                     <div className="flex items-center gap-2">
                         <Button
                             type="button"
@@ -129,9 +127,10 @@ export function BudgetEditActions() {
             )}
         </div>
     );
-}
+};
 
-export const BudgetEditActionBar = () => {
+/** Displays the number of draft changes and enables saving once the draft is ready. */
+export const BudgetEditActionBar = (): JSX.Element => {
     const editor = useBudgetEditor();
     const count = useMemo(
         () => (editor.draft ? changedBudgetItems(editor.draft).length : 0),

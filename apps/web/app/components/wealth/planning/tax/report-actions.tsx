@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
+import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
-
 import type {
     TaxPlanningEstimate,
     TaxPlanningInput,
@@ -15,7 +15,7 @@ import {
 } from "@/lib/finance/tax-report";
 
 /** The report stays in the browser until its owner chooses to copy, save or print it. */
-export function TaxReportActions({
+export const TaxReportActions = ({
     input,
     estimate,
     family,
@@ -23,7 +23,7 @@ export function TaxReportActions({
     input: TaxPlanningInput;
     estimate: TaxPlanningEstimate;
     family?: FamilyBenefitReport;
-}) {
+}): JSX.Element => {
     const [feedback, setFeedback] = useState("");
     const printFrame = useRef<HTMLIFrameElement | null>(null);
     const downloadUrl = useRef<string | null>(null);
@@ -35,13 +35,20 @@ export function TaxReportActions({
         [],
     );
     const rows = () => taxReportRows(input, estimate, family);
-    const print = () => {
+
+    /**
+     * Builds a temporary print document containing only the tax estimate and removes it when
+     * printing ends.
+     */
+    const print = (): void => {
         printFrame.current?.remove();
         const frame = document.createElement("iframe");
         frame.title = "Tax estimate print preview";
         frame.hidden = true;
         document.body.append(frame);
         printFrame.current = frame;
+
+        // Check that the browser created a usable frame before preparing the report
         const doc = frame.contentDocument;
         if (!doc || !frame.contentWindow) {
             frame.remove();
@@ -94,6 +101,7 @@ export function TaxReportActions({
                 >
                     Copy estimate
                 </Button>
+
                 <Button
                     variant="secondary"
                     onClick={() => {
@@ -118,14 +126,16 @@ export function TaxReportActions({
                 >
                     Download CSV
                 </Button>
+
                 <Button variant="secondary" onClick={print}>
                     Print estimate
                 </Button>
             </div>
+
             <p className="text-sm text-kumo-subtle" role="status">
                 {feedback ||
                     "Exports include the amounts and assumptions you entered."}
             </p>
         </div>
     );
-}
+};

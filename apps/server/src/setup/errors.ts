@@ -1,6 +1,6 @@
 import { proActivationTransportMessage } from "@repo/setup/license";
 
-const messages = {
+const SETUP_ERROR_MESSAGES = {
     invalid_input: "Check the setup fields and try again.",
     insecure_setup_transport:
         "Open Stash over HTTPS or on localhost to use encrypted setup.",
@@ -23,10 +23,10 @@ const messages = {
 /** Static setup failures exclude submitted credentials and database/provider details. */
 export class SetupError extends Error {
     constructor(
-        readonly code: keyof typeof messages,
+        readonly code: keyof typeof SETUP_ERROR_MESSAGES,
         readonly status = 400,
     ) {
-        super(messages[code]);
+        super(SETUP_ERROR_MESSAGES[code]);
         this.name = "SetupError";
     }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
@@ -8,7 +9,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import type { ReleaseNotesFile } from "@repo/shared/release-notes";
 import { getBaseVersion, normalizeVersion } from "@repo/shared/release-version";
@@ -31,6 +31,11 @@ interface WhatsNewDialogProps {
     dismissing?: boolean;
 }
 
+/**
+ * Shows grouped release notes with copy appropriate to automatic and manual opening.
+ *
+ * @param props - The dialog state, release selection and installed and latest versions.
+ */
 export const WhatsNewDialog = ({
     open,
     onOpenChange,
@@ -161,10 +166,8 @@ const GroupLabel = ({
     children,
 }: {
     children: string | ReactNode;
-}): ReactElement => {
-    return (
-        <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {children}
-        </p>
-    );
-};
+}): ReactElement => (
+    <p className="px-6 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {children}
+    </p>
+);

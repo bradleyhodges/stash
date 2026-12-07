@@ -19,7 +19,7 @@ type SettingsFeedback = {
 };
 
 /** Keep one mutation and feedback state for all actions in a settings draft. */
-export const useSettingsAction = (admin = false): SettingsFeedback => {
+export const useSettingsAction = (admin: boolean = false): SettingsFeedback => {
     const mutation = useSettingsMutation(admin);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");

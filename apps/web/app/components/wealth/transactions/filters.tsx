@@ -1,12 +1,12 @@
 "use client";
-import type { TransactionSelection } from "@repo/database/transactions/filters";
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconSearch, IconX } from "@tabler/icons-react";
-import { useState } from "react";
 
+import type { TransactionSelection } from "@repo/database/transactions/filters";
+import { Button } from "@repo/design-system/components/button";
+import { IconSearch, IconX } from "@tabler/icons-react";
+import type { JSX } from "react";
+import { useState } from "react";
 import type { DateSelection } from "@/lib/transactions/date-range";
 import type { TransactionState } from "@/lib/transactions/types";
-
 import { Field } from "../forms/field";
 import { ValidatedForm } from "../forms/validated-form";
 import { AccountLabel } from "../shared/account-label";
@@ -23,7 +23,7 @@ export type TransactionFilterState = TransactionSelection &
         categories: string[];
     };
 
-export function TransactionFilters({
+export const TransactionFilters = ({
     value,
     data,
     onChange,
@@ -33,7 +33,7 @@ export function TransactionFilters({
     data?: TransactionState;
     onChange: (value: TransactionFilterState) => void;
     busy: boolean;
-}) {
+}): JSX.Element => {
     const [searchReset, setSearchReset] = useState(0);
     const apply = (next: Partial<TransactionFilterState>) =>
         onChange({ ...value, ...next, page: 1 });
@@ -126,7 +126,7 @@ export function TransactionFilters({
                                 preset: undefined,
                             });
                         }}
-                        className="min-w-0 bg-white text-base font-semibold! data-placeholder:text-muted-foreground"
+                        className="min-w-0 bg-white text-base font-semibold data-placeholder:text-muted-foreground"
                     >
                         Clear filters
                     </Button>
@@ -136,15 +136,15 @@ export function TransactionFilters({
             </div>
         </div>
     );
-}
+};
 
-function TransactionSearch({
+const TransactionSearch = ({
     initialValue,
     onApply,
 }: {
     initialValue: string;
     onApply: (search: string) => void;
-}) {
+}) => {
     const [search, setSearch] = useState(initialValue);
 
     return (
@@ -176,7 +176,7 @@ function TransactionSearch({
                                     <IconSearch className="size-4" stroke={2} />
                                 }
                                 shape="square"
-                                className="group flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent! p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50! not-disabled:hover:text-primary!"
+                                className="group flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50 not-disabled:hover:text-primary"
                             />
                         </div>
                     }
@@ -184,4 +184,4 @@ function TransactionSearch({
             </div>
         </ValidatedForm>
     );
-}
+};

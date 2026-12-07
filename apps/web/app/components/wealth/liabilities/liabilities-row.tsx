@@ -5,19 +5,18 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLink } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import Link from "@/lib/link";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS_SINGULAR } from "@/lib/wealth/presentation";
 import type { Liability, WealthState } from "@/lib/wealth/types";
-
-import styles from "../accounts/account-row.module.css";
+import styles from "../accounts/row.module.css";
 import { BankLogo } from "../shared/bank-logo";
 import { ArchiveLoan } from "./archive-loan";
 import { LoanDialog } from "./loan-dialog";
 import { PaymentDialog } from "./payment-dialog";
 
-export function LiabilitiesRow({
+export const LiabilitiesRow = ({
     loan,
     accounts,
     currency,
@@ -25,7 +24,7 @@ export function LiabilitiesRow({
     loan: Liability;
     accounts: WealthState["accounts"];
     currency: WealthState["reportingCurrency"];
-}) {
+}): JSX.Element => {
     const accountName =
         accounts.find((account) => account.id === loan.linkedAccountId)?.name ??
         "Linked account";
@@ -48,6 +47,7 @@ export function LiabilitiesRow({
                     <span className="font-medium wrap-break-word">
                         {loan.name}
                     </span>
+
                     <span className="text-sm text-kumo-subtle xl:hidden">
                         {money(loan.effectiveBalance, loan.currency)}
                     </span>
@@ -86,8 +86,10 @@ export function LiabilitiesRow({
 
                 <span className="hidden font-medium text-kumo-subtle xl:block">
                     {money(loan.minimumPayment, loan.currency)}
+
                     <span className="text-xs">
                         {" / "}
+
                         {FREQUENCY_LABELS_SINGULAR[
                             loan.frequency
                         ].toLowerCase()}
@@ -115,6 +117,7 @@ export function LiabilitiesRow({
                                         stroke={8}
                                         className="absolute top-0 left-0 z-0 size-4 text-white"
                                     />
+
                                     <IconLink
                                         stroke={2}
                                         className="absolute top-0 left-0 z-5 size-4 text-green-600"
@@ -137,14 +140,16 @@ export function LiabilitiesRow({
                     {loan.balanceSource === "manual" && (
                         <PaymentDialog loan={loan} />
                     )}
+
                     <LoanDialog
                         loan={loan}
                         accounts={accounts}
                         currency={currency}
                     />
+
                     <ArchiveLoan loan={loan} />
                 </div>
             </div>
         </div>
     );
-}
+};

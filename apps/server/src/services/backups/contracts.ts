@@ -12,22 +12,28 @@ export const backupId = z
     .regex(
         /^\d{13}-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
     );
+
 export const instanceSecretsSchema = z.strictObject({
     version: z.literal(1),
     encryptionKey: z.string().regex(/^[a-f0-9]{64}$/i),
 });
+
 export type InstanceSecrets = z.infer<typeof instanceSecretsSchema>;
+
 export const settingsSchema = z.strictObject({
     version: z.literal(1),
     revision: z.number().int().positive(),
     encryption: z.boolean(),
     remote: z.boolean(),
 });
+
 export const settingsPatchSchema = settingsSchema
     .pick({ encryption: true, remote: true })
     .partial();
+
 export type BackupSettings = z.infer<typeof settingsSchema>;
 export type RecoveryKey = z.infer<typeof recoveryKeyFile>;
+
 export const backupSchema = z
     .strictObject({
         version: z.literal(1),
@@ -41,9 +47,11 @@ export const backupSchema = z
         postgresVersion: z.string().min(1).max(128),
     })
     .refine(validBackupProtection);
+
 export type BackupRecord = z.infer<typeof backupSchema>;
 export type BackupChecksum = Pick<BackupRecord, "size" | "sha256" | "sha512">;
 export type BackupIntegrity = BackupChecksum & Pick<BackupRecord, "encryption">;
+
 export interface BackupResult {
     backup: BackupRecord;
     remote: "not_requested" | "uploaded" | "failed";

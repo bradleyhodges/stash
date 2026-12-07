@@ -1,12 +1,11 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconPlus } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { parseMoney } from "@/lib/maskito";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount, SuperContribution } from "@/lib/wealth/types";
-
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -15,10 +14,10 @@ import { SelectField } from "../forms/select-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 import { AccountLabel } from "../shared/account-label";
 
-export function ContributionDialog({
+export const ContributionDialog = ({
     account,
     ...control
-}: { account: SuperAccount } & EntryDialogControl) {
+}: { account: SuperAccount } & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
 
     return (
@@ -59,11 +58,13 @@ export function ContributionDialog({
                 <p className="text-sm font-medium">
                     <AccountLabel name={account.name} />
                 </p>
+
                 <p className="mt-1 text-xs text-kumo-subtle">
                     {account.currency} · Contribution history does not change
                     your statement balance.
                 </p>
             </div>
+
             <FormSection title="Contribution details">
                 <FormGrid>
                     <SelectField
@@ -73,11 +74,14 @@ export function ContributionDialog({
                         required
                     >
                         <option value="employer">Employer</option>
+
                         <option value="salary-sacrifice">
                             Salary sacrifice
                         </option>
+
                         <option value="personal">Personal</option>
                     </SelectField>
+
                     <Field
                         name="date"
                         label="Contribution date"
@@ -88,6 +92,7 @@ export function ContributionDialog({
                     />
                 </FormGrid>
             </FormSection>
+
             <FormSection title="Amount & tax">
                 <FormGrid>
                     <MoneyField
@@ -96,6 +101,7 @@ export function ContributionDialog({
                         label="Gross contribution"
                         min="0.01"
                     />
+
                     <MoneyField
                         currency={account.currency}
                         name="tax"
@@ -108,4 +114,4 @@ export function ContributionDialog({
             </FormSection>
         </EntryDialog>
     );
-}
+};

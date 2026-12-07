@@ -1,3 +1,16 @@
+const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)(?:\.(\d+))?)?$/;
+
+const PRERELEASE_PATTERN = /-(alpha|beta|rc|next|dev|canary)\.?\d*$/i;
+
+const PRERELEASE_ORDER: Readonly<Record<string, number>> = {
+    dev: 0,
+    canary: 1,
+    alpha: 2,
+    beta: 3,
+    rc: 4,
+    next: 5,
+};
+
 export interface ParsedVersion {
     major: number;
     minor: number;
@@ -7,22 +20,28 @@ export interface ParsedVersion {
     isPrerelease: boolean;
 }
 
-const PRERELEASE_PATTERN = /-(alpha|beta|rc|next|dev|canary)\.?\d*$/i;
-
-/** Build info and tags carry a leading v (prod reports "v2.3.0-beta.5"); notes files don't. */
-export function normalizeVersion(version: string): string {
-    return version.trim().replace(/^v/, "");
-}
+/**
+ * Converts Git tags and build versions to the form used in release-note filenames.
+ *
+ * @param version - A version with optional surrounding whitespace and a leading `v`.
+ *
+ * @returns The version without that whitespace or prefix.
+ */
+export const normalizeVersion = (version: string): string =>
+    version.trim().replace(/^v/, "");
 
 /**
- * Parse a semantic version string into components
- * Handles: 1.3.9, v1.3.9, 1.3.9-beta.3, v1.4.0-rc.1
+ * Parses stable versions and versions with a prerelease name and optional numeric suffix.
+ *
+ * @param version - A build version or release tag such as `v1.4.0-rc.1`.
+ *
+ * @returns The parsed version components or a zeroed version for unrecognized text.
  */
-export function parseVersion(version: string): ParsedVersion {
-    const v = normalizeVersion(version);
-    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)(?:\.(\d+))?)?$/.exec(v);
+export const parseVersion = (version: string): ParsedVersion => {
+    const match = VERSION_PATTERN.exec(normalizeVersion(version));
 
-    if (!match) {
+    // Keep malformed build metadata comparable through the historical zero-version fallback
+    if (!match)
         return {
             major: 0,
             minor: 0,
@@ -31,7 +50,6 @@ export function parseVersion(version: string): ParsedVersion {
             prereleaseNum: null,
             isPrerelease: false,
         };
-    }
 
     const [, major = "0", minor = "0", patch = "0", prerelease, prereleaseNum] =
         match;
@@ -44,54 +62,60 @@ export function parseVersion(version: string): ParsedVersion {
         prereleaseNum: prereleaseNum ? parseInt(prereleaseNum, 10) : null,
         isPrerelease: !!prerelease,
     };
-}
-
-export function isPrerelease(version: string): boolean {
-    return PRERELEASE_PATTERN.test(normalizeVersion(version));
-}
-
-/** "1.3.9-beta.3" -> "1.3.9" */
-export function getBaseVersion(version: string): string {
-    return normalizeVersion(version).replace(/-.*$/, "");
-}
+};
 
 /**
- * Returns 1 if a > b, -1 if a < b, 0 if equal.
- * A stable release sorts above any prerelease of the same base (1.3.9 > 1.3.9-beta.99);
- * prereleases order dev < canary < alpha < beta < rc < next, then by number.
+ * Identifies the prerelease suffixes Stash uses for release tags.
+ *
+ * @param version - The build version or tag to check.
+ *
+ * @returns Whether the version ends with a recognized prerelease suffix.
  */
-export function compareVersions(a: string, b: string): number {
-    const vA = parseVersion(a);
-    const vB = parseVersion(b);
+export const isPrerelease = (version: string): boolean =>
+    PRERELEASE_PATTERN.test(normalizeVersion(version));
 
-    if (vA.major !== vB.major) return vA.major > vB.major ? 1 : -1;
-    if (vA.minor !== vB.minor) return vA.minor > vB.minor ? 1 : -1;
-    if (vA.patch !== vB.patch) return vA.patch > vB.patch ? 1 : -1;
+/**
+ * Removes the prerelease suffix to find the associated release-note version.
+ *
+ * @param version - A build version or Git tag, optionally with a suffix.
+ *
+ * @returns The normalized text before the first dash.
+ */
+export const getBaseVersion = (version: string): string =>
+    normalizeVersion(version).replace(/-.*$/, "");
 
-    if (!vA.isPrerelease && !vB.isPrerelease) return 0;
-    if (!vA.isPrerelease && vB.isPrerelease) return 1;
-    if (vA.isPrerelease && !vB.isPrerelease) return -1;
+/**
+ * Orders versions by their numeric version, then by release channel and build number.
+ *
+ * @param a - The first version or build tag.
+ * @param b - The second version or build tag.
+ *
+ * @returns `1` if the first version is newer, `-1` if it is older, or `0` if they compare equally.
+ */
+export const compareVersions = (a: string, b: string): number => {
+    const left = parseVersion(a);
+    const right = parseVersion(b);
 
-    const prereleaseOrder: Record<string, number> = {
-        dev: 0,
-        canary: 1,
-        alpha: 2,
-        beta: 3,
-        rc: 4,
-        next: 5,
-    };
+    if (left.major !== right.major) return left.major > right.major ? 1 : -1;
+    if (left.minor !== right.minor) return left.minor > right.minor ? 1 : -1;
+    if (left.patch !== right.patch) return left.patch > right.patch ? 1 : -1;
 
-    const orderA = prereleaseOrder[vA.prerelease?.toLowerCase() ?? ""] ?? 3;
-    const orderB = prereleaseOrder[vB.prerelease?.toLowerCase() ?? ""] ?? 3;
+    // Stable builds follow all prereleases with the same major, minor and patch numbers
+    if (!left.isPrerelease && !right.isPrerelease) return 0;
+    if (!left.isPrerelease && right.isPrerelease) return 1;
+    if (left.isPrerelease && !right.isPrerelease) return -1;
+
+    // Keep the beta precedence for unfamiliar prerelease names
+    const orderA = PRERELEASE_ORDER[left.prerelease?.toLowerCase() ?? ""] ?? 3;
+    const orderB = PRERELEASE_ORDER[right.prerelease?.toLowerCase() ?? ""] ?? 3;
     if (orderA !== orderB) return orderA > orderB ? 1 : -1;
 
-    const numA = vA.prereleaseNum ?? 0;
-    const numB = vB.prereleaseNum ?? 0;
+    const numA = left.prereleaseNum ?? 0;
+    const numB = right.prereleaseNum ?? 0;
     if (numA !== numB) return numA > numB ? 1 : -1;
 
     return 0;
-}
+};
 
-export function isNewerVersion(latest: string, current: string): boolean {
-    return compareVersions(latest, current) > 0;
-}
+export const isNewerVersion = (latest: string, current: string): boolean =>
+    compareVersions(latest, current) > 0;

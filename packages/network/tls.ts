@@ -1,6 +1,8 @@
 import type { ConnectionOptions } from "node:tls";
 
-const certificateErrors = new Set([
+export { CHACHA_TLS as chaChaTls, HYBRID_TLS as hybridTls };
+
+const CERTIFICATE_ERRORS = new Set([
     "DEPTH_ZERO_SELF_SIGNED_CERT",
     "SELF_SIGNED_CERT_IN_CHAIN",
     "UNABLE_TO_GET_ISSUER_CERT",
@@ -19,32 +21,48 @@ export type TlsPolicySelection =
     | TlsPolicy
     | ((origin: string) => TlsPolicy | undefined);
 
-export const chaChaTls = {
+const CHACHA_TLS = {
     minVersion: "TLSv1.3",
     ciphers: "TLS_CHACHA20_POLY1305_SHA256",
 } as const satisfies TlsPolicy;
 
-export const hybridTls = {
-    ...chaChaTls,
+const HYBRID_TLS = {
+    ...CHACHA_TLS,
     ecdhCurve: "X25519MLKEM768",
 } as const satisfies TlsPolicy;
 
-/** Resolve the configured TLS override before creating a connection. */
+/**
+ * Resolve the TLS override for a connection before creating its socket.
+ *
+ * @param policy - A fixed override or an origin-specific selector.
+ * @param origin - The canonical HTTPS origin for this connection.
+ *
+ * @returns The override, if the connection has one.
+ */
 export const selectTlsPolicy = (
     policy: TlsPolicySelection | undefined,
     origin: string,
 ): TlsPolicy | undefined =>
     typeof policy === "function" ? policy(origin) : policy;
 
-/** Identify a TLS or certificate failure from native fetch or an HTTPS SDK. */
+/**
+ * Identify a TLS or certificate failure from native fetch or an HTTPS SDK.
+ *
+ * @param error - The error reported by either transport.
+ *
+ * @returns The underlying TLS failure when its code or alert identifies it.
+ */
 export const tlsErrorCause = (error: unknown): Error | undefined => {
+    // Native fetch wraps socket failures in a TypeError
     const cause = error instanceof TypeError ? error.cause : error;
+
+    // Require evidence of a TLS alert when the runtime reports a generic EPROTO
     if (
         cause instanceof Error &&
         "code" in cause &&
         typeof cause.code === "string" &&
         (/^(?:ERR_SSL_|ERR_TLS_|CERT_)/.test(cause.code) ||
-            certificateErrors.has(cause.code) ||
+            CERTIFICATE_ERRORS.has(cause.code) ||
             (cause.code === "EPROTO" &&
                 /SSL routines|TLS alert/i.test(cause.message)))
     )

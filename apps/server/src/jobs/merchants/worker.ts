@@ -1,5 +1,4 @@
 import type { MerchantCooldown } from "@repo/database/merchants/cooldowns";
-
 import type { JobFailureReporter } from "../reporting.js";
 import {
     type Candidate,
@@ -7,35 +6,80 @@ import {
     EnrichmentError,
 } from "./providers.ts";
 
+const RULES_PER_INVOCATION = 200;
+const DEFAULT_MAX_JOBS = 60;
+const MAX_CONCURRENCY = 12;
+const MAX_FALLBACK_REQUESTS = 3;
+const WORK_BUDGET_MS = 210_000;
+
 export interface Store {
     call(action: string, data?: Record<string, unknown>): Promise<unknown>;
 }
 
-/** Durable stage checkpoints prevent logo failures from repeating identification. */
-export async function enrich(
+type EnrichmentCounters = {
+    rulesProcessed: number;
+    rulesMatched: number;
+    rulesAmbiguous: number;
+    rulesRemaining: boolean;
+    catalogueVersion: string | undefined;
+    processed: number;
+    succeeded: number;
+    identified: number;
+    negative: number;
+    logos: number;
+    logoBlocked: number;
+    deferred: number;
+    failed: number;
+    fallbackRequests: number;
+    stopReason: string | null;
+};
+
+type EnrichmentOutcome = EnrichmentCounters & {
+    cooldowns: MerchantCooldown[];
+    status: string;
+};
+
+/**
+ * Match catalogue rules and process independently checkpointed enrichment stages.
+ *
+ * @param store - The store used to claim, reserve and checkpoint each stage.
+ * @param providers - The configured research, fallback and artwork providers.
+ * @param signal - Cancels new claims and ongoing provider work.
+ * @param maxJobs - The largest number of stages to attempt this invocation.
+ * @param concurrency - The number of claim loops to run concurrently, within the worker limit.
+ * @param reportFailure - Optional administrator-facing diagnostic reporter.
+ *
+ * @returns Counts and durable provider cooldowns for the invocation.
+ */
+export const enrich = async (
     store: Store,
     providers: ReturnType<typeof createProviders>,
     signal: AbortSignal,
-    maxJobs = 60,
-    concurrency = 1,
+    maxJobs: number = DEFAULT_MAX_JOBS,
+    concurrency: number = 1,
     reportFailure?: JobFailureReporter,
-) {
+): Promise<EnrichmentOutcome> => {
     signal.throwIfAborted();
-    const rules = (await store.call("match_rules", { limit: 200 })) as {
+
+    // Evaluate local catalogue matches before admitting any paid work
+    const rules = (await store.call("match_rules", {
+        limit: RULES_PER_INVOCATION,
+    })) as {
         processed: number;
         matched: number;
         ambiguous: number;
         remaining: boolean;
         version?: string;
     };
-    const result = {
+
+    const result: EnrichmentCounters = {
         rulesProcessed: rules.processed,
         rulesMatched: rules.matched,
         rulesAmbiguous: rules.ambiguous,
         rulesRemaining: rules.remaining,
         catalogueVersion: rules.version,
         processed: 0,
-        // The existing processed count also includes deferred fallback candidates.
+        // The processed count also includes deferred fallback candidates
         succeeded: 0,
         identified: 0,
         negative: 0,
@@ -44,13 +88,16 @@ export async function enrich(
         deferred: 0,
         failed: 0,
         fallbackRequests: 0,
-        stopReason: null as string | null,
+        stopReason: null,
     };
+
     let claimed = 0;
     let stopped = false;
     let fallbackSlots = 0;
-    const deadline = Date.now() + 210_000;
-    async function drain() {
+    const deadline = Date.now() + WORK_BUDGET_MS;
+
+    /** Claim and checkpoint stages until the shared budget or cancellation stops this loop. */
+    const drain = async (): Promise<void> => {
         while (
             claimed < maxJobs &&
             !stopped &&
@@ -60,8 +107,10 @@ export async function enrich(
             claimed++;
             const job = (await store.call("claim")) as Candidate | null;
             if (!job) break;
+
             const data = { id: job.id };
             try {
+                // Defer disabled providers before reserving a billable request
                 const missingProvider =
                     job.stage === "identify" && providers.canIdentify === false
                         ? "openai_not_configured"
@@ -79,7 +128,9 @@ export async function enrich(
                     result.deferred++;
                     continue;
                 }
+
                 if (job.stage === "identify") {
+                    // Reserve quota before dispatch, including attempts with uncertain outcomes
                     if (
                         !(await store.call("reserve", {
                             ...data,
@@ -112,7 +163,8 @@ export async function enrich(
                     }
                     result.succeeded++;
                 } else if (job.stage === "fallback") {
-                    const fallbackSlot = fallbackSlots++ < 3;
+                    const fallbackSlot =
+                        fallbackSlots++ < MAX_FALLBACK_REQUESTS;
                     if (
                         !fallbackSlot ||
                         !(await store.call("reserve", {
@@ -146,6 +198,7 @@ export async function enrich(
                         result.succeeded++;
                     }
                 } else if (job.identity) {
+                    // Save artwork separately so a logo failure cannot replay research
                     const logo = await providers.logo(job.identity, signal);
                     await store.call(logo ? "logo" : "complete", {
                         ...data,
@@ -183,7 +236,8 @@ export async function enrich(
                         });
                     throw error;
                 }
-                // Durable workflow codes stay fixed; detailed diagnostics use a separate administrator boundary.
+
+                // Persist fixed workflow codes and report the underlying diagnostic separately
                 const code =
                     error instanceof EnrichmentError
                         ? error.code
@@ -215,15 +269,23 @@ export async function enrich(
                 if (shouldStop) break;
             }
         }
-    }
+    };
+
+    // Let all claim loops settle so the scheduler can safely release the run
     const settled = await Promise.allSettled(
         Array.from(
-            { length: Math.max(1, Math.min(12, Math.floor(concurrency))) },
+            {
+                length: Math.max(
+                    1,
+                    Math.min(MAX_CONCURRENCY, Math.floor(concurrency)),
+                ),
+            },
             drain,
         ),
     );
     const failed = settled.find((item) => item.status === "rejected");
     if (failed?.status === "rejected") throw failed.reason;
+
     const cooldowns = (await store.call("cooldowns")) as MerchantCooldown[];
     if (cooldowns.length) result.stopReason ??= "provider_insufficient_quota";
 
@@ -236,4 +298,4 @@ export async function enrich(
               ? "deferred"
               : "completed",
     };
-}
+};

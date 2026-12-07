@@ -1,5 +1,5 @@
+import type { JSX } from "react";
 import { money } from "@/lib/wealth/format";
-
 import { Metrics } from "../../shared/metrics";
 import { Notice } from "../../shared/notice";
 import { PlanningChart } from "../chart";
@@ -7,18 +7,24 @@ import { PlanningError } from "../scenario-error";
 import { LoanSchedule } from "./schedule";
 import type { LoanScenarioState } from "./use-scenario";
 
-export function LoanResults({ state }: { state: LoanScenarioState }) {
+export const LoanResults = ({
+    state,
+}: {
+    state: LoanScenarioState;
+}): JSX.Element => {
     const { input, base, result, error, currency } = state;
 
     return (
         <>
             <PlanningError message={error ?? base.error} />
+
             {input.principal === 0 && (
                 <p className="text-sm text-muted-foreground">
                     Enter a loan balance and monthly payment to see your payoff
                     timeline.
                 </p>
             )}
+
             {result && input.principal > 0 && (
                 <>
                     {result.status === "non-amortising" && (
@@ -28,6 +34,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                             these assumptions.
                         </Notice>
                     )}
+
                     {result.status === "horizon" && (
                         <Notice>
                             The balance is not paid off within {input.maxMonths}{" "}
@@ -35,6 +42,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                             {money(result.remainingBalance, currency)}.
                         </Notice>
                     )}
+
                     <Metrics
                         items={[
                             {
@@ -72,6 +80,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                             },
                         ]}
                     />
+
                     {result.schedule.length > 1 && (
                         <PlanningChart
                             currency={currency}
@@ -86,6 +95,7 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
                             ]}
                         />
                     )}
+
                     {result.schedule.length > 0 && (
                         <LoanSchedule state={state} />
                     )}
@@ -93,4 +103,4 @@ export function LoanResults({ state }: { state: LoanScenarioState }) {
             )}
         </>
     );
-}
+};

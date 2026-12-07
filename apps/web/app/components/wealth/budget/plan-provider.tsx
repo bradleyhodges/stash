@@ -1,13 +1,15 @@
 "use client";
 
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import type {
     BudgetColumn,
     BudgetEditorItem,
 } from "@repo/shared/budget/editor-types";
 import { DEFAULT_BUDGET_COLUMNS } from "@repo/shared/budget/editor-types";
 import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
+import type { Dispatch, JSX, SetStateAction } from "react";
 import {
     createContext,
     type ReactNode,
@@ -19,7 +21,6 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
-
 import {
     applyBudgetBulkAction,
     type BudgetBulkAction,
@@ -39,7 +40,6 @@ import {
 } from "@/lib/wealth/budget-editor";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { useUnsavedBudget } from "@/lib/wealth/use-unsaved-budget";
-
 import { LoadState } from "../shared/load-state";
 import { Notice } from "../shared/notice";
 
@@ -47,15 +47,73 @@ const BudgetPlanContext = createContext<ReturnType<
     typeof useBudgetPlan
 > | null>(null);
 
-const BudgetEditContext = createContext<ReturnType<
-    typeof useBudgetEditSession
-> | null>(null);
+const BudgetEditContext = createContext<BudgetEditSession | null>(null);
 
-function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
+/** Own the page's plan subscription while server-composed slots remain children. */
+export const BudgetPlanProvider = ({
+    children,
+}: {
+    children: ReactNode;
+}): JSX.Element => {
+    const query = useBudgetPlan();
+    const editor = useBudgetEditSession(query);
+
+    return (
+        <BudgetPlanContext.Provider value={query}>
+            <BudgetEditContext.Provider value={editor}>
+                {children}
+            </BudgetEditContext.Provider>
+        </BudgetPlanContext.Provider>
+    );
+};
+
+type BudgetEditSession = {
+    draft: BudgetDraft | null;
+    setDraft: Dispatch<SetStateAction<BudgetDraft | null>>;
+    preview: AllocationPlan | undefined;
+    tablePlan: AllocationPlan | undefined;
+    retainedGroups: ReadonlySet<string>;
+    dirty: boolean;
+    saving: boolean;
+    error: string | null;
+    setError: Dispatch<SetStateAction<string | null>>;
+    setModalItem: Dispatch<SetStateAction<BudgetEditorItem | null>>;
+    setModalDirty: Dispatch<SetStateAction<boolean>>;
+    setInvalidAmount: (key: string, invalid: boolean) => void;
+    selectedItems: BudgetEditorItem[];
+    selectedKeys: Set<string>;
+    bulkMessage: string | null;
+    selectItems: (keys: string[], checked: boolean) => void;
+    bulkAction: (action: BudgetBulkAction) => void;
+    editing: boolean;
+    visibleColumns: BudgetColumn[];
+    savingColumns: boolean;
+    beginEdit: () => void;
+    finishEdit: () => void;
+    cancelEdit: () => void;
+    archiveItem: (sourceKey: string) => void;
+    updateItem: (item: BudgetEditorItem) => void;
+    updateRule: (rule: BillMatchingRule) => void;
+    save: () => Promise<void>;
+    saveColumns: (next: BudgetColumn[]) => Promise<void>;
+};
+
+/**
+ * Keeps unsaved rows, rule edits and column changes coordinated with the last fetched plan.
+ *
+ * @param query - The shared budget query used to start and rebase drafts.
+ *
+ * @returns The editable draft, derived previews and save actions.
+ */
+const useBudgetEditSession = (
+    query: ReturnType<typeof useBudgetPlan>,
+): BudgetEditSession => {
     const saveCommand = useBudgetPlanCommand();
     const [draft, setDraft] = useState<BudgetDraft | null>(null);
     const [selection, setSelection] = useState<string[]>([]);
     const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+
+    // Resolve selection against the current draft so removed rows leave the bulk actions
     const selectedSourceKeys = new Set(selection);
     const selectedItems =
         draft?.items.filter((item) => selectedSourceKeys.has(item.sourceKey)) ??
@@ -79,8 +137,15 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
     const [error, setError] = useState<string | null>(null);
     const [columns, setColumns] = useState<BudgetColumn[] | null>(null);
     const [savingColumns, setSavingColumns] = useState(false);
+
+    // Retain a request ID alongside its payload for safe retries of the same save
     const request = useRef<{ body: string; id: string } | null>(null);
-    const resetEditSession = () => {
+
+    /**
+     * Clears the draft, selection and pending request identity together when an edit session
+     * ends.
+     */
+    const resetEditSession = (): void => {
         setDraft(null);
         setSelection([]);
         setBulkMessage(null);
@@ -155,7 +220,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         selectedItems,
         selectedKeys,
         bulkMessage,
-        selectItems(keys: string[], checked: boolean) {
+        /** Updates selection for keys still present in the draft. */
+        selectItems: (keys: string[], checked: boolean): void => {
             if (!draft || saving) return;
             const available = new Set(
                 draft.items.map((item) => item.sourceKey),
@@ -173,7 +239,9 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             );
             setBulkMessage(null);
         },
-        bulkAction(action: BudgetBulkAction) {
+
+        /** Applies changes to the selected draft items and clears selection after deletion. */
+        bulkAction: (action: BudgetBulkAction): void => {
             if (!draft || saving || !selectedItems.length) return;
             const next = applyBudgetBulkAction(
                 draft,
@@ -196,7 +264,9 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             query.data?.editor?.visibleColumns ??
             DEFAULT_BUDGET_COLUMNS,
         savingColumns,
-        beginEdit() {
+
+        /** Starts editing from the latest plan while retaining an already-open draft. */
+        beginEdit: (): void => {
             const plan = query.data;
             if (!plan || saving || savingColumns) return;
             setDraft(
@@ -207,7 +277,9 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             setBulkMessage(null);
             setError(null);
         },
-        finishEdit() {
+
+        /** Confirms discard when the editing session has unsaved changes. */
+        finishEdit: (): void => {
             if (saving) return;
             if (
                 dirty &&
@@ -216,10 +288,12 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 return;
             resetEditSession();
         },
-        cancelEdit() {
+        cancelEdit: (): void => {
             if (!saving) resetEditSession();
         },
-        archiveItem(sourceKey: string) {
+
+        /** Stages an archive and removes the item from the selection. */
+        archiveItem: (sourceKey: string): void => {
             if (saving || savingColumns) return;
             setDraft((current) => {
                 const next =
@@ -240,7 +314,9 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             setBulkMessage(null);
             setError(null);
         },
-        updateItem(item: BudgetEditorItem) {
+
+        /** Stages a changed item, creating a draft from the saved plan when needed. */
+        updateItem: (item: BudgetEditorItem): void => {
             if (saving) return;
             setDraft((current) =>
                 current
@@ -253,7 +329,9 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                       : null,
             );
         },
-        updateRule(rule: BillMatchingRule) {
+
+        /** Keeps one draft matching rule for each budget item's source key. */
+        updateRule: (rule: BillMatchingRule): void => {
             if (saving) return;
             setDraft((current) =>
                 current
@@ -269,13 +347,17 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                     : current,
             );
         },
-        async save() {
+
+        /** Persists the draft and keeps unsaved changes available after a partial response. */
+        save: async (): Promise<void> => {
             if (!draft || saving || invalidAmounts.length) return;
             if (!draftChanged(draft)) {
                 resetEditSession();
 
                 return;
             }
+
+            // Send the changed records with the plan revision on which the draft was based
             const payload = {
                 action: "items.save" as const,
                 expectedRevision: draft.base.editor?.revision ?? "initial",
@@ -289,6 +371,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 deletedBudgetIds: draft.deletedBudgetIds,
                 visibleColumns: draft.visibleColumns,
             };
+
+            // Reuse the request identity when retrying the same payload
             const body = JSON.stringify(payload);
             if (request.current?.body !== body)
                 request.current = { body, id: crypto.randomUUID() };
@@ -312,6 +396,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 });
                 const result = await promise;
                 setColumns(draft.visibleColumns);
+
+                // Rebase on successful writes so only the failed changes remain in the draft
                 if (result && "failures" in result && result.failures.length) {
                     setDraft(rebaseBudgetDraft(draft, result));
                     request.current = null;
@@ -342,7 +428,9 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 setSaving(false);
             }
         },
-        async saveColumns(next: BudgetColumn[]) {
+
+        /** Applies column changes to an active draft or saves them immediately outside editing. */
+        saveColumns: async (next: BudgetColumn[]): Promise<void> => {
             if (saving || savingColumns) return;
             if (draft) {
                 setDraft((current) =>
@@ -377,39 +465,43 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             }
         },
     };
-}
+};
 
-/** Own the page's plan subscription while server-composed slots remain children. */
-export function BudgetPlanProvider({ children }: { children: ReactNode }) {
-    const query = useBudgetPlan();
-    const editor = useBudgetEditSession(query);
-
-    return (
-        <BudgetPlanContext.Provider value={query}>
-            <BudgetEditContext.Provider value={editor}>
-                {children}
-            </BudgetEditContext.Provider>
-        </BudgetPlanContext.Provider>
-    );
-}
-
-export function useBudgetEditor() {
+/**
+ * Provides the shared editing session to budget rows and controls.
+ *
+ * @returns The active budget editor.
+ *
+ * @throws If called outside the budget plan provider.
+ */
+export const useBudgetEditor = (): BudgetEditSession => {
     const editor = useContext(BudgetEditContext);
     if (!editor)
         throw new Error("Budget editor must be inside BudgetPlanProvider");
 
     return editor;
-}
+};
 
-export function useBudgetPagePlan() {
+/**
+ * Reuses the budget plan query started by the provider.
+ *
+ * @returns The shared budget query, including its loading and error state.
+ *
+ * @throws If called outside the budget plan provider.
+ */
+export const useBudgetPagePlan = (): ReturnType<typeof useBudgetPlan> => {
     const query = useContext(BudgetPlanContext);
     if (!query)
         throw new Error("Budget content must be inside BudgetPlanProvider");
 
     return query;
-}
+};
 
-export function BudgetPlanContent({ children }: { children: ReactNode }) {
+export const BudgetPlanContent = ({
+    children,
+}: {
+    children: ReactNode;
+}): JSX.Element => {
     const query = useBudgetPagePlan();
     if (!query.data)
         return (
@@ -430,7 +522,8 @@ export function BudgetPlanContent({ children }: { children: ReactNode }) {
                     </Button>
                 </Notice>
             )}
+
             {children}
         </>
     );
-}
+};

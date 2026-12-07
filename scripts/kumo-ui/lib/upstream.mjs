@@ -9,7 +9,6 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-
 import {
     EXCLUDE_DESCRIPTION,
     EXCLUDED_DIRECTORY_NAMES,
@@ -62,12 +61,7 @@ const FILTERS = JSON.stringify({
 /** Fingerprint of the include/exclude rules; changes invalidate caches. */
 const FILTER_FINGERPRINT = sha512(FILTERS);
 
-/**
- * Verify an old snapshot or filter configuration so upgrades remain available offline.
- * @param {string} text - Serialized cache entry or filter settings.
- * @returns {string} The original SHA-256 digest in lowercase hex.
- */
-const legacyDigest = (text) => createHash("sha256").update(text).digest("hex");
+const DEFAULT_NPM_REGISTRY = "https://registry.npmjs.org/";
 
 /** Environment that keeps git non-interactive and locale-stable. */
 const GIT_ENV = Object.freeze({
@@ -99,6 +93,15 @@ const GIT_CONFIG = Object.freeze([
     "-c",
     "protocol.version=2",
 ]);
+
+/**
+ * Verifies legacy cache entries so upgrades remain available offline.
+ *
+ * @param {string} text - Serialized cache entry or filter settings.
+ *
+ * @returns {string} The original SHA-256 digest in lowercase hex.
+ */
+const legacyDigest = (text) => createHash("sha256").update(text).digest("hex");
 
 /**
  * Run git and throw a descriptive {@link ToolError} on failure.
@@ -185,9 +188,13 @@ const isRetryableHttpError = (error) => {
  * @returns {Promise<{ distTags: Record<string, string>, versions: string[] }>}
  */
 const fetchRegistryMetadata = async (signal) => {
-    const registry = (
-        process.env.npm_config_registry || "https://registry.npmjs.org/"
-    ).replace(/\/+$/, "");
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: npm and pnpm pass the registry to this standalone CLI outside Turbo.
+    const registryOverride = process.env.npm_config_registry;
+
+    const registry = (registryOverride || DEFAULT_NPM_REGISTRY).replace(
+        /\/+$/,
+        "",
+    );
     const url = `${registry}/${PACKAGE_NAME.replace("/", "%2f")}`;
 
     return withRetry(

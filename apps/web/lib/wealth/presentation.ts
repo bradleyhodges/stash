@@ -1,13 +1,5 @@
-import type { Budget, Frequency, Goal, Snapshot } from "./types";
+import type { Frequency, Goal, Snapshot } from "./types";
 
-const ANNUAL_PERIODS: Record<Frequency, number> = {
-    week: 52,
-    fortnight: 26,
-    month: 12,
-    "two-months": 6,
-    quarter: 4,
-    year: 1,
-};
 const _FREQUENCY_LABELS: Record<Frequency, string> = {
     week: "Weekly",
     fortnight: "Fortnightly",
@@ -23,67 +15,6 @@ export const FREQUENCY_LABELS_SINGULAR: Record<Frequency, string> = {
     "two-months": "Two months",
     quarter: "Quarter",
     year: "Year",
-};
-
-/** Annualised monthly averages, not a forecast of which bills fall in a month. */
-export function monthlyAmount(item: Budget) {
-    return (item.amount * ANNUAL_PERIODS[item.frequency]) / 12;
-}
-
-/** Keep currencies separate when grouping the records visible on a page. */
-export function budgetGroups(items: Budget[]) {
-    const groups = new Map<
-        string,
-        {
-            key: string;
-            frequency: Frequency;
-            currency: string;
-            items: Budget[];
-            monthly: number;
-        }
-    >();
-    for (const item of items) {
-        const key = `${item.frequency}:${item.currency}`;
-        const group = groups.get(key) ?? {
-            key,
-            frequency: item.frequency,
-            currency: item.currency,
-            items: [],
-            monthly: 0,
-        };
-        group.items.push(item);
-        group.monthly += monthlyAmount(item);
-        groups.set(key, group);
-    }
-
-    return [...groups.values()].sort(
-        (a, b) =>
-            ANNUAL_PERIODS[b.frequency] - ANNUAL_PERIODS[a.frequency] ||
-            a.currency.localeCompare(b.currency),
-    );
-}
-
-/** Same-currency plan totals use all loaded items, independent of view filters. */
-export const budgetOverview = (items: Budget[], currency = "AUD") => {
-    const included = items.filter((item) => item.currency === currency);
-    const income = included
-        .filter((item) => item.direction === "income")
-        .reduce((sum, item) => sum + monthlyAmount(item), 0);
-    const expenses = included
-        .filter((item) => item.direction === "expense")
-        .sort((a, b) => monthlyAmount(b) - monthlyAmount(a));
-    const spending = expenses.reduce(
-        (sum, item) => sum + monthlyAmount(item),
-        0,
-    );
-
-    return {
-        income,
-        spending,
-        surplus: income - spending,
-        expenses,
-        excluded: items.length - included.length,
-    };
 };
 
 /** Dates are local calendar dates; reaching the target takes precedence over its deadline. */

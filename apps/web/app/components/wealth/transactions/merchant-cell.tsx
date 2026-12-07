@@ -1,10 +1,9 @@
 "use client";
 
 import { IconCornerDownRight } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import type { Transaction } from "@/lib/transactions/types";
-
 import { BankLogo } from "../shared/bank-logo";
 import { Status } from "../shared/status";
 import { transactionDescription } from "./description";
@@ -12,11 +11,17 @@ import { MerchantDialog } from "./merchant-dialog";
 import { MerchantLogo } from "./merchant-logo";
 import { TransactionTitle } from "./title";
 
-export function TransactionMerchantCell({
+/**
+ * Shows a merchant detail action only when the record represents a merchant rather than a
+ * transfer.
+ *
+ * @param props - The transaction represented in the cell.
+ */
+export const TransactionMerchantCell = ({
     transaction: row,
 }: {
     transaction: Transaction;
-}) {
+}): JSX.Element => {
     const description = transactionDescription(row.description);
     const [merchantOpen, setMerchantOpen] = useState(false);
     const showMerchant =
@@ -117,4 +122,4 @@ export function TransactionMerchantCell({
             )}
         </>
     );
-}
+};

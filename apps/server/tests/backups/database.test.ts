@@ -15,21 +15,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { test } from "node:test";
-
 import {
     dumpDatabase,
     withDatabaseEnvironment,
 } from "../../src/services/backups/database.js";
 import { runBackupProcess } from "../../src/services/backups/process.js";
 
-const hasProcDescriptors = () =>
+const hasProcDescriptors = (): false | Promise<boolean> =>
     process.platform === "linux" &&
     stat("/proc/self/fd").then(
         (entry) => entry.isDirectory(),
         () => false,
     );
 
-const hasSharedMemory = () =>
+const hasSharedMemory = (): Promise<boolean> =>
     access("/dev/shm", constants.W_OK)
         .then(() => statfs("/dev/shm"))
         .then(

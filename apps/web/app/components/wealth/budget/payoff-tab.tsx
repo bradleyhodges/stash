@@ -4,6 +4,7 @@ import type {
     LoanPayoffDetails,
     PayoffProjection,
 } from "@repo/database/budget/loan-payoff";
+import { Button } from "@repo/design-system/components/button";
 import {
     Area,
     EvilAreaChart,
@@ -15,20 +16,18 @@ import {
     ChartTooltip,
     ChartTooltipContent,
 } from "@repo/design-system/components/evilcharts/ui/tooltip";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Slider } from "@repo/design-system/components/slider";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { useMemo, useState } from "react";
-
 import {
     budgetPayoffComparison,
     payoffDuration,
 } from "@/lib/wealth/budget-payoff";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
-
 import { MoneyField } from "../forms/number-field";
 
-const series = {
+const PAYOFF_SERIES = {
     minimum: {
         label: "Minimum",
         colors: { light: ["var(--muted-foreground)"] },
@@ -40,16 +39,8 @@ const series = {
     proposed: { label: "New budget", colors: { light: ["var(--primary)"] } },
 };
 
-function payoffLabel(projection: PayoffProjection | null) {
-    if (!projection) return "Unavailable";
-    if (projection.status === "not-repaying") return "Not paying down";
-    if (projection.status === "beyond-horizon") return "Over 50 years";
-
-    return payoffDuration(projection.months ?? 0);
-}
-
 /** The comparison is a preview; the parent owns the budget draft and its dirty guard. */
-export function BudgetPayoffTab({
+export const BudgetPayoffTab = ({
     loan,
     asOf,
     currency,
@@ -63,7 +54,7 @@ export function BudgetPayoffTab({
     savedExtra: number;
     extra: number;
     onChange: (value: number) => void;
-}) {
+}): JSX.Element => {
     const [amountDraft, setAmountDraft] = useState<{
         text: string;
         amount: number;
@@ -156,6 +147,7 @@ export function BudgetPayoffTab({
                                                 i % 5 !== 0 && "h-0.5",
                                             )}
                                         />
+
                                         <span
                                             className={cn(
                                                 i % 5 !== 0 && "opacity-0",
@@ -184,17 +176,39 @@ export function BudgetPayoffTab({
             />
         </div>
     );
-}
+};
+
+/**
+ * Formats the payoff timeline or describes why a date cannot be projected.
+ *
+ * @param projection - The simulated payoff result, if available.
+ *
+ * @returns The label for the scenario table.
+ */
+const payoffLabel = (projection: PayoffProjection | null): string => {
+    if (!projection) return "Unavailable";
+    if (projection.status === "not-repaying") return "Not paying down";
+    if (projection.status === "beyond-horizon") return "Over 50 years";
+
+    return payoffDuration(projection.months ?? 0);
+};
 
 type PayoffComparison = ReturnType<typeof budgetPayoffComparison>;
 interface PayoffScenarioRow {
-    key: keyof typeof series;
+    key: keyof typeof PAYOFF_SERIES;
     label: string;
     payment: number | null;
     projection: PayoffProjection | null;
 }
 
-function payoffSliderMaximum(loan: LoanPayoffDetails) {
+/**
+ * Chooses a useful extra-payment slider range from the balance and loan terms.
+ *
+ * @param loan - The balance and rate inputs for the comparison.
+ *
+ * @returns A rounded upper limit for the slider.
+ */
+const payoffSliderMaximum = (loan: LoanPayoffDetails): number => {
     const sliderMax = Math.floor(
         loan.balance === null
             ? 1_000_000_000
@@ -214,9 +228,15 @@ function payoffSliderMaximum(loan: LoanPayoffDetails) {
             : Math.round(sliderMax / 100) * 100;
 
     return sliderMaxValue;
-}
+};
 
-function PayoffResults({
+/**
+ * Compares minimum, saved and proposed payments and calls out a payoff after the loan's
+ * maturity.
+ *
+ * @param props - The loan, comparison and editable extra-payment amount.
+ */
+const PayoffResults = ({
     loan,
     comparison,
     asOf,
@@ -230,7 +250,7 @@ function PayoffResults({
     currency: string;
     extra: number;
     onChange: (value: number) => void;
-}) {
+}) => {
     const rows = [
         {
             key: "minimum",
@@ -279,28 +299,34 @@ function PayoffResults({
                         currency={currency}
                         rows={rows}
                     />
+
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs sm:text-sm">
                             <caption className="sr-only">
                                 Monthly payment, payoff time and remaining
                                 interest for each scenario
                             </caption>
+
                             <thead className="text-kumo-subtle">
                                 <tr className="border-b border-kumo-line">
                                     <th className="py-2 font-medium">
                                         Payment
                                     </th>
+
                                     <th className="px-2 py-2 text-right font-medium">
                                         Monthly
                                     </th>
+
                                     <th className="px-2 py-2 text-right font-medium">
                                         Paid off in
                                     </th>
+
                                     <th className="py-2 text-right font-medium">
                                         Interest
                                     </th>
                                 </tr>
                             </thead>
+
                             <tbody>
                                 {rows.map((row) => (
                                     <tr
@@ -317,9 +343,9 @@ function PayoffResults({
                                                     className="w-4 shrink-0 border-t-2"
                                                     style={{
                                                         borderColor:
-                                                            series[row.key]
-                                                                .colors
-                                                                .light[0],
+                                                            PAYOFF_SERIES[
+                                                                row.key
+                                                            ].colors.light[0],
                                                         borderTopStyle:
                                                             row.key ===
                                                             "minimum"
@@ -327,12 +353,15 @@ function PayoffResults({
                                                                 : "solid",
                                                     }}
                                                 />
+
                                                 {row.label}
                                             </span>
                                         </th>
+
                                         <td className="px-2 text-right tabular-nums">
                                             {money(row.payment, currency)}
                                         </td>
+
                                         <td
                                             className="px-2 text-right tabular-nums"
                                             title={
@@ -346,6 +375,7 @@ function PayoffResults({
                                         >
                                             {payoffLabel(row.projection)}
                                         </td>
+
                                         <td className="text-right tabular-nums">
                                             {row.projection?.interest ===
                                                 null || !row.projection
@@ -361,6 +391,7 @@ function PayoffResults({
                             </tbody>
                         </table>
                     </div>
+
                     {savings !== null && Math.abs(savings) >= 1 && (
                         <p className="text-sm">
                             {money(Math.abs(savings), currency, true)}{" "}
@@ -368,12 +399,14 @@ function PayoffResults({
                             than your saved budget.
                         </p>
                     )}
+
                     {comparison.proposed?.status === "not-repaying" && (
                         <p role="status" className="text-sm text-destructive">
                             This payment does not cover the estimated monthly
                             interest. The balance will not pay down.
                         </p>
                     )}
+
                     {loan.minimumMonthlyPayment !== null &&
                         comparison.proposedPayment <
                             loan.minimumMonthlyPayment && (
@@ -387,12 +420,14 @@ function PayoffResults({
                                 per month.
                             </p>
                         )}
+
                     {aboveMaturity && (
                         <p className="text-sm text-kumo-subtle">
                             At this rate, payoff would extend beyond the loan's{" "}
                             {dateLabel(loan.loanEndDate)} end date.
                         </p>
                     )}
+
                     <PayoffSuggestions
                         loan={loan}
                         comparison={comparison}
@@ -405,9 +440,9 @@ function PayoffResults({
             <PayoffAssumptions loan={loan} currency={currency} />
         </>
     );
-}
+};
 
-function PayoffBalanceChart({
+const PayoffBalanceChart = ({
     comparison,
     asOf,
     currency,
@@ -417,7 +452,7 @@ function PayoffBalanceChart({
     asOf: string;
     currency: string;
     rows: readonly PayoffScenarioRow[];
-}) {
+}) => {
     const axisFormatter = useMemo(
         () =>
             new Intl.NumberFormat("en-AU", {
@@ -435,7 +470,7 @@ function PayoffBalanceChart({
             className="space-y-3"
         >
             <EvilAreaChart
-                config={series}
+                config={PAYOFF_SERIES}
                 data={comparison.chart}
                 animationType="none"
                 className="aspect-auto h-52 w-full sm:h-60"
@@ -450,6 +485,7 @@ function PayoffBalanceChart({
                 }}
             >
                 <Grid vertical={false} />
+
                 <XAxis
                     dataKey="month"
                     type="number"
@@ -462,6 +498,7 @@ function PayoffBalanceChart({
                         )
                     }
                 />
+
                 <YAxis
                     width={54}
                     domain={[0, comparison.ceiling]}
@@ -470,6 +507,7 @@ function PayoffBalanceChart({
                         axisFormatter.format(Number(value))
                     }
                 />
+
                 <ChartTooltip
                     content={
                         <ChartTooltipContent
@@ -489,9 +527,11 @@ function PayoffBalanceChart({
                             formatter={(value, name) => (
                                 <div className="flex w-full justify-between gap-5">
                                     <span>
-                                        {series[name as keyof typeof series]
-                                            ?.label ?? name}
+                                        {PAYOFF_SERIES[
+                                            name as keyof typeof PAYOFF_SERIES
+                                        ]?.label ?? name}
                                     </span>
+
                                     <span className="font-medium tabular-nums">
                                         {money(Number(value), currency)}
                                     </span>
@@ -500,6 +540,7 @@ function PayoffBalanceChart({
                         />
                     }
                 />
+
                 {rows.map((row) => (
                     <Area
                         key={row.key}
@@ -517,14 +558,15 @@ function PayoffBalanceChart({
                     />
                 ))}
             </EvilAreaChart>
+
             <figcaption className="text-xs text-kumo-subtle">
                 Remaining balance · next {payoffDuration(comparison.horizon)}
             </figcaption>
         </figure>
     );
-}
+};
 
-function PayoffSuggestions({
+const PayoffSuggestions = ({
     loan,
     comparison,
     currency,
@@ -536,194 +578,199 @@ function PayoffSuggestions({
     currency: string;
     extra: number;
     onChange: (value: number) => void;
-}) {
-    return (
-        <>
-            {" "}
-            {loan.balance !== null &&
-                loan.balance > 0 &&
-                comparison.suggestionBase > 0 && (
-                    <section
-                        className="space-y-2 border-t border-kumo-line pt-4"
-                        aria-label="Payment comparisons"
-                    >
-                        <p className="text-sm font-medium">
-                            Try a higher payment
-                        </p>
-                        <p className="text-xs text-kumo-subtle">
-                            Compared with{" "}
-                            {money(comparison.suggestionBase, currency)} per
-                            month, the higher of your saved payment and minimum.
-                        </p>
-                        <table className="w-full text-left text-xs sm:text-sm">
-                            <thead className="text-kumo-subtle">
-                                <tr>
-                                    <th className="py-2 font-medium">
-                                        Increase
-                                    </th>
-                                    <th className="py-2 text-right font-medium">
-                                        Monthly
-                                    </th>
-                                    <th className="px-2 py-2 text-right font-medium">
-                                        Paid off in
-                                    </th>
-                                    <th className="py-2 text-right font-medium">
-                                        Interest saved*
-                                    </th>
+}) => (
+    <>
+        {" "}
+        {loan.balance !== null &&
+            loan.balance > 0 &&
+            comparison.suggestionBase > 0 && (
+                <section
+                    className="space-y-2 border-t border-kumo-line pt-4"
+                    aria-label="Payment comparisons"
+                >
+                    <p className="text-sm font-medium">Try a higher payment</p>
+
+                    <p className="text-xs text-kumo-subtle">
+                        Compared with{" "}
+                        {money(comparison.suggestionBase, currency)} per month,
+                        the higher of your saved payment and minimum.
+                    </p>
+
+                    <table className="w-full text-left text-xs sm:text-sm">
+                        <thead className="text-kumo-subtle">
+                            <tr>
+                                <th className="py-2 font-medium">Increase</th>
+
+                                <th className="py-2 text-right font-medium">
+                                    Monthly
+                                </th>
+
+                                <th className="px-2 py-2 text-right font-medium">
+                                    Paid off in
+                                </th>
+
+                                <th className="py-2 text-right font-medium">
+                                    Interest saved*
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {comparison.suggestions.map((suggestion) => (
+                                <tr
+                                    key={suggestion.percent}
+                                    className="border-t border-kumo-line"
+                                >
+                                    <td className="py-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={suggestion.extra > 1e9}
+                                            aria-pressed={
+                                                extra === suggestion.extra
+                                            }
+                                            aria-label={`Use ${suggestion.percent}% higher payment: ${money(suggestion.payment, currency)} per month`}
+                                            onClick={() =>
+                                                onChange(suggestion.extra)
+                                            }
+                                        >
+                                            +{suggestion.percent}%
+                                        </Button>
+                                    </td>
+
+                                    <td className="text-right tabular-nums">
+                                        {money(suggestion.payment, currency)}
+                                    </td>
+
+                                    <td className="px-2 text-right tabular-nums">
+                                        {payoffLabel(suggestion.projection)}
+                                    </td>
+
+                                    <td className="text-right tabular-nums">
+                                        {comparison.minimum?.interest != null &&
+                                        suggestion.projection?.interest != null
+                                            ? money(
+                                                  Math.max(
+                                                      0,
+                                                      comparison.minimum
+                                                          .interest -
+                                                          suggestion.projection
+                                                              .interest,
+                                                  ),
+                                                  currency,
+                                                  true,
+                                              )
+                                            : "—"}
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                {comparison.suggestions.map((suggestion) => (
-                                    <tr
-                                        key={suggestion.percent}
-                                        className="border-t border-kumo-line"
-                                    >
-                                        <td className="py-1">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={
-                                                    suggestion.extra > 1e9
-                                                }
-                                                aria-pressed={
-                                                    extra === suggestion.extra
-                                                }
-                                                aria-label={`Use ${suggestion.percent}% higher payment: ${money(suggestion.payment, currency)} per month`}
-                                                onClick={() =>
-                                                    onChange(suggestion.extra)
-                                                }
-                                            >
-                                                +{suggestion.percent}%
-                                            </Button>
-                                        </td>
-                                        <td className="text-right tabular-nums">
-                                            {money(
-                                                suggestion.payment,
-                                                currency,
-                                            )}
-                                        </td>
-                                        <td className="px-2 text-right tabular-nums">
-                                            {payoffLabel(suggestion.projection)}
-                                        </td>
-                                        <td className="text-right tabular-nums">
-                                            {comparison.minimum?.interest !=
-                                                null &&
-                                            suggestion.projection?.interest !=
-                                                null
-                                                ? money(
-                                                      Math.max(
-                                                          0,
-                                                          comparison.minimum
-                                                              .interest -
-                                                              suggestion
-                                                                  .projection
-                                                                  .interest,
-                                                      ),
-                                                      currency,
-                                                      true,
-                                                  )
-                                                : "—"}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        <p className="text-xs text-kumo-subtle">
-                            *Against the minimum payment, at the current rate.
-                        </p>
-                    </section>
-                )}
-        </>
-    );
-}
+                            ))}
+                        </tbody>
+                    </table>
 
-function PayoffAssumptions({
+                    <p className="text-xs text-kumo-subtle">
+                        *Against the minimum payment, at the current rate.
+                    </p>
+                </section>
+            )}
+    </>
+);
+
+const PayoffAssumptions = ({
     loan,
     currency,
 }: {
     loan: LoanPayoffDetails;
     currency: string;
-}) {
-    return (
-        <details className="border-t border-kumo-line pt-3 text-xs leading-relaxed text-kumo-subtle">
-            <summary className="cursor-pointer py-1 font-medium text-foreground">
-                Loan details & estimate assumptions
-            </summary>
-            <div className="space-y-2 pt-2">
-                <p>
-                    Monthly estimate using today's balance and rate, with no
-                    future borrowing.{" "}
-                    {loan.repaymentType === null
-                        ? "Assumes principal-and-interest repayments. "
-                        : ""}
-                    Actual daily interest, fees, rate changes and repayment
-                    timing will differ.{" "}
-                    {loan.offsetEnabled
-                        ? "This loan supports an offset; offset savings are not included. "
-                        : ""}
-                    Extra repayments may have limits or fees, especially on
-                    fixed loans.
-                </p>
-                <p>
-                    {loan.rateSource === "bank"
-                        ? "Synced lender rate"
-                        : "Rate from Liabilities"}
-                    {loan.observedAt
-                        ? ` · loan details updated ${dateLabel(loan.observedAt)}`
-                        : ""}
-                    {loan.balanceObservedAt
-                        ? ` · balance updated ${dateLabel(loan.balanceObservedAt)}`
-                        : ""}
-                    .
-                </p>
-                <p>
-                    Original loan: {money(loan.originalAmount, currency)}
-                    {loan.loanEndDate
-                        ? ` · loan end date: ${dateLabel(loan.loanEndDate)}`
-                        : ""}
-                    .
-                </p>
-                <p>
-                    Changing the budget does not instruct your bank to change
-                    repayments.
-                </p>
-            </div>
-        </details>
-    );
-}
+}) => (
+    <details className="border-t border-kumo-line pt-3 text-xs leading-relaxed text-kumo-subtle">
+        <summary className="cursor-pointer py-1 font-medium text-foreground">
+            Loan details & estimate assumptions
+        </summary>
 
-function PayoffLoanDetails({
-    loan,
-    currency,
-}: {
-    loan: LoanPayoffDetails;
-    currency: string;
-}) {
-    return (
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <span className="text-kumo-subtle">
-                Remaining balance{" "}
-                <strong className="ml-1 font-medium text-foreground tabular-nums">
-                    {money(loan.balance, currency)}
-                </strong>
-            </span>
-            <span className="text-kumo-subtle">
-                {loan.annualRate === null
-                    ? "Rate unavailable"
-                    : `${percent(loan.annualRate * 100, 2)} p.a.${loan.rateType === "VARIABLE" ? " · variable" : loan.rateType === "FIXED" ? " · fixed" : ""}`}
-            </span>
+        <div className="space-y-2 pt-2">
+            <p>
+                Monthly estimate using today's balance and rate, with no future
+                borrowing.{" "}
+                {loan.repaymentType === null
+                    ? "Assumes principal-and-interest repayments. "
+                    : ""}
+                Actual daily interest, fees, rate changes and repayment timing
+                will differ.{" "}
+                {loan.offsetEnabled
+                    ? "This loan supports an offset; offset savings are not included. "
+                    : ""}
+                Extra repayments may have limits or fees, especially on fixed
+                loans.
+            </p>
+
+            <p>
+                {loan.rateSource === "bank"
+                    ? "Synced lender rate"
+                    : "Rate from Liabilities"}
+                {loan.observedAt
+                    ? ` · loan details updated ${dateLabel(loan.observedAt)}`
+                    : ""}
+                {loan.balanceObservedAt
+                    ? ` · balance updated ${dateLabel(loan.balanceObservedAt)}`
+                    : ""}
+                .
+            </p>
+
+            <p>
+                Original loan: {money(loan.originalAmount, currency)}
+                {loan.loanEndDate
+                    ? ` · loan end date: ${dateLabel(loan.loanEndDate)}`
+                    : ""}
+                .
+            </p>
+
+            <p>
+                Changing the budget does not instruct your bank to change
+                repayments.
+            </p>
         </div>
-    );
-}
+    </details>
+);
 
-function payoffInterestSavings(
+const PayoffLoanDetails = ({
+    loan,
+    currency,
+}: {
+    loan: LoanPayoffDetails;
+    currency: string;
+}) => (
+    <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="text-kumo-subtle">
+            Remaining balance{" "}
+            <strong className="ml-1 font-medium text-foreground tabular-nums">
+                {money(loan.balance, currency)}
+            </strong>
+        </span>
+
+        <span className="text-kumo-subtle">
+            {loan.annualRate === null
+                ? "Rate unavailable"
+                : `${percent(loan.annualRate * 100, 2)} p.a.${loan.rateType === "VARIABLE" ? " · variable" : loan.rateType === "FIXED" ? " · fixed" : ""}`}
+        </span>
+    </div>
+);
+
+/**
+ * Compares projected interest only when both scenarios have a total.
+ *
+ * @param saved - The projection for the currently saved payments.
+ * @param proposed - The projection for the proposed payments.
+ *
+ * @returns The reduction in interest, or null if either total is unavailable.
+ */
+const payoffInterestSavings = (
     saved: PayoffProjection | null,
     proposed: PayoffProjection | null,
-) {
+): number | null => {
     const savedInterest = saved?.interest ?? null;
     const proposedInterest = proposed?.interest ?? null;
 
     return savedInterest === null || proposedInterest === null
         ? null
         : savedInterest - proposedInterest;
-}
+};

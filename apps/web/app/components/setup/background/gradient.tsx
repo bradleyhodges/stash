@@ -1,5 +1,5 @@
 import { cn } from "@repo/design-system/lib/utils";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, JSX } from "react";
 
 export interface MeshGradientProps extends ComponentProps<"div"> {
     /**
@@ -38,30 +38,6 @@ const ORB =
     "mesh-gradient-orb animate-mesh-gradient-drift motion-reduce:[animation-play-state:paused]";
 
 /**
- * The variables the props set, `colors` repeated to four; a prop left out
- * writes nothing, so the stylesheet's default (or yours) applies.
- */
-const layerVars = (
-    speed: number | undefined,
-    intensity: MeshGradientProps["intensity"],
-    colors: string[] = [],
-) =>
-    ({
-        "--mesh-gradient-speed":
-            speed === undefined ? undefined : String(speed),
-        "--mesh-gradient-strength":
-            intensity === undefined ? undefined : STRENGTH[intensity],
-        ...Object.fromEntries(
-            colors.length === 0
-                ? []
-                : [1, 2, 3, 4].map((n) => [
-                      `--mesh-gradient-color-${n}`,
-                      colors[(n - 1) % colors.length],
-                  ]),
-        ),
-    }) as CSSProperties;
-
-/**
  * Four large color orbs, one held in each corner, overlapping into one
  * continuous mesh of color, drifting and breathing so slowly you barely
  * see them move: the soft gradient look of many product pages. Each orb
@@ -81,7 +57,7 @@ const layerVars = (
  * @cssvar --mesh-gradient-speed The drift's speed, a multiplier (`1`).
  * @cssvar --mesh-gradient-strength The orbs' strength, a multiplier of their alpha (`1`).
  */
-export const MeshGradient = (props: MeshGradientProps) => {
+export const MeshGradient = (props: MeshGradientProps): JSX.Element => {
     const {
         colors,
         grain = true,
@@ -114,20 +90,48 @@ export const MeshGradient = (props: MeshGradientProps) => {
                     className={cn(ORB, "mesh-gradient-orb-1")}
                     data-slot="mesh-gradient-orb"
                 />
+
                 <span
                     className={cn(ORB, "mesh-gradient-orb-2")}
                     data-slot="mesh-gradient-orb"
                 />
+
                 <span
                     className={cn(ORB, "mesh-gradient-orb-3")}
                     data-slot="mesh-gradient-orb"
                 />
+
                 <span
                     className={cn(ORB, "mesh-gradient-orb-4")}
                     data-slot="mesh-gradient-orb"
                 />
             </div>
+
             {children}
         </div>
     );
 };
+
+/**
+ * The variables the props set, `colors` repeated to four; a prop left out
+ * writes nothing, so the stylesheet's default (or yours) applies.
+ */
+const layerVars = (
+    speed: number | undefined,
+    intensity: MeshGradientProps["intensity"],
+    colors: string[] = [],
+) =>
+    ({
+        "--mesh-gradient-speed":
+            speed === undefined ? undefined : String(speed),
+        "--mesh-gradient-strength":
+            intensity === undefined ? undefined : STRENGTH[intensity],
+        ...Object.fromEntries(
+            colors.length === 0
+                ? []
+                : [1, 2, 3, 4].map((n) => [
+                      `--mesh-gradient-color-${n}`,
+                      colors[(n - 1) % colors.length],
+                  ]),
+        ),
+    }) as CSSProperties;

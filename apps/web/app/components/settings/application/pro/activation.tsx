@@ -1,8 +1,8 @@
+import { Button } from "@repo/design-system/components/button";
 import {
     createDialogHandle,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     licenseKeySchema,
     proActivationTransportMessage,
@@ -106,6 +106,7 @@ type Feedback =
 const ActivationForm = ({
     busy,
     activate,
+    onClose,
     ...dialogControl
 }: ActivationFormProps & EntryDialogControl): ReactElement => {
     const errorId = useId();
@@ -117,9 +118,11 @@ const ActivationForm = ({
      * Submit once, preserving a masked draft on recoverable errors.
      *
      * @param replace - Whether the administrator selected the replacement action.
+     *
+     * @returns Whether activation succeeded and the dialog can close.
      */
-    const submit = async (replace: boolean): Promise<void> => {
-        if (busy || replace !== replacing) return;
+    const submit = async (replace: boolean): Promise<boolean> => {
+        if (busy || replace !== replacing) return false;
 
         // Use the same key format as setup before requesting an encryption recipient
         const parsed = licenseKeySchema.safeParse(key.trim());
@@ -130,7 +133,7 @@ const ActivationForm = ({
                     "Enter a 25-character product key, with or without hyphens.",
             });
 
-            return;
+            return false;
         }
 
         setFeedback(null);
@@ -143,6 +146,8 @@ const ActivationForm = ({
                 kind: "success",
                 message: "Stash Pro activation confirmed.",
             });
+
+            return true;
         } catch (cause) {
             // Only an explicit conflict may expose the replacement action
             if (
@@ -151,7 +156,7 @@ const ActivationForm = ({
             ) {
                 setFeedback({ kind: "replace" });
 
-                return;
+                return false;
             }
 
             setFeedback({
@@ -161,6 +166,9 @@ const ActivationForm = ({
                     "Stash couldn't confirm activation. Refresh the status before trying the same key again.",
                 ),
             });
+
+            // Keep the dialog open so the administrator can retry the masked draft
+            return false;
         }
     };
 
@@ -176,8 +184,11 @@ const ActivationForm = ({
                     icon={<IconKey className="size-4" />}
                 />
             }
-            onSubmit={(_form: FormData, _requestId: string) => {
-                return submit(false);
+            onSubmit={() => submit(false)}
+            onClose={() => {
+                setKey("");
+                setFeedback(null);
+                onClose?.();
             }}
             className="space-y-4"
             footerAside={

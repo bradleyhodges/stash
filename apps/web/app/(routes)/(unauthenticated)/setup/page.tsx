@@ -1,12 +1,12 @@
+import "animate.css";
 import StashLogoBlack from "@repo/design-system/branding/stash/logo@white.svg";
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
-
+import { SetupSteps } from "@/app/components/setup";
 import { SetupBackground } from "@/app/components/setup/background";
 import { SetupFooter } from "@/app/components/setup/footer";
-import { SetupSteps } from "@/app/components/setup/steps";
 
 import { SetupForm } from "./form";
 

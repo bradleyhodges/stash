@@ -2,40 +2,61 @@
 
 import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
 import type { InstanceConfigPatch } from "@repo/database/instance-config/schema";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    type UseMutationResult,
+    type UseQueryResult,
+    useMutation,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-
 import { useCsrf } from "@/app/context/csrf-provider";
-import { useVersion } from "@/app/hooks/queries/useVersion";
-
+import { useVersion } from "@/app/hooks/queries/use-version";
 import { postSettingsMutation } from "../auth/settings-credential-client";
 import {
     settingsAccessDenied,
     settingsResponse,
 } from "../notifications/settings-response";
 
-const queryKey = ["instance-config"] as const;
+const CONFIG_QUERY_KEY = ["instance-config"] as const;
+const CONFIG_ENDPOINT = "/api/admin/instance-config";
+const CONFIG_STALE_TIME_MS = 30_000;
 
-export const useInstanceVersion = (_enabled: boolean) => useVersion();
+const CURRENCY_QUERY_KEYS = [
+    ["wealth"],
+    ["budget-plan"],
+    ["transactions", "insights"],
+] as const;
 
-export function useInstanceConfig() {
-    return useQuery({
-        queryKey,
+export const useInstanceVersion = (
+    _enabled: boolean,
+): ReturnType<typeof useVersion> => useVersion();
+
+export const useInstanceConfig = (): UseQueryResult<InstanceConfigState> =>
+    useQuery({
+        queryKey: CONFIG_QUERY_KEY,
         queryFn: async ({ signal }) =>
             settingsResponse<InstanceConfigState>(
-                await fetch("/api/admin/instance-config", {
+                await fetch(CONFIG_ENDPOINT, {
                     signal,
                     cache: "no-store",
                 }),
                 "Application settings could not be loaded",
             ),
-        staleTime: 30_000,
+        staleTime: CONFIG_STALE_TIME_MS,
         retry: false,
     });
-}
 
-/** Only changed settings are submitted; successful responses contain credential presence, never values. */
-export function useInstanceConfigMutation() {
+/**
+ * Saves a versioned instance patch and updates caches governed by that configuration.
+ *
+ * @returns The mutation used by the settings form, with revoked access clearing protected caches.
+ */
+export const useInstanceConfigMutation = (): UseMutationResult<
+    InstanceConfigState,
+    Error,
+    InstanceConfigPatch
+> => {
     const router = useRouter();
     const { csrfToken } = useCsrf();
     const client = useQueryClient();
@@ -43,30 +64,27 @@ export function useInstanceConfigMutation() {
     return useMutation({
         mutationFn: async (input: InstanceConfigPatch) =>
             postSettingsMutation<InstanceConfigState>(
-                "/api/admin/instance-config",
+                CONFIG_ENDPOINT,
                 "instance-settings",
                 input,
                 csrfToken,
                 "Application settings could not be saved",
             ),
         onSuccess: async (state, input) => {
-            await client.cancelQueries({ queryKey });
-            client.setQueryData(queryKey, state);
+            // Prevent an older settings read from replacing the confirmed patch
+            await client.cancelQueries({ queryKey: CONFIG_QUERY_KEY });
+            client.setQueryData(CONFIG_QUERY_KEY, state);
+
             if (input.values?.currency !== undefined) {
-                // Abort pre-change reads before refreshing the public currency context.
-                const reports = [
-                    ["wealth"],
-                    ["budget-plan"],
-                    ["transactions", "insights"],
-                ] as const;
+                // Cancel requests still using the previous currency before refreshing the public context
                 await Promise.all(
-                    reports.map((queryKey) =>
+                    CURRENCY_QUERY_KEYS.map((queryKey) =>
                         client.cancelQueries({ queryKey }),
                     ),
                 );
-                // Refetch only after the new currency key is mounted by the refreshed layout.
+                // Let the refreshed layout mount queries for the new currency before refetching
                 await Promise.all(
-                    reports.map((queryKey) =>
+                    CURRENCY_QUERY_KEYS.map((queryKey) =>
                         client.invalidateQueries({
                             queryKey,
                             refetchType: "none",
@@ -74,6 +92,7 @@ export function useInstanceConfigMutation() {
                     ),
                 );
             }
+
             router.refresh();
             await Promise.all([
                 client.invalidateQueries({
@@ -86,14 +105,15 @@ export function useInstanceConfigMutation() {
         },
         onError: async (error) => {
             if (!settingsAccessDenied(error)) return;
+
             await Promise.all([
-                client.cancelQueries({ queryKey }),
+                client.cancelQueries({ queryKey: CONFIG_QUERY_KEY }),
                 client.cancelQueries({ queryKey: ["application-settings"] }),
             ]);
             await Promise.all([
-                client.resetQueries({ queryKey }),
+                client.resetQueries({ queryKey: CONFIG_QUERY_KEY }),
                 client.resetQueries({ queryKey: ["application-settings"] }),
             ]);
         },
     });
-}
+};

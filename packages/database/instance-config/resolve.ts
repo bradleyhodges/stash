@@ -15,6 +15,7 @@ import {
 const env = keys();
 
 type Environment = Readonly<Record<string, string | undefined>>;
+
 export interface StoredInstanceConfig {
     version: number;
     updated_at: string;
@@ -31,18 +32,30 @@ export class InstanceConfigError extends Error {
     }
 }
 
-/** Resolve explicit environment overrides without coercing false or zero away. */
-export function applyEnvironmentOverrides(
+/**
+ * Applies deployment overrides to the stored instance configuration.
+ *
+ * @param stored - The validated saved configuration.
+ * @param environment - Explicit environment strings, which take precedence over runtime defaults.
+ *
+ * @returns A validated configuration with values coerced according to their fields.
+ *
+ * @throws {InstanceConfigError} If an override is invalid or the combined settings conflict.
+ */
+export const applyEnvironmentOverrides = (
     stored: InstanceConfig,
     environment: Environment = process.env,
-): InstanceConfig {
-    environment = { ...env, ...environment };
+): InstanceConfig => {
+    const effectiveEnvironment: Environment = { ...env, ...environment };
     const values: Record<string, unknown> = { ...stored };
     const defaults = instanceConfigFields.parse({});
+
     for (const key of instanceConfigKeys) {
         const name = configEnvironmentName(key);
-        const raw = environment[name];
+        const raw = effectiveEnvironment[name];
         if (raw === undefined) continue;
+
+        // Parse explicit false and zero as overrides and reject ambiguous value strings
         let value: unknown = raw;
         if (typeof defaults[key] === "boolean") {
             if (raw !== "true" && raw !== "false")
@@ -59,10 +72,13 @@ export function applyEnvironmentOverrides(
                 );
             value = Number(raw);
         }
+
         if (!instanceConfigFields.shape[key].safeParse(value).success)
             throw new InstanceConfigError(`Invalid ${name} configuration`, 503);
         values[key] = value;
     }
+
+    // Check cross-field constraints again after individual overrides have been applied
     const result = instanceConfigSchema.safeParse(values);
     if (!result.success)
         throw new InstanceConfigError(
@@ -71,15 +87,28 @@ export function applyEnvironmentOverrides(
         );
 
     return result.data;
-}
+};
+
+export type InstanceConfigState = {
+    version: number;
+    updatedAt: string;
+    values: PublicInstanceConfig;
+    overrides: Record<InstanceConfigKey, boolean>;
+    secrets: Record<SecretConfigKey, { configured: boolean; saved: boolean }>;
+};
 
 /** Only nonsecret values and credential presence may cross the admin API boundary. */
-export function publicInstanceConfig(
+export const publicInstanceConfig = (
     stored: StoredInstanceConfig,
     environment: Environment = process.env,
-) {
-    environment = { ...env, ...environment };
-    const effective = applyEnvironmentOverrides(stored.values, environment);
+): InstanceConfigState => {
+    const effectiveEnvironment: Environment = { ...env, ...environment };
+    const effective = applyEnvironmentOverrides(
+        stored.values,
+        effectiveEnvironment,
+    );
+
+    // Keep values and presence indicators in separate projections so credentials stay private
     const values = Object.fromEntries(
         instanceConfigKeys
             .filter((key) => !isSecretConfigKey(key))
@@ -88,7 +117,7 @@ export function publicInstanceConfig(
     const overrides = Object.fromEntries(
         instanceConfigKeys.map((key) => [
             key,
-            environment[configEnvironmentName(key)] !== undefined,
+            effectiveEnvironment[configEnvironmentName(key)] !== undefined,
         ]),
     ) as Record<InstanceConfigKey, boolean>;
     const secrets = Object.fromEntries(
@@ -105,5 +134,4 @@ export function publicInstanceConfig(
         overrides,
         secrets,
     };
-}
-export type InstanceConfigState = ReturnType<typeof publicInstanceConfig>;
+};

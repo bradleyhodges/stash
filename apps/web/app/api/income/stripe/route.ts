@@ -26,7 +26,6 @@ import { credentialEnvelope } from "@repo/shared/recovery-key-transport.ts";
 import { isSecureOrigin } from "@repo/shared/secure-origin.ts";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
@@ -37,14 +36,28 @@ import {
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
 export const runtime = "nodejs";
-const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
-const recipients = createCredentialRecipients({ sourceLimit: 4 });
-const stripeSecret = z.strictObject({
+
+const PRIVATE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    Vary: "Cookie",
+};
+
+const CONNECT_PURPOSE = "stripe-connect";
+const RECIPIENT_SOURCE_LIMIT = 4;
+const STORED_KEY_TIMEOUT_MS = 10_000;
+const PROVIDER_VERIFICATION_TIMEOUT_MS = 25_000;
+
+const recipients = createCredentialRecipients({
+    sourceLimit: RECIPIENT_SOURCE_LIMIT,
+});
+
+const stripeSecretSchema = z.strictObject({
     key: z
         .string()
         .max(320)
         .refine(isRestrictedKey, "Use a restricted Stripe key"),
 });
+
 const commandSchema = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("prepare-connect") }),
     z.strictObject({
@@ -57,10 +70,18 @@ const commandSchema = z.discriminatedUnion("action", [
     }),
 ]);
 
-/** Only explicit connection verification contacts Stripe; all ordinary portal reads use the cache. */
+/**
+ * Issues sealed credential recipients, verifies explicit connections and handles local Stripe actions.
+ *
+ * @param request - The request carrying the action and browser-bound CSRF proof.
+ *
+ * @returns A recipient, command success or a private error.
+ */
 export const POST = async (request: NextRequest): Promise<NextResponse> => {
     try {
         const user = await requireWealthUser();
+
+        // Check browser-bound proof before reading any Stripe command body
         const csrf = request.cookies.get(CSRF_COOKIE_NAME)?.value;
         if (
             !csrf ||
@@ -75,6 +96,8 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 "Use a restricted Stripe key and a valid connection",
                 400,
             );
+
+        // Keep disconnect available even after an administrator disables Stripe
         const command = parsed.data;
         if (
             command.action !== "disconnect" &&
@@ -84,6 +107,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 "Stripe is disabled by the administrator",
                 409,
             );
+
         if (
             command.action === "prepare-connect" ||
             command.action === "connect"
@@ -93,6 +117,8 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                     "The administrator must configure STASH_ENCRYPTION_KEY before connecting Stripe",
                     503,
                 );
+
+            // Bind the exchange to the current user and browser, and require a secure origin for new keys
             const owner = `${user}:${csrf}`;
             if (
                 (command.action === "prepare-connect" || command.sealedKey) &&
@@ -106,7 +132,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
             if (command.action === "prepare-connect") {
                 const recipient = await recipients.issue(
                     owner,
-                    "stripe-connect",
+                    CONNECT_PURPOSE,
                     request.signal,
                     user,
                 );
@@ -116,15 +142,17 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                         429,
                     );
 
-                return NextResponse.json(recipient, { headers });
+                return NextResponse.json(recipient, {
+                    headers: PRIVATE_HEADERS,
+                });
             }
 
             let key: string | undefined;
             if (command.sealedKey) {
-                // Consume the recipient only for the browser and owner that requested it.
+                // Consume the recipient only for the browser and owner that requested it
                 const opened = await recipients.open(
                     owner,
-                    "stripe-connect",
+                    CONNECT_PURPOSE,
                     command.sealedKey,
                 );
                 if (opened.status === "expired")
@@ -132,7 +160,8 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                         "The Stripe key exchange expired. Try again",
                         409,
                     );
-                const secret = stripeSecret.safeParse(
+
+                const secret = stripeSecretSchema.safeParse(
                     opened.status === "opened" ? opened.value : null,
                 );
                 if (!secret.success)
@@ -143,6 +172,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 key = secret.data.key;
             }
 
+            // Authorize the attempt before loading a saved key or contacting Stripe
             await authorizeStripeAttempt(user);
             if (!key) {
                 let stored: { stripe_api_key: string | null } | null;
@@ -150,7 +180,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                     stored = await queryOne<{ stripe_api_key: string | null }>(
                         getDatabase(),
                         sql`select stripe_api_key from ${user_preferencesInStash} where "user" = ${user} limit 1`,
-                        AbortSignal.timeout(10_000),
+                        AbortSignal.timeout(STORED_KEY_TIMEOUT_MS),
                     );
                 } catch {
                     throw new WealthAccessError(
@@ -158,24 +188,28 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                         503,
                     );
                 }
+
                 const value = stored?.stripe_api_key;
                 if (!value)
                     throw new WealthAccessError(
                         "Enter your restricted Stripe key",
                         400,
                     );
-                // Support keys entered directly into the existing preference field during setup.
+                // Keep compatibility with restricted keys first entered in the setup preference field
                 key = isRestrictedKey(value)
                     ? value
                     : decryptStripeKey(value, user);
             }
+
+            // Verify account and transaction-read access before persisting the encrypted key
             const provider = createStripeReader(key, configuredFetch);
             const signal = AbortSignal.any([
                 request.signal,
-                AbortSignal.timeout(25_000),
+                AbortSignal.timeout(PROVIDER_VERIFICATION_TIMEOUT_MS),
             ]);
             const account = await provider.account(signal);
             await provider.list(0, Math.floor(Date.now() / 1000), null, signal);
+
             await connectStripe(user, {
                 accountId: account.id,
                 name: account.name,
@@ -183,6 +217,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 encryptedKey: encryptStripeKey(key, user),
             });
         } else {
+            // Sync and disconnect operate on the owner's existing connection
             if (command.action === "sync")
                 await requestStripeSync(
                     user,
@@ -195,13 +230,17 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 );
         }
 
-        return NextResponse.json({ success: true }, { headers });
+        return NextResponse.json(
+            { success: true },
+            { headers: PRIVATE_HEADERS },
+        );
     } catch (error) {
         if (error instanceof WealthAccessError || error instanceof DomainError)
             return NextResponse.json(
                 { error: error.message },
-                { status: error.status, headers },
+                { status: error.status, headers: PRIVATE_HEADERS },
             );
+
         if (error instanceof StripeReadError)
             return NextResponse.json(
                 {
@@ -216,16 +255,17 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 },
                 {
                     status: error.code === "stripe_rate_limited" ? 429 : 502,
-                    headers,
+                    headers: PRIVATE_HEADERS,
                 },
             );
+
         reportWealthFailure("stripe_request", error);
 
         return NextResponse.json(
             {
                 error: "Unable to access the saved Stripe connection. Check the encryption configuration or replace its key",
             },
-            { status: 503, headers },
+            { status: 503, headers: PRIVATE_HEADERS },
         );
     }
 };

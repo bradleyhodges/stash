@@ -1,24 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-    budgetGroups,
-    budgetOverview,
-    goalProgress,
-    monthlyAmount,
-    snapshotSeries,
-} from "./presentation";
-import type { Budget, Goal, Snapshot } from "./types";
+import { goalProgress, snapshotSeries } from "./presentation";
+import type { Goal, Snapshot } from "./types";
 
-const budget = (overrides: Partial<Budget> = {}): Budget => ({
-    id: "1",
-    name: "Rent",
-    direction: "expense",
-    amount: 120,
-    currency: "AUD",
-    frequency: "month",
-    nextDue: "2026-10-09",
-    ...overrides,
-});
 const goal = (overrides: Partial<Goal> = {}): Goal => ({
     id: "1",
     name: "Deposit",
@@ -44,53 +28,6 @@ const snapshot = (
 });
 
 describe("wealth presentation", () => {
-    it("normalises payment frequencies and keeps currencies separate", () => {
-        expect(monthlyAmount(budget({ amount: 120, frequency: "year" }))).toBe(
-            10,
-        );
-        expect(monthlyAmount(budget({ amount: 120, frequency: "week" }))).toBe(
-            520,
-        );
-        expect(
-            monthlyAmount(budget({ amount: 120, frequency: "fortnight" })),
-        ).toBe(260);
-        expect(
-            monthlyAmount(budget({ amount: 120, frequency: "quarter" })),
-        ).toBe(40);
-        const groups = budgetGroups([
-            budget(),
-            budget({ id: "2", currency: "USD" }),
-            budget({ id: "3", frequency: "year" }),
-            budget({ id: "4" }),
-        ]);
-        expect(groups.map((group) => [group.key, group.monthly])).toEqual([
-            ["month:AUD", 240],
-            ["month:USD", 120],
-            ["year:AUD", 10],
-        ]);
-    });
-    it("calculates an AUD-only plan and sorts expenses without mutating the input", () => {
-        const items = [
-            budget(),
-            budget({ id: "salary", direction: "income", amount: 1000 }),
-            budget({ id: "overseas", amount: 9999, currency: "USD" }),
-            budget({ id: "2", amount: 500 }),
-        ];
-        const result = budgetOverview(items);
-        expect(result).toMatchObject({
-            income: 1000,
-            spending: 620,
-            surplus: 380,
-            excluded: 1,
-        });
-        expect(result.expenses.map((item) => item.id)).toEqual(["2", "1"]);
-        expect(items.map((item) => item.id)).toEqual([
-            "1",
-            "salary",
-            "overseas",
-            "2",
-        ]);
-    });
     it("uses factual deadline boundaries and caps progress when savings exceed the target", () => {
         expect(goalProgress(goal(), "2026-10-09")).toEqual({
             percent: 50,

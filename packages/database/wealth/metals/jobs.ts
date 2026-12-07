@@ -7,8 +7,17 @@ import type {
 import { inTransaction } from "../../transaction";
 import { claimMetalRequest, recordMetalPrice } from "./repository";
 
+const METALS = ["XAU", "XAG", "XPT"] as const;
+
+type MetalSyncResult = {
+    updated: number;
+    failed: number;
+    skipped: number;
+    status: "partial" | "complete";
+};
+
 /** Each daily attempt is committed before fetch; failures never spend quota on automatic retries. */
-export async function syncMetalPrices({
+export const syncMetalPrices = async ({
     signal,
     readPrice,
     reportFailure,
@@ -28,19 +37,23 @@ export async function syncMetalPrices({
             stage: "fetch" | "save";
         },
     ) => void;
-}) {
-    let updated = 0,
-        failed = 0,
-        skipped = 0;
-    for (const metal of ["XAU", "XAG", "XPT"] as const) {
+}): Promise<MetalSyncResult> => {
+    let updated = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const metal of METALS) {
         signal.throwIfAborted();
         const request = await inTransaction((sql) =>
             claimMetalRequest(sql, metal),
         );
         if (!request) {
             skipped++;
+
             continue;
         }
+
+        // Fetch outside the transaction since the attempt already counts against quota
         let stage: "fetch" | "save" = "fetch";
         try {
             const quote = await readPrice(metal, request.currency, signal);
@@ -68,6 +81,6 @@ export async function syncMetalPrices({
         updated,
         failed,
         skipped,
-        status: failed ? ("partial" as const) : ("complete" as const),
+        status: failed ? "partial" : "complete",
     };
-}
+};

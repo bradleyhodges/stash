@@ -1,6 +1,6 @@
 import { recoveryTransportMessage } from "@repo/setup/recovery";
 
-const failures = {
+const PUBLIC_FAILURES = {
     insecure_recovery_transport: {
         status: 400,
         message: recoveryTransportMessage,
@@ -32,9 +32,10 @@ const failures = {
 /** Fixed public messages; filesystem paths and cryptographic errors never cross the API. */
 export class BackupError extends Error {
     readonly status: number;
-    constructor(readonly code: keyof typeof failures) {
-        super(failures[code].message);
+
+    constructor(readonly code: keyof typeof PUBLIC_FAILURES) {
+        super(PUBLIC_FAILURES[code].message);
         this.name = "BackupError";
-        this.status = failures[code].status;
+        this.status = PUBLIC_FAILURES[code].status;
     }
 }

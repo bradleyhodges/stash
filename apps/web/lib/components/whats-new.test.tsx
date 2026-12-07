@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { WhatsNewAutoOpen } from "../../app/components/settings/application/whats-new";
-import { WHATS_NEW_KEY } from "../../app/hooks/queries/useWhatsNew";
+import { WHATS_NEW_KEY } from "../../app/hooks/queries/use-whats-new";
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));

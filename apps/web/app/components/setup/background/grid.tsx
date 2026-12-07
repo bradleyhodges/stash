@@ -1,4 +1,10 @@
-export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
+import type { JSX } from "react";
+
+export const Grid01 = ({
+    fillOpacity = 0.3,
+}: {
+    fillOpacity?: number;
+}): JSX.Element => {
     // Square opacity is a 73% reduction of the fill opacity
     const squareOpacity = fillOpacity - fillOpacity * 0.73;
 
@@ -18,6 +24,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint0_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -25,6 +32,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint1_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -32,6 +40,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint2_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -39,6 +48,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint3_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -46,6 +56,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint4_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -53,6 +64,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint5_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -60,6 +72,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint6_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -67,6 +80,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint7_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -74,6 +88,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint8_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -81,6 +96,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint9_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -88,6 +104,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint10_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -95,6 +112,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint11_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -102,6 +120,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="url(#paint12_linear_3005_4084)"
                 fillOpacity={fillOpacity}
             />
+
             <rect
                 width="50.7536"
                 height="51.5982"
@@ -109,6 +128,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="#B2B2B2"
                 fillOpacity={squareOpacity}
             />
+
             <rect
                 width="50.756"
                 height="51.5985"
@@ -116,6 +136,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                 fill="#B2B2B2"
                 fillOpacity={squareOpacity}
             />
+
             <defs>
                 <linearGradient
                     id="paint0_linear_3005_4084"
@@ -126,8 +147,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint1_linear_3005_4084"
                     x1="277.872"
@@ -137,8 +160,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint2_linear_3005_4084"
                     x1="277.872"
@@ -148,8 +173,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint3_linear_3005_4084"
                     x1="277.872"
@@ -159,8 +186,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint4_linear_3005_4084"
                     x1="277.872"
@@ -170,8 +199,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint5_linear_3005_4084"
                     x1="277.872"
@@ -181,8 +212,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint6_linear_3005_4084"
                     x1="277.872"
@@ -192,8 +225,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint7_linear_3005_4084"
                     x1="277.872"
@@ -203,8 +238,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint8_linear_3005_4084"
                     x1="277.872"
@@ -214,8 +251,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint9_linear_3005_4084"
                     x1="277.872"
@@ -225,8 +264,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint10_linear_3005_4084"
                     x1="277.872"
@@ -236,8 +277,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint11_linear_3005_4084"
                     x1="277.872"
@@ -247,8 +290,10 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
+
                 <linearGradient
                     id="paint12_linear_3005_4084"
                     x1="277.872"
@@ -258,6 +303,7 @@ export const Grid01 = ({ fillOpacity = 0.3 }: { fillOpacity?: number }) => {
                     gradientUnits="userSpaceOnUse"
                 >
                     <stop stopColor="#B2B2B2" />
+
                     <stop offset="1" stopColor="#B2B2B2" stopOpacity="0" />
                 </linearGradient>
             </defs>

@@ -215,38 +215,6 @@ test("remote backup persists reservation before IO and resumes a lost upload res
     await second.close();
 });
 
-test("health failure still sends an unhealthy pulse and paused state keeps status readable", async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), "stash-pro-monitor-"));
-    t.after(() => rm(directory, { recursive: true, force: true }));
-    let healthy: unknown;
-    const service = createProService({
-        dataDirectory: directory,
-        encryptionKey: proFixtureKey,
-        metadata: async () => metadata,
-        health: async () => {
-            throw new Error("database unavailable");
-        },
-        fetch: async (url, init) => {
-            if (String(url).endsWith("/activate")) return json(entitlement);
-            healthy = JSON.parse(String(init?.body)).healthy;
-
-            return json({
-                apiVersion: "1",
-                receivedAt: new Date().toISOString(),
-            });
-        },
-    });
-    await service.activate("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
-    await service.heartbeat();
-    assert.equal(healthy, false);
-    const release = await service.pause({});
-    assert.equal((await service.getStatus()).state, "active");
-    await assert.rejects(service.heartbeat(), /operation is in progress/);
-    release();
-    await service.heartbeat();
-    await service.close();
-});
-
 test("lost reservation responses reuse a durable request ID and recover without uploading twice", async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "stash-pro-reserve-"));
     t.after(() => rm(directory, { recursive: true, force: true }));

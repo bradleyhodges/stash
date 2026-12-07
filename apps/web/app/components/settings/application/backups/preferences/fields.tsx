@@ -14,6 +14,12 @@ type BackupSettingsFieldsProps = {
     onChange: (key: keyof BackupChanges, value: boolean) => void;
 };
 
+/**
+ * Shows the effective backup settings and requires encryption and a confirmed entitlement
+ * for remote copies.
+ *
+ * @param props - Saved preferences, the current draft and its update callback.
+ */
 export const BackupSettingsFields = ({
     settings,
     values,

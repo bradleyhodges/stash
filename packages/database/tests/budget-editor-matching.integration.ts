@@ -1,8 +1,5 @@
-/** Migration and every fixture are rolled back together; no persistent schema changes. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { billMatchingCommandSchema } from "@repo/shared/budget-matching/schemas";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
@@ -14,40 +11,49 @@ import {
 import { writeBillMatchingInTransaction } from "../budget-matching/write";
 import { inTransaction, transactionClient } from "../transaction";
 
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Verifies the budget editor and matching rules against migrated PostgreSQL and rolls back the fixtures. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const db = transactionClient(),
         rollback = Symbol("rollback");
     let checked = false;
     try {
         try {
             await inTransaction(async (sql) => {
-                const [installed] = await sql<
-                    { table: string | null }[]
-                >`select to_regclass('stash.budget_editor_state')::text as table`;
-                if (!installed.table)
-                    await sql.unsafe(
-                        await readFile(
-                            "../setup/supabase/migrations/20261012043021_budget_editor_and_matching.sql",
-                            "utf8",
-                        ),
-                    );
+                // Both native tables require RLS, private ACLs and CRUD access for the runtime
                 const grants = await sql<
                     {
+                        name: string;
                         rls: boolean;
-                        anon: boolean;
-                        authenticated: boolean;
-                        service: boolean;
+                        public_access: boolean;
+                        runtime_access: boolean;
                     }[]
-                >`select c.relrowsecurity as rls,has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') as anon,has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') as authenticated,has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE') as service from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('budget_editor_state','budget_matching_rule')`;
-                assert.equal(grants.length, 2);
+                >`
+                    select c.relname as name, c.relrowsecurity as rls,
+                        exists (
+                            select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as permission
+                            where permission.grantee = 0
+                        ) as public_access,
+                        has_table_privilege(current_user, c.oid, 'SELECT')
+                            and has_table_privilege(current_user, c.oid, 'INSERT')
+                            and has_table_privilege(current_user, c.oid, 'UPDATE')
+                            and has_table_privilege(current_user, c.oid, 'DELETE') as runtime_access
+                    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                    where n.nspname = 'stash' and c.relkind = 'r'
+                        and c.relname in ('budget_editor_state', 'budget_matching_rule')
+                    order by c.relname`;
+                assert.deepEqual(
+                    grants.map((grant) => grant.name),
+                    ["budget_editor_state", "budget_matching_rule"],
+                );
                 for (const grant of grants)
-                    assert.deepEqual(Object.values(grant), [
-                        true,
-                        false,
-                        false,
-                        true,
-                    ]);
+                    assert.deepEqual(
+                        [grant.rls, grant.public_access, grant.runtime_access],
+                        [true, false, true],
+                        grant.name,
+                    );
+
                 const user = randomUUID(),
                     other = randomUUID(),
                     account = fromPublicId(
@@ -695,7 +701,8 @@ async function main() {
     } finally {
         await db.end({ timeout: 2 });
     }
-}
+};
+
 main().catch((error) => {
     console.error(error);
     process.exitCode = 1;

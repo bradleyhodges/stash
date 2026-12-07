@@ -2,12 +2,18 @@
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
+import type { JSX } from "react";
 import { type ComponentProps, useId, useState } from "react";
-
 import { FieldLayout, type FieldLayoutProps } from "./field-layout";
 import { FieldError, useFieldBinding } from "./form-state";
 
-export function FormCheckbox({
+/**
+ * Registers the checked value with the shared form and optionally wraps it in a labelled
+ * row.
+ *
+ * @param props - Controlled or default checkbox state, validation rules and layout.
+ */
+export const FormCheckbox = ({
     label,
     checked,
     defaultChecked = false,
@@ -22,7 +28,7 @@ export function FormCheckbox({
     advanced = false,
     ...props
 }: ComponentProps<typeof Checkbox> &
-    Omit<FieldLayoutProps, "id" | "children" | "optional">) {
+    Omit<FieldLayoutProps, "id" | "children" | "optional">): JSX.Element => {
     const generatedId = useId();
     const id = providedId ?? generatedId;
     const [local, setLocal] = useState(defaultChecked);
@@ -84,7 +90,8 @@ export function FormCheckbox({
             advanced={advanced}
         >
             {checkbox}
+
             <FieldError id={`${id}-error`} message={binding.error} />
         </FieldLayout>
     );
-}
+};

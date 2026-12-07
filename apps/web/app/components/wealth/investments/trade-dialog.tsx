@@ -1,12 +1,11 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconArrowsExchange, IconPlus } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Holding, InvestmentKind } from "@/lib/wealth/types";
-
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -15,13 +14,13 @@ import { MoneyField, NumberField } from "../forms/number-field";
 import { SelectField } from "../forms/select-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
-import { investmentLabels } from "./format";
+import { INVESTMENT_LABELS } from "./format";
 import { HoldingSummary } from "./holding-summary";
 
-export function TradeDialog({
+export const TradeDialog = ({
     holding,
     ...control
-}: { holding?: Holding } & EntryDialogControl) {
+}: { holding?: Holding } & EntryDialogControl): JSX.Element => {
     const save = useWealthCommand();
     const [section, setSection] = useState("holding");
 
@@ -112,6 +111,7 @@ export function TradeDialog({
                             maxLength={160}
                             required
                         />
+
                         <FormGrid>
                             <Field
                                 name="symbol"
@@ -120,13 +120,14 @@ export function TradeDialog({
                                 maxLength={32}
                                 required
                             />
+
                             <SelectField
                                 name="type"
                                 label="Holding type"
                                 defaultValue="etf"
                                 required
                             >
-                                {Object.entries(investmentLabels).map(
+                                {Object.entries(INVESTMENT_LABELS).map(
                                     ([value, label]) => (
                                         <option key={value} value={value}>
                                             {label}
@@ -135,10 +136,12 @@ export function TradeDialog({
                                 )}
                             </SelectField>
                         </FormGrid>
+
                         <CurrencyField />
                     </FormSection>
                 </ViewTabsPanel>
             )}
+
             {holding ? (
                 <TradeFields holding={holding} />
             ) : (
@@ -148,62 +151,65 @@ export function TradeDialog({
             )}
         </EntryDialog>
     );
-}
+};
 
-function TradeFields({ holding }: { holding?: Holding }) {
-    return (
-        <div className="space-y-6">
-            <FormSection title="Trade details">
-                <FormGrid>
-                    <SelectField
-                        name="side"
-                        label="Trade type"
-                        defaultValue="buy"
-                        required
-                    >
-                        <option value="buy">Buy</option>
-                        {holding && <option value="sell">Sell</option>}
-                    </SelectField>
-                    <Field
-                        name="date"
-                        label="Trade date"
-                        type="date"
-                        defaultValue={today()}
-                        max={today()}
-                        required
-                    />
-                </FormGrid>
-                <FormGrid>
-                    <NumberField
-                        name="units"
-                        label="Units"
-                        decimals={8}
-                        min="0.00000001"
-                        max="1000000000"
-                        inputMode="decimal"
-                        required
-                    />
-                    <NumberField
-                        name="price"
-                        label="Price per unit"
-                        decimals={8}
-                        min="0.00000001"
-                        inputMode="decimal"
-                        required
-                    />
-                </FormGrid>
-            </FormSection>
-            <FormSection
-                title="Costs"
-                description="Enter fees in the trade currency, separate from the price per unit."
-            >
-                <MoneyField
-                    currency={holding?.currency}
-                    name="fees"
-                    label="Brokerage and fees"
-                    defaultValue={0}
+const TradeFields = ({ holding }: { holding?: Holding }) => (
+    <div className="space-y-6">
+        <FormSection title="Trade details">
+            <FormGrid>
+                <SelectField
+                    name="side"
+                    label="Trade type"
+                    defaultValue="buy"
+                    required
+                >
+                    <option value="buy">Buy</option>
+
+                    {holding && <option value="sell">Sell</option>}
+                </SelectField>
+
+                <Field
+                    name="date"
+                    label="Trade date"
+                    type="date"
+                    defaultValue={today()}
+                    max={today()}
+                    required
                 />
-            </FormSection>
-        </div>
-    );
-}
+            </FormGrid>
+
+            <FormGrid>
+                <NumberField
+                    name="units"
+                    label="Units"
+                    decimals={8}
+                    min="0.00000001"
+                    max="1000000000"
+                    inputMode="decimal"
+                    required
+                />
+
+                <NumberField
+                    name="price"
+                    label="Price per unit"
+                    decimals={8}
+                    min="0.00000001"
+                    inputMode="decimal"
+                    required
+                />
+            </FormGrid>
+        </FormSection>
+
+        <FormSection
+            title="Costs"
+            description="Enter fees in the trade currency, separate from the price per unit."
+        >
+            <MoneyField
+                currency={holding?.currency}
+                name="fees"
+                label="Brokerage and fees"
+                defaultValue={0}
+            />
+        </FormSection>
+    </div>
+);

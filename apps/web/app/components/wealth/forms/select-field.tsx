@@ -25,6 +25,7 @@ import {
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
+import type { JSX } from "react";
 import {
     Children,
     cloneElement,
@@ -35,252 +36,12 @@ import {
     useRef,
     useState,
 } from "react";
-
 import { FieldLayout } from "./field-layout";
 import {
     FieldError,
     useFieldBinding,
     useFieldErrorReporter,
 } from "./form-state";
-
-interface SelectFieldHelp {
-    label: string;
-    hint?: string;
-    help?: string;
-    showLabel?: boolean;
-    orientation?: "vertical" | "horizontal";
-    hintClassName?: string;
-}
-interface Choice {
-    label: string;
-    value: string | null;
-    disabled?: boolean;
-    icon?: ReactNode;
-    content?: ReactNode;
-}
-type SelectFieldProps = Omit<
-    SelectRootProps<string | null>,
-    "children" | "items" | "value" | "defaultValue" | "onValueChange"
-> &
-    SelectFieldHelp & {
-        children?: ReactNode;
-        items?: Choice[];
-        className?: string;
-        containerClassName?: string;
-        triggerContainerClassName?: string;
-        renderItem?: (item: Choice) => ReactNode;
-        value?: string | number | null;
-        defaultValue?: string | number | null;
-        onValueChange?: (value: string) => void;
-        rejectClassNames?: boolean;
-        onFieldError?: (error: string) => void;
-        onFieldErrorCleared?: () => void;
-        suppressErrorMessage?: boolean;
-        advanced?: boolean;
-    };
-
-interface OptionProps {
-    children?: ReactNode;
-    value?: string | number;
-    disabled?: boolean;
-    label?: string;
-}
-
-function optionText(children: ReactNode): string {
-    return Children.toArray(children)
-        .map((child) =>
-            isValidElement<OptionProps>(child)
-                ? optionText(child.props.children)
-                : String(child),
-        )
-        .join("")
-        .replace(/\s+/g, " ")
-        .trim();
-}
-
-function optionContent(children: ReactNode) {
-    const nodes = Children.toArray(children).filter(
-        (child) => typeof child !== "string" || child.trim() !== "",
-    );
-
-    return nodes.some((node) => isValidElement(node)) ? nodes : null;
-}
-
-function choiceFromOption(child: ReactElement<OptionProps>): Choice {
-    const text = optionText(child.props.children);
-    const value = child.props.value ?? text;
-
-    return {
-        label: child.props.label ?? text,
-        value: value === "" ? null : String(value),
-        disabled: child.props.disabled,
-        content: optionContent(child.props.children) ?? undefined,
-    };
-}
-
-function choiceNode(item: Choice, renderItem?: (item: Choice) => ReactNode) {
-    if (renderItem) return renderItem(item);
-    if (item.content)
-        return (
-            <span className="flex min-w-0 items-center gap-2">
-                {item.content}
-            </span>
-        );
-    if (item.icon)
-        return (
-            <span className="flex min-w-0 items-center gap-2">
-                {item.icon}
-                <span>{item.label}</span>
-            </span>
-        );
-
-    return item.label;
-}
-
-function renderChoice(
-    item: Choice,
-    renderItem: ((item: Choice) => ReactNode) | undefined,
-    key?: string,
-) {
-    return (
-        <SelectItem
-            key={key}
-            className="min-h-6 cursor-pointer px-3 py-1.5 text-base font-medium"
-            disabled={item.disabled}
-            label={item.label}
-            value={item.value}
-        >
-            {choiceNode(item, renderItem)}
-        </SelectItem>
-    );
-}
-
-function renderSelectedChoice(
-    items: Choice[],
-    renderItem?: (item: Choice) => ReactNode,
-) {
-    if (!renderItem && !items.some((item) => item.content ?? item.icon))
-        return undefined;
-
-    return (value: string | null) => {
-        const item = items.find((choice) => choice.value === value);
-
-        return item ? choiceNode(item, renderItem) : null;
-    };
-}
-
-function SelectMenu({
-    items,
-    groupLabel,
-    renderItem,
-}: {
-    items: Choice[];
-    groupLabel?: string;
-    renderItem?: (item: Choice) => ReactNode;
-}) {
-    const options = items.map((item) =>
-        renderChoice(item, renderItem, String(item.value)),
-    );
-
-    return groupLabel ? (
-        <SelectGroup>
-            <SelectLabel>{groupLabel}</SelectLabel>
-            {options}
-        </SelectGroup>
-    ) : (
-        options
-    );
-}
-
-/** Options feed the shared Select. Groups, separators, and other children stay in the menu. */
-function readSelectChildren(
-    children: ReactNode,
-    renderItem?: (item: Choice) => ReactNode,
-) {
-    const items: Choice[] = [];
-
-    return { items, menu: mapSelectChildren(children, items, renderItem) };
-}
-
-function mapSelectChildren(
-    children: ReactNode,
-    items: Choice[],
-    renderItem?: (item: Choice) => ReactNode,
-): ReactNode {
-    return Children.map(children, (child) => {
-        if (!isValidElement<OptionProps>(child)) return child;
-        if (child.type === "option") {
-            const choice = choiceFromOption(child);
-            items.push(choice);
-
-            return renderChoice(choice, renderItem);
-        }
-        if (child.props.children == null) return child;
-        const count = items.length;
-        const mapped = mapSelectChildren(
-            child.props.children,
-            items,
-            renderItem,
-        );
-        if (items.length === count) return child;
-
-        return cloneElement(child, undefined, mapped);
-    });
-}
-
-function selectValue(value: string | number | null) {
-    return value === null || value === "" ? null : String(value);
-}
-
-interface TimezoneChoice {
-    value: string;
-    label: string;
-    offset: string;
-    numericOffset: number;
-}
-
-/** Retain one offset formatter for each supported zone requested by this picker. */
-const offsetFormatter = (
-    formatters: Map<string, Intl.DateTimeFormat>,
-    timeZone: string,
-): Intl.DateTimeFormat => {
-    const cached = formatters.get(timeZone);
-    if (cached) return cached;
-
-    const formatter = new Intl.DateTimeFormat("en", {
-        timeZone,
-        timeZoneName: "shortOffset",
-    });
-    formatters.set(timeZone, formatter);
-    return formatter;
-};
-
-/** Recalculate and order the offsets for one instant, including fractional hours and summer time. */
-const timezoneChoices = (
-    formatters: Map<string, Intl.DateTimeFormat>,
-): TimezoneChoice[] => {
-    const now = new Date();
-
-    return ["UTC", ...Intl.supportedValuesOf("timeZone")]
-        .map((timezone) => {
-            const offset =
-                offsetFormatter(formatters, timezone)
-                    .formatToParts(now)
-                    .find((part) => part.type === "timeZoneName")?.value ??
-                "GMT";
-            const [hours, minutes = 0] = offset.slice(3).split(":").map(Number);
-
-            return {
-                label: timezone.replace(/_/g, " "),
-                numericOffset:
-                    hours * 60 +
-                    (offset.startsWith("GMT-") ? -minutes : minutes),
-                offset: offset === "GMT" ? "GMT+0" : offset,
-                value: timezone,
-            };
-        })
-        .sort((a, b) => a.numericOffset - b.numericOffset);
-};
 
 /** Select a timezone and include it in native form submissions. */
 export const TimezoneSelectField = ({
@@ -306,7 +67,7 @@ export const TimezoneSelectField = ({
 > & {
     defaultValue?: string | null;
     value?: string | null;
-}) => {
+}): JSX.Element => {
     const id = useId();
     const timezoneFormatters = useRef<Map<string, Intl.DateTimeFormat> | null>(
         null,
@@ -357,11 +118,12 @@ export const TimezoneSelectField = ({
                     disabled={props.disabled}
                 />
             )}
+
             <Popover onOpenChange={changeOpen} open={open}>
                 <div
                     data-slot="input-container"
                     className={cn(
-                        "group relative m-0! flex h-9! w-full flex-col items-start justify-start",
+                        "group relative m-0 flex h-9 w-full flex-col items-start justify-start",
                         triggerContainerClassName,
                     )}
                 >
@@ -377,7 +139,7 @@ export const TimezoneSelectField = ({
                         disabled={props.disabled}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            "peer group/select-trigger relative z-20 flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-field-solid px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                             className,
                         )}
                         role="combobox"
@@ -490,7 +252,271 @@ export const TimezoneSelectField = ({
     );
 };
 
-export function SelectField({
+interface SelectFieldHelp {
+    label: string;
+    hint?: string;
+    help?: string;
+    showLabel?: boolean;
+    orientation?: "vertical" | "horizontal";
+    hintClassName?: string;
+}
+interface Choice {
+    label: string;
+    value: string | null;
+    disabled?: boolean;
+    icon?: ReactNode;
+    content?: ReactNode;
+}
+type SelectFieldProps = Omit<
+    SelectRootProps<string | null>,
+    "children" | "items" | "value" | "defaultValue" | "onValueChange"
+> &
+    SelectFieldHelp & {
+        children?: ReactNode;
+        items?: Choice[];
+        className?: string;
+        containerClassName?: string;
+        triggerContainerClassName?: string;
+        renderItem?: (item: Choice) => ReactNode;
+        value?: string | number | null;
+        defaultValue?: string | number | null;
+        onValueChange?: (value: string) => void;
+        rejectClassNames?: boolean;
+        onFieldError?: (error: string) => void;
+        onFieldErrorCleared?: () => void;
+        suppressErrorMessage?: boolean;
+        advanced?: boolean;
+    };
+interface OptionProps {
+    children?: ReactNode;
+    value?: string | number;
+    disabled?: boolean;
+    label?: string;
+}
+
+const optionText = (children: ReactNode): string => {
+    return Children.toArray(children)
+        .map((child) =>
+            isValidElement<OptionProps>(child)
+                ? optionText(child.props.children)
+                : String(child),
+        )
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
+};
+
+const optionContent = (children: ReactNode) => {
+    const nodes = Children.toArray(children).filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+
+    return nodes.some((node) => isValidElement(node)) ? nodes : null;
+};
+
+/**
+ * Converts a declarative option to the choice shape used by the select, with a null value
+ * for an empty option.
+ *
+ * @param child - The option element to read.
+ *
+ * @returns Its normalized label, value and optional rendered content.
+ */
+const choiceFromOption = (child: ReactElement<OptionProps>): Choice => {
+    const text = optionText(child.props.children);
+    const value = child.props.value ?? text;
+
+    return {
+        label: child.props.label ?? text,
+        value: value === "" ? null : String(value),
+        disabled: child.props.disabled,
+        content: optionContent(child.props.children) ?? undefined,
+    };
+};
+
+/**
+ * Uses a supplied renderer first, then falls back to the choice's content, icon or text.
+ *
+ * @param item - The selected choice.
+ * @param renderItem - An optional custom renderer.
+ *
+ * @returns The formatted option content.
+ */
+const choiceNode = (
+    item: Choice,
+    renderItem?: (item: Choice) => ReactNode,
+): ReactNode => {
+    if (renderItem) return renderItem(item);
+    if (item.content)
+        return (
+            <span className="flex min-w-0 items-center gap-2">
+                {item.content}
+            </span>
+        );
+    if (item.icon)
+        return (
+            <span className="flex min-w-0 items-center gap-2">
+                {item.icon}
+
+                <span>{item.label}</span>
+            </span>
+        );
+
+    return item.label;
+};
+
+const renderChoice = (
+    item: Choice,
+    renderItem: ((item: Choice) => ReactNode) | undefined,
+    key?: string,
+) => (
+    <SelectItem
+        key={key}
+        className="min-h-6 cursor-pointer px-3 py-1.5 text-base font-medium"
+        disabled={item.disabled}
+        label={item.label}
+        value={item.value}
+    >
+        {choiceNode(item, renderItem)}
+    </SelectItem>
+);
+
+/**
+ * Supplies a selected-value renderer only when a choice needs custom presentation.
+ *
+ * @param items - The available choices.
+ * @param renderItem - An optional custom renderer.
+ *
+ * @returns A renderer that resolves the selected choice, if needed.
+ */
+const renderSelectedChoice = (
+    items: Choice[],
+    renderItem?: (item: Choice) => ReactNode,
+): ((value: string | null) => ReactNode) | undefined => {
+    if (!renderItem && !items.some((item) => item.content ?? item.icon))
+        return undefined;
+
+    return (value: string | null) => {
+        const item = items.find((choice) => choice.value === value);
+
+        return item ? choiceNode(item, renderItem) : null;
+    };
+};
+
+const SelectMenu = ({
+    items,
+    groupLabel,
+    renderItem,
+}: {
+    items: Choice[];
+    groupLabel?: string;
+    renderItem?: (item: Choice) => ReactNode;
+}) => {
+    const options = items.map((item) =>
+        renderChoice(item, renderItem, String(item.value)),
+    );
+
+    return groupLabel ? (
+        <SelectGroup>
+            <SelectLabel>{groupLabel}</SelectLabel>
+
+            {options}
+        </SelectGroup>
+    ) : (
+        options
+    );
+};
+
+/** Options feed the shared Select. Groups, separators, and other children stay in the menu. */
+const readSelectChildren = (
+    children: ReactNode,
+    renderItem?: (item: Choice) => ReactNode,
+) => {
+    const items: Choice[] = [];
+
+    return { items, menu: mapSelectChildren(children, items, renderItem) };
+};
+
+const mapSelectChildren = (
+    children: ReactNode,
+    items: Choice[],
+    renderItem?: (item: Choice) => ReactNode,
+): ReactNode => {
+    return Children.map(children, (child) => {
+        if (!isValidElement<OptionProps>(child)) return child;
+        if (child.type === "option") {
+            const choice = choiceFromOption(child);
+            items.push(choice);
+
+            return renderChoice(choice, renderItem);
+        }
+        if (child.props.children == null) return child;
+        const count = items.length;
+        const mapped = mapSelectChildren(
+            child.props.children,
+            items,
+            renderItem,
+        );
+        if (items.length === count) return child;
+
+        return cloneElement(child, undefined, mapped);
+    });
+};
+
+const selectValue = (value: string | number | null) =>
+    value === null || value === "" ? null : String(value);
+
+interface TimezoneChoice {
+    value: string;
+    label: string;
+    offset: string;
+    numericOffset: number;
+}
+
+/** Retain one offset formatter for each supported zone requested by this picker. */
+const offsetFormatter = (
+    formatters: Map<string, Intl.DateTimeFormat>,
+    timeZone: string,
+): Intl.DateTimeFormat => {
+    const cached = formatters.get(timeZone);
+    if (cached) return cached;
+
+    const formatter = new Intl.DateTimeFormat("en", {
+        timeZone,
+        timeZoneName: "shortOffset",
+    });
+    formatters.set(timeZone, formatter);
+    return formatter;
+};
+
+/** Recalculate and order the offsets for one instant, including fractional hours and summer time. */
+const timezoneChoices = (
+    formatters: Map<string, Intl.DateTimeFormat>,
+): TimezoneChoice[] => {
+    const now = new Date();
+
+    return ["UTC", ...Intl.supportedValuesOf("timeZone")]
+        .map((timezone) => {
+            const offset =
+                offsetFormatter(formatters, timezone)
+                    .formatToParts(now)
+                    .find((part) => part.type === "timeZoneName")?.value ??
+                "GMT";
+            const [hours, minutes = 0] = offset.slice(3).split(":").map(Number);
+
+            return {
+                label: timezone.replace(/_/g, " "),
+                numericOffset:
+                    hours * 60 +
+                    (offset.startsWith("GMT-") ? -minutes : minutes),
+                offset: offset === "GMT" ? "GMT+0" : offset,
+                value: timezone,
+            };
+        })
+        .sort((a, b) => a.numericOffset - b.numericOffset);
+};
+
+export const SelectField = ({
     children,
     items,
     defaultValue,
@@ -500,7 +526,7 @@ export function SelectField({
     renderItem,
     advanced = false,
     ...props
-}: SelectFieldProps) {
+}: SelectFieldProps): JSX.Element => {
     const parsed =
         items === undefined && children != null
             ? readSelectChildren(children, renderItem)
@@ -525,17 +551,23 @@ export function SelectField({
             advanced={advanced}
         />
     );
-}
+};
 
-function controlDescription(id: string, hint?: string, error?: string) {
+const controlDescription = (id: string, hint?: string, error?: string) => {
     return (
         [hint && `${id}-hint`, error && `${id}-error`]
             .filter(Boolean)
             .join(" ") || undefined
     );
-}
+};
 
-export function ListSelectField({
+/**
+ * Registers a controlled or local list selection with the shared form and exposes its
+ * validation errors.
+ *
+ * @param props - The available options, selection and field presentation.
+ */
+export const ListSelectField = ({
     label,
     hint,
     help,
@@ -577,7 +609,7 @@ export function ListSelectField({
     onFieldError?: (error: string) => void;
     onFieldErrorCleared?: () => void;
     advanced?: boolean;
-}) {
+}): JSX.Element => {
     const id = useId();
     const [localValue, setLocalValue] = useState(props.defaultValue ?? null);
     const value = props.value === undefined ? localValue : props.value;
@@ -640,6 +672,7 @@ export function ListSelectField({
                     containerClassName={triggerContainerClassName}
                 >
                     {icon && icon}
+
                     <SelectValue>
                         {renderSelectedChoice(items, renderItem)}
                     </SelectValue>
@@ -661,4 +694,4 @@ export function ListSelectField({
             )}
         </FieldLayout>
     );
-}
+};

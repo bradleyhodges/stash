@@ -18,7 +18,13 @@ import {
 } from "./property-automation";
 import type { WealthWriteOptions } from "./write";
 
-const vehicleColumns = {
+const ASSET_TABLES = {
+    property: "stash.property",
+    vehicle: "stash.vehicle",
+    other: "stash.other_asset",
+};
+
+const VEHICLE_COLUMNS = {
     make: "make",
     model: "model",
     modelYear: "model_year",
@@ -36,7 +42,7 @@ const vehicleColumns = {
     servicingBudgetId: "servicing_linked_budget",
     image: "image",
 } satisfies Record<keyof VehicleDetails, keyof Tables<"vehicle">>;
-const propertyColumns = {
+const PROPERTY_COLUMNS = {
     addressLine1: "address_line_1",
     addressLine2: "address_line_2",
     addressCity: "address_city",
@@ -54,12 +60,13 @@ const propertyColumns = {
 >;
 
 /** Keep omitted fields intact for older callers; only explicit null clears a stored value. */
-function detailColumns<T extends object>(
+const detailColumns = <T extends object>(
     data: Partial<T> | undefined,
     mapping: Record<keyof T, string>,
-) {
+): Record<string, string | number | null> => {
     const values: Record<string, string | number | null> = {};
     if (!data) return values;
+
     for (const key of Object.keys(mapping) as (keyof T)[]) {
         const value: unknown = data[key];
         if (
@@ -71,23 +78,22 @@ function detailColumns<T extends object>(
     }
 
     return values;
-}
+};
 
 type AssetCommand = Extract<WealthCommand, { action: `asset.${string}` }>;
+
 /** Asset and inline loan changes are one atomic operation, including the opening valuation. */
-export async function writeAsset(
+export const writeAsset = async (
     sql: Transaction,
     user: string,
     command: AssetCommand,
     options: WealthWriteOptions = {},
-) {
+): Promise<string> => {
     const kind = "asset" in command ? command.asset.kind : command.kind;
     if (kind === "other") await lockMetalValuations(sql);
-    const table = {
-        property: "stash.property",
-        vehicle: "stash.vehicle",
-        other: "stash.other_asset",
-    }[kind];
+
+    // Keep dynamic table names within the fixed set of supported asset kinds
+    const table = ASSET_TABLES[kind];
     let old:
         | { currency: string; value: string; valuation_date: string | null }
         | undefined;
@@ -101,6 +107,7 @@ export async function writeAsset(
                 }[]
             >`select currency,${kind === "other" ? sql`current_value` : sql`coalesce(wealth_current_value,current_value::numeric)`} as value,valuation_date from ${sql(table)} where id=${command.id} and "user"=${user} and deleted_at is null for update`,
         );
+
     if (command.action === "asset.archive") {
         if (kind === "property")
             await invalidatePropertyValuation(sql, user, command.id);
@@ -110,6 +117,7 @@ export async function writeAsset(
             >`update ${sql(table)} set deleted_at=now() where id=${command.id} and "user"=${user} returning id`,
         ).id;
     }
+
     if (command.action === "asset.value") {
         if (kind === "property")
             await invalidatePropertyValuation(
@@ -118,6 +126,7 @@ export async function writeAsset(
                 command.id,
                 command.date,
             );
+
         if (kind === "other") {
             const [tracked] =
                 await sql`select id from stash.other_asset where id=${command.id} and "user"=${user} and metal_price_id is not null`;
@@ -130,6 +139,8 @@ export async function writeAsset(
             throw new DomainError(
                 "Valuation date precedes the current valuation",
             );
+
+        // Record the history entry and update the current valuation atomically
         const row = requireRow(
             await sql<
                 { id: string }[]
@@ -139,6 +150,7 @@ export async function writeAsset(
 
         return row.id;
     }
+
     const data = command.asset;
     const automationColumns =
         kind === "property"
@@ -153,6 +165,8 @@ export async function writeAsset(
                   command.action === "asset.update" ? command.id : undefined,
               )
             : null;
+
+    // Validate the vehicle's linked expense budgets in its original currency
     if (kind === "vehicle" && data.vehicle) {
         const ids = [
             ...new Set(
@@ -172,7 +186,9 @@ export async function writeAsset(
                 );
         }
     }
+
     if (kind === "property" && data.property) {
+        // Resolve omitted dates from the stored property before checking the occupancy period
         const previous =
             command.action === "asset.update"
                 ? requireRow(
@@ -197,8 +213,10 @@ export async function writeAsset(
                 "Move-out date must be on or after move-in date",
             );
     }
+
     let links: string[] = [];
     if (command.action === "asset.update") {
+        // Keep existing history valid when updating the asset's ordinary details
         const history =
             await sql`select id from stash.asset_valuation where "user"=${user} and kind=${kind} and asset_id=${command.id} limit 1`;
         if (
@@ -218,6 +236,7 @@ export async function writeAsset(
         links = command.finance.liabilityIds;
     else if (command.finance.mode === "new")
         links = [await saveLiability(sql, user, command.finance.liability)];
+
     if (
         links.length > (kind === "property" ? 4 : 1) ||
         new Set(links).size !== links.length
@@ -232,19 +251,20 @@ export async function writeAsset(
                 "Linked record is unavailable or uses another currency",
             );
     }
+
     const common = {
         name: data.name,
         currency: data.currency,
         valuation_date: other?.valuationDate ?? data.valuationDate,
         ...(kind === "vehicle"
-            ? detailColumns(data.vehicle, vehicleColumns)
+            ? detailColumns(data.vehicle, VEHICLE_COLUMNS)
             : kind === "property"
               ? detailColumns<
                     Omit<
                         PropertyDetails,
                         "countryCode" | "automaticValuation" | "valuationSync"
                     >
-                >(data.property, propertyColumns)
+                >(data.property, PROPERTY_COLUMNS)
               : {}),
         ...automationColumns,
     };
@@ -271,6 +291,7 @@ export async function writeAsset(
                         }
                       : { loan_linked_liability: links[0] ?? null }),
               };
+
     if (command.action === "asset.update") {
         const updated = requireRow(
             await sql<
@@ -281,14 +302,17 @@ export async function writeAsset(
 
         return updated;
     }
+
     const row = requireRow(
         await sql<
             { id: string }[]
         >`insert into ${sql(table)} ${sql({ ...values, user, purchase_value: data.purchaseValue, current_value: other?.currentValue ?? data.currentValue })} returning id`,
     );
+
+    // A new asset records the automatic metal valuation or the supplied opening value
     if (other?.automatic) await recordMetalAssetValue(sql, user, row.id, other);
     else if (data.valuationDate)
         await sql`insert into stash.asset_valuation ${sql({ user, asset_id: row.id, kind, value: data.currentValue, date: data.valuationDate })}`;
 
     return row.id;
-}
+};

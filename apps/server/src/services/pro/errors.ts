@@ -1,6 +1,8 @@
 import { proActivationTransportMessage } from "@repo/setup/license";
 
-const messages = {
+const DEFAULT_RETRY_AFTER_MS = 30_000;
+
+const ERROR_MESSAGES = {
     backup_conflict:
         "Another remote backup is pending or its metadata changed.",
     upload_expired: "The remote backup upload reservation expired.",
@@ -37,12 +39,25 @@ const messages = {
     not_activated: "This instance has not been activated.",
 } as const;
 
-export type ProErrorCode = keyof typeof messages;
+export type ProErrorCode = keyof typeof ERROR_MESSAGES;
+
+const RETRYABLE_ERRORS = new Set<ProErrorCode>([
+    "upload_incomplete",
+    "rate_limited",
+    "request_timeout",
+    "service_unavailable",
+    "pro_tls_failed",
+    "service_unconfigured",
+    "invalid_response",
+    "busy",
+    "retry_deferred",
+]);
 
 export const propertyFailureOperations = [
     "property_search",
     "property_value",
 ] as const;
+
 export const propertyFailureStages = [
     "browser_launch",
     "browser_setup",
@@ -57,6 +72,7 @@ export const propertyFailureStages = [
     "cache_read",
     "cache_write",
 ] as const;
+
 export const propertyFailureReasons = [
     "browser_unavailable",
     "browser_setup_failed",
@@ -83,7 +99,7 @@ export type PropertyFailureOperation =
 export type PropertyFailureStage = (typeof propertyFailureStages)[number];
 export type PropertyFailureReason = (typeof propertyFailureReasons)[number];
 
-/** Allowlisted hosted evidence; raw provider content never crosses this boundary. */
+/** Hosted property failure evidence from the bounded operation, stage and reason allowlists. */
 export interface PropertyFailureDiagnostics {
     providerOperation: PropertyFailureOperation;
     providerStage: PropertyFailureStage;
@@ -91,41 +107,32 @@ export interface PropertyFailureDiagnostics {
     providerStatus?: number;
 }
 
-/** Safe transport evidence for operators; excludes URLs and response bodies. */
+/** Safe transport evidence for operators with allowlisted references to upstream requests. */
 export interface ProFailureDiagnostics {
     stage: "transport" | "response" | "validation";
     status?: number;
     requestId?: string;
     property?: PropertyFailureDiagnostics;
 }
-export const proErrorCodes = Object.keys(messages) as [
+
+export const proErrorCodes = Object.keys(ERROR_MESSAGES) as [
     ProErrorCode,
     ...ProErrorCode[],
 ];
-const transient = new Set<ProErrorCode>([
-    "upload_incomplete",
-    "rate_limited",
-    "request_timeout",
-    "service_unavailable",
-    "pro_tls_failed",
-    "service_unconfigured",
-    "invalid_response",
-    "busy",
-    "retry_deferred",
-]);
 
-/** Public messages stay static; local causes are retained for sanitized administrator diagnostics. */
+/** Provide a fixed public message and retain local causes for sanitized administrator diagnostics. */
 export class ProError extends Error {
     readonly retryable: boolean;
+
     constructor(
         readonly code: ProErrorCode,
-        readonly retryAfterMs = 30_000,
+        readonly retryAfterMs = DEFAULT_RETRY_AFTER_MS,
         readonly diagnostics?: ProFailureDiagnostics,
         options?: ErrorOptions,
     ) {
-        super(messages[code], options);
+        super(ERROR_MESSAGES[code], options);
         this.name = "ProError";
-        this.retryable = transient.has(code);
+        this.retryable = RETRYABLE_ERRORS.has(code);
     }
 }
 
@@ -140,7 +147,7 @@ export const safeError = (error: unknown): ProError => {
         ? error
         : new ProError(
               "service_unavailable",
-              30_000,
+              DEFAULT_RETRY_AFTER_MS,
               undefined,
               error instanceof Error ? { cause: error } : undefined,
           );

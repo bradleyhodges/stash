@@ -36,7 +36,9 @@ export const publicPayeeCommandSchema = z.discriminatedUnion("action", [
         id: publicIdSchema("payee"),
     }),
 ]);
-export function privatePayeeCommand(command: PayeeCommand): PayeeCommand {
+
+/** Converts public payee references to the stored IDs accepted by the repository. */
+export const privatePayeeCommand = (command: PayeeCommand): PayeeCommand => {
     if (command.action === "merge")
         return {
             ...command,
@@ -47,13 +49,13 @@ export function privatePayeeCommand(command: PayeeCommand): PayeeCommand {
     return command.action === "create"
         ? command
         : { ...command, id: fromPublicId("payee", command.id) };
-}
-export function publicPayeeList(list: PayeeList): PayeeList {
-    return {
-        ...list,
-        payees: list.payees.map((payee) => ({
-            ...payee,
-            id: toPublicId("payee", payee.id),
-        })),
-    };
-}
+};
+
+/** Converts each stored payee ID to the public identifier for the list API. */
+export const publicPayeeList = (list: PayeeList): PayeeList => ({
+    ...list,
+    payees: list.payees.map((payee) => ({
+        ...payee,
+        id: toPublicId("payee", payee.id),
+    })),
+});

@@ -1,9 +1,10 @@
 import { createSocket } from "node:dgram";
 import { Resolver } from "node:dns/promises";
-import { createServer, type RequestListener } from "node:http";
+import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-
 import type { NetworkSettings } from "../settings";
+
+const DEFAULT_DNS_TTL_SECONDS = 20;
 
 export const settings: NetworkSettings = {
     is_network_use_dns_cache: false,
@@ -18,11 +19,26 @@ export const settings: NetworkSettings = {
     is_network_api_request_timeout_secs: 30,
 };
 
-/** Minimal authoritative UDP DNS fixture; no internet access or machine DNS mutation. */
-export async function dnsFixture(ttl = 20) {
+interface DnsFixture {
+    resolver: Resolver;
+    queries: { name: string; type: number }[];
+    close: () => Promise<void>;
+}
+
+/**
+ * Serve deterministic DNS answers from a loopback UDP socket.
+ *
+ * @param ttl - The record TTL in seconds for both address families.
+ *
+ * @returns A resolver, recorded queries and a teardown function.
+ */
+export const dnsFixture = async (
+    ttl: number = DEFAULT_DNS_TTL_SECONDS,
+): Promise<DnsFixture> => {
     const socket = createSocket("udp4");
     const queries: { name: string; type: number }[] = [];
     socket.on("message", (packet, remote) => {
+        // Decode the single question and remember which record type was requested
         let offset = 12;
         const labels: string[] = [];
         while (packet[offset] !== 0) {
@@ -32,10 +48,13 @@ export async function dnsFixture(ttl = 20) {
             );
             offset += length + 1;
         }
+
         offset += 1;
         const name = labels.join(".");
         const type = packet.readUInt16BE(offset);
         queries.push({ name, type });
+
+        // Give tests separate outcomes for missing, failed and successful records
         const question = packet.subarray(12, offset + 4);
         const failed = name.startsWith("failed.");
         const exists = !name.startsWith("missing.") && !failed;
@@ -45,6 +64,7 @@ export async function dnsFixture(ttl = 20) {
         header.writeUInt16BE(failed ? 0x8182 : exists ? 0x8180 : 0x8183, 2);
         header.writeUInt16BE(1, 4);
         header.writeUInt16BE(hasAnswer ? 1 : 0, 6);
+
         let answer = Buffer.alloc(0);
         if (hasAnswer) {
             const address =
@@ -59,12 +79,15 @@ export async function dnsFixture(ttl = 20) {
             answer.writeUInt16BE(address.length, 10);
             address.copy(answer, 12);
         }
+
         socket.send(
             Buffer.concat([header, question, answer]),
             remote.port,
             remote.address,
         );
     });
+
+    // Point a per-test resolver at the fixture's ephemeral port
     await new Promise<void>((resolve) => socket.bind(0, "127.0.0.1", resolve));
     const address = socket.address();
     const resolver = new Resolver({ timeout: 100, tries: 1 });
@@ -73,15 +96,31 @@ export async function dnsFixture(ttl = 20) {
     return {
         resolver,
         queries,
-        close: () =>
+        close: (): Promise<void> =>
             new Promise<void>((resolve) => {
                 resolver.cancel();
                 socket.close(() => resolve());
             }),
     };
+};
+
+interface HttpFixture {
+    server: Server;
+    port: number;
+    url: string;
+    close: () => Promise<void>;
 }
 
-export async function httpFixture(handler: RequestListener) {
+/**
+ * Serve HTTP test responses on an ephemeral loopback port.
+ *
+ * @param handler - The request handler for this test.
+ *
+ * @returns The server, its synthetic DNS name and a teardown function.
+ */
+export const httpFixture = async (
+    handler: RequestListener,
+): Promise<HttpFixture> => {
     const server = createServer(handler);
     await new Promise<void>((resolve) =>
         server.listen(0, "127.0.0.1", resolve),
@@ -92,10 +131,10 @@ export async function httpFixture(handler: RequestListener) {
         server,
         port: address.port,
         url: `http://fixture.test:${address.port}`,
-        close: () =>
+        close: (): Promise<void> =>
             new Promise<void>((resolve, reject) => {
                 server.closeAllConnections();
                 server.close((error) => (error ? reject(error) : resolve()));
             }),
     };
-}
+};

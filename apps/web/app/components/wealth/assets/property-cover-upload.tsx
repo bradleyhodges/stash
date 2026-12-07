@@ -1,22 +1,22 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconPhoto, IconUpload, IconX } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useRef, useState } from "react";
-
 import {
     PROPERTY_PHOTO_MAX_BYTES,
     PROPERTY_PHOTO_TYPES,
 } from "@/lib/wealth/property-cover";
 
 /** The dialog owns selection and validation so clearing or replacing a photo stays in sync. */
-export function PropertyCoverUploadButton({
+export const PropertyCoverUploadButton = ({
     file,
     onChange,
 }: {
     file: File | null;
     onChange: (file: File | null) => void;
-}) {
+}): JSX.Element => {
     const input = useRef<HTMLInputElement>(null);
     const dragDepth = useRef(0);
     const [isDragging, setIsDragging] = useState(false);
@@ -60,6 +60,7 @@ export function PropertyCoverUploadButton({
                             event.target.value = "";
                         }}
                     />
+
                     <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
                         <div
                             aria-hidden="true"
@@ -70,14 +71,17 @@ export function PropertyCoverUploadButton({
                                 className="size-4 opacity-60"
                             />
                         </div>
+
                         <p className="mb-1.5 text-sm font-medium">
                             Drop your image here
                         </p>
+
                         <p className="text-xs text-muted-foreground">
                             JPEG, PNG or WebP · up to{" "}
                             {PROPERTY_PHOTO_MAX_BYTES / (1024 * 1024)} MB.
                             Landscape photos work best.
                         </p>
+
                         <Button
                             type="button"
                             className="mt-4"
@@ -92,6 +96,7 @@ export function PropertyCoverUploadButton({
                         </Button>
                     </div>
                 </div>
+
                 {file && (
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2 rounded-xl border px-4 py-2">
@@ -100,12 +105,14 @@ export function PropertyCoverUploadButton({
                                     aria-hidden="true"
                                     className="size-4 shrink-0 opacity-60"
                                 />
+
                                 <div className="min-w-0">
                                     <p className="truncate text-[13px] font-medium">
                                         {file.name}
                                     </p>
                                 </div>
                             </div>
+
                             <Button
                                 type="button"
                                 aria-label="Remove file"
@@ -121,4 +128,4 @@ export function PropertyCoverUploadButton({
             </div>
         </div>
     );
-}
+};

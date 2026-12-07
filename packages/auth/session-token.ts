@@ -1,8 +1,7 @@
 import "server-only";
 
 import { hkdfSync, randomUUID } from "node:crypto";
-
-import { createEncryption } from "@repo/crypto/encryption";
+import { createEncryption, type Encryption } from "@repo/crypto/encryption";
 import {
     decode as decodeLegacy,
     type JWT,
@@ -10,29 +9,22 @@ import {
     type JWTEncodeParams,
 } from "next-auth/jwt";
 
-const prefix = "stash-session.";
-const defaultMaxAge = 30 * 86400;
-const clockTolerance = 15;
+const TOKEN_PREFIX = "stash-session.";
+const TOKEN_V2_PREFIX = `${TOKEN_PREFIX}v2.`;
+const DEFAULT_MAX_AGE_SECONDS = 30 * 86_400;
+const CLOCK_TOLERANCE_SECONDS = 15;
 
-/** Derive a dedicated envelope key for each purpose passed by the auth framework. */
-const sessionEncryption = (secret: string | Buffer, salt = "") => {
-    const material = Buffer.from(
-        hkdfSync("sha512", secret, salt, "stash:auth:session:v2", 32),
-    );
-    try {
-        return createEncryption(material.toString("hex"));
-    } finally {
-        material.fill(0);
-    }
-};
+/**
+ * Seal session claims with the configured lifetime and a fresh token identity.
+ *
+ * @param params - The framework's claims, encryption inputs and optional maximum age.
+ *
+ * @returns A current-format authenticated session token.
+ */
+export const encodeSessionToken = (params: JWTEncodeParams): string => {
+    const { token, secret, salt, maxAge = DEFAULT_MAX_AGE_SECONDS } = params;
 
-/** Seal the framework's claims with a fresh nonce and its existing session lifetime. */
-export const encodeSessionToken = ({
-    token,
-    secret,
-    salt,
-    maxAge = defaultMaxAge,
-}: JWTEncodeParams): string => {
+    // Issue replacement timestamps and a fresh identifier for this token
     const issuedAt = Math.floor(Date.now() / 1000);
     const payload = JSON.stringify({
         ...token,
@@ -40,43 +32,78 @@ export const encodeSessionToken = ({
         exp: issuedAt + maxAge,
         jti: randomUUID(),
     });
-    return prefix + sessionEncryption(secret, salt).encrypt(payload);
+
+    return TOKEN_PREFIX + sessionEncryption(secret, salt).encrypt(payload);
 };
 
 /**
  * Read NextAuth's existing session format during upgrade. A current token must
  * authenticate with the current codec and satisfy the same clock tolerance.
+ *
+ * @param params - The framework's token and encryption inputs.
+ *
+ * @returns Authenticated claims or null if no valid session is present.
+ *
+ * @throws {Error} If authenticated decryption or decoding rejects the token.
  */
 export const decodeSessionToken = async (
     params: JWTDecodeParams,
 ): Promise<JWT | null> => {
     const { token, secret, salt } = params;
     if (!token) return null;
-    if (!token.startsWith(prefix)) return decodeLegacy(params);
-    if (!token.startsWith(`${prefix}v2.`)) return null;
 
-    // Authenticate before parsing any claims and never retry with the legacy reader.
+    // Choose a decoder by format before any decryption attempt
+    if (!token.startsWith(TOKEN_PREFIX)) return decodeLegacy(params);
+    if (!token.startsWith(TOKEN_V2_PREFIX)) return null;
+
+    // Authenticate ciphertext before trusting its JSON structure
     const payload = sessionEncryption(secret, salt).decrypt(
-        token.slice(prefix.length),
+        token.slice(TOKEN_PREFIX.length),
     );
-    const claims: JWT = JSON.parse(payload);
+    const claims: unknown = JSON.parse(payload);
     if (!claims || typeof claims !== "object" || Array.isArray(claims))
         return null;
 
+    // Retain framework claims while enforcing the session timestamps here
+    const jwt = claims as JWT;
     const now = Math.floor(Date.now() / 1000);
-    const { exp, iat, nbf } = claims;
+    const { exp, iat, nbf } = jwt;
     if (
         typeof iat !== "number" ||
         !Number.isFinite(iat) ||
         typeof exp !== "number" ||
         !Number.isFinite(exp) ||
-        exp <= now - clockTolerance ||
+        exp <= now - CLOCK_TOLERANCE_SECONDS ||
         (nbf !== undefined &&
             (typeof nbf !== "number" ||
                 !Number.isFinite(nbf) ||
-                nbf > now + clockTolerance))
+                nbf > now + CLOCK_TOLERANCE_SECONDS))
     )
         return null;
 
-    return claims;
+    return jwt;
+};
+
+/**
+ * Derive a dedicated envelope key for the framework's session purpose.
+ *
+ * @param secret - The deployment's authentication secret.
+ * @param salt - The optional purpose salt supplied by the framework.
+ *
+ * @returns Encryption operations bound to the derived key.
+ */
+const sessionEncryption = (
+    secret: string | Buffer,
+    salt: string = "",
+): Encryption => {
+    const material = Buffer.from(
+        hkdfSync("sha512", secret, salt, "stash:auth:session:v2", 32),
+    );
+
+    try {
+        return createEncryption(material.toString("hex"));
+    } finally {
+        // Drop the temporary key bytes once the encryption operations own their key
+        material.fill(0);
+    }
 };

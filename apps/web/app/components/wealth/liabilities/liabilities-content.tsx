@@ -1,19 +1,18 @@
 "use client";
 
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { LiabilityMetrics } from "./liabilities-metrics";
 import { useLiabilities } from "./liabilities-provider";
 import { LiabilitiesTable } from "./liabilities-table";
 
-export function LiabilitiesContent({
+export const LiabilitiesContent = ({
     headers,
     notice,
 }: {
     headers: Record<"liabilities", ReactNode>;
     notice?: ReactNode;
-}) {
+}): JSX.Element => {
     const { query, setPage } = useLiabilities();
     const data = query.data;
 
@@ -33,6 +32,7 @@ export function LiabilitiesContent({
                         isFetching={query.isFetching}
                         retry={() => void query.refetch()}
                     />
+
                     <LiabilitiesTable
                         rows={data.liabilities}
                         pagination={data.pagination.liabilities}
@@ -41,9 +41,10 @@ export function LiabilitiesContent({
                         accounts={data.accounts}
                         currency={data.reportingCurrency}
                     />
+
                     {notice}
                 </>
             )}
         </>
     );
-}
+};

@@ -2,16 +2,21 @@
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
-
+import type { JSX } from "react";
 import { useBudgetEditor } from "./plan-provider";
 
-export function BudgetSelectionCheckbox({
+/**
+ * Shows a mixed state when only some of the represented rows are selected.
+ *
+ * @param props - The represented row keys and accessible label.
+ */
+export const BudgetSelectionCheckbox = ({
     keys,
     label,
 }: {
     keys: string[];
     label: string;
-}) {
+}): JSX.Element => {
     const editor = useBudgetEditor();
     const selected = keys.filter((key) => editor.selectedKeys.has(key)).length;
     const mixed = selected > 0 && selected < keys.length;
@@ -30,4 +35,4 @@ export function BudgetSelectionCheckbox({
             )}
         />
     );
-}
+};

@@ -9,12 +9,12 @@ import {
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/avatar";
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { Switch } from "@repo/design-system/components/switch";
 import { font } from "@repo/design-system/fonts";
@@ -24,6 +24,12 @@ import { type ReactElement, useState } from "react";
 import type { IntegrationDefinition } from "./definitions";
 import { IntegrationDialog } from "./dialog";
 
+/**
+ * Shows integration readiness and exposes configuration with environment-managed values
+ * identified.
+ *
+ * @param props - The integration definition, current configuration and save actions.
+ */
 export const IntegrationCard = ({
     integration,
     state,

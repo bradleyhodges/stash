@@ -4,6 +4,7 @@ import {
     type CashFlow,
     leadingCategories,
 } from "@repo/database/transactions/cash-flow";
+import type { JSX } from "react";
 import { useMemo } from "react";
 // The cash-flow chart wrappers load this plotting module through next/dynamic.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -19,26 +20,16 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-
 import { spendingColours } from "@/lib/transactions/insight-colours";
 import { dateLabel, money } from "@/lib/wealth/format";
 
-/** Reuse one formatter per displayed currency across chart ticks and compact totals. */
-const useFlowAmountFormatter = (currency: string) =>
-    useMemo(
-        () =>
-            new Intl.NumberFormat("en-AU", {
-                notation: "compact",
-                style: "currency",
-                currency,
-                maximumFractionDigits: 1,
-            }),
-        [currency],
-    );
-const shortDate = (day: string) =>
-    cashFlowDateFormatter.format(new Date(`${day}T00:00:00Z`));
+const CASH_FLOW_DATE_FORMATTER = new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+});
 
-export function CashFlowTrend({ flow }: { flow: CashFlow }) {
+export const CashFlowTrend = ({ flow }: { flow: CashFlow }): JSX.Element => {
     const amountFormatter = useFlowAmountFormatter(flow.currency);
     return (
         <div className="h-64 w-full min-w-0">
@@ -95,17 +86,21 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                                 <div className="rounded-xl border bg-background p-3 text-sm shadow-lg">
                                     <p className="mb-2 font-medium">
                                         {dateLabel(point.date)}
+
                                         {point.end !== point.date
                                             ? ` – ${dateLabel(point.end)}`
                                             : ""}
                                     </p>
+
                                     <p className="text-emerald-700 dark:text-emerald-400">
                                         In {money(point.inflow, flow.currency)}
                                     </p>
+
                                     <p className="mt-1">
                                         Out{" "}
                                         {money(point.outflow, flow.currency)}
                                     </p>
+
                                     <p className="mt-2 border-t pt-2 font-medium">
                                         Net {money(point.net, flow.currency)}
                                     </p>
@@ -113,6 +108,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                             );
                         }}
                     />
+
                     <Bar
                         dataKey="inflow"
                         name="Money in"
@@ -121,6 +117,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         maxBarSize={22}
                         isAnimationActive={true}
                     />
+
                     <Bar
                         dataKey="outflow"
                         name="Money out"
@@ -133,9 +130,25 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
             </ResponsiveContainer>
         </div>
     );
-}
+};
 
-export function SpendingRing({ flow }: { flow: CashFlow }) {
+/** Reuse one formatter per displayed currency across chart ticks and compact totals. */
+const useFlowAmountFormatter = (currency: string) =>
+    useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", {
+                notation: "compact",
+                style: "currency",
+                currency,
+                maximumFractionDigits: 1,
+            }),
+        [currency],
+    );
+
+const shortDate = (day: string) =>
+    CASH_FLOW_DATE_FORMATTER.format(new Date(`${day}T00:00:00Z`));
+
+export const SpendingRing = ({ flow }: { flow: CashFlow }): JSX.Element => {
     const amountFormatter = useFlowAmountFormatter(flow.currency);
     const categories = leadingCategories(flow.categories);
 
@@ -160,18 +173,14 @@ export function SpendingRing({ flow }: { flow: CashFlow }) {
                     ))}
                 </Pie>
             </PieChart>
+
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-sm text-kumo-subtle">Money out</span>
+
                 <strong className="mt-1 text-xl tracking-tight tabular-nums">
                     {amountFormatter.format(flow.outflow)}
                 </strong>
             </div>
         </div>
     );
-}
-
-const cashFlowDateFormatter = new Intl.DateTimeFormat("en-AU", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-});
+};

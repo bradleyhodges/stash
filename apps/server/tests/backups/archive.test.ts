@@ -16,11 +16,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { createGzip } from "node:zlib";
-
 import { type Header, pack } from "tar-stream";
-
 import {
     type BackupManifest,
     createArchive,
@@ -38,7 +36,16 @@ const manifest: BackupManifest = {
     postgresVersion: "18.0",
 };
 
-async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
+interface ArchiveFixture {
+    directory: string;
+    storage: string;
+    databaseDump: string;
+    destination: string;
+    stagingDirectory: string;
+}
+
+/** Create an isolated capture root with a synthetic native dump. */
+const fixture = async (t: TestContext): Promise<ArchiveFixture> => {
     const directory = await mkdtemp(join(tmpdir(), "stash-archive-"));
     t.after(() => rm(directory, { recursive: true, force: true }));
     const storage = join(directory, "storage");
@@ -53,7 +60,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
         destination: join(directory, "backup.tar.gz"),
         stagingDirectory: join(directory, "restore"),
     };
-}
+};
 
 test("a changed sealed database dump cannot finish an archive", async (t) => {
     const f = await fixture(t);
@@ -137,16 +144,24 @@ test("extraction preserves free-space reserve and leaves no staging directory", 
     }
 });
 
-async function crafted(
+/**
+ * Write a tar fixture without the production writer's validation.
+ *
+ * @param destination - The compressed archive path under a temporary test root.
+ * @param entries - The headers and optional bodies to feed to the reader.
+ */
+const crafted = async (
     destination: string,
     entries: { header: HeaderInput; body?: Buffer }[],
-) {
+): Promise<void> => {
     const archive = pack();
     const pumping = pipeline(
         archive,
         createGzip(),
         createWriteStream(destination),
     );
+
+    // Insert each supplied entry in order to preserve intentionally invalid fixtures
     for (const { header, body = Buffer.alloc(0) } of entries) {
         await new Promise<void>((resolve, reject) =>
             archive.entry(header, body, (error) =>
@@ -154,11 +169,13 @@ async function crafted(
             ),
         );
     }
+
     archive.finalize();
     await pumping;
-}
+};
 
-const standardEntries = () => [
+/** Supply the two mandatory entries before a test adds its case-specific data. */
+const standardEntries = (): { header: HeaderInput; body: Buffer }[] => [
     {
         header: { name: "manifest.json" },
         body: Buffer.from(JSON.stringify(manifest)),

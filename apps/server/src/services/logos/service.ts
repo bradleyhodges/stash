@@ -1,18 +1,42 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
+const LOGO_LOOKUP_URL = "https://brandimage.usestash.net/v1/logo";
+const LOGO_CONTRIBUTION_URL = "https://ingest.usestash.net/v1/logos";
+const LOGO_VALIDATOR_HEADER = "X-Stash-Logo-Validator";
+const LOGO_MEDIA_TYPE = "image/webp";
+const REQUEST_TIMEOUT_MS = 4_000;
+const MAX_LOGO_BYTES = 65_536;
+const MAX_CONTRIBUTION_RESPONSE_BYTES = 1_024;
+const MAX_CACHE_AGE_SECONDS = 300;
+const MAX_TRACKED_KEYS = 256;
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+const MAX_PENDING_REQUESTS = 8;
+const MAX_LOOKUPS_PER_MINUTE = 120;
+const MAX_CONTRIBUTIONS_PER_MINUTE = 10;
+const MAX_CONTRIBUTIONS_PER_DAY = 100;
+const LOOKUP_RETRY_MS = 60_000;
+const MIN_CONTRIBUTION_RETRY_MS = 60_000;
+const MAX_CONTRIBUTION_RETRY_MS = 900_000;
+
+const LEGACY_ALIAS_MISS = Symbol("legacy merchant alias lookup is available");
+
 export interface Logo {
     bytes: Buffer;
     sha512: string;
     contentType: "image/webp";
     cacheSeconds: number;
 }
+
 export type LogoIssue =
     | "unavailable"
     | "invalid_response"
     | "rate_limited"
     | "busy"
     | "configuration_unavailable";
+
 export interface LogoServiceOptions {
     enabled(): Promise<boolean>;
     /** Use confirmed local entitlement state, including when its latest check has an issue. */
@@ -31,12 +55,14 @@ export interface LogoServiceOptions {
     timeoutMs?: number;
     clock?: () => number;
 }
+
 export interface LogoContribution {
     domain: string;
     provider: "brandfetch" | "iconhorse";
     /** Recognized brand only, never a transaction descriptor. This value never leaves the process. */
     brand?: string | null;
 }
+
 export interface LogoService {
     lookup(domain: string, signal: AbortSignal): Promise<Logo | null>;
     contribute(input: LogoContribution, signal: AbortSignal): Promise<boolean>;
@@ -49,6 +75,8 @@ export interface LogoService {
     close(): Promise<void>;
 }
 
+type LogoLookupResult = Logo | null | typeof LEGACY_ALIAS_MISS;
+
 interface SharedOperation {
     promise: Promise<unknown>;
     controller: AbortController;
@@ -56,129 +84,15 @@ interface SharedOperation {
     settled: boolean;
 }
 
-/** Hash a known merchant name for lookup or the v1 compatibility request. */
-export const merchantNameHash = (
-    name: string,
-    version: 1 | 2 = 2,
-): string | null => {
-    const normalized = name
-        .normalize("NFKC")
-        .trim()
-        .replace(/\s+/gu, " ")
-        .toLowerCase();
-
-    return normalized && normalized.length <= 256
-        ? createHash(version === 2 ? "sha512" : "sha256")
-              .update(`stash-merchant-name:v${version}\0${normalized}`)
-              .digest("hex")
-        : null;
-};
-
-const legacyAliasMiss = Symbol("legacy merchant alias lookup is available");
-const logoValidatorHeader = "X-Stash-Logo-Validator";
-type LogoLookupResult = Logo | null | typeof legacyAliasMiss;
-
-/** Only the earlier Worker's validation response permits a legacy write retry. */
-const unsupportedAliasHash = (response: Response): boolean =>
-    response.status === 400 &&
-    response.headers.get("x-stash-api-version") === "1" &&
-    !response.headers.has("x-stash-merchant-alias");
-
-/** Hostnames only. The worker additionally checks the current ICANN suffix list. */
-export const logoDomain = (value: string): string | null => {
-    const domain = value.toLowerCase();
-
-    return domain.length <= 253 &&
-        !isIP(domain) &&
-        /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(
-            domain,
-        ) &&
-        !/\.(local|internal|localhost|test|invalid|example|onion)$/.test(domain)
-        ? domain
-        : null;
-};
-
-/** Reject oversized bodies before allocation, and release the reader on every exit. */
-const readBounded = async (
-    response: Response,
-    limit: number,
-): Promise<Buffer> => {
-    if (Number(response.headers.get("content-length")) > limit) {
-        await response.body?.cancel();
-        throw new Error("invalid_response");
-    }
-    const reader = response.body?.getReader();
-    if (!reader) throw new Error("invalid_response");
-    const parts: Uint8Array[] = [];
-    let size = 0;
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.length;
-            if (size > limit) throw new Error("invalid_response");
-            parts.push(value);
-        }
-
-        return Buffer.concat(parts);
-    } finally {
-        await reader.cancel().catch(() => {});
-        reader.releaseLock();
-    }
-};
-
-/** Treat malformed retry headers conservatively and cap remote backoff at fifteen minutes. */
-const retryDelay = (response: Response): number => {
-    const value = response.headers.get("retry-after") ?? "";
-
-    return /^\d{1,6}$/.test(value)
-        ? Math.max(60_000, Math.min(900_000, Number(value) * 1000))
-        : 60_000;
-};
-
-/** Bound both image retention and retry bookkeeping when callers supply many domains. */
-const remember = <T>(map: Map<string, T>, key: string, value: T): void => {
-    map.delete(key);
-    map.set(key, value);
-    while (map.size > 256) map.delete(map.keys().next().value ?? "");
-};
-
-/** Detach cancelled callers without cancelling a shared request that still has readers. */
-const join = <T>(
-    entry: SharedOperation,
-    signal: AbortSignal,
-    fallback: T,
-): Promise<T> => {
-    if (signal.aborted) return Promise.resolve(fallback);
-    entry.subscribers++;
-
-    return new Promise<T>((resolve, reject) => {
-        let finished = false;
-        const release = (): boolean => {
-            if (finished) return false;
-            finished = true;
-            signal.removeEventListener("abort", abort);
-            entry.subscribers--;
-            if (!entry.subscribers && !entry.settled) entry.controller.abort();
-            return true;
-        };
-        const abort = () => {
-            if (release()) resolve(fallback);
-        };
-
-        signal.addEventListener("abort", abort, { once: true });
-        entry.promise.then(
-            (value) => {
-                if (release()) resolve(value as T);
-            },
-            (error) => {
-                if (release()) reject(error);
-            },
-        );
-    });
-};
-
-/** Server-side optional shared artwork. Only fixed service origins receive domain/hash hints. */
+/**
+ * Creates the server-side shared artwork client for configured instances.
+ *
+ * @param options - The instance preference, entitlement check and configured transport.
+ *
+ * @returns The client for lookups, optional contributions and graceful shutdown.
+ *
+ * @remarks Only the fixed service endpoints receive public domain or hashed identity hints.
+ */
 export const createLogoService = (options: LogoServiceOptions): LogoService => {
     const clock = options.clock ?? Date.now;
     const shutdown = new AbortController();
@@ -193,6 +107,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         reads = 0,
         contributions = 0,
         dailyContributions = 0;
+
     /** Retain failure evidence while throttling repeated outage reports. */
     const report: NonNullable<LogoServiceOptions["report"]> = (
         code,
@@ -202,16 +117,19 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         const previous = lastIssue;
         lastIssue = code;
         lastIssueAt = new Date(clock()).toISOString();
-        // Repeated missing services must be visible without flooding the log with identities.
-        if (previous !== code || clock() - lastReportedAt >= 60_000) {
+
+        // Keep repeated outages visible without flooding the administrator log
+        if (previous !== code || clock() - lastReportedAt >= MINUTE_MS) {
             lastReportedAt = clock();
             options.report?.(code, error, context);
         }
     };
+
     /** Reserve bounded process-wide provider capacity before any network call. */
     const admitted = (write: boolean): boolean => {
-        const currentMinute = Math.floor(clock() / 60_000);
-        const currentDay = Math.floor(clock() / 86400_000);
+        // Reset the process-local counters at their independent window boundaries
+        const currentMinute = Math.floor(clock() / MINUTE_MS);
+        const currentDay = Math.floor(clock() / DAY_MS);
         if (minute !== currentMinute) {
             minute = currentMinute;
             reads = 0;
@@ -221,7 +139,9 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             day = currentDay;
             dailyContributions = 0;
         }
-        if (pending.size >= 8) {
+
+        // Reserve a slot only when the concurrency and operation budgets allow it
+        if (pending.size >= MAX_PENDING_REQUESTS) {
             report("busy", undefined, {
                 operation: write ? "contribute" : "lookup",
                 stage: "admission",
@@ -231,8 +151,9 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         }
         if (
             write
-                ? contributions >= 10 || dailyContributions >= 100
-                : reads >= 120
+                ? contributions >= MAX_CONTRIBUTIONS_PER_MINUTE ||
+                  dailyContributions >= MAX_CONTRIBUTIONS_PER_DAY
+                : reads >= MAX_LOOKUPS_PER_MINUTE
         ) {
             report("rate_limited", undefined, {
                 operation: write ? "contribute" : "lookup",
@@ -273,16 +194,20 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
     ): Promise<T> => {
         if (shutdown.signal.aborted || signal.aborted)
             return Promise.resolve(fallback);
+
+        // Join an existing request before reserving budget for a new operation
         const existing = pending.get(key);
         if (existing) return join(existing, signal, fallback);
         if (!admitted(write)) return Promise.resolve(fallback);
+
         const controller = new AbortController();
         const combined = AbortSignal.any([
             controller.signal,
             shutdown.signal,
-            AbortSignal.timeout(options.timeoutMs ?? 4000),
+            AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
         ]);
-        // Register the entry before invoking the adapter, so same-tick callers share it.
+
+        // Register the entry before invoking the adapter so same-tick callers share it
         const entry: SharedOperation = {
             controller,
             subscribers: 0,
@@ -325,6 +250,8 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         signal: AbortSignal,
     ): Promise<LogoLookupResult> => {
         if (!(await enabled(signal))) return null;
+
+        // Apply the current preference before returning a cached public domain lookup
         const key = new URLSearchParams(selector).toString();
         const hit = cache.get(key);
         if (hit && hit.expires > clock())
@@ -336,6 +263,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 ),
             };
         cache.delete(key);
+
         const existing = pending.get(`read:${key}`);
         if (existing) return join<LogoLookupResult>(existing, signal, null);
         if ((attempts.get(`read:${key}`) ?? 0) > clock()) return null;
@@ -346,16 +274,16 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             false,
             async (requestSignal) => {
                 const started = clock();
-                remember(attempts, `read:${key}`, clock() + 60_000);
+                remember(attempts, `read:${key}`, clock() + LOOKUP_RETRY_MS);
                 const response = await options.fetch(
-                    `https://brandimage.usestash.net/v1/logo?${key}`,
+                    `${LOGO_LOOKUP_URL}?${key}`,
                     {
                         redirect: "error",
                         cache: "no-store",
                         signal: requestSignal,
                         headers: {
-                            accept: "image/webp",
-                            [logoValidatorHeader]: "sha512",
+                            accept: LOGO_MEDIA_TYPE,
+                            [LOGO_VALIDATOR_HEADER]: "sha512",
                         },
                     },
                 );
@@ -369,9 +297,9 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                                 "1") ||
                             unsupportedAliasHash(response))
                     ) {
-                        // Look up the old alias even on the next request in the same visit.
+                        // Allow the older alias format to be tried again on a later lookup
                         attempts.delete(`read:${key}`);
-                        return legacyAliasMiss;
+                        return LEGACY_ALIAS_MISS;
                     }
                     if (response.status !== 404)
                         report(
@@ -383,15 +311,17 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                                 operation: "lookup",
                                 stage: "response",
                                 status: response.status,
-                                retryAfterMs: 60_000,
+                                retryAfterMs: LOOKUP_RETRY_MS,
                             },
                         );
 
                     return null;
                 }
-                const bytes = await readBounded(response, 65_536);
+
+                // Validate the bounded WebP container before hashing the representation
+                const bytes = await readBounded(response, MAX_LOGO_BYTES);
                 if (
-                    response.headers.get("content-type") !== "image/webp" ||
+                    response.headers.get("content-type") !== LOGO_MEDIA_TYPE ||
                     bytes.length < 20 ||
                     bytes.toString("ascii", 0, 4) !== "RIFF" ||
                     bytes.toString("ascii", 8, 12) !== "WEBP" ||
@@ -399,13 +329,13 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 )
                     throw new Error("invalid_response");
 
-                // A Worker that selected SHA-512 must supply both current integrity fields.
+                // A worker that selected SHA-512 must supply both current integrity fields
                 const sha512 = createHash("sha512").update(bytes).digest();
                 const checksum = sha512.toString("hex");
                 const representation = response.headers.get("repr-digest");
                 const tag = response.headers.get("etag");
                 const modern =
-                    response.headers.get(logoValidatorHeader) === "sha512";
+                    response.headers.get(LOGO_VALIDATOR_HEADER) === "sha512";
                 const validDigest =
                     representation === null
                         ? !modern &&
@@ -416,6 +346,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 if (!validDigest || (modern && tag !== `"${checksum}"`))
                     throw new Error("invalid_response");
 
+                // Retain only cacheable domain responses, reduced by age and transfer time
                 const cacheControl =
                     response.headers.get("cache-control") ?? "";
                 const maxAge = /(?:^|,)\s*max-age=(\d+)(?:,|$)/i.exec(
@@ -426,7 +357,10 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                     ? Math.max(
                           0,
                           Math.floor(
-                              Math.min(300, Number(maxAge?.[1] ?? 0)) -
+                              Math.min(
+                                  MAX_CACHE_AGE_SECONDS,
+                                  Number(maxAge?.[1] ?? 0),
+                              ) -
                                   Number(age) -
                                   (clock() - started) / 1000,
                           ),
@@ -440,7 +374,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                 const logo: Logo = {
                     bytes,
                     sha512: checksum,
-                    contentType: "image/webp",
+                    contentType: LOGO_MEDIA_TYPE,
                     cacheSeconds: ttl / 1000,
                 };
                 if (ttl > 0)
@@ -462,7 +396,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
         if (!domain) return null;
 
         const result = await lookupKey({ domain }, signal);
-        return result === legacyAliasMiss ? null : result;
+        return result === LEGACY_ALIAS_MISS ? null : result;
     };
 
     /** Publish identity hints only after the opt-in and confirmed non-Pro policy both pass. */
@@ -472,6 +406,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
     ): Promise<boolean> => {
         const domain = logoDomain(input.domain);
         if (!domain || !(await enabled(signal))) return false;
+
         try {
             if (await options.isPro()) return false;
         } catch (error) {
@@ -482,6 +417,8 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
 
             return false;
         }
+
+        // Include an alias only for a recognized Brandfetch identity
         const merchantHash =
             input.provider === "brandfetch" && input.brand
                 ? merchantNameHash(input.brand)
@@ -496,9 +433,9 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             signal,
             true,
             async (requestSignal) => {
-                remember(attempts, key, clock() + 60_000);
-                const send = (alias: string | null) =>
-                    options.fetch("https://ingest.usestash.net/v1/logos", {
+                remember(attempts, key, clock() + MIN_CONTRIBUTION_RETRY_MS);
+                const send = (alias: string | null): Promise<Response> =>
+                    options.fetch(LOGO_CONTRIBUTION_URL, {
                         method: "POST",
                         redirect: "error",
                         cache: "no-store",
@@ -514,6 +451,8 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                             ...(alias ? { merchantHash: alias } : {}),
                         }),
                     });
+
+                // Retry with the legacy hash only when the older contract rejects this alias
                 let response = await send(merchantHash);
                 if (
                     merchantHash &&
@@ -525,6 +464,8 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                         return false;
                     response = await send(merchantNameHash(input.brand, 1));
                 }
+
+                // Retry transient failures on later demand and suppress terminal outcomes for a day
                 if (!response.ok) {
                     await response.body?.cancel();
                     const retryable =
@@ -533,8 +474,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                     remember(
                         attempts,
                         key,
-                        clock() +
-                            (retryable ? retryDelay(response) : 86400_000),
+                        clock() + (retryable ? retryDelay(response) : DAY_MS),
                     );
                     if (retryable)
                         report(
@@ -552,8 +492,15 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
 
                     return false;
                 }
+
+                // Confirm an acknowledged contribution before allowing a fresh lookup
                 const data: unknown = JSON.parse(
-                    (await readBounded(response, 1024)).toString("utf8"),
+                    (
+                        await readBounded(
+                            response,
+                            MAX_CONTRIBUTION_RESPONSE_BYTES,
+                        )
+                    ).toString("utf8"),
                 );
                 if (
                     !data ||
@@ -566,7 +513,7 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
                     Object.keys(data).length !== 2
                 )
                     throw new Error("invalid_response");
-                remember(attempts, key, clock() + 86400_000);
+                remember(attempts, key, clock() + DAY_MS);
                 attempts.delete(`read:domain=${domain}`);
 
                 return true;
@@ -589,12 +536,12 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             if (!merchantHash) return null;
 
             const result = await lookupKey({ merchantHash }, signal);
-            if (result !== legacyAliasMiss) return result;
+            if (result !== LEGACY_ALIAS_MISS) return result;
 
             const previous = merchantNameHash(identity.brand, 1);
             if (!previous) return null;
             const legacy = await lookupKey({ merchantHash: previous }, signal);
-            return legacy === legacyAliasMiss ? null : legacy;
+            return legacy === LEGACY_ALIAS_MISS ? null : legacy;
         },
         /** The worker, rather than the browser, fetches and verifies new provider artwork. */
         website: async (
@@ -619,4 +566,143 @@ export const createLogoService = (options: LogoServiceOptions): LogoService => {
             attempts.clear();
         },
     };
+};
+
+/**
+ * Hashes a recognized merchant identity for the current or legacy service contract.
+ *
+ * @param name - The recognized merchant name.
+ * @param version - The lookup contract version, defaulting to the SHA-512 representation.
+ *
+ * @returns The namespaced digest, or null if the normalized name is empty or too long.
+ */
+export const merchantNameHash = (
+    name: string,
+    version: 1 | 2 = 2,
+): string | null => {
+    const normalized = name
+        .normalize("NFKC")
+        .trim()
+        .replace(/\s+/gu, " ")
+        .toLowerCase();
+
+    return normalized && normalized.length <= 256
+        ? createHash(version === 2 ? "sha512" : "sha256")
+              .update(`stash-merchant-name:v${version}\0${normalized}`)
+              .digest("hex")
+        : null;
+};
+
+/** Only the earlier Worker's validation response permits a legacy write retry. */
+const unsupportedAliasHash = (response: Response): boolean =>
+    response.status === 400 &&
+    response.headers.get("x-stash-api-version") === "1" &&
+    !response.headers.has("x-stash-merchant-alias");
+
+/**
+ * Validates and canonicalizes a public-looking domain before submitting it to the worker.
+ *
+ * @param value - The proposed hostname.
+ *
+ * @returns The lowercase hostname, or null for an invalid or private-looking value.
+ *
+ * @remarks The worker also checks the current ICANN suffix list.
+ */
+export const logoDomain = (value: string): string | null => {
+    const domain = value.toLowerCase();
+
+    return domain.length <= 253 &&
+        !isIP(domain) &&
+        /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(
+            domain,
+        ) &&
+        !/\.(local|internal|localhost|test|invalid|example|onion)$/.test(domain)
+        ? domain
+        : null;
+};
+
+/** Reject oversized bodies before allocation, and release the reader on every exit. */
+const readBounded = async (
+    response: Response,
+    limit: number,
+): Promise<Buffer> => {
+    if (Number(response.headers.get("content-length")) > limit) {
+        await response.body?.cancel();
+        throw new Error("invalid_response");
+    }
+
+    // Enforce the same limit when the response omits or understates its length
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("invalid_response");
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.length;
+            if (size > limit) throw new Error("invalid_response");
+            parts.push(value);
+        }
+
+        return Buffer.concat(parts);
+    } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+    }
+};
+
+/** Treat malformed retry headers conservatively and cap remote backoff at fifteen minutes. */
+const retryDelay = (response: Response): number => {
+    const value = response.headers.get("retry-after") ?? "";
+
+    return /^\d{1,6}$/.test(value)
+        ? Math.max(
+              MIN_CONTRIBUTION_RETRY_MS,
+              Math.min(MAX_CONTRIBUTION_RETRY_MS, Number(value) * 1_000),
+          )
+        : MIN_CONTRIBUTION_RETRY_MS;
+};
+
+/** Bound both image retention and retry bookkeeping when callers supply many domains. */
+const remember = <T>(map: Map<string, T>, key: string, value: T): void => {
+    map.delete(key);
+    map.set(key, value);
+    while (map.size > MAX_TRACKED_KEYS)
+        map.delete(map.keys().next().value ?? "");
+};
+
+/** Detach cancelled callers without cancelling a shared request that still has readers. */
+const join = <T>(
+    entry: SharedOperation,
+    signal: AbortSignal,
+    fallback: T,
+): Promise<T> => {
+    if (signal.aborted) return Promise.resolve(fallback);
+    entry.subscribers++;
+
+    return new Promise<T>((resolve, reject) => {
+        let finished = false;
+        const release = (): boolean => {
+            if (finished) return false;
+            finished = true;
+            signal.removeEventListener("abort", abort);
+            entry.subscribers--;
+            if (!entry.subscribers && !entry.settled) entry.controller.abort();
+            return true;
+        };
+        const abort = (): void => {
+            if (release()) resolve(fallback);
+        };
+
+        signal.addEventListener("abort", abort, { once: true });
+        entry.promise.then(
+            (value) => {
+                if (release()) resolve(value as T);
+            },
+            (error) => {
+                if (release()) reject(error);
+            },
+        );
+    });
 };

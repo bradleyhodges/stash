@@ -3,15 +3,13 @@
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import dynamic from "next/dynamic";
 import { type ReactElement, type ReactNode, useMemo, useState } from "react";
-
 import { money } from "@/lib/wealth/format";
-
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import type { BreakdownRow } from "./breakdown-ring";
 
-const colours = [
+const SLICE_COLOURS = [
     "#114df7",
     "#0d9488",
     "#0891b2",
@@ -20,6 +18,7 @@ const colours = [
     "#1e40af",
     "#94a3b8",
 ];
+
 // The fixed-size chart frame and legend render while a funded budget loads the plotting code.
 const BudgetBreakdownRing = dynamic(() => import("./breakdown-ring"), {
     loading: () => null,
@@ -45,11 +44,19 @@ export const BudgetBreakdown = ({
         [plan.currency],
     );
     const totals = new Map<string, BreakdownRow>();
+
+    /**
+     * Adds one amount to its category or to a compatible account's bucket.
+     *
+     * @param category - The entry's category label.
+     * @param accountId - The assigned account, if any.
+     * @param amount - The amount in the plan currency.
+     */
     const add = (
         category: string,
         accountId: string | null,
         amount: number,
-    ) => {
+    ): void => {
         const account = plan.accounts.find(
             (a) => a.id === accountId && a.currency === plan.currency,
         );
@@ -99,6 +106,7 @@ export const BudgetBreakdown = ({
         <Section>
             <SectionHeader>
                 {heading}
+
                 <ListSelectField
                     label="Breakdown grouping"
                     showLabel={false}
@@ -111,6 +119,7 @@ export const BudgetBreakdown = ({
                     containerClassName="min-w-36"
                 />
             </SectionHeader>
+
             <SectionContent>
                 {total > 0 ? (
                     <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col xl:flex-row">
@@ -120,17 +129,20 @@ export const BudgetBreakdown = ({
                         >
                             <BudgetBreakdownRing
                                 rows={rows}
-                                colours={colours}
+                                colours={SLICE_COLOURS}
                             />
+
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                 <span className="text-xs text-kumo-subtle">
                                     Allocated / month
                                 </span>
+
                                 <strong className="mt-1 text-xl tabular-nums">
                                     {compactFormatter.format(total)}
                                 </strong>
                             </div>
                         </div>
+
                         <dl className="w-full min-w-0 flex-1 space-y-3">
                             {rows.map((row, i) => (
                                 <div
@@ -142,9 +154,12 @@ export const BudgetBreakdown = ({
                                             className="size-2 shrink-0 rounded-full"
                                             style={{
                                                 backgroundColor:
-                                                    colours[i % colours.length],
+                                                    SLICE_COLOURS[
+                                                        i % SLICE_COLOURS.length
+                                                    ],
                                             }}
                                         />
+
                                         {group === "account" &&
                                         row.id !== "unassigned" &&
                                         row.id !== "grouped-other" ? (
@@ -162,8 +177,10 @@ export const BudgetBreakdown = ({
                                             row.name
                                         )}
                                     </dt>
+
                                     <dd className="shrink-0 text-right font-medium tabular-nums">
                                         {money(row.amount, plan.currency)}
+
                                         <span className="ml-2 font-normal text-kumo-subtle">
                                             {Math.round(
                                                 (row.amount / total) * 100,
@@ -181,6 +198,7 @@ export const BudgetBreakdown = ({
                         appear here as you build your plan.
                     </p>
                 )}
+
                 <p className="text-sm text-kumo-subtle">
                     Planned expenses{" "}
                     {money(plan.monthlyExpenses, plan.currency)} · Savings{" "}

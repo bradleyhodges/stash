@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
@@ -8,19 +9,17 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
-
+import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
-
 import { MerchantLogo } from "./merchant-logo";
 
-export function MerchantDialog({
+export const MerchantDialog = ({
     transaction,
     onClose,
 }: {
     transaction: Transaction;
     onClose: () => void;
-}) {
+}): JSX.Element | null => {
     const details = transaction.merchantDetails;
     if (!details) return null;
 
@@ -41,20 +40,25 @@ export function MerchantDialog({
                             }}
                             containerClassName="size-12"
                         />
+
                         <DialogTitle className="min-w-0 wrap-break-word">
                             {details.brand}
                         </DialogTitle>
                     </div>
+
                     <DialogDescription className="wrap-break-word">
                         {details.description ||
                             "Business details for this transaction."}
                     </DialogDescription>
                 </DialogHeader>
+
                 <dl className="space-y-4 text-sm">
                     {details.entity && (
                         <Detail label="Business name">{details.entity}</Detail>
                     )}
+
                     {details.abn && <Detail label="ABN">{details.abn}</Detail>}
+
                     {details.domain && (
                         <Detail label="Website">
                             <a
@@ -67,6 +71,7 @@ export function MerchantDialog({
                             </a>
                         </Detail>
                     )}
+
                     {details.help && (
                         <Detail label="Help">
                             <a
@@ -79,10 +84,12 @@ export function MerchantDialog({
                             </a>
                         </Detail>
                     )}
+
                     {details.phone && (
                         <Detail label="Phone">{details.phone}</Detail>
                     )}
                 </dl>
+
                 {!details.entity &&
                     !details.abn &&
                     !details.domain &&
@@ -92,25 +99,25 @@ export function MerchantDialog({
                             No further business details are available yet.
                         </p>
                     )}
+
                 <DialogFooter>
                     <Button onClick={onClose}>Done</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
     );
-}
+};
 
-function Detail({
+const Detail = ({
     label,
     children,
 }: {
     label: string;
     children: React.ReactNode;
-}) {
-    return (
-        <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 wrap-break-word">{children}</dd>
-        </div>
-    );
-}
+}) => (
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+        <dt className="text-muted-foreground">{label}</dt>
+
+        <dd className="min-w-0 wrap-break-word">{children}</dd>
+    </div>
+);

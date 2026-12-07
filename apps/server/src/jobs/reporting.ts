@@ -2,7 +2,6 @@ import {
     safeErrorDetails,
     safeLogDetails,
 } from "@repo/observability/log-record";
-
 import { reportCoreFailure } from "../logging.js";
 
 export type JobFailureReporter = (
@@ -10,13 +9,21 @@ export type JobFailureReporter = (
     context: Record<string, unknown>,
 ) => void;
 
-/** Bind a job run and its credentials to the existing bounded administrator log contract. */
+/**
+ * Create an administrator-facing failure reporter for one job run.
+ *
+ * @param operation - The source operation used to group diagnostics.
+ * @param run - Stable diagnostic context for this invocation.
+ * @param credentials - Nonempty provider secrets to redact from diagnostics.
+ *
+ * @returns A reporter that adds per-failure context under the core logging limits.
+ */
 export const createJobFailureReporter = (
     operation: string,
     run: Record<string, unknown>,
     credentials: readonly string[] = [],
 ): JobFailureReporter => {
-    // Longer keys must be removed first when providers happen to share a credential prefix.
+    // Redact longer secrets first when credentials share a prefix
     const secrets = [...new Set(credentials.filter(Boolean))].sort(
         (left, right) => right.length - left.length,
     );

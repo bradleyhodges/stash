@@ -1,15 +1,15 @@
 "use client";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+
+import { Button } from "@repo/design-system/components/button";
 import type {
     AllocationPlan,
     RoutedEntry,
 } from "@repo/shared/budget/allocation-types";
 import { IconAdjustments } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
-
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -18,13 +18,18 @@ import { ListSelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
 import { TextLink } from "../shared/text-link";
 
-export function BudgetAssignmentDialog({
+/**
+ * Edits a budget entry's category and assigns a compatible account or income source.
+ *
+ * @param props - The entry being assigned and its current plan.
+ */
+export const BudgetAssignmentDialog = ({
     entry,
     plan,
 }: {
     entry: RoutedEntry;
     plan: AllocationPlan;
-}) {
+}): JSX.Element => {
     const save = useBudgetPlanCommand();
     const [category, setCategory] = useState(entry.category);
     const sourceAccount =
@@ -84,6 +89,7 @@ export function BudgetAssignmentDialog({
                         label: value,
                     }))}
                 />
+
                 <Field
                     name="merchant"
                     label="Merchant or payee (optional)"
@@ -92,6 +98,7 @@ export function BudgetAssignmentDialog({
                     placeholder="Who this payment is for"
                 />
             </FormGrid>
+
             {sourceAccount ? (
                 <p className="text-sm text-kumo-subtle">
                     The receiving account comes from this source's{" "}
@@ -126,6 +133,7 @@ export function BudgetAssignmentDialog({
                     help="Choose the account that pays the expense. For a loan, this is the account funding the repayment, not necessarily the loan account used to track its balance."
                 />
             )}
+
             {entry.direction === "expense" && (
                 <ListSelectField
                     name="fundingSourceKey"
@@ -150,4 +158,4 @@ export function BudgetAssignmentDialog({
             )}
         </EntryDialog>
     );
-}
+};

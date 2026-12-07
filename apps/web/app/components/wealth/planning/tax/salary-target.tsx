@@ -1,11 +1,10 @@
 import { Button } from "@repo/design-system/components/button";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { PAYROLL_PERIODS, type PayrollPeriod } from "@/lib/finance/payroll";
 import type { TaxPlanningInput } from "@/lib/finance/tax-planning";
 import { solveTargetSalary } from "@/lib/finance/tax-target";
 import { money } from "@/lib/wealth/format";
-
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { Metrics } from "../../shared/metrics";
@@ -13,13 +12,19 @@ import { Notice } from "../../shared/notice";
 import { PlanningNumber } from "../fields/number";
 import { scenarioResult } from "../scenario-result";
 
-export function SalaryTarget({
+/**
+ * Solves for gross salary at a target take-home amount and invalidates results when the
+ * assumptions change.
+ *
+ * @param props - The active tax inputs and callback for applying a result.
+ */
+export const SalaryTarget = ({
     input,
     onApplySalary,
 }: {
     input: TaxPlanningInput;
     onApplySalary: (annualCashSalary: number) => void;
-}) {
+}): JSX.Element => {
     const [target, setTarget] = useState(Number.NaN);
     const [period, setPeriod] = useState<PayrollPeriod | "annual">("annual");
     const [request, setRequest] = useState<{
@@ -30,6 +35,8 @@ export function SalaryTarget({
             typeof scenarioResult<ReturnType<typeof solveTargetSalary>>
         >;
     } | null>(null);
+
+    // Hide a calculated result as soon as any of the assumptions used to produce it change
     const output =
         request?.input === input &&
         request.target === target &&
@@ -47,6 +54,7 @@ export function SalaryTarget({
                 packaging settings. Family Tax Benefit and payslip withholding
                 are excluded.
             </p>
+
             <FormGrid>
                 <PlanningNumber
                     label="Target take-home pay (AUD)"
@@ -54,17 +62,22 @@ export function SalaryTarget({
                     value={target}
                     onValueChange={setTarget}
                 />
+
                 <SelectField
                     label="Target pay frequency"
                     value={period}
                     onValueChange={(value) => setPeriod(value as typeof period)}
                 >
                     <option value="annual">Annually</option>
+
                     <option value="monthly">Monthly average</option>
+
                     <option value="fortnightly">Fortnightly average</option>
+
                     <option value="weekly">Weekly average</option>
                 </SelectField>
             </FormGrid>
+
             <Button
                 type="button"
                 variant="secondary"
@@ -88,10 +101,13 @@ export function SalaryTarget({
             >
                 Calculate target salary
             </Button>
+
             {output?.error && <Notice role="alert">{output.error}</Notice>}
+
             {result?.status === "unsupported" && (
                 <Notice role="alert">{result.reasons.join(" ")}</Notice>
             )}
+
             {result?.status === "solved" && (
                 <>
                     <Metrics
@@ -107,6 +123,7 @@ export function SalaryTarget({
                             },
                         ]}
                     />
+
                     <p className="text-sm text-kumo-subtle">
                         Applying this amount switches your salary to annual cash
                         pay excluding employer super, with 100% work and no
@@ -115,6 +132,7 @@ export function SalaryTarget({
                         Tax thresholds can produce more than one salary that
                         meets a target.
                     </p>
+
                     {result.difference > 1 && (
                         <p className="text-sm text-kumo-subtle">
                             This supported result exceeds the target by{" "}
@@ -122,6 +140,7 @@ export function SalaryTarget({
                             income or tax thresholds affect the result.
                         </p>
                     )}
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -133,4 +152,4 @@ export function SalaryTarget({
             )}
         </div>
     );
-}
+};

@@ -8,12 +8,18 @@ import {
 } from "@repo/shared/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
 export const runtime = "nodejs";
-const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+
+const PRIVATE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    Vary: "Cookie",
+};
+
+const RENTAL_PAYMENT_READ_TIMEOUT_MS = 20_000;
+
 const querySchema = z.strictObject({
     ids: z
         .string()
@@ -21,21 +27,30 @@ const querySchema = z.strictObject({
         .pipe(z.array(publicIdSchema("rental")).min(1).max(100)),
 });
 
-/** One bounded read for visible agreements; client identifiers never substitute for ownership. */
-export async function GET(request: NextRequest) {
+/**
+ * Reads payment status for a bounded list of the user's rental agreements.
+ *
+ * @param request - The request with public rental IDs and a cancellation signal.
+ *
+ * @returns Private payment statuses and the owner's configured time zone.
+ */
+export const GET = async (request: NextRequest): Promise<NextResponse> => {
     try {
         const user = await requireWealthUser();
+
         const query = querySchema.safeParse(
             Object.fromEntries(request.nextUrl.searchParams),
         );
         if (!query.success)
             return NextResponse.json(
                 { error: "Choose up to 100 rental agreements" },
-                { status: 400, headers },
+                { status: 400, headers: PRIVATE_HEADERS },
             );
+
+        // Read settings and payment statuses within the same request deadline
         const signal = AbortSignal.any([
             request.signal,
-            AbortSignal.timeout(20_000),
+            AbortSignal.timeout(RENTAL_PAYMENT_READ_TIMEOUT_MS),
         ]);
         const settings = await preference(user, signal);
         const statuses = await readRentalPaymentStatuses(user, {
@@ -44,6 +59,7 @@ export async function GET(request: NextRequest) {
             signal,
         });
 
+        // Return public rental and payment-source identifiers to the client
         return NextResponse.json(
             {
                 timezone: settings.config.timezone,
@@ -56,21 +72,22 @@ export async function GET(request: NextRequest) {
                     })),
                 })),
             },
-            { headers },
+            { headers: PRIVATE_HEADERS },
         );
     } catch (error) {
         if (error instanceof WealthAccessError)
             return NextResponse.json(
                 { error: error.message },
-                { status: error.status, headers },
+                { status: error.status, headers: PRIVATE_HEADERS },
             );
+
         reportWealthFailure("rental_payment_status", error);
 
         return NextResponse.json(
             {
                 error: "Rent payment status is temporarily unavailable. Try again shortly.",
             },
-            { status: 503, headers },
+            { status: 503, headers: PRIVATE_HEADERS },
         );
     }
-}
+};

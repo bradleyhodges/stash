@@ -12,16 +12,24 @@ import {
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-const maximumBytes = 2 * 1024 * 1024;
-const validKey =
+const MAX_COVER_BYTES = 2 * 1024 * 1024;
+const DEFAULT_STORAGE_ROOT = ".data/storage";
+
+const COVER_KEY_PATTERN =
     /^[a-f0-9]{64}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.webp$/;
+
+type PropertyStorage = {
+    read(key: string): Promise<Buffer>;
+    write(key: string, bytes: Buffer): Promise<void>;
+    remove(key: string): Promise<void>;
+};
 
 /**
  * Store immutable covers in a tree writable only by the Stash process account.
  * Linux holds directory descriptors during access. Other platforms use pathname checks,
  * which require trusted parent directories to prevent concurrent replacement.
  */
-export function createPropertyStorage(root: string) {
+export const createPropertyStorage = (root: string): PropertyStorage => {
     const storageRoot = resolve(root);
 
     /** Traverse one step at a time, holding each Linux parent open through the operation. */
@@ -30,18 +38,20 @@ export function createPropertyStorage(root: string) {
         create: boolean,
         operation: (path: string) => Promise<T>,
     ): Promise<T> => {
-        if (!validKey.test(key))
+        if (!COVER_KEY_PATTERN.test(key))
             throw new Error("property_storage_key_invalid");
+
         const [owner, filename] = key.split("/");
         const handles: FileHandle[] = [];
         let path = storageRoot;
         try {
             for (const segment of [null, "property-covers", owner]) {
-                // The storage root and Linux directory descriptors are resolved at runtime.
+                // Resolve the storage root and Linux directory descriptors at runtime
                 if (segment !== null)
                     path = join(/* turbopackIgnore: true */ path, segment);
+
                 if (create) {
-                    // A configured root may be new. Descendants are created individually under a verified parent.
+                    // Create each descendant under its verified parent
                     await mkdir(path, {
                         recursive: segment === null,
                         mode: 0o700,
@@ -56,12 +66,13 @@ export function createPropertyStorage(root: string) {
                             throw error;
                     });
                 }
+
                 const expected = await lstat(path);
                 if (!expected.isDirectory() || expected.isSymbolicLink())
                     throw new Error("property_storage_directory_invalid");
                 if (process.platform !== "linux") continue;
 
-                // With a held directory descriptor, changing an ancestor cannot retarget a descendant operation.
+                // Hold the directory descriptor so ancestor replacements cannot retarget the operation
                 const opened = await open(
                     /* turbopackIgnore: true */ path,
                     constants.O_RDONLY |
@@ -74,6 +85,7 @@ export function createPropertyStorage(root: string) {
                     throw new Error("property_storage_directory_invalid");
                 path = `/proc/self/fd/${opened.fd}`;
             }
+
             return await operation(join(path, filename));
         } finally {
             await Promise.all(handles.map((handle) => handle.close()));
@@ -81,12 +93,14 @@ export function createPropertyStorage(root: string) {
     };
 
     return {
+        /** Reads a regular cover file after verifying its size and identity across the open. */
         read: (key: string): Promise<Buffer> =>
             withObjectPath(key, false, async (path) => {
-                // Some hosts lack O_NOFOLLOW. Verify the final entry before and after opening it.
+                // Verify the final entry before and after opening on hosts without O_NOFOLLOW
                 const expected = await lstat(path);
-                if (!expected.isFile() || expected.size > maximumBytes)
+                if (!expected.isFile() || expected.size > MAX_COVER_BYTES)
                     throw new Error("property_storage_object_invalid");
+
                 const file = await open(
                     path,
                     constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
@@ -95,7 +109,7 @@ export function createPropertyStorage(root: string) {
                     const info = await file.stat();
                     if (
                         !info.isFile() ||
-                        info.size > maximumBytes ||
+                        info.size > MAX_COVER_BYTES ||
                         info.dev !== expected.dev ||
                         info.ino !== expected.ino
                     )
@@ -106,10 +120,12 @@ export function createPropertyStorage(root: string) {
                     await file.close();
                 }
             }),
+        /** Writes and syncs a private temporary cover before publishing its immutable key. */
         write: (key: string, bytes: Buffer): Promise<void> =>
             withObjectPath(key, true, async (path) => {
-                if (!bytes.length || bytes.length > maximumBytes)
+                if (!bytes.length || bytes.length > MAX_COVER_BYTES)
                     throw new Error("property_storage_object_too_large");
+
                 const temporary = `${path}.${randomUUID()}.tmp`;
                 const file = await open(temporary, "wx", 0o600);
                 try {
@@ -120,15 +136,17 @@ export function createPropertyStorage(root: string) {
                     await unlink(temporary);
                     throw error;
                 }
+
                 await file.close();
                 try {
-                    // Linking publishes complete bytes atomically without replacing an existing key.
+                    // Publish complete bytes atomically and preserve any existing key
                     await link(temporary, path);
                 } finally {
                     await unlink(temporary);
                 }
             }),
-        async remove(key: string): Promise<void> {
+        /** Removes a cover and treats an absent file as already removed. */
+        remove: async (key: string): Promise<void> => {
             try {
                 await withObjectPath(key, false, unlink);
             } catch (error) {
@@ -143,10 +161,10 @@ export function createPropertyStorage(root: string) {
             }
         },
     };
-}
+};
 
-export function propertyStorage() {
-    return createPropertyStorage(
-        process.env.STASH_STORAGE_DIR ?? ".data/storage",
+/** Opens the cover store under the configured instance storage root. */
+export const propertyStorage = (): PropertyStorage =>
+    createPropertyStorage(
+        process.env.STASH_STORAGE_DIR ?? DEFAULT_STORAGE_ROOT,
     );
-}

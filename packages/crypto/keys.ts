@@ -1,6 +1,8 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
+type CryptoEnvironment = Readonly<{ STASH_ENCRYPTION_KEY: string }>;
+
 /**
  * Loads and validates the server-side configuration for `@repo/crypto`.
  *
@@ -9,9 +11,10 @@ import { z } from "zod/v4";
  * it in the deployment's secret manager.
  *
  * @returns The validated crypto environment.
+ *
  * @throws If the encryption key is missing or malformed.
  */
-export const keys = () =>
+export const keys = (): CryptoEnvironment =>
     createEnv({
         server: {
             STASH_ENCRYPTION_KEY: z

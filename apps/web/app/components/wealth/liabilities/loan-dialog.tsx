@@ -1,70 +1,24 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { recordHref } from "@repo/shared/records/links";
 import { IconCreditCard, IconPencil } from "@tabler/icons-react";
+import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { useWealthCommand } from "@/lib/wealth/client";
-import type { BankAccount, Liability, WealthState } from "@/lib/wealth/types";
-
+import type {
+    BankAccount,
+    BankLoanTerms,
+    Liability,
+    WealthState,
+} from "@/lib/wealth/types";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { LoanFields } from "../forms/loan-fields";
 import { readLoan } from "../forms/loan-values";
 import { SelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
-
-type LoanSessionOptions = {
-    loan?: Liability;
-    accounts: BankAccount[];
-    currency?: WealthState["reportingCurrency"];
-};
-
-/** Restore saved account tracking when the dialog opens and capture the current currency default. */
-const useLoanAccountSession = ({
-    loan,
-    accounts,
-    currency,
-}: LoanSessionOptions) => {
-    const { currency: defaultCurrency } = useInstanceIdentity();
-    const initialCurrency = currency ?? defaultCurrency;
-    const initialAccountId = loan?.linkedAccountId ?? "";
-    const initialBalanceSource = loan?.balanceSource ?? "manual";
-    const [sessionCurrency, setSessionCurrency] = useState(initialCurrency);
-    const [accountId, setAccountId] = useState(initialAccountId);
-    const [balanceSource, setBalanceSource] = useState(initialBalanceSource);
-
-    // Retain the saved terms only while the form still refers to the original linked account.
-    const selectedAccount = accounts.find(
-        (account) => account.id === accountId,
-    );
-    const bankTerms =
-        selectedAccount?.loanTerms ??
-        (accountId === loan?.linkedAccountId
-            ? (loan.bankLoanTerms ?? null)
-            : null);
-
-    const reset = () => {
-        setSessionCurrency(initialCurrency);
-        setAccountId(initialAccountId);
-        setBalanceSource(initialBalanceSource);
-    };
-
-    return {
-        accountId,
-        balanceSource,
-        bankTerms,
-        loanCurrency:
-            loan?.currency ?? selectedAccount?.currency ?? sessionCurrency,
-        reset,
-        selectedAccount,
-        setAccountId,
-        setBalanceSource: (value: string) =>
-            setBalanceSource(value === "bank" ? "bank" : "manual"),
-    };
-};
 
 /** Edit the loan and submit its account link, balance source and saved currency together. */
 export const LoanDialog = ({
@@ -103,6 +57,7 @@ export const LoanDialog = ({
                         stroke={2}
                         className="size-6 text-kumo-subtle"
                     />
+
                     <span>
                         {loan ? `Editing ${loan.name}` : "Add new liability"}
                     </span>
@@ -164,7 +119,9 @@ export const LoanDialog = ({
                     readOnly
                     hint="Uses the saved liability or linked account currency. New manual liabilities use the reporting currency when the form opens."
                 />
+
                 <h3 className="text-[15px] font-[650]">Balance tracking</h3>
+
                 <p className="mb-6 text-xs text-kumo-subtle">
                     Choose between manually recording repayments as you go, or
                     have Stash automatically update your loan every time your
@@ -192,8 +149,71 @@ export const LoanDialog = ({
     );
 };
 
+type LoanSessionOptions = {
+    loan?: Liability;
+    accounts: BankAccount[];
+    currency?: WealthState["reportingCurrency"];
+};
+type LoanAccountSession = {
+    accountId: string;
+    balanceSource: Liability["balanceSource"];
+    bankTerms: BankLoanTerms | null;
+    loanCurrency: string;
+    reset: () => void;
+    selectedAccount: BankAccount | undefined;
+    setAccountId: Dispatch<SetStateAction<string>>;
+    setBalanceSource: (value: string) => void;
+};
+
+/** Restore saved account tracking when the dialog opens and capture the current currency default. */
+const useLoanAccountSession = ({
+    loan,
+    accounts,
+    currency,
+}: LoanSessionOptions): LoanAccountSession => {
+    const { currency: defaultCurrency } = useInstanceIdentity();
+    const initialCurrency = currency ?? defaultCurrency;
+    const initialAccountId = loan?.linkedAccountId ?? "";
+    const initialBalanceSource = loan?.balanceSource ?? "manual";
+    const [sessionCurrency, setSessionCurrency] = useState(initialCurrency);
+    const [accountId, setAccountId] = useState(initialAccountId);
+    const [balanceSource, setBalanceSource] = useState(initialBalanceSource);
+
+    // Retain the saved terms only while the form still refers to the original linked account.
+    const selectedAccount = accounts.find(
+        (account) => account.id === accountId,
+    );
+    const bankTerms =
+        selectedAccount?.loanTerms ??
+        (accountId === loan?.linkedAccountId
+            ? (loan.bankLoanTerms ?? null)
+            : null);
+
+    /** Restores the currency, account and balance source captured for this dialog session. */
+    const reset = (): void => {
+        setSessionCurrency(initialCurrency);
+        setAccountId(initialAccountId);
+        setBalanceSource(initialBalanceSource);
+    };
+
+    return {
+        accountId,
+        balanceSource,
+        bankTerms,
+        loanCurrency:
+            loan?.currency ?? selectedAccount?.currency ?? sessionCurrency,
+        reset,
+        selectedAccount,
+        setAccountId,
+        setBalanceSource: (value: string) =>
+            setBalanceSource(value === "bank" ? "bank" : "manual"),
+    };
+};
+
 /** Map supported bank products to the existing liability editor's defaults. */
-const linkedAccountLoanType = (account: BankAccount | undefined) => {
+const linkedAccountLoanType = (
+    account: BankAccount | undefined,
+): "mortgage" | "credit" | undefined => {
     if (account?.type === "credit-card") return "credit";
     if (
         account?.type === "loan" &&

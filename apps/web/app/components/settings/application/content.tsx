@@ -1,7 +1,7 @@
 "use client";
 
 import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { type ReactElement, useState } from "react";
 import { useInstanceConfig } from "@/lib/instance-config/client";
@@ -12,6 +12,12 @@ import { RefreshNotice } from "../../wealth/shared/load-state";
 import type { ApplicationSections } from "./sections";
 import { SettingsForm } from "./tabs";
 
+/**
+ * Resolves the active settings tab from the URL and loads the two sources required by the
+ * form.
+ *
+ * @param props - The fields grouped by settings section.
+ */
 export const ApplicationContent = ({
     sections,
 }: {

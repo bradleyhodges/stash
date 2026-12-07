@@ -11,7 +11,6 @@ import {
     type Transaction,
 } from "@repo/database/transaction";
 import type { z } from "zod/v4";
-
 import { NotificationError } from "../errors";
 import type { preferencesSchema } from "../schemas";
 
@@ -22,12 +21,13 @@ type AdminChange =
           version: number;
           values: Partial<InstanceConfig>;
       };
-/** Serialize configuration and role changes so the last administrator cannot be removed concurrently. */
-export async function adminInTransaction(
+
+/** Serializes administrator edits to protect configuration and the last administrator role. */
+export const adminInTransaction = async (
     sql: Transaction,
     actor: string,
     change: AdminChange,
-) {
+): Promise<void> => {
     if (change.action === "settings") {
         await saveInstanceConfigInTransaction(sql, actor, {
             version: change.version,
@@ -36,6 +36,8 @@ export async function adminInTransaction(
 
         return;
     }
+
+    // Lock the same singleton used by configuration writes before authorizing a role change
     const locked =
         await sql`select singleton from stash.instance_config where singleton for update`;
     if (!locked.length)
@@ -46,12 +48,14 @@ export async function adminInTransaction(
         ).length
     )
         throw new NotificationError("Administrator access required", 403);
-    // Self-demotion would lock the acting administrator out of these settings.
+
+    // Self-demotion would lock the acting administrator out of these settings
     if (change.userId === actor && change.role !== "admin")
         throw new NotificationError(
             "You cannot remove your own administrator role. Ask another administrator to change it",
             409,
         );
+
     if (
         (
             await sql`select id from stash.application_audit where actor=${actor} and created_at>now()-interval '1 minute' limit 30`
@@ -63,6 +67,8 @@ export async function adminInTransaction(
             .length
     )
         throw new NotificationError("User is unavailable", 404);
+
+    // The lock prevents two administrators passing this check against the same old role set
     if (
         change.role === "user" &&
         (
@@ -73,13 +79,19 @@ export async function adminInTransaction(
         ).length <= 1
     )
         throw new NotificationError("Keep at least one administrator", 409);
+
     await sql`insert into stash.user_role("user",role) values(${change.userId},${change.role}) on conflict("user") do update set role=excluded.role,updated_at=now()`;
     await sql`insert into stash.application_audit(actor,action,target) values(${actor},'role',${change.userId})`;
-}
-export async function saveAdmin(actor: string, change: AdminChange) {
+};
+
+/** Invalidates the configuration cache after a committed settings change. */
+export const saveAdmin = async (
+    actor: string,
+    change: AdminChange,
+): Promise<void> => {
     await inTransaction((sql) => adminInTransaction(sql, actor, change));
     if (change.action === "settings") invalidateInstanceConfig();
-}
+};
 
 type UserChange =
     | {
@@ -96,12 +108,15 @@ type UserChange =
           subscription: string;
       }
     | { action: "unsubscribe"; id: string };
-export async function userInTransaction(
+
+/** Applies notification preferences and device changes under the owner's lock. */
+export const userInTransaction = async (
     sql: Transaction,
     user: string,
     change: UserChange,
-) {
+): Promise<void> => {
     await lockOwner(sql, user);
+
     if (change.action === "preferences") {
         const [current] = await sql<
             { version: number }[]
@@ -111,6 +126,8 @@ export async function userInTransaction(
                 "Settings changed. Reload before saving",
                 409,
             );
+
+        // Bring the next scan forward so the worker sees the saved preferences promptly
         await sql`insert into stash.notification_preference("user",version,config,discord_webhook) values(${user},1,${sql.json(change.config)},${change.webhook}) on conflict("user") do update set version=notification_preference.version+1,config=excluded.config,discord_webhook=excluded.discord_webhook,updated_at=now(),next_scan_at=least(notification_preference.next_scan_at,now())`;
     } else if (change.action === "subscribe") {
         const foreignMessage =
@@ -122,7 +139,7 @@ export async function userInTransaction(
         if (devices.some((device) => device.user !== user))
             throw new NotificationError(foreignMessage, 409);
 
-        // Rekey the existing row so outstanding deliveries retain their device reference.
+        // Rekey the existing row so outstanding deliveries retain their device reference
         if (
             devices.length === 1 &&
             devices[0]?.endpoint_hash === change.legacyHash
@@ -130,8 +147,10 @@ export async function userInTransaction(
             await sql`update stash.push_subscription
                 set endpoint_hash=${change.hash},subscription=${change.subscription},label=${change.label}
                 where id=${devices[0].id} and "user"=${user}`;
+
             return;
         }
+
         if (
             devices.length === 0 &&
             (
@@ -142,12 +161,14 @@ export async function userInTransaction(
                 "Remove a device before adding another",
                 409,
             );
-        // The guarded upsert also handles two owners racing to register one endpoint.
+
+        // The guarded upsert also handles two owners racing to register one endpoint
         const saved =
             await sql`insert into stash.push_subscription("user",endpoint_hash,subscription,label) values(${user},${change.hash},${change.subscription},${change.label}) on conflict(endpoint_hash) do update set subscription=excluded.subscription,label=excluded.label where push_subscription."user"=${user} returning id`;
         if (!saved.length) throw new NotificationError(foreignMessage, 409);
     } else
         await sql`delete from stash.push_subscription where id=${change.id} and "user"=${user}`;
-}
-export const saveUser = (user: string, change: UserChange) =>
+};
+
+export const saveUser = (user: string, change: UserChange): Promise<void> =>
     inTransaction((sql) => userInTransaction(sql, user, change));

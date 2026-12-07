@@ -1,4 +1,4 @@
-import { RecordPage } from "@/app/components/wealth/records/record-page";
+import { RecordPage } from "@/app/components/wealth/records";
 
 export { metadata } from "../page";
 

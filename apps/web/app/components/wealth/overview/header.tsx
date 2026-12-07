@@ -1,12 +1,14 @@
 "use client";
 
+import dayjs from "@repo/dayjs";
 import { cn } from "@repo/design-system/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import dayjs from "dayjs";
-import { useUser } from "@/app/context/user/useUser";
+import type { JSX } from "react";
+import { useUser } from "@/app/context/user/use-user";
 import { OverviewActions } from "./actions";
 
-export const OverviewHeader = () => {
+/** Shows the signed-in greeting and derives the recent-update label from the wealth query. */
+export const OverviewHeader = (): JSX.Element => {
     const { user } = useUser();
     const queryClient = useQueryClient();
     const queryState = queryClient.getQueryState(["wealth"]);
@@ -30,6 +32,7 @@ export const OverviewHeader = () => {
                                 recentlyUpdated ? "bg-green-500" : "bg-red-500",
                             )}
                         />
+
                         <span
                             className={cn(
                                 "relative inline-flex size-full rounded-full",
@@ -37,12 +40,14 @@ export const OverviewHeader = () => {
                             )}
                         />
                     </span>
+
                     <span>
                         Dashboard refreshed{" "}
                         {dayjs(queryState?.dataUpdatedAt).fromNow()}
                     </span>
                 </p>
             </div>
+
             <OverviewActions />
         </div>
     );

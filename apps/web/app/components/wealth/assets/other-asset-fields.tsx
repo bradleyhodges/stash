@@ -1,14 +1,13 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { MetalPrices } from "@repo/shared/wealth/metals/types";
 import { useQuery } from "@tanstack/react-query";
+import type { JSX } from "react";
 import { useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { money } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
-
 import { CurrencyField } from "../forms/currency-field";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -24,7 +23,7 @@ import {
 type OtherAssetType = NonNullable<Asset["other"]>["type"];
 
 /** Every open editor shares the saved prices; this endpoint never fetches market prices. */
-export function OtherAssetFields({ asset }: { asset?: Asset }) {
+export const OtherAssetFields = ({ asset }: { asset?: Asset }): JSX.Element => {
     const { currency: defaultCurrency } = useInstanceIdentity();
     const [currency, setCurrency] = useState(
         asset?.currency ?? defaultCurrency,
@@ -76,6 +75,7 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
                             ),
                         )}
                     </SelectField>
+
                     {isMetal && (
                         <NumberField
                             name="quantityGrams"
@@ -94,6 +94,7 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
                     )}
                 </FormGrid>
             </FormSection>
+
             <OtherAssetValueFields
                 asset={asset}
                 type={type}
@@ -104,7 +105,7 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
             />
         </>
     );
-}
+};
 
 type MetalPriceQuery = ReturnType<typeof useQuery<MetalPrices>>;
 
@@ -123,6 +124,7 @@ const MetalPriceNotice = ({
         return (
             <div className="space-y-1 text-sm text-kumo-subtle">
                 <p>{metalPriceDateLabel(priceDate)}</p>
+
                 <p>
                     Updated daily from the metal price. This estimate excludes
                     dealer fees and any collectible value.
@@ -144,6 +146,7 @@ const MetalPriceNotice = ({
                     ? "Metal prices could not be loaded. Use a dated estimate for now; the latest available price will be checked when you save."
                     : `A daily ${OTHER_ASSET_LABELS[type].toLowerCase()} price is not available yet. Use a dated estimate for now.`}
             </p>
+
             {query.isError && (
                 <Button
                     type="button"
@@ -191,6 +194,7 @@ const OtherAssetValueFields = ({
                     currency={isMetal ? currency : undefined}
                     defaultValue={asset?.purchaseValue}
                 />
+
                 {price ? (
                     <MoneyField
                         name="currentValue"
@@ -217,6 +221,7 @@ const OtherAssetValueFields = ({
                     />
                 )}
             </FormGrid>
+
             {isMetal && (
                 <MetalPriceNotice
                     type={type}
@@ -224,6 +229,7 @@ const OtherAssetValueFields = ({
                     query={query}
                 />
             )}
+
             <FormGrid>
                 {price ? (
                     <Field
@@ -245,6 +251,7 @@ const OtherAssetValueFields = ({
                         required
                     />
                 )}
+
                 {isMetal ? (
                     <Field
                         name="currency"

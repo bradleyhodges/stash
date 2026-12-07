@@ -7,10 +7,14 @@ import { toast } from "sonner";
 import {
     useDismissWhatsNew,
     useWhatsNew,
-} from "@/app/hooks/queries/useWhatsNew";
+} from "@/app/hooks/queries/use-whats-new";
 import { RELEASE_NOTES, selectAutoOpen } from "@/lib/releaseNotes";
 import { WhatsNewDialog } from "./dialog";
 
+/**
+ * Automatically opens the notes when the current release needs acknowledgement from this
+ * user.
+ */
 export const WhatsNewAutoOpen = (): ReactElement | null => {
     const { data: state } = useWhatsNew();
     const dismiss = useDismissWhatsNew();

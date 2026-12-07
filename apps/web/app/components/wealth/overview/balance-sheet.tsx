@@ -1,9 +1,121 @@
 import { cn } from "@repo/design-system/lib/utils";
-
+import type { JSX } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { BalanceSheet, SheetPart } from "@/lib/wealth/overview";
-
 import { OWE_FILL, OWN_FILLS } from "./palette";
+
+/**
+ * Shows what is owned and owed on one shared scale, with a full legend.
+ *
+ * This is the overview's literal picture of net worth: the gap between the
+ * two bars is what remains after debts.
+ *
+ * @param props.sheet - The categorised balance sheet.
+ * @param props.currency - The reporting currency.
+ */
+export const BalanceSheetBars = ({
+    sheet,
+    currency,
+}: {
+    sheet: BalanceSheet;
+    currency: string;
+}): JSX.Element => {
+    const scale = Math.max(sheet.ownTotal, sheet.oweTotal);
+
+    return (
+        <div className="space-y-5 border-t border-kumo-line pt-5">
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
+                <div>
+                    <p className="text-sm text-kumo-subtle">What you own</p>
+
+                    <p className="mt-0.5 text-lg font-semibold">
+                        {money(sheet.ownTotal, currency, true)}
+                    </p>
+                </div>
+
+                {sheet.own.length ? (
+                    <SegmentedBar
+                        label="What you own"
+                        parts={sheet.own}
+                        total={sheet.ownTotal}
+                        scale={scale}
+                        fill={(key) => OWN_FILLS[key]}
+                        currency={currency}
+                    />
+                ) : (
+                    <p className="text-sm text-kumo-subtle">
+                        No assets recorded yet
+                    </p>
+                )}
+
+                <div>
+                    <p className="text-sm text-kumo-subtle">What you owe</p>
+
+                    <p className="mt-0.5 text-lg font-semibold">
+                        {money(sheet.oweTotal, currency, true)}
+                    </p>
+                </div>
+
+                {sheet.owe.length ? (
+                    <div className="space-y-2">
+                        <SegmentedBar
+                            label="What you owe"
+                            parts={sheet.owe}
+                            total={sheet.oweTotal}
+                            scale={scale}
+                            fill={() => OWE_FILL}
+                            currency={currency}
+                        />
+
+                        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-kumo-subtle">
+                            {sheet.owe.map((part) => (
+                                <li key={part.key}>
+                                    {part.label}{" "}
+                                    <span className="font-medium text-foreground tabular-nums">
+                                        {money(part.amount, currency, true)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : (
+                    <p className="text-sm text-kumo-subtle">
+                        No debts recorded
+                    </p>
+                )}
+            </div>
+
+            {sheet.own.length > 0 && (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                    {sheet.own.map((part) => (
+                        <div key={part.key} className="min-w-0">
+                            <dt className="flex items-center gap-2 text-sm text-kumo-subtle">
+                                <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                        "size-2.5 shrink-0 rounded-sm",
+                                        OWN_FILLS[part.key],
+                                    )}
+                                />
+
+                                {part.label}
+                            </dt>
+
+                            <dd className="mt-0.5 pl-4.5 text-sm">
+                                <span className="font-medium tabular-nums">
+                                    {money(part.amount, currency, true)}
+                                </span>{" "}
+                                <span className="text-kumo-subtle tabular-nums">
+                                    {share(part.amount, sheet.ownTotal)}
+                                </span>
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+        </div>
+    );
+};
 
 /**
  * Formats a part's share of its whole, keeping very small shares visible.
@@ -70,112 +182,6 @@ const SegmentedBar = <K extends string>({
                     style={{ flexGrow: part.amount, flexBasis: 0 }}
                 />
             ))}
-        </div>
-    );
-};
-
-/**
- * Shows what is owned and owed on one shared scale, with a full legend.
- *
- * This is the overview's literal picture of net worth: the gap between the
- * two bars is what remains after debts.
- *
- * @param props.sheet - The categorised balance sheet.
- * @param props.currency - The reporting currency.
- */
-export const BalanceSheetBars = ({
-    sheet,
-    currency,
-}: {
-    sheet: BalanceSheet;
-    currency: string;
-}) => {
-    const scale = Math.max(sheet.ownTotal, sheet.oweTotal);
-
-    return (
-        <div className="space-y-5 border-t border-kumo-line pt-5">
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
-                <div>
-                    <p className="text-sm text-kumo-subtle">What you own</p>
-                    <p className="mt-0.5 text-lg font-semibold">
-                        {money(sheet.ownTotal, currency, true)}
-                    </p>
-                </div>
-                {sheet.own.length ? (
-                    <SegmentedBar
-                        label="What you own"
-                        parts={sheet.own}
-                        total={sheet.ownTotal}
-                        scale={scale}
-                        fill={(key) => OWN_FILLS[key]}
-                        currency={currency}
-                    />
-                ) : (
-                    <p className="text-sm text-kumo-subtle">
-                        No assets recorded yet
-                    </p>
-                )}
-
-                <div>
-                    <p className="text-sm text-kumo-subtle">What you owe</p>
-                    <p className="mt-0.5 text-lg font-semibold">
-                        {money(sheet.oweTotal, currency, true)}
-                    </p>
-                </div>
-                {sheet.owe.length ? (
-                    <div className="space-y-2">
-                        <SegmentedBar
-                            label="What you owe"
-                            parts={sheet.owe}
-                            total={sheet.oweTotal}
-                            scale={scale}
-                            fill={() => OWE_FILL}
-                            currency={currency}
-                        />
-                        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-kumo-subtle">
-                            {sheet.owe.map((part) => (
-                                <li key={part.key}>
-                                    {part.label}{" "}
-                                    <span className="font-medium text-foreground tabular-nums">
-                                        {money(part.amount, currency, true)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                ) : (
-                    <p className="text-sm text-kumo-subtle">
-                        No debts recorded
-                    </p>
-                )}
-            </div>
-
-            {sheet.own.length > 0 && (
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-                    {sheet.own.map((part) => (
-                        <div key={part.key} className="min-w-0">
-                            <dt className="flex items-center gap-2 text-sm text-kumo-subtle">
-                                <span
-                                    aria-hidden="true"
-                                    className={cn(
-                                        "size-2.5 shrink-0 rounded-sm",
-                                        OWN_FILLS[part.key],
-                                    )}
-                                />
-                                {part.label}
-                            </dt>
-                            <dd className="mt-0.5 pl-4.5 text-sm">
-                                <span className="font-medium tabular-nums">
-                                    {money(part.amount, currency, true)}
-                                </span>{" "}
-                                <span className="text-kumo-subtle tabular-nums">
-                                    {share(part.amount, sheet.ownTotal)}
-                                </span>
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
         </div>
     );
 };

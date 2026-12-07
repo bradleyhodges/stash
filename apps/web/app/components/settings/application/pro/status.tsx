@@ -1,5 +1,5 @@
 import dayjs from "@repo/dayjs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import { cn } from "@repo/design-system/lib/utils";
 import {
@@ -19,6 +19,7 @@ import { type ActivationFormProps, ProActivation } from "./activation";
 
 const INSTANCES_URL = "https://usestash.net/account/instances";
 const BILLING_URL = "https://usestash.net/account/billing";
+
 const HELP_URL =
     "https://docs.usestash.net/operations/stash-pro#check-a-pending-or-interrupted-activation";
 
@@ -30,7 +31,6 @@ const STATES = {
 } as const;
 
 type StatusDate = { id: string; label: string; value: string | null };
-
 type SummaryProps = {
     status: ProStatus;
     error?: Error | null;
@@ -38,9 +38,14 @@ type SummaryProps = {
     busy: boolean;
     refresh: () => void;
     activate: ActivationFormProps["activate"];
-    configured: boolean;
 };
 
+/**
+ * Shows the entitlement check state, subscription status and available activation or
+ * recovery actions.
+ *
+ * @param props - The latest status, pending flags and entitlement actions.
+ */
 export const ProStatusSummary = ({
     status,
     error,
@@ -48,7 +53,6 @@ export const ProStatusSummary = ({
     busy,
     refresh,
     activate,
-    configured,
 }: SummaryProps): ReactElement => {
     const state = STATES[status.state];
     const trial = status.subscriptionStatus === "trialing";
@@ -57,6 +61,7 @@ export const ProStatusSummary = ({
     const interrupted = status.state === "pending" || status.state === "issue";
 
     // Retain useful historical information without presenting it as a fresh check
+    // Keep completed checks, scheduled retries and subscription dates individually labelled
     const dates: StatusDate[] = [
         { id: "checked", label: "Last checked", value: status.lastCheckedAt },
         { id: "retry", label: "Next service retry", value: status.retryAt },
@@ -74,7 +79,7 @@ export const ProStatusSummary = ({
     return (
         <div className="space-y-4 text-base">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-figtree flex items-center gap-2 text-lg font-bold">
+                <h3 className="flex items-center gap-2 font-figtree text-lg font-bold">
                     <IconCloudKey stroke={2} className="size-5.5" />
                     Instance licence
                 </h3>
@@ -86,6 +91,7 @@ export const ProStatusSummary = ({
                 ) : (
                     <Status tone={state.tone} className="h-6 px-2.5">
                         {state.label}
+
                         {trial && " · Trial"}
                     </Status>
                 )}
@@ -119,6 +125,7 @@ export const ProStatusSummary = ({
                     ) : (
                         <span className="block w-full p-4">
                             {issueMessage(status.issue.code)}
+
                             {status.features.length > 0 &&
                                 " Your last confirmed local features remain available."}
                         </span>
@@ -137,6 +144,7 @@ export const ProStatusSummary = ({
                                     stroke={1.5}
                                     className="size-4 [shape-rendering:geometricPrecision] *:[path]:[vector-effect:non-scaling-stroke]"
                                 />
+
                                 <span>Troubleshoot licence issues</span>
 
                                 <IconArrowUpRight
@@ -151,7 +159,7 @@ export const ProStatusSummary = ({
             )}
 
             {status.state === "pending" && (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Check the saved status before trying the same product key
                     again.
                 </p>

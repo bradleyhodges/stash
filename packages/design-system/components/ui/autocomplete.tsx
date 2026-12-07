@@ -130,7 +130,7 @@ function AutocompleteItem({
     return (
         <AutocompletePrimitive.Item
             className={cn(
-                "flex min-h-8 cursor-default items-center rounded-sm px-2 py-1 text-base outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground sm:min-h-7 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64",
+                "flex min-h-8 cursor-default items-center rounded-sm px-2 py-1 text-base outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground sm:min-h-7 data-disabled:pointer-events-none data-disabled:opacity-64",
                 className,
             )}
             data-slot="autocomplete-item"
@@ -190,7 +190,7 @@ function AutocompleteEmpty({
     return (
         <AutocompletePrimitive.Empty
             className={cn(
-                "text-center text-base text-muted-foreground not-empty:p-2 sm:text-sm",
+                "text-center text-base text-muted-foreground not-empty:p-2",
                 className,
             )}
             data-slot="autocomplete-empty"

@@ -14,24 +14,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     AccountsProvider,
     useAccounts,
-} from "../../app/components/wealth/accounts/accounts-provider";
+} from "../../app/components/wealth/accounts/provider";
+import { AssetsPage } from "../../app/components/wealth/assets";
 import { AssetValueSummary } from "../../app/components/wealth/assets/asset-card-summary";
-import { AssetsPage } from "../../app/components/wealth/assets/assets-page";
 import {
     AssetsProvider,
     useAssets,
 } from "../../app/components/wealth/assets/assets-provider";
-import { GoalsPage } from "../../app/components/wealth/goals/goals-page";
-import { HistoryPage } from "../../app/components/wealth/history/history-page";
-import { InvestmentsPage } from "../../app/components/wealth/investments/investments-page";
+import { GoalsPage } from "../../app/components/wealth/goals";
+import { HistoryPage } from "../../app/components/wealth/history";
+import { InvestmentsPage } from "../../app/components/wealth/investments";
+import { LiabilitiesPage } from "../../app/components/wealth/liabilities";
 import { ArchiveLoan } from "../../app/components/wealth/liabilities/archive-loan";
-import { LiabilitiesPage } from "../../app/components/wealth/liabilities/liabilities-page";
 import {
     LiabilitiesProvider,
     useLiabilities,
 } from "../../app/components/wealth/liabilities/liabilities-provider";
 import { LoanDialog } from "../../app/components/wealth/liabilities/loan-dialog";
-import { SuperPage } from "../../app/components/wealth/super/super-page";
+import { SuperPage } from "../../app/components/wealth/super";
 import {
     DEFAULT_PLANNING_SETTINGS,
     type Liability,

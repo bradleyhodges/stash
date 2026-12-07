@@ -8,13 +8,13 @@ import type {
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 
-/** Linked records must belong to the authenticated owner even with a service connection. */
-export async function checkBankAccount(
+/** Verify an optional linked bank account belongs to the owner and uses the required currency. */
+export const checkBankAccount = async (
     sql: Transaction,
     user: string,
     id: string | null,
     currency?: string,
-) {
+): Promise<void> => {
     if (!id) return;
     const account = requireRow(
         await sql<
@@ -24,8 +24,10 @@ export async function checkBankAccount(
     );
     if (currency && account.currency?.toUpperCase() !== currency)
         throw new DomainError("Bank account uses another currency");
-}
-export async function checkTarget(
+};
+
+/** Verify an income destination belongs to the owner and, for receipts, accepts the provider scope. */
+export const checkTarget = async (
     sql: Transaction,
     user: string,
     target: IncomeTarget,
@@ -34,7 +36,7 @@ export async function checkTarget(
         account: string;
         currency: string | null;
     },
-) {
+): Promise<void> => {
     if (target.type === "ignore" || target.type === "transfer") return;
     const rows =
         target.type === "employment"
@@ -55,13 +57,17 @@ export async function checkTarget(
         throw new DomainError(
             "Income target currency or account does not match the receipt",
         );
-}
-export async function checkRule(
+};
+
+/** Validate the destination and the optional connection or account scope of a matching rule. */
+export const checkRule = async (
     sql: Transaction,
     user: string,
     rule: IncomeRuleInput,
-) {
+): Promise<void> => {
     await checkTarget(sql, user, rule.target);
+
+    // Verify provider references before a matching rule may use them
     if (rule.provider === "stripe") {
         if (rule.connectionId)
             requireRow(
@@ -87,12 +93,14 @@ export async function checkRule(
             await checkBankAccount(sql, user, rule.accountId);
         }
     }
-}
-export async function checkReceipt(
+};
+
+/** Read a receipt's currency only if the owner can access its full provider identity. */
+export const checkReceipt = async (
     sql: Transaction,
     user: string,
     source: IncomeSource,
-) {
+): Promise<{ currency: string | null }> => {
     const rows =
         source.provider === "bank"
             ? await sql<
@@ -103,4 +111,4 @@ export async function checkReceipt(
               >`select currency from stash.stripe_transaction where "user"=${user} and connection_id::text=${source.connectionId} and id=${source.transactionId} and status='available'`;
 
     return requireRow(rows, "Receipt is unavailable");
-}
+};

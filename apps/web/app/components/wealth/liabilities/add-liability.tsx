@@ -1,12 +1,12 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconPlus } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import { useLiabilities } from "./liabilities-provider";
 import { LoanDialog } from "./loan-dialog";
 
-export function AddLiability() {
+export const AddLiability = (): JSX.Element | null => {
     const { query } = useLiabilities();
 
     return query.data ? (
@@ -23,4 +23,4 @@ export function AddLiability() {
             }
         />
     ) : null;
-}
+};

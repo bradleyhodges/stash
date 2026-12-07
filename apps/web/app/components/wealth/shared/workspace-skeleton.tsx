@@ -1,10 +1,9 @@
 import type { ReactElement } from "react";
 import { Skeleton } from "skullet/react";
-
 import { Metrics } from "./metrics";
 import { RecordList, RecordListItem } from "./record-list";
 
-const sampleMetrics = [
+const SAMPLE_METRICS = [
     {
         label: "Current balance",
         value: "$12,345",
@@ -18,7 +17,7 @@ const sampleMetrics = [
     },
 ];
 
-const sampleRows = [
+const SAMPLE_ROWS = [
     "Everyday account",
     "Household expenses",
     "Savings account",
@@ -32,21 +31,24 @@ export const WorkspaceSample = ({
     compact?: boolean;
 }): ReactElement => (
     <div className={compact ? "space-y-4" : "space-y-6"}>
-        <Metrics items={sampleMetrics} />
+        <Metrics items={SAMPLE_METRICS} />
+
         <RecordList
             label="Records"
             headings={["Record", "Balance"]}
             columns="1fr auto"
             actions={false}
         >
-            {sampleRows.map((name) => (
+            {SAMPLE_ROWS.map((name) => (
                 <RecordListItem key={name}>
                     <div>
                         <p className="font-medium">{name}</p>
+
                         <p className="text-sm text-kumo-subtle">
                             Latest activity
                         </p>
                     </div>
+
                     <span className="tabular-nums">$1,234.56</span>
                 </RecordListItem>
             ))}

@@ -13,12 +13,10 @@ import {
 
 import { releaseNotesFiles } from "../../../release-notes";
 
-const files = releaseNotesFiles;
-
 /** CI validates every file before it ships; this only keeps one bad file from blanking the app at runtime. */
-export function parseReleaseNotes(
+const parseReleaseNotes = (
     files: Record<string, unknown>,
-): ReleaseNotesFile[] {
+): ReleaseNotesFile[] => {
     const notes: ReleaseNotesFile[] = [];
     for (const [path, raw] of Object.entries(files)) {
         const result = releaseNotesFileSchema.safeParse(raw);
@@ -30,9 +28,10 @@ export function parseReleaseNotes(
     }
 
     return notes.sort((a, b) => compareVersions(b.version, a.version));
-}
+};
 
-export const RELEASE_NOTES: ReleaseNotesFile[] = parseReleaseNotes(files);
+export const RELEASE_NOTES: ReleaseNotesFile[] =
+    parseReleaseNotes(releaseNotesFiles);
 
 export interface WhatsNewSections {
     lead: ReleaseNotesFile[];

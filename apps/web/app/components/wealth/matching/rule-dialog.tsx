@@ -5,11 +5,11 @@ import {
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
 import { Badge } from "@repo/design-system/components/badge";
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
     Button,
     type ButtonProps,
-} from "@repo/design-system/components/kumo/components/button";
+} from "@repo/design-system/components/button";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
 import type {
     BillMatchingRule,
@@ -17,13 +17,12 @@ import type {
 } from "@repo/shared/budget-matching/types";
 import { createPublicId } from "@repo/shared/records/identifiers";
 import { IconGitCompare, IconHelp } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { type ReactElement, useId, useRef, useState } from "react";
-
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
 import { billMatchingRuleSchema } from "@/lib/wealth/budget-schemas";
-
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
@@ -46,7 +45,13 @@ export interface BillSource {
     nextDue?: string | null;
 }
 
-export function BillRuleDialog({
+/**
+ * Edits billing criteria and uses selected payments to suggest fields for review before
+ * applying a rule.
+ *
+ * @param props - The rule, candidate sources and payments, and dialog or draft callbacks.
+ */
+export const BillRuleDialog = ({
     rule,
     source,
     sources = [],
@@ -69,13 +74,15 @@ export function BillRuleDialog({
         rule: BillMatchingRule,
         prefill?: Partial<BillPaymentPrefill>,
     ) => void;
-}) {
+}): JSX.Element => {
     const save = useBillMatchingCommand();
     const { currency } = useInstanceIdentity();
     const [draft, setDraft] = useState<MatchingDraft | null>(null);
     const [initial, setInitial] = useState("");
     const [chosen, setChosen] = useState<Transaction[]>([]);
     const [suggestionKey, setSuggestionKey] = useState(0);
+
+    // Store the suggestion separately until the user chooses which fields to apply
     const [confirmation, setConfirmation] = useState<{
         rule: BillMatchingRule;
         prefill: BillPaymentPrefill;
@@ -272,15 +279,15 @@ export function BillRuleDialog({
             )}
         </EntryDialog>
     );
-}
+};
 
-function billRuleDialogLabels(
+const billRuleDialogLabels = (
     confirmation: boolean,
     hasRule: boolean,
     persisted: boolean,
     applying: boolean,
     triggerLabel?: string,
-) {
+) => {
     return {
         description: confirmation
             ? "Review the suggested bill details before applying them."
@@ -301,9 +308,9 @@ function billRuleDialogLabels(
             ? "Matching added to the item"
             : "Matching rule saved",
     };
-}
+};
 
-function BillRuleDraftFields({
+const BillRuleDraftFields = ({
     source,
     sources,
     rule,
@@ -331,181 +338,178 @@ function BillRuleDraftFields({
     onSuggestionChange: () => void;
     isEditingPersistedRule: boolean;
     id: string;
-}) {
-    return (
-        <>
-            {!source && (
-                <ListSelectField
-                    label="Budget item"
-                    name="matchingSource"
-                    value={draft.rule.sourceKey || null}
-                    items={[
-                        { value: null, label: "Choose an expense" },
-                        ...sources
-                            .filter(
-                                (item) =>
-                                    (!rule &&
-                                        !initialTransactions.length &&
-                                        !draft.rule.seedTransactions.length) ||
-                                    item.currency === draft.rule.currency,
-                            )
-                            .map((item) => ({
-                                value: item.id,
-                                label: item.name,
-                            })),
-                    ]}
-                    onValueChange={(value) => {
-                        const target = sources.find(
-                            (item) => item.id === value,
+}) => (
+    <>
+        {!source && (
+            <ListSelectField
+                label="Budget item"
+                name="matchingSource"
+                value={draft.rule.sourceKey || null}
+                items={[
+                    { value: null, label: "Choose an expense" },
+                    ...sources
+                        .filter(
+                            (item) =>
+                                (!rule &&
+                                    !initialTransactions.length &&
+                                    !draft.rule.seedTransactions.length) ||
+                                item.currency === draft.rule.currency,
+                        )
+                        .map((item) => ({
+                            value: item.id,
+                            label: item.name,
+                        })),
+                ]}
+                onValueChange={(value) => {
+                    const target = sources.find((item) => item.id === value);
+                    if (target && target.currency !== draft.rule.currency) {
+                        setDraft(
+                            matchingDraft({
+                                ...emptyRule(),
+                                sourceKey: target.id,
+                                name: target.name,
+                                currency: target.currency,
+                                merchantName: target.merchant || null,
+                            }),
                         );
-                        if (target && target.currency !== draft.rule.currency) {
-                            setDraft(
-                                matchingDraft({
-                                    ...emptyRule(),
-                                    sourceKey: target.id,
-                                    name: target.name,
-                                    currency: target.currency,
-                                    merchantName: target.merchant || null,
-                                }),
-                            );
-                            setChosen([]);
-                            onSuggestionChange();
-                        } else
-                            setDraft({
-                                ...draft,
-                                rule: {
-                                    ...draft.rule,
-                                    sourceKey: value ?? "",
-                                    name: target?.name ?? draft.rule.name,
-                                },
-                            });
-                    }}
-                />
-            )}
-
-            <Field
-                label="Rule name"
-                name="matchingName"
-                value={draft.rule.name}
-                maxLength={160}
-                required
-                onChange={(event) =>
-                    setDraft({
-                        ...draft,
-                        rule: {
-                            ...draft.rule,
-                            name: event.target.value,
-                        },
-                    })
-                }
+                        setChosen([]);
+                        onSuggestionChange();
+                    } else
+                        setDraft({
+                            ...draft,
+                            rule: {
+                                ...draft.rule,
+                                sourceKey: value ?? "",
+                                name: target?.name ?? draft.rule.name,
+                            },
+                        });
+                }}
             />
+        )}
 
-            <div>
-                <span className="mb-2 flex flex-row items-center gap-1 text-sm font-semibold text-[#32373d]">
-                    Automatic bill matching{" "}
-                    <Badge variant="secondary" className="text-gray-500">
-                        Optional
-                    </Badge>
-                </span>
+        <Field
+            label="Rule name"
+            name="matchingName"
+            value={draft.rule.name}
+            maxLength={160}
+            required
+            onChange={(event) =>
+                setDraft({
+                    ...draft,
+                    rule: {
+                        ...draft.rule,
+                        name: event.target.value,
+                    },
+                })
+            }
+        />
 
+        <div>
+            <span className="mb-2 flex flex-row items-center gap-1 text-sm font-semibold text-[#32373d]">
+                Automatic bill matching{" "}
+                <Badge variant="secondary" className="text-gray-500">
+                    Optional
+                </Badge>
+            </span>
+
+            <div
+                className={cn(
+                    "flex flex-wrap",
+                    chosen.length > 0 || draft.rule.seedTransactions.length
+                        ? "flex-row items-center gap-3 md:flex-row"
+                        : "flex-col gap-0",
+                )}
+            >
                 <div
                     className={cn(
-                        "flex flex-wrap",
-                        chosen.length > 0 || draft.rule.seedTransactions.length
-                            ? "flex-row items-center gap-3 md:flex-row"
-                            : "flex-col gap-0",
+                        "relative grow-0",
+                        chosen.length === 0 &&
+                            !draft.rule.seedTransactions.length &&
+                            "flex w-fit flex-col rounded-lg rounded-b-none bg-[#e8eeff] p-1 before:bg-[#2a3042]",
                     )}
                 >
-                    <div
-                        className={cn(
-                            "relative grow-0",
-                            chosen.length === 0 &&
-                                !draft.rule.seedTransactions.length &&
-                                "flex w-fit flex-col rounded-lg rounded-b-none bg-[#e8eeff] p-1 before:bg-[#2a3042]",
-                        )}
-                    >
-                        <BillTransactionPicker
-                            triggerText={
-                                chosen.length
-                                    ? "Choose past reference payments"
-                                    : "Prefill with past payments"
-                            }
-                            currency={draft.rule.currency}
-                            initial={chosen}
-                            initialIdentities={draft.rule.seedTransactions}
-                            onSelect={(rows, conditions, identities) => {
-                                setChosen(rows);
-                                const next = {
-                                    ...draft.rule,
-                                    ...conditions,
-                                    ...(!identities.length
-                                        ? {
-                                              intervalDays: null,
-                                              intervalToleranceDays: 0,
-                                          }
-                                        : {}),
-                                    seedTransactions: identities,
-                                };
-                                setDraft(
-                                    matchingDraft(
-                                        next,
-                                        rows[0]?.merchant ??
-                                            draft.merchantLabel,
-                                    ),
-                                );
-                                onSuggestionChange();
-                            }}
-                            triggerClassName={cn("relative z-5")}
-                        />
-                        {chosen.length === 0 &&
-                            !draft.rule.seedTransactions.length && (
-                                <div className="absolute -bottom-2 left-0 z-0 h-5 w-full grow-0 bg-[#e8eeff] before:bg-[#2a3042]" />
-                            )}
-                    </div>
-
-                    <span className="z-5 text-xs text-kumo-subtle">
-                        {draft.rule.seedTransactions.length ? (
-                            `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
-                        ) : (
-                            <span className="flex items-center gap-1 rounded-md rounded-tl-none bg-[#e8eeff] py-1.5 pl-2 font-medium text-blue-800/70 dark:bg-[#2a3042] dark:text-blue-300/70">
-                                <IconHelp stroke={2} className="size-4" />
-                                <span>
-                                    Choose payments you've made in the past to
-                                    automatically prefill match conditions below
-                                </span>
-                            </span>
-                        )}
-                    </span>
-                </div>
-            </div>
-
-            <MatchingConditionFields
-                key={suggestionKey}
-                value={draft}
-                onChange={setDraft}
-            />
-
-            {isEditingPersistedRule && (
-                <label
-                    htmlFor={`${id}-active`}
-                    className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
-                >
-                    <Checkbox
-                        id={`${id}-active`}
-                        checked={draft.rule.enabled}
-                        onCheckedChange={(enabled) =>
-                            setDraft({
-                                ...draft,
-                                rule: {
-                                    ...draft.rule,
-                                    enabled: enabled === true,
-                                },
-                            })
+                    <BillTransactionPicker
+                        triggerText={
+                            chosen.length
+                                ? "Choose past reference payments"
+                                : "Prefill with past payments"
                         }
+                        currency={draft.rule.currency}
+                        initial={chosen}
+                        initialIdentities={draft.rule.seedTransactions}
+                        onSelect={(rows, conditions, identities) => {
+                            setChosen(rows);
+                            const next = {
+                                ...draft.rule,
+                                ...conditions,
+                                ...(!identities.length
+                                    ? {
+                                          intervalDays: null,
+                                          intervalToleranceDays: 0,
+                                      }
+                                    : {}),
+                                seedTransactions: identities,
+                            };
+                            setDraft(
+                                matchingDraft(
+                                    next,
+                                    rows[0]?.merchant ?? draft.merchantLabel,
+                                ),
+                            );
+                            onSuggestionChange();
+                        }}
+                        triggerClassName={cn("relative z-5")}
                     />
-                    Enable this rule
-                </label>
-            )}
-        </>
-    );
-}
+
+                    {chosen.length === 0 &&
+                        !draft.rule.seedTransactions.length && (
+                            <div className="absolute -bottom-2 left-0 z-0 h-5 w-full grow-0 bg-[#e8eeff] before:bg-[#2a3042]" />
+                        )}
+                </div>
+
+                <span className="z-5 text-xs text-kumo-subtle">
+                    {draft.rule.seedTransactions.length ? (
+                        `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
+                    ) : (
+                        <span className="flex items-center gap-1 rounded-md rounded-tl-none bg-[#e8eeff] py-1.5 pl-2 font-medium text-blue-800/70 dark:bg-[#2a3042] dark:text-blue-300/70">
+                            <IconHelp stroke={2} className="size-4" />
+
+                            <span>
+                                Choose payments you've made in the past to
+                                automatically prefill match conditions below
+                            </span>
+                        </span>
+                    )}
+                </span>
+            </div>
+        </div>
+
+        <MatchingConditionFields
+            key={suggestionKey}
+            value={draft}
+            onChange={setDraft}
+        />
+
+        {isEditingPersistedRule && (
+            <label
+                htmlFor={`${id}-active`}
+                className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${id}-active`}
+                    checked={draft.rule.enabled}
+                    onCheckedChange={(enabled) =>
+                        setDraft({
+                            ...draft,
+                            rule: {
+                                ...draft.rule,
+                                enabled: enabled === true,
+                            },
+                        })
+                    }
+                />
+                Enable this rule
+            </label>
+        )}
+    </>
+);

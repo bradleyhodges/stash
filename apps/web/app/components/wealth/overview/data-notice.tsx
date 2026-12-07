@@ -1,5 +1,5 @@
+import type { JSX } from "react";
 import type { WealthSummary } from "@/lib/wealth/types";
-
 import { Notice } from "../shared/notice";
 
 /**
@@ -17,7 +17,7 @@ export const OverviewNotice = ({
 }: {
     summary: WealthSummary;
     currency: string;
-}) => {
+}): JSX.Element | null => {
     if (!summary.incomplete && summary.excludedCurrencies.length === 0)
         return null;
 

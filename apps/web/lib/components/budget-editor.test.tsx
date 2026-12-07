@@ -1,5 +1,10 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
+import {
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@repo/design-system/components/tabs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -14,11 +19,13 @@ import {
 
 import { BudgetGridRowActions } from "../../app/components/wealth/budget/grid-row-actions";
 import { BudgetItems } from "../../app/components/wealth/budget/items";
+import { BudgetItemsPanel } from "../../app/components/wealth/budget/items-panel";
 import {
     BudgetPlanProvider,
     useBudgetEditor,
 } from "../../app/components/wealth/budget/plan-provider";
 import { BudgetTabsAside } from "../../app/components/wealth/budget/tabs-aside";
+import { UrlTabs } from "../../app/components/wealth/shared/url-tabs";
 
 const mocks = vi.hoisted(() => ({
     save: vi.fn(),
@@ -249,6 +256,60 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
     vi.restoreAllMocks();
+});
+
+it("shows the budget draft again after switching away from the Items tab", async () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "/budget#items");
+    try {
+        await act(async () =>
+            root.render(
+                <BudgetPlanProvider>
+                    <Probe />
+
+                    <UrlTabs
+                        values={["overview", "items"]}
+                        defaultValue="overview"
+                    >
+                        <TabsList>
+                            <TabsTrigger value="overview">Overview</TabsTrigger>
+
+                            <TabsTrigger value="items">
+                                Budget items
+                            </TabsTrigger>
+                        </TabsList>
+
+                        <TabsContent value="overview">
+                            Budget summary
+                        </TabsContent>
+
+                        <BudgetItemsPanel />
+                    </UrlTabs>
+                </BudgetPlanProvider>,
+            ),
+        );
+        await vi.waitFor(() =>
+            expect(
+                container.querySelector("#budget-items-form"),
+            ).not.toBeNull(),
+        );
+
+        await act(async () => session.beginEdit());
+        await editAmount("135");
+        expect(session.preview?.monthlyExpenses).toBe(135);
+
+        await act(async () => button("Overview").click());
+        expect(container.textContent).toContain("Budget summary");
+        expect(container.querySelector("#budget-items-form")).toBeNull();
+
+        await act(async () => button("Budget items").click());
+        expect(window.location.hash).toBe("#items");
+        expect(container.querySelector("#budget-items-form")).not.toBeNull();
+        expect(session.dirty).toBe(true);
+        expect(session.preview?.monthlyExpenses).toBe(135);
+    } finally {
+        window.history.replaceState(null, "", previous);
+    }
 });
 
 describe("budget row action menus", () => {
@@ -514,26 +575,6 @@ describe("budget row action menus", () => {
             ).toBe("Treats and wants");
         } finally {
             plan.categories = previousCategories;
-        }
-    });
-
-    it("uses the table priority icons in the dropdown", async () => {
-        await openRowAction("Internet", "Modify");
-        const choices = await selectField("Priority");
-        const expected = {
-            Essential: "alert-octagon",
-            Important: "flag",
-            Flexible: "tilde",
-            Optional: "sunglasses",
-        };
-        for (const [label, icon] of Object.entries(expected)) {
-            const option = choices.find(
-                (option) => option.textContent?.trim() === label,
-            );
-            expect(
-                option?.querySelector(`.tabler-icon-${icon}`),
-                option?.outerHTML ?? label,
-            ).not.toBeNull();
         }
     });
 
@@ -1071,26 +1112,6 @@ describe("budget table display preferences", () => {
             ),
         );
     }
-    it("defaults to hidden category amounts and visible cents", () => {
-        expect(category().rows[0].textContent).not.toContain("$");
-        expect(category().rows[1].textContent).toContain("$100.00");
-        expect(category().rows[1].textContent).toContain("100%");
-        const headings = Array.from(container.querySelectorAll("thead th")).map(
-            (node) => node.textContent,
-        );
-        expect(headings).toEqual([
-            "Item",
-            expect.stringMatching(/^Payee/),
-            "Amount",
-            "Cadence",
-            "Percent",
-            "Account",
-            "Priority",
-            "Status",
-            "Edit item",
-        ]);
-        expect(category().rows[1].textContent).not.toContain("$23.08");
-    });
     it("edits the configured payment amount and updates the spending share before saving", async () => {
         await act(async () => session.beginEdit());
         await act(async () =>

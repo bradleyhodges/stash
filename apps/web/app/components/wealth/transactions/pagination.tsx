@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import {
     Select,
     SelectContent,
@@ -15,9 +15,15 @@ import {
     IconChevronsLeft,
     IconChevronsRight,
 } from "@tabler/icons-react";
+import type { JSX } from "react";
 import { useId } from "react";
 
-export function TransactionPagination({
+/**
+ * Bounds navigation to the current result pages and exposes the supported page sizes.
+ *
+ * @param props - The current page, result count, selected limit and change handlers.
+ */
+export const TransactionPagination = ({
     page,
     limit,
     total,
@@ -33,7 +39,7 @@ export function TransactionPagination({
     busy: boolean;
     onPage: (page: number) => void;
     onLimit: (limit: number) => void;
-}) {
+}): JSX.Element => {
     const id = useId();
     const last = Math.max(1, Math.ceil(total / limit));
     const sizes = [10, 25, 50, 100].map((value) => ({
@@ -148,4 +154,4 @@ export function TransactionPagination({
             </div>
         </nav>
     );
-}
+};

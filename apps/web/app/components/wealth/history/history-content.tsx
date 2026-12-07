@@ -1,10 +1,9 @@
 "use client";
-import { Tabs } from "@repo/design-system/components/tabs";
-import type { ReactNode } from "react";
 
+import { Tabs } from "@repo/design-system/components/tabs";
+import type { JSX, ReactNode } from "react";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
-
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState, RefreshNotice } from "../shared/load-state";
@@ -13,7 +12,7 @@ import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { HistoryTable } from "./history-table";
 import type { HistoryCollection } from "./types";
 
-const emptyHistory: Record<
+const EMPTY_HISTORY: Record<
     HistoryCollection,
     { title: string; description: string }
 > = {
@@ -34,13 +33,18 @@ const emptyHistory: Record<
     },
 };
 
-export function HistoryContent({
+/**
+ * Keeps the selected history view in the URL and fetches the active collection page.
+ *
+ * @param props - The headings for each history collection and any contextual notice.
+ */
+export const HistoryContent = ({
     headers,
     notice,
 }: {
     headers: Record<HistoryCollection, ReactNode>;
     notice: ReactNode;
-}) {
+}): JSX.Element => {
     const [view, setView] = useUrlTab<HistoryCollection>({
         values: ["snapshots", "valuations", "liabilityPayments"],
         defaultValue: "snapshots",
@@ -59,6 +63,7 @@ export function HistoryContent({
                     { value: "liabilityPayments", label: "Repayments" },
                 ]}
             />
+
             <ViewTabsPanel value={view}>
                 {!data ? (
                     <LoadState
@@ -68,23 +73,27 @@ export function HistoryContent({
                 ) : (
                     <Section>
                         {headers[view]}
+
                         <SectionContent>
                             <RefreshNotice
                                 error={query.error}
                                 isFetching={query.isFetching}
                                 retry={() => void query.refetch()}
                             />
+
                             {data[view].length ? (
                                 <>
                                     <HistoryTable data={data} view={view} />
+
                                     <CollectionFooter
                                         {...data.pagination[view]}
                                         onPage={setPage}
                                     />
                                 </>
                             ) : (
-                                <EmptyState {...emptyHistory[view]} />
+                                <EmptyState {...EMPTY_HISTORY[view]} />
                             )}
+
                             {notice}
                         </SectionContent>
                     </Section>
@@ -92,4 +101,4 @@ export function HistoryContent({
             </ViewTabsPanel>
         </Tabs>
     );
-}
+};

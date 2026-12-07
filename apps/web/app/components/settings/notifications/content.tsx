@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { channels } from "@repo/notifications/schemas";
 import type { ReactElement } from "react";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
@@ -10,6 +10,12 @@ import { RefreshNotice } from "../../wealth/shared/load-state";
 import { PreferencesForm } from "./preferences";
 import type { NotificationSections } from "./sections";
 
+/**
+ * Restores the notification channel from the URL and handles settings access or loading
+ * failures.
+ *
+ * @param props - The available channel sections.
+ */
 export const NotificationsContent = ({
     sections,
 }: {

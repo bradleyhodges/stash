@@ -1,30 +1,28 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import {
     type AllocationPlan,
     SAVINGS_PRESETS,
     type SavingsAllocation,
 } from "@repo/shared/budget/allocation-types";
 import { IconArchive, IconTarget } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-
+import type { JSX, ReactNode } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
-
 import { EntryDialog } from "../forms/entry-dialog";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { ToneBadge } from "../shared/visuals";
 import { AllocationDialog } from "./allocation-dialog";
 
-export function BudgetSavings({
+export const BudgetSavings = ({
     plan,
     heading,
 }: {
     plan: AllocationPlan;
     heading: ReactNode;
-}) {
+}): JSX.Element => {
     const save = useBudgetPlanCommand();
     const suggestions = (
         Object.keys(SAVINGS_PRESETS) as SavingsAllocation["preset"][]
@@ -40,8 +38,10 @@ export function BudgetSavings({
         <Section>
             <SectionHeader>
                 {heading}
+
                 <AllocationDialog plan={plan} />
             </SectionHeader>
+
             <SectionContent>
                 {plan.allocations.length > 0 && (
                     <div className="divide-y divide-kumo-line">
@@ -53,6 +53,7 @@ export function BudgetSavings({
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300">
                                     <IconTarget className="size-5" />
                                 </span>
+
                                 <div className="min-w-40 flex-1">
                                     <p className="font-medium">
                                         {allocation.name}{" "}
@@ -60,6 +61,7 @@ export function BudgetSavings({
                                             <ToneBadge>Paused</ToneBadge>
                                         )}
                                     </p>
+
                                     <p className="mt-1 text-sm text-kumo-subtle">
                                         {allocation.accountId ? (
                                             <AccountLabel
@@ -82,21 +84,25 @@ export function BudgetSavings({
                                         ) : (
                                             "Choose a savings account"
                                         )}
+
                                         {allocation.goalName
                                             ? ` · ${allocation.goalName}`
                                             : ""}
                                     </p>
+
                                     {allocation.issue && (
                                         <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
                                             {allocation.issue}
                                         </p>
                                     )}
+
                                     {allocation.goalRemaining === 0 && (
                                         <p className="mt-1 text-sm text-teal-700 dark:text-teal-300">
                                             Goal reached · contributions paused
                                         </p>
                                     )}
                                 </div>
+
                                 <div className="text-right">
                                     <p className="font-semibold tabular-nums">
                                         {allocation.monthlyAmount === null
@@ -106,6 +112,7 @@ export function BudgetSavings({
                                                   allocation.currency ?? "AUD",
                                               )}
                                     </p>
+
                                     <p className="mt-1 text-xs text-kumo-subtle">
                                         {allocation.mode === "remainder"
                                             ? "Remaining income"
@@ -114,11 +121,13 @@ export function BudgetSavings({
                                               : "per month"}
                                     </p>
                                 </div>
+
                                 <div className="flex">
                                     <AllocationDialog
                                         plan={plan}
                                         allocation={allocation}
                                     />
+
                                     <EntryDialog
                                         title={`Remove ${allocation.name} allocation`}
                                         submitLabel="Remove allocation"
@@ -152,11 +161,13 @@ export function BudgetSavings({
                         ))}
                     </div>
                 )}
+
                 {suggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="mr-1 text-sm text-kumo-subtle">
                             Start with
                         </span>
+
                         {suggestions.map((preset) => (
                             <AllocationDialog
                                 key={preset}
@@ -170,4 +181,4 @@ export function BudgetSavings({
             </SectionContent>
         </Section>
     );
-}
+};

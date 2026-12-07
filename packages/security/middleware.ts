@@ -5,13 +5,12 @@ import {
 } from "@nosecone/next";
 
 export { createMiddleware as noseconeMiddleware } from "@nosecone/next";
+export { NOSECONE_OPTIONS as noseconeOptions };
 
-// Nosecone security headers configuration
-// https://docs.arcjet.com/nosecone/quick-start
-export const noseconeOptions: NoseconeOptions = {
+const NOSECONE_OPTIONS: NoseconeOptions = {
     ...defaults,
     // Content Security Policy (CSP) is disabled by default because the values
-    // depend on which Next Forge features are enabled.
+    // depend on which Next Forge features are enabled
     contentSecurityPolicy: false,
     crossOriginResourcePolicy: false,
     crossOriginEmbedderPolicy: false,
@@ -20,5 +19,5 @@ export const noseconeOptions: NoseconeOptions = {
     },
 };
 
-const _noseconeOptionsWithToolbar: NoseconeOptions =
-    withVercelToolbar(noseconeOptions);
+const _NOSECONE_OPTIONS_WITH_TOOLBAR: NoseconeOptions =
+    withVercelToolbar(NOSECONE_OPTIONS);

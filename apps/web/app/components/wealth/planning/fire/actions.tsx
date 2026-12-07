@@ -1,9 +1,13 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconDeviceFloppy } from "@tabler/icons-react";
-
+import type { JSX } from "react";
 import type { FireScenarioState } from "./use-scenario";
 
-export function FireActions({ state }: { state: FireScenarioState }) {
+export const FireActions = ({
+    state,
+}: {
+    state: FireScenarioState;
+}): JSX.Element => {
     const {
         data,
         pending,
@@ -31,6 +35,7 @@ export function FireActions({ state }: { state: FireScenarioState }) {
             >
                 Load saved assumptions
             </Button>
+
             <Button
                 variant="primary"
                 disabled={!result || pending || !data}
@@ -42,4 +47,4 @@ export function FireActions({ state }: { state: FireScenarioState }) {
             </Button>
         </div>
     );
-}
+};

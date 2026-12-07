@@ -10,11 +10,11 @@ import {
     vi,
 } from "vitest";
 
-import { HistoryPage } from "../../app/components/wealth/history/history-page";
-import { InvestmentsPage } from "../../app/components/wealth/investments/investments-page";
-import { LiabilitiesPage } from "../../app/components/wealth/liabilities/liabilities-page";
+import { HistoryPage } from "../../app/components/wealth/history";
+import { InvestmentsPage } from "../../app/components/wealth/investments";
+import { LiabilitiesPage } from "../../app/components/wealth/liabilities";
 import { PaymentDialog } from "../../app/components/wealth/liabilities/payment-dialog";
-import { SuperPage } from "../../app/components/wealth/super/super-page";
+import { SuperPage } from "../../app/components/wealth/super";
 import type { Liability, WealthCollection, WealthState } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({

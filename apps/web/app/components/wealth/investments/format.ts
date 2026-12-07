@@ -1,6 +1,6 @@
 import type { InvestmentKind } from "@/lib/wealth/types";
 
-export const investmentLabels: Record<InvestmentKind, string> = {
+export const INVESTMENT_LABELS: Record<InvestmentKind, string> = {
     etf: "ETF",
     share: "Share",
     "managed-fund": "Managed fund",
@@ -11,7 +11,7 @@ export const investmentLabels: Record<InvestmentKind, string> = {
 const priceFormatters = new Map<string, Intl.NumberFormat>();
 
 /** Preserve sub-cent prices for fractional holdings while reusing each currency formatter. */
-export function unitPrice(amount: number, currency: string) {
+export const unitPrice = (amount: number, currency: string): string => {
     if (!Number.isFinite(amount) || !/^[A-Z]{3}$/.test(currency))
         return "Not available";
     let formatter = priceFormatters.get(currency);
@@ -25,4 +25,4 @@ export function unitPrice(amount: number, currency: string) {
     }
 
     return formatter.format(amount);
-}
+};

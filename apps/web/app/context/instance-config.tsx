@@ -2,13 +2,19 @@
 
 import { DisplayFormatProvider } from "@repo/design-system/components/time/display-format-provider";
 import type { TimestampDisplayFormats } from "@repo/design-system/lib/time/format";
-import { createContext, type ReactNode, useContext } from "react";
+import {
+    createContext,
+    type ReactElement,
+    type ReactNode,
+    useContext,
+} from "react";
 
 interface BrowserInstanceConfig extends TimestampDisplayFormats {
     brandfetchClientId: string;
     instanceName: string;
     currency: string;
 }
+
 const InstanceContext = createContext<BrowserInstanceConfig>({
     brandfetchClientId: "",
     instanceName: "Stash",
@@ -18,13 +24,13 @@ const InstanceContext = createContext<BrowserInstanceConfig>({
 });
 
 /** Only deliberately public identity settings enter the browser component tree. */
-export function InstanceConfigProvider({
+export const InstanceConfigProvider = ({
     value,
     children,
 }: {
     value: BrowserInstanceConfig;
     children: ReactNode;
-}) {
+}): ReactElement => {
     return (
         <InstanceContext value={value}>
             <DisplayFormatProvider value={value}>
@@ -32,7 +38,7 @@ export function InstanceConfigProvider({
             </DisplayFormatProvider>
         </InstanceContext>
     );
-}
-export function useInstanceIdentity() {
-    return useContext(InstanceContext);
-}
+};
+
+export const useInstanceIdentity = (): BrowserInstanceConfig =>
+    useContext(InstanceContext);
