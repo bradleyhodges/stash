@@ -13,11 +13,15 @@ import utc from "dayjs/plugin/utc";
 import greetPlugin from "dayjs-greet";
 import dayjsParser from "dayjs-parser";
 import dayjsRecur from "dayjs-recur";
+import businessDaysPlugin from "./plugins/business-days-plugin";
 
-import BusinessDaysPlugin from "./plugins/business-days-plugin";
+export type Dayjs = dayjs.Dayjs;
 
+export type { ConfigType } from "dayjs";
+
+// Configure the shared factory once, with UTC available before the timezone plugin
 dayjs.extend(customParseFormat);
-dayjs.extend(BusinessDaysPlugin);
+dayjs.extend(businessDaysPlugin);
 dayjs.extend(isBetween);
 dayjs.extend(isToday);
 dayjs.extend(localizedFormat);
@@ -31,9 +35,5 @@ dayjs.extend(dayjsParser);
 dayjs.extend(dayjsRecur);
 dayjs.extend(greetPlugin);
 dayjs.extend(quarterOfYear);
-
-export type Dayjs = dayjs.Dayjs;
-
-export type { ConfigType } from "dayjs";
 
 export default dayjs;
