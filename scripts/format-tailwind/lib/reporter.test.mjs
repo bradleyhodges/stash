@@ -79,5 +79,4 @@ describe("createReporter (non-interactive)", () => {
         assert.doesNotMatch(output(), /informational|hidden/);
         assert.match(output(), /visible failure/);
     });
-
 });

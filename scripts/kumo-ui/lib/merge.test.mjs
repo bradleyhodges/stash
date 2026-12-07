@@ -182,5 +182,4 @@ describe("createMergeEngine (git merge-file)", () => {
         assert.equal(result.text, 'cls("z-1 relative flex");\n');
         assert.equal(result.resolved["upstream-cosmetic"], 1);
     });
-
 });
