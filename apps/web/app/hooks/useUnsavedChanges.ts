@@ -1,9 +1,16 @@
 import { useCallback, useEffect } from "react";
 import { type BlockerFunction, useBlocker } from "react-router";
 
-// Holds the user on the page while dirty: the returned blocker drives the confirm
-// UI for in-app navigation, beforeunload covers closing the tab.
-export function useUnsavedChanges(isDirty: boolean) {
+/**
+ * Warns about losing edits during an in-app navigation or when closing the tab.
+ *
+ * @param isDirty - Whether the page contains unsaved edits.
+ *
+ * @returns The router blocker used by the in-app confirmation UI.
+ */
+export const useUnsavedChanges = (
+    isDirty: boolean,
+): ReturnType<typeof useBlocker> => {
     const shouldBlock = useCallback<BlockerFunction>(
         ({ currentLocation, nextLocation }) =>
             isDirty && currentLocation.pathname !== nextLocation.pathname,
@@ -11,8 +18,7 @@ export function useUnsavedChanges(isDirty: boolean) {
     );
     const blocker = useBlocker(shouldBlock);
 
-    // A save while the blocker is holding a navigation would otherwise leave it stuck
-    // blocked, and react-router ignores every navigation after that.
+    // Release a pending navigation when saving clears the unsaved changes
     useEffect(() => {
         if (blocker.state === "blocked" && !isDirty) blocker.reset();
     }, [blocker, isDirty]);
@@ -20,9 +26,9 @@ export function useUnsavedChanges(isDirty: boolean) {
     useEffect(() => {
         if (!isDirty) return;
 
-        const warn = (event: BeforeUnloadEvent) => {
+        const warn = (event: BeforeUnloadEvent): void => {
             event.preventDefault();
-            // Older Chromium ignores preventDefault on its own.
+            // Older Chromium also needs the legacy return value to show the prompt
             event.returnValue = "";
         };
 
@@ -32,4 +38,4 @@ export function useUnsavedChanges(isDirty: boolean) {
     }, [isDirty]);
 
     return blocker;
-}
+};
