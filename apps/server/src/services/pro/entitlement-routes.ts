@@ -1,21 +1,33 @@
 import type { FastifyPluginAsync } from "fastify";
-
 import type { ProStatus } from "./service.js";
 
-/** Publish only confirmed capabilities behind the current-user session boundary. */
+const HANDLER_TIMEOUT_MS = 15_000;
+
+/**
+ * Exposes confirmed Pro features behind the current-user session boundary.
+ *
+ * @param pro - The adapter supplying the last confirmed entitlement state.
+ *
+ * @returns The Fastify plugin for the private entitlement endpoint.
+ */
 export const entitlementRoutes =
     (pro: { getStatus(): Promise<ProStatus> }): FastifyPluginAsync =>
     async (app) => {
         app.get(
             "/pro/entitlements",
-            { config: { maintenanceRead: true }, handlerTimeout: 15_000 },
+            {
+                config: { maintenanceRead: true },
+                handlerTimeout: HANDLER_TIMEOUT_MS,
+            },
             async (_request, reply) => {
                 reply
                     .header("Cache-Control", "private, no-store")
                     .header("Vary", "Cookie");
+
                 try {
                     const status = await pro.getStatus();
-                    // An issue does not revoke the durable, last-confirmed identity or its features.
+
+                    // Retain the last confirmed features while Pro is reporting an issue
                     return {
                         confirmed: status.instanceId !== null,
                         features: [...status.features],
