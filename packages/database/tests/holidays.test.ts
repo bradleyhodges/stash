@@ -7,6 +7,11 @@ import {
     validHolidayLocation,
 } from "../instance-config/location";
 import { instanceConfigSchema } from "../instance-config/schema";
+import setupCountries from "../instance-config/setup-countries.json";
+
+test("setup country labels match the calendar library's default locale", () => {
+    assert.deepEqual(setupCountries, new Holidays().getCountries());
+});
 
 test("location catalogue covers every installed country, state and nested region", () => {
     const source = new Holidays();

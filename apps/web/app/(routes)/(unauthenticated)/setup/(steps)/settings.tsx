@@ -1,6 +1,7 @@
 "use client";
 
 import { holidayRegions } from "@repo/database/instance-config/location";
+import setupCountries from "@repo/database/instance-config/setup-countries.json";
 import { CommandItem } from "@repo/design-system/components/command";
 import {
     SelectItem,
@@ -11,11 +12,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
-import {
-    HOLIDAYS_COUNTRIES,
-    SUPPORTED_CURRENCIES,
-    TIMEZONES,
-} from "@repo/shared/constants";
+import { SUPPORTED_CURRENCIES, TIMEZONES } from "@repo/shared/constants";
 import { IconCheck } from "@tabler/icons-react";
 import { useMemo } from "react";
 import {
@@ -56,7 +53,7 @@ export const SettingsStep = () => {
     const countries = useMemo(() => {
         // We'll always put Australia first as it's the default country
         const australia = { value: "AU", label: "Australia" };
-        const otherCountries = Object.entries(HOLIDAYS_COUNTRIES)
+        const otherCountries = Object.entries(setupCountries)
             .filter(([code]) => !DEFAULT_COUNTRIES.includes(code))
             .map(([code, name]) => ({
                 value: code,

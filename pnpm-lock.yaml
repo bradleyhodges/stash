@@ -1207,9 +1207,6 @@ importers:
       currency-codes-ts:
         specifier: ^3.0.0
         version: 3.0.0
-      date-holidays:
-        specifier: ^3.39.2
-        version: 3.39.2
       zod:
         specifier: 4.6.7
         version: 4.6.7
