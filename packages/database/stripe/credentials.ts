@@ -2,23 +2,31 @@ import "server-only";
 
 import { decrypt, encrypt } from "@repo/crypto";
 
-export const isRestrictedKey = (value: string): boolean =>
-    /^rk_(live|test)_[A-Za-z0-9]{16,300}$/.test(value);
+const RESTRICTED_KEY_PATTERN = /^rk_(live|test)_[A-Za-z0-9]{16,300}$/;
+const MAX_STRIPE_ENVELOPE_LENGTH = 2_048;
+const INSTANCE_ENCRYPTION_KEY_PATTERN = /^[\da-fA-F]{64}$/;
 
-/** Account-owner binding prevents moving an encrypted credential between users. */
-export function encryptStripeKey(secret: string, owner: string): string {
+/** Accept Stripe restricted keys in live or test mode. */
+export const isRestrictedKey = (value: string): boolean =>
+    RESTRICTED_KEY_PATTERN.test(value);
+
+/** Encrypt a restricted Stripe key in an envelope bound to the owner. */
+export const encryptStripeKey = (secret: string, owner: string): string => {
     if (!isRestrictedKey(secret)) throw new Error("restricted_key_required");
 
     return encrypt(
         JSON.stringify({ purpose: `stash:stripe:${owner}`, value: secret }),
     );
-}
+};
 
-/** Runtime reads accept only authenticated credentials converted by the migration. */
-export function decryptStripeKey(envelope: string, owner: string): string {
+/** Decrypt a bounded envelope and verify its owner and restricted-key format. */
+export const decryptStripeKey = (envelope: string, owner: string): string => {
     try {
-        if (envelope.length > 2048) throw new Error("Invalid envelope");
+        if (envelope.length > MAX_STRIPE_ENVELOPE_LENGTH)
+            throw new Error("Invalid envelope");
         const payload: unknown = JSON.parse(decrypt(envelope));
+
+        // Require the authenticated envelope format created by the credential migration
         if (
             typeof payload !== "object" ||
             payload === null ||
@@ -34,9 +42,11 @@ export function decryptStripeKey(envelope: string, owner: string): string {
     } catch {
         throw new Error("invalid_credential_envelope");
     }
-}
+};
 
-/** Report whether the deployment has the shared encryption key configured. */
-export function stripeEncryptionReady(): boolean {
-    return /^[\da-fA-F]{64}$/.test(process.env.STASH_ENCRYPTION_KEY ?? "");
-}
+/** Report whether the instance has a correctly formatted encryption key. */
+export const stripeEncryptionReady = (): boolean => {
+    return INSTANCE_ENCRYPTION_KEY_PATTERN.test(
+        process.env.STASH_ENCRYPTION_KEY ?? "",
+    );
+};

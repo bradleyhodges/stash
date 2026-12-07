@@ -4,18 +4,22 @@ export type EmployerRow = Pick<
     Tables<"employer">,
     "id" | "legal_name" | "au_abn" | "domain" | "user"
 >;
+
 export type EmploymentRow = Omit<
     Tables<"employment">,
     "user" | "created_at" | "modified_at" | "deleted_at"
 >;
+
 export type RentalRow = Omit<
     Tables<"rental_income">,
     "user" | "created_at" | "deleted_at"
 >;
+
 export type RuleRow = Omit<
     Tables<"income_rule">,
     "user" | "created_at" | "deleted_at"
 >;
+
 export type StripeRow = Pick<
     Tables<"stripe_connection">,
     | "id"
@@ -29,6 +33,7 @@ export type StripeRow = Pick<
     | "next_sync_at"
     | "lease_until"
 >;
+
 export type AccountRow = Pick<
     Tables<"redbark_account">,
     | "id"
@@ -39,4 +44,5 @@ export type AccountRow = Pick<
     | "institution_logo"
     | "user_redbark_id"
 >;
+
 export type PropertyRow = Pick<Tables<"property">, "id" | "name" | "currency">;

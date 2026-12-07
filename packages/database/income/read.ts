@@ -1,12 +1,13 @@
 import "server-only";
 
 import { incomeStateQuerySchema } from "@repo/shared/income/schemas";
-import type { IncomeState } from "@repo/shared/income/types";
+import type { Employer, IncomeState } from "@repo/shared/income/types";
 import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryTimeout } from "../query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { employerDto } from "./dto";
+import type { RuleRow } from "./projections";
 import { employerReferences, incomeReferences } from "./queries";
 import { readIncomePage } from "./state";
 
@@ -18,12 +19,56 @@ export {
     stripeDto,
 } from "./dto";
 
-/** Matching retains archived destinations, but needs no editor choices or financial schedules. */
-export async function incomeContext(
+const DEFAULT_INCOME_PAGE = 1;
+const DEFAULT_INCOME_LIMIT = 100;
+const INCOME_RULE_BATCH_SIZE = 200;
+
+type IncomeMatchingContext = {
+    rules: RuleRow[];
+    stripe: Pick<Tables<"stripe_connection">, "id">[];
+    employmentDtos: {
+        id: string;
+        employerId: string | null;
+        employer: Employer | null;
+        employerName: string | null;
+        currency: string;
+        linkedAccountId: string | null;
+    }[];
+    rentalDtos: {
+        id: string;
+        name: string;
+        propertyId: string;
+        propertyName: string;
+        currency: string;
+        linkedAccountId: string | null;
+        matchFrom?: string | undefined;
+        matchThrough?: string | undefined;
+    }[];
+};
+
+/** Validate pagination and read the income settings view and its selected references. */
+export const readIncomeState = async (
+    user: string,
+    page = DEFAULT_INCOME_PAGE,
+    limit = DEFAULT_INCOME_LIMIT,
+    suppliedDb?: DatabaseClient,
+): Promise<IncomeState> => {
+    ({ page, limit } = incomeStateQuerySchema.parse({ page, limit }));
+
+    return readIncomePage(
+        suppliedDb ?? (await createDatabaseClient()),
+        user,
+        page,
+        limit,
+    );
+};
+
+/** Load rules and their destinations, including archived records needed for matching. */
+export const incomeContext = async (
     db: DatabaseClient,
     user: string,
     signal?: AbortSignal,
-) {
+): Promise<IncomeMatchingContext> => {
     const [employments, rentals, rules] = await Promise.all([
         collectRows((from, to) =>
             queryResult<
@@ -58,30 +103,16 @@ export async function incomeContext(
         ),
         collectRows(
             (from, to) =>
-                queryResult<
-                    Pick<
-                        Tables<"income_rule">,
-                        | "id"
-                        | "name"
-                        | "provider"
-                        | "field"
-                        | "metadata_key"
-                        | "match"
-                        | "pattern"
-                        | "connection_id"
-                        | "account_id"
-                        | "target_type"
-                        | "target_id"
-                        | "enabled"
-                    >
-                >(
+                queryResult<RuleRow>(
                     db,
                     sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."provider", t."field", t."metadata_key", t."match", t."pattern", t."connection_id", t."account_id", t."target_type", t."target_id", t."enabled" from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                     queryTimeout(signal),
                 ),
-            200,
+            INCOME_RULE_BATCH_SIZE,
         ),
     ]);
+
+    // Resolve names and legacy Stripe targets only for records used by matching
     const [employers, stripe] = await Promise.all([
         employerReferences(
             db,
@@ -101,6 +132,7 @@ export async function incomeContext(
                 ),
         ),
     ]);
+
     const companies = new Map(
         employers.map((row) => [row.id, employerDto(row)]),
     );
@@ -133,21 +165,4 @@ export async function incomeContext(
             ...(row.end_date ? { matchThrough: row.end_date } : {}),
         })),
     };
-}
-
-/** Income settings and selected references are shaped here, never by database DTO views. */
-export async function readIncomeState(
-    user: string,
-    page = 1,
-    limit = 100,
-    suppliedDb?: DatabaseClient,
-): Promise<IncomeState> {
-    ({ page, limit } = incomeStateQuerySchema.parse({ page, limit }));
-
-    return readIncomePage(
-        suppliedDb ?? (await createDatabaseClient()),
-        user,
-        page,
-        limit,
-    );
-}
+};

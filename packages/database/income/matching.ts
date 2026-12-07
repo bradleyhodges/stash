@@ -8,10 +8,15 @@ import type {
 import { z } from "zod/v4";
 import { decimalUnits } from "../decimal";
 
+const RECEIPT_DECIMAL_SCALE = 4;
+const RECEIPT_UNITS_PER_MAJOR_UNIT = 10_000;
+const DEFAULT_RECEIPT_TIME_ZONE = "Australia/Perth";
+
 export type ReceiptCandidate = Omit<
     IncomeReceipt,
     "classification" | "target" | "targetName" | "matchingRuleIds"
 > & { providerAccount: string; relatedSource?: IncomeSource };
+
 export interface TargetDetails {
     currency: string;
     account: string | null;
@@ -19,20 +24,24 @@ export interface TargetDetails {
     matchFrom?: string;
     matchThrough?: string;
 }
-export const targetKey = (type: string, id: string) =>
+
+/** Keep destination types in the identity so different records can share an ID. */
+export const targetKey = (type: string, id: string): string =>
     JSON.stringify([type, id]);
-export const sourceKey = (s: IncomeSource) =>
+/** Include the provider connection and bank account in the receipt identity. */
+export const sourceKey = (s: IncomeSource): string =>
     JSON.stringify([
         s.provider,
         s.connectionId,
         s.provider === "bank" ? s.accountId : "",
         s.transactionId,
     ]);
-export function acceptsTarget(
+/** Require matching currency and any configured bank account for an income target. */
+export const acceptsTarget = (
     target: IncomeTarget,
     receipt: ReceiptCandidate,
     targets: Map<string, TargetDetails>,
-) {
+): boolean => {
     if (target.type === "transfer" || target.type === "ignore") return true;
     const details = targets.get(targetKey(target.type, target.id));
 
@@ -43,8 +52,13 @@ export function acceptsTarget(
             details.account === null ||
             details.account === receipt.source.accountId)
     );
-}
-export function matchesRule(rule: IncomeRule, receipt: ReceiptCandidate) {
+};
+
+/** Match a receipt against the rule's provider scope and selected field. */
+export const matchesRule = (
+    rule: IncomeRule,
+    receipt: ReceiptCandidate,
+): boolean => {
     if (
         !rule.enabled ||
         rule.provider !== receipt.source.provider ||
@@ -69,13 +83,14 @@ export function matchesRule(rule: IncomeRule, receipt: ReceiptCandidate) {
             ? value.includes(pattern)
             : (rule.field === "description" ? value.trim() : value) === pattern)
     );
-}
-/** Automatic agreement matching follows dated terms; manual assignments still support late arrears payments. */
-function acceptsRuleDate(
+};
+
+/** Use rental term dates for automatic matches while allowing manual arrears assignments. */
+const acceptsRuleDate = (
     target: IncomeTarget,
     receipt: ReceiptCandidate,
     targets: Map<string, TargetDetails>,
-) {
+): boolean => {
     if (target.type !== "rental") return true;
     const details = targets.get(targetKey(target.type, target.id));
 
@@ -83,14 +98,16 @@ function acceptsRuleDate(
         (!details?.matchFrom || receipt.date >= details.matchFrom) &&
         (!details?.matchThrough || receipt.date <= details.matchThrough)
     );
-}
-/** Multiple matching rules remain ambiguous, even when they select the same destination. */
-export function classifyReceipt(
+};
+
+/** Prefer a valid manual assignment and mark multiple automatic matches as ambiguous. */
+export const classifyReceipt = (
     candidate: ReceiptCandidate,
     rules: IncomeRule[],
     assignments: Map<string, IncomeTarget>,
     targets: Map<string, TargetDetails>,
-): IncomeReceipt {
+): IncomeReceipt => {
+    // Apply every rule first so the result exposes all conflicting matches
     const matches = rules
         .filter(
             (r) =>
@@ -99,6 +116,7 @@ export function classifyReceipt(
                 matchesRule(r, candidate),
         )
         .sort((a, b) => (a.id < b.id ? -1 : 1));
+    // A manual choice takes precedence only while its destination accepts the receipt
     const assigned = assignments.get(sourceKey(candidate.source));
     const manual =
         assigned && acceptsTarget(assigned, candidate, targets)
@@ -130,11 +148,12 @@ export function classifyReceipt(
                           ? "automatic"
                           : "unassigned",
     };
-}
-/** Sum at four decimal places, covering all supported bank currencies without floating-point drift. */
-export function receiptTotals(
+};
+
+/** Aggregate receipt totals by currency using integer units at four decimal places. */
+export const receiptTotals = (
     receipts: IncomeReceipt[],
-): IncomeCurrencyTotal[] {
+): IncomeCurrencyTotal[] => {
     const totals = new Map<
         string,
         {
@@ -161,12 +180,13 @@ export function receiptTotals(
             ambiguous: 0,
             unavailable: 0,
         };
-        const amount = decimalUnits(r.amount ?? 0, 4),
-            fee = decimalUnits(r.fee ?? 0, 4);
+        const amount = decimalUnits(r.amount ?? 0, RECEIPT_DECIMAL_SCALE);
+        const fee = decimalUnits(r.fee ?? 0, RECEIPT_DECIMAL_SCALE);
+
         t.received += r.kind === "income" ? amount : 0n;
         t.refunds -= r.kind === "refund" ? amount : 0n;
         t.fees += fee - (r.kind === "fee" ? amount : 0n);
-        t.net += decimalUnits(r.net ?? 0, 4);
+        t.net += decimalUnits(r.net ?? 0, RECEIPT_DECIMAL_SCALE);
         t.count++;
         t.unassigned += Number(r.classification === "unassigned");
         t.ambiguous += Number(r.classification === "ambiguous");
@@ -181,17 +201,18 @@ export function receiptTotals(
         .map(([currency, t]) => ({
             ...t,
             currency,
-            received: Number(t.received) / 10000,
-            refunds: Number(t.refunds) / 10000,
-            fees: Number(t.fees) / 10000,
-            net: Number(t.net) / 10000,
+            received: Number(t.received) / RECEIPT_UNITS_PER_MAJOR_UNIT,
+            refunds: Number(t.refunds) / RECEIPT_UNITS_PER_MAJOR_UNIT,
+            fees: Number(t.fees) / RECEIPT_UNITS_PER_MAJOR_UNIT,
+            net: Number(t.net) / RECEIPT_UNITS_PER_MAJOR_UNIT,
         }));
-}
-/** Provider dates are calendar dates or explicitly zoned timestamps; local timestamps are rejected. */
-export function receiptDate(
+};
+
+/** Interpret calendar dates and explicitly zoned provider timestamps in the configured timezone. */
+export const receiptDate = (
     value: string | null,
-    timezone = "Australia/Perth",
-): string | null {
+    timezone = DEFAULT_RECEIPT_TIME_ZONE,
+): string | null => {
     if (!value) return null;
     if (z.iso.date().safeParse(value).success) return value;
     if (
@@ -211,4 +232,4 @@ export function receiptDate(
     const part = (type: string) => parts.find((p) => p.type === type)?.value;
 
     return `${part("year")}-${part("month")}-${part("day")}`;
-}
+};

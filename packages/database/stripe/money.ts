@@ -8,7 +8,10 @@ const TWO_DECIMAL_CURRENCIES = new Set(
     ),
 );
 
-/** Stripe presentment scale differs from ISO for ISK, UGX and MGA; unknown scales stay unavailable. */
+/**
+ * Convert safe provider minor units for currencies with a known Stripe scale.
+ * Stripe presentment differs from ISO for ISK, UGX and MGA.
+ */
 export const stripeMajor = (
     amount: number,
     currency: string,
