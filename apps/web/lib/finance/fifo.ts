@@ -2,13 +2,9 @@ import { heldOverTwelveMonths, parseDateOnly } from "./dates";
 import { boundedNumber } from "./validation";
 
 const MAX_TRADES = 10_000;
-
 const MIN_TRADE_UNITS = 1e-10;
-
 const MAX_TRADE_UNITS = 1e12;
-
 const MAX_TRADE_VALUE = 1e12;
-
 const EARLIEST_TRADE_DATE = "1999-09-22";
 
 export interface FifoTrade {
