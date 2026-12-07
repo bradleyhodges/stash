@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
-
 import type { Account, Input } from "@repo/redbark/types";
-
 import { providerDate } from "./dates.ts";
 import {
     ConsumerError,
@@ -12,14 +10,27 @@ import {
     text,
 } from "./model.ts";
 
-/** Identify a planned request across discovery retries with SHA-512. */
+const BANK_HISTORY_MS = (7 * 365 - 1) * 86_400_000;
+
+/**
+ * Identify a planned request consistently across discovery retries.
+ *
+ * @param operation - The provider read operation.
+ * @param input - Its request parameters.
+ * @param kind - The cache record type to receive the response.
+ * @param scope - The parent resource identifier, when present.
+ * @param reconcile - Whether a complete collection can tombstone missing records.
+ * @param priority - The task ordering priority in the store.
+ *
+ * @returns A queue specification with a stable SHA-512 identity.
+ */
 export const job = <K extends ReadOperation>(
     operation: K,
     input: Input<K>,
     kind: string,
-    scope = "",
-    reconcile = true,
-    priority = 30,
+    scope: string = "",
+    reconcile: boolean = true,
+    priority: number = 30,
 ): Job => {
     const key = createHash("sha512")
         .update(JSON.stringify([operation, input, kind, scope]))
@@ -28,72 +39,78 @@ export const job = <K extends ReadOperation>(
     return { key, operation, input, kind, scope, reconcile, priority };
 };
 
-/** Root inventory includes every independently enumerable API resource family. */
-export function roots(): Job[] {
-    return [
+/**
+ * Enumerate the provider resource families that require no discovered parent.
+ *
+ * @returns The initial work for a new consumer cycle.
+ */
+export const roots = (): Job[] => [
+    job(
+        "list_connections",
+        { query: { limit: 100, "include[]": ["accounts"] } },
+        "connection",
+    ),
+    job("list_consents", { query: { limit: 100 } }, "consent"),
+    job(
+        "list_accounts",
+        { query: { limit: 100 } },
+        "account_item",
+        "",
+        true,
+        10,
+    ),
+    job("list_api_keys", { query: { limit: 100 } }, "api_key"),
+    job("list_categories", { query: { limit: 100 } }, "category"),
+    job("list_provider_categories", {}, "provider_category"),
+    job(
+        "list_syncs",
+        { query: { limit: 100, "include[]": ["latest_run"] } },
+        "sync",
+    ),
+    job("list_destinations", { query: { limit: 100 } }, "destination"),
+    job("list_rulesets", { query: { limit: 100 } }, "ruleset"),
+    job(
+        "list_event_destinations",
+        { query: { limit: 100 } },
+        "event_destination",
+    ),
+    job("list_events", { query: { limit: 100 } }, "event", "", true, 40),
+    // Preserve cached institutions when a provider silently omits directory results
+    ...["fiskil", "akahu", "snaptrade"].map((provider) =>
         job(
-            "list_connections",
-            { query: { limit: 100, "include[]": ["accounts"] } },
-            "connection",
-        ),
-        job("list_consents", { query: { limit: 100 } }, "consent"),
-        job(
-            "list_accounts",
-            { query: { limit: 100 } },
-            "account_item",
+            "list_institutions",
+            { query: { limit: 100, provider } },
+            "institution",
             "",
-            true,
-            10,
+            false,
+            60,
         ),
-        job("list_api_keys", { query: { limit: 100 } }, "api_key"),
-        job("list_categories", { query: { limit: 100 } }, "category"),
-        job("list_provider_categories", {}, "provider_category"),
-        job(
-            "list_syncs",
-            { query: { limit: 100, "include[]": ["latest_run"] } },
-            "sync",
-        ),
-        job("list_destinations", { query: { limit: 100 } }, "destination"),
-        job("list_rulesets", { query: { limit: 100 } }, "ruleset"),
-        job(
-            "list_event_destinations",
-            { query: { limit: 100 } },
-            "event_destination",
-        ),
-        job("list_events", { query: { limit: 100 } }, "event", "", true, 40),
-        // Directories may silently omit unavailable providers: absence is not deletion.
-        ...["fiskil", "akahu", "snaptrade"].map((provider) =>
-            job(
-                "list_institutions",
-                { query: { limit: 100, provider } },
-                "institution",
-                "",
-                false,
-                60,
-            ),
-        ),
-    ];
-}
+    ),
+];
 
-function bankingStart(startedAt: string): string {
-    // Redbark enforces an elapsed-day horizon. Calendar years add leap days
-    // and caused every banking scan to fail with from_too_old. Leave a day
-    // of headroom for queued work and clock differences.
-    const historyMs = (7 * 365 - 1) * 86_400_000;
+/** Leave one elapsed day of headroom for queue delay and clock differences. */
+const bankingStart = (startedAt: string): string =>
+    new Date(Date.parse(startedAt) - BANK_HISTORY_MS).toISOString();
 
-    return new Date(Date.parse(startedAt) - historyMs).toISOString();
-}
-
-/** Discover account-specific feeds, sync/rule children, event details and destination hierarchies. */
-export function children(
+/**
+ * Discover provider reads that require a parent resource.
+ *
+ * @param spec - The completed parent request.
+ * @param rows - The validated rows returned by that request.
+ * @param startedAt - The cycle timestamp used to bound history windows.
+ *
+ * @returns New account feeds, definitions, detail reads and destination resources.
+ */
+export const children = (
     spec: Job,
     rows: ObjectValue[],
     startedAt: string,
-): Job[] {
+): Job[] => {
     startedAt = providerDate(startedAt);
     const result: Job[] = [];
     for (const row of rows) {
         if (spec.operation === "list_accounts") {
+            // Choose account feeds by account category and provider capabilities
             const id = text(row.id);
             if (row.category === "brokerage") {
                 result.push(
@@ -168,7 +185,8 @@ export function children(
                     ),
                 );
             } else throw new ConsumerError("unknown_account_category");
-            // Plaid's directory is search-only. Discover the connected institution by name.
+
+            // Discover Plaid institutions by name because that directory requires search
             if (row.provider === "plaid") {
                 const name = text(object(row.institution).name).slice(0, 100);
                 if (name.length >= 2)
@@ -306,11 +324,19 @@ export function children(
     }
 
     return result;
-}
+};
 
-/** Only explicitly required scopes are skipped; write implies read, as Redbark documents. */
-export function hasScope(profile: Account, required: string): boolean {
+/**
+ * Check whether the configured credential can read an operation.
+ *
+ * @param profile - The provider account and any explicit key scopes.
+ * @param required - The operation's required scope.
+ *
+ * @returns Whether the scope is granted, including read access implied by write access.
+ */
+export const hasScope = (profile: Account, required: string): boolean => {
     if (required === "none" || profile.key === null) return true;
+
     const scopes: readonly string[] = profile.key.scopes;
 
     return (
@@ -318,4 +344,4 @@ export function hasScope(profile: Account, required: string): boolean {
         (required.endsWith(":read") &&
             scopes.includes(required.replace(":read", ":write")))
     );
-}
+};

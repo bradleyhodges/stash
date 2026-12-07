@@ -7,9 +7,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-
 import { encode } from "next-auth/jwt";
 import pg from "pg";
+
+const EXPECTED_JOB_IDS = [
+    "backups",
+    "market",
+    "merchants",
+    "metals",
+    "notifications",
+    "property-valuations",
+    "redbark-drain",
+    "redbark-snapshot",
+    "stripe",
+    "wealth",
+];
 
 test("compiled core registers all services and runs domain jobs without providers", {
     timeout: 30_000,
@@ -116,11 +128,14 @@ test("compiled core registers all services and runs domain jobs without provider
             if (jobs.schedules.length) break;
             await delay(50);
         }
-        assert.equal(jobs.schedules.length, 9);
-        assert.ok(jobs.schedules.some(({ id }) => id === "backups"));
-        assert.ok(jobs.schedules.some(({ id }) => id === "market"));
+        assert.deepEqual(
+            jobs.schedules.map(({ id }) => id).sort(),
+            EXPECTED_JOB_IDS,
+        );
+
         const domainJobs = jobs.schedules.filter(({ id }) => id !== "backups");
-        // Actual compiled wiring must mount logo routes behind the live session boundary.
+
+        // Check that compiled Core mounts logo routes behind the live session boundary
         assert.equal(
             (await fetch(`${origin}/_core/logos?domain=example.com`)).status,
             401,
@@ -159,7 +174,10 @@ test("compiled core registers all services and runs domain jobs without provider
                 break;
             await delay(50);
         }
-        assert.equal(runs.length, domainJobs.length);
+        assert.deepEqual(
+            runs.map((run) => run.job_id),
+            EXPECTED_JOB_IDS.filter((id) => id !== "backups"),
+        );
         assert.ok(
             runs.every((run) =>
                 ["completed", "skipped", "busy", "deferred"].includes(

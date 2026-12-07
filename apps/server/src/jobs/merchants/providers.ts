@@ -1,9 +1,34 @@
 import { createHash } from "node:crypto";
-
 import { merchantDetails } from "@repo/database/merchants/identity";
 import { z } from "zod";
-
 import type { createLogoService } from "../../services/logos/service.js";
+
+const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
+const BRANDFETCH_SEARCH_URL = "https://api.brandfetch.io/v2/search";
+const BRANDFETCH_TRANSACTION_URL =
+    "https://api.brandfetch.io/v2/brands/transaction";
+const BRANDFETCH_ASSET_HOST = "cdn.brandfetch.io";
+const JSON_TIMEOUT_MS = 90_000;
+const LOGO_TIMEOUT_MS = 15_000;
+const MAX_JSON_BYTES = 1_048_576;
+const MAX_LOGO_BYTES = 262_144;
+const MIN_IDENTITY_CONFIDENCE = 0.7;
+const MAX_EVIDENCE_URLS = 10;
+
+const ABN_WEIGHTS = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+
+const OPTIONAL_TEXT_SCHEMA = z.string().trim().min(1).max(256).nullable();
+
+const IDENTIFICATION_SCHEMA = z.strictObject({
+    result: z.enum(["OK", "FAIL_IDENT_LOW_CONFIDENCE"]),
+    confidence: z.number().min(0).max(1),
+    entity: OPTIONAL_TEXT_SCHEMA,
+    brand: OPTIONAL_TEXT_SCHEMA,
+    domain: OPTIONAL_TEXT_SCHEMA,
+    location: OPTIONAL_TEXT_SCHEMA,
+    abn: OPTIONAL_TEXT_SCHEMA,
+    phone: OPTIONAL_TEXT_SCHEMA,
+});
 
 export type MerchantLogoAdapter = Pick<
     ReturnType<typeof createLogoService>,
@@ -13,24 +38,13 @@ export type MerchantLogoAdapter = Pick<
 export class EnrichmentError extends Error {
     code: string;
     stop: boolean;
-    constructor(code: string, stop = false, options?: ErrorOptions) {
+
+    constructor(code: string, stop: boolean = false, options?: ErrorOptions) {
         super(code, options);
         this.code = code;
         this.stop = stop;
     }
 }
-
-const optionalText = z.string().trim().min(1).max(256).nullable();
-const resultSchema = z.strictObject({
-    result: z.enum(["OK", "FAIL_IDENT_LOW_CONFIDENCE"]),
-    confidence: z.number().min(0).max(1),
-    entity: optionalText,
-    brand: optionalText,
-    domain: optionalText,
-    location: optionalText,
-    abn: optionalText,
-    phone: optionalText,
-});
 
 export interface Identity {
     entity: string | null;
@@ -44,6 +58,7 @@ export interface Identity {
     model: string | null;
     evidence: string[];
 }
+
 export interface Candidate {
     id: string;
     name: string | null;
@@ -54,6 +69,7 @@ export interface Candidate {
     attempts: number;
     researchAttempt?: number;
 }
+
 export interface ProviderConfig {
     openaiKey: string;
     model: string;
@@ -63,9 +79,16 @@ export interface ProviderConfig {
     logoCaching: boolean;
 }
 
-/** Accept only public DNS names; provider-controlled origins are used for all requests. */
-export function domain(value: unknown): string | null {
+/**
+ * Normalize a merchant's public DNS name for identity and artwork lookup.
+ *
+ * @param value - The untrusted domain field.
+ *
+ * @returns A normalized name or null for invalid and private suffixes.
+ */
+export const domain = (value: unknown): string | null => {
     if (typeof value !== "string") return null;
+
     const normalized = value.toLowerCase().replace(/^www\./, "");
 
     return normalized.length <= 253 &&
@@ -75,27 +98,45 @@ export function domain(value: unknown): string | null {
         !/\.(local|internal|localhost|test|invalid)$/.test(normalized)
         ? normalized
         : null;
-}
+};
 
-export function validAbn(value: string | null): string | null {
+/**
+ * Validate the Australian Business Number checksum.
+ *
+ * @param value - The optional identity field reported by a provider.
+ *
+ * @returns The original number only when its length and checksum are valid.
+ */
+export const validAbn = (value: string | null): string | null => {
     if (!value || !/^\d{11}$/.test(value)) return null;
-    const weights = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+
+    // The first digit is reduced before applying the positional checksum weights
     const sum = [...value].reduce(
         (total, digit, i) =>
-            total + (Number(digit) - (i === 0 ? 1 : 0)) * (weights[i] ?? 0),
+            total + (Number(digit) - (i === 0 ? 1 : 0)) * (ABN_WEIGHTS[i] ?? 0),
         0,
     );
 
     return sum % 89 === 0 ? value : null;
-}
+};
 
-/** Bound streamed bodies, even when upstream omits or lies about Content-Length. */
-export async function bodyBytes(
+/**
+ * Read a bounded provider response without relying on Content-Length.
+ *
+ * @param response - The response that owns the body stream.
+ * @param limit - The largest decoded body to retain.
+ *
+ * @returns The decoded bytes.
+ *
+ * @throws {EnrichmentError} If the body is missing or exceeds the limit.
+ */
+export const bodyBytes = async (
     response: Response,
     limit: number,
-): Promise<Buffer> {
+): Promise<Buffer> => {
     const reader = response.body?.getReader();
     if (!reader) throw new EnrichmentError("empty_response");
+
     const chunks: Uint8Array[] = [];
     let length = 0;
     try {
@@ -109,19 +150,27 @@ export async function bodyBytes(
 
         return Buffer.concat(chunks);
     } finally {
+        // Release the reader even if the upstream producer was stopped early
         await reader.cancel().catch(() => {});
         reader.releaseLock();
     }
-}
+};
 
-function record(value: unknown): Record<string, unknown> | null {
-    return value !== null && typeof value === "object" && !Array.isArray(value)
+const record = (value: unknown): Record<string, unknown> | null =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : null;
-}
 
-function evidenceUrl(value: unknown): string | null {
+/**
+ * Keep a public HTTPS citation without retaining its query or fragment.
+ *
+ * @param value - The untrusted search-provider citation.
+ *
+ * @returns A cleaned origin and path, or null for an unusable citation.
+ */
+const evidenceUrl = (value: unknown): string | null => {
     if (typeof value !== "string") return null;
+
     try {
         const url = new URL(value);
         if (
@@ -136,16 +185,27 @@ function evidenceUrl(value: unknown): string | null {
     } catch {
         return null;
     }
-}
+};
 
-/** Strict structured output plus real search citations; self-reported confidence alone is insufficient. */
-export function parseIdentification(
+/**
+ * Validate a structured identification and the attached search evidence.
+ *
+ * @param value - The untrusted model response.
+ * @param model - The configured model recorded with an accepted identity.
+ *
+ * @returns A verified identity or null for refusals and insufficient evidence.
+ *
+ * @throws {EnrichmentError} If the provider response is incomplete or malformed.
+ */
+export const parseIdentification = (
     value: unknown,
     model: string,
-): Identity | null {
+): Identity | null => {
     const response = record(value);
     if (response?.status !== "completed" || !Array.isArray(response.output))
         throw new EnrichmentError("openai_incomplete");
+
+    // Collect text and citations only from the response's recognized message fields
     const texts: string[] = [];
     const evidence = new Set<string>();
     for (const raw of response.output) {
@@ -171,7 +231,8 @@ export function parseIdentification(
                 }
         }
     }
-    // Search tool sources are generated by the API, not supplied by the model's JSON.
+
+    // Count API-provided search sources separately from the model's identity document
     for (const raw of response.output) {
         const item = record(raw);
         const action = record(item?.action);
@@ -181,6 +242,8 @@ export function parseIdentification(
                 if (url) evidence.add(url);
             }
     }
+
+    // Require schema validity, adequate confidence and external citation evidence
     let parsed: unknown;
     try {
         parsed = JSON.parse(texts.join(""));
@@ -189,15 +252,16 @@ export function parseIdentification(
             cause: error,
         });
     }
-    const result = resultSchema.safeParse(parsed);
+    const result = IDENTIFICATION_SCHEMA.safeParse(parsed);
     if (!result.success)
         throw new EnrichmentError("openai_invalid_result", false, {
             cause: result.error,
         });
+
     const data = result.data;
     if (
         data.result !== "OK" ||
-        data.confidence < 0.7 ||
+        data.confidence < MIN_IDENTITY_CONFIDENCE ||
         (!data.brand && !data.entity) ||
         evidence.size === 0
     )
@@ -216,34 +280,88 @@ export function parseIdentification(
         confidence: data.confidence,
         source: "openai",
         model,
-        evidence: [...evidence].slice(0, 10),
+        evidence: [...evidence].slice(0, MAX_EVIDENCE_URLS),
     };
+};
+
+interface MerchantLogo {
+    base64: string;
+    content_type: string;
+    sha512: string;
+    domain: string;
+    cache_seconds?: number;
 }
 
-/** No implicit retries: the worker reserves budget before each potentially billable request. */
-export function createProviders(
+interface MerchantProviders {
+    logoCaching: boolean;
+    canIdentify: boolean;
+    canFallback: boolean;
+    canLogo: boolean;
+    logoReference: (identity: Identity) => string | null;
+    identify: (
+        candidate: Candidate,
+        signal: AbortSignal,
+    ) => Promise<Identity | null>;
+    fallback: (
+        candidate: Candidate,
+        signal: AbortSignal,
+    ) => Promise<Identity | null>;
+    logo: (
+        identity: Identity,
+        signal: AbortSignal,
+    ) => Promise<MerchantLogo | null>;
+}
+
+/**
+ * Create single-attempt adapters for merchant research, fallback and artwork.
+ *
+ * @param config - The effective provider credentials and cache permission.
+ * @param request - The instance-configured network function.
+ * @param sharedLogos - The optional shared artwork cache.
+ *
+ * @returns Adapters and capability flags used by the durable enrichment stages.
+ *
+ * @remarks The worker reserves quota before invoking a potentially billable adapter.
+ */
+export const createProviders = (
     config: ProviderConfig,
     request: typeof fetch = fetch,
     sharedLogos?: MerchantLogoAdapter,
-) {
-    async function json(
+): MerchantProviders => {
+    /**
+     * Read provider JSON under one deadline and preserve fixed failure codes.
+     *
+     * @param url - The known provider endpoint.
+     * @param init - The provider request settings.
+     * @param signal - Cancellation from the durable worker.
+     *
+     * @returns The untrusted provider payload.
+     */
+    const json = async (
         url: string,
         init: RequestInit,
         signal: AbortSignal,
-    ): Promise<unknown> {
+    ): Promise<unknown> => {
         const response = await request(url, {
             ...init,
             cache: "no-store",
             redirect: "error",
-            signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
+            signal: AbortSignal.any([
+                signal,
+                AbortSignal.timeout(JSON_TIMEOUT_MS),
+            ]),
         });
+
         if (!response.ok) {
+            // Distinguish depleted credits from other throttles without retrying either
             if (response.status === 429) {
                 let quotaExhausted = false;
                 let responseFailure: unknown;
                 try {
                     const value: unknown = JSON.parse(
-                        (await bodyBytes(response, 1_048_576)).toString("utf8"),
+                        (await bodyBytes(response, MAX_JSON_BYTES)).toString(
+                            "utf8",
+                        ),
                     );
                     const error = record(record(value)?.error);
                     quotaExhausted =
@@ -253,7 +371,7 @@ export function createProviders(
                         error?.code === "project_spend_limit_exceeded" ||
                         error?.code === "organization_usage_limit_exceeded";
                 } catch (error) {
-                    /* A malformed rate-limit response must still stop dispatch. */
+                    // Stop dispatch even when the throttle response cannot be decoded
                     responseFailure = error;
                 }
                 throw new EnrichmentError(
@@ -266,15 +384,17 @@ export function createProviders(
                         : { cause: responseFailure },
                 );
             }
+
             await response.body?.cancel();
             throw new EnrichmentError(
                 `provider_http_${response.status}`,
                 [400, 401, 402, 403, 404, 429].includes(response.status),
             );
         }
+
         try {
             return JSON.parse(
-                (await bodyBytes(response, 1_048_576)).toString("utf8"),
+                (await bodyBytes(response, MAX_JSON_BYTES)).toString("utf8"),
             );
         } catch (error) {
             if (error instanceof EnrichmentError) throw error;
@@ -282,7 +402,7 @@ export function createProviders(
                 cause: error,
             });
         }
-    }
+    };
 
     return {
         logoCaching: config.logoCaching,
@@ -292,11 +412,14 @@ export function createProviders(
             !config.logoCaching ||
             Boolean(config.clientId) ||
             Boolean(sharedLogos),
-        /** Public client ID, not an API secret; reference is retained even when byte caching is disabled. */
-        logoReference(identity: Identity): string | null {
+        /** Keep the public client-ID reference available even when byte caching is disabled. */
+        logoReference: (identity: Identity): string | null => {
             const host = domain(identity.domain);
             if (!host || !config.clientId) return null;
-            const url = new URL(`https://cdn.brandfetch.io/domain/${host}`);
+
+            const url = new URL(
+                `https://${BRANDFETCH_ASSET_HOST}/domain/${host}`,
+            );
             for (const [key, value] of Object.entries({
                 c: config.clientId,
                 type: "icon",
@@ -308,13 +431,19 @@ export function createProviders(
 
             return url.toString();
         },
-        async identify(candidate: Candidate, signal: AbortSignal) {
+        /** Research a candidate without displacing a curated catalogue match. */
+        identify: async (
+            candidate: Candidate,
+            signal: AbortSignal,
+        ): Promise<Identity | null> => {
             if (!config.openaiKey)
                 throw new EnrichmentError("openai_not_configured");
             if (candidate.identity?.source === "txn_merchant")
                 throw new EnrichmentError(
                     "catalogue_identity_is_authoritative",
                 );
+
+            // Use public Brand Search hints only during an inconclusive candidate's deeper pass
             const brandCandidates: { name: string; domain: string }[] = [];
             if (
                 candidate.researchAttempt &&
@@ -326,7 +455,7 @@ export function createProviders(
                     .replace(/\b(\w+)\s+\1\b/gi, "$1")
                     .trim();
                 const search = new URL(
-                    `https://api.brandfetch.io/v2/search/${encodeURIComponent(query)}`,
+                    `${BRANDFETCH_SEARCH_URL}/${encodeURIComponent(query)}`,
                 );
                 search.searchParams.set("c", config.clientId);
                 const matches = await json(search.toString(), {}, signal);
@@ -341,8 +470,10 @@ export function createProviders(
                             });
                     }
             }
+
+            // Submit only the allowed merchant research fields with structured output enabled
             const value = await json(
-                "https://api.openai.com/v1/responses",
+                OPENAI_RESPONSES_URL,
                 {
                     method: "POST",
                     headers: {
@@ -380,7 +511,7 @@ export function createProviders(
                                 type: "json_schema",
                                 name: "merchant_identity",
                                 strict: true,
-                                schema: z.toJSONSchema(resultSchema),
+                                schema: z.toJSONSchema(IDENTIFICATION_SCHEMA),
                             },
                         },
                     }),
@@ -390,10 +521,11 @@ export function createProviders(
 
             return parseIdentification(value, config.model);
         },
-        async fallback(
+        /** Resolve uncertain identification using the country-bound Transaction API. */
+        fallback: async (
             candidate: Candidate,
             signal: AbortSignal,
-        ): Promise<Identity | null> {
+        ): Promise<Identity | null> => {
             if (!candidate.country) return null;
             if (!config.brandfetchKey)
                 throw new EnrichmentError("brandfetch_not_configured");
@@ -401,10 +533,11 @@ export function createProviders(
                 throw new EnrichmentError(
                     "catalogue_identity_is_authoritative",
                 );
+
             let value: unknown;
             try {
                 value = await json(
-                    "https://api.brandfetch.io/v2/brands/transaction",
+                    BRANDFETCH_TRANSACTION_URL,
                     {
                         method: "POST",
                         headers: {
@@ -427,8 +560,10 @@ export function createProviders(
                     )
                 )
                     return null;
+
                 throw error;
             }
+
             const brand = record(value);
             const host = domain(brand?.domain);
             if (!host || typeof brand?.name !== "string" || !brand.name.trim())
@@ -447,8 +582,14 @@ export function createProviders(
                 evidence: [],
             };
         },
-        async logo(identity: Identity, signal: AbortSignal) {
+        /** Resolve a single matching raster icon and validate its bytes before caching. */
+        logo: async (
+            identity: Identity,
+            signal: AbortSignal,
+        ): Promise<MerchantLogo | null> => {
             if (!config.logoCaching) return null;
+
+            // Prefer cacheable shared artwork before making a provider download
             const identifiedDomain = domain(identity.domain);
             if (sharedLogos && identifiedDomain) {
                 const shared = await sharedLogos.lookup(
@@ -464,16 +605,19 @@ export function createProviders(
                         cache_seconds: shared.cacheSeconds,
                     };
             }
+
             if (!config.clientId)
                 throw new EnrichmentError("brandfetch_logo_not_configured");
             const query = identifiedDomain ?? identity.brand;
             if (!query) return null;
             const search = new URL(
-                `https://api.brandfetch.io/v2/search/${encodeURIComponent(query)}`,
+                `${BRANDFETCH_SEARCH_URL}/${encodeURIComponent(query)}`,
             );
             search.searchParams.set("c", config.clientId);
             const matches = await json(search.toString(), {}, signal);
             if (!Array.isArray(matches)) return null;
+
+            // Reject ambiguous search results before accepting an asset reference
             const exact = matches.map(record).filter((item) => {
                 const host = domain(item?.domain);
 
@@ -500,14 +644,14 @@ export function createProviders(
             }
             if (
                 url.protocol !== "https:" ||
-                url.hostname !== "cdn.brandfetch.io" ||
+                url.hostname !== BRANDFETCH_ASSET_HOST ||
                 url.port ||
                 url.username ||
                 url.password
             )
                 throw new EnrichmentError("invalid_logo_url");
-            // Use the asset URL issued by Brand Search; never fabricate credentials or follow redirects.
-            // Suppress generated lettermarks so a missing logo remains an explicit cache miss.
+
+            // Preserve the provider-issued reference while turning generated lettermarks into cache misses
             url.pathname = url.pathname.replace(
                 "/fallback/lettermark/",
                 "/fallback/404/",
@@ -517,7 +661,10 @@ export function createProviders(
             const response = await request(url, {
                 cache: "no-store",
                 redirect: "manual",
-                signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+                signal: AbortSignal.any([
+                    signal,
+                    AbortSignal.timeout(LOGO_TIMEOUT_MS),
+                ]),
             });
             if (response.headers.get("x-bf-error") === "automated_traffic") {
                 await response.body?.cancel();
@@ -535,7 +682,9 @@ export function createProviders(
                     [401, 403, 429].includes(response.status),
                 );
             }
-            const bytes = await bodyBytes(response, 262144);
+
+            // Validate the media type and signature before sharing the artwork
+            const bytes = await bodyBytes(response, MAX_LOGO_BYTES);
             const type = imageType(bytes);
             if (
                 !type ||
@@ -555,12 +704,19 @@ export function createProviders(
             };
         },
     };
-}
+};
 
-/** Raster-only response: never persist active SVG/HTML from an external provider. */
-export function imageType(bytes: Uint8Array): string | null {
+/**
+ * Detect the supported raster format from its file signature.
+ *
+ * @param bytes - The bounded provider body.
+ *
+ * @returns The media type of a supported raster format, otherwise null.
+ */
+export const imageType = (bytes: Uint8Array): string | null => {
     const value = Buffer.from(bytes);
     if (value.length < 12) return null;
+
     if (
         value
             .subarray(0, 8)
@@ -576,4 +732,4 @@ export function imageType(bytes: Uint8Array): string | null {
         return "image/webp";
 
     return null;
-}
+};

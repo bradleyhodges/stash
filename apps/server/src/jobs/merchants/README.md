@@ -49,7 +49,7 @@ never inferred from a currency or bank. Never reset counters to retry failures.
 ## Private artwork
 
 Artwork is separate from identity data and stored as image bytes, media type and
-SHA-256. Downloads are bounded, raster-only and checked by both signature and
+SHA-512. Downloads are bounded, raster-only and checked by both signature and
 media type; redirects and arbitrary provider URLs are rejected. Shared cached
 artwork is preferred where available. Missing artwork remains a cache miss.
 `BRANDFETCH_LOGO_CACHE_AUTHORIZED=false` disables external logo caching.
