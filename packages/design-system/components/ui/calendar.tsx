@@ -1,6 +1,5 @@
 "use client";
 
-import { Button, buttonVariants } from "@repo/design-system/components/button";
 import {
     IconChevronDown,
     IconChevronLeft,
@@ -14,6 +13,7 @@ import {
     getDefaultClassNames,
     type Locale,
 } from "react-day-picker";
+import { Button, buttonVariants } from "./button";
 import { formatCalendarDay } from "./calendar-day";
 
 function Calendar({

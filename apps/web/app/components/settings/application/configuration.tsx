@@ -8,8 +8,8 @@ import {
     isSecretConfigKey,
 } from "@repo/database/instance-config/schema";
 import { Button } from "@repo/design-system/components/button";
-import { cn } from "@repo/design-system/components/kumo/utils/cn";
 import { TabsContent } from "@repo/design-system/components/tabs";
+import { cn } from "@repo/design-system/lib/utils";
 import { type ReactElement, useState } from "react";
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
 import {

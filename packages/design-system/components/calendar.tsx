@@ -1,14 +1,14 @@
 "use client";
+
 import {
     IconChevronDown,
     IconChevronLeft,
     IconChevronRight,
 } from "@tabler/icons-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { type ChevronProps, DayButton, type RootProps } from "react-day-picker";
-
 import { cn } from "../lib/utils";
-import { buttonVariants } from "./button";
+import { buttonVariants } from "./ui/button";
 import {
     Calendar as BaseCalendar,
     type CalendarDayButton as BaseCalendarDayButton,
@@ -17,46 +17,32 @@ import { formatCalendarDay } from "./ui/calendar-day";
 
 export type CalendarProps = ComponentProps<typeof BaseCalendar>;
 
-const chevrons = {
+const MONTH_NAVIGATION_CLASSES =
+    "inline-flex size-9 items-center justify-center gap-2 rounded-md p-0 text-sm font-medium whitespace-nowrap text-muted-foreground/80 transition-all outline-none hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+const CALENDAR_CHEVRONS = {
     left: IconChevronLeft,
     right: IconChevronRight,
     down: IconChevronDown,
     up: IconChevronDown,
 };
 
-/** Use the calendar's down chevron for both dropdown orientations. */
-const CalendarChevron = ({
-    className,
-    orientation = "down",
-    ...props
-}: ChevronProps) => {
-    const Icon = chevrons[orientation];
-
-    return (
-        <Icon
-            stroke={2}
-            className={cn("size-4 fill-none!", className)}
-            {...props}
-        />
-    );
-};
-
-/** Preserve upstream styling while keeping range overlays behind interactive days. */
-export function Calendar({
+/** Positions range overlays behind interactive days while allowing caller overrides. */
+export const Calendar = ({
     classNames,
     components,
     ...props
-}: ComponentProps<typeof BaseCalendar>) {
+}: CalendarProps): ReactElement => {
     return (
         <BaseCalendar
             {...props}
             classNames={{
                 button_previous: cn(
-                    "inline-flex size-9 items-center justify-center gap-2 rounded-md p-0 text-sm font-medium whitespace-nowrap text-muted-foreground/80 transition-all outline-none hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                    MONTH_NAVIGATION_CLASSES,
                     classNames?.button_previous,
                 ),
                 button_next: cn(
-                    "inline-flex size-9 items-center justify-center gap-2 rounded-md p-0 text-sm font-medium whitespace-nowrap text-muted-foreground/80 transition-all outline-none hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                    MONTH_NAVIGATION_CLASSES,
                     classNames?.button_next,
                 ),
                 caption_label: cn(
@@ -117,21 +103,21 @@ export function Calendar({
             }}
         />
     );
-}
+};
 
-// Stable component identity preserves focused elements during controlled selection updates.
-function CalendarRoot({ rootRef, ...props }: RootProps) {
-    return <div data-slot="calendar" ref={rootRef} {...props} />;
-}
+/** Preserves focus during controlled selection updates through a stable component identity. */
+const CalendarRoot = ({ rootRef, ...props }: RootProps): ReactElement => (
+    <div data-slot="calendar" ref={rootRef} {...props} />
+);
 
-/** Keep DayPicker's native focus management when styling its interactive day. */
-export function CalendarDayButton({
+/** Keeps DayPicker's native focus management while styling interactive days. */
+export const CalendarDayButton = ({
     className,
     locale: _locale,
     day,
     modifiers,
     ...props
-}: ComponentProps<typeof BaseCalendarDayButton>) {
+}: ComponentProps<typeof BaseCalendarDayButton>): ReactElement => {
     return (
         <DayButton
             {...props}
@@ -155,4 +141,21 @@ export function CalendarDayButton({
             )}
         />
     );
-}
+};
+
+/** Uses the down chevron for both dropdown orientations. */
+const CalendarChevron = ({
+    className,
+    orientation = "down",
+    ...props
+}: ChevronProps): ReactElement => {
+    const Icon = CALENDAR_CHEVRONS[orientation];
+
+    return (
+        <Icon
+            stroke={2}
+            className={cn("size-4 fill-none!", className)}
+            {...props}
+        />
+    );
+};

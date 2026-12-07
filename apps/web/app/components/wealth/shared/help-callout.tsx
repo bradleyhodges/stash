@@ -11,7 +11,7 @@ import {
 } from "@repo/design-system/components/popover";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconInfoCircle, IconX } from "@tabler/icons-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 export { Popover as HelpCallout };
 
@@ -21,11 +21,11 @@ type StyledProps<T extends React.ElementType> = Omit<
 > & { className?: string };
 
 /** An accessible help trigger; callers provide a label describing the topic. */
-export function HelpCalloutTrigger({
+export const HelpCalloutTrigger = ({
     className,
     children = <IconInfoCircle className="size-4" aria-hidden="true" />,
     ...props
-}: StyledProps<typeof PopoverTrigger>) {
+}: StyledProps<typeof PopoverTrigger>): ReactElement => {
     return (
         <PopoverTrigger
             type="button"
@@ -39,12 +39,12 @@ export function HelpCalloutTrigger({
             {children}
         </PopoverTrigger>
     );
-}
+};
 
-export function HelpCalloutContent({
+export const HelpCalloutContent = ({
     className,
     ...props
-}: StyledProps<typeof PopoverContent>) {
+}: StyledProps<typeof PopoverContent>): ReactElement => {
     return (
         <PopoverContent
             align="start"
@@ -55,24 +55,24 @@ export function HelpCalloutContent({
             {...props}
         />
     );
-}
+};
 
-export function HelpCalloutHeader({
+export const HelpCalloutHeader = ({
     className,
     ...props
-}: ComponentProps<"div">) {
+}: ComponentProps<"div">): ReactElement => {
     return (
         <div
             className={cn("flex items-start justify-between gap-3", className)}
             {...props}
         />
     );
-}
+};
 
-export function HelpCalloutTitle({
+export const HelpCalloutTitle = ({
     className,
     ...props
-}: StyledProps<typeof PopoverTitle>) {
+}: StyledProps<typeof PopoverTitle>): ReactElement => {
     return (
         <PopoverTitle
             className={cn(
@@ -82,12 +82,12 @@ export function HelpCalloutTitle({
             {...props}
         />
     );
-}
+};
 
-export function HelpCalloutDescription({
+export const HelpCalloutDescription = ({
     className,
     ...props
-}: StyledProps<typeof PopoverDescription>) {
+}: StyledProps<typeof PopoverDescription>): ReactElement => {
     return (
         <PopoverDescription
             className={cn(
@@ -97,16 +97,18 @@ export function HelpCalloutDescription({
             {...props}
         />
     );
-}
+};
 
-export function HelpCalloutClose({
+export const HelpCalloutClose = ({
     className,
+    "aria-label": label = "Close explanation",
     ...props
-}: StyledProps<typeof PopoverClose>) {
+}: StyledProps<typeof PopoverClose>): ReactElement => {
     return (
         <PopoverClose
-            render={<Button variant="ghost" size="icon" />}
-            aria-label="Close explanation"
+            render={
+                <Button variant="ghost" shape="square" aria-label={label} />
+            }
             className={cn(
                 "-my-3.5 -mr-3.5 size-10 shrink-0 text-kumo-subtle transition-colors hover:bg-red-50 hover:text-red-600",
                 className,
@@ -116,4 +118,4 @@ export function HelpCalloutClose({
             <IconX className="size-4" strokeWidth={3} aria-hidden="true" />
         </PopoverClose>
     );
-}
+};

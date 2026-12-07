@@ -137,14 +137,15 @@ async function click(selector: string) {
 
 describe("shadcn extension interactions", () => {
     it.each([
-        ["default", "medium"],
-        ["destructive", "medium"],
-        ["outline", "light"],
-        ["secondary", "light"],
-        ["ghost", "light"],
-        ["link", undefined],
+        ["primary", "medium"],
+        ["destructive", "warning"],
+        ["secondary-destructive", undefined],
+        ["tertiary", undefined],
+        ["outline", undefined],
+        ["secondary", undefined],
+        ["ghost", undefined],
     ] as const)(
-        "retains %s button haptics and forwards refs and events",
+        "uses %s button feedback and forwards refs and events",
         async (variant, haptic) => {
             const ref = createRef<HTMLButtonElement>();
             const onClick = vi.fn();
@@ -162,9 +163,9 @@ describe("shadcn extension interactions", () => {
         },
     );
 
-    it("allows press motion to be disabled without leaking the static prop", async () => {
-        await render(<Button static>Action</Button>);
-        expect(element("button").hasAttribute("static")).toBe(false);
+    it("allows press motion to be disabled without leaking the animate prop", async () => {
+        await render(<Button animate={false}>Action</Button>);
+        expect(element("button").hasAttribute("animate")).toBe(false);
         expect(element("button").className).not.toContain("active:scale");
     });
 

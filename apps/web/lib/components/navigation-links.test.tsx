@@ -1,12 +1,12 @@
 import {
-    type LinkComponentProps,
-    useLinkComponent,
-} from "@repo/design-system/components/kumo/utils/link-provider";
-import {
     Sidebar,
     SidebarProvider,
     SidebarTrigger,
 } from "@repo/design-system/components/sidebar";
+import {
+    type LinkComponentProps,
+    useLinkComponent,
+} from "@repo/design-system/lib/utils/link-provider";
 import { act, type ComponentProps, createRef, type Ref } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
