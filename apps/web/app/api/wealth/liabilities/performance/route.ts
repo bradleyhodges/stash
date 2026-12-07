@@ -24,15 +24,17 @@ export const GET = async (): Promise<NextResponse> => {
     try {
         const owner = await requireWealthUser();
 
-        // Load the optional historical series only when the owner has enabled it
-        const [inputs, rateHistory] = await Promise.all([
+        // Read the portfolio and saved preference concurrently
+        const [inputs, preferences] = await Promise.all([
             readLiabilityPerformanceInputs(owner),
-            readWealthPreferences(owner).then((preferences) =>
-                preferences.useHistoricalRateScenarios
-                    ? loadRateHistory()
-                    : null,
-            ),
+            readWealthPreferences(owner),
         ]);
+
+        // Request the benchmark only when the forecast has a loan that can use it
+        const rateHistory =
+            inputs.loans.length > 0 && preferences.useHistoricalRateScenarios
+                ? await loadRateHistory()
+                : null;
 
         const result = buildLiabilityPerformance(inputs, rateHistory);
 

@@ -24,10 +24,10 @@ vi.mock("@/lib/wealth/use-liability-performance", () => ({
     useLiabilityPerformance: () => query,
 }));
 vi.mock(
-    "../../app/components/wealth/liabilities/liabilities-metrics-charts",
+    "../../app/components/wealth/liabilities/liabilities-metrics-plots",
     () => ({
-        AllLoansPaydownEstimationChart: () => null,
-        AllLoansBreakdownHistoryChart: () => null,
+        LoanPaydownPlot: () => <div data-testid="loan-paydown-plot" />,
+        LoanBreakdownPlot: () => <div data-testid="loan-breakdown-plot" />,
     }),
 );
 
@@ -354,6 +354,25 @@ it("provides distinct empty, loading and retry states", async () => {
     query.error = null;
     await act(async () => root.render(<LiabilityMetrics />));
     expect(container.textContent).toContain("Add your first liability");
+});
+
+it("shows the chart frames and both plots when the first loan arrives", async () => {
+    query.data = { ...performance, loans: [], currencies: [] };
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.textContent).not.toContain("Loan repayment progress");
+
+    query.data = performance;
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.textContent).toContain("Loan repayment progress");
+    expect(container.textContent).toContain("Loan balances and lifetime cost");
+    await vi.waitFor(() => {
+        expect(
+            container.querySelector('[data-testid="loan-paydown-plot"]'),
+        ).not.toBeNull();
+        expect(
+            container.querySelector('[data-testid="loan-breakdown-plot"]'),
+        ).not.toBeNull();
+    });
 });
 it("includes increased balances when calculating portfolio progress", async () => {
     query.data = {

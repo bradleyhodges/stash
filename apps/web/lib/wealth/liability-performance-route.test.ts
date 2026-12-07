@@ -55,6 +55,7 @@ it("uses the session owner and prevents shared caching", async () => {
     expect(response.status).toBe(200);
     expect(mocks.read).toHaveBeenCalledWith("owner");
     expect(mocks.preferences).toHaveBeenCalledWith("owner");
+    expect(mocks.rates).not.toHaveBeenCalled();
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("vary")).toBe("Cookie");
     expect(await response.json()).toMatchObject({
@@ -145,6 +146,8 @@ it("returns public liability IDs and does not expose raw financial inputs", asyn
     });
     const response = await GET();
     const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(mocks.rates).toHaveBeenCalledOnce();
     expect(body.loans[0].id).toMatch(/^liability_/);
     expect(body.observations).toBeUndefined();
     expect(body.payments).toBeUndefined();
