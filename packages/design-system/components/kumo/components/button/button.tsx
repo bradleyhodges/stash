@@ -1,9 +1,8 @@
 import { ArrowsClockwise, type Icon } from "@phosphor-icons/react";
 import React from "react";
-
+import { Spinner } from "../../../spinner";
 import { cn } from "../../utils/cn";
 import { useLinkComponent } from "../../utils/link-provider";
-import { Loader } from "../loader/loader";
 import { Tooltip } from "../tooltip/tooltip";
 import type {
     KumoButtonSize,
@@ -12,13 +11,15 @@ import type {
 } from "./button.variants";
 import { buttonVariants } from "./button.variants";
 
-function IconSlot({ icon }: { icon?: Icon | React.ReactNode }) {
+/** Render either a supplied icon element or an icon component. */
+const IconSlot = ({ icon }: { icon?: Icon | React.ReactNode }) => {
     if (!icon) return null;
     if (React.isValidElement(icon)) return icon;
+
     const IconComponent = icon as React.ComponentType<Record<string, unknown>>;
 
     return <IconComponent />;
-}
+};
 
 /**
  * Button component props.
@@ -95,7 +96,7 @@ export type LinkButtonProps = React.AnchorHTMLAttributes<HTMLAnchorElement> &
  * <Button variant="secondary" icon={PlusIcon}>Create Worker</Button>
  * ```
  */
-export function Button({
+export const Button = ({
     children,
     className,
     disabled,
@@ -108,8 +109,12 @@ export function Button({
     title,
     ref,
     ...props
-}: ButtonProps & { ref?: React.Ref<HTMLButtonElement> }) {
+}: ButtonProps & {
+    ref?: React.Ref<HTMLButtonElement>;
+}): React.ReactElement => {
     const { type, ...restProps } = props;
+
+    // Merge the caller's utilities after the variant and interaction defaults
     const button = (
         <button
             ref={ref}
@@ -118,7 +123,7 @@ export function Button({
                 disabled && "cursor-not-allowed opacity-50",
                 "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none",
                 animate && "motion-safe:enabled:active:scale-[0.96]",
-                "font-figtree font-semibold! tracking-[0.005em]! will-change-transform",
+                "font-semibold tracking-[0.005em] will-change-transform",
                 className,
             )}
             disabled={loading || disabled}
@@ -136,7 +141,7 @@ export function Button({
             {...restProps}
         >
             {loading ? (
-                <Loader size={size === "lg" ? 16 : 14} />
+                <Spinner size={size === "lg" ? 16 : 14} />
             ) : (
                 <IconSlot icon={IconComponent} />
             )}
@@ -144,12 +149,10 @@ export function Button({
         </button>
     );
 
-    if (title) {
-        return <Tooltip content={title} render={button} />;
-    }
+    if (title) return <Tooltip content={title} render={button} />;
 
     return button;
-}
+};
 
 /**
  * Square button with a rotating arrows icon, used to trigger data refresh actions.
@@ -190,7 +193,7 @@ export const RefreshButton = ({
  * <LinkButton href="/settings" variant="ghost">Settings</LinkButton>
  * ```
  */
-export function LinkButton({
+export const LinkButton = ({
     children,
     className,
     external,
@@ -202,8 +205,11 @@ export function LinkButton({
     // linksExternal = false,
     ref,
     ...props
-}: LinkButtonProps & { ref?: React.Ref<HTMLAnchorElement> }) {
+}: LinkButtonProps & {
+    ref?: React.Ref<HTMLAnchorElement>;
+}): React.ReactElement => {
     const LinkComponent = useLinkComponent();
+
     const externalProps = external
         ? { target: "_blank", rel: "noopener noreferrer" }
         : {};
@@ -213,7 +219,7 @@ export function LinkButton({
             ref={ref}
             className={cn(
                 buttonVariants({ variant, size, shape }),
-                "flex items-center no-underline!",
+                "flex items-center no-underline",
                 className,
             )}
             href={href}
@@ -225,4 +231,4 @@ export function LinkButton({
             {children}
         </LinkComponent>
     );
-}
+};

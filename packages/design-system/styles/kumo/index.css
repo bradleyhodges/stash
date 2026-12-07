@@ -51,8 +51,8 @@
     }
 }
 
-.animate-refresh {
-    animation: refresh 1s linear infinite;
+@theme {
+    --animate-refresh: refresh 1s linear infinite;
 }
 
 /* ============================================

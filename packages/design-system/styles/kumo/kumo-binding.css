@@ -283,18 +283,20 @@
     }
 }
 
-/* Popup outline offset - in dark mode, offset inward to align with inner stroke.
-   This compensates for the different geometry of inner vs outer stroke paths.
-   Used by: Tooltip, Popover
-   See: https://base-ui.com/react/components/tooltip */
-[data-mode="dark"] .kumo-tooltip-popup,
-[data-mode="dark"] .kumo-popover-popup {
-    outline-offset: -1px;
-}
+@layer components {
+    /* Align dark popup outlines to their inner stroke. */
+    [data-mode="dark"] .kumo-tooltip-popup,
+    [data-mode="dark"] .kumo-popover-popup {
+        outline-offset: -1px;
+    }
 
-/* Input placeholder color - vanilla CSS to avoid Tailwind parsing issues */
-.kumo-input-placeholder::placeholder {
-    color: var(--text-color-kumo-placeholder);
+    .kumo-input-placeholder::placeholder {
+        color: var(--text-color-kumo-placeholder);
+    }
+
+    [data-slot="kumo-table-cell"]:first-child {
+        @apply pl-3;
+    }
 }
 
 /* InputGroup container mode — native browser outline on keyboard focus.

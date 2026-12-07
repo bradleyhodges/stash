@@ -44,17 +44,17 @@ const KUMO_BUTTON_VARIANTS = {
     variant: {
         primary: {
             classes:
-                "bg-kumo-brand !text-white hover:bg-kumo-brand-hover disabled:bg-kumo-brand/50",
+                "bg-kumo-brand text-white hover:bg-kumo-brand-hover disabled:bg-kumo-brand/50 disabled:text-white",
             description: "High-emphasis button for primary actions",
         },
         secondary: {
             classes:
-                "bg-kumo-base !text-kumo-default ring not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:!text-kumo-default/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
+                "bg-kumo-base text-kumo-default ring not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:text-kumo-default/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
             description: "Default button style for most actions",
         },
         tertiary: {
             classes:
-                "bg-white border border-primary text-primary hover:bg-primary/10! ring not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:!text-kumo-default/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
+                "bg-white border border-primary text-primary ring ring-kumo-hairline hover:bg-primary/10 disabled:bg-kumo-base/50 disabled:text-kumo-default/70 disabled:hover:bg-primary/10 data-[state=open]:not-hover:bg-kumo-base",
             description: "Tertiary button style for complementary actions",
         },
         ghost: {
@@ -63,12 +63,13 @@ const KUMO_BUTTON_VARIANTS = {
             description: "Minimal button with no background",
         },
         destructive: {
-            classes: "bg-kumo-danger !text-white hover:bg-kumo-danger/70",
+            classes:
+                "bg-kumo-danger text-white hover:bg-kumo-danger/70 disabled:text-white",
             description: "Danger button for destructive actions like delete",
         },
         "secondary-destructive": {
             classes:
-                "bg-kumo-base !text-kumo-danger ring not-disabled:hover:bg-red-50 not-disabled:hover:ring-red-600/10 disabled:bg-kumo-base/50 disabled:!text-kumo-danger/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
+                "bg-kumo-base text-kumo-danger ring not-disabled:hover:bg-red-50 not-disabled:hover:ring-red-600/10 disabled:bg-kumo-base/50 disabled:text-kumo-danger/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
             description:
                 "Secondary button with destructive text for less prominent dangerous actions",
         },
@@ -122,22 +123,21 @@ export interface KumoButtonVariantsProps {
     variant?: KumoButtonVariant;
 }
 
-export function buttonVariants({
+/** Resolve the shape, size, and state classes used by buttons and links. */
+export const buttonVariants = ({
     variant = KUMO_BUTTON_DEFAULT_VARIANTS.variant,
     size = KUMO_BUTTON_DEFAULT_VARIANTS.size,
     shape = KUMO_BUTTON_DEFAULT_VARIANTS.shape,
-}: KumoButtonVariantsProps = {}) {
+}: KumoButtonVariantsProps = {}): string => {
     const isCompactShape = shape === "square" || shape === "circle";
 
     return cn(
-        // Base styles
+        // Apply shared layout and focus styles before the selected variants
         "group flex w-max shrink-0 items-center font-medium select-none",
         "border-0 shadow-xs",
-        "focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand focus:outline-none focus-visible:ring-2",
+        "focus:ring-kumo-focus/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand",
         "cursor-pointer",
-        // Disabled state
-        "disabled:text-kumo-subtle disabled:cursor-not-allowed",
-        // Apply variant, size, shape styles from KUMO_BUTTON_VARIANTS
+        "disabled:cursor-not-allowed disabled:text-kumo-subtle",
         resolveVariant(
             KUMO_BUTTON_VARIANTS.variant,
             variant,
@@ -160,4 +160,4 @@ export function buttonVariants({
                 KUMO_BUTTON_DEFAULT_VARIANTS.size,
             ).classes,
     );
-}
+};

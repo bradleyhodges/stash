@@ -13,24 +13,21 @@ import {
 
 import { cn } from "../../utils/cn";
 
-const LAYER_CARD_SURFACE_CLASSES = cn("box bg-kumo-elevated! rounded-xl p-0!");
+const LAYER_CARD_SURFACE_CLASSES = "box rounded-xl bg-kumo-elevated p-0";
 const LAYER_CARD_LAYERED_ROOT_CLASSES = cn(
-    "bg-kumo-elevated ring-kumo-hairline flex w-full flex-col overflow-hidden rounded-xl text-base ring",
+    "flex w-full flex-col overflow-hidden rounded-xl bg-kumo-elevated text-base ring ring-kumo-hairline",
 );
 const LAYER_CARD_SECONDARY_CLASSES = cn(
-    "bg-kumo-elevated text-kumo-subtle flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-base font-[600]",
+    "flex items-center gap-2 rounded-t-xl bg-kumo-elevated px-4 py-2.5 text-base font-[600] text-kumo-subtle",
 );
 const LAYER_CARD_PRIMARY_CLASSES = cn(
-    "ring-kumo-fill relative flex flex-col gap-2 overflow-hidden rounded-xl bg-white! p-4 pr-3 text-inherit no-underline ring",
+    "relative flex flex-col gap-2 overflow-hidden rounded-xl bg-white p-4 pr-3 text-inherit no-underline ring ring-kumo-fill",
 );
 
 export type KumoLayerCardVariantsProps = Record<never, never>;
 
-function layerCardVariants(_props: KumoLayerCardVariantsProps = {}) {
-    return cn(LAYER_CARD_SURFACE_CLASSES);
-}
-
-function hasLayerCardSections(children: ReactNode): boolean {
+/** Detect structured card sections, including sections inside fragments. */
+const hasLayerCardSections = (children: ReactNode): boolean => {
     return Children.toArray(children).some((child): boolean => {
         if (!isValidElement(child)) {
             return false;
@@ -53,7 +50,7 @@ function hasLayerCardSections(children: ReactNode): boolean {
 
         return false;
     });
-}
+};
 
 /**
  * LayerCard component props.
@@ -95,20 +92,20 @@ export type LayerCardSectionProps = ComponentPropsWithoutRef<"div">;
  * ```
  */
 const LayerCardRoot = Object.assign(
-    function LayerCard({
+    ({
         children,
         className,
         render,
         ref,
         ...props
-    }: LayerCardProps & { ref?: Ref<HTMLDivElement> }) {
+    }: LayerCardProps & { ref?: Ref<HTMLDivElement> }): ReactElement => {
         const hasStructuredLayers = hasLayerCardSections(children);
 
         const defaultProps: useRender.ElementProps<"div"> = {
             className: cn(
                 hasStructuredLayers
                     ? LAYER_CARD_LAYERED_ROOT_CLASSES
-                    : layerCardVariants(),
+                    : LAYER_CARD_SURFACE_CLASSES,
                 className,
             ),
         };
@@ -123,7 +120,8 @@ const LayerCardRoot = Object.assign(
     { displayName: "LayerCard" },
 );
 
-function LayerCardSecondary({
+/** Render the secondary strip and its optional icon above the primary surface. */
+const LayerCardSecondary = ({
     children,
     className,
     icon: Icon,
@@ -132,7 +130,7 @@ function LayerCardSecondary({
 }: LayerCardSectionProps & {
     icon?: TablerIcon | undefined;
     iconClassName?: string | undefined;
-}) {
+}): ReactElement => {
     if (Icon) {
         return (
             <div
@@ -157,19 +155,20 @@ function LayerCardSecondary({
             {children}
         </div>
     );
-}
+};
 
-function LayerCardPrimary({
+/** Render the primary surface with caller utilities applied after its defaults. */
+const LayerCardPrimary = ({
     children,
     className,
     ...props
-}: LayerCardSectionProps) {
+}: LayerCardSectionProps): ReactElement => {
     return (
         <div className={cn(LAYER_CARD_PRIMARY_CLASSES, className)} {...props}>
             {children}
         </div>
     );
-}
+};
 
 LayerCardSecondary.displayName = "LayerCard.Secondary";
 LayerCardPrimary.displayName = "LayerCard.Primary";

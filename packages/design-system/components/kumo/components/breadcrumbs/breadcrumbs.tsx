@@ -9,12 +9,11 @@ import {
     useEffect,
     useState,
 } from "react";
-
 import { Button } from "../../components/button/button";
-import { SkeletonLine } from "../../components/loader/skeleton-line";
 import { cn } from "../../utils/cn";
 import { useLinkComponent } from "../../utils/link-provider";
 import { resolveVariant } from "../../utils/resolve-variant";
+import { SkeletonLine } from "../skeleton-line";
 
 /** Breadcrumbs size variant definitions. */
 const KUMO_BREADCRUMBS_VARIANTS = {
@@ -74,7 +73,7 @@ const Link = ({
     return (
         <LinkComponent
             href={href}
-            className="text-kumo-subtle flex max-w-full min-w-0 items-center gap-1 no-underline"
+            className="flex max-w-full min-w-0 items-center gap-1 text-kumo-subtle no-underline"
         >
             {!!icon && (
                 <span className="flex shrink-0 items-center">{icon}</span>
@@ -119,7 +118,7 @@ function Current({
 function Separator() {
     return (
         <span
-            className="text-kumo-inactive flex shrink-0 items-center"
+            className="flex shrink-0 items-center text-kumo-inactive"
             aria-hidden="true"
         >
             <svg
@@ -145,7 +144,7 @@ function Separator() {
 function MobileEllipsis() {
     return (
         <span
-            className="text-kumo-subtle flex shrink-0 items-center"
+            className="flex shrink-0 items-center text-kumo-subtle"
             aria-hidden
         >
             ...

@@ -1,5 +1,4 @@
 @import "@repo/design-system/styles/globals.css";
-@import "@repo/design-system/components/kumo/styles/kumo.css";
 @import "./interaction.css";
 @import "animate.css";
 

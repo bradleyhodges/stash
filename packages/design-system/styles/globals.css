@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "tailwind-rounded-out";
 @import "./fonts.css";
+@import "./kumo/index.css";
 
 @plugin "@tailwindcss/typography";
 
