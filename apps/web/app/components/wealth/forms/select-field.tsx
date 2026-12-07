@@ -361,7 +361,7 @@ export const TimezoneSelectField = ({
                 <div
                     data-slot="input-container"
                     className={cn(
-                        "group relative m-0! flex h-9! w-full flex-col items-start justify-start",
+                        "group relative m-0 flex h-9 w-full flex-col items-start justify-start",
                         triggerContainerClassName,
                     )}
                 >
@@ -377,7 +377,7 @@ export const TimezoneSelectField = ({
                         disabled={props.disabled}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            "peer group/select-trigger bg-field-solid focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 relative z-20 flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                             className,
                         )}
                         role="combobox"
@@ -413,7 +413,7 @@ export const TimezoneSelectField = ({
                 <PopoverContent
                     align="start"
                     side="bottom"
-                    className="w-full min-w-(--anchor-width) border-input p-0!"
+                    className="border-input w-full min-w-(--anchor-width) p-0!"
                     naked
                     id={`${id}-options`}
                 >
@@ -430,7 +430,7 @@ export const TimezoneSelectField = ({
                         }}
                         className="p-0!"
                     >
-                        <div className="border-b border-input p-1">
+                        <div className="border-input border-b p-1">
                             <CommandInput placeholder="Search timezone..." />
                         </div>
 
@@ -454,11 +454,11 @@ export const TimezoneSelectField = ({
                                                 changeOpen(false);
                                             }}
                                             value={itemValue}
-                                            className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                                            className="focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
                                         >
                                             <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
                                                 <span className="flex flex-row items-center gap-3">
-                                                    <span className="text-sm leading-none text-muted-foreground">
+                                                    <span className="text-muted-foreground text-sm leading-none">
                                                         {offset}
                                                     </span>
 
@@ -469,7 +469,7 @@ export const TimezoneSelectField = ({
                                                     itemValue && (
                                                     <IconCheck
                                                         aria-hidden="true"
-                                                        className="size-4 shrink-0 grow-0 self-end text-primary"
+                                                        className="text-primary size-4 shrink-0 grow-0 self-end"
                                                         size={16}
                                                     />
                                                 )}
@@ -634,7 +634,7 @@ export function ListSelectField({
                     )}
                     className={cn(
                         !rejectClassNames &&
-                            "w-full min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground",
+                            "data-placeholder:text-muted-foreground w-full min-w-0 bg-white text-base font-medium",
                         className,
                     )}
                     containerClassName={triggerContainerClassName}

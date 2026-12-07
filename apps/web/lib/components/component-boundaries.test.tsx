@@ -5,6 +5,13 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+const SERVER_WORKSPACE_ENTRIES = new Set([
+    "components/income/index.tsx",
+    "components/wealth/accounts/index.tsx",
+    "components/wealth/payees/index.tsx",
+    "components/wealth/records/index.tsx",
+]);
+
 const app = fileURLToPath(new URL("../../app", import.meta.url));
 const components = join(app, "components");
 
@@ -106,9 +113,17 @@ describe("component architecture", () => {
     });
 
     it("does not pull server page shells or Workspace into a transitive client import graph", () => {
-        const serverShell = (path: string) =>
-            path.startsWith(components) &&
-            /(?:^|\/)(?:[^/]+-page|page|workspace)\.tsx$/.test(label(path));
+        const serverShell = (path: string): boolean => {
+            if (!path.startsWith(components)) return false;
+
+            const componentPath = label(path);
+            return (
+                SERVER_WORKSPACE_ENTRIES.has(componentPath) ||
+                /(?:^|\/)(?:[^/]+-page|page|workspace)\.tsx$/.test(
+                    componentPath,
+                )
+            );
+        };
         const violations = new Set<string>();
         for (const [entry, source] of sources) {
             if (!clientDirective.test(source)) continue;

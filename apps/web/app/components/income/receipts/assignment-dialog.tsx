@@ -1,21 +1,23 @@
 "use client";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 
+import { Button } from "@repo/design-system/components/button";
+import type { ReactElement } from "react";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
-
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { fieldText } from "../../wealth/forms/values";
 import { MoreIncomeChoices } from "../shared/choices";
 import { readTarget } from "../shared/target";
 import { TargetField } from "../shared/target-field";
-export function ReceiptAssignment({
+
+/** Assigns a single receipt to the selected income source. */
+export const ReceiptAssignment = ({
     state: initialState,
     receipt,
 }: {
     state: IncomeState;
     receipt: IncomeReceipt;
-}) {
+}): ReactElement => {
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const save = useIncomeCommand();
@@ -39,13 +41,15 @@ export function ReceiptAssignment({
             }
         >
             <p className="text-sm">{receipt.description}</p>
+
             <TargetField
                 state={state}
                 target={receipt.target}
                 targetName={receipt.targetName}
                 manual
             />
+
             <MoreIncomeChoices choices={choices} />
         </EntryDialog>
     );
-}
+};

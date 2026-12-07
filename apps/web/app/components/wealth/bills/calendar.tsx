@@ -1,5 +1,5 @@
 import type { planOccurrences } from "@repo/database/budget/schedule";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 
@@ -107,7 +107,7 @@ export function BillsCalendar({
                                                 aria-haspopup="dialog"
                                                 aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
                                                 onClick={() => onSelect(row)}
-                                                className={`block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm leading-5 hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                className={`block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
                                             >
                                                 <span
                                                     className="block truncate font-medium"

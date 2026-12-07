@@ -1,5 +1,5 @@
+import type { ReactElement } from "react";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
-
 import { AccountSelectField } from "../../wealth/forms/account-select-field";
 import { SelectField } from "../../wealth/forms/select-field";
 import { AccountLabel } from "../../wealth/shared/account-label";
@@ -13,7 +13,9 @@ interface ConnectionFieldsProps {
     onConnectionChange: (value: string | null) => void;
     onAccountChange: (value: string | null) => void;
 }
-export function ConnectionFields({
+
+/** Constrains receipt rule connection and account fields to the selected provider. */
+export const ConnectionFields = ({
     state,
     receipt,
     provider,
@@ -21,7 +23,7 @@ export function ConnectionFields({
     selectedAccount,
     onConnectionChange,
     onAccountChange,
-}: ConnectionFieldsProps) {
+}: ConnectionFieldsProps): ReactElement => {
     return (
         <>
             {" "}
@@ -52,6 +54,7 @@ export function ConnectionFields({
                 <option value="">
                     Any {provider === "stripe" ? "Stripe" : "bank"} connection
                 </option>
+
                 {selectedConnection &&
                     !(provider === "stripe"
                         ? state.stripeConnections.some(
@@ -64,10 +67,12 @@ export function ConnectionFields({
                             Current connection
                         </option>
                     )}
+
                 {provider === "stripe"
                     ? state.stripeConnections.map((row) => (
                           <option key={row.id} value={row.id}>
                               {row.name}
+
                               {row.livemode ? "" : " (test)"}
                           </option>
                       ))
@@ -96,6 +101,7 @@ export function ConnectionFields({
                     onValueChange={(value) => onAccountChange(value || null)}
                 >
                     <option value="">Any account</option>
+
                     {selectedAccount &&
                         !state.accounts.some(
                             (row) => row.id === selectedAccount,
@@ -104,6 +110,7 @@ export function ConnectionFields({
                                 {receipt?.accountName || "Current bank account"}
                             </option>
                         )}
+
                     {state.accounts
                         .filter(
                             (row) =>
@@ -122,4 +129,4 @@ export function ConnectionFields({
             )}
         </>
     );
-}
+};

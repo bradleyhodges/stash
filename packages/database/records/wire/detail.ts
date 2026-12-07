@@ -18,7 +18,7 @@ import {
 } from "./wealth";
 
 /** Server-rendered modal props use the same identity contract as JSON responses. */
-export function publicRecordDetail(detail: RecordDetail): RecordDetail {
+export const publicRecordDetail = (detail: RecordDetail): RecordDetail => {
     switch (detail.kind) {
         case "account":
             return { ...detail, record: publicBankAccount(detail.record) };
@@ -67,4 +67,4 @@ export function publicRecordDetail(detail: RecordDetail): RecordDetail {
         case "super":
             return { ...detail, record: publicSuperAccount(detail.record) };
     }
-}
+};

@@ -1,8 +1,8 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { FieldLegend, FieldSet } from "@repo/design-system/components/field";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Popover,
     PopoverContent,
@@ -75,8 +75,8 @@ export function TransactionSelectionFilter({
                         className={cn(
                             "min-w-0 text-base data-placeholder:text-muted-foreground",
                             value.length > 0
-                                ? "bg-primary/5 text-primary! ring-primary/20"
-                                : "bg-white font-medium!",
+                                ? "bg-primary/5 text-primary ring-primary/20"
+                                : "bg-white font-medium",
                         )}
                     />
                 }

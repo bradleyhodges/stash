@@ -5,11 +5,12 @@ import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
 
-export async function recordTrade(
+/** Records a trade and updates the owned holding in the same transaction. */
+export const recordTrade = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "investment.trade" }>,
-) {
+): Promise<string> => {
     decimalUnits(command.units);
     decimalUnits(command.price);
     let holding: SqlRow<"holding"> | undefined;
@@ -57,13 +58,14 @@ export async function recordTrade(
     await sql`update stash.holding set units=units+${command.side === "buy" ? command.units : -command.units}::numeric where id=${holding.id} and "user"=${user}`;
 
     return row.id;
-}
+};
 
-export async function updatePrice(
+/** Saves a manual price for an owned holding. */
+export const updatePrice = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "investment.price" }>,
-) {
+): Promise<string> => {
     decimalUnits(command.price);
 
     return requireRow(
@@ -72,13 +74,14 @@ export async function updatePrice(
         >`update stash.holding set current_price=${command.price},price_date=${command.date},price_source='manual',price_observed_at=null,price_fx_date=null where id=${command.id} and "user"=${user} and (price_date is null or price_date<=${command.date}::date) returning id`,
         "Record is unavailable or date precedes the current record",
     ).id;
-}
+};
 
-export async function recordDividend(
+/** Records a dividend against an owned holding. */
+export const recordDividend = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "investment.dividend" }>,
-) {
+): Promise<string> => {
     requireRow(
         await sql`select id from stash.holding where id=${command.holdingId} and "user"=${user}`,
     );
@@ -88,16 +91,17 @@ export async function recordDividend(
             { id: string }[]
         >`insert into stash.dividend ${sql({ user, holding_id: command.holdingId, amount: command.amount, franking: command.franking, withheld: command.withheld, date: command.date })} returning id`,
     ).id;
-}
+};
 
-export async function saveSuperAccount(
+/** Creates or updates a super account and its balance history. */
+export const saveSuperAccount = async (
     sql: Transaction,
     user: string,
     command: Extract<
         WealthCommand,
         { action: "super.create" | "super.update" }
     >,
-) {
+): Promise<string> => {
     const data = command.account;
     if (command.action === "super.update") {
         const old = requireRow(
@@ -128,13 +132,14 @@ export async function saveSuperAccount(
                   { id: string }[]
               >`update stash.super_account set ${sql(values)} where id=${command.id} and "user"=${user} returning id`,
     ).id;
-}
+};
 
-export async function recordSuperContribution(
+/** Records a contribution for an owned super account. */
+export const recordSuperContribution = async (
     sql: Transaction,
     user: string,
     command: Extract<WealthCommand, { action: "super.contribution" }>,
-) {
+): Promise<string> => {
     requireRow(
         await sql`select id from stash.super_account where id=${command.accountId} and "user"=${user} for update`,
     );
@@ -145,4 +150,4 @@ export async function recordSuperContribution(
             { id: string }[]
         >`insert into stash.super_contribution ${sql({ user, account_id: command.accountId, type: command.type, amount: command.amount, tax: command.tax, date: command.date })} returning id`,
     ).id;
-}
+};

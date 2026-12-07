@@ -1,18 +1,31 @@
 import { z } from "zod/v4";
 
-const addressId = z.string().regex(/^[a-z0-9][a-z0-9._:/-]{0,255}$/i);
-const text = z.string().trim().min(1).max(300);
-const amount = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-const providerCalendar = new Intl.DateTimeFormat("en-CA", {
+const PROVIDER_CALENDAR = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Australia/Sydney",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
 });
 
-/** REA source dates are Australian calendar dates, independent of the UTC check timestamp. */
+const addressIdSchema = z.string().regex(/^[a-z0-9][a-z0-9._:/-]{0,255}$/i);
+
+const addressTextSchema = z.string().trim().min(1).max(300);
+
+const estimateAmountSchema = z
+    .number()
+    .int()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Resolves the source date for a REA observation in the provider's Australian calendar.
+ *
+ * @param timestamp - The UTC timestamp of the observation.
+ *
+ * @returns The provider's calendar date for that instant.
+ */
 export const propertySourceDateAt = (timestamp: string): string =>
-    providerCalendar.format(new Date(timestamp));
+    PROVIDER_CALENDAR.format(new Date(timestamp));
 
 /** Hosted Australian address suggestions, bounded to the provider's seven results. */
 export const propertySearchResponseSchema = z.strictObject({
@@ -20,12 +33,12 @@ export const propertySearchResponseSchema = z.strictObject({
     suggestions: z
         .array(
             z.strictObject({
-                id: addressId,
-                address: text,
-                addressLine1: text.max(240),
-                addressCity: text.max(120),
-                addressState: text.max(80),
-                addressPostcode: text.max(20),
+                id: addressIdSchema,
+                address: addressTextSchema,
+                addressLine1: addressTextSchema.max(240),
+                addressCity: addressTextSchema.max(120),
+                addressState: addressTextSchema.max(80),
+                addressPostcode: addressTextSchema.max(20),
                 countryCode: z.literal("AU"),
             }),
         )
@@ -36,15 +49,16 @@ export const propertySearchResponseSchema = z.strictObject({
 export const propertyValueResponseSchema = z
     .strictObject({
         apiVersion: z.literal("1"),
-        addressId,
+        addressId: addressIdSchema,
         currency: z.literal("AUD"),
         lastUpdated: z.iso.date(),
-        lowRangeValue: amount,
-        midRangeValue: amount,
-        highRangeValue: amount,
+        lowRangeValue: estimateAmountSchema,
+        midRangeValue: estimateAmountSchema,
+        highRangeValue: estimateAmountSchema,
         confidenceLevel: z.enum(["low", "medium", "high"]),
         checkedAt: z.iso.datetime(),
     })
+    // Compare the provider's date against the check in the same local calendar
     .refine(
         (quote) =>
             Number.isFinite(Date.parse(quote.checkedAt)) &&
@@ -61,4 +75,5 @@ export const propertyValueResponseSchema = z
 export type PropertySearchResponse = z.infer<
     typeof propertySearchResponseSchema
 >;
+
 export type PropertyValueResponse = z.infer<typeof propertyValueResponseSchema>;

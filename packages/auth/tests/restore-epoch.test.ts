@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
-
 import { decode as decodeLegacy, encode } from "next-auth/jwt";
-
 import { createRestoreEpochAuth } from "../restore-epoch";
 
 const secret = randomBytes(32).toString("hex");

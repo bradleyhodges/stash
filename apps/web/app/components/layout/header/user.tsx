@@ -5,6 +5,7 @@ import {
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/avatar";
+import { Button } from "@repo/design-system/components/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,7 +15,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import {
@@ -27,7 +27,7 @@ import Link from "next/link";
 import { useId } from "react";
 
 import { useCsrf } from "@/app/context/csrf-provider";
-import { useUser } from "@/app/context/user/useUser";
+import { useUser } from "@/app/context/user/use-user";
 
 export const HeaderUser = () => {
     const user = useUser();

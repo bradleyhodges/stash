@@ -8,18 +8,30 @@ import type {
     RouteHandlerMethod,
 } from "fastify";
 import { z } from "zod";
-
 import { ownedMerchantIdentity } from "./merchant.js";
 import { type Logo, type LogoService, logoDomain } from "./service.js";
 
-const query = z.strictObject({
+const LOGO_DEADLINE_MS = 12_000;
+const HANDLER_TIMEOUT_MS = 15_000;
+
+const DOMAIN_QUERY_SCHEMA = z.strictObject({
     domain: z
         .string()
         .max(253)
         .refine((value) => logoDomain(value) !== null),
 });
 
-/** Mount behind createSessionBoundary. Browser input never includes merchant names or ingestion credentials. */
+const MERCHANT_PARAMS_SCHEMA = z.strictObject({ id: z.string().max(80) });
+const MERCHANT_QUERY_SCHEMA = z.strictObject({});
+
+/**
+ * Exposes private logo responses for a public domain or an owned merchant.
+ *
+ * @param service - The shared artwork lookups.
+ * @param options - Session actor resolution and an optional merchant identity reader.
+ *
+ * @returns The logo plugin to mount behind the authenticated session boundary.
+ */
 export const logoRoutes = (
     service: Pick<LogoService, "website" | "merchant">,
     options: {
@@ -36,25 +48,26 @@ export const logoRoutes = (
             const site = request.headers["sec-fetch-site"];
             if (site && site !== "same-origin" && site !== "none")
                 return reply.code(403).send({ error: "Forbidden" });
+
+            // Cancel provider work on disconnect or at the total image deadline
             const disconnected = new AbortController();
-            const abort = () => disconnected.abort();
-            // Cancel external work when the page leaves and give each image a total deadline.
+            const abort = (): void => disconnected.abort();
             request.raw.once("aborted", abort);
             reply.raw.once("close", abort);
             try {
                 const signal = AbortSignal.any([
                     disconnected.signal,
-                    AbortSignal.timeout(12_000),
+                    AbortSignal.timeout(LOGO_DEADLINE_MS),
                 ]);
                 let logo: Logo | null;
                 if (request.routeOptions.url?.endsWith("/merchants/:id")) {
-                    // Resolve identity from an owned merchant; no caller-supplied name can become an alias.
-                    const params = z
-                        .strictObject({ id: z.string().max(80) })
-                        .safeParse(request.params);
+                    // Resolve alias hints only from the current owner's stored merchant identity
+                    const params = MERCHANT_PARAMS_SCHEMA.safeParse(
+                        request.params,
+                    );
                     if (
                         !params.success ||
-                        !z.strictObject({}).safeParse(request.query).success
+                        !MERCHANT_QUERY_SCHEMA.safeParse(request.query).success
                     )
                         return reply
                             .code(400)
@@ -67,7 +80,7 @@ export const logoRoutes = (
                         ? await service.merchant(identity, signal)
                         : null;
                 } else {
-                    const parsed = query.safeParse(request.query);
+                    const parsed = DOMAIN_QUERY_SCHEMA.safeParse(request.query);
                     if (!parsed.success)
                         return reply
                             .code(400)
@@ -90,7 +103,12 @@ export const logoRoutes = (
                 reply.raw.off("close", abort);
             }
         };
-        app.get("/logos", { handlerTimeout: 15_000 }, handler);
-        app.get("/logos/merchants/:id", { handlerTimeout: 15_000 }, handler);
+
+        app.get("/logos", { handlerTimeout: HANDLER_TIMEOUT_MS }, handler);
+        app.get(
+            "/logos/merchants/:id",
+            { handlerTimeout: HANDLER_TIMEOUT_MS },
+            handler,
+        );
     };
 };

@@ -1,4 +1,4 @@
-import { type JobCountKey, jobCountKeys } from "@repo/database/jobs/types";
+import type { JobCountKey } from "@repo/database/jobs/types";
 import {
     IconBrackets,
     IconCheck,
@@ -11,7 +11,7 @@ import {
     IconX,
     type TablerIcon,
 } from "@tabler/icons-react";
-import type { JobRun } from "@/lib/jobs/model";
+import { type JobRun, jobCounts } from "@/lib/jobs/model";
 
 const JOB_COUNT_ICONS: Record<JobCountKey, TablerIcon> = {
     deferred: IconClockShare,
@@ -52,17 +52,9 @@ type JobSummaryItem = {
  * @returns The display items for counters that are present and within bounds.
  */
 export const mapJobSummaryItems = (run: JobRun): JobSummaryItem[] =>
-    jobCountKeys.flatMap((key: JobCountKey) => {
-        const count = run.counts[key];
-
-        // Drop missing or implausible counts before formatting the summary
-        if (!Number.isSafeInteger(count) || count < 0 || count > 1_000_000_000)
-            return [];
-
-        return {
-            Icon: JOB_COUNT_ICONS[key],
-            label: key,
-            count: count.toLocaleString(),
-            colour: JOB_COUNT_COLOURS[key],
-        };
-    });
+    jobCounts(run, false, false).map(({ key, count }) => ({
+        Icon: JOB_COUNT_ICONS[key],
+        label: key,
+        count: count.toLocaleString(),
+        colour: JOB_COUNT_COLOURS[key],
+    }));

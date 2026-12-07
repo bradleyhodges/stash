@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Progress } from "@repo/design-system/components/progress";
 import { useTickingLabel } from "@repo/design-system/components/time/use-ticking-label";
 import { financialQuarterAt } from "@repo/shared/wealth/financial-calendar";

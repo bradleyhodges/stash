@@ -16,25 +16,32 @@ import type {
     TransactionCommand,
 } from "./types";
 
-/** Reject invented or retired categories at the write boundary, including direct API calls. */
-async function requireCategory(sql: Transaction, user: string, name: string) {
-    requireRow(
-        await sql`select 1 where stash.stash_transaction_category_available(${user},${name})`,
-        "Choose an available category from the list",
-    );
-}
+const MAX_TRANSACTION_RULES = 100;
 
-/** Callers must derive recurring suggestions from cached owned receipts, never from request payloads. */
-export async function writeTransactionInTransaction(
+type TransactionWriteResult = { success: true };
+
+/**
+ * Applies an annotation, rule edit or recurring decision under the owner's lock.
+ *
+ * @param sql - The active transaction.
+ * @param user - The account that owns the edited records.
+ * @param input - The validated mutation command.
+ * @param suggestion - Optional recurring evidence derived from the owner's cached transactions.
+ *
+ * @returns Whether the command completed.
+ */
+export const writeTransactionInTransaction = async (
     sql: Transaction,
     user: string,
     input: TransactionCommand,
     suggestion?: RecurringSuggestionWithEvidence,
-) {
+): Promise<TransactionWriteResult> => {
     const command = transactionCommand.parse(input);
     await lockOwner(sql, user);
+
     switch (command.action) {
         case "annotate": {
+            // Require the entire owned account and connection identity before editing an annotation
             requireRow(
                 await sql`select t.id from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id join stash.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id where u."user"=${user} and a."user"=${user} and a.deleted_at is null and t.user_redbark_id=${command.connectionId} and t.account_id=${command.accountId} and t.id=${command.transactionId} and t.deleted_at is null`,
                 "Transaction is unavailable",
@@ -44,6 +51,8 @@ export async function writeTransactionInTransaction(
             >`select category from stash.transaction_annotation where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
             if (existing?.category !== command.category)
                 await requireCategory(sql, user, command.category);
+
+            // An explicit assignment must still point to an eligible expense in the same currency
             if (command.budgetItemId) {
                 const [charge] = await readBillCharges(sql, user, {
                     identities: [
@@ -67,7 +76,10 @@ export async function writeTransactionInTransaction(
                     "Choose an available budget item in the transaction's currency",
                 );
             }
+
             await sql`insert into stash.transaction_annotation ${sql({ user, user_redbark_id: command.connectionId, account_id: command.accountId, transaction_id: command.transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
+
+            // Omitted assignment data preserves the current link unless the edit marks it as a transfer
             if (command.budgetItemId !== undefined || command.isTransfer)
                 await sql`update stash.transaction_annotation set budget_id=${command.isTransfer ? null : (command.budgetItemId ?? null)} where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
             break;
@@ -79,19 +91,22 @@ export async function writeTransactionInTransaction(
             >`select "user",category from stash.transaction_rule where id=${r.id}`;
             if (existing && existing.user !== user)
                 throw new DomainError("Rule is unavailable");
+
             if (!existing) {
                 const [{ count }] = await sql<
                     { count: number }[]
                 >`select count(*)::int as count from stash.transaction_rule where "user"=${user}`;
-                if (count >= 100)
+                if (count >= MAX_TRANSACTION_RULES)
                     throw new DomainError(
                         "Remove a transaction rule before adding another",
                     );
             }
-            // Disabled rules can retain a category that was retired after the rule was created.
+
+            // Disabled rules may retain the retired category they already reference
             if (r.enabled || existing?.category !== r.category)
                 await requireCategory(sql, user, r.category);
-            // The conflict predicate also fences a concurrent insert by a different owner.
+
+            // The conflict predicate also fences a concurrent insert by a different owner
             requireRow(
                 await sql`insert into stash.transaction_rule ${sql({ id: r.id, user, name: r.name, pattern: r.pattern, conditions: sql.json(r.conditions), category: r.category, direction: r.direction, is_transfer: r.isTransfer, enabled: r.enabled })} on conflict(id) do update set name=excluded.name,pattern=excluded.pattern,conditions=excluded.conditions,category=excluded.category,direction=excluded.direction,is_transfer=excluded.is_transfer,enabled=excluded.enabled where transaction_rule."user"=${user} returning id`,
                 "Rule is unavailable",
@@ -113,17 +128,19 @@ export async function writeTransactionInTransaction(
                 ? [matched.key, matched.legacyKey]
                 : [command.key];
 
-            // Check both identities under the owner's lock before creating a budget or decision.
+            // Check both identities under the owner's lock before creating a budget or decision
             if (
                 (
                     await sql`select group_key from stash.recurring_decision where "user"=${user} and group_key=any(${keys}::text[])`
                 ).length
             )
                 break;
+
             if (!matched)
                 throw new DomainError(
                     "This suggestion has changed. Refresh to review the latest payments",
                 );
+
             let budget: string | null = null;
             if (command.action === "recurring.accept")
                 budget = await createRecurringBudget(sql, user, matched);
@@ -132,16 +149,30 @@ export async function writeTransactionInTransaction(
         }
     }
 
-    return { success: true as const };
-}
-export function writeTransaction(
+    return { success: true };
+};
+
+/** Validates the command and applies it in one database transaction. */
+export const writeTransaction = (
     user: string,
     input: TransactionCommand,
     suggestion?: RecurringSuggestionWithEvidence,
-) {
+): Promise<TransactionWriteResult> => {
     const command = transactionCommand.parse(input);
 
     return inTransaction((sql) =>
         writeTransactionInTransaction(sql, user, command, suggestion),
     );
-}
+};
+
+/** Rejects category assignments that the owner's current catalogue cannot resolve. */
+const requireCategory = async (
+    sql: Transaction,
+    user: string,
+    name: string,
+): Promise<void> => {
+    requireRow(
+        await sql`select 1 where stash.stash_transaction_category_available(${user},${name})`,
+        "Choose an available category from the list",
+    );
+};

@@ -1,5 +1,4 @@
 import { z } from "zod";
-
 import {
     getBaseVersion,
     isPrerelease,
@@ -14,6 +13,7 @@ export const RELEASE_CHANGE_TYPES = [
     "security",
     "note",
 ] as const;
+
 export type ReleaseChangeType = (typeof RELEASE_CHANGE_TYPES)[number];
 
 /** Stored in whatsNewLastSeenVersion for an install that predates the dialog. */
@@ -23,19 +23,21 @@ const DOCS_PREFIX = "https://docs.usestash.net/";
 const RELEASES_TAG_URL = "https://github.com/bradleyhodges/stash/releases/tag";
 const GITHUB_PREFIX = "https://github.com/bradleyhodges/stash/";
 
-/** Either the docs site or this repo: a note telling an operator to edit their
- *  compose file is best served by the file itself. Anywhere else is off-limits,
- *  since these links go out in the release body and the what's-new dialog. */
-const docsUrl = z
+const SECTION_TITLES: Record<ReleaseChangeType, string> = {
+    new: "New",
+    improved: "Improved",
+    fix: "Fixes",
+    security: "Security",
+    note: "Notes",
+};
+
+/** Links shown in release notes and What's New can reference Stash documentation or repository files. */
+const releaseLinkUrlSchema = z
     .string()
     .refine(
         (url) => url.startsWith(DOCS_PREFIX) || url.startsWith(GITHUB_PREFIX),
         `must start with ${DOCS_PREFIX} or ${GITHUB_PREFIX}`,
     );
-
-export function releaseLinkLabel(url: string): "docs" | "GitHub" {
-    return url.startsWith(GITHUB_PREFIX) ? "GitHub" : "docs";
-}
 
 export const releaseChangeSchema = z.strictObject({
     type: z.enum(RELEASE_CHANGE_TYPES),
@@ -49,26 +51,18 @@ export const releaseChangeSchema = z.strictObject({
         .array(z.string().regex(/^#\d+$/))
         .max(3)
         .optional(),
-    docs: docsUrl.optional(),
+    docs: releaseLinkUrlSchema.optional(),
 });
+
 export type ReleaseChange = z.infer<typeof releaseChangeSchema>;
 
 export const releaseHighlightSchema = z.strictObject({
     title: z.string().min(1).max(40),
     body: z.string().min(1).max(400),
-    docs: docsUrl.optional(),
+    docs: releaseLinkUrlSchema.optional(),
 });
+
 export type ReleaseHighlight = z.infer<typeof releaseHighlightSchema>;
-
-export function isMinorRelease(version: string): boolean {
-    const parsed = parseVersion(version);
-
-    return (
-        !parsed.isPrerelease &&
-        parsed.patch === 0 &&
-        parsed.major + parsed.minor > 0
-    );
-}
 
 export const releaseNotesFileSchema = z
     .strictObject({
@@ -80,30 +74,39 @@ export const releaseNotesFileSchema = z
         changes: z.array(releaseChangeSchema).min(1),
     })
     .superRefine((file, ctx) => {
-        if (parseVersion(file.version).patch > 0) {
-            if (file.headline) {
-                ctx.addIssue({
-                    code: "custom",
-                    path: ["headline"],
-                    message: "only an x.y.0 file has a headline",
-                });
-            }
-            if (file.highlights) {
-                ctx.addIssue({
-                    code: "custom",
-                    path: ["highlights"],
-                    message: "only an x.y.0 file has highlights",
-                });
-            }
-        }
+        // Reserve headlines and highlights for the x.y.0 notes in each release series
+        if (parseVersion(file.version).patch <= 0) return;
+
+        if (file.headline)
+            ctx.addIssue({
+                code: "custom",
+                path: ["headline"],
+                message: "only an x.y.0 file has a headline",
+            });
+
+        if (file.highlights)
+            ctx.addIssue({
+                code: "custom",
+                path: ["highlights"],
+                message: "only an x.y.0 file has highlights",
+            });
     });
+
 export type ReleaseNotesFile = z.infer<typeof releaseNotesFileSchema>;
 
-/** Human-readable problems tagging `tag` with `file` would cause; empty when clean. */
-export function releaseTagIssues(
+/**
+ * Checks that the release notes match the tag and include any required stable-release highlights.
+ *
+ * @param file - The validated release-note document.
+ * @param tag - The Git tag to publish.
+ *
+ * @returns The issues that would block publishing, or an empty array when the notes are ready.
+ */
+export const releaseTagIssues = (
     file: ReleaseNotesFile,
     tag: string,
-): string[] {
+): string[] => {
+    // A prerelease tag still reads the notes for its base version
     const issues: string[] = [];
     const base = getBaseVersion(normalizeVersion(tag));
     if (base !== file.version) {
@@ -111,6 +114,8 @@ export function releaseTagIssues(
 
         return issues;
     }
+
+    // Require headline and highlight content when promoting a stable x.y.0 release
     if (!isPrerelease(tag) && isMinorRelease(file.version)) {
         if (!file.headline)
             issues.push(`tagging v${file.version} needs a headline`);
@@ -119,7 +124,7 @@ export function releaseTagIssues(
     }
 
     return issues;
-}
+};
 
 export interface WhatsNewState {
     runningVersion: string;
@@ -131,31 +136,18 @@ export interface UpgradeWarning {
     text: string;
 }
 
-const SECTION_TITLES: Record<ReleaseChangeType, string> = {
-    new: "New",
-    improved: "Improved",
-    fix: "Fixes",
-    security: "Security",
-    note: "Notes",
-};
-
-function capitalize(text: string): string {
-    return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function renderChange(change: ReleaseChange): string {
-    let line = `- ${capitalize(change.text)}`;
-    if (change.refs?.length) line += ` (${change.refs.join(", ")})`;
-    if (change.docs)
-        line += ` ([${releaseLinkLabel(change.docs)}](${change.docs}))`;
-
-    return line;
-}
-
-export function renderReleaseNotesMarkdown(
+/**
+ * Renders publication-ready Markdown for a release tag, preserving the configured section order.
+ *
+ * @param file - The validated release-note document.
+ * @param tag - The published Git tag, when its version differs from the file version.
+ *
+ * @returns Markdown with a trailing newline.
+ */
+export const renderReleaseNotesMarkdown = (
     file: ReleaseNotesFile,
     tag?: string,
-): string {
+): string => {
     const titleVersion = tag ? normalizeVersion(tag) : file.version;
     const lines = [
         file.headline
@@ -163,6 +155,8 @@ export function renderReleaseNotesMarkdown(
             : `# Stash v${titleVersion}`,
     ];
     if (file.upgradeWarning) lines.push("", `**${file.upgradeWarning}**`);
+
+    // Keep highlights before the change log so each stands out on its own
     for (const highlight of file.highlights ?? []) {
         lines.push(
             "",
@@ -172,6 +166,8 @@ export function renderReleaseNotesMarkdown(
                 : highlight.body,
         );
     }
+
+    // Preserve the configured order and omit categories with no entries
     for (const type of RELEASE_CHANGE_TYPES) {
         const changes = file.changes.filter((change) => change.type === type);
         if (changes.length > 0)
@@ -181,6 +177,8 @@ export function renderReleaseNotesMarkdown(
                 ...changes.map(renderChange),
             );
     }
+
+    // Link stable patches back to the release notes that cover their feature series
     const parsed = parseVersion(titleVersion);
     if (!parsed.isPrerelease && parsed.patch > 0) {
         lines.push(
@@ -190,4 +188,43 @@ export function renderReleaseNotesMarkdown(
     }
 
     return `${lines.join("\n")}\n`;
-}
+};
+
+export const releaseLinkLabel = (url: string): "docs" | "GitHub" =>
+    url.startsWith(GITHUB_PREFIX) ? "GitHub" : "docs";
+
+/**
+ * Checks whether a version can carry the headline and highlights for its stable release series.
+ *
+ * @param version - The release version to check.
+ *
+ * @returns Whether it is a stable x.y.0 release newer than 0.0.0.
+ */
+export const isMinorRelease = (version: string): boolean => {
+    const parsed = parseVersion(version);
+
+    return (
+        !parsed.isPrerelease &&
+        parsed.patch === 0 &&
+        parsed.major + parsed.minor > 0
+    );
+};
+
+const capitalize = (text: string): string =>
+    text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Renders one change with its optional references and link.
+ *
+ * @param change - The validated change entry.
+ *
+ * @returns A Markdown list item.
+ */
+const renderChange = (change: ReleaseChange): string => {
+    let line = `- ${capitalize(change.text)}`;
+    if (change.refs?.length) line += ` (${change.refs.join(", ")})`;
+    if (change.docs)
+        line += ` ([${releaseLinkLabel(change.docs)}](${change.docs}))`;
+
+    return line;
+};

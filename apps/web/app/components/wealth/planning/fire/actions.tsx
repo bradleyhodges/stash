@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 
 import type { FireScenarioState } from "./use-scenario";

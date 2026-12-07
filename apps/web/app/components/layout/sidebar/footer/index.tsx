@@ -1,6 +1,6 @@
 "use client";
 
-import { SidebarFooter as BaseSidebarFooter } from "@repo/design-system/components/kumo/components/sidebar";
+import { SidebarFooter as BaseSidebarFooter } from "@repo/design-system/components/sidebar";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";

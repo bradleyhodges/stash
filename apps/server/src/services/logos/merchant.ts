@@ -5,13 +5,21 @@ import {
     merchantDetails,
 } from "@repo/database/merchants/identity";
 
-/** Match the existing private logo ownership boundary; never use transaction/payee text as brand identity. */
+/**
+ * Resolves a recognized merchant identity within the current actor's accounts.
+ *
+ * @param actor - The authenticated owner of the connection and account.
+ * @param merchantId - The private merchant identifier.
+ * @param signal - The lifetime of the originating logo request.
+ *
+ * @returns The recognized stored identity or null if the actor cannot access it.
+ */
 export const ownedMerchantIdentity = async (
     actor: string,
     merchantId: string,
     signal: AbortSignal,
 ): Promise<MerchantDetails | null> => {
-    // Both the connection and the account must still belong to this actor, as in the private logo route.
+    // Require a current transaction on a connection and account both owned by the actor
     const row = await queryOne<{ identity: unknown }>(
         getDatabase(),
         sql`

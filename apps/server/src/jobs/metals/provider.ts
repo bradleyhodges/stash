@@ -1,35 +1,46 @@
 import type { MetalQuoteInput } from "@repo/shared/wealth/metals/types";
 import { z } from "zod/v4";
 
-const price = z.number().positive();
-const timestamp = z.number().int().positive().max(253402300799);
-const marketPrice = price.nullish();
-const priceMap = z.record(z.string().min(1).max(80), price);
-const movement = z.object({
+const API_BASE_URL = "https://www.goldapi.io/api/price";
+const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_RESPONSE_BYTES = 65_536;
+const MAX_QUOTE_AGE_MS = 7 * 24 * 60 * 60_000;
+const MAX_CLOCK_SKEW_MS = 300_000;
+const GRAMS_PER_TROY_OUNCE = 31.1034768;
+
+const PRICE_SCHEMA = z.number().positive();
+const TIMESTAMP_SCHEMA = z.number().int().positive().max(253402300799);
+const MARKET_PRICE_SCHEMA = PRICE_SCHEMA.nullish();
+const PRICE_MAP_SCHEMA = z.record(z.string().min(1).max(80), PRICE_SCHEMA);
+
+const MOVEMENT_SCHEMA = z.object({
     value: z.number().nonnegative(),
     percentage: z.number().nonnegative(),
 });
-const quote = z.looseObject({
-    timestamp,
+
+const QUOTE_SCHEMA = z.looseObject({
+    timestamp: TIMESTAMP_SCHEMA,
     metal: z.enum(["XAU", "XAG", "XPT"]),
     currency: z.string().regex(/^[A-Z]{3}$/),
     exchange: z.string().min(1).max(160).nullish(),
     symbol: z.string().min(1).max(160).nullish(),
-    open_time: timestamp.nullish(),
-    price,
+    open_time: TIMESTAMP_SCHEMA.nullish(),
+    price: PRICE_SCHEMA,
     unit: z.literal("troy_ounce"),
-    open_price: marketPrice,
-    prev_close_price: marketPrice,
-    low_price: marketPrice,
-    high_price: marketPrice,
+    open_price: MARKET_PRICE_SCHEMA,
+    prev_close_price: MARKET_PRICE_SCHEMA,
+    low_price: MARKET_PRICE_SCHEMA,
+    high_price: MARKET_PRICE_SCHEMA,
     change: z.number().nullish(),
     change_percent: z.number().nullish(),
-    ask: marketPrice,
-    bid: marketPrice,
-    spread: movement.nullish(),
-    range: movement.nullish(),
-    price_per_unit: priceMap.and(z.object({ gram: price, troy_ounce: price })),
-    melt_price_per_gram: priceMap.nullish(),
+    ask: MARKET_PRICE_SCHEMA,
+    bid: MARKET_PRICE_SCHEMA,
+    spread: MOVEMENT_SCHEMA.nullish(),
+    range: MOVEMENT_SCHEMA.nullish(),
+    price_per_unit: PRICE_MAP_SCHEMA.and(
+        z.object({ gram: PRICE_SCHEMA, troy_ounce: PRICE_SCHEMA }),
+    ),
+    melt_price_per_gram: PRICE_MAP_SCHEMA.nullish(),
     currency_info: z
         .record(z.string().min(1).max(80), z.string().max(500))
         .nullish(),
@@ -62,21 +73,33 @@ export class GoldApiError extends Error {
     }
 }
 
-async function boundedJson(
+/**
+ * Bound actual decoded response bytes even when Content-Length is absent.
+ *
+ * @param response - The successful GoldAPI response.
+ * @param signal - The combined request and caller cancellation signal.
+ *
+ * @returns The untrusted JSON payload for schema validation.
+ *
+ * @throws {GoldApiError} If reading or decoding the body fails.
+ */
+const boundedJson = async (
     response: Response,
     signal: AbortSignal,
-): Promise<unknown> {
-    const limit = 65_536;
+): Promise<unknown> => {
     const reader = response.body?.getReader();
     if (!reader) throw new GoldApiError("goldapi_invalid_response");
-    const cancel = () => {
+
+    const cancel = (): void => {
         void reader.cancel().catch(() => undefined);
     };
+
     signal.addEventListener("abort", cancel, { once: true });
     try {
         signal.throwIfAborted();
-        if (Number(response.headers.get("content-length")) > limit)
+        if (Number(response.headers.get("content-length")) > MAX_RESPONSE_BYTES)
             throw new GoldApiError("goldapi_invalid_response");
+
         const chunks: Uint8Array[] = [];
         let size = 0;
         while (true) {
@@ -84,7 +107,7 @@ async function boundedJson(
             signal.throwIfAborted();
             if (done) break;
             size += value.byteLength;
-            if (size > limit)
+            if (size > MAX_RESPONSE_BYTES)
                 throw new GoldApiError("goldapi_invalid_response");
             chunks.push(value);
         }
@@ -97,13 +120,22 @@ async function boundedJson(
         signal.removeEventListener("abort", cancel);
         reader.releaseLock();
     }
-}
+};
 
-/** Fixed host, bounded responses and no retries protect credentials and the monthly request allowance. */
-export function createGoldApiReader(
+/**
+ * Create a single-attempt reader for GoldAPI quotes.
+ *
+ * @param key - The configured credential, sent only to the fixed provider origin.
+ * @param fetcher - The network client configured for this instance.
+ *
+ * @returns A reader that validates units, freshness and response identity.
+ *
+ * @throws {GoldApiError} If the configured credential is missing or invalid.
+ */
+export const createGoldApiReader = (
     key: string | undefined,
     fetcher: typeof fetch = fetch,
-): ReadMetalPrice {
+): ReadMetalPrice => {
     if (!key?.trim() || key.length > 1024 || /[\r\n]/.test(key))
         throw new GoldApiError("goldapi_not_configured");
 
@@ -113,12 +145,14 @@ export function createGoldApiReader(
             !/^[A-Z]{3}$/.test(currency)
         )
             throw new GoldApiError("goldapi_invalid_request");
-        const timeout = AbortSignal.timeout(10_000);
+
+        // Use the same deadline for headers and the streamed body
+        const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
         const abort = AbortSignal.any([signal, timeout]);
         try {
             abort.throwIfAborted();
             const response = await fetcher(
-                `https://www.goldapi.io/api/price/${metal}/${currency}`,
+                `${API_BASE_URL}/${metal}/${currency}`,
                 {
                     method: "GET",
                     cache: "no-store",
@@ -130,6 +164,7 @@ export function createGoldApiReader(
                     },
                 },
             );
+
             if (!response.ok) {
                 await response.body?.cancel().catch(() => undefined);
                 throw new GoldApiError(
@@ -142,25 +177,30 @@ export function createGoldApiReader(
                     response.status,
                 );
             }
+
+            // Check the provider's shape before allowing any values into persistence
             const payload = await boundedJson(response, abort);
-            const parsed = quote.safeParse(payload);
+            const parsed = QUOTE_SCHEMA.safeParse(payload);
             if (!parsed.success)
                 throw new GoldApiError("goldapi_invalid_response", {
                     cause: parsed.error,
                 });
+
             const data = parsed.data;
             const observedAt = data.timestamp * 1000;
             const now = Date.now();
-            // Permit long market closures while rejecting old observations presented as current.
-            const maxQuoteAge = 7 * 24 * 60 * 60_000;
+
+            // Tolerate market closures while rejecting mismatched identities, units or observation times
             if (
                 data.metal !== metal ||
                 data.currency !== currency ||
-                observedAt > now + 300_000 ||
-                observedAt < now - maxQuoteAge ||
+                observedAt > now + MAX_CLOCK_SKEW_MS ||
+                observedAt < now - MAX_QUOTE_AGE_MS ||
                 Math.abs(data.price - data.price_per_unit.troy_ounce) > 0.01 ||
-                Math.abs(data.price / 31.1034768 - data.price_per_unit.gram) >
-                    Math.max(0.0001, data.price_per_unit.gram * 0.001)
+                Math.abs(
+                    data.price / GRAMS_PER_TROY_OUNCE -
+                        data.price_per_unit.gram,
+                ) > Math.max(0.0001, data.price_per_unit.gram * 0.001)
             )
                 throw new GoldApiError("goldapi_invalid_response");
 
@@ -191,6 +231,7 @@ export function createGoldApiReader(
                 raw: payload as Record<string, unknown>,
             };
         } catch (error) {
+            // Preserve the caller cancellation reason when both signals are aborted
             if (signal.aborted)
                 throw new GoldApiError("goldapi_cancelled", { cause: error });
             if (timeout.aborted)
@@ -199,4 +240,4 @@ export function createGoldApiReader(
             throw new GoldApiError("goldapi_unavailable", { cause: error });
         }
     };
-}
+};

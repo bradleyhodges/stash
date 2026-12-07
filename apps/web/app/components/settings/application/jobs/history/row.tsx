@@ -2,7 +2,7 @@
 
 import dayjs from "@repo/dayjs";
 import { Badge } from "@repo/design-system/components/badge";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { Timestamp, useTimeZone } from "@repo/design-system/components/time";
 import {
@@ -41,6 +41,7 @@ const LONG_RUNNING_JOB_THRESHOLD_MS = 5 * 60 * 1_000; // 5 minutes
 export const JobHistoryRow = ({
     run,
     job,
+    busy,
     cancel,
 }: {
     run: JobRun;
@@ -59,6 +60,7 @@ export const JobHistoryRow = ({
     const displayZone = accountZone ?? viewerZone;
     const now = dayjs();
     const isRunning = run.status === "running";
+    const canCancel = activeRun(run) && cancel !== undefined;
     const startedAt = parseTemporal(run.started_at)?.epochMs;
     const finishedAt = parseTemporal(run.finished_at)?.epochMs;
     const startedWithinLastHour =
@@ -128,6 +130,12 @@ export const JobHistoryRow = ({
                         <Tooltip>
                             <TooltipTrigger
                                 delay={250}
+                                aria-label={summaryItems
+                                    .map(
+                                        ({ count, label }) =>
+                                            `${count} ${label}`,
+                                    )
+                                    .join(", ")}
                                 className="h-5 min-h-[unset]! cursor-help"
                             >
                                 <span className="flex flex-row items-center gap-2 text-xs">
@@ -257,10 +265,12 @@ export const JobHistoryRow = ({
                         </Badge>
                     </TooltipTrigger>
 
-                    {isRunning && (
+                    {canCancel && (
                         <Button
                             variant="secondary"
                             size="sm"
+                            aria-label="Cancel run"
+                            disabled={busy || !!run.cancel_requested_at}
                             className="group/button flex h-7! min-h-[unset]! shrink-0! items-center! justify-center! gap-0 overflow-hidden bg-red-300/10 text-center text-red-950! ring-red-300/20! transition-all hover:bg-red-600/5! hover:text-red-700! hover:ring-red-600/10!"
                             onClick={() => cancel?.(run)}
                         >

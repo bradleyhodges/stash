@@ -1,7 +1,6 @@
 "use client";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import { Button } from "@repo/design-system/components/button";
 import {
     IconAlertOctagon,
     IconAlertTriangle,
@@ -12,8 +11,8 @@ import {
 } from "@tabler/icons-react";
 import { cn } from "cn";
 import * as React from "react";
-
 import { createToastManager, toast } from "../toast-manager";
+import { Button } from "./button";
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
     return <ToastPrimitive.Provider {...props} />;

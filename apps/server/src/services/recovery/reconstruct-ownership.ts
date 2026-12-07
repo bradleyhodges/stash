@@ -5,14 +5,20 @@ import {
 
 /**
  * Validate owner links that ordinary referential integrity does not fully express.
- * Historical links may point at archived records: availability checks from mutation triggers
- * would incorrectly reject a valid backup after an account, asset or employment was archived.
+ *
+ * @param target - The reconstructed trusted-schema destination.
+ * @param signal - Cancels validation between ownership checks.
+ *
+ * @throws {Error} If a restored association references another user's data.
+ *
+ * @remarks Historical links can point to archived records, so mutation-time availability
+ * rules are deliberately excluded from this check.
  */
 export const validateRecoveryOwnership = async (
     target: RecoveryQuery,
     signal: AbortSignal,
 ): Promise<void> => {
-    // Single-column legacy FKs still need owner equality, except deliberately shared employers.
+    // Validate owner equality for legacy foreign keys while allowing shared employers
     const links = await target.query<{
         child: string;
         parent: string;
@@ -27,6 +33,7 @@ export const validateRecoveryOwnership = async (
         WHERE k.contype='f' AND c.relnamespace='stash'::regnamespace AND p.relnamespace='stash'::regnamespace
         AND EXISTS(SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attname='user' AND NOT a.attisdropped)
         AND EXISTS(SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=p.oid AND a.attname='user' AND NOT a.attisdropped)`);
+
     for (const link of links.rows) {
         signal.throwIfAborted();
         const condition = link.childColumns
@@ -41,7 +48,7 @@ export const validateRecoveryOwnership = async (
         if (invalid.rowCount) throw new Error("recovery_owner_mismatch");
     }
 
-    // These polymorphic associations have no ordinary FK to their selected target table.
+    // Validate polymorphic associations that lack a foreign key to their selected table
     const checks = [
         `SELECT 1 FROM stash.asset_valuation v WHERE NOT EXISTS (
             SELECT 1 FROM stash.property a WHERE v.kind='property' AND a.id=v.asset_id AND a."user"=v."user"
@@ -71,10 +78,12 @@ export const validateRecoveryOwnership = async (
             UNION ALL SELECT 1 FROM stash.liability l WHERE b.${identifier(column)}='liability:'||l.id AND l."user"=b."user") LIMIT 1`,
         ),
     ];
+
     for (const query of checks) {
         signal.throwIfAborted();
         if ((await target.query(query)).rowCount)
             throw new Error("recovery_owner_mismatch");
     }
+
     signal.throwIfAborted();
 };

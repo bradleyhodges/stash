@@ -1,6 +1,6 @@
 import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
 import type { SecretConfigKey } from "@repo/database/instance-config/schema";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import {
     Tooltip,
     TooltipContent,

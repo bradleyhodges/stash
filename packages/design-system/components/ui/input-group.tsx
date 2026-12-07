@@ -1,11 +1,11 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/button";
 import { Input } from "@repo/design-system/components/input";
 import { Textarea } from "@repo/design-system/components/textarea";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import * as React from "react";
+import { Button } from "./button";
 
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
     return (

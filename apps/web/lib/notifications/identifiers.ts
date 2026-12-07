@@ -9,63 +9,59 @@ import type { z } from "zod/v4";
 type NotificationCommand = z.infer<typeof notificationCommand>;
 
 /** Device operations accept public IDs; authenticated ownership stays in the store. */
-export function privateNotificationCommand(
+export const privateNotificationCommand = (
     value: NotificationCommand,
-): NotificationCommand {
-    return value.action === "unsubscribe"
+): NotificationCommand =>
+    value.action === "unsubscribe"
         ? { ...value, id: fromPublicId("device", value.id) }
         : value;
-}
-export function publicNotificationCommand(
+
+export const publicNotificationCommand = (
     value: NotificationCommand,
-): NotificationCommand {
-    return value.action === "unsubscribe"
+): NotificationCommand =>
+    value.action === "unsubscribe"
         ? { ...value, id: toPublicId("device", value.id) }
         : value;
-}
 
-export function publicNotificationSettings(
+/** Replaces device and delivery identifiers before sending preferences to the browser. */
+export const publicNotificationSettings = (
     value: UserNotificationState,
-): UserNotificationState {
-    return {
-        ...value,
-        devices:
-            value.devices?.map((device) => ({
-                ...device,
-                id: toPublicId("device", device.id),
-            })) ?? null,
-        history:
-            value.history?.map((delivery) => ({
-                ...delivery,
-                id: toPublicId("notification", delivery.id),
-            })) ?? null,
-    };
-}
+): UserNotificationState => ({
+    ...value,
+    devices:
+        value.devices?.map((device) => ({
+            ...device,
+            id: toPublicId("device", device.id),
+        })) ?? null,
+    history:
+        value.history?.map((delivery) => ({
+            ...delivery,
+            id: toPublicId("notification", delivery.id),
+        })) ?? null,
+});
 
 /** Auth user IDs are intentionally preserved; the worker singleton has no public identity. */
-export function publicAdminSettings(
+export const publicAdminSettings = (
     value: AdminSettingsState,
-): AdminSettingsState {
-    return {
-        ...value,
-        history:
-            value.history?.map((delivery) => ({
-                ...delivery,
-                id: toPublicId("notification", delivery.id),
-            })) ?? null,
-        audit:
-            value.audit?.map((entry) => ({
-                ...entry,
-                id: toPublicId("audit", entry.id),
-            })) ?? null,
-        job: value.job
-            ? {
-                  failures: value.job.failures,
-                  last_finished_at: value.job.last_finished_at,
-                  last_started_at: value.job.last_started_at,
-                  processed: value.job.processed,
-                  status: value.job.status,
-              }
-            : null,
-    };
-}
+): AdminSettingsState => ({
+    ...value,
+    history:
+        value.history?.map((delivery) => ({
+            ...delivery,
+            id: toPublicId("notification", delivery.id),
+        })) ?? null,
+    audit:
+        value.audit?.map((entry) => ({
+            ...entry,
+            id: toPublicId("audit", entry.id),
+        })) ?? null,
+    job: value.job
+        ? {
+              failures: value.job.failures,
+              last_finished_at: value.job.last_finished_at,
+              last_started_at: value.job.last_started_at,
+              processed: value.job.processed,
+              status: value.job.status,
+          }
+        : null,
+});

@@ -12,14 +12,14 @@ import { VersionStatus } from "@/app/components/settings/application/version-sta
 import {
     MAINTENANCE_EVENT,
     MaintenanceProvider,
-} from "@/app/hooks/useMaintenanceMode";
+} from "@/app/hooks/use-maintenance-mode";
 
 afterEach(() => {
     onlineManager.setOnline(true);
     vi.unstubAllGlobals();
 });
 
-it.each(["plain", "failure", "json"])(
+it.each(["plain", "failure", "json", "malformed"])(
     "loads About fields after a %s health response",
     async (health) => {
         vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -27,6 +27,7 @@ it.each(["plain", "failure", "json"])(
             if (String(input).endsWith("/health")) {
                 if (health === "json")
                     return Response.json({ mode: "ready", db: true });
+                if (health === "malformed") return Response.json(null);
 
                 return new Response(health === "plain" ? "OK" : "Bad Gateway", {
                     status: health === "plain" ? 200 : 502,

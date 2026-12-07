@@ -35,10 +35,10 @@ export interface LiabilityPerformanceInputs {
 }
 
 /** Complete owner-scoped inputs, independent of the liabilities page's pagination. */
-export async function readLiabilityPerformanceInputs(
+export const readLiabilityPerformanceInputs = async (
     userId: string,
     client?: DatabaseClient,
-): Promise<LiabilityPerformanceInputs> {
+): Promise<LiabilityPerformanceInputs> => {
     const db = client ?? (await createDatabaseClient());
     const asOf = wealthToday();
     const [loans, accounts, observations, payments, assignments] =
@@ -184,4 +184,4 @@ export async function readLiabilityPerformanceInputs(
             }),
         ),
     };
-}
+};

@@ -1,8 +1,11 @@
 import { z } from "zod/v4";
 
 const amount = z.number().finite();
+
 const identity = { id: z.string(), name: z.string(), currency: z.string() };
+
 const date = z.iso.date().nullable();
+
 const frequency = z.enum([
     "week",
     "fortnight",
@@ -81,4 +84,5 @@ export const snapshotDetailsSchema = z.strictObject({
         }),
     ),
 });
+
 export type WealthSnapshotDetails = z.infer<typeof snapshotDetailsSchema>;

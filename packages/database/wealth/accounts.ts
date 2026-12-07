@@ -10,6 +10,9 @@ import type { Json, Tables } from "../types/supabase";
 import { accountDisplayName } from "./account-name";
 import { parseBankLoanTerms } from "./loan-terms";
 
+const ACCOUNT_ID_BATCH_SIZE = 100;
+const MAX_ACCOUNT_ROWS = 10_000;
+
 interface BankAccountContext {
     accounts: BankAccount[];
     detailsByAccount: Map<
@@ -26,17 +29,18 @@ interface BankAccountContext {
 }
 
 /** Project bank terms once for account display and calculations that need the provider's loan fields. */
-export async function readBankAccountContext(
+export const readBankAccountContext = async (
     userId: string,
     db?: DatabaseReader,
     accountIds?: string | readonly string[],
     signal?: AbortSignal,
-): Promise<BankAccountContext> {
+): Promise<BankAccountContext> => {
     const context: BankAccountContext = {
         accounts: [],
         detailsByAccount: new Map(),
     };
     if (Array.isArray(accountIds) && !accountIds.length) return context;
+
     const client = db ?? (await createDatabaseClient());
     const ids =
         typeof accountIds === "string" || accountIds === undefined
@@ -45,9 +49,15 @@ export async function readBankAccountContext(
     const batches: (string | string[] | undefined)[] = [];
     if (typeof ids === "string" || ids === undefined) batches.push(ids);
     else {
-        for (let offset = 0; offset < ids.length; offset += 100)
-            batches.push(ids.slice(offset, offset + 100));
+        for (
+            let offset = 0;
+            offset < ids.length;
+            offset += ACCOUNT_ID_BATCH_SIZE
+        )
+            batches.push(ids.slice(offset, offset + ACCOUNT_ID_BATCH_SIZE));
     }
+
+    // Scope each batch to both the account owner and the linked bank connection owner
     for (const batch of batches) {
         const accounts = await collectRows((from, to) => {
             return queryDtoPage<
@@ -93,6 +103,7 @@ export async function readBankAccountContext(
                 },
             );
         });
+
         for (const row of accounts) {
             const balance = row.redbark_balance?.deleted_at
                 ? null
@@ -102,6 +113,8 @@ export async function readBankAccountContext(
                 row.currency ??
                 "UNKNOWN"
             ).toUpperCase();
+
+            // Archived observations can no longer supply balances or loan terms
             const details = row.redbark_account_details;
             const payload =
                 details && !details.deleted_at
@@ -139,25 +152,25 @@ export async function readBankAccountContext(
                 ),
             });
         }
-        if (context.accounts.length > 10000)
+        if (context.accounts.length > MAX_ACCOUNT_ROWS)
             throw new DomainError(
                 "Too many records for this view. Narrow the date range or archive old records",
                 422,
             );
     }
+
+    // Restore descending account order after combining independent ID batches
     if (batches.length > 1)
         context.accounts.sort((a, b) => b.id.localeCompare(a.id));
 
     return context;
-}
+};
 
 /** Read every active selector choice, one account, or only accounts referenced by the requested records. */
-export async function readBankAccounts(
+export const readBankAccounts = async (
     userId: string,
     db?: DatabaseClient,
     accountIds?: string | readonly string[],
     signal?: AbortSignal,
-): Promise<BankAccount[]> {
-    return (await readBankAccountContext(userId, db, accountIds, signal))
-        .accounts;
-}
+): Promise<BankAccount[]> =>
+    (await readBankAccountContext(userId, db, accountIds, signal)).accounts;

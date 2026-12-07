@@ -1,5 +1,5 @@
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import {
     BUDGET_PRIORITIES,

@@ -18,6 +18,7 @@ import type {
 } from "@repo/shared/budget-matching/types";
 import {
     fromPublicId,
+    type PublicId,
     privateSourceKey,
     publicSourceKey,
     toPublicId,
@@ -34,12 +35,13 @@ const nullableId = (
     convert: typeof fromPublicId,
     kind: Parameters<typeof fromPublicId>[0],
     id: string | null,
-) => (id === null ? null : convert(kind, id));
+): string | null => (id === null ? null : convert(kind, id));
 
-function transactionIdentity(
+/** Converts each part of a saved bank transaction identity. */
+const transactionIdentity = (
     identity: TransactionIdentity,
     convert: typeof fromPublicId,
-): TransactionIdentity {
+): TransactionIdentity => {
     return {
         ...identity,
         connectionId: convert("connection", identity.connectionId),
@@ -49,13 +51,14 @@ function transactionIdentity(
             ? { links: { account: publicRecordLink(identity.links.account) } }
             : {}),
     };
-}
+};
 
-function matchingRule(
+/** Converts the transaction and budget references carried by a matching rule. */
+const matchingRule = (
     rule: BillMatchingRule,
     convert: typeof fromPublicId,
     sourceKey: typeof privateSourceKey,
-): BillMatchingRule {
+): BillMatchingRule => {
     return {
         ...rule,
         id: convert("matching_rule", rule.id),
@@ -74,18 +77,20 @@ function matchingRule(
               }
             : {}),
     };
-}
+};
 
-export const publicMatchingRule = (rule: BillMatchingRule) =>
+export const publicMatchingRule = (rule: BillMatchingRule): BillMatchingRule =>
     matchingRule(rule, toPublicId, publicSourceKey);
-export const privateMatchingRule = (rule: BillMatchingRule) =>
+
+export const privateMatchingRule = (rule: BillMatchingRule): BillMatchingRule =>
     matchingRule(rule, fromPublicId, privateSourceKey);
 
-function matchingCommand(
+/** Converts matching rule or payment identifiers according to the command action. */
+const matchingCommand = (
     command: BillMatchingCommand,
     convert: typeof fromPublicId,
     sourceKey: typeof privateSourceKey,
-): BillMatchingCommand {
+): BillMatchingCommand => {
     switch (command.action) {
         case "rule.save":
             return {
@@ -105,15 +110,20 @@ function matchingCommand(
         default:
             return command;
     }
-}
-export const privateMatchingCommand = (command: BillMatchingCommand) =>
+};
+export const privateMatchingCommand = (
+    command: BillMatchingCommand,
+): BillMatchingCommand =>
     matchingCommand(command, fromPublicId, privateSourceKey);
-export const publicMatchingCommand = (command: BillMatchingCommand) =>
-    matchingCommand(command, toPublicId, publicSourceKey);
 
-export function publicMatchingState(
+export const publicMatchingCommand = (
+    command: BillMatchingCommand,
+): BillMatchingCommand => matchingCommand(command, toPublicId, publicSourceKey);
+
+/** Serializes rule identifiers and keys shared by the matching editor. */
+export const publicMatchingState = (
     state: BillMatchingState,
-): BillMatchingState {
+): BillMatchingState => {
     return {
         ...state,
         rules: state.rules.map(publicMatchingRule),
@@ -124,14 +134,34 @@ export function publicMatchingState(
             ]),
         ),
     };
-}
+};
 
-export function publicMatchingResult(
+type PublicMatchingResult =
+    | {
+          transactions: Transaction[];
+          success?: undefined;
+          id?: undefined;
+          merchantId?: undefined;
+      }
+    | {
+          success: true;
+          id: PublicId<"matching_rule">;
+          transactions?: undefined;
+          merchantId?: undefined;
+      }
+    | (BillConditions & {
+          transactions?: undefined;
+          success?: undefined;
+          id?: undefined;
+      });
+
+/** Converts IDs in matching suggestions, selected charges and write results. */
+export const publicMatchingResult = (
     result:
         | BillConditions
         | { success: true; id: string }
         | { transactions: Transaction[] },
-) {
+): PublicMatchingResult => {
     if ("transactions" in result)
         return { transactions: result.transactions.map(publicTransaction) };
 
@@ -141,13 +171,14 @@ export function publicMatchingResult(
               ...result,
               merchantId: nullableId(toPublicId, "merchant", result.merchantId),
           };
-}
+};
 
-function editorItem(
+/** Converts editor references while preserving omitted optional assignment fields. */
+const editorItem = (
     item: BudgetEditorItem,
     convert: typeof fromPublicId,
     sourceKey: typeof privateSourceKey,
-): BudgetEditorItem {
+): BudgetEditorItem => {
     return {
         ...item,
         sourceKey: sourceKey(item.sourceKey),
@@ -168,23 +199,30 @@ function editorItem(
               }
             : {}),
     };
-}
-export const publicBudgetEditorItem = (item: BudgetEditorItem) =>
-    editorItem(item, toPublicId, publicSourceKey);
-export const privateBudgetEditorItem = (item: BudgetEditorItem) =>
-    editorItem(item, fromPublicId, privateSourceKey);
+};
+export const publicBudgetEditorItem = (
+    item: BudgetEditorItem,
+): BudgetEditorItem => editorItem(item, toPublicId, publicSourceKey);
 
-function paydaySource(source: string, convert: typeof privateSourceKey) {
+export const privateBudgetEditorItem = (
+    item: BudgetEditorItem,
+): BudgetEditorItem => editorItem(item, fromPublicId, privateSourceKey);
+
+const paydaySource = (
+    source: string,
+    convert: typeof privateSourceKey,
+): string => {
     return source === "all:fortnight" || source === "all:month"
         ? source
         : convert(source);
-}
+};
 
-function budgetCommand(
+/** Converts the budget references selected by each editor action. */
+const budgetCommand = (
     command: BudgetPlanCommand,
     convert: typeof fromPublicId,
     sourceKey: typeof privateSourceKey,
-): BudgetPlanCommand {
+): BudgetPlanCommand => {
     switch (command.action) {
         case "preferences.save":
             return {
@@ -268,15 +306,19 @@ function budgetCommand(
         default:
             return command;
     }
-}
-export const privateBudgetCommand = (command: BudgetPlanCommand) =>
-    budgetCommand(command, fromPublicId, privateSourceKey);
-export const publicBudgetCommand = (command: BudgetPlanCommand) =>
-    budgetCommand(command, toPublicId, publicSourceKey);
+};
+export const privateBudgetCommand = (
+    command: BudgetPlanCommand,
+): BudgetPlanCommand => budgetCommand(command, fromPublicId, privateSourceKey);
 
-export function publicResolvedAllocation(
+export const publicBudgetCommand = (
+    command: BudgetPlanCommand,
+): BudgetPlanCommand => budgetCommand(command, toPublicId, publicSourceKey);
+
+/** Serializes an allocation and its linked account and goal. */
+export const publicResolvedAllocation = (
     allocation: ResolvedAllocation,
-): ResolvedAllocation {
+): ResolvedAllocation => {
     return {
         ...allocation,
         id: toPublicId("allocation", allocation.id),
@@ -296,9 +338,10 @@ export function publicResolvedAllocation(
               }
             : {}),
     };
-}
+};
 
-function publicEntry(entry: RoutedEntry): RoutedEntry {
+/** Converts a composed plan entry and the references used to navigate from it. */
+const publicEntry = (entry: RoutedEntry): RoutedEntry => {
     return {
         ...entry,
         id: publicSourceKey(entry.id),
@@ -369,9 +412,10 @@ function publicEntry(entry: RoutedEntry): RoutedEntry {
               }
             : {}),
     };
-}
+};
 
-export function publicAllocationPlan(plan: AllocationPlan): AllocationPlan {
+/** Converts the record references exposed in the composed allocation plan. */
+export const publicAllocationPlan = (plan: AllocationPlan): AllocationPlan => {
     return {
         ...plan,
         entries: plan.entries.map(publicEntry),
@@ -402,13 +446,13 @@ export function publicAllocationPlan(plan: AllocationPlan): AllocationPlan {
               }
             : {}),
     };
-}
+};
 
 /** Preference and bulk-save results do not expose their internal owner key. */
-export function publicBudgetResult(
+export const publicBudgetResult = (
     command: BudgetPlanCommand,
     result: BudgetPlanResult,
-): { success: true; id?: string } | BudgetItemsSaveResult {
+): { success: true; id?: string } | BudgetItemsSaveResult => {
     if ("savedSourceKeys" in result)
         return {
             ...result,
@@ -437,4 +481,4 @@ export function publicBudgetResult(
         default:
             return { success: true };
     }
-}
+};

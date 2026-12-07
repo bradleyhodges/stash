@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Progress } from "@repo/design-system/components/progress";
 import { useMemo, useState } from "react";
 

@@ -7,12 +7,20 @@ import type {
 import { inTransaction } from "../../transaction";
 import { instanceCurrency } from "./repository";
 
+const METAL_TYPES_BY_SYMBOL = {
+    XAU: "gold",
+    XAG: "silver",
+    XPT: "platinum",
+} as const;
+
 /** Read a record's cached currency, or the current default, without spending provider quota. */
 export const readMetalPrices = async (
     requestedCurrency?: string,
 ): Promise<MetalPrices> => {
     return inTransaction(async (sql) => {
         const currency = requestedCurrency ?? (await instanceCurrency(sql));
+
+        // Select the most recent observed quote for each metal in the requested currency
         const prices = await sql<
             {
                 metal: MetalSymbol;
@@ -27,9 +35,7 @@ export const readMetalPrices = async (
         return {
             currency,
             prices: prices.map((row) => ({
-                type: (
-                    { XAU: "gold", XAG: "silver", XPT: "platinum" } as const
-                )[row.metal],
+                type: METAL_TYPES_BY_SYMBOL[row.metal],
                 pricePerGram: Number(row.price_per_gram),
                 priceDate: row.price_date,
                 observedAt: new Date(row.observed_at).toISOString(),

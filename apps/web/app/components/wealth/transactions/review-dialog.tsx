@@ -1,8 +1,8 @@
 "use client";
 import { isBillCharge } from "@repo/database/budget-matching/matcher";
 import { transactionHref } from "@repo/database/records/transaction-links";
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { useId, useState } from "react";
 

@@ -1,21 +1,10 @@
 /* biome-ignore-all lint/complexity/noImportantStyles: reduced motion must override component utilities */
-/* App interaction rules stay outside the replaceable component sources. */
 :root {
     --interaction-focus: #114df7;
 }
 
 :root[data-mode="dark"] {
     --interaction-focus: #93b5ff;
-}
-
-/* Keep field fill separate from the stronger boundary color. */
-:root[data-mode="dark"]
-    :is(
-        [data-slot="input"],
-        [data-slot="textarea"],
-        [data-slot="select-trigger"]
-    ) {
-    background-color: var(--muted);
 }
 
 :is(
@@ -54,39 +43,60 @@
     transform: translateY(0);
 }
 
-/* Base UI keeps closing content mounted until these transitions finish. */
-[data-slot="dialog-content"],
-[data-slot="dialog-overlay"],
-[data-slot="alert-dialog-content"],
-[data-slot="alert-dialog-overlay"] {
-    animation: none;
-    transition:
-        opacity 180ms ease-out,
-        scale 180ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]):is(
-    [data-starting-style],
-    [data-ending-style]
-) {
-    opacity: 0;
-    scale: 0.98;
-}
-
-:is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]):is(
-    [data-starting-style],
-    [data-ending-style]
-) {
-    opacity: 0;
-}
-
-:is(
+@layer components {
+    /* Base UI keeps closing content mounted until these transitions finish. */
     [data-slot="dialog-content"],
     [data-slot="dialog-overlay"],
     [data-slot="alert-dialog-content"],
-    [data-slot="alert-dialog-overlay"]
-)[data-ending-style] {
-    transition-duration: 120ms;
+    [data-slot="alert-dialog-overlay"] {
+        transition:
+            opacity 180ms ease-out,
+            scale 180ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    [data-slot="dialog-content"] {
+        @apply shadow-xl;
+
+        transition:
+            transform 200ms ease-in-out 100ms,
+            opacity 180ms ease-out,
+            scale 180ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    [data-nested-dialog-open] {
+        @apply opacity-50 shadow-2xl;
+        filter: blur(12px);
+
+        transform: scale(calc(1 - var(--nested-dialogs) * 0.1))
+            translateY(calc(var(--nested-dialogs) * -10px));
+        transition:
+            transform 200ms ease-in-out 100ms,
+            opacity 180ms ease-in;
+    }
+
+    :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]):is(
+        [data-starting-style],
+        [data-ending-style]
+    ) {
+        opacity: 0;
+        scale: 0.98;
+    }
+
+    :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]):is(
+        [data-starting-style],
+        [data-ending-style]
+    ) {
+        opacity: 0;
+    }
+
+    :is(
+        [data-slot="dialog-content"],
+        [data-slot="dialog-overlay"],
+        [data-slot="alert-dialog-content"],
+        [data-slot="alert-dialog-overlay"]
+    )[data-ending-style] {
+        transition-duration: 120ms;
+    }
 }
 
 @media (pointer: coarse) {

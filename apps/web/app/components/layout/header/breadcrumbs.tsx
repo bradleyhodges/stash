@@ -1,15 +1,12 @@
 "use client";
 
-import { Breadcrumbs } from "@repo/design-system/components/kumo/components/breadcrumbs";
+import { Breadcrumbs } from "@repo/design-system/components/breadcrumbs";
 import { IconHome } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 
 import { getBreadcrumbTrail } from "@/app/conf/routes";
-import {
-    type BreadcrumbItem,
-    useBreadcrumbs,
-} from "@/app/context/breadcrumbs/provider";
+import { type BreadcrumbItem, useBreadcrumbs } from "@/app/context/breadcrumbs";
 
 /** Render the committed App Router path and breadcrumb data still loading on that path. */
 export const HeaderBreadcrumbs = ({ className }: { className?: string }) => {

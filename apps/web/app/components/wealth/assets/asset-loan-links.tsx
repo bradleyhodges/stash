@@ -1,6 +1,6 @@
 "use client";
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 

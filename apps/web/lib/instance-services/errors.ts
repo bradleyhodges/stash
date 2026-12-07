@@ -1,9 +1,8 @@
 import { proActivationTransportMessage } from "@repo/setup/license";
 import { recoveryTransportMessage } from "@repo/setup/recovery";
-
 import { SettingsRequestError } from "../notifications/settings-response";
 
-const messages = new Map([
+const SERVICE_MESSAGES = new Map([
     [
         "csrf_invalid",
         "Your security token expired. Reload this page before trying again.",
@@ -88,9 +87,8 @@ const messages = new Map([
     ],
 ]);
 
-export function safeServiceCode(code: unknown): string {
-    return typeof code === "string" && messages.has(code) ? code : "unknown";
-}
+export const safeServiceCode = (code: unknown): string =>
+    typeof code === "string" && SERVICE_MESSAGES.has(code) ? code : "unknown";
 
 /** Only fixed messages and allowlisted codes reach React state. */
 export class ServiceRequestError extends SettingsRequestError {
@@ -98,30 +96,40 @@ export class ServiceRequestError extends SettingsRequestError {
     constructor(status: number, code: unknown) {
         const safeCode = safeServiceCode(code);
         super(
-            messages.get(safeCode) ?? "The operation could not be completed.",
+            SERVICE_MESSAGES.get(safeCode) ??
+                "The operation could not be completed.",
             status,
             safeCode === "csrf_invalid" ? "csrf_invalid" : undefined,
         );
         this.serviceCode = safeCode;
     }
 }
-export function serviceMessage(error: unknown, fallback: string) {
+
+/** Resolves a safe message for the service UI without displaying server error text. */
+export const serviceMessage = (error: unknown, fallback: string): string => {
     if (error instanceof ServiceRequestError && error.serviceCode !== "unknown")
         return error.message;
     if (error instanceof SettingsRequestError && error.status === 429)
         return "Too many settings changes. Try again shortly.";
 
     return fallback;
-}
-export function issueMessage(code: string) {
-    return messages.get(code) ?? "The Pro service needs attention.";
-}
+};
 
-export async function serviceError(response: Response): Promise<never> {
+export const issueMessage = (code: string): string =>
+    SERVICE_MESSAGES.get(code) ?? "The Pro service needs attention.";
+
+/**
+ * Keeps the response status and passes only an allowlisted service code to the caller.
+ *
+ * @param response - The failed core response, which may have a proxy-generated body.
+ *
+ * @throws {ServiceRequestError} For every failed response passed to this helper.
+ */
+export const serviceError = async (response: Response): Promise<never> => {
     const data: unknown = await response.json().catch(() => null);
     const code =
         data && typeof data === "object" && "code" in data
             ? data.code
             : undefined;
     throw new ServiceRequestError(response.status, code);
-}
+};

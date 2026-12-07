@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 
 /** Validate wire identifiers while reusing all internal business validation and defaults. */
-export function wireSchema<T>(
+export const wireSchema = <T>(
     schema: {
         safeParse(input: unknown):
             | { success: true; data: T }
@@ -17,7 +17,7 @@ export function wireSchema<T>(
     },
     decode: (value: T) => T,
     encode: (value: T) => T,
-) {
+): z.ZodPipe<z.ZodUnknown, z.ZodTransform<T, unknown>> => {
     return z.unknown().transform((input, context): T => {
         let decoded: T;
         try {
@@ -44,4 +44,4 @@ export function wireSchema<T>(
 
         return encode(parsed.data);
     });
-}
+};

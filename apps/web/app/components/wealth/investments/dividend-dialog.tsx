@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconCash } from "@tabler/icons-react";
 
 import { parseMoney } from "@/lib/maskito";

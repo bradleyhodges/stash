@@ -11,15 +11,18 @@ import {
     incomeReferences,
 } from "./queries";
 
-/** Detail forms need account choices, plus property choices for rent; other income sections stay unloaded. */
-export async function readIncomeDetailChoices(
+const DETAIL_CHOICE_PAGE = 1;
+const DETAIL_CHOICE_LIMIT = 100;
+
+/** Load account choices and, for rentals, property choices for the detail editor. */
+export const readIncomeDetailChoices = async (
     db: DatabaseClient,
     user: string,
     kind: "employment" | "rental",
     accountId: string | null,
-): Promise<IncomeState> {
-    const page = 1,
-        limit = 100;
+): Promise<IncomeState> => {
+    const page = DETAIL_CHOICE_PAGE;
+    const limit = DETAIL_CHOICE_LIMIT;
     const empty = { page, limit, total: 0, hasMore: false };
     const [accounts, properties] = await Promise.all([
         incomePage(
@@ -47,6 +50,7 @@ export async function readIncomeDetailChoices(
               )
             : { rows: [], pagination: empty },
     ]);
+    // Keep the current selection available even when it is outside the first page
     const selectedAccount =
         accountId && !accounts.rows.some((row) => row.id === accountId)
             ? await incomeReferences([accountId], (ids) =>
@@ -90,4 +94,4 @@ export async function readIncomeDetailChoices(
             properties: properties.pagination,
         },
     };
-}
+};

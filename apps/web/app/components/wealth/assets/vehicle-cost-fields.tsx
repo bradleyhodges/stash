@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { VehicleDetails } from "@repo/shared/wealth/types";
 import { useQuery } from "@tanstack/react-query";
 

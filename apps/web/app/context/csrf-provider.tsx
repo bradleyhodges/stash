@@ -1,17 +1,12 @@
 "use client";
 
-import type React from "react";
-import { use, useMemo } from "react";
-
-import { CsrfContext } from "./csrf-context";
+import { type ReactElement, type ReactNode, use, useMemo } from "react";
+import { CsrfContext, type CsrfContextValue } from "./csrf-context";
 
 export const CsrfProvider = ({
     children,
     csrfToken,
-}: {
-    children: React.ReactNode;
-    csrfToken: string | null;
-}) => {
+}: CsrfContextValue & { children: ReactNode }): ReactElement => {
     const value = useMemo(() => ({ csrfToken }), [csrfToken]);
 
     return (
@@ -19,7 +14,7 @@ export const CsrfProvider = ({
     );
 };
 
-export const useCsrf = () => {
+export const useCsrf = (): CsrfContextValue => {
     const context = use(CsrfContext);
     if (!context) throw new Error("useCsrf must be used within a CsrfProvider");
 

@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import type { UserNotificationState } from "@repo/notifications/store";
 import type { ReactElement } from "react";

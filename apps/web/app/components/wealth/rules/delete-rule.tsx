@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconTrash } from "@tabler/icons-react";
 
 import { useTransactionCommand } from "@/lib/transactions/client";

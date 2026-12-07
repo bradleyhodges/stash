@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { Readable, Transform } from "node:stream";
-
 import {
     isSecureRecoveryOrigin,
     MAX_RECOVERY_UPLOAD_BYTES,
@@ -9,7 +8,6 @@ import {
 } from "@repo/setup/recovery";
 import { credentialEnvelope } from "@repo/shared/recovery-key-transport.ts";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-
 import { extendRecoveryBodyDeadline } from "../lib/body-deadline.js";
 import type { credentialRecipients } from "../lib/credential-recipients.js";
 import {
@@ -19,32 +17,26 @@ import {
 import { SetupError } from "./errors.js";
 import { readSetupCookie } from "./security.js";
 
-const cookieName = "stashRecovery";
-const validToken = (value: unknown): value is string =>
-    typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const RECOVERY_COOKIE_NAME = "stashRecovery";
+const RECOVERY_COOKIE_MAX_AGE_SECONDS = 7_200;
+const RECOVERY_UPLOAD_MEDIA_TYPE = "application/octet-stream";
 
-/** Issue before admission so a lost admission response can still be polled. */
+/**
+ * Issues or renews the browser capability used to poll recovery.
+ *
+ * @param request - The incoming request carrying any existing capability cookie.
+ * @param origin - The canonical setup origin.
+ *
+ * @returns The cookie header to send before admission, so a lost admission response can still be polled.
+ */
 export const recoveryCookie = (
     request: FastifyRequest,
     origin: string,
 ): string => {
-    const saved = readSetupCookie(request, cookieName);
+    const saved = readSetupCookie(request, RECOVERY_COOKIE_NAME);
     const token = validToken(saved) ? saved : randomBytes(32).toString("hex");
-    return `${cookieName}=${token}; Path=/_core/setup; HttpOnly; SameSite=Strict; Max-Age=7200${origin.startsWith("https://") ? "; Secure" : ""}`;
-};
 
-/** Read the browser's opaque capability without coupling it to expiring setup CSRF. */
-const accessToken = (request: FastifyRequest): string => {
-    const token = readSetupCookie(request, cookieName);
-    if (!validToken(token)) throw new RecoveryServiceError("access_denied");
-    return token;
-};
-
-/** Setup's origin check runs first; recovery also requires a private transport. */
-const requireRecoveryTransport = (request: FastifyRequest): void => {
-    const origin = request.headers.origin;
-    if (typeof origin !== "string" || !isSecureRecoveryOrigin(origin))
-        throw new RecoveryServiceError("insecure_recovery_transport");
+    return `${RECOVERY_COOKIE_NAME}=${token}; Path=/_core/setup; HttpOnly; SameSite=Strict; Max-Age=${RECOVERY_COOKIE_MAX_AGE_SECONDS}${origin.startsWith("https://") ? "; Secure" : ""}`;
 };
 
 interface Options {
@@ -55,7 +47,13 @@ interface Options {
     uploadTimeoutMs: number;
 }
 
-/** Streaming first-run recovery adapter; the injected service owns all real work. */
+/**
+ * Exposes first-run recovery admission, polling, cancellation and bounded uploads.
+ *
+ * @param options - The recovery service, setup request utilities and upload deadline.
+ *
+ * @returns The plugin registered inside the setup origin and rate-limit gates.
+ */
 export const recoveryRoutes =
     (options: Options): FastifyPluginAsync =>
     async (scope) => {
@@ -63,6 +61,8 @@ export const recoveryRoutes =
             FastifyRequest,
             { token: string; size: number }
         >();
+
+        // Preserve public failure codes while keeping internal recovery errors out of responses
         scope.setErrorHandler((error, _request, reply) => {
             if (error instanceof SetupError) {
                 if (error.status === 429) reply.header("Retry-After", "60");
@@ -112,10 +112,13 @@ export const recoveryRoutes =
                 .code(status)
                 .send({ code, error: "Recovery could not complete." });
         });
+
+        // Leave archive bodies unbuffered so the service can consume a bounded stream
         scope.addContentTypeParser(
-            "application/octet-stream",
+            RECOVERY_UPLOAD_MEDIA_TYPE,
             (_request, payload, done) => done(null, payload),
         );
+
         scope.post(
             "/recipient",
             {
@@ -127,15 +130,19 @@ export const recoveryRoutes =
                 const owner = accessToken(request);
                 if (!(await options.service.available()))
                     throw new RecoveryServiceError("unavailable");
+
+                // Scope the one-use recipient to this browser's recovery capability
                 const recipient = await options.recipients.issue(
                     owner,
                     "recovery-start",
                     options.signal(request),
                 );
                 if (!recipient) throw new SetupError("rate_limited", 429);
+
                 return recipient;
             },
         );
+
         scope.post(
             "/begin",
             {
@@ -143,6 +150,7 @@ export const recoveryRoutes =
                 onRequest: async (request) => requireRecoveryTransport(request),
             },
             async (request, reply) => {
+                // Authenticate the envelope against this browser before parsing recovery credentials
                 const sealed = credentialEnvelope.safeParse(request.body);
                 if (!sealed.success)
                     throw new RecoveryServiceError("invalid_input");
@@ -156,6 +164,8 @@ export const recoveryRoutes =
                     throw new RecoveryServiceError(
                         "recovery_recipient_expired",
                     );
+
+                // Validate the opened request and recheck availability before admission
                 const input = recoveryInputSchema.safeParse(
                     opened.status === "opened" ? opened.value : null,
                 );
@@ -168,23 +178,28 @@ export const recoveryRoutes =
                     owner,
                     options.signal(request),
                 );
+
                 return reply.code(202).send(recoveryStatusSchema.parse(result));
             },
         );
+
         scope.get(
             "/status",
             { config: { maintenanceRead: true, setupRecoveryAccess: true } },
             async (request, reply) => {
-                const token = readSetupCookie(request, cookieName);
+                const token = readSetupCookie(request, RECOVERY_COOKIE_NAME);
                 if (!validToken(token)) return { operation: null };
                 const result = await options.service.status(
                     token,
                     options.signal(request),
                 );
+
+                // Refresh the capability so polling can continue throughout recovery
                 reply.header(
                     "Set-Cookie",
                     recoveryCookie(request, options.origin(request)),
                 );
+
                 return {
                     operation:
                         result === null
@@ -193,6 +208,7 @@ export const recoveryRoutes =
                 };
             },
         );
+
         scope.post(
             "/cancel",
             {
@@ -212,12 +228,14 @@ export const recoveryRoutes =
                 );
             },
         );
+
         scope.put(
             "/upload",
             {
                 bodyLimit: MAX_RECOVERY_UPLOAD_BYTES,
                 config: { setupRecoveryAccess: true, recoveryUpload: true },
                 onRequest: async (request) => {
+                    // Admit the body only for the current owner's pending archive
                     requireRecoveryTransport(request);
                     const token = accessToken(request);
                     const operation = await options.service.status(
@@ -234,6 +252,8 @@ export const recoveryRoutes =
                         throw new RecoveryServiceError("busy");
                     if (status.totalBytes === undefined)
                         throw new RecoveryServiceError("invalid_input");
+
+                    // Reject inconsistent headers before extending the body deadline
                     const length = request.headers["content-length"];
                     if (
                         length !== undefined &&
@@ -243,7 +263,7 @@ export const recoveryRoutes =
                         throw new RecoveryServiceError("invalid_input");
                     if (
                         request.headers["content-type"] !==
-                        "application/octet-stream"
+                        RECOVERY_UPLOAD_MEDIA_TYPE
                     )
                         throw new RecoveryServiceError("invalid_input");
                     uploads.set(request, { token, size: status.totalBytes });
@@ -257,6 +277,8 @@ export const recoveryRoutes =
                 const upload = uploads.get(request);
                 if (!upload || !(request.body instanceof Readable))
                     throw new RecoveryServiceError("invalid_input");
+
+                // Enforce the admitted size even when Content-Length is absent
                 const source = request.body;
                 const signal = options.signal(request);
                 let size = 0;
@@ -281,11 +303,13 @@ export const recoveryRoutes =
                 const abort = (): void => {
                     bounded.destroy(new RecoveryServiceError("cancelled"));
                 };
-                // The consumer sees stream failures; retain a listener if it exits before the stream settles.
+
+                // Retain a listener in case the consumer exits before the stream settles
                 bounded.on("error", () => {});
                 source.on("error", abort);
                 signal.addEventListener("abort", abort, { once: true });
                 source.pipe(bounded);
+
                 try {
                     const result = await options.service.upload(
                         upload.token,
@@ -295,10 +319,12 @@ export const recoveryRoutes =
                     signal.throwIfAborted();
                     if (!bounded.readableEnded || size !== upload.size)
                         throw new RecoveryServiceError("invalid_input");
+
                     return reply
                         .code(202)
                         .send(recoveryStatusSchema.parse(result));
                 } finally {
+                    // Release stream listeners and close the connection if upload bytes remain
                     source.unpipe(bounded);
                     source.off("error", abort);
                     signal.removeEventListener("abort", abort);
@@ -311,3 +337,21 @@ export const recoveryRoutes =
             },
         );
     };
+
+const validToken = (value: unknown): value is string =>
+    typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+
+/** Reads the browser capability independently of the expiring setup proof. */
+const accessToken = (request: FastifyRequest): string => {
+    const token = readSetupCookie(request, RECOVERY_COOKIE_NAME);
+    if (!validToken(token)) throw new RecoveryServiceError("access_denied");
+
+    return token;
+};
+
+/** Requires private transport in addition to the parent setup origin check. */
+const requireRecoveryTransport = (request: FastifyRequest): void => {
+    const origin = request.headers.origin;
+    if (typeof origin !== "string" || !isSecureRecoveryOrigin(origin))
+        throw new RecoveryServiceError("insecure_recovery_transport");
+};

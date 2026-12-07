@@ -6,7 +6,6 @@ import {
 import type { WhatsNewState } from "@repo/shared/release-notes";
 import { normalizeVersion } from "@repo/shared/release-version";
 import { type NextRequest, NextResponse } from "next/server";
-
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     validConfiguredWealthOrigin,
@@ -14,46 +13,48 @@ import {
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
-
 import { version } from "../../../../../package.json";
 
 export const runtime = "nodejs";
-const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
-const runningVersion = normalizeVersion(version);
 
-function failure(error: unknown) {
-    if (error instanceof WealthAccessError || error instanceof DomainError)
-        return NextResponse.json(
-            { error: error.message },
-            { status: error.status, headers },
-        );
-    reportWealthFailure("whats_new", error);
+const PRIVATE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    Vary: "Cookie",
+};
+const RUNNING_VERSION = normalizeVersion(version);
 
-    return NextResponse.json(
-        { error: "Release notes state is temporarily unavailable" },
-        { status: 503, headers },
-    );
-}
-
-export async function GET() {
+/** Reads the version already seen by the authenticated user. */
+export const GET = async (): Promise<NextResponse> => {
     try {
         const lastSeenVersion = await readWhatsNewLastSeen(
             await requireWealthUser(),
-            runningVersion,
+            RUNNING_VERSION,
         );
 
         return NextResponse.json(
-            { runningVersion, lastSeenVersion } satisfies WhatsNewState,
-            { headers },
+            {
+                runningVersion: RUNNING_VERSION,
+                lastSeenVersion,
+            } satisfies WhatsNewState,
+            { headers: PRIVATE_HEADERS },
         );
     } catch (error) {
         return failure(error);
     }
-}
+};
 
-export async function POST(request: NextRequest) {
+/**
+ * Marks the running version's release notes as seen for this user.
+ *
+ * @param request - The dismissal request with the portal CSRF token.
+ *
+ * @returns The saved release notes state or a safe error response.
+ */
+export const POST = async (request: NextRequest): Promise<NextResponse> => {
     try {
         const userId = await requireWealthUser();
+
+        // Require the configured origin and CSRF token before recording the dismissal
         if (
             !(await validConfiguredWealthOrigin(request)) ||
             !validWealthCsrf(
@@ -66,18 +67,35 @@ export async function POST(request: NextRequest) {
                     error: "Reload this page and try again",
                     code: "csrf_invalid",
                 },
-                { status: 403, headers },
+                { status: 403, headers: PRIVATE_HEADERS },
             );
-        await saveWhatsNewLastSeen(userId, runningVersion);
+
+        await saveWhatsNewLastSeen(userId, RUNNING_VERSION);
 
         return NextResponse.json(
             {
-                runningVersion,
-                lastSeenVersion: runningVersion,
+                runningVersion: RUNNING_VERSION,
+                lastSeenVersion: RUNNING_VERSION,
             } satisfies WhatsNewState,
-            { headers },
+            { headers: PRIVATE_HEADERS },
         );
     } catch (error) {
         return failure(error);
     }
-}
+};
+
+/** Keeps unexpected release notes errors out of the settings response. */
+const failure = (error: unknown): NextResponse => {
+    if (error instanceof WealthAccessError || error instanceof DomainError)
+        return NextResponse.json(
+            { error: error.message },
+            { status: error.status, headers: PRIVATE_HEADERS },
+        );
+
+    reportWealthFailure("whats_new", error);
+
+    return NextResponse.json(
+        { error: "Release notes state is temporarily unavailable" },
+        { status: 503, headers: PRIVATE_HEADERS },
+    );
+};

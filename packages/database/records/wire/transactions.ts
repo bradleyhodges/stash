@@ -16,17 +16,18 @@ import type { TransactionSelection } from "../../transactions/filters";
 import { transactionHref } from "../transaction-links";
 
 /** Rebuild known links so the public ID and its URL always agree. */
-export function publicRecordLink(link: RecordLink): RecordLink {
+export const publicRecordLink = (link: RecordLink): RecordLink => {
     return recordLink(link.type, link.id);
-}
+};
 
-export function publicTransactionCategory(
+export const publicTransactionCategory = (
     category: TransactionCategory,
-): TransactionCategory {
+): TransactionCategory => {
     return { ...category, id: toPublicId("category", category.id) };
-}
+};
 
-export function publicTransaction(transaction: Transaction): Transaction {
+/** Serializes a transaction with its connection, account and linked resource identifiers. */
+export const publicTransaction = (transaction: Transaction): Transaction => {
     const identity = {
         id: toPublicId("txn", transaction.id),
         connectionId: toPublicId("connection", transaction.connectionId),
@@ -79,11 +80,12 @@ export function publicTransaction(transaction: Transaction): Transaction {
               }
             : {}),
     };
-}
+};
 
-export function publicTransactionState(
+/** Serializes the transaction workspace and its owned lookup records. */
+export const publicTransactionState = (
     state: TransactionState,
-): TransactionState {
+): TransactionState => {
     return {
         ...state,
         transactions: state.transactions.map(publicTransaction),
@@ -98,9 +100,12 @@ export function publicTransactionState(
             href: recordHref("account", account.id),
         })),
     };
-}
+};
 
-export function publicSuggestionState(state: SuggestionState): SuggestionState {
+/** Serializes references and rules in the transaction suggestion state. */
+export const publicSuggestionState = (
+    state: SuggestionState,
+): SuggestionState => {
     return {
         ...state,
         suggestions: state.suggestions.map((suggestion) => ({
@@ -117,12 +122,13 @@ export function publicSuggestionState(state: SuggestionState): SuggestionState {
                 : {}),
         })),
     };
-}
+};
 
-function commandIdentifiers(
+/** Converts the identifiers required by each transaction command. */
+const commandIdentifiers = (
     command: TransactionCommand,
     convert: typeof fromPublicId,
-): TransactionCommand {
+): TransactionCommand => {
     switch (command.action) {
         case "annotate":
             return {
@@ -148,17 +154,21 @@ function commandIdentifiers(
         default:
             return command;
     }
-}
+};
 
-export const privateTransactionCommand = (command: TransactionCommand) =>
-    commandIdentifiers(command, fromPublicId);
-export const publicTransactionCommand = (command: TransactionCommand) =>
-    commandIdentifiers(command, toPublicId);
+export const privateTransactionCommand = (
+    command: TransactionCommand,
+): TransactionCommand => commandIdentifiers(command, fromPublicId);
 
-function filterIdentifiers<T extends TransactionSelection>(
+export const publicTransactionCommand = (
+    command: TransactionCommand,
+): TransactionCommand => commandIdentifiers(command, toPublicId);
+
+/** Converts both the legacy single-account filter and current account selections. */
+const filterIdentifiers = <T extends TransactionSelection>(
     filters: T,
     convert: typeof fromPublicId,
-): T {
+): T => {
     return {
         ...filters,
         ...(filters.account
@@ -168,7 +178,7 @@ function filterIdentifiers<T extends TransactionSelection>(
             ? { accounts: filters.accounts.map((id) => convert("account", id)) }
             : {}),
     };
-}
+};
 export const privateTransactionFilters = <T extends TransactionSelection>(
     filters: T,
 ): T => filterIdentifiers(filters, fromPublicId);
@@ -176,7 +186,8 @@ export const publicTransactionFilters = <T extends TransactionSelection>(
     filters: T,
 ): T => filterIdentifiers(filters, toPublicId);
 
-export function publicCashFlow(flow: CashFlow): CashFlow {
+/** Converts related-record references attached to cash-flow groups. */
+export const publicCashFlow = (flow: CashFlow): CashFlow => {
     const amounts = (rows: CashFlow["sources"]) =>
         rows.map((row) => ({
             ...row,
@@ -195,4 +206,4 @@ export function publicCashFlow(flow: CashFlow): CashFlow {
         sources: amounts(flow.sources),
         categories: amounts(flow.categories),
     };
-}
+};

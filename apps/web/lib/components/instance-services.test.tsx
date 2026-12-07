@@ -25,9 +25,12 @@ vi.mock("@/app/context/csrf-provider", () => ({
 }));
 vi.mock("@repo/design-system/components/time", () => ({
     Timestamp: ({ value }: { value: string }) => <time>{value}</time>,
+    useTimeZone: () => ({ accountZone: "UTC", viewerZone: "UTC" }),
 }));
 const date = "2026-10-28T10:00:00Z";
-const productKey = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+const PRODUCT_KEY = "ABCDEFGHIJKLMNOPQRSTUVWXY";
+const FORMATTED_PRODUCT_KEY = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+
 const pro = {
     state: "active",
     instanceId: "instance_1234567890",
@@ -37,6 +40,11 @@ const pro = {
     lastCheckedAt: date,
     retryAt: null,
     issue: null,
+};
+const REVOKED_PRO_STATUS = {
+    ...pro,
+    state: "issue",
+    issue: { code: "license_revoked", retryable: false, since: date },
 };
 const settings = {
     version: 1,
@@ -219,9 +227,7 @@ it("activation refreshes member branding from the confirmed response without cac
                 features: activated ? pro.features : [],
             });
         return response({
-            ...pro,
-            state: "unconfigured",
-            instanceId: null,
+            ...REVOKED_PRO_STATUS,
             features: [],
         });
     });
@@ -232,9 +238,10 @@ it("activation refreshes member branding from the confirmed response without cac
             <ProPanel />
         </>,
     );
-    await visible("Not activated");
+    await visible("Needs attention");
     expect(container.querySelector('img[alt="Pro"]')).toBeNull();
-    await input("productKey", productKey);
+    await click("Enter product key");
+    await input("productKey", FORMATTED_PRODUCT_KEY);
     await activation.click("Activate Stash Pro");
     await act(async () =>
         vi.waitFor(() =>
@@ -262,18 +269,13 @@ it("shows a fixed Pro TLS message while retaining confirmed features", async () 
         ),
     );
     await render(<ProPanel />);
-    await visible("Remote backups");
+    await visible("Your last confirmed local features remain available.");
     expect(container.textContent).toContain(
         "Stash could not connect securely to Pro. Check this server's trusted certificates and TLS proxy settings.",
     );
 });
 
 it("keeps confirmed Pro features during a licensing issue and requires an explicit pending replacement", async () => {
-    const issue = {
-        ...pro,
-        state: "issue",
-        issue: { code: "license_revoked", retryable: false, since: date },
-    };
     const request = vi.fn(async (_url: string, options?: RequestInit) => {
         if (options?.method === "POST")
             return response(
@@ -284,41 +286,41 @@ it("keeps confirmed Pro features during a licensing issue and requires an explic
                 409,
             );
 
-        return response(issue);
+        return response(REVOKED_PRO_STATUS);
     });
     const activation = mockProActivation(request);
     await render(<ProPanel />);
-    await visible("Remote backups");
-    expect(container.textContent).toContain("last confirmed");
-    await input("productKey", productKey);
+    await visible("Needs attention");
+    await click("Enter product key");
+    await input("productKey", PRODUCT_KEY);
     await activation.click("Activate Stash Pro");
-    expect(container.textContent).not.toContain("private provider payload");
-    expect(container.textContent).toContain("revoking or reissuing");
+    await visible(
+        "Your confirmed features remain available until the replacement is confirmed.",
+    );
+    expect(document.body.textContent).not.toContain("private provider payload");
     expect(
         request.mock.calls.filter(([, options]) => options?.method === "POST"),
     ).toHaveLength(1);
     request.mockImplementation(async () => response(pro));
     await activation.click("Replace pending activation");
+    await visible("Stash Pro activation confirmed.");
     const calls = request.mock.calls.filter(
         ([, options]) => options?.method === "POST",
     );
     expect(activation.inputs).toEqual([
-        { productKey },
-        { productKey, replacePending: true },
+        { productKey: PRODUCT_KEY },
+        { productKey: PRODUCT_KEY, replacePending: true },
     ]);
     expect(
         calls.every(
-            ([, options]) => !String(options?.body).includes(productKey),
+            ([, options]) => !String(options?.body).includes(PRODUCT_KEY),
         ),
     ).toBe(true);
     expect(calls[1][1]?.headers).toMatchObject({
         "x-portal-csrf-token": "service-csrf",
     });
-    expect(
-        document.querySelector<HTMLInputElement>('input[name="productKey"]')
-            ?.value,
-    ).toBe("");
-    expect(cached()).not.toContain(productKey);
+    expect(document.querySelector('input[name="productKey"]')).toBeNull();
+    expect(cached()).not.toContain(PRODUCT_KEY);
 });
 
 it("retains a masked activation draft after CSRF failure and removes it when access is revoked", async () => {
@@ -332,13 +334,15 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
                   },
                   403,
               )
-            : response(pro),
+            : response(REVOKED_PRO_STATUS),
     );
     const activation = mockProActivation(request);
     await render(<ProPanel />);
-    await visible("Remote backups");
-    await input("productKey", productKey);
+    await visible("Needs attention");
+    await click("Enter product key");
+    await input("productKey", PRODUCT_KEY);
     await activation.click("Activate Stash Pro");
+    await visible("security token");
     expect(
         document.querySelector<HTMLInputElement>('input[name="productKey"]')
             ?.type,
@@ -346,9 +350,8 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
     expect(
         document.querySelector<HTMLInputElement>('input[name="productKey"]')
             ?.value,
-    ).toBe(productKey);
-    expect(container.textContent).toContain("security token");
-    expect(cached()).not.toContain(productKey);
+    ).toBe(PRODUCT_KEY);
+    expect(cached()).not.toContain(PRODUCT_KEY);
     revoked = true;
     await activation.click("Activate Stash Pro");
     expect(container.textContent).toContain(
@@ -360,14 +363,14 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
 
 it("shows Pro status without a product key input on remote HTTP", async () => {
     vi.stubGlobal("location", new URL("http://stash.example.test"));
-    const request = vi.fn(async (_url: string) => response(pro));
+    const request = vi.fn(async (_url: string) => response(REVOKED_PRO_STATUS));
     vi.stubGlobal("fetch", request);
     await render(<ProPanel />);
     await visible(
         "Open Stash over HTTPS or on localhost to activate Stash Pro",
     );
 
-    expect(container.textContent).toContain("Remote backups");
+    expect(container.textContent).toContain("Needs attention");
     expect(container.querySelector('input[name="productKey"]')).toBeNull();
     expect(request.mock.calls.map(([url]) => url)).toEqual([
         "/_core/admin/pro",
@@ -711,20 +714,28 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
     expect(checkbox("Remote backups").getAttribute("aria-disabled")).toBe(
         "true",
     );
-    expect(container.textContent).toContain("The provider was unavailable");
-    expect(container.textContent).toContain(
+    const statuses = container.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="status-cell"] button',
+    );
+    const outcomes = [
+        "The provider was unavailable",
         "The archive exceeds the Stash Pro storage limit. The local backup was saved.",
-    );
-    expect(container.textContent).toContain(
         "The local backup was saved. Enable backup encryption to resume Stash Pro uploads.",
-    );
-    expect(container.textContent).toContain(
         "The local backup was saved. Check this server's trusted certificates and TLS proxy settings before retrying the Pro upload.",
-    );
-    const link = container.querySelector<HTMLAnchorElement>("a[download]");
-    expect(link?.getAttribute("href")).toBe(
+    ];
+    expect(statuses).toHaveLength(outcomes.length);
+
+    // Open each status tooltip with keyboard focus to verify its public message
+    for (const [index, status] of [...statuses].entries()) {
+        await act(async () => status.focus());
+        await visible(outcomes[index]);
+    }
+
+    const archiveLinks = [...container.querySelectorAll("a[download]")];
+    expect(archiveLinks.map((link) => link.getAttribute("href"))).toEqual([
         `/_core/admin/backups/${id}/download`,
-    );
+        `/_core/admin/backups/${modern.id}/download`,
+    ]);
     expect(container.textContent).toContain("Encrypted");
     expect(container.textContent).toContain("Post-quantum encrypted");
 });
@@ -744,7 +755,7 @@ it("recovers from an initial service error without displaying backend text", asy
     expect(container.textContent).not.toContain("/data/application");
     fail = false;
     await click("Try again");
-    await visible("Remote backups");
+    await visible("This instance is connected to Stash Pro.");
 });
 
 it("does not restore Pro data when a late activation response arrives after administrator revocation", async () => {
@@ -756,11 +767,14 @@ it("does not restore Pro data when a late activation response arrives after admi
                 finish = resolve;
             });
 
-        return denied ? response({ code: "denied" }, 403) : response(pro);
+        return denied
+            ? response({ code: "denied" }, 403)
+            : response(REVOKED_PRO_STATUS);
     });
     await render(<ProPanel />);
-    await visible("Remote backups");
-    await input("productKey", productKey);
+    await visible("Needs attention");
+    await click("Enter product key");
+    await input("productKey", PRODUCT_KEY);
     await activation.click("Activate Stash Pro");
     denied = true;
     await act(async () => {
@@ -771,11 +785,15 @@ it("does not restore Pro data when a late activation response arrives after admi
     await visible("administrator access is no longer available");
     await act(async () =>
         finish?.(
-            response({ ...pro, credential: "never-cache-this", productKey }),
+            response({
+                ...pro,
+                credential: "never-cache-this",
+                productKey: PRODUCT_KEY,
+            }),
         ),
     );
     expect(client.getQueryData(["instance-services", "pro"])).toBeUndefined();
-    expect(cached()).not.toContain(productKey);
+    expect(cached()).not.toContain(PRODUCT_KEY);
     expect(container.querySelector('input[name="productKey"]')).toBeNull();
 });
 

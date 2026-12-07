@@ -2,10 +2,8 @@
 
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import { useCallback, useState } from "react";
-
+import { type ReactElement, useCallback, useState } from "react";
 import type { Employment } from "@/lib/income/types";
-
 import { CurrencyField } from "../../wealth/forms/currency-field";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
@@ -14,9 +12,9 @@ import { ABNField, NumberField } from "../../wealth/forms/number-field";
 import { OptionalFields } from "../../wealth/forms/optional-fields";
 import { SelectField } from "../../wealth/forms/select-field";
 import { today } from "../../wealth/forms/values";
-import { employmentStatusMap } from "./employment-status";
+import { employmentStatusMap } from "./status";
 
-const employmentTypeMap = {
+const EMPLOYMENT_TYPE_LABELS = {
     full: "Full time",
     part: "Part time",
     casual: "Casual",
@@ -36,38 +34,14 @@ const WEEKS_PER_PERIOD = {
     month: 52 / 12,
 } as const;
 
-/** Share of a 38-hour week. A day is 7.6 hours, and a month is 52/12 weeks. */
-function proRataPercent(
-    figure: number,
-    unit: "hour" | "day",
-    period: "week" | "fortnight" | "month",
-): number {
-    const fullTime =
-        (unit === "hour" ? FULL_TIME_HOURS_PER_WEEK : FULL_TIME_DAYS_PER_WEEK) *
-        WEEKS_PER_PERIOD[period];
-
-    return (figure / fullTime) * 100;
-}
-
-function formatProRataPercent(percent: number): string {
-    const rounded = Math.round(percent * 10) / 10;
-
-    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-}
-
-type ProRataCasualErrorFields = {
-    figure: string | null;
-    unit: string | null;
-    period: string | null;
-} | null;
-
-export function EmployerFields({
+/** Captures the employer, employment dates and pro-rata settings for a payroll record. */
+export const EmployerFields = ({
     employment,
     employer,
 }: {
     employment?: Employment;
     employer?: Employment["employer"];
-}) {
+}): ReactElement => {
     const [employmentStatus, setEmploymentStatus] = useState<
         Employment["status"]
     >(employment?.status ?? "employed");
@@ -97,11 +71,13 @@ export function EmployerFields({
                         setEmploymentType(value as Employment["type"])
                     }
                 >
-                    {Object.entries(employmentTypeMap).map(([value, label]) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
+                    {Object.entries(EMPLOYMENT_TYPE_LABELS).map(
+                        ([value, label]) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
+                        ),
+                    )}
                 </SelectField>
 
                 <SelectField
@@ -200,15 +176,22 @@ export function EmployerFields({
             </OptionalFields>
         </>
     );
-}
+};
 
-function ProRataHoursFields({
+type ProRataCasualErrorFields = {
+    figure: string | null;
+    unit: string | null;
+    period: string | null;
+} | null;
+
+/** Shows a part-time estimate and collects validation feedback for the three pro-rata controls. */
+const ProRataHoursFields = ({
     employment,
     employmentType,
 }: {
     employment?: Employment;
     employmentType: Employment["type"];
-}) {
+}): ReactElement | null => {
     const [proRataCasualFigure, setProRataCasualFigure] = useState<
         number | null
     >(employment?.proRataCasualHours ?? null);
@@ -218,6 +201,8 @@ function ProRataHoursFields({
     const [proRataCasualPeriod, setProRataCasualPeriod] = useState<
         "week" | "fortnight" | "month" | null
     >(employment?.proRataCasualPeriod ?? "fortnight");
+
+    // Show a percentage only when the figure, unit and period are available
     const proRataShare =
         proRataCasualFigure && proRataCasualUnit && proRataCasualPeriod
             ? proRataPercent(
@@ -232,6 +217,8 @@ function ProRataHoursFields({
             unit: null,
             period: null,
         });
+
+    // Aggregate field feedback while retaining the existing state when a reported message matches
     const reportProRataError = useCallback(
         (key: "figure" | "unit" | "period", message: string | null) => {
             setProRataCasualError((current) => {
@@ -264,7 +251,7 @@ function ProRataHoursFields({
             <FormGrid
                 className={cn(
                     "flex! w-fit grow-0 flex-row items-center gap-1",
-                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
                 )}
             >
                 <NumberField
@@ -294,6 +281,7 @@ function ProRataHoursFields({
                     }
                     suppressErrorMessage={true}
                 />
+
                 <SelectField
                     name="proRataCasualUnit"
                     label="Unit"
@@ -311,6 +299,7 @@ function ProRataHoursFields({
                     suppressErrorMessage={true}
                 >
                     <option value="hour">hours</option>
+
                     <option value="day">days</option>
                 </SelectField>
 
@@ -341,7 +330,9 @@ function ProRataHoursFields({
                     suppressErrorMessage={true}
                 >
                     <option value="week">week</option>
+
                     <option value="fortnight">fortnight</option>
+
                     <option value="month">month</option>
                 </SelectField>
             </FormGrid>
@@ -365,9 +356,14 @@ function ProRataHoursFields({
                 )}
         </div>
     );
-}
+};
 
-function ProRataErrors({ errors }: { errors: ProRataCasualErrorFields }) {
+/** Displays the pro-rata controls’ validation messages through their shared error field. */
+const ProRataErrors = ({
+    errors,
+}: {
+    errors: ProRataCasualErrorFields;
+}): ReactElement | null => {
     const messages = [errors?.figure, errors?.unit, errors?.period].filter(
         (error) => error !== null,
     );
@@ -375,4 +371,38 @@ function ProRataErrors({ errors }: { errors: ProRataCasualErrorFields }) {
     return messages.length > 0 ? (
         <FieldError id="proRataCasualError" message={messages.join(", ")} />
     ) : null;
-}
+};
+
+/**
+ * Compares scheduled hours or days with a full-time schedule over the same period.
+ *
+ * @param figure - The entered work quantity.
+ * @param unit - Whether the quantity is measured in hours or days.
+ * @param period - The cadence used for the quantity.
+ *
+ * @returns The percentage of a 38-hour, five-day full-time schedule.
+ */
+const proRataPercent = (
+    figure: number,
+    unit: "hour" | "day",
+    period: "week" | "fortnight" | "month",
+): number => {
+    const fullTime =
+        (unit === "hour" ? FULL_TIME_HOURS_PER_WEEK : FULL_TIME_DAYS_PER_WEEK) *
+        WEEKS_PER_PERIOD[period];
+
+    return (figure / fullTime) * 100;
+};
+
+/**
+ * Formats the pro-rata estimate to one decimal place if it is fractional.
+ *
+ * @param percent - The unrounded share of the full-time schedule.
+ *
+ * @returns The rounded estimate without a redundant trailing zero.
+ */
+const formatProRataPercent = (percent: number): string => {
+    const rounded = Math.round(percent * 10) / 10;
+
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+};

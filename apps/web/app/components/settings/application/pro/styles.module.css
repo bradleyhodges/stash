@@ -1,0 +1,39 @@
+/* Keep the wordmark on clear sky when the settings column narrows beside the sidebar. */
+.hero {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--radius-2xl, 18px);
+    background: var(--color-kumo-tint);
+}
+
+.introduction {
+    margin: -1rem -1rem 0;
+    padding: 1.5rem 1.5rem clamp(8.5rem, 29cqw, 14rem);
+    border-radius: var(--radius-2xl, 18px) var(--radius-2xl, 18px) 0 0;
+    color: #10131c;
+    background:
+        linear-gradient(to bottom, #e8f1ff 0%, #eff6ff 43%, transparent 70%),
+        url("./art/mountains.webp") center bottom / auto 75% no-repeat,
+        #e8f1ff;
+}
+
+/* Let the panel grow for translated dates, multiline errors and browser zoom. */
+@container (min-width: 48rem) {
+    .hero {
+        grid-template-columns: minmax(0, 1fr) clamp(21rem, 32%, 26rem);
+        min-height: clamp(20rem, 28cqw, 25rem);
+        gap: 2rem;
+        padding: clamp(1.5rem, 2.6cqw, 2.5rem);
+        background:
+            linear-gradient(to bottom, #e8f1ff 0%, transparent 48%),
+            url("./art/mountains.webp") center bottom / 100% auto no-repeat,
+            linear-gradient(#e8f1ff 20%, #c0dbff 60%, #164697);
+    }
+
+    .introduction {
+        margin: 0;
+        padding: 0.5rem 0 7rem 0.75rem;
+        background: none;
+    }
+}

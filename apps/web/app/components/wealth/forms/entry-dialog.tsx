@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
@@ -9,7 +10,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconPlus } from "@tabler/icons-react";
@@ -124,6 +124,7 @@ export function EntryDialog({
     tabsList,
     dialogClassName,
     validate,
+    footerAside = undefined,
 }: {
     title: string | ReactNode;
     description?: ReactNode;
@@ -151,6 +152,7 @@ export function EntryDialog({
     tabsList?: ReactNode;
     dialogClassName?: string;
     validate?: FormValidation;
+    footerAside?: ReactNode | undefined;
 } & EntryDialogControl) {
     const popup = useRef<HTMLDivElement>(null);
     const nested = useContext(NestedDialog);
@@ -315,37 +317,48 @@ export function EntryDialog({
                             dialogBody
                         )}
 
-                        <DialogFooter className="shrink-0 flex-row justify-end border-t border-kumo-line bg-kumo-tint/30 px-5 py-4 sm:px-6">
-                            <Button
-                                ref={feedback.button}
-                                type="button"
-                                variant="secondary"
-                                disabled={pending}
-                                onClick={requestClose}
-                                className={cn(
-                                    "min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]",
-                                    feedback.className,
-                                )}
-                            >
-                                Cancel
-                            </Button>
+                        <DialogFooter
+                            className={cn(
+                                footerAside
+                                    ? "sm:justify-between"
+                                    : "justify-end",
+                                "w-full shrink-0 flex-row items-center border-t border-kumo-line bg-kumo-tint/30 px-5 py-4 sm:px-6",
+                            )}
+                        >
+                            {footerAside}
 
-                            <Button
-                                type="submit"
-                                variant={buttonStyle}
-                                loading={pending}
-                                disabled={submitDisabled}
-                                className="flex min-h-10 min-w-24 flex-row items-center justify-center gap-1 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
-                            >
-                                {pending ? (
-                                    <>
-                                        <Spinner className="size-3 text-kumo-subtle" />
-                                        <span>Saving…</span>
-                                    </>
-                                ) : (
-                                    submitLabel
-                                )}
-                            </Button>
+                            <div className="flex flex-row gap-2">
+                                <Button
+                                    ref={feedback.button}
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={pending}
+                                    onClick={requestClose}
+                                    className={cn(
+                                        "min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]",
+                                        feedback.className,
+                                    )}
+                                >
+                                    Cancel
+                                </Button>
+
+                                <Button
+                                    type="submit"
+                                    variant={buttonStyle}
+                                    loading={pending}
+                                    disabled={submitDisabled}
+                                    className="flex min-h-10 min-w-24 flex-row items-center justify-center gap-1 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
+                                >
+                                    {pending ? (
+                                        <>
+                                            <Spinner className="size-3 text-kumo-subtle" />
+                                            <span>Saving…</span>
+                                        </>
+                                    ) : (
+                                        submitLabel
+                                    )}
+                                </Button>
+                            </div>
                         </DialogFooter>
                     </form>
                 </DialogContent>

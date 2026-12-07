@@ -13,6 +13,21 @@ import {
     Section,
     Text,
 } from "@react-email/components";
+import type { ReactElement } from "react";
+
+const TEXT_COLOUR = "#152238";
+
+const MUTED_TEXT_COLOUR = "#637083";
+
+const BRAND_COLOUR = "#114df7";
+
+const BORDER_COLOUR = "#e6eaf0";
+
+const SMALL_TEXT_STYLE = {
+    fontSize: "14px",
+    lineHeight: "21px",
+    color: MUTED_TEXT_COLOUR,
+};
 
 interface DigestEmail {
     month: string;
@@ -27,6 +42,7 @@ interface DigestEmail {
     purchases: { name: string; amount: string; date: string }[];
     coverage: string;
 }
+
 export interface NotificationEmailProps {
     application: string;
     title: string;
@@ -35,64 +51,158 @@ export interface NotificationEmailProps {
     preferencesUrl: string;
     digest?: DigestEmail;
 }
-const ink = "#152238",
-    muted = "#637083",
-    blue = "#114df7",
-    line = "#e6eaf0";
-const small = { fontSize: "14px", lineHeight: "21px", color: muted };
 
-function WealthSummary({
-    items,
-}: {
-    items: NonNullable<DigestEmail["wealthSummary"]>;
-}) {
+/** Table-based layout and inline styles keep the digest readable in Outlook and mobile clients. */
+export const NotificationEmail = ({
+    application,
+    title,
+    body,
+    url,
+    preferencesUrl,
+    digest,
+}: NotificationEmailProps): ReactElement => {
     return (
-        <Section style={{ marginBottom: "12px" }}>
-            {items.map((item, index) => (
-                <Row key={item.name}>
-                    <Column
+        <Html lang="en">
+            <Head />
+
+            <Preview>
+                {digest
+                    ? `${digest.month}: ${digest.spend} spent. ${digest.change}`
+                    : body}
+            </Preview>
+
+            <Body
+                style={{
+                    backgroundColor: "#f3f5f9",
+                    fontFamily: "Arial, Helvetica, sans-serif",
+                    color: TEXT_COLOUR,
+                    margin: 0,
+                    padding: "28px 12px",
+                }}
+            >
+                <Container
+                    style={{
+                        maxWidth: "600px",
+                        backgroundColor: "#ffffff",
+                        borderRadius: "16px",
+                        border: `1px solid ${BORDER_COLOUR}`,
+                        overflow: "hidden",
+                    }}
+                >
+                    <Section
                         style={{
-                            fontSize: "14px",
-                            fontWeight: index === 0 ? 700 : 400,
-                            padding: "10px 12px 10px 0",
-                            verticalAlign: "top",
+                            padding: "28px 28px 20px",
+                            borderTop: `4px solid ${BRAND_COLOUR}`,
                         }}
-                    >
-                        {item.name}
-                    </Column>
-                    <Column
-                        align="right"
-                        style={{ padding: "8px 0", verticalAlign: "top" }}
                     >
                         <Text
                             style={{
-                                fontSize: index === 0 ? "26px" : "16px",
-                                lineHeight: index === 0 ? "32px" : "24px",
+                                margin: "0 0 24px",
+                                fontSize: "18px",
                                 fontWeight: 700,
+                                color: BRAND_COLOUR,
+                            }}
+                        >
+                            {application}
+                        </Text>
+
+                        {digest && (
+                            <Text
+                                style={{
+                                    ...SMALL_TEXT_STYLE,
+                                    margin: "0 0 8px",
+                                }}
+                            >
+                                {digest.month} · Your monthly review
+                            </Text>
+                        )}
+
+                        <Heading
+                            as="h1"
+                            style={{
+                                fontSize: "28px",
+                                lineHeight: "34px",
+                                letterSpacing: "-0.7px",
+                                margin: "0 0 12px",
+                            }}
+                        >
+                            {title}
+                        </Heading>
+
+                        <Text
+                            style={{
+                                ...SMALL_TEXT_STYLE,
+                                fontSize: "15px",
+                                lineHeight: "24px",
                                 margin: 0,
                             }}
                         >
-                            {item.amount}
+                            {body}
                         </Text>
-                        {item.change && (
+                    </Section>
+
+                    {digest && <DigestSections digest={digest} />}
+
+                    <Section style={{ padding: "24px 28px 28px" }}>
+                        <Button
+                            href={url}
+                            style={{
+                                backgroundColor: BRAND_COLOUR,
+                                color: "#ffffff",
+                                fontSize: "14px",
+                                fontWeight: 600,
+                                padding: "13px 20px",
+                                borderRadius: "8px",
+                                textDecoration: "none",
+                            }}
+                        >
+                            {digest ? "Explore your month" : "Open Stash"}
+                        </Button>
+
+                        {digest && (
                             <Text
                                 style={{
-                                    ...small,
-                                    fontSize: "12px",
-                                    margin: 0,
+                                    ...SMALL_TEXT_STYLE,
+                                    margin: "20px 0 0",
                                 }}
                             >
-                                {item.change}
+                                {digest.coverage}
                             </Text>
                         )}
-                    </Column>
-                </Row>
-            ))}
-        </Section>
-    );
-}
+                    </Section>
 
-function DigestSections({ digest }: { digest: DigestEmail }) {
+                    <Section
+                        style={{
+                            backgroundColor: "#fafbfc",
+                            borderTop: `1px solid ${BORDER_COLOUR}`,
+                            padding: "18px 28px",
+                        }}
+                    >
+                        <Text style={{ ...SMALL_TEXT_STYLE, margin: 0 }}>
+                            Sent because you enabled notifications in{" "}
+                            {application}.<br />
+                            <Link
+                                href={preferencesUrl}
+                                style={{ color: BRAND_COLOUR }}
+                            >
+                                Manage notifications or unsubscribe
+                            </Link>
+                        </Text>
+                    </Section>
+                </Container>
+            </Body>
+        </Html>
+    );
+};
+
+/**
+ * Shows the monthly totals and lists when their source data is available.
+ *
+ * @param props - The formatted monthly digest.
+ *
+ * @returns The report sections between the email introduction and call to action.
+ */
+const DigestSections = ({ digest }: { digest: DigestEmail }): ReactElement => {
     return (
         <Section style={{ padding: "0 28px" }}>
             <Section
@@ -103,9 +213,10 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                     border: "1px solid #dfe7ff",
                 }}
             >
-                <Text style={{ ...small, margin: "0 0 8px" }}>
+                <Text style={{ ...SMALL_TEXT_STYLE, margin: "0 0 8px" }}>
                     Wealth · AUD
                 </Text>
+
                 {digest.wealthSummary ? (
                     <WealthSummary items={digest.wealthSummary} />
                 ) : (
@@ -121,6 +232,7 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                         {digest.wealth}
                     </Heading>
                 )}
+
                 {!digest.wealthSummary?.[0]?.change && (
                     <Text
                         style={{
@@ -132,14 +244,17 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                         {digest.change}
                     </Text>
                 )}
-                <Text style={{ ...small, margin: 0 }}>
+
+                <Text style={{ ...SMALL_TEXT_STYLE, margin: 0 }}>
                     {digest.wealthCaption}
                 </Text>
             </Section>
+
             <Section style={{ padding: "24px 0" }}>
-                <Text style={{ ...small, margin: "0 0 6px" }}>
+                <Text style={{ ...SMALL_TEXT_STYLE, margin: "0 0 6px" }}>
                     Spending · AUD
                 </Text>
+
                 <Heading
                     as="h2"
                     style={{
@@ -149,10 +264,12 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                 >
                     {digest.spend}
                 </Heading>
-                <Text style={{ ...small, margin: 0 }}>
+
+                <Text style={{ ...SMALL_TEXT_STYLE, margin: 0 }}>
                     {digest.spendCaption}
                 </Text>
             </Section>
+
             {!!digest.categories.length && (
                 <Section>
                     <Heading
@@ -164,6 +281,7 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                     >
                         Where your money went
                     </Heading>
+
                     {digest.categories.map((item) => (
                         <Section
                             key={item.name}
@@ -178,6 +296,7 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                                 >
                                     {item.name}
                                 </Column>
+
                                 <Column
                                     align="right"
                                     style={{
@@ -189,6 +308,7 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                                     {item.amount}
                                 </Column>
                             </Row>
+
                             <table
                                 role="presentation"
                                 width="100%"
@@ -208,7 +328,8 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                                                 style={{
                                                     width: `${Math.max(1, Math.min(100, item.share))}%`,
                                                     height: "6px",
-                                                    backgroundColor: blue,
+                                                    backgroundColor:
+                                                        BRAND_COLOUR,
                                                     borderRadius: "4px",
                                                 }}
                                             />
@@ -220,14 +341,16 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                     ))}
                 </Section>
             )}
+
             {!!digest.merchants.length && (
                 <Section>
                     <Hr
                         style={{
-                            borderColor: line,
+                            borderColor: BORDER_COLOUR,
                             margin: "24px 0",
                         }}
                     />
+
                     <Heading
                         as="h2"
                         style={{
@@ -237,17 +360,19 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                     >
                         Your top merchants
                     </Heading>
+
                     {digest.merchants.map((item, i) => (
                         <Row key={item.name}>
                             <Column
                                 style={{
-                                    ...small,
+                                    ...SMALL_TEXT_STYLE,
                                     width: "24px",
                                     padding: "7px 0",
                                 }}
                             >
                                 {i + 1}
                             </Column>
+
                             <Column
                                 style={{
                                     fontSize: "14px",
@@ -256,6 +381,7 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                             >
                                 {item.name}
                             </Column>
+
                             <Column
                                 align="right"
                                 style={{
@@ -270,14 +396,16 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                     ))}
                 </Section>
             )}
+
             {!!digest.purchases.length && (
                 <Section>
                     <Hr
                         style={{
-                            borderColor: line,
+                            borderColor: BORDER_COLOUR,
                             margin: "24px 0",
                         }}
                     />
+
                     <Heading
                         as="h2"
                         style={{
@@ -287,6 +415,7 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                     >
                         The bigger purchases
                     </Heading>
+
                     {digest.purchases.map((item, i) => (
                         // The email renderer emits one HTML snapshot, so identical purchases never reconcile across renders.
                         // react-doctor-disable-next-line no-array-index-as-key
@@ -303,9 +432,14 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
                                 }}
                             >
                                 {item.name}
+
                                 <br />
-                                <span style={small}>{item.date}</span>
+
+                                <span style={SMALL_TEXT_STYLE}>
+                                    {item.date}
+                                </span>
                             </Column>
+
                             <Column
                                 align="right"
                                 style={{
@@ -322,130 +456,57 @@ function DigestSections({ digest }: { digest: DigestEmail }) {
             )}
         </Section>
     );
-}
+};
 
-/** Table-based layout and inline styles keep the digest readable in Outlook and mobile clients. */
-export function NotificationEmail({
-    application,
-    title,
-    body,
-    url,
-    preferencesUrl,
-    digest,
-}: NotificationEmailProps) {
+const WealthSummary = ({
+    items,
+}: {
+    items: NonNullable<DigestEmail["wealthSummary"]>;
+}): ReactElement => {
     return (
-        <Html lang="en">
-            <Head />
-            <Preview>
-                {digest
-                    ? `${digest.month}: ${digest.spend} spent. ${digest.change}`
-                    : body}
-            </Preview>
-            <Body
-                style={{
-                    backgroundColor: "#f3f5f9",
-                    fontFamily: "Arial, Helvetica, sans-serif",
-                    color: ink,
-                    margin: 0,
-                    padding: "28px 12px",
-                }}
-            >
-                <Container
-                    style={{
-                        maxWidth: "600px",
-                        backgroundColor: "#ffffff",
-                        borderRadius: "16px",
-                        border: `1px solid ${line}`,
-                        overflow: "hidden",
-                    }}
-                >
-                    <Section
+        <Section style={{ marginBottom: "12px" }}>
+            {items.map((item, index) => (
+                <Row key={item.name}>
+                    <Column
                         style={{
-                            padding: "28px 28px 20px",
-                            borderTop: `4px solid ${blue}`,
+                            fontSize: "14px",
+                            fontWeight: index === 0 ? 700 : 400,
+                            padding: "10px 12px 10px 0",
+                            verticalAlign: "top",
                         }}
+                    >
+                        {item.name}
+                    </Column>
+
+                    <Column
+                        align="right"
+                        style={{ padding: "8px 0", verticalAlign: "top" }}
                     >
                         <Text
                             style={{
-                                margin: "0 0 24px",
-                                fontSize: "18px",
+                                fontSize: index === 0 ? "26px" : "16px",
+                                lineHeight: index === 0 ? "32px" : "24px",
                                 fontWeight: 700,
-                                color: blue,
-                            }}
-                        >
-                            {application}
-                        </Text>
-                        {digest && (
-                            <Text
-                                style={{
-                                    ...small,
-                                    margin: "0 0 8px",
-                                }}
-                            >
-                                {digest.month} · Your monthly review
-                            </Text>
-                        )}
-                        <Heading
-                            as="h1"
-                            style={{
-                                fontSize: "28px",
-                                lineHeight: "34px",
-                                letterSpacing: "-0.7px",
-                                margin: "0 0 12px",
-                            }}
-                        >
-                            {title}
-                        </Heading>
-                        <Text
-                            style={{
-                                ...small,
-                                fontSize: "15px",
-                                lineHeight: "24px",
                                 margin: 0,
                             }}
                         >
-                            {body}
+                            {item.amount}
                         </Text>
-                    </Section>
-                    {digest && <DigestSections digest={digest} />}
-                    <Section style={{ padding: "24px 28px 28px" }}>
-                        <Button
-                            href={url}
-                            style={{
-                                backgroundColor: blue,
-                                color: "#ffffff",
-                                fontSize: "14px",
-                                fontWeight: 600,
-                                padding: "13px 20px",
-                                borderRadius: "8px",
-                                textDecoration: "none",
-                            }}
-                        >
-                            {digest ? "Explore your month" : "Open Stash"}
-                        </Button>
-                        {digest && (
-                            <Text style={{ ...small, margin: "20px 0 0" }}>
-                                {digest.coverage}
+
+                        {item.change && (
+                            <Text
+                                style={{
+                                    ...SMALL_TEXT_STYLE,
+                                    fontSize: "12px",
+                                    margin: 0,
+                                }}
+                            >
+                                {item.change}
                             </Text>
                         )}
-                    </Section>
-                    <Section
-                        style={{
-                            backgroundColor: "#fafbfc",
-                            borderTop: `1px solid ${line}`,
-                            padding: "18px 28px",
-                        }}
-                    >
-                        <Text style={{ ...small, margin: 0 }}>
-                            Sent because you enabled notifications in{" "}
-                            {application}.<br />
-                            <Link href={preferencesUrl} style={{ color: blue }}>
-                                Manage notifications or unsubscribe
-                            </Link>
-                        </Text>
-                    </Section>
-                </Container>
-            </Body>
-        </Html>
+                    </Column>
+                </Row>
+            ))}
+        </Section>
     );
-}
+};

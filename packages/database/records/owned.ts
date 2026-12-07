@@ -54,20 +54,22 @@ interface OwnedRecords {
 
 type OwnedTable = keyof OwnedRecords;
 
-export function unavailable(): never {
+/** Uses the same response for unavailable, deleted and inaccessible records. */
+export const unavailable = (): never => {
     throw new DomainError(
         "This record is unavailable or no longer exists.",
         404,
     );
-}
+};
 
 /** The table allowlist is internal; a URL can never select an arbitrary table. */
-export async function ownedRecord<T extends OwnedTable>(
+export const ownedRecord = async <T extends OwnedTable>(
     db: DatabaseClient,
     table: T,
     user: string,
     id: string,
-): Promise<OwnedRecords[T]> {
+): Promise<OwnedRecords[T]> => {
+    // Each explicit projection applies the owner predicate before the row is returned
     const projections = {
         property: sql`select t."id", t."deleted_at", t."loan1_linked_liability", t."loan2_linked_liability", t."loan3_linked_liability", t."loan4_linked_liability", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."is_primary_residence", t."cover_photo_path", t."address_line_1", t."address_line_2", t."address_city", t."address_state", t."address_postcode", t."move_in_date", t."move_out_date", t."au_realestate_property_id" from stash."property" t where t."user" = ${user} and t.id = ${id} limit 2`,
         vehicle: sql`select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition", t."image" from stash."vehicle" t where t."user" = ${user} and t.id = ${id} limit 2`,
@@ -82,6 +84,7 @@ export async function ownedRecord<T extends OwnedTable>(
         super_account: sql`select t."id", t."name", t."currency", t."balance", t."balance_date" from stash."super_account" t where t."user" = ${user} and t.id = ${id} limit 2`,
         stripe_connection: sql`select t."id", t."remote_id", t."name", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."failure_count", t."next_sync_at", t."lease_until" from stash."stripe_connection" t where t."user" = ${user} and t.id = ${id} limit 2`,
     };
+
     let row: OwnedRecords[T] | null;
     try {
         const result = await queryDtoPage<OwnedRecords[T]>(
@@ -93,6 +96,7 @@ export async function ownedRecord<T extends OwnedTable>(
             throw new Error("database_expected_unique_row");
         row = result.data[0] ?? null;
     } catch (error) {
+        // Treat a malformed database identifier like an unavailable record
         if (
             error &&
             typeof error === "object" &&
@@ -100,9 +104,11 @@ export async function ownedRecord<T extends OwnedTable>(
             error.code === "22P02"
         )
             unavailable();
+
         throw error;
     }
+
     if (!row || ("deleted_at" in row && row.deleted_at)) unavailable();
 
     return row;
-}
+};

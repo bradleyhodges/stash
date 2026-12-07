@@ -1,6 +1,6 @@
 "use client";
 import type { TransactionSelection } from "@repo/database/transactions/filters";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { IconSearch, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 
@@ -126,7 +126,7 @@ export function TransactionFilters({
                                 preset: undefined,
                             });
                         }}
-                        className="min-w-0 bg-white text-base font-semibold! data-placeholder:text-muted-foreground"
+                        className="min-w-0 bg-white text-base font-semibold data-placeholder:text-muted-foreground"
                     >
                         Clear filters
                     </Button>
@@ -176,7 +176,7 @@ function TransactionSearch({
                                     <IconSearch className="size-4" stroke={2} />
                                 }
                                 shape="square"
-                                className="group flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent! p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50! not-disabled:hover:text-primary!"
+                                className="group flex h-8 w-11 items-center justify-center rounded-l-none rounded-r-[9px] border-0 bg-transparent p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50 not-disabled:hover:text-primary"
                             />
                         </div>
                     }

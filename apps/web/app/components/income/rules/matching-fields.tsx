@@ -1,9 +1,9 @@
+import type { ReactElement } from "react";
 import type {
     IncomeReceipt,
     IncomeRule,
     IncomeRuleInput,
 } from "@/lib/income/types";
-
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { SelectField } from "../../wealth/forms/select-field";
@@ -16,14 +16,16 @@ interface MatchingFieldsProps {
     onProviderChange: (value: "bank" | "stripe") => void;
     onFieldChange: (value: IncomeRuleInput["field"]) => void;
 }
-export function MatchingFields({
+
+/** Provides the matching fields supported by the selected receipt provider. */
+export const MatchingFields = ({
     provider,
     field,
     rule,
     receipt,
     onProviderChange,
     onFieldChange,
-}: MatchingFieldsProps) {
+}: MatchingFieldsProps): ReactElement => {
     return (
         <>
             {" "}
@@ -36,8 +38,10 @@ export function MatchingFields({
                     }}
                 >
                     <option value="bank">Bank feed</option>
+
                     <option value="stripe">Stripe</option>
                 </SelectField>
+
                 <SelectField
                     label="Match on"
                     value={field}
@@ -46,11 +50,13 @@ export function MatchingFields({
                     }
                 >
                     <option value="description">Description</option>
+
                     {provider === "stripe" && (
                         <>
                             <option value="customerId">
                                 Stripe customer ID
                             </option>
+
                             <option value="metadata">Stripe metadata</option>
                         </>
                     )}
@@ -78,8 +84,10 @@ export function MatchingFields({
                     }
                 >
                     <option value="contains">Contains</option>
+
                     <option value="exact">Equals</option>
                 </SelectField>
+
                 <Field
                     key={`pattern:${field}`}
                     name="pattern"
@@ -104,4 +112,4 @@ export function MatchingFields({
             </FormGrid>
         </>
     );
-}
+};

@@ -4,7 +4,7 @@ import {
     SidebarHeader,
     SidebarProvider,
     SidebarTrigger,
-} from "@repo/design-system/components/kumo/components/sidebar";
+} from "@repo/design-system/components/sidebar";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

@@ -5,20 +5,37 @@ import { DomainError } from "../query";
 import { inTransaction } from "../transaction";
 import { captureSnapshot, wealthToday } from "./snapshots";
 
+const DEFAULT_SNAPSHOT_BATCH_SIZE = 100;
+const MAX_SNAPSHOT_BATCH_SIZE = 500;
+const SNAPSHOT_BATCH_TIMEOUT_MS = 35_000;
+
+type SnapshotBatchResult = { captured: number; failed: number; status: string };
+
 /** Bounded, per-user snapshot transactions allow independent workers without duplicate captures. */
-export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
-    if (!Number.isInteger(limit) || limit < 1 || limit > 500)
+export const captureDailySnapshots = async (
+    signal: AbortSignal,
+    limit: number = DEFAULT_SNAPSHOT_BATCH_SIZE,
+): Promise<SnapshotBatchResult> => {
+    if (
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > MAX_SNAPSHOT_BATCH_SIZE
+    )
         throw new Error("Invalid snapshot batch limit");
-    let captured = 0,
-        failed = 0;
+
+    let captured = 0;
+    let failed = 0;
     const date = wealthToday();
     const monthly = date.endsWith("-01");
     const attemptedOwners: string[] = [];
     let deferred = false;
-    const deadline = Date.now() + 35000;
-    for (let i = 0; i < limit; i++) {
+    const deadline = Date.now() + SNAPSHOT_BATCH_TIMEOUT_MS;
+
+    // Bound each batch and release the owner's lock before selecting the next account
+    for (let attempt = 0; attempt < limit; attempt++) {
         signal.throwIfAborted();
         if (Date.now() >= deadline) break;
+
         const outcome = await inTransaction(async (sql) => {
             signal.throwIfAborted();
             const currency = await readReportingCurrencyInTransaction(sql);
@@ -40,9 +57,11 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
                 order by j.last_attempt_at nulls first,u.id limit 1 for update of u skip locked`;
             signal.throwIfAborted();
             if (!owner) return null;
+
             attemptedOwners.push(owner.id);
             let code: string | null = null;
             try {
+                // Keep selection and the outcome while a failed snapshot rolls back independently
                 const snapshotOutcome = await sql.savepoint(async (child) => {
                     signal.throwIfAborted();
                     const [lock] = await child<
@@ -75,6 +94,7 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
                           ? error.code
                           : "snapshot_failed";
             }
+
             signal.throwIfAborted();
             const status = code ? "failed" : "complete";
             await sql`insert into stash.wealth_snapshot_job("user",last_attempt_at,snapshot_date,status,error_code) values(${owner.id},now(),${date},${status},${code})
@@ -83,6 +103,7 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
 
             return status;
         }, "repeatable read");
+
         if (outcome === "rollover")
             return { captured, failed, status: "pending" };
         if (!outcome)
@@ -97,4 +118,4 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
     }
 
     return { captured, failed, status: "pending" };
-}
+};

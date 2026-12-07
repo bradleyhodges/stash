@@ -1,6 +1,6 @@
 import dayjs from "@repo/dayjs";
 import { Badge } from "@repo/design-system/components/badge";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
@@ -115,7 +115,7 @@ export const JobSchedulesRow = ({
                         >
                             <IconChevronsRight stroke={2} className="size-5" />
 
-                            <span className="-mr-[56px] w-[52px] text-sm opacity-0 transition-all duration-200 group-hover/button:mr-0 group-hover/button:opacity-100">
+                            <span className="-mr-14 w-13 text-sm opacity-0 transition-all duration-200 group-hover/button:mr-0 group-hover/button:opacity-100">
                                 Run now
                             </span>
                         </Button>

@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { MergePayeeDialog } from "../../app/components/wealth/payees/merge-payee-dialog";
+import { MergePayeeDialog } from "../../app/components/wealth/payees/merge-dialog";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), save: vi.fn() }));
 vi.mock("@repo/design-system/fonts", () => ({

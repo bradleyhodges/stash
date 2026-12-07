@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconArrowUpRight } from "@tabler/icons-react";
@@ -369,7 +369,7 @@ export const SpendingPanel = ({
                     >
                         <Button
                             variant="ghost"
-                            className="group/button h-8! min-h-0! w-full items-center justify-center gap-1 py-0.5! text-center hover:bg-primary/10! hover:text-primary!"
+                            className="group/button h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center hover:bg-primary/10 hover:text-primary"
                         >
                             View transactions
                             <IconArrowRight

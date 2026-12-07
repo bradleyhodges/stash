@@ -1,5 +1,4 @@
 import { render, toPlainText } from "@react-email/components";
-
 import {
     NotificationEmail,
     type NotificationEmailProps,
@@ -7,27 +6,50 @@ import {
 
 export type { NotificationEmailProps } from "./templates/notification";
 
-export async function renderNotification(props: NotificationEmailProps) {
+const RESEND_EMAILS_URL = "https://api.resend.com/emails";
+
+type NotificationContent = { html: string; text: string };
+
+/**
+ * Renders both email representations from the same React Email template.
+ *
+ * @param props - The message and optional monthly digest shown in the email.
+ *
+ * @returns HTML and the corresponding plain text for clients without HTML.
+ */
+export const renderNotification = async (
+    props: NotificationEmailProps,
+): Promise<NotificationContent> => {
     const html = await render(<NotificationEmail {...props} />);
 
     return { html, text: toPlainText(html) };
-}
+};
 
-/** Use the existing Resend provider with an abortable request and a durable delivery key. */
-export async function sendNotificationEmail(
-    input: {
-        token: string;
-        from: string;
-        to: string;
-        id: string;
-        props: NotificationEmailProps;
-        signal: AbortSignal;
-    },
+type SendNotificationEmailInput = {
+    token: string;
+    from: string;
+    to: string;
+    id: string;
+    props: NotificationEmailProps;
+    signal: AbortSignal;
+};
+
+/**
+ * Submits a notification to Resend under the durable delivery ID.
+ *
+ * @param input - Credentials, address, delivery ID, message and cancellation signal.
+ * @param request - The HTTP implementation used to reach Resend.
+ *
+ * @returns The response so the delivery worker can classify the provider outcome.
+ */
+export const sendNotificationEmail = async (
+    input: SendNotificationEmailInput,
     request: typeof fetch = fetch,
-) {
+): Promise<Response> => {
     const content = await renderNotification(input.props);
 
-    return request("https://api.resend.com/emails", {
+    // Keep the bearer token on the Resend endpoint and reuse the same delivery key across attempts
+    return request(RESEND_EMAILS_URL, {
         method: "POST",
         redirect: "error",
         signal: input.signal,
@@ -43,4 +65,4 @@ export async function sendNotificationEmail(
             ...content,
         }),
     });
-}
+};

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-
 import { getDatabase } from "@repo/database/drizzle/client";
 import {
     application_auditInStash as audits,
@@ -15,13 +14,13 @@ import {
 import {
     getInstanceConfig,
     getStoredInstanceConfig,
+    type StoredInstanceConfig,
 } from "@repo/database/instance-config";
 import { applyEnvironmentOverrides } from "@repo/database/instance-config/resolve";
 import type { InstanceConfig } from "@repo/database/instance-config/schema";
 import { count, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import type { z } from "zod/v4";
-
 import {
     enabled,
     notificationConfigPatch,
@@ -29,12 +28,13 @@ import {
 } from "./configuration";
 import { NotificationError } from "./errors";
 import { enqueueNotification } from "./repository/delivery";
-import { buildDigest } from "./repository/digest";
 import { runQuery } from "./repository/query";
 import { saveAdmin, saveUser } from "./repository/settings";
 import {
+    type ApplicationSettings,
     type adminCommand,
     type Channel,
+    type NotificationPreferences,
     type notificationCommand,
     preferencesSchema,
 } from "./schemas";
@@ -42,8 +42,20 @@ import { encryptionReady, seal } from "./secrets";
 
 export { enabled } from "./configuration";
 export { NotificationError } from "./errors";
+export { buildDigest as readDigest } from "./repository/digest";
 
-export async function roleFor(userId: string): Promise<"admin" | "user"> {
+const ADMIN_PAGE_SIZE = 50;
+
+const MAX_USER_DEVICES = 10;
+
+const USER_HISTORY_LIMIT = 30;
+
+const ADMIN_DELIVERY_HISTORY_LIMIT = 50;
+
+const ADMIN_AUDIT_HISTORY_LIMIT = 30;
+
+/** Treats accounts without an explicit administrator role as ordinary users. */
+export const roleFor = async (userId: string): Promise<"admin" | "user"> => {
     const db = getDatabase();
     const [row] = await runQuery(
         db
@@ -54,12 +66,29 @@ export async function roleFor(userId: string): Promise<"admin" | "user"> {
     );
 
     return row?.role === "admin" ? "admin" : "user";
-}
-export async function requireAdmin(userId: string) {
+};
+
+/** Rejects a settings operation before reading or mutating administrator data. */
+export const requireAdmin = async (userId: string): Promise<void> => {
     if ((await roleFor(userId)) !== "admin")
         throw new NotificationError("Administrator access required", 403);
-}
-export async function configuration(signal?: AbortSignal) {
+};
+
+type NotificationSecrets = {
+    resendToken: string;
+    twilioAuthToken: string;
+    vapidPrivateKey: string;
+};
+
+type NotificationConfiguration = {
+    config: ApplicationSettings;
+    secrets: NotificationSecrets;
+};
+
+/** Reads effective settings for delivery, including instance environment overrides. */
+export const configuration = async (
+    signal?: AbortSignal,
+): Promise<NotificationConfiguration> => {
     signal?.throwIfAborted();
     const values = await getInstanceConfig();
     signal?.throwIfAborted();
@@ -68,27 +97,24 @@ export async function configuration(signal?: AbortSignal) {
         config: notificationSettings(values),
         secrets: notificationSecrets(values),
     };
-}
-function notificationSecrets(values: InstanceConfig) {
-    return {
-        resendToken: values.notify_email_resend_api_key,
-        twilioAuthToken: values.notify_sms_twilio_auth_token,
-        vapidPrivateKey: values.notify_webpush_vapid_private_key,
-    };
-}
-async function storedConfiguration() {
-    const stored = await getStoredInstanceConfig();
+};
 
-    return {
-        ...stored,
-        config: notificationSettings(stored.values),
-        secrets: notificationSecrets(stored.values),
-    };
-}
-export function secretValue(secrets: Record<string, string>, name: string) {
-    return secrets[name] ?? "";
-}
-export async function preference(userId: string, signal?: AbortSignal) {
+export const secretValue = (
+    secrets: Record<string, string>,
+    name: string,
+): string => secrets[name] ?? "";
+
+type StoredNotificationPreference = {
+    version: number;
+    config: NotificationPreferences;
+    webhook: string | null;
+};
+
+/** Reads saved preferences and supplies schema defaults for a new user. */
+export const preference = async (
+    userId: string,
+    signal?: AbortSignal,
+): Promise<StoredNotificationPreference> => {
     const db = getDatabase();
     const [row] = await runQuery(
         db
@@ -104,8 +130,40 @@ export async function preference(userId: string, signal?: AbortSignal) {
         config: preferencesSchema.parse(row?.config ?? {}),
         webhook: row?.discord_webhook ?? null,
     };
-}
-export async function readUserSettings(userId: string) {
+};
+
+type DeliveryHistory = Pick<
+    typeof deliveries.$inferSelect,
+    | "id"
+    | "channel"
+    | "event"
+    | "status"
+    | "error_code"
+    | "created_at"
+    | "completed_at"
+>;
+
+export type UserNotificationState = {
+    version: number;
+    preferences: NotificationPreferences;
+    discordConfigured: boolean;
+    devices: Pick<
+        typeof subscriptions.$inferSelect,
+        "id" | "label" | "created_at" | "last_used_at" | "endpoint_hash"
+    >[];
+    history: DeliveryHistory[];
+    role: "admin" | "user";
+    providers: Record<Channel, boolean>;
+    vapidPublicKey: string;
+    digestDay: number;
+    digestHour: number;
+    digestEnabled: boolean;
+};
+
+/** Builds the user settings view without provider credentials or device subscriptions. */
+export const readUserSettings = async (
+    userId: string,
+): Promise<UserNotificationState> => {
     const db = getDatabase();
     const [app, prefs, devices, history, role] = await Promise.all([
         configuration(),
@@ -122,7 +180,7 @@ export async function readUserSettings(userId: string) {
                 .from(subscriptions)
                 .where(eq(subscriptions.user, userId))
                 .orderBy(subscriptions.created_at)
-                .limit(10),
+                .limit(MAX_USER_DEVICES),
         ),
         runQuery(
             db
@@ -138,11 +196,12 @@ export async function readUserSettings(userId: string) {
                 .from(deliveries)
                 .where(eq(deliveries.user, userId))
                 .orderBy(desc(deliveries.created_at))
-                .limit(30),
+                .limit(USER_HISTORY_LIMIT),
         ),
         roleFor(userId),
     ]);
 
+    // Until preferences are saved, inherit the instance time zone
     return {
         version: prefs.version,
         preferences: prefs.version
@@ -163,9 +222,42 @@ export async function readUserSettings(userId: string) {
         digestHour: app.config.digestHour,
         digestEnabled: app.config.digestEnabled,
     };
-}
-export async function readAdminSettings(userId: string, page = 1) {
+};
+
+export type AdminSettingsState = {
+    version: number;
+    settings: ApplicationSettings;
+    updatedAt: string;
+    credentials: { resend: boolean; twilio: boolean; push: boolean };
+    encryptionReady: boolean;
+    users: (Pick<
+        typeof usersTable.$inferSelect,
+        "id" | "username" | "name" | "email"
+    > & {
+        isCurrentUser: boolean;
+        role: "admin" | "user";
+    })[];
+    userCount: number;
+    page: number;
+    history: DeliveryHistory[];
+    audit: Pick<typeof audits.$inferSelect, "id" | "action" | "created_at">[];
+    job: Pick<
+        typeof jobs.$inferSelect,
+        | "failures"
+        | "last_finished_at"
+        | "last_started_at"
+        | "processed"
+        | "status"
+    > | null;
+};
+
+/** Builds the administrator view with bounded history and credential presence indicators. */
+export const readAdminSettings = async (
+    userId: string,
+    page: number = 1,
+): Promise<AdminSettingsState> => {
     await requireAdmin(userId);
+
     const db = getDatabase();
     const [app, people, counts, history, audit, jobRows] = await Promise.all([
         storedConfiguration(),
@@ -179,8 +271,8 @@ export async function readAdminSettings(userId: string, page = 1) {
                 })
                 .from(usersTable)
                 .orderBy(usersTable.id)
-                .offset((page - 1) * 50)
-                .limit(50),
+                .offset((page - 1) * ADMIN_PAGE_SIZE)
+                .limit(ADMIN_PAGE_SIZE),
         ),
         runQuery(db.select({ value: count().as("value") }).from(usersTable)),
         runQuery(
@@ -196,7 +288,7 @@ export async function readAdminSettings(userId: string, page = 1) {
                 })
                 .from(deliveries)
                 .orderBy(desc(deliveries.created_at))
-                .limit(50),
+                .limit(ADMIN_DELIVERY_HISTORY_LIMIT),
         ),
         runQuery(
             db
@@ -207,7 +299,7 @@ export async function readAdminSettings(userId: string, page = 1) {
                 })
                 .from(audits)
                 .orderBy(desc(audits.created_at))
-                .limit(30),
+                .limit(ADMIN_AUDIT_HISTORY_LIMIT),
         ),
         runQuery(
             db
@@ -223,6 +315,7 @@ export async function readAdminSettings(userId: string, page = 1) {
                 .limit(1),
         ),
     ]);
+
     const job = jobRows.at(0) ?? null;
     const roles = people.length
         ? await runQuery(
@@ -238,7 +331,7 @@ export async function readAdminSettings(userId: string, page = 1) {
           )
         : [];
 
-    // Use the same effective secrets as delivery while retaining the stored editor values.
+    // Use the same effective secrets as delivery while retaining the stored editor values
     const credentials = notificationSecrets(
         applyEnvironmentOverrides(app.values),
     );
@@ -268,20 +361,26 @@ export async function readAdminSettings(userId: string, page = 1) {
         audit,
         job,
     };
-}
-export async function updateAdminSettings(
+};
+
+/** Applies role changes and versioned provider settings for an administrator. */
+export const updateAdminSettings = async (
     userId: string,
     input: z.infer<typeof adminCommand>,
-) {
+): Promise<void> => {
     await requireAdmin(userId);
+
     if (input.action === "role") {
         await saveAdmin(userId, input);
 
         return;
     }
+
     const app = await storedConfiguration();
     let values: Partial<InstanceConfig>;
+
     if (input.action === "generate_push_keys") {
+        // An existing VAPID key identifies registered browsers and cannot be replaced here
         const effective = await getInstanceConfig();
         if (
             app.secrets.vapidPrivateKey ||
@@ -291,34 +390,42 @@ export async function updateAdminSettings(
                 "Push keys already exist. Keep them to preserve registered devices",
                 409,
             );
+
         const keys = webpush.generateVAPIDKeys();
         values = {
             notify_webpush_vapid_private_key: keys.privateKey,
             notify_webpush_vapid_public_key: keys.publicKey,
         };
     } else {
+        // Leave environment-managed fields out of the persisted editor patch
         values = notificationConfigPatch(input.settings);
         for (const key of Object.keys(values) as (keyof InstanceConfig)[]) {
             if (process.env[`STASH_${key.toUpperCase()}`] !== undefined)
                 delete values[key];
         }
+
         if (input.resendToken !== undefined)
             values.notify_email_resend_api_key = input.resendToken;
         if (input.twilioAuthToken !== undefined)
             values.notify_sms_twilio_auth_token = input.twilioAuthToken;
     }
+
     await saveAdmin(userId, {
         action: "settings",
         version: input.action === "settings" ? input.version : app.version,
         values,
     });
-}
-export async function updateUserSettings(
+};
+
+/** Saves user choices, seals device credentials or queues a requested trial delivery. */
+export const updateUserSettings = async (
     userId: string,
     input: z.infer<typeof notificationCommand>,
-) {
+): Promise<void> => {
     if (input.action === "test") return queueTest(userId, input.channel);
+
     if (input.action === "preferences") {
+        // An omitted webhook keeps the current value; an empty string explicitly clears it
         const current = await preference(userId);
         const webhook =
             input.discordWebhook === undefined
@@ -328,6 +435,7 @@ export async function updateUserSettings(
                   : null;
         if (input.preferences.discord.length && !webhook)
             throw new NotificationError("Add your Discord webhook first");
+
         await saveUser(userId, {
             action: "preferences",
             version: input.version,
@@ -341,6 +449,8 @@ export async function updateUserSettings(
                 "Web push is not enabled by your administrator",
                 409,
             );
+
+        // Send both hashes so the repository can rekey an existing device in place
         await saveUser(userId, {
             action: "subscribe",
             label: input.label,
@@ -356,8 +466,30 @@ export async function updateUserSettings(
             ),
         });
     } else await saveUser(userId, input);
-}
-async function queueTest(userId: string, channel: Channel) {
+};
+
+/** Reads saved editor settings and their version without applying environment overrides. */
+const storedConfiguration = async (): Promise<
+    StoredInstanceConfig & NotificationConfiguration
+> => {
+    const stored = await getStoredInstanceConfig();
+
+    return {
+        ...stored,
+        config: notificationSettings(stored.values),
+        secrets: notificationSecrets(stored.values),
+    };
+};
+
+/** Projects the provider credentials used by the delivery worker. */
+const notificationSecrets = (values: InstanceConfig): NotificationSecrets => ({
+    resendToken: values.notify_email_resend_api_key,
+    twilioAuthToken: values.notify_sms_twilio_auth_token,
+    vapidPrivateKey: values.notify_webpush_vapid_private_key,
+});
+
+/** Queues a test only after the required destination has been registered by the user. */
+const queueTest = async (userId: string, channel: Channel): Promise<void> => {
     const app = await configuration();
     const prefs = await preference(userId);
     if (!enabled(app.config, channel))
@@ -369,8 +501,11 @@ async function queueTest(userId: string, channel: Channel) {
         throw new NotificationError("Save your Discord webhook first");
     if (channel === "sms" && !prefs.config.phone)
         throw new NotificationError("Save your mobile number first");
+
     const db = getDatabase();
     let device: string | undefined;
+
+    // A push test targets only the most recently registered device
     if (channel === "push") {
         const rows = await runQuery(
             db
@@ -383,6 +518,7 @@ async function queueTest(userId: string, channel: Channel) {
         device = rows?.[0]?.id;
         if (!device) throw new NotificationError("Register this browser first");
     }
+
     const queued = await enqueueNotification({
         user: userId,
         channel,
@@ -395,11 +531,7 @@ async function queueTest(userId: string, channel: Channel) {
         },
         device,
     });
+
     if (!queued)
         throw new NotificationError("Daily notification limit reached", 429);
-}
-export const readDigest = buildDigest;
-export type UserNotificationState = Awaited<
-    ReturnType<typeof readUserSettings>
->;
-export type AdminSettingsState = Awaited<ReturnType<typeof readAdminSettings>>;
+};

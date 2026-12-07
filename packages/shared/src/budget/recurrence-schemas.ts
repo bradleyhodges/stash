@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 
-const dates = z
+const exceptionDatesSchema = z
     .array(z.iso.date())
     .max(100)
     .refine(
@@ -8,7 +8,9 @@ const dates = z
         "Use each date once",
     )
     .optional();
+
+/** Persists explicit schedule exceptions as unique civil dates. */
 export const recurrenceExceptionsSchema = {
-    additionalDates: dates,
-    excludedDates: dates,
+    additionalDates: exceptionDatesSchema,
+    excludedDates: exceptionDatesSchema,
 };

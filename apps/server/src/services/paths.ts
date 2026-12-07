@@ -9,14 +9,21 @@ import {
     resolve,
     sep,
 } from "node:path";
-
 import type { Environment } from "../config.js";
 
 export const PRO_STATE_DIRECTORY = "pro";
 
-/** Compare normalized, absolute paths with the filesystem's platform case convention. */
+/**
+ * Checks whether a normalized path is within a directory on the current platform.
+ *
+ * @param parent - The absolute directory path.
+ * @param child - The absolute candidate path.
+ *
+ * @returns Whether the paths are equal or the candidate is a descendant.
+ */
 export const containsPath = (parent: string, child: string): boolean => {
     const fromParent = relative(parent, child);
+
     return (
         fromParent === "" ||
         (!isAbsolute(fromParent) &&
@@ -25,11 +32,20 @@ export const containsPath = (parent: string, child: string): boolean => {
     );
 };
 
-/** Resolve existing ancestors even when the application has yet to create the final directory. */
+/**
+ * Resolves filesystem aliases on the existing part of a path.
+ *
+ * @param path - The path to an existing or planned directory.
+ *
+ * @returns The canonical ancestor with any uncreated segments appended.
+ *
+ * @throws If the filesystem cannot be inspected for a reason other than a missing path.
+ */
 export const canonicalServicePath = (path: string): string => {
     try {
         return realpathSync.native(path);
     } catch (error) {
+        // Walk up only for missing paths and retain other filesystem errors
         const parent = dirname(path);
         if (
             !(
@@ -45,8 +61,24 @@ export const canonicalServicePath = (path: string): string => {
     }
 };
 
-/** Keep persistent state outside the application image and backup output outside captured roots. */
-export const servicePaths = (env: Environment = process.env) => {
+interface ServicePaths {
+    data: string;
+    storage: string;
+    application: string;
+    backups: string;
+}
+
+/**
+ * Resolves the separate directories used by application state, storage and backups.
+ *
+ * @param env - The deployment's data and storage directory settings.
+ *
+ * @returns The absolute service directories.
+ *
+ * @throws {Error} If a configured path is invalid or would overlap another service directory.
+ */
+export const servicePaths = (env: Environment = process.env): ServicePaths => {
+    // Use the managed production data mount unless the deployment supplies an override
     const data = resolve(
         env.STASH_DATA_DIR ??
             (env.NODE_ENV === "production" ? "/data" : ".data"),
@@ -54,13 +86,16 @@ export const servicePaths = (env: Environment = process.env) => {
     const storage = resolve(env.STASH_STORAGE_DIR ?? resolve(data, "storage"));
     const application = resolve(data, "application");
     const backups = resolve(data, "backups");
+
+    // Reject empty settings before any filesystem inspection or service writes
     for (const [key, value] of Object.entries({
         STASH_DATA_DIR: env.STASH_DATA_DIR,
         STASH_STORAGE_DIR: env.STASH_STORAGE_DIR,
     }))
         if (value !== undefined && (!value.trim() || value.includes("\0")))
             throw new Error(`Invalid ${key}`);
-    // Check both configuration spelling and existing aliases before any service writes below them.
+
+    // Compare configured paths and existing filesystem aliases to keep backups outside captured roots
     for (const [dataPath, storagePath, applicationPath, backupsPath] of [
         [data, storage, application, backups],
         [data, storage, application, backups].map(canonicalServicePath),

@@ -8,7 +8,7 @@ import {
     type DragEndEvent,
     type DragStartEvent,
 } from "@dnd-kit/react";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowDown,

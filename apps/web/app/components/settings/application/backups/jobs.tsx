@@ -1,5 +1,5 @@
+import { Button } from "@repo/design-system/components/button";
 import { Dialog, DialogContent } from "@repo/design-system/components/dialog";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import type { JobCommand } from "@repo/shared/jobs/schema";
 import Link from "next/link";

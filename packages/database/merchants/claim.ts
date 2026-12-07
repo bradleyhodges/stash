@@ -5,15 +5,37 @@ import { acceptedCatalogueVersions } from "@repo/txn-merchant";
 import type { Transaction } from "../transaction";
 import type { Json } from "../types/supabase";
 
-/** Bounded housekeeping keeps image licensing and identity retry schedules independent. */
-export async function claimMerchant(
+type ClaimedMerchant = {
+    id: string;
+    name: string | null;
+    descriptor: string;
+    country: string | null;
+    identity: Json;
+    stage: string;
+    attempts: number;
+    researchAttempt: number;
+};
+
+/**
+ * Performs bounded housekeeping and claims one eligible merchant job.
+ *
+ * @param sql - The transaction that locks and leases the queue row.
+ * @param owner - The worker that will hold the lease.
+ * @param c - The claim command and its stage filters.
+ *
+ * @returns The leased merchant and its workflow state, or null if no job is ready.
+ */
+export const claimMerchant = async (
     sql: Transaction,
     owner: string,
     c: Extract<MerchantCommand, { action: "claim" }>,
-) {
+): Promise<ClaimedMerchant | null> => {
+    // Reopen due work and remove expired artwork in limited batches
     await sql`update stash.merchant_enrichment_job set state='pending',stage='identify',research_attempt=0,attempts=0,owner=null,lease_until=null,updated_at=now() where merchant_id in (select q.merchant_id from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where x.identity is null and q.state='idle' and q.available_at<=now() order by q.available_at limit 500 for update of q skip locked)`;
     await sql`delete from stash.merchant_logo where merchant_id in (select merchant_id from stash.merchant_logo where expires_at<=now() limit 500)`;
     await sql`update stash.merchant_enrichment_job set stage='logo',state='pending',attempts=0,available_at=now() where merchant_id in (select q.merchant_id from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where x.identity is not null and q.state='idle' and q.available_at<=now() and not exists(select 1 from stash.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()) order by q.available_at limit 500 for update of q skip locked)`;
+
+    // Skip locked, paused or unmatched jobs before leasing the next candidate
     const [job] = await sql<
         {
             merchant_id: string;
@@ -29,6 +51,8 @@ export async function claimMerchant(
         and (x.identity->>'source' is distinct from 'txn_merchant' or (q.stage='logo' and x.identity->>'domain' is not null))
         order by case q.stage when 'logo' then 0 when 'fallback' then 1 else 2 end,(x.merchant_name is null),q.available_at,q.merchant_id for update of q skip locked limit 1`;
     if (!job) return null;
+
+    // Record the lease before reading the sanitized merchant description for the worker
     await sql`update stash.merchant_enrichment_job set state='processing',owner=${owner},lease_until=now()+interval '4 minutes',last_attempted_at=now(),updated_at=now() where merchant_id=${job.merchant_id}`;
     const [m] = await sql<
         {
@@ -48,9 +72,17 @@ export async function claimMerchant(
         attempts: job.attempts,
         researchAttempt: job.research_attempt,
     };
-}
-export async function prepareBackfill(sql: Transaction) {
+};
+
+/**
+ * Requeues incomplete merchants for backfill while leaving leased jobs in progress.
+ *
+ * @param sql - The transaction applying the queue update.
+ *
+ * @returns True after eligible jobs have been reset.
+ */
+export const prepareBackfill = async (sql: Transaction): Promise<boolean> => {
     await sql`update stash.merchant_enrichment_job q set state='pending',stage=case when x.identity is null then 'identify' else 'logo' end,available_at=now(),attempts=0,research_attempt=0,last_error=null from stash.merchant x where x.id=q.merchant_id and q.state<>'processing' and (x.identity is null or not exists(select 1 from stash.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()))`;
 
     return true;
-}
+};

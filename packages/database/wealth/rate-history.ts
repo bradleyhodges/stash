@@ -58,7 +58,7 @@ const SERIES = {
 export const bundledRateHistory: RateHistoryData = rateHistoryData;
 
 /** Parse quoted RBA CSV fields without accepting malformed or oversized records. */
-function csvRows(csv: string): string[][] {
+const csvRows = (csv: string): string[][] => {
     if (new TextEncoder().encode(csv).byteLength > RATE_HISTORY_MAX_BYTES)
         throw new Error("Rate history exceeds the size limit");
     const rows: string[][] = [];
@@ -106,41 +106,48 @@ function csvRows(csv: string): string[][] {
     if (row.some(Boolean)) rows.push(row);
 
     return rows;
-}
+};
 
-function rbaDate(value: string): string {
+/** Parses the provider's English month labels as ISO dates. */
+const rbaDate = (value: string): string => {
     const match = /^(\d{2})-([A-Z][a-z]{2})-(\d{4})$/.exec(value);
     if (!match) throw new Error("Invalid RBA date");
-    const day = Number(match[1]),
-        month = MONTHS.indexOf(match[2]),
-        year = Number(match[3]);
+
+    const day = Number(match[1]);
+    const month = MONTHS.indexOf(match[2]);
+    const year = Number(match[3]);
     if (month < 0 || year < 1900 || year > 2200)
         throw new Error("Invalid RBA date");
+
+    // Reject dates that JavaScript would otherwise roll into another month
     const date = new Date(Date.UTC(year, month, day));
     if (date.getUTCMonth() !== month || date.getUTCDate() !== day)
         throw new Error("Invalid RBA date");
 
     return date.toISOString().slice(0, 10);
-}
+};
 
-const monthIndex = (date: string) =>
+const monthIndex = (date: string): number =>
     Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
 
 /** Validate the official F5 headers and complete monthly histories, retaining only genuine observations. */
-export function parseRbaRateHistory(
+export const parseRbaRateHistory = (
     csv: string,
     retrievedAt: string,
-): RateHistoryData {
+): RateHistoryData => {
     if (
         !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(retrievedAt) ||
         !Number.isFinite(Date.parse(retrievedAt)) ||
         new Date(retrievedAt).toISOString() !== retrievedAt
     )
         throw new Error("Invalid rate history retrieval timestamp");
+
     const rows = csvRows(csv.replace(/^\uFEFF/, ""));
     const headerIndex = rows.findIndex((row) => row[0] === "Series ID");
     if (headerIndex < 0) throw new Error("Missing RBA series IDs");
-    const metadata = (name: string) => {
+
+    /** Reads a single named metadata row preceding the observations. */
+    const metadata = (name: string): string[] => {
         const matches = rows
             .slice(0, headerIndex + 1)
             .filter((row) => row[0] === name);
@@ -149,10 +156,11 @@ export function parseRbaRateHistory(
 
         return matches[0];
     };
-    const ids = metadata("Series ID"),
-        frequency = metadata("Frequency"),
-        units = metadata("Units"),
-        publication = metadata("Publication date");
+
+    const ids = metadata("Series ID");
+    const frequency = metadata("Frequency");
+    const units = metadata("Units");
+    const publication = metadata("Publication date");
     const result: RateHistoryData = {
         sourceUrl: RBA_RATE_HISTORY_URL,
         retrievedAt,
@@ -170,6 +178,8 @@ export function parseRbaRateHistory(
             },
         },
     };
+
+    // Require the known series, monthly cadence and original rate units before parsing values
     const keys = ["ownerOccupier", "investor"] as const;
     const columns = keys.map((key) => {
         const column = ids.indexOf(SERIES[key].id);
@@ -190,6 +200,8 @@ export function parseRbaRateHistory(
 
         return { key, column };
     });
+
+    // Preserve chronology and reject gaps rather than interpolating missing observations
     let previousDate = "";
     for (const row of rows.slice(headerIndex + 1)) {
         const date = rbaDate(row[0]);
@@ -220,6 +232,7 @@ export function parseRbaRateHistory(
             points.push({ date, rate });
         }
     }
+
     for (const key of keys) {
         const points = result.series[key].points;
         if (points.length < MINIMUM_MONTHS || points.length > MAXIMUM_MONTHS)
@@ -235,18 +248,19 @@ export function parseRbaRateHistory(
     }
 
     return result;
-}
+};
 
 /** Allow corrected observations but never replace complete history with an older or shorter download. */
-export function assertRateHistoryRefresh(
+export const assertRateHistoryRefresh = (
     previous: RateHistoryData,
     next: RateHistoryData,
-): void {
+): void => {
     if (next.publishedAt < previous.publishedAt)
         throw new Error("RBA publication is older than the bundled history");
+
     for (const key of ["ownerOccupier", "investor"] as const) {
-        const before = previous.series[key],
-            after = next.series[key];
+        const before = previous.series[key];
+        const after = next.series[key];
         if (
             after.id !== before.id ||
             after.points.length < before.points.length ||
@@ -256,13 +270,13 @@ export function assertRateHistoryRefresh(
         )
             throw new Error("RBA refresh would shorten the existing history");
     }
-}
+};
 
 /** Bound decoded download bytes even when Content-Length is absent or incorrect. */
-export async function readRateHistoryCsv(
+export const readRateHistoryCsv = async (
     response: Response,
     signal?: AbortSignal,
-): Promise<string> {
+): Promise<string> => {
     if (!response.ok || !response.body) {
         void response.body?.cancel().catch(() => undefined);
         throw new Error("RBA download failed");
@@ -306,4 +320,4 @@ export async function readRateHistoryCsv(
         signal?.removeEventListener("abort", onAbort);
         reader.releaseLock();
     }
-}
+};

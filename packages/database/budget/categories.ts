@@ -37,9 +37,9 @@ export const BUDGET_CATEGORIES: readonly TransactionCategory[] = [
 ];
 
 /** Synced category metadata takes precedence over built-in Budget choices. */
-export function budgetCategoryCatalogue(
+export const budgetCategoryCatalogue = (
     categories: readonly TransactionCategory[],
-): TransactionCategory[] {
+): TransactionCategory[] => {
     return [
         ...new Map(
             [...BUDGET_CATEGORIES, ...categories].map((category) => [
@@ -48,10 +48,10 @@ export function budgetCategoryCatalogue(
             ]),
         ).values(),
     ];
-}
+};
 
 /** Source groups apply only until an item is assigned a transaction category. */
-export function defaultBudgetCategory(source: PlanSource): string {
+export const defaultBudgetCategory = (source: PlanSource): string => {
     switch (source) {
         case "liability":
             return "Loan repayments";
@@ -62,4 +62,4 @@ export function defaultBudgetCategory(source: PlanSource): string {
         default:
             return "Uncategorised";
     }
-}
+};

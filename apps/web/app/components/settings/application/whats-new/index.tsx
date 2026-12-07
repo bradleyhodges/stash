@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import {
     useDismissWhatsNew,
     useWhatsNew,
-} from "@/app/hooks/queries/useWhatsNew";
+} from "@/app/hooks/queries/use-whats-new";
 import { RELEASE_NOTES, selectAutoOpen } from "@/lib/releaseNotes";
 import { WhatsNewDialog } from "./dialog";
 

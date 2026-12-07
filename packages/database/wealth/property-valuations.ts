@@ -8,6 +8,14 @@ import {
 import { DomainError } from "../query";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
 
+const MAX_CLAIM_BATCH = 100;
+const MIN_LEASE_MS = 1000;
+const MAX_LEASE_MS = 3600000;
+const MAX_QUOTE_CLOCK_SKEW_MS = 60000;
+const MISSING_FX_RETRY_MS = 6 * 3600000;
+const MIN_RETRY_MS = 60000;
+const MAX_RETRY_MS = 7 * 86400000;
+
 export interface PropertyValuationClaim {
     id: string;
     userId: string;
@@ -17,21 +25,25 @@ export interface PropertyValuationClaim {
     revision: number;
     previousRateLimitMs: number;
 }
+
 interface ClaimOptions {
     limit: number;
     now: Date;
     leaseMs: number;
     signal?: AbortSignal;
 }
+
 interface CompletionOptions {
     now: Date;
     signal?: AbortSignal;
 }
+
 interface ClaimedProperty {
     valuation_date: string | null;
     valuation_manual_date: string | null;
     valuation_estimate: PropertyValueResponse | null;
 }
+
 type CompletionResult =
     | "updated"
     | "unchanged"
@@ -52,7 +64,7 @@ export const nextPropertyValuationCheck = (now: Date): Date => {
     return result;
 };
 
-/** Reject invalid clocks rather than creating leases that can never expire. */
+/** Require a valid clock so valuation leases can expire. */
 const checkClock = (now: Date, signal?: AbortSignal): void => {
     signal?.throwIfAborted();
     if (!Number.isFinite(now.getTime()))
@@ -106,15 +118,15 @@ export const claimPropertyValuations = async (
     if (
         !Number.isInteger(options.limit) ||
         options.limit < 1 ||
-        options.limit > 100
+        options.limit > MAX_CLAIM_BATCH
     )
         throw new DomainError(
             "Property valuation batch must contain 1 to 100 properties",
         );
     if (
         !Number.isInteger(options.leaseMs) ||
-        options.leaseMs < 1000 ||
-        options.leaseMs > 3600000
+        options.leaseMs < MIN_LEASE_MS ||
+        options.leaseMs > MAX_LEASE_MS
     )
         throw new DomainError(
             "Property valuation lease must last 1 second to 1 hour",
@@ -163,7 +175,10 @@ export const completePropertyValuation = async (
         throw new DomainError(
             "Property estimate does not match the claimed address",
         );
-    if (Date.parse(quote.checkedAt) > options.now.getTime() + 60000)
+    if (
+        Date.parse(quote.checkedAt) >
+        options.now.getTime() + MAX_QUOTE_CLOCK_SKEW_MS
+    )
         throw new DomainError("Property check timestamp is in the future");
 
     return inTransaction(async (sql) => {
@@ -211,7 +226,7 @@ export const completePropertyValuation = async (
                 claim,
                 options,
                 "fx_unavailable",
-                new Date(options.now.getTime() + 6 * 3600000),
+                new Date(options.now.getTime() + MISSING_FX_RETRY_MS),
                 quote,
             );
             return "fx_unavailable";
@@ -250,7 +265,12 @@ export const failPropertyValuation = async (
         throw new DomainError("Invalid property valuation error code");
     if (!Number.isFinite(options.retryAfterMs))
         throw new DomainError("Invalid property valuation retry delay");
-    const delay = Math.max(60000, Math.min(7 * 86400000, options.retryAfterMs));
+
+    const delay = Math.max(
+        MIN_RETRY_MS,
+        Math.min(MAX_RETRY_MS, options.retryAfterMs),
+    );
+
     return inTransaction(async (sql) => {
         let retryAt = new Date(options.now.getTime() + delay);
         const rateLimited =

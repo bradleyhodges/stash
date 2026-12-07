@@ -6,7 +6,7 @@ import {
     PLAN_FREQUENCIES,
 } from "@repo/database/budget/schedule";
 import { Badge } from "@repo/design-system/components/badge";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import {
     Tooltip,
     TooltipContent,

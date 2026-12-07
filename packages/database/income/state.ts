@@ -27,13 +27,15 @@ import {
     unique,
 } from "./queries";
 
-/** Page configuration in PostgreSQL and fetch only selected destinations outside those pages. */
-export async function readIncomePage(
+const MAX_INCOME_RULES = 200;
+
+/** Load one page per income section plus the owned records referenced outside those pages. */
+export const readIncomePage = async (
     db: DatabaseClient,
     user: string,
     page: number,
     limit: number,
-): Promise<IncomeState> {
+): Promise<IncomeState> => {
     const [
         jobs,
         companies,
@@ -134,7 +136,7 @@ export async function readIncomePage(
                 ),
             page,
             limit,
-            200,
+            MAX_INCOME_RULES,
         ),
         incomePage(
             (from, to) =>
@@ -199,6 +201,8 @@ export async function readIncomePage(
         ).then(queryData),
         getInstanceConfig(),
     ]);
+
+    // Load off-page targets and Stripe scopes so existing rules can still be displayed
     const jobIds = rules.rows
         .filter((r) => r.target_type === "employment")
         .map((r) => r.target_id);
@@ -280,6 +284,7 @@ export async function readIncomePage(
                 ),
         ),
     ]);
+
     const selectedJobs = unique([...jobs.rows, ...extraJobs]);
     const selectedRentals = unique([...rentals.rows, ...extraRentals]);
     const selectedStripe = unique([...stripe.rows, ...extraStripe]);
@@ -290,6 +295,8 @@ export async function readIncomePage(
             .filter((r) => r.provider === "bank")
             .map((r) => r.account_id),
     ];
+
+    // Preserve employer and bank account choices already selected by the loaded records
     const [extraCompanies, extraAccounts] = await Promise.all([
         employerReferences(
             db,
@@ -306,6 +313,7 @@ export async function readIncomePage(
                 incomeAccountsQuery(db, user, { ids, signal: queryTimeout() }),
         ),
     ]);
+
     const employerDtos = unique([...companies.rows, ...extraCompanies]).map(
         employerDto,
     );
@@ -382,4 +390,4 @@ export async function readIncomePage(
             ),
         },
     };
-}
+};

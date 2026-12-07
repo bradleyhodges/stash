@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { SkulletProvider } from "skullet/react";
 
 import { AuthenticatedLayout } from "@/app/components/layout";
-import { UserProvider } from "@/app/context/user/provider";
+import { UserProvider } from "@/app/context/user";
 import { TanstackProvider } from "@/app/providers/tanstack";
 import { getUserFromSession } from "@/app/utils/getUserFromSession";
 

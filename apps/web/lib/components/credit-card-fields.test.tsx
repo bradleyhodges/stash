@@ -44,7 +44,12 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
 });
-const form = () => container.querySelector("form")!;
+const form = (): HTMLFormElement => {
+    const element = container.querySelector("form");
+    if (!element) throw new Error("Expected a rendered credit card form");
+
+    return element;
+};
 
 it("shows the percentage and optional floor in the former repayment slot without a cadence selector", async () => {
     await act(async () =>

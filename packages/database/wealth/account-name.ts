@@ -1,7 +1,7 @@
 /** Keep user naming separate from provider updates. */
-export function accountDisplayName(account: {
+export const accountDisplayName = (account: {
     name: string | null;
     nickname?: string | null;
-}): string {
+}): string => {
     return account.nickname?.trim() || account.name || "Bank account";
-}
+};

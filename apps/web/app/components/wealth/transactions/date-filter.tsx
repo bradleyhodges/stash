@@ -5,8 +5,8 @@ import {
     transactionDate,
     validFilterRange,
 } from "@repo/database/transactions/filters";
+import { Button } from "@repo/design-system/components/button";
 import { Calendar } from "@repo/design-system/components/calendar";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Popover,
     PopoverContent,
@@ -87,8 +87,8 @@ export function TransactionDateFilter({
                         className={cn(
                             "min-w-0 text-base data-placeholder:text-muted-foreground",
                             rangeLabel(value) !== "All time"
-                                ? "bg-primary/5 text-primary! ring-primary/20"
-                                : "bg-white font-medium!",
+                                ? "bg-primary/5 text-primary ring-primary/20"
+                                : "bg-white font-medium",
                         )}
                     />
                 }

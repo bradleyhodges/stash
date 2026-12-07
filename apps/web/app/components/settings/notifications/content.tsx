@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { channels } from "@repo/notifications/schemas";
 import type { ReactElement } from "react";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";

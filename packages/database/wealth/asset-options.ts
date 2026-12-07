@@ -9,10 +9,12 @@ import { readBankAccounts } from "./accounts";
 import { liabilityDto } from "./read";
 
 /** Lightweight owned options, independent of the portfolio's current page. */
-export async function readAssetBudgetOptions(
+export const readAssetBudgetOptions = async (
     user: string,
     client?: DatabaseClient,
-) {
+): Promise<
+    (Pick<Tables<"budget">, "id" | "name" | "currency"> & { href: string })[]
+> => {
     const db = client ?? (await createDatabaseClient());
     const signal = queryTimeout();
     const rows = await collectRows(
@@ -26,13 +28,13 @@ export async function readAssetBudgetOptions(
     );
 
     return rows.map((row) => ({ ...row, href: recordHref("budget", row.id) }));
-}
+};
 
 /** All active loan choices, including splits outside the current portfolio page. */
-export async function readAssetLoanOptions(
+export const readAssetLoanOptions = async (
     user: string,
     client?: DatabaseClient,
-) {
+): Promise<ReturnType<typeof liabilityDto>[]> => {
     const db = client ?? (await createDatabaseClient());
     const signal = queryTimeout();
     const rows = await collectRows(
@@ -80,4 +82,4 @@ export async function readAssetLoanOptions(
     );
 
     return rows.map((row) => liabilityDto(row, accounts));
-}
+};

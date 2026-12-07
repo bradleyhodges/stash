@@ -22,6 +22,7 @@ import {
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
 import { Input } from "@repo/design-system/components/input";
+import { PaginationLink } from "@repo/design-system/components/pagination";
 import {
     Popover,
     PopoverAnchor,
@@ -67,6 +68,7 @@ import {
     ToggleGroup,
     ToggleGroupItem,
 } from "@repo/design-system/components/toggle-group";
+import { IconCheck } from "@tabler/icons-react";
 import { act, createRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -137,14 +139,15 @@ async function click(selector: string) {
 
 describe("shadcn extension interactions", () => {
     it.each([
-        ["default", "medium"],
-        ["destructive", "medium"],
-        ["outline", "light"],
-        ["secondary", "light"],
-        ["ghost", "light"],
-        ["link", undefined],
+        ["primary", "medium"],
+        ["destructive", "warning"],
+        ["secondary-destructive", undefined],
+        ["tertiary", undefined],
+        ["outline", undefined],
+        ["secondary", undefined],
+        ["ghost", undefined],
     ] as const)(
-        "retains %s button haptics and forwards refs and events",
+        "uses %s button feedback and forwards refs and events",
         async (variant, haptic) => {
             const ref = createRef<HTMLButtonElement>();
             const onClick = vi.fn();
@@ -162,9 +165,9 @@ describe("shadcn extension interactions", () => {
         },
     );
 
-    it("allows press motion to be disabled without leaking the static prop", async () => {
-        await render(<Button static>Action</Button>);
-        expect(element("button").hasAttribute("static")).toBe(false);
+    it("allows press motion to be disabled without leaking the animate prop", async () => {
+        await render(<Button animate={false}>Action</Button>);
+        expect(element("button").hasAttribute("animate")).toBe(false);
         expect(element("button").className).not.toContain("active:scale");
     });
 
@@ -178,6 +181,31 @@ describe("shadcn extension interactions", () => {
         expect(element("button").dataset.haptic).toBe("none");
         await click("button");
         expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("renders supplied icon content and Tabler icon components", async () => {
+        await render(
+            <>
+                <Button icon="★">Pinned</Button>
+
+                <Button icon={IconCheck}>Done</Button>
+            </>,
+        );
+        expect(element("button:first-child").textContent).toBe("★Pinned");
+        expect(
+            element("button:last-child").querySelector("svg"),
+        ).not.toBeNull();
+    });
+
+    it("renders an active pagination link as an anchor", async () => {
+        await render(
+            <PaginationLink href="/accounts?page=2" isActive>
+                2
+            </PaginationLink>,
+        );
+        expect(element("a").getAttribute("href")).toBe("/accounts?page=2");
+        expect(element("a").getAttribute("aria-current")).toBe("page");
+        expect(container.querySelector("button")).toBeNull();
     });
 
     it.each([Checkbox, Switch])(

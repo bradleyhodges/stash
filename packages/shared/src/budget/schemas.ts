@@ -1,25 +1,14 @@
 import { z } from "zod/v4";
-
 import { ulidSchema } from "../records/identifiers";
 import {
     budgetItemsSaveSchema,
     budgetPreferencesSaveSchema,
+    budgetSourceKeySchema,
 } from "./editor-schemas";
+import { budgetMoneySchema } from "./fields";
 
-const sourceKey = z
-    .string()
-    .max(160)
-    .regex(/^(employment|rental|liability|budget):[a-zA-Z0-9_-]+$/);
-const accountId = z.string().min(1).max(128).nullable();
-const money = z
-    .number()
-    .finite()
-    .min(0)
-    .max(1_000_000_000)
-    .refine(
-        (v) => Math.abs(v * 100 - Math.round(v * 100)) < 0.0001,
-        "Use at most two decimal places",
-    );
+const linkedAccountIdSchema = z.string().min(1).max(128).nullable();
+
 export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
     budgetItemsSaveSchema,
     budgetPreferencesSaveSchema,
@@ -27,7 +16,7 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
         action: z.literal("calendar.save"),
         requestId: z.uuid(),
         preferences: z.strictObject({
-            sourceKey,
+            sourceKey: budgetSourceKeySchema,
             showInBillsCalendar: z.boolean(),
             notifyUpcomingPayments: z.boolean(),
         }),
@@ -36,15 +25,15 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
         action: z.literal("assignment.save"),
         requestId: z.uuid(),
         assignment: z.strictObject({
-            sourceKey,
+            sourceKey: budgetSourceKeySchema,
             category: z
                 .string()
                 .min(1)
                 .max(100)
                 .refine((value) => value.trim().length > 0),
             merchant: z.string().trim().max(160),
-            accountId,
-            fundingSourceKey: sourceKey.nullable(),
+            accountId: linkedAccountIdSchema,
+            fundingSourceKey: budgetSourceKeySchema.nullable(),
         }),
     }),
     z.strictObject({
@@ -62,23 +51,26 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
                     "custom",
                 ]),
                 mode: z.enum(["fixed", "percent", "remainder"]),
-                amount: money,
+                amount: budgetMoneySchema,
                 currency: z
                     .string()
                     .regex(/^[A-Z]{3}$/)
                     .optional(),
-                accountId,
+                accountId: linkedAccountIdSchema,
                 goalId: z.string().min(1).max(128).nullable(),
                 enabled: z.boolean(),
             })
-            .superRefine((a, ctx) => {
-                if (a.mode === "percent" && a.amount > 100)
+            .superRefine((allocation, ctx) => {
+                // Percent allocations have a separate upper bound from fixed amounts
+                if (allocation.mode === "percent" && allocation.amount > 100)
                     ctx.addIssue({
                         code: "custom",
                         path: ["amount"],
                         message: "Use a percentage between 0 and 100",
                     });
-                if (a.mode === "remainder" && a.amount !== 0)
+
+                // Remainder allocations calculate their own amount from remaining income
+                if (allocation.mode === "remainder" && allocation.amount !== 0)
                     ctx.addIssue({
                         code: "custom",
                         path: ["amount"],
@@ -92,4 +84,5 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
         id: ulidSchema,
     }),
 ]);
+
 export type BudgetPlanCommand = z.infer<typeof budgetPlanCommandSchema>;

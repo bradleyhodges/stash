@@ -1,6 +1,6 @@
 "use client";
 
-import { useSidebar } from "@repo/design-system/components/kumo/components/sidebar";
+import { useSidebar } from "@repo/design-system/components/sidebar";
 import { useEffect } from "react";
 
 export const SidebarState = () => {

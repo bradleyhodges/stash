@@ -1,5 +1,6 @@
 "use client";
 
+import { Separator } from "@repo/design-system/components/separator";
 import {
     SidebarContent,
     SidebarGroup,
@@ -8,8 +9,7 @@ import {
     SidebarMenuButton,
     SidebarResizeHandle,
     useSidebar,
-} from "@repo/design-system/components/kumo/components/sidebar";
-import { Separator } from "@repo/design-system/components/separator";
+} from "@repo/design-system/components/sidebar";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import {

@@ -17,7 +17,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-
 import {
     BIOME_CONFIG_NAMES,
     MAX_FILE_BYTES,
@@ -272,8 +271,11 @@ const loadBiome = async (root) => {
     /** @type {{ command: string, prefix: string[] }} */
     let binary;
 
-    if (process.env.BIOME_BINARY) {
-        binary = { command: process.env.BIOME_BINARY, prefix: [] };
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone Kumo CLI honours Biome's executable override outside Turbo.
+    const biomeBinary = process.env.BIOME_BINARY;
+
+    if (biomeBinary) {
+        binary = { command: biomeBinary, prefix: [] };
     } else {
         const platform = `${process.platform}-${process.arch}${isMusl() ? "-musl" : ""}`;
         const executable = process.platform === "win32" ? "biome.exe" : "biome";

@@ -48,7 +48,7 @@ const RangeToggle = ({
     <div
         role="group"
         aria-label="Net worth period"
-        className={cn("flex rounded-xl bg-accent p-0.5", className)}
+        className={cn("bg-accent flex rounded-xl p-0.5", className)}
     >
         {NET_WORTH_RANGES.map((range) => (
             <button
@@ -58,10 +58,10 @@ const RangeToggle = ({
                 aria-controls={controls}
                 onClick={() => onChange(range.value)}
                 className={cn(
-                    "h-7.5 min-h-[unset]! min-w-11 rounded-md px-2.5 font-sans! text-xs font-semibold transition-[color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-primary 2xl:min-w-12.5",
+                    "focus-visible:outline-primary h-7.5 min-h-[unset]! min-w-11 rounded-md px-2.5 font-sans text-xs font-bold transition-[color,background-color] duration-150 focus-visible:outline-2 2xl:min-w-12.5",
                     value === range.value
                         ? "bg-white text-black"
-                        : "text-kumo-subtle hover:bg-gray-300/30 hover:text-foreground",
+                        : "text-kumo-subtle hover:text-foreground hover:bg-gray-300/30",
                 )}
             >
                 {range.label}
@@ -148,12 +148,12 @@ const NetWorthHistory = ({
               : "Your history is starting";
 
     return (
-        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-kumo-line bg-kumo-tint/20 px-6 text-center sm:min-h-64">
+        <div className="border-kumo-line bg-kumo-tint/20 flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 text-center sm:min-h-64">
             <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
                 <IconChartLine className="size-6" aria-hidden="true" />
             </span>
             <p className="text-sm font-medium">{title}</p>
-            <p className="max-w-sm text-sm leading-5 text-kumo-subtle">
+            <p className="text-kumo-subtle max-w-sm text-sm leading-5">
                 {outsideRange
                     ? "Choose a longer period to see more of your recorded history."
                     : "Stash saves your net worth each day. A chart appears once there are two saved dates."}
@@ -203,7 +203,7 @@ export const NetWorthHero = ({
             <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2">
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-1">
-                        <SectionTitle className="font-medium text-kumo-subtle">
+                        <SectionTitle className="text-kumo-subtle font-medium">
                             Your net worth
                         </SectionTitle>
                         <InfoPopover
@@ -229,7 +229,7 @@ export const NetWorthHero = ({
                                     {whole}
                                 </TextMorph>
                                 {fraction && (
-                                    <span className="text-2xl tracking-[-0.035em] text-kumo-subtle">
+                                    <span className="text-kumo-subtle text-2xl tracking-[-0.035em]">
                                         .
                                         <NumberTicker
                                             value={fraction}

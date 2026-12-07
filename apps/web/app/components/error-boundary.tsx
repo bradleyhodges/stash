@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
+import { Button } from "@repo/design-system/components/button";
+import { LayerCard } from "@repo/design-system/components/layer-card";
 import { captureSentryException } from "@repo/observability/error";
 import { IconAlertCircle, IconRotate } from "@tabler/icons-react";
 import type { ErrorInfo } from "react";
@@ -43,7 +43,7 @@ const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
     return (
         <div className="flex min-h-80 items-center justify-center px-4 py-10 sm:px-6">
             <LayerCard
-                className="w-full max-w-md p-6"
+                className="w-full max-w-md"
                 role="alert"
                 aria-live="assertive"
             >

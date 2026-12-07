@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
-
 import { JobAccessError } from "@repo/database/jobs/types";
 import {
     createRecoveryKeyRecipient,
@@ -14,7 +13,6 @@ import {
 } from "@repo/shared/recovery-key-transport.ts";
 import Fastify from "fastify";
 import { encode } from "next-auth/jwt";
-
 import { createAdministratorBoundary } from "../../src/lib/admin.js";
 import {
     assertBackupCommandReady,

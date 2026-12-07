@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
+import { Button } from "./button";
 
 const inputGroupButtonVariants = cva(
     "flex items-center gap-2 text-sm shadow-none",

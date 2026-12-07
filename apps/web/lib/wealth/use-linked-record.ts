@@ -6,7 +6,11 @@ interface RecordTarget {
     id: string;
 }
 
-/** Follow a record hash after loading, checking each collection page at most once per navigation. */
+/**
+ * Follows a record hash after loading and checks each collection page once per navigation.
+ *
+ * @returns Whether the fully searched collection does not contain the target.
+ */
 export const useLinkedRecord = ({
     prefix,
     pagination,
@@ -30,7 +34,8 @@ export const useLinkedRecord = ({
     const visitedPages = useRef(new Set<number>());
 
     useEffect(() => {
-        const readHash = () => {
+        /** Starts a new lookup when the browser navigates to a different hash. */
+        const readHash = (): void => {
             visitedPages.current.clear();
             setResult(null);
             try {
@@ -54,13 +59,14 @@ export const useLinkedRecord = ({
             !pagination
         )
             return;
+
         const element = document.getElementById(target.id);
         if (!element) {
             const visited = visitedPages.current;
             if (visited.has(pagination.page)) return;
             visited.add(pagination.page);
 
-            // A new hash can point backwards when the collection is already on a later page.
+            // Wrap to the first page because a link can point earlier in the collection
             const next = pagination.hasMore ? pagination.page + 1 : 1;
             if (!visited.has(next)) {
                 onPage(next);
@@ -84,12 +90,12 @@ export const useLinkedRecord = ({
         if (!result?.element) return;
         const { element, duration } = result;
 
-        // A client navigation can mount the target after the browser's native hash scroll.
+        // Focus and reveal targets mounted after the browser's native hash scroll
         element.setAttribute("data-linked-record", "");
         element.scrollIntoView({ block: "center" });
         element.focus({ preventScroll: true });
 
-        const clearHighlight = () => {
+        const clearHighlight = (): void => {
             element.removeAttribute("data-linked-record");
             element.style.removeProperty("--linked-record-highlight-duration");
         };

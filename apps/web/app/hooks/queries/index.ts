@@ -1,2 +1,2 @@
-export * from "./useVersion";
-export * from "./useWhatsNew";
+export * from "./use-version";
+export * from "./use-whats-new";

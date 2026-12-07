@@ -13,16 +13,12 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconCalendar } from "@tabler/icons-react";
 import {
     type ComponentProps,
+    type ReactElement,
     useCallback,
     useEffect,
     useRef,
     useState,
 } from "react";
-
-const dateMask = {
-    mask: [/\d/, /\d/, "/", /\d/, /\d/, "/", /\d/, /\d/, /\d/, /\d/],
-};
-
 import {
     calendarDate,
     dateFromDisplay,
@@ -30,20 +26,9 @@ import {
     isoDate,
 } from "./date-values";
 
-function dateError(
-    text: string,
-    min: DateInputProps["min"],
-    max: DateInputProps["max"],
-): string {
-    const iso = dateFromDisplay(text);
-    if (text && !iso) return "Enter a valid date as DD/MM/YYYY.";
-    if (iso && typeof min === "string" && iso < min)
-        return `Choose ${displayDate(min)} or later.`;
-    if (iso && typeof max === "string" && iso > max)
-        return `Choose ${displayDate(max)} or earlier.`;
-
-    return "";
-}
+const DATE_MASK = {
+    mask: [/\d/, /\d/, "/", /\d/, /\d/, "/", /\d/, /\d/, /\d/, /\d/],
+};
 
 type DateInputProps = Pick<
     ComponentProps<typeof Input>,
@@ -67,8 +52,14 @@ type DateInputProps = Pick<
     calendarProps?: ComponentProps<typeof Calendar>;
 };
 
-/** A typed date and shadcn calendar share one ISO form value; typing remains optional. */
-export function DateInput({
+/**
+ * Keeps an editable date and calendar in sync with a single ISO form value.
+ *
+ * @param props - Input constraints, calendar options and change handlers.
+ *
+ * @returns A typed date field with an optional calendar picker.
+ */
+export const DateInput = ({
     name,
     value,
     defaultValue,
@@ -81,7 +72,7 @@ export function DateInput({
     inputRef,
     calendarProps,
     ...props
-}: DateInputProps) {
+}: DateInputProps): ReactElement => {
     const initial = String(value ?? defaultValue ?? "");
     const [text, setText] = useState(() => displayDate(initial));
     const [open, setOpen] = useState(false);
@@ -90,7 +81,9 @@ export function DateInput({
     );
     const lastPublished = useRef(initial);
     const input = useRef<HTMLInputElement | null>(null);
-    const maskRef = useMaskito({ options: dateMask });
+    const maskRef = useMaskito({ options: DATE_MASK });
+
+    // Keep masking, validation and any parent field binding on the visible input
     const ref = useCallback(
         (node: HTMLInputElement | null) => {
             input.current = node;
@@ -99,10 +92,12 @@ export function DateInput({
         },
         [maskRef, inputRef],
     );
+
     const iso = dateFromDisplay(text);
     const minimum = typeof min === "string" ? calendarDate(min) : undefined;
     const maximum = typeof max === "string" ? calendarDate(max) : undefined;
 
+    // Reset both views when the parent supplies a different controlled date
     useEffect(() => {
         if (value !== undefined && String(value) !== lastPublished.current) {
             lastPublished.current = String(value);
@@ -115,19 +110,21 @@ export function DateInput({
         input.current?.setCustomValidity(dateError(text, min, max));
     }, [text, min, max]);
 
-    function update(next: string) {
+    /** Publishes valid dates and clears while retaining incomplete text in the visible field. */
+    const update = (next: string): void => {
         setText(next);
         const nextIso = dateFromDisplay(next);
         input.current?.setCustomValidity(dateError(next, min, max));
         onDraftChange?.(next);
-        // Do not publish an incomplete date to query filters or calculations.
+
+        // Publish only complete dates or an explicit clear to filters and calculations
         if (!next || nextIso) {
             lastPublished.current = nextIso;
             onValueChange?.(nextIso);
         }
         const selected = calendarDate(nextIso);
         if (selected) setMonth(selected);
-    }
+    };
 
     return (
         <div className="relative min-w-0">
@@ -144,6 +141,7 @@ export function DateInput({
                 data-bwignore="true"
                 autoComplete="off"
             />
+
             {name && (
                 <input
                     type="hidden"
@@ -159,15 +157,20 @@ export function DateInput({
                         <Button
                             type="button"
                             variant="ghost"
-                            size="icon"
+                            size="base"
+                            shape="square"
                             className="absolute inset-y-0 inset-e-0 h-9 w-11 rounded-s-none hover:bg-primary/10 hover:text-primary"
                             disabled={props.disabled || props.readOnly}
                             aria-label={`Choose ${label.toLowerCase()}`}
                         >
-                            <IconCalendar className="size-4" />
+                            <IconCalendar
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                         </Button>
                     }
                 />
+
                 <PopoverContent align="end" className="w-auto p-0">
                     <Calendar
                         {...calendarProps}
@@ -194,4 +197,20 @@ export function DateInput({
             </Popover>
         </div>
     );
-}
+};
+
+/** Returns the first validity error for a draft date and its ISO bounds. */
+const dateError = (
+    text: string,
+    min: DateInputProps["min"],
+    max: DateInputProps["max"],
+): string => {
+    const iso = dateFromDisplay(text);
+    if (text && !iso) return "Enter a valid date as DD/MM/YYYY.";
+    if (iso && typeof min === "string" && iso < min)
+        return `Choose ${displayDate(min)} or later.`;
+    if (iso && typeof max === "string" && iso > max)
+        return `Choose ${displayDate(max)} or earlier.`;
+
+    return "";
+};

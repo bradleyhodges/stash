@@ -36,7 +36,7 @@ export const readCalendarPreferences = async (
         ),
     );
 
-    // Only the effective zone leaves this boundary, never the full instance configuration.
+    // Return the effective zone while keeping instance configuration private
     const timeZone =
         row?.financial_calendar_timezone ??
         (await getInstanceConfig()).timezone;
@@ -77,7 +77,7 @@ export const saveCalendarPreferencesInTransaction = async (
 export const saveCalendarPreferences = (
     userId: string,
     input: FinancialCalendarPreferences,
-) =>
+): Promise<FinancialCalendarPreferences> =>
     inTransaction((sql) =>
         saveCalendarPreferencesInTransaction(sql, userId, input),
     );

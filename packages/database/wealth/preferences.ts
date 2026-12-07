@@ -11,10 +11,10 @@ import { inTransaction, lockOwner, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
 
 /** Missing preference rows inherit the same enabled default as new database rows. */
-export async function readWealthPreferences(
+export const readWealthPreferences = async (
     userId: string,
     client?: DatabaseClient,
-): Promise<WealthPreferences> {
+): Promise<WealthPreferences> => {
     const db = client ?? (await createDatabaseClient());
     const row = queryData(
         await queryRecordResult<
@@ -33,14 +33,14 @@ export async function readWealthPreferences(
         useHistoricalRateScenarios:
             row?.use_historical_loan_rate_scenarios ?? true,
     };
-}
+};
 
 /** Only this preference is updated; calendar, planning and integration settings are preserved. */
-export async function saveWealthPreferencesInTransaction(
+export const saveWealthPreferencesInTransaction = async (
     sql: Transaction,
     userId: string,
     input: WealthPreferences,
-): Promise<WealthPreferences> {
+): Promise<WealthPreferences> => {
     const parsed = wealthPreferencesSchema.safeParse(input);
     if (!parsed.success)
         throw new DomainError(
@@ -55,14 +55,14 @@ export async function saveWealthPreferencesInTransaction(
             modified_at=now()`;
 
     return parsed.data;
-}
+};
 
 /** Idempotent account-scoped preference save. */
-export function saveWealthPreferences(
+export const saveWealthPreferences = (
     userId: string,
     input: WealthPreferences,
-) {
+): Promise<WealthPreferences> => {
     return inTransaction((sql) =>
         saveWealthPreferencesInTransaction(sql, userId, input),
     );
-}
+};

@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     AccountsProvider,
     useAccounts,
-} from "../../app/components/wealth/accounts/accounts-provider";
+} from "../../app/components/wealth/accounts/provider";
 import { AssetValueSummary } from "../../app/components/wealth/assets/asset-card-summary";
 import { AssetsPage } from "../../app/components/wealth/assets/assets-page";
 import {

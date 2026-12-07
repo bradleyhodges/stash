@@ -6,10 +6,25 @@ import { ANNUAL_PAYMENTS } from "./schedule";
 
 export type { LoanPayoffDetails } from "@repo/shared/budget/loan-payoff-types";
 
+const MAX_PAYOFF_MONTHS = 600;
+
+const LENDER_FREQUENCIES: Record<string, number> = {
+    P1W: 52,
+    P2W: 26,
+    P4W: 13,
+    P1M: 12,
+    P3M: 4,
+    P6M: 2,
+    P1Y: 1,
+};
+
+const payoffDateSchema = z.iso.date();
+
 const object = (value: unknown): Record<string, unknown> =>
     value && typeof value === "object" && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : {};
+
 const decimal = (value: unknown): number | null => {
     if (
         typeof value !== "number" &&
@@ -22,26 +37,18 @@ const decimal = (value: unknown): number | null => {
         ? number
         : null;
 };
-const lenderFrequencies: Record<string, number> = {
-    P1W: 52,
-    P2W: 26,
-    P4W: 13,
-    P1M: 12,
-    P3M: 4,
-    P6M: 2,
-    P1Y: 1,
-};
-
 /** Provider loan decimals are major units; lending_rate is a fraction, unlike the liability's percentage. */
-export function loanPayoffDetails(
+export const loanPayoffDetails = (
     loan: Liability,
     payload: unknown,
     observedAt: string | null = null,
     configuredRate: number | null = loan.interestRate,
     lender: string | null = null,
-): LoanPayoffDetails {
+): LoanPayoffDetails => {
     const details = object(payload);
     const terms = object(details.loan_details);
+
+    // Resolve bank-synced fields against the selected source for each term
     if (loan.syncedFields !== undefined) {
         const bank =
             loan.bankLoanTerms ?? parseBankLoanTerms(payload, observedAt);
@@ -87,7 +94,7 @@ export function loanPayoffDetails(
     }
     const bankRate = decimal(details.lending_rate);
     const minimum = decimal(terms.min_instalment_amount);
-    const frequency = lenderFrequencies[String(terms.repayment_frequency)];
+    const frequency = LENDER_FREQUENCIES[String(terms.repayment_frequency)];
     const rates = Array.isArray(details.lending_rates)
         ? details.lending_rates.map(object)
         : [];
@@ -136,7 +143,7 @@ export function loanPayoffDetails(
         balanceObservedAt: loan.bankObservedAt,
         lender,
     };
-}
+};
 
 export interface PayoffPoint {
     date: string;
@@ -151,7 +158,8 @@ export interface PayoffProjection {
     points: PayoffPoint[];
 }
 
-function monthDate(asOf: string, month: number) {
+/** Projects the date for a payment month while clamping short months to their last day. */
+const monthDate = (asOf: string, month: number): string => {
     const date = new Date(`${asOf}T00:00:00Z`);
     const year = date.getUTCFullYear();
     const target = date.getUTCMonth() + month;
@@ -160,9 +168,7 @@ function monthDate(asOf: string, month: number) {
     return new Date(Date.UTC(year, target, Math.min(date.getUTCDate(), last)))
         .toISOString()
         .slice(0, 10);
-}
-
-const payoffDateSchema = z.iso.date();
+};
 
 /** Monthly estimate with cent-rounded interest, a partial final payment and a bounded 50-year horizon. */
 export const projectLoanPayoff = ({
@@ -195,7 +201,8 @@ export const projectLoanPayoff = ({
         paid = 0;
     const notRepaying =
         remaining > 0 && payment <= Math.round((remaining * annualRate) / 12);
-    for (let month = 1; month <= 600 && remaining > 0; month++) {
+    // Round each month's interest to cents and cap the final payment at the amount owed
+    for (let month = 1; month <= MAX_PAYOFF_MONTHS && remaining > 0; month++) {
         const charge = Math.round((remaining * annualRate) / 12);
         const instalment = Math.min(payment, remaining + charge);
         interest += charge;

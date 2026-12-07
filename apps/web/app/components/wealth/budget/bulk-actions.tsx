@@ -1,12 +1,12 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     BUDGET_PRIORITIES,
     type BudgetPriority,

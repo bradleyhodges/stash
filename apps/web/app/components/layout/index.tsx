@@ -5,13 +5,13 @@ import {
     SidebarHeader,
     SidebarProvider,
     SidebarTrigger,
-} from "@repo/design-system/components/kumo/components/sidebar";
+} from "@repo/design-system/components/sidebar";
 import { IconMenu2 } from "@tabler/icons-react";
 import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
 
-import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
+import { BreadcrumbProvider } from "@/app/context/breadcrumbs";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
 
 import { WhatsNewAutoOpen } from "../settings/application/whats-new";

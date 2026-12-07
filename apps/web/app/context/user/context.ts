@@ -1,12 +1,13 @@
 import type { Session } from "@repo/auth";
 import { createContext } from "react";
-
 import type { User } from "@/app/utils/getUserFromSession";
 
-export const UserContext = createContext<{
+export interface UserContextValue {
     session: Session | null;
     user: Omit<User, "password" | "redbark_api_key"> | null;
-} | null>({
+}
+
+export const UserContext = createContext<UserContextValue | null>({
     session: null,
     user: null,
 });

@@ -19,11 +19,12 @@ interface Source {
 }
 
 /** Keep each source and its assignment atomic while other valid draft items can still save. */
-export async function saveEditorItems(
+export const saveEditorItems = async (
     sql: Transaction,
     user: string,
     command: Extract<BudgetPlanCommand, { action: "items.save" }>,
-): Promise<BudgetItemsSaveResult> {
+): Promise<BudgetItemsSaveResult> => {
+    // A stale draft exits before any individual editor savepoint can change a record
     const [state] = await sql<
         { revision: string }[]
     >`select revision from stash.budget_editor_state where "user"=${user}`;
@@ -41,22 +42,25 @@ export async function saveEditorItems(
         deletedBudgetIds: [],
         failures: [],
     };
+
+    /** Isolates an actionable item failure while letting infrastructure errors abort the write. */
     const attempt = async (
         failure: Omit<BudgetSaveFailure, "error">,
         work: (save: Transaction) => Promise<void>,
-    ) => {
+    ): Promise<boolean> => {
         try {
             await sql.savepoint(work);
 
             return true;
         } catch (error) {
-            // Infrastructure errors abort the request; only actionable validation failures are isolated.
             if (!(error instanceof DomainError)) throw error;
             result.failures.push({ ...failure, error: error.message });
 
             return false;
         }
     };
+
+    // Resolve the owner's budget sources before validating edits and funding references
     const keys = [
         ...new Set([
             ...command.itemOrder,
@@ -211,6 +215,8 @@ export async function saveEditorItems(
             byKey.delete(sourceKey);
         }
     }
+
+    // Matching rules run after budget writes so a new rule can refer to a source just saved
     for (const rule of command.matchingRules ?? []) {
         const saved = await attempt(
             { kind: "rule", sourceKey: rule.sourceKey, ruleId: rule.id },
@@ -220,6 +226,8 @@ export async function saveEditorItems(
         );
         if (saved) result.savedRuleIds.push(rule.id);
     }
+
+    // Persist only ordering labels and source keys the editor can still use
     const categoryOrder = command.categoryOrder.filter((name) =>
         categories.has(name),
     );
@@ -232,4 +240,4 @@ export async function saveEditorItems(
     result.revision = savedState.revision;
 
     return result;
-}
+};

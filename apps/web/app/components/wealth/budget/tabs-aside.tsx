@@ -38,12 +38,12 @@ export function BudgetTabsAside() {
         return error ? null : (
             <div aria-hidden="true" className="flex items-center gap-8 py-2">
                 <div className="space-y-1">
-                    <div className="h-4 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                    <div className="h-6 w-16 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-4 w-24 rounded motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-6 w-16 rounded motion-safe:animate-pulse" />
                 </div>
                 <div className="space-y-1">
-                    <div className="h-4 w-20 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                    <div className="h-6 w-36 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-4 w-20 rounded motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-6 w-36 rounded motion-safe:animate-pulse" />
                 </div>
             </div>
         );
@@ -122,7 +122,7 @@ export function BudgetTabsAside() {
                                     <button
                                         type="button"
                                         className={cn(
-                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 text-[14px] font-semibold",
+                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 text-[14px] font-bold",
                                             budgetOnTrackVsCurrentMonthSpending
                                                 ? "border-green-600/10 bg-green-500/5 text-emerald-600"
                                                 : "border-red-600/10 bg-red-500/5 text-red-700",
@@ -232,7 +232,7 @@ function BudgetAllocationIndicator({
                     />
                 </>
             ) : (
-                <span className="text-sm leading-5 text-kumo-subtle">
+                <span className="text-kumo-subtle text-sm leading-5">
                     {budgetPlanReviewMessage(plan)}
                 </span>
             )}

@@ -9,7 +9,6 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-
 import { BIOME, DEFAULT_IGNORES } from "../config.mjs";
 import {
     isInside,
@@ -66,6 +65,16 @@ const TRANSIENT_SPAWN_CODES = new Set([
     "ETXTBSY",
 ]);
 
+/** Biome configuration file names, in Biome's own lookup order. */
+const CONFIG_NAMES = ["biome.json", "biome.jsonc"];
+
+/** Directories never searched for nested Biome projects. */
+const SKIPPED_DIRECTORIES = new Set(
+    DEFAULT_IGNORES.filter((pattern) => pattern.endsWith("/")).map((pattern) =>
+        pattern.slice(0, -1),
+    ),
+);
+
 /**
  * Detect musl-based Linux (e.g. Alpine) without spawning `ldd`.
  *
@@ -113,9 +122,9 @@ export const resolveBiome = async (root) => {
     const { version } = JSON.parse(await fs.readFile(manifestPath, "utf8"));
     const biomeRequire = createRequire(manifestPath);
 
-    // Respect the same override the official launcher honours.
-    if (process.env.BIOME_BINARY)
-        return { command: process.env.BIOME_BINARY, prefix: [], version };
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone formatter honours Biome's executable override outside Turbo.
+    const biomeBinary = process.env.BIOME_BINARY;
+    if (biomeBinary) return { command: biomeBinary, prefix: [], version };
 
     const platform = `${process.platform}-${process.arch}${isMusl() ? "-musl" : ""}`;
     const executable = process.platform === "win32" ? "biome.exe" : "biome";
@@ -313,16 +322,6 @@ export const summariseBiomeReport = (raw, root) => {
         parseSkipped,
     };
 };
-
-/** Biome configuration file names, in Biome's own lookup order. */
-const CONFIG_NAMES = ["biome.json", "biome.jsonc"];
-
-/** Directories never searched for nested Biome projects. */
-const SKIPPED_DIRECTORIES = new Set(
-    DEFAULT_IGNORES.filter((pattern) => pattern.endsWith("/")).map((pattern) =>
-        pattern.slice(0, -1),
-    ),
-);
 
 /**
  * @typedef {object} BiomeRun

@@ -41,7 +41,28 @@ import type {
 import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
 
+const DEFAULT_PAGE = 1;
+const DEFAULT_PAGE_SIZE = 100;
+
+type Portfolio = {
+    assets: Asset[];
+    allAssets: Asset[];
+    liabilities: Liability[];
+    allLiabilities: LiabilityRow[];
+    accounts: BankAccount[];
+    holdings: Holding[];
+    superAccounts: {
+        id: string;
+        href: string;
+        name: string;
+        currency: string;
+        balance: number;
+        balanceDate: string;
+    }[];
+};
+
 const defined = (value: string | null): value is string => value !== null;
+
 /** Shape persisted property details and normalize timestamps for the public UTC contract. */
 export const propertyAsset = (row: PropertyRow): Asset => {
     return {
@@ -102,7 +123,8 @@ export const propertyAsset = (row: PropertyRow): Asset => {
         },
     };
 };
-export function vehicleAsset(row: VehicleRow): Asset {
+/** Shapes persisted vehicle details and linked expense references for the public asset. */
+export const vehicleAsset = (row: VehicleRow): Asset => {
     return {
         id: row.id,
         kind: "vehicle",
@@ -147,8 +169,9 @@ export function vehicleAsset(row: VehicleRow): Asset {
             image: row.image,
         },
     };
-}
-export function otherAsset(row: OtherAssetRow): Asset {
+};
+/** Shapes an owned asset with its stored metal quantity and valuation metadata. */
+export const otherAsset = (row: OtherAssetRow): Asset => {
     return {
         id: row.id,
         kind: "other",
@@ -178,11 +201,12 @@ export function otherAsset(row: OtherAssetRow): Asset {
             ? (row.metal_provider ?? "goldapi")
             : "manual",
     };
-}
-export function liabilityDto(
+};
+/** Combines saved liability terms with eligible linked bank observations. */
+export const liabilityDto = (
     row: LiabilityRow,
     accounts: BankAccount[],
-): Liability {
+): Liability => {
     const bank = accounts.find((a) => a.id === row.linked_account);
     const currentBalance = row.current_balance ?? row.start_balance;
     const hasCreditRule =
@@ -261,13 +285,13 @@ export function liabilityDto(
     }
 
     return result;
-}
+};
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
-export async function readPortfolio(
+export const readPortfolio = async (
     userId: string,
     db: DatabaseClient,
     { includeVehicleImages = true }: { includeVehicleImages?: boolean } = {},
-) {
+): Promise<Portfolio> => {
     const [properties, vehicles, others, debts, accounts, holdings, supers] =
         await Promise.all([
             collectRows((a, b) =>
@@ -454,8 +478,9 @@ export async function readPortfolio(
         holdings,
         supers,
     );
-}
-export function portfolioFromRows(
+};
+/** Shapes complete portfolio inputs and keeps archived rows available to historical views. */
+export const portfolioFromRows = (
     properties: PropertyRow[],
     vehicles: VehicleRow[],
     others: OtherAssetRow[],
@@ -463,7 +488,7 @@ export function portfolioFromRows(
     accounts: BankAccount[],
     holdings: HoldingRow[],
     supers: SuperAccountRow[],
-) {
+): Portfolio => {
     const allAssets = [
         ...properties.map(propertyAsset),
         ...vehicles.map(vehicleAsset),
@@ -509,13 +534,13 @@ export function portfolioFromRows(
         holdings: holdingDtos,
         superAccounts,
     };
-}
+};
 
 /** Scoped reads preserve complete portfolio totals and omit unrelated supporting queries. */
 export const readWealth = async (
     userId: string,
-    page = 1,
-    limit = 100,
+    page: number = DEFAULT_PAGE,
+    limit: number = DEFAULT_PAGE_SIZE,
     scope: WealthReadScope = "all",
 ): Promise<WealthState> => {
     // Apply the API bounds before using pagination in SQL or array slices.
@@ -528,13 +553,15 @@ export const readWealth = async (
 
     const db = await createDatabaseClient();
     const reportingCurrency = await readReportingCurrency(db);
-    const from = (page - 1) * limit,
-        to = page * limit - 1;
+    const from = (page - 1) * limit;
+    const to = page * limit - 1;
     const emptyCollection: { data: never[]; count: number; error: null } = {
         data: [],
         count: 0,
         error: null,
     };
+
+    // Summary totals still need the full portfolio when a scoped page omits supporting collections
     const [
         portfolio,
         budgets,

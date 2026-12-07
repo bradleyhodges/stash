@@ -10,7 +10,7 @@ import {
     vi,
 } from "vitest";
 
-import { AccountsPage } from "../../app/components/wealth/accounts/accounts-page";
+import { AccountsPage } from "../../app/components/wealth/accounts";
 import type { BankAccount } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -23,7 +23,7 @@ vi.mock("@/app/context/instance-config", () => ({
         instanceName: "Stash",
     }),
 }));
-vi.mock("@/app/context/user/useUser", () => ({
+vi.mock("@/app/context/user/use-user", () => ({
     useUser: () => ({ user: { currency: "AUD" } }),
 }));
 

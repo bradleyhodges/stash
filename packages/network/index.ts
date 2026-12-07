@@ -5,8 +5,8 @@ import { chaChaTls, hybridTls, type TlsPolicy } from "./tls";
 
 export type { ConfiguredHttpsOptions } from "./client";
 
-// Choose from the TLS policies each exact origin supports on the shipped runtime.
-const providerTls = new Map<string, TlsPolicy>([
+// Match exact origins to the TLS policies they support on the shipped runtime
+const PROVIDER_TLS = new Map<string, TlsPolicy>([
     ["https://api.brandfetch.io", hybridTls],
     ["https://api.openai.com", hybridTls],
     ["https://api.redbark.com", hybridTls],
@@ -25,7 +25,7 @@ const providerTls = new Map<string, TlsPolicy>([
 
 const client = createNetworkClient(
     async () => {
-        // Liveness and shutdown must work before credentials and database recovery.
+        // Defer database access so import and shutdown work during recovery
         const { getInstanceConfig } = await import(
             "@repo/database/instance-config"
         );
@@ -33,7 +33,7 @@ const client = createNetworkClient(
         return getInstanceConfig();
     },
     undefined,
-    (origin) => providerTls.get(origin),
+    (origin) => PROVIDER_TLS.get(origin),
 );
 
 /** Fetch using the current instance DNS policy and an absolute request/body deadline. */

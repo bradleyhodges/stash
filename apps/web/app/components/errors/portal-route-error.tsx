@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { LayerCard } from "@repo/design-system/components/kumo/components/layer-card";
+import { Button } from "@repo/design-system/components/button";
+import { LayerCard } from "@repo/design-system/components/layer-card";
 import { captureSentryException } from "@repo/observability/error";
 import {
     IconAlertTriangle,
@@ -47,7 +47,7 @@ export function PortalRouteError({
 
     return (
         <div className="content flex min-h-[min(32rem,calc(100vh-8rem))] items-center justify-center px-6 py-10 lg:px-8">
-            <LayerCard className="w-full max-w-2xl p-6 sm:p-8">
+            <LayerCard className="w-full max-w-2xl">
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-kumo-danger/10 text-kumo-danger">
                         <IconAlertTriangle

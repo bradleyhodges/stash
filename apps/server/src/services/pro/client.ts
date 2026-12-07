@@ -1,18 +1,21 @@
 import {
+    type PropertySearchResponse,
+    type PropertyValueResponse,
     propertySearchResponseSchema,
     propertyValueResponseSchema,
 } from "@repo/shared/wealth/property-valuations";
 import { z } from "zod";
-
 import {
     type ActivationRequest,
     activationSchema,
     authSchema,
+    type EntitlementResponse,
     entitlementSchema,
     heartbeatRequestSchema,
     heartbeatResponseSchema,
     type InstanceAuth,
     type MarketQuery,
+    type MarketResponse,
     marketQuerySchema,
     marketSchema,
 } from "./contracts.js";
@@ -36,7 +39,19 @@ import {
     remoteStatus,
 } from "./remote-contracts.js";
 
-const remoteCodes = z.enum([
+const ACTIVATION_ORIGIN = "https://activation.usestash.net";
+const ENTITLEMENTS_ORIGIN = "https://entitlements.usestash.net";
+const HEARTBEAT_ORIGIN = "https://heartbeat.usestash.net";
+const DEFAULT_TIMEOUT_MS = 10_000;
+const MAX_TIMEOUT_MS = 30_000;
+const PROPERTY_VALUE_TIMEOUT_MS = 65_000;
+const PROPERTY_VALUE_CLOCK_SKEW_MS = 60_000;
+const DEFAULT_RETRY_MS = 30_000;
+const RATE_LIMIT_RETRY_MS = 60_000;
+const MAX_RETRY_MS = 86_400_000;
+const MAX_JSON_BYTES = 1024 * 1024;
+
+const REMOTE_ERROR_CODES = z.enum([
     "backup_conflict",
     "upload_expired",
     "upload_incomplete",
@@ -56,16 +71,18 @@ const remoteCodes = z.enum([
     "service_unconfigured",
     "service_unavailable",
 ]);
-const errorSchema = z.strictObject({
+
+const ERROR_SCHEMA = z.strictObject({
     apiVersion: z.literal("1"),
     error: z.strictObject({
-        code: remoteCodes,
+        code: REMOTE_ERROR_CODES,
         message: z.string().max(1000),
         retryable: z.boolean(),
     }),
     requestId: z.string().max(200),
 });
-const statusCodes: Record<number, readonly ProErrorCode[]> = {
+
+const ERROR_STATUS_CODES: Record<number, readonly ProErrorCode[]> = {
     400: ["invalid_request"],
     401: ["invalid_credentials"],
     403: ["invalid_license", "license_revoked"],
@@ -85,6 +102,71 @@ const statusCodes: Record<number, readonly ProErrorCode[]> = {
     503: ["service_unconfigured", "service_unavailable"],
 };
 
+export type ProClient = {
+    /** Search for addresses using the authenticated property provider. */
+    propertySearch: (
+        auth: InstanceAuth,
+        query: string,
+        signal?: AbortSignal,
+    ) => Promise<PropertySearchResponse>;
+
+    /** Validate the property estimate against the supplied opaque address ID. */
+    propertyValue: (
+        auth: InstanceAuth,
+        addressId: string,
+        signal?: AbortSignal,
+    ) => Promise<PropertyValueResponse>;
+
+    /** Reserve the captured archive using the caller's durable request ID. */
+    reserveBackup: (
+        auth: InstanceAuth,
+        input: RemoteReserveRequest,
+        signal?: AbortSignal,
+    ) => Promise<z.infer<typeof remoteReservation>>;
+
+    /** Request verification of an uploaded object. The receipt may still be pending verification. */
+    completeBackup: (
+        auth: InstanceAuth,
+        id: string,
+        signal?: AbortSignal,
+    ) => Promise<z.infer<typeof remoteStatus>>;
+
+    backupStatus: (
+        auth: InstanceAuth,
+        id: string,
+        signal?: AbortSignal,
+    ) => Promise<z.infer<typeof remoteStatus>>;
+    currentBackup: (
+        auth: InstanceAuth,
+        signal?: AbortSignal,
+    ) => Promise<z.infer<typeof remoteCurrent>>;
+
+    /** Obtain a short-lived Storage capability for the current archive. */
+    downloadBackup: (
+        auth: InstanceAuth,
+        signal?: AbortSignal,
+    ) => Promise<z.infer<typeof downloadGrant>>;
+
+    activate: (
+        input: ActivationRequest,
+        signal?: AbortSignal,
+    ) => Promise<EntitlementResponse>;
+    entitlement: (
+        auth: InstanceAuth,
+        signal?: AbortSignal,
+    ) => Promise<EntitlementResponse>;
+    heartbeat: (
+        auth: InstanceAuth,
+        healthy: boolean,
+        signal?: AbortSignal,
+    ) => Promise<z.infer<typeof heartbeatResponseSchema>>;
+    market(
+        auth: InstanceAuth,
+        query: MarketQuery,
+        signal?: AbortSignal,
+    ): Promise<MarketResponse>;
+};
+
 /**
  * Resolve a hosted Retry-After header within the existing status-specific retry bounds.
  *
@@ -92,11 +174,12 @@ const statusCodes: Record<number, readonly ProErrorCode[]> = {
  * @returns The delay in milliseconds, capped at one day.
  */
 const retryDelayMs = (response: Response): number => {
-    const minimum = response.status === 429 ? 60_000 : 30_000;
+    const minimum =
+        response.status === 429 ? RATE_LIMIT_RETRY_MS : DEFAULT_RETRY_MS;
     const value = response.headers.get("retry-after");
     if (!value) return minimum;
 
-    // Accept delay-seconds or an HTTP date. The legacy asctime form implies GMT.
+    // Treat the legacy asctime form as GMT when accepting the HTTP date
     let delay: number;
     if (/^\d+$/.test(value)) {
         delay = Number(value) * 1000;
@@ -115,7 +198,7 @@ const retryDelayMs = (response: Response): number => {
         delay = deadline - Date.now();
     }
 
-    return Math.min(86_400_000, Math.max(minimum, delay));
+    return Math.min(MAX_RETRY_MS, Math.max(minimum, delay));
 };
 
 /** Accept a complete, bounded failure classification only for the property operation actually requested. */
@@ -159,13 +242,25 @@ const parse = <T>(
     return parsed.data;
 };
 
-/** Fixed-origin, bounded, uncached client. Injection changes transport, never credential destinations. */
+/**
+ * Create a bounded, uncached client that sends credentials to fixed Pro origins.
+ *
+ * @param options - The optional transport and default request timeout in milliseconds.
+ *
+ * @returns A client that validates each request and response contract.
+ *
+ * @throws {ProError} If the configured timeout is outside the supported range.
+ */
 export const createProClient = (
     options: { fetch?: typeof fetch; timeoutMs?: number } = {},
-) => {
+): ProClient => {
     const send = options.fetch ?? fetch;
-    const timeoutMs = options.timeoutMs ?? 10_000;
-    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000)
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    if (
+        !Number.isSafeInteger(timeoutMs) ||
+        timeoutMs < 1 ||
+        timeoutMs > MAX_TIMEOUT_MS
+    )
         throw new ProError("invalid_request");
 
     /** Bound response bytes and cancellation, retaining only safe hosted evidence and actual local causes. */
@@ -195,6 +290,8 @@ export const createProClient = (
                 redirect: "error",
                 cache: "no-store",
             });
+
+            // Require JSON and enforce the byte limit on both the declared length and incoming chunks
             if (
                 response.headers
                     .get("content-type")
@@ -207,7 +304,7 @@ export const createProClient = (
             const length = response.headers.get("content-length");
             if (
                 length &&
-                (!/^\d+$/.test(length) || Number(length) > 1024 * 1024)
+                (!/^\d+$/.test(length) || Number(length) > MAX_JSON_BYTES)
             )
                 throw new ProError("invalid_response");
             reader = response.body.getReader();
@@ -226,7 +323,7 @@ export const createProClient = (
                         throw new ProError("request_timeout");
                     if (part.done) break;
                     size += part.value.byteLength;
-                    if (size > 1024 * 1024)
+                    if (size > MAX_JSON_BYTES)
                         throw new ProError("invalid_response");
                     chunks.push(part.value);
                 }
@@ -243,11 +340,13 @@ export const createProClient = (
             } catch {
                 throw new ProError("invalid_response");
             }
+
+            // Accept hosted error codes only when they match the endpoint's HTTP status
             if (!statuses.includes(response.status)) {
-                const error = errorSchema.safeParse(value);
+                const error = ERROR_SCHEMA.safeParse(value);
                 if (
                     !error.success ||
-                    !statusCodes[response.status]?.includes(
+                    !ERROR_STATUS_CODES[response.status]?.includes(
                         error.data.error.code,
                     )
                 )
@@ -261,7 +360,8 @@ export const createProClient = (
             return parse(schema, value, "invalid_response");
         } catch (error) {
             if (signal?.aborted) throw new ProError("cancelled");
-            // Retain a trusted request reference so local logs can identify the hosted failure.
+
+            // Retain a trusted request reference so local logs can identify the hosted failure
             const failure = controller.signal.aborted
                 ? new ProError("request_timeout")
                 : error instanceof ProError
@@ -278,7 +378,7 @@ export const createProClient = (
             const property = propertyFailure(response, propertyOperation);
             const cause = error instanceof ProError ? error.cause : error;
 
-            // Only local exceptions are retained; the remote body and its message are never attached.
+            // Attach only local causes so upstream bodies and messages cannot reach operator diagnostics
             throw new ProError(
                 failure.code,
                 failure.retryAfterMs,
@@ -330,7 +430,7 @@ export const createProClient = (
     };
 
     /** Validate the stored identity before sending credentials to the fixed hosted origin. */
-    const headers = (auth: InstanceAuth) => {
+    const headers = (auth: InstanceAuth): Record<string, string> => {
         const valid = parse(authSchema, auth, "invalid_request");
 
         return {
@@ -361,7 +461,7 @@ export const createProClient = (
             );
 
             return request(
-                `https://entitlements.usestash.net/v1/properties/search?${new URLSearchParams({ query: valid })}`,
+                `${ENTITLEMENTS_ORIGIN}/v1/properties/search?${new URLSearchParams({ query: valid })}`,
                 propertySearchResponseSchema,
                 { headers: headers(auth) },
                 signal,
@@ -382,29 +482,34 @@ export const createProClient = (
                 "invalid_request",
             );
             const quote = await request(
-                `https://entitlements.usestash.net/v1/properties/value?${new URLSearchParams({ addressId: valid })}`,
+                `${ENTITLEMENTS_ORIGIN}/v1/properties/value?${new URLSearchParams({ addressId: valid })}`,
                 propertyValueResponseSchema,
                 { headers: headers(auth) },
                 signal,
                 [200],
-                options.timeoutMs ?? 65000,
+                options.timeoutMs ?? PROPERTY_VALUE_TIMEOUT_MS,
                 "property_value",
             );
+
+            // Accept only a quote for this address with an observation within the allowed clock skew
             if (
                 quote.addressId !== valid ||
-                Date.parse(quote.checkedAt) > Date.now() + 60000
+                Date.parse(quote.checkedAt) >
+                    Date.now() + PROPERTY_VALUE_CLOCK_SKEW_MS
             )
                 throw new ProError("invalid_response");
 
             return quote;
         },
+
+        /** Reserve an archive under its durable request ID for idempotent retries. */
         reserveBackup: (
             auth: InstanceAuth,
             input: RemoteReserveRequest,
             signal?: AbortSignal,
         ) =>
             request(
-                "https://entitlements.usestash.net/v1/backups/reserve",
+                `${ENTITLEMENTS_ORIGIN}/v1/backups/reserve`,
                 remoteReservation,
                 {
                     method: "POST",
@@ -418,13 +523,15 @@ export const createProClient = (
                 },
                 signal,
             ),
+
+        /** Ask Pro to verify the stored archive and require a receipt for the same ID. */
         completeBackup: async (
             auth: InstanceAuth,
             id: string,
             signal?: AbortSignal,
         ) => {
             const result = await request(
-                `https://entitlements.usestash.net/v1/backups/${parse(remoteId, id, "invalid_request")}/complete`,
+                `${ENTITLEMENTS_ORIGIN}/v1/backups/${parse(remoteId, id, "invalid_request")}/complete`,
                 remoteStatus,
                 {
                     method: "POST",
@@ -442,13 +549,15 @@ export const createProClient = (
 
             return result;
         },
+
+        /** Observe the verification state of the authenticated reservation. */
         backupStatus: async (
             auth: InstanceAuth,
             id: string,
             signal?: AbortSignal,
         ) => {
             const result = await request(
-                `https://entitlements.usestash.net/v1/backups/${parse(remoteId, id, "invalid_request")}`,
+                `${ENTITLEMENTS_ORIGIN}/v1/backups/${parse(remoteId, id, "invalid_request")}`,
                 remoteStatus,
                 { headers: headers(auth) },
                 signal,
@@ -457,9 +566,11 @@ export const createProClient = (
 
             return result;
         },
+
+        /** Request metadata using the envelope version that understands both checksum formats. */
         currentBackup: (auth: InstanceAuth, signal?: AbortSignal) =>
             request(
-                "https://entitlements.usestash.net/v1/backups/current",
+                `${ENTITLEMENTS_ORIGIN}/v1/backups/current`,
                 remoteCurrent,
                 {
                     headers: {
@@ -469,9 +580,11 @@ export const createProClient = (
                 },
                 signal,
             ),
+
+        /** Request a fresh Storage grant without forwarding instance credentials to Storage. */
         downloadBackup: (auth: InstanceAuth, signal?: AbortSignal) =>
             request(
-                "https://entitlements.usestash.net/v1/backups/current/download",
+                `${ENTITLEMENTS_ORIGIN}/v1/backups/current/download`,
                 downloadGrant,
                 {
                     method: "POST",
@@ -483,9 +596,11 @@ export const createProClient = (
                 },
                 signal,
             ),
+
+        /** Send activation proof and the product key only to the activation origin. */
         activate: (input: ActivationRequest, signal?: AbortSignal) =>
             request(
-                "https://activation.usestash.net/v1/activate",
+                `${ACTIVATION_ORIGIN}/v1/activate`,
                 entitlementSchema,
                 {
                     method: "POST",
@@ -500,20 +615,24 @@ export const createProClient = (
                 },
                 signal,
             ),
+
+        /** Reconfirm the licensed instance identity and its current features. */
         entitlement: (auth: InstanceAuth, signal?: AbortSignal) =>
             request(
-                "https://entitlements.usestash.net/v1/entitlement",
+                `${ENTITLEMENTS_ORIGIN}/v1/entitlement`,
                 entitlementSchema,
                 { headers: headers(auth) },
                 signal,
             ),
+
+        /** Report only the instance health bit and use the hosted receipt timestamp. */
         heartbeat: (
             auth: InstanceAuth,
             healthy: boolean,
             signal?: AbortSignal,
         ) =>
             request(
-                "https://heartbeat.usestash.net/v1/heartbeat",
+                `${HEARTBEAT_ORIGIN}/v1/heartbeat`,
                 heartbeatResponseSchema,
                 {
                     method: "POST",
@@ -531,18 +650,20 @@ export const createProClient = (
                 },
                 signal,
             ),
-        async market(
+
+        /** Verify that hosted market data matches the requested kind, currency symbol or date range. */
+        market: async (
             auth: InstanceAuth,
             query: MarketQuery,
             signal?: AbortSignal,
-        ) {
+        ): Promise<MarketResponse> => {
             const valid = parse(marketQuerySchema, query, "invalid_request");
             const path =
                 valid.kind === "fx"
                     ? `/v1/fx?from=${valid.from}&to=${valid.to}`
                     : `/v1/${valid.kind === "metal" ? "metals" : "crypto"}/${valid.symbol}`;
             const result = await request(
-                `https://entitlements.usestash.net${path}`,
+                `${ENTITLEMENTS_ORIGIN}${path}`,
                 marketSchema,
                 { headers: headers(auth) },
                 signal,
@@ -561,5 +682,3 @@ export const createProClient = (
         },
     };
 };
-
-export type ProClient = ReturnType<typeof createProClient>;

@@ -16,7 +16,7 @@ vi.mock("@repo/design-system/components/evilcharts/ui/tooltip", () => ({
     ChartTooltip: () => null,
     ChartTooltipContent: () => null,
 }));
-vi.mock("@repo/design-system/components/kumo/components/button", () => ({
+vi.mock("@repo/design-system/components/button", () => ({
     Button: ({ children, onClick }: ComponentProps<"button">) => (
         <button type="button" onClick={onClick}>
             {children}

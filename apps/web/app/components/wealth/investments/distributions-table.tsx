@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import type { ReactNode } from "react";
 
 import { dateLabel, money } from "@/lib/wealth/format";

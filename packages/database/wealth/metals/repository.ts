@@ -9,13 +9,17 @@ import { DomainError } from "../../query";
 import { requireRow, type Transaction } from "../../transaction";
 import { wealthToday } from "../reporting-date";
 
+const MAX_MONTHLY_GOLDAPI_REQUESTS = 100;
+
+type MetalRequest = { id: string; currency: string; price_date: string };
+
 /** Lock before asset rows so holdings created during a sync cannot miss its new quote. */
-export async function lockMetalValuations(sql: Transaction) {
+export const lockMetalValuations = async (sql: Transaction): Promise<void> => {
     await sql`select pg_advisory_xact_lock(hashtextextended('goldapi:asset-valuations',0))`;
-}
+};
 
 /** Provider requests use the instance currency; saved holdings retain their own currency. */
-export async function instanceCurrency(sql: Transaction): Promise<string> {
+export const instanceCurrency = async (sql: Transaction): Promise<string> => {
     if (process.env.STASH_CURRENCY !== undefined)
         return instanceConfigFields.shape.currency.parse(
             process.env.STASH_CURRENCY,
@@ -26,38 +30,42 @@ export async function instanceCurrency(sql: Transaction): Promise<string> {
             { currency: string }[]
         >`select currency from stash.instance_config where singleton`,
     ).currency;
-}
+};
 
 /** Reserve before making a network request: uncertain outcomes must still consume quota. */
-export async function claimMetalRequest(
+export const claimMetalRequest = async (
     sql: Transaction,
     metal: MetalSymbol,
-    now = new Date(),
-) {
+    now: Date = new Date(),
+): Promise<MetalRequest | null> => {
     await sql`select pg_advisory_xact_lock(hashtextextended('goldapi:quota',0))`;
     const date = wealthToday(now);
     const currency = await instanceCurrency(sql);
     const month = `${now.toISOString().slice(0, 7)}-01`;
+
+    // The provider's quota month uses UTC while holding prices use the Perth calendar day
     const [{ count }] = await sql<
         { count: number }[]
     >`select count(*)::int as count from stash.precious_metal_request
         where provider='goldapi' and started_at>=${month}::date::timestamp at time zone 'UTC'
         and started_at<(${month}::date+interval '1 month')::timestamp at time zone 'UTC'`;
-    if (count >= 100) return null;
+    if (count >= MAX_MONTHLY_GOLDAPI_REQUESTS) return null;
+
     const [request] = await sql<
-        { id: string; currency: string; price_date: string }[]
+        MetalRequest[]
     >`insert into stash.precious_metal_request(price_date,metal,currency,started_at)
         values(${date},${metal},${currency},${now.toISOString()}) on conflict do nothing returning id,currency,price_date`;
 
     return request ?? null;
-}
+};
 
 /** A quote and the resulting holding values commit together; old quantities stay in history. */
-export async function recordMetalPrice(
+export const recordMetalPrice = async (
     sql: Transaction,
     requestId: string,
     quote: MetalQuoteInput,
-) {
+): Promise<string> => {
+    // Coordinate with holdings edits before checking the reserved request
     await lockMetalValuations(sql);
     const request = requireRow(
         await sql<
@@ -75,6 +83,7 @@ export async function recordMetalPrice(
         request.currency !== quote.currency
     )
         throw new DomainError("Price does not match the reserved request");
+
     const json = (value: unknown) =>
         sql.json(JSON.parse(JSON.stringify(value)));
     const [row] = await sql<
@@ -105,6 +114,7 @@ export async function recordMetalPrice(
         currency_info: json(quote.currencyInfo),
         raw_response: json(quote.raw),
     })} returning id`;
+
     await applyMetalValuations(
         sql,
         quote.metal,
@@ -114,7 +124,7 @@ export async function recordMetalPrice(
     await sql`update stash.precious_metal_request set status='complete',completed_at=now() where id=${requestId}`;
 
     return row.id;
-}
+};
 
 /** Shared decimal valuation path for both providers; observation time prevents stale rewinds. */
 export const applyMetalValuations = async (
@@ -127,8 +137,9 @@ export const applyMetalValuations = async (
         { id: string }[]
     >`select id from stash.precious_metal_price where metal=${metal} and currency=${currency} order by observed_at desc,price_date desc,fetched_at desc limit 1`;
     if (!latest) return;
-    // PostgreSQL numeric multiplication rounds only the final asset value, never the per-gram price.
-    // GoldAPI retains its requested-day snapshot; neither provider can backdate a newer selected quote.
+
+    // Round the final holding value in PostgreSQL to preserve per-gram quote precision
+    // Retain GoldAPI's requested-day snapshot without moving a newer selected quote backwards
     await sql`with valued as (
         update stash.other_asset a set current_value=round(a.quantity_grams*p.price_per_gram,2),
             valuation_date=(p.observed_at at time zone 'Australia/Perth')::date,metal_price_id=p.id

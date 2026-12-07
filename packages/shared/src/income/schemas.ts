@@ -1,26 +1,46 @@
 import { z } from "zod/v4";
-
 import { ulidSchema } from "../records/identifiers";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import type { IncomeCommand, IncomeReceipts, IncomeState } from "./types";
 
+const DAY_MS = 86_400_000;
+const MAX_RECEIPT_RANGE_DAYS = 366;
+
+const PRO_RATA_FIELDS = [
+    "proRataCasualHours",
+    "proRataCasualUnit",
+    "proRataCasualPeriod",
+] as const;
+
+const EMPLOYMENT_PLAN_FIELD_GROUPS = [
+    PRO_RATA_FIELDS,
+    ["salarySacrificeAmount", "salarySacrificeFrequency"],
+] as const;
+
 const id = ulidSchema;
+
 const name = z.string().trim().min(1).max(160);
+
 const date = z.iso.date();
+
 const currency = z.string().regex(/^[A-Z]{3}$/);
+
 const amount = z
     .number()
     .finite()
     .nonnegative()
     .max(1_000_000_000_000)
     .refine(
-        (v) =>
-            Math.abs(v * 100 - Math.round(v * 100)) <=
-            Math.max(1e-7, Number.EPSILON * v * 100),
+        (value) =>
+            Math.abs(value * 100 - Math.round(value * 100)) <=
+            Math.max(1e-7, Number.EPSILON * value * 100),
         "Use at most two decimal places",
     );
+
 const percent = z.number().finite().min(0).max(100);
+
 const nullableAmount = amount.nullable();
+
 export const employerInputSchema = z.strictObject({
     id: id.optional(),
     legalName: name,
@@ -37,6 +57,7 @@ export const employerInputSchema = z.strictObject({
         )
         .nullable(),
 });
+
 const employmentFields = {
     type: z.enum([
         "full",
@@ -96,14 +117,15 @@ const employmentFields = {
         .optional(),
     voluntarySuperAmount: amount.positive().nullable().optional(),
 };
+
+/** Validates employment details, including complete payroll plan updates and clear operations. */
 export const employmentInputSchema = z
     .strictObject({ ...employmentFields, employer: employerInputSchema })
     .superRefine((value, context) => {
-        for (const group of [
-            ["proRataCasualHours", "proRataCasualUnit", "proRataCasualPeriod"],
-            ["salarySacrificeAmount", "salarySacrificeFrequency"],
-        ] as const) {
+        // Omission preserves a plan, while updates and clears must supply every field in the group
+        for (const group of EMPLOYMENT_PLAN_FIELD_GROUPS) {
             if (!group.some((field) => value[field] !== undefined)) continue;
+
             for (const field of group)
                 if (value[field] === undefined)
                     context.addIssue({
@@ -113,17 +135,11 @@ export const employmentInputSchema = z
                             "Include all fields when updating or clearing this plan.",
                     });
         }
-        const proRata = [
-            value.proRataCasualHours,
-            value.proRataCasualUnit,
-            value.proRataCasualPeriod,
-        ];
+
+        // For an active pro-rata plan, require all three fields to have a value
+        const proRata = PRO_RATA_FIELDS.map((field) => value[field]);
         if (proRata.some((entry) => entry != null)) {
-            for (const field of [
-                "proRataCasualHours",
-                "proRataCasualUnit",
-                "proRataCasualPeriod",
-            ] as const)
+            for (const field of PRO_RATA_FIELDS)
                 if (value[field] == null)
                     context.addIssue({
                         code: "custom",
@@ -132,6 +148,8 @@ export const employmentInputSchema = z
                             "Enter the hours or days, unit, and period together.",
                     });
         }
+
+        // Salary sacrifice must have both values or clear both together
         if (
             (value.salarySacrificeAmount != null) !==
             (value.salarySacrificeFrequency != null)
@@ -146,6 +164,8 @@ export const employmentInputSchema = z
                 message:
                     "Enter a salary sacrifice amount and frequency together.",
             });
+
+        // Resignation and end dates cannot fall before employment starts
         for (const field of ["endDate", "resignDate"] as const)
             if (value[field] && value[field] < value.startDate)
                 context.addIssue({
@@ -153,6 +173,8 @@ export const employmentInputSchema = z
                     path: [field],
                     message: "Date cannot precede employment start",
                 });
+
+        // Only twice-monthly pay uses a second day, and it must differ from the first
         if (
             value.payFrequency === "x2m"
                 ? value.payDayOfMonth === null ||
@@ -166,6 +188,8 @@ export const employmentInputSchema = z
                 message: "Use two distinct days for twice-monthly pay",
             });
     });
+
+/** Validates a rental schedule and the earliest payment date eligible for tracking. */
 export const rentalInputSchema = z
     .strictObject({
         name,
@@ -187,33 +211,41 @@ export const rentalInputSchema = z
         paymentProvider: z.enum(["bank", "stripe"]).optional(),
         paymentStartDate: date.optional(),
     })
-    .superRefine((v, c) => {
-        if (v.paymentStartDate && v.paymentStartDate > v.nextDue)
-            c.addIssue({
+    .superRefine((rental, context) => {
+        // Payment tracking can start early, but it must cover the first recorded due date
+        if (rental.paymentStartDate && rental.paymentStartDate > rental.nextDue)
+            context.addIssue({
                 code: "custom",
                 path: ["paymentStartDate"],
                 message:
                     "Include payments from on or before the first tracked due date",
             });
-        if (v.endDate && v.endDate < v.startDate)
-            c.addIssue({
+
+        // The lease period bounds both its end date and the next scheduled payment
+        if (rental.endDate && rental.endDate < rental.startDate)
+            context.addIssue({
                 code: "custom",
                 path: ["endDate"],
                 message: "End cannot precede start",
             });
-        if (v.nextDue < v.startDate || (v.endDate && v.nextDue > v.endDate))
-            c.addIssue({
+        if (
+            rental.nextDue < rental.startDate ||
+            (rental.endDate && rental.nextDue > rental.endDate)
+        )
+            context.addIssue({
                 code: "custom",
                 path: ["nextDue"],
                 message: "Due date must be within the rental dates",
             });
     });
+
 export const targetSchema = z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("employment"), id }),
     z.strictObject({ type: z.literal("rental"), id }),
     z.strictObject({ type: z.literal("transfer") }),
     z.strictObject({ type: z.literal("ignore") }),
 ]);
+
 export const sourceSchema = z.discriminatedUnion("provider", [
     z.strictObject({
         provider: z.literal("bank"),
@@ -227,11 +259,13 @@ export const sourceSchema = z.discriminatedUnion("provider", [
         transactionId: id,
     }),
 ]);
+
 const ruleTargetSchema = z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("employment"), id }),
     z.strictObject({ type: z.literal("rental"), id }),
     z.strictObject({ type: z.literal("transfer") }),
 ]);
+
 const ruleFields = {
     name,
     provider: z.enum(["bank", "stripe"]),
@@ -244,32 +278,41 @@ const ruleFields = {
     target: ruleTargetSchema,
     enabled: z.boolean(),
 };
+
+/** Applies provider and field restrictions to reusable receipt matching rules. */
 export const ruleInputSchema = z
     .strictObject(ruleFields)
-    .superRefine((v, c) => {
+    .superRefine((rule, context) => {
+        // A key is required for metadata matching and forbidden for the other rule fields
         if (
-            (v.field === "metadata" && !v.metadataKey) ||
-            (v.field !== "metadata" && v.metadataKey !== null)
+            (rule.field === "metadata" && !rule.metadataKey) ||
+            (rule.field !== "metadata" && rule.metadataKey !== null)
         )
-            c.addIssue({
+            context.addIssue({
                 code: "custom",
                 path: ["metadataKey"],
                 message: "Provide a key only for metadata matching",
             });
-        if (v.provider === "bank" && v.field !== "description")
-            c.addIssue({
+
+        // Bank rules can use only the description field, while Stripe supports additional fields
+        if (rule.provider === "bank" && rule.field !== "description")
+            context.addIssue({
                 code: "custom",
                 path: ["field"],
                 message: "Bank rules match descriptions",
             });
-        if (v.field === "customerId" && v.match !== "exact")
-            c.addIssue({
+
+        // Treat customer IDs as exact identifiers to avoid matching another customer's receipt
+        if (rule.field === "customerId" && rule.match !== "exact")
+            context.addIssue({
                 code: "custom",
                 path: ["match"],
                 message: "Customer IDs require an exact match",
             });
     });
+
 const base = { requestId: z.uuid() };
+
 export const incomeCommandSchema = z.discriminatedUnion("action", [
     z.strictObject({
         ...base,
@@ -324,11 +367,13 @@ export const incomeCommandSchema = z.discriminatedUnion("action", [
         startOfWeek: z.number().int().min(0).max(6),
     }),
 ]) satisfies z.ZodType<IncomeCommand>;
+
 export const incomeStateQuerySchema = z.strictObject({
     view: z.literal("state").default("state"),
-    page: z.coerce.number().int().min(1).max(100000).default(1),
+    page: z.coerce.number().int().min(1).max(100_000).default(1),
     limit: z.coerce.number().int().min(1).max(200).default(100),
 });
+
 export const incomeReceiptQuerySchema = z
     .strictObject({
         view: z.literal("receipts"),
@@ -338,26 +383,30 @@ export const incomeReceiptQuerySchema = z
         provider: z.enum(["bank", "stripe"]).default("bank"),
         mode: z.enum(["live", "test"]).default("live"),
         bankView: z.enum(["receipts", "debits"]).default("receipts"),
-        page: z.coerce.number().int().min(1).max(100000).default(1),
+        page: z.coerce.number().int().min(1).max(100_000).default(1),
         limit: z.coerce.number().int().min(1).max(200).default(100),
     })
-    .superRefine((v, c) => {
-        if (v.provider === "bank" && v.mode !== "live")
-            c.addIssue({
+    .superRefine((query, context) => {
+        if (query.provider === "bank" && query.mode !== "live")
+            context.addIssue({
                 code: "custom",
                 path: ["mode"],
                 message: "Test mode is only for Stripe",
             });
+
+        // Limit receipt reads to an ordered range no longer than a leap year
         if (
-            v.to < v.from ||
-            (Date.parse(v.to) - Date.parse(v.from)) / 86400000 > 366
+            query.to < query.from ||
+            (Date.parse(query.to) - Date.parse(query.from)) / DAY_MS >
+                MAX_RECEIPT_RANGE_DAYS
         )
-            c.addIssue({
+            context.addIssue({
                 code: "custom",
                 path: ["to"],
                 message: "Choose a date range of at most 366 days",
             });
     });
+
 const numeric = z.number().finite();
 const pageSchema = z.object({
     page: z.number().int().positive(),

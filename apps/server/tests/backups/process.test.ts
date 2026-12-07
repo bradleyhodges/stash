@@ -10,20 +10,20 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { safeErrorDetails } from "@repo/observability/log-record";
-
 import {
     BackupProcessError,
     runBackupProcess,
 } from "../../src/services/backups/process.js";
 
-async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
+/** Reserve an unused output path in a directory owned by the test. */
+const fixture = async (t: TestContext): Promise<string> => {
     const root = await mkdtemp(join(tmpdir(), "stash-backup-process-"));
     t.after(() => rm(root, { recursive: true, force: true }));
 
     return join(root, "output");
-}
+};
 
 test("database processes stream stdout and drain bounded diagnostics without exposing them", async (t) => {
     const output = await fixture(t);

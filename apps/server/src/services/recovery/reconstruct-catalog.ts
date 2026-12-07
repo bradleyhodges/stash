@@ -12,13 +12,17 @@ export const excludedRecoveryTables = [
     "schema_migration",
     "recovery_commit",
 ] as const;
-const identifier = z.string().regex(/^[a-zA-Z_][a-zA-Z_0-9]{0,62}$/);
-const columnSchema = z.strictObject({
-    table: identifier,
-    name: identifier,
+
+const MAX_RECOVERY_TABLES = 1_000;
+const MAX_RECOVERY_COLUMNS = 10_000;
+const IDENTIFIER_SCHEMA = z.string().regex(/^[a-zA-Z_][a-zA-Z_0-9]{0,62}$/);
+
+const COLUMN_SCHEMA = z.strictObject({
+    table: IDENTIFIER_SCHEMA,
+    name: IDENTIFIER_SCHEMA,
     type: z.string().min(1).max(200),
-    namespace: identifier,
-    typeName: identifier,
+    namespace: IDENTIFIER_SCHEMA,
+    typeName: IDENTIFIER_SCHEMA,
     kind: z.enum(["b", "d", "e"]),
     baseNamespace: z.string().max(63),
     baseName: z.string().max(63),
@@ -26,19 +30,32 @@ const columnSchema = z.strictObject({
     generated: z.enum(["", "s", "v"]),
     identity: z.literal(""),
 });
-export type RecoveryColumn = z.infer<typeof columnSchema>;
+
+export type RecoveryColumn = z.infer<typeof COLUMN_SCHEMA>;
+
 export interface RecoveryTable {
     name: string;
     columns: RecoveryColumn[];
 }
 
-/** Only locally trusted catalog names become SQL identifiers; every caller also checks the schema shape. */
+/**
+ * Quote a catalog name after validating PostgreSQL's restricted identifier form.
+ *
+ * @param name - The locally trusted table, column or type name.
+ *
+ * @returns A quoted identifier safe to interpolate after catalog validation.
+ */
 export const quoteRecoveryIdentifier = (name: string): string =>
-    `"${identifier.parse(name)}"`;
+    `"${IDENTIFIER_SCHEMA.parse(name)}"`;
 
 /**
  * Read a bounded manifest of ordinary, non-inherited Stash tables and scalar column types.
- * Domain bases and enum labels are compared as data, never imported as executable definitions.
+ *
+ * @param database - The isolated source or trusted target query adapter.
+ *
+ * @returns A deterministic table and column manifest for schema comparison.
+ *
+ * @remarks Compare domain bases and enum labels as data without importing their definitions.
  */
 export const recoveryCatalog = async (
     database: RecoveryQuery,
@@ -58,10 +75,12 @@ export const recoveryCatalog = async (
     );
     if (
         !tables.rows.length ||
-        tables.rows.length > 1000 ||
+        tables.rows.length > MAX_RECOVERY_TABLES ||
         tables.rows.some((table) => table.kind !== "r" || table.inherited)
     )
         throw new Error("invalid_recovery_catalog");
+
+    // Inspect declared scalar types without importing source defaults or triggers
     const columns = await database.query(
         `
         SELECT c.relname AS table,a.attname AS name,pg_catalog.format_type(a.atttypid,a.atttypmod) AS type,
@@ -78,7 +97,10 @@ export const recoveryCatalog = async (
         ORDER BY c.relname COLLATE "C",a.attnum LIMIT 10001`,
         [excludedRecoveryTables],
     );
-    const parsed = z.array(columnSchema).max(10000).parse(columns.rows);
+    const parsed = z
+        .array(COLUMN_SCHEMA)
+        .max(MAX_RECOVERY_COLUMNS)
+        .parse(columns.rows);
     if (
         parsed.some((column) =>
             column.kind === "b"
@@ -91,7 +113,7 @@ export const recoveryCatalog = async (
         throw new Error("invalid_recovery_type");
 
     return tables.rows.map((table) => ({
-        name: identifier.parse(table.name),
+        name: IDENTIFIER_SCHEMA.parse(table.name),
         columns: parsed.filter((column) => column.table === table.name),
     }));
 };

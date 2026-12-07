@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { createDialogHandle } from "@repo/design-system/components/dialog";
 import {
     DropdownMenu,
@@ -9,7 +10,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     IconArchive,
     IconDots,

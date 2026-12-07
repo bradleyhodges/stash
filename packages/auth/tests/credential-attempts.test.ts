@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import { createCredentialAttemptLimit } from "../credential-attempts";
 
 const verified = async (): Promise<string> => "verified";

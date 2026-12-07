@@ -8,12 +8,13 @@ import type {
 } from "@repo/shared/wealth/types";
 import { decimalUnits, fromDecimalUnits } from "../decimal";
 
-const scale = 16;
-const amount = (value: number) => decimalUnits(value, scale);
-function decimalNumber(value: bigint) {
-    return fromDecimalUnits(value, scale);
-}
-/** Total one currency exactly, counting linked banks once and excluding other currencies without conversion. */
+const WEALTH_DECIMAL_SCALE = 16;
+const MILLISECONDS_PER_DAY = 86_400_000;
+const BANK_FRESHNESS_DAYS = 2;
+const HOLDING_FRESHNESS_DAYS = 7;
+const ASSET_FRESHNESS_DAYS = 90;
+
+/** Totals one currency using exact decimal arithmetic and counts linked accounts once. */
 export const calculateWealthSummary = (
     portfolio: {
         assets: Asset[];
@@ -22,10 +23,10 @@ export const calculateWealthSummary = (
         holdings: Holding[];
         superAccounts: SuperAccount[];
     },
-    now = new Date(),
-    currency = "AUD",
+    now: Date = new Date(),
+    currency: string = "AUD",
 ): WealthSummary => {
-    // Coverage and freshness describe the records used in these totals only.
+    // Evaluate completeness using the same currency as the financial totals
     const data = {
         assets: portfolio.assets.filter((row) => row.currency === currency),
         accounts: portfolio.accounts.filter((row) => row.currency === currency),
@@ -37,13 +38,16 @@ export const calculateWealthSummary = (
             (row) => row.currency === currency,
         ),
     };
+
+    // A linked account contributes through its liability balance or credit
     const accounts = data.accounts.filter(
         (a) => !data.liabilities.some((l) => l.linkedAccountId === a.id),
     );
     const sum = <T extends { currency: string }>(
         rows: T[],
         value: (row: T) => bigint,
-    ) => rows.reduce((total, row) => total + value(row), 0n);
+    ): bigint => rows.reduce((total, row) => total + value(row), 0n);
+
     const bankAssets = sum(accounts, (a) =>
         amount(Math.max(a.balance ?? 0, 0)),
     );
@@ -74,15 +78,24 @@ export const calculateWealthSummary = (
         sum(data.liabilities, (l) => amount(l.effectiveBalance ?? 0)) +
         sum(accounts, (a) => amount(Math.max(-(a.balance ?? 0), 0)));
     const superBalance = sum(data.superAccounts, (a) => amount(a.balance));
-    const older = (date: string | null, days: number) =>
+
+    /** Compares date-only records at the UTC calendar boundary. */
+    const older = (date: string | null, days: number): boolean =>
         !date ||
         Date.parse(date) <
             (date.length === 10
                 ? Date.parse(now.toISOString().slice(0, 10))
                 : now.getTime()) -
-                days * 86400000;
-    const staleBank = (freshness: string | null, date: string | null) =>
-        freshness === "stale" || freshness === "unavailable" || older(date, 2);
+                days * MILLISECONDS_PER_DAY;
+
+    const staleBank = (
+        freshness: string | null,
+        date: string | null,
+    ): boolean =>
+        freshness === "stale" ||
+        freshness === "unavailable" ||
+        older(date, BANK_FRESHNESS_DAYS);
+
     const missingBalances =
         accounts.filter((a) => a.balance === null).length +
         data.liabilities.filter((l) => l.effectiveBalance === null).length;
@@ -94,9 +107,14 @@ export const calculateWealthSummary = (
                 l.balanceSource === "bank" &&
                 staleBank(l.bankFreshness, l.bankObservedAt),
         ) ||
-        data.assets.some((a) => older(a.valuationDate, 90)) ||
-        data.holdings.some((h) => h.units > 0 && older(h.priceDate, 7)) ||
-        data.superAccounts.some((a) => older(a.balanceDate, 90));
+        data.assets.some((a) => older(a.valuationDate, ASSET_FRESHNESS_DAYS)) ||
+        data.holdings.some(
+            (h) => h.units > 0 && older(h.priceDate, HOLDING_FRESHNESS_DAYS),
+        ) ||
+        data.superAccounts.some((a) =>
+            older(a.balanceDate, ASSET_FRESHNESS_DAYS),
+        );
+
     const excludedCurrencies = [
         ...new Set(
             [
@@ -132,3 +150,9 @@ export const calculateWealthSummary = (
         missingBalances,
     };
 };
+
+const amount = (value: number): bigint =>
+    decimalUnits(value, WEALTH_DECIMAL_SCALE);
+
+const decimalNumber = (value: bigint): number =>
+    fromDecimalUnits(value, WEALTH_DECIMAL_SCALE);

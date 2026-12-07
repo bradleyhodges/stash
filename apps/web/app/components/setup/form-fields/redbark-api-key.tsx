@@ -1,8 +1,8 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Field, FieldError } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
@@ -59,7 +59,7 @@ export function RedbarkApiKeyField({
                     autoCapitalize="off"
                     spellCheck={false}
                     disabled={status.redbarkManaged}
-                    className="peer z-20 bg-white ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
+                    className="peer z-20 bg-field-solid ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
                     onChange={(event) => {
                         invalidate();
                         clearErrors("redbarkApiKey");

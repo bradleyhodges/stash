@@ -1,7 +1,7 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
 import { useQueryClient } from "@tanstack/react-query";

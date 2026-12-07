@@ -5,11 +5,11 @@ import {
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
 import { Badge } from "@repo/design-system/components/badge";
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
     Button,
     type ButtonProps,
-} from "@repo/design-system/components/kumo/components/button";
+} from "@repo/design-system/components/button";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
 import type {
     BillMatchingRule,

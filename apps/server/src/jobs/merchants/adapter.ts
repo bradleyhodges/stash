@@ -1,7 +1,6 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { merchantCommand } from "@repo/database/merchants/write";
 import { configuredFetch } from "@repo/network";
@@ -16,7 +15,10 @@ import {
 import { createStore } from "./store.ts";
 import { enrich } from "./worker.ts";
 
-const configuration = z.object({
+const MAX_STAGES_PER_RUN = 60;
+const DEFAULT_CONCURRENCY = 3;
+
+const CONFIGURATION_SCHEMA = z.object({
     OPENAI_API_KEY: z.string().default(""),
     BRANDFETCH_API_KEY: z.string().default(""),
     BRANDFETCH_CLIENT_ID: z.string().default(""),
@@ -24,14 +26,30 @@ const configuration = z.object({
     BRANDFETCH_LOGO_CACHE_AUTHORIZED: z.enum(["true", "false"]).default("true"),
 });
 
-/** Catalogue matching remains available when paid providers are disabled. */
-export async function runMerchants(
-    { signal, runId }: Parameters<JobDefinition["run"]>[0],
+type Context = Parameters<JobDefinition["run"]>[0];
+type EnrichmentOutcome = Awaited<ReturnType<typeof enrich>>;
+
+/**
+ * Run catalogue matching and paid enrichment with the instance's provider settings.
+ *
+ * @param context - Scheduler cancellation and diagnostic run identity.
+ * @param options - The optional licensing-aware shared artwork adapter.
+ *
+ * @returns Aggregate rule and stage outcomes.
+ *
+ * @remarks Catalogue matching remains available when paid providers are disabled.
+ */
+export const runMerchants = async (
+    context: Context,
     options: { logos?: MerchantLogoAdapter } = {},
-) {
+): Promise<EnrichmentOutcome> => {
+    const { signal, runId } = context;
+
     signal.throwIfAborted();
     const instance = await getInstanceConfig();
-    const parsed = configuration.safeParse({
+
+    // Disabled providers keep their saved credentials out of the effective runner settings
+    const parsed = CONFIGURATION_SCHEMA.safeParse({
         ...process.env,
         OPENAI_API_KEY: instance.is_openai_api_enabled
             ? instance.openai_api_key
@@ -47,6 +65,7 @@ export async function runMerchants(
         throw new EnrichmentError("invalid_configuration", false, {
             cause: parsed.error,
         });
+
     const config = parsed.data;
     signal.throwIfAborted();
 
@@ -64,8 +83,8 @@ export async function runMerchants(
             options.logos,
         ),
         signal,
-        60,
-        3,
+        MAX_STAGES_PER_RUN,
+        DEFAULT_CONCURRENCY,
         createJobFailureReporter(
             "merchant_enrichment",
             { jobId: "merchants", runId },
@@ -76,10 +95,18 @@ export async function runMerchants(
             ],
         ),
     );
-}
+};
 
-/** The core composition supplies licensing-aware shared artwork without coupling jobs to Pro storage. */
-export function createMerchantRunner(logos: MerchantLogoAdapter) {
-    return (context: Parameters<JobDefinition["run"]>[0]) =>
+/**
+ * Bind the merchant job to the core's shared artwork adapter.
+ *
+ * @param logos - The adapter selected by service composition.
+ *
+ * @returns A scheduler runner that reuses the bound adapter each invocation.
+ */
+export const createMerchantRunner =
+    (
+        logos: MerchantLogoAdapter,
+    ): ((context: Context) => Promise<EnrichmentOutcome>) =>
+    (context: Context): Promise<EnrichmentOutcome> =>
         runMerchants(context, { logos });
-}

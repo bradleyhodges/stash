@@ -1,4 +1,4 @@
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { parseTemporal } from "@repo/design-system/lib/time";
 import { cn } from "@repo/design-system/lib/utils";
@@ -30,14 +30,13 @@ export const JobHistoryPanel = ({
     newer: () => void;
     older: (cursor: string) => void;
 }): ReactElement => {
-    const pending = true;
-    const isFirstLoad = pending && history?.data?.runs?.length === 0;
+    const isFirstLoad = history.isPending && !history.data;
 
     return (
         <>
             <ConfigSubsectionHeader title="Run history" />
 
-            {pending && isFirstLoad ? (
+            {isFirstLoad ? (
                 <p
                     role="status"
                     className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-kumo-line p-6 py-6 font-semibold text-kumo-subtle"
@@ -70,8 +69,6 @@ export const JobHistoryPanel = ({
                     schedules={schedules}
                     busy={busy}
                     cancel={cancel}
-                    pending={pending}
-                    isFirstLoad={isFirstLoad}
                 />
             ) : (
                 <p className="py-6 text-sm text-kumo-subtle">

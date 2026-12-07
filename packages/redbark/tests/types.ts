@@ -1,8 +1,25 @@
 import type { RedbarkClient } from "../client.ts";
 import type { Account, Input, Money, Transaction } from "../types.ts";
 
-/** Checked by tsc, never executed. */
-export async function verifyTypes(client: RedbarkClient) {
+interface VerifiedTypes {
+    account: Account;
+    transaction: Transaction;
+    money: Money;
+}
+
+/**
+ * Exercise generated SDK input and output types in the compiler.
+ *
+ * @param client - Provides the method signatures under test.
+ *
+ * @returns Representative inferred output values.
+ *
+ * @remarks This fixture is type-checked without being executed.
+ */
+export const verifyTypes = async (
+    client: RedbarkClient,
+): Promise<VerifiedTypes> => {
+    // Check that valid calls infer the expected resource and pagination types
     const account: Account = await client.getMe();
     const transaction: Transaction = await client.getTransaction({
         path: { id: "txn_x" },
@@ -17,6 +34,8 @@ export async function verifyTypes(client: RedbarkClient) {
         const typed: Transaction = item;
         void typed;
     }
+
+    // Check that required inputs and pagination restrictions are enforced
     // @ts-expect-error Required transaction account context cannot be omitted.
     await client.getTransaction({ path: { id: "txn_x" } });
     // @ts-expect-error Required path cannot be omitted.
@@ -35,4 +54,4 @@ export async function verifyTypes(client: RedbarkClient) {
     await client.listSyncs({ query: { enabled: "maybe" } });
 
     return { account, transaction, money };
-}
+};

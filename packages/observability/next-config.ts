@@ -1,12 +1,7 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
-
 import { keys } from "./keys";
 
-type ConfigWithTranspilePackages = object & {
-    transpilePackages?: string[];
-};
-
-const sentryConfig: Parameters<typeof withSentryConfig>[1] = {
+const SENTRY_CONFIG: Parameters<typeof withSentryConfig>[1] = {
     org: keys().SENTRY_ORG,
     project: keys().SENTRY_PROJECT,
 
@@ -53,9 +48,21 @@ const sentryConfig: Parameters<typeof withSentryConfig>[1] = {
     },
 };
 
+type ConfigWithTranspilePackages = object & {
+    transpilePackages?: string[];
+};
+
+/**
+ * Adds Sentry build integration while preserving the caller's Next.js configuration type.
+ *
+ * @param sourceConfig - The existing Next.js configuration.
+ *
+ * @returns The configuration with Sentry instrumentation enabled.
+ */
 export const withSentry = <TConfig extends ConfigWithTranspilePackages>(
     sourceConfig: TConfig,
 ): TConfig => {
+    // Keep caller-supplied transpile entries while ensuring Next.js compiles the Sentry SDK
     const configWithTranspile = {
         ...sourceConfig,
         transpilePackages: [
@@ -68,7 +75,7 @@ export const withSentry = <TConfig extends ConfigWithTranspilePackages>(
 
     return withSentryConfig(
         configWithTranspile as Parameters<typeof withSentryConfig>[0],
-        sentryConfig,
+        SENTRY_CONFIG,
     ) as TConfig;
 };
 

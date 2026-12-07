@@ -3,17 +3,19 @@ import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-const packageRoot = new URL("../", import.meta.url);
+const PACKAGE_ROOT = new URL("../", import.meta.url);
+
 const manifest = JSON.parse(
-    await readFile(new URL("package.json", packageRoot), "utf8"),
+    await readFile(new URL("package.json", PACKAGE_ROOT), "utf8"),
 );
 
 test("domain entry points load without a database or server runtime", async () => {
     for (const [subpath, target] of Object.entries(manifest.exports)) {
         if (!target.endsWith("/*.ts")) continue;
 
-        const directory = new URL(target.slice(0, -4), packageRoot);
+        const directory = new URL(target.slice(0, -4), PACKAGE_ROOT);
         const files = await readdir(directory, { recursive: true });
+
         for (const file of files.filter((name) => name.endsWith(".ts"))) {
             const moduleName = file.replaceAll("\\", "/").slice(0, -3);
             const specifier = `@repo/shared/${subpath.slice(2).replace("*", moduleName)}`;
@@ -22,7 +24,7 @@ test("domain entry points load without a database or server runtime", async () =
                 "utf8",
             );
 
-            // Shared contracts must never pull persistence or privileged runtime modules into clients.
+            // Shared contracts must not pull persistence or privileged runtime modules into clients
             assert.doesNotMatch(
                 source,
                 /(?:from\s+|import\s*)["'](?:@repo\/database|server-only|node:|postgres|pg|drizzle-orm)/,
@@ -33,7 +35,7 @@ test("domain entry points load without a database or server runtime", async () =
 });
 
 test("compatibility exports retain schema and identifier error identity", async () => {
-    // Database modules use CommonJS under tsx; compare both paths in that same loader.
+    // Use the same loader for both paths so the test compares their exported identities
     const require = createRequire(import.meta.url);
     const shared = require("@repo/shared/records/identifiers");
     const legacy = require("../../database/records/identifiers.ts");
@@ -44,6 +46,7 @@ test("compatibility exports retain schema and identifier error identity", async 
     assert.equal(shared.ulidSchema, legacy.ulidSchema);
     for (const key of Object.keys(schemas))
         assert.equal(schemas[key], legacySchemas[key]);
+
     assert.throws(
         () => shared.fromPublicId("account", "txn_invalid"),
         legacy.IdentifierError,

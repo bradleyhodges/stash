@@ -287,3 +287,32 @@ it("retains typed administrator fields and password spaces in the rendered setup
         JSON.parse(container.querySelector("output")?.textContent ?? "{}"),
     ).toEqual(fields);
 });
+
+it("reveals the targeted password for ten seconds with a single button", async () => {
+    vi.useFakeTimers();
+    try {
+        await act(async () => root?.render(<AdministratorForm />));
+        const password = container.querySelector<HTMLInputElement>(
+            'input[name="password"]',
+        );
+        if (!password) throw new Error("Expected the password input");
+
+        const toggle = [...container.querySelectorAll("button")].find(
+            (button) => button.getAttribute("aria-controls") === password.id,
+        );
+        if (!toggle)
+            throw new Error("Expected a toggle for the password input");
+
+        expect(toggle.parentElement?.closest("button")).toBeNull();
+        await act(async () => toggle.click());
+
+        expect(password.type).toBe("text");
+        await act(async () => vi.advanceTimersByTime(9_999));
+        expect(password.type).toBe("text");
+
+        await act(async () => vi.advanceTimersByTime(1));
+        expect(password.type).toBe("password");
+    } finally {
+        vi.useRealTimers();
+    }
+});

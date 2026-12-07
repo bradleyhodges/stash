@@ -1,6 +1,6 @@
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import dayjs from "@repo/dayjs";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Button } from "@repo/design-system/components/button";
 import { Separator } from "@repo/design-system/components/separator";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconArrowRight } from "@tabler/icons-react";
@@ -171,7 +171,7 @@ export const UpcomingPanel = ({
                         >
                             <Button
                                 variant="secondary"
-                                className="group/button h-10! w-full items-center justify-center gap-1 text-center hover:bg-primary/10! hover:text-primary!"
+                                className="group/button h-10 w-full items-center justify-center gap-1 text-center hover:text-primary not-disabled:hover:bg-primary/10"
                             >
                                 See {hidden} more in the bills calendar{" "}
                                 <IconArrowRight

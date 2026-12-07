@@ -17,6 +17,13 @@ import {
     matchesRuleConditions,
     readRuleConditions,
 } from "@repo/database/transactions/rule-conditions";
+
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+const MAX_LEDGER_ROWS = 50_000;
+
+const MAX_TRANSACTION_RULES = 200;
+
 export interface Spend {
     day: string;
     amount: number | null;
@@ -25,17 +32,31 @@ export interface Spend {
     category: string;
     observedAt: string;
 }
-export const addDays = (date: string, days: number) =>
-    new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000)
+
+/** Shifts a date in UTC so local daylight-saving transitions do not affect the result. */
+export const addDays = (date: string, days: number): string =>
+    new Date(Date.parse(`${date}T12:00:00Z`) + days * MILLISECONDS_PER_DAY)
         .toISOString()
         .slice(0, 10);
-/** Cached ledger classification: manual override, earliest matching rule, then bank category. */
-export async function spending(
+
+/**
+ * Reads posted expenses from the cached bank ledger over an inclusive date range.
+ *
+ * @param user - The ledger owner.
+ * @param from - The first reporting date.
+ * @param to - The last reporting date.
+ * @param signal - Optional cancellation for database reads.
+ *
+ * @returns Expenses classified by manual override, then the oldest applicable rule, then bank category.
+ *
+ * @throws {DomainError} If the number of ledger rows or rules exceeds the reporting limits.
+ */
+export const spending = async (
     user: string,
     from: string,
     to: string,
     signal?: AbortSignal,
-): Promise<Spend[]> {
+): Promise<Spend[]> => {
     const db = getDatabase();
     type SpendRow = Pick<
         typeof redbark_transactionInStash.$inferSelect,
@@ -58,6 +79,8 @@ export async function spending(
             "merchant_name" | "identity"
         > | null;
     };
+
+    // Read neighboring UTC dates, then narrow each entry to the requested reporting dates
     const [rows, rules] = await Promise.all([
         queryRows<SpendRow>(
             db,
@@ -93,11 +116,14 @@ export async function spending(
             signal,
         ),
     ]);
-    if (rows.length > 50000 || rules.length > 200)
+
+    if (rows.length > MAX_LEDGER_ROWS || rules.length > MAX_TRANSACTION_RULES)
         throw new DomainError(
             "Too many records for this view. Narrow the date range or archive old records",
             422,
         );
+
+    // Use the complete ledger identity so overrides stay with their original account
     const annotations = await assignmentsByIds(
         db,
         user,
@@ -122,6 +148,8 @@ export async function spending(
     return rows.flatMap((r) => {
         const day = receiptDate(r.date);
         if (!day || day < from || day > to) return [];
+
+        // Resolve per-entry overrides, matching rules and the active bank category in order
         const text =
             `${r.merchant?.merchant_name ?? r.merchant_name ?? ""} ${r.description ?? ""}`.toLowerCase();
         const rule = matchableRules.find((rule) =>
@@ -139,6 +167,7 @@ export async function spending(
             /transfer/i.test(category ?? "")
         )
             return [];
+
         const minor = fromMinorUnits(
             r.amount === null ? null : Number(r.amount),
             r.currency,
@@ -166,8 +195,13 @@ export async function spending(
             },
         ];
     });
-}
-export async function accountCount(user: string, signal?: AbortSignal) {
+};
+
+/** Counts active bank accounts owned by the user across their connections. */
+export const accountCount = async (
+    user: string,
+    signal?: AbortSignal,
+): Promise<number> => {
     const db = getDatabase();
     const result = await queryOne<{ count: number | string }>(
         db,
@@ -179,21 +213,27 @@ export async function accountCount(user: string, signal?: AbortSignal) {
     );
 
     return Number(result?.count ?? 0);
-}
-export const sumSpend = (rows: Spend[]) =>
+};
+
+/** Sums readable expense values in fixed decimal units before converting the total. */
+export const sumSpend = (rows: Spend[]): number =>
     Number(
         rows.reduce((sum, row) => sum + decimalUnits(row.amount ?? 0, 4), 0n),
     ) / 10000;
-export async function largePurchases(
+
+type LargePurchaseSummary = { count: number; amount: number };
+
+/** Summarizes readable AUD expenses at or above the owner's configured threshold. */
+export const largePurchases = async (
     user: string,
     day: string,
     threshold: number,
     signal?: AbortSignal,
-) {
+): Promise<LargePurchaseSummary> => {
     const rows = (await spending(user, day, day, signal)).filter(
         (r) =>
             r.currency === "AUD" && r.amount !== null && r.amount >= threshold,
     );
 
     return { count: rows.length, amount: sumSpend(rows) };
-}
+};

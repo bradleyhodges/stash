@@ -1,12 +1,14 @@
+import type { ReactElement } from "react";
 import type { IncomeReceipts } from "@/lib/income/types";
 import { money } from "@/lib/wealth/format";
-
 import { Metrics } from "../../wealth/shared/metrics";
-export function ReceiptTotals({
+
+/** Displays receipt totals using the currency and counts returned by the selected provider. */
+export const ReceiptTotals = ({
     totals,
 }: {
     totals: IncomeReceipts["totals"];
-}) {
+}): ReactElement => {
     return (
         <>
             {totals.map((total) => (
@@ -40,12 +42,16 @@ export function ReceiptTotals({
                             },
                         ]}
                     />
+
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-kumo-subtle">
                         <span>
                             {total.count} payments included in these totals
                         </span>
+
                         <span>{total.unassigned} unassigned</span>
+
                         <span>{total.ambiguous} need review</span>
+
                         {total.unavailable > 0 && (
                             <span>{total.unavailable} unavailable amounts</span>
                         )}
@@ -54,4 +60,4 @@ export function ReceiptTotals({
             ))}
         </>
     );
-}
+};

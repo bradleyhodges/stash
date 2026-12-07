@@ -1,35 +1,32 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-
 import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { inTransaction, transactionClient } from "../transaction";
 
-async function main() {
-    process.loadEnvFile("../../apps/web/.env");
+/** Verifies partial saves and retries against the migrated budget and payee schema. */
+const main = async (): Promise<void> => {
+    if (!process.env.DATABASE_URL) process.loadEnvFile("../../apps/web/.env");
+
     const rollback = Symbol("rollback");
+
     try {
         await inTransaction(async (sql) => {
-            const [installed] =
-                await sql`select to_regclass('stash.payee') as payee,exists(select 1 from information_schema.columns where table_schema='public' and table_name='budget_assignment' and column_name='description') as notes`;
-            if (!installed.payee)
-                await sql.unsafe(
-                    await readFile(
-                        "../setup/supabase/migrations/20261013142044_user_payees.sql",
-                        "utf8",
-                    ),
-                );
-            if (!installed.notes)
-                await sql.unsafe(
-                    await readFile(
-                        "../setup/supabase/migrations/20261013142047_budget_item_notes.sql",
-                        "utf8",
-                    ),
-                );
-            const user = randomUUID(),
-                other = randomUUID();
+            const [installed] = await sql<{ payee: boolean; notes: boolean }[]>`
+                select to_regclass('stash.payee') is not null as payee,
+                    exists (
+                        select 1 from information_schema.columns
+                        where table_schema='stash' and table_name='budget_assignment'
+                            and column_name='description'
+                    ) as notes`;
+            assert.ok(
+                installed?.payee && installed.notes,
+                "Apply the database migrations before exercising partial budget saves",
+            );
+
+            const user = randomUUID();
+            const other = randomUUID();
             for (const owner of [user, other])
                 await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
             const good = fromPublicId("budget", createPublicId("budget"));
@@ -204,7 +201,8 @@ async function main() {
     console.log(
         "Partial saves preserve successful items, isolate failures, protect ownership and safely retry (rolled back)",
     );
-}
+};
+
 main().catch((error) => {
     console.error(error);
     process.exitCode = 1;

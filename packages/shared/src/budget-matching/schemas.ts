@@ -1,5 +1,4 @@
 import { z } from "zod/v4";
-
 import { budgetMoneySchema } from "../budget/fields";
 import { ulidSchema } from "../records/identifiers";
 import { billTransactionKey, MAX_BILL_MATCHING_PAYMENTS } from "./types";
@@ -9,13 +8,18 @@ export const transactionIdentitySchema = z.strictObject({
     accountId: z.string().min(1).max(200),
     transactionId: z.string().min(1).max(200),
 });
-const identities = z
+
+const transactionIdentitiesSchema = z
     .array(transactionIdentitySchema)
     .max(MAX_BILL_MATCHING_PAYMENTS)
     .refine(
-        (v) => new Set(v.map(billTransactionKey)).size === v.length,
+        (transactions) =>
+            new Set(transactions.map(billTransactionKey)).size ===
+            transactions.length,
         "Select each transaction once",
     );
+
+/** Defines bill matching criteria and the prior transactions used to infer frequency. */
 export const billMatchingRuleSchema = z
     .strictObject({
         id: ulidSchema,
@@ -37,9 +41,10 @@ export const billMatchingRuleSchema = z
         intervalDays: z.number().int().min(1).max(730).nullable(),
         intervalToleranceDays: z.number().int().min(0).max(60),
         descriptionKeywords: z.array(z.string().trim().min(2).max(100)).max(12),
-        seedTransactions: identities,
+        seedTransactions: transactionIdentitiesSchema,
     })
     .superRefine((rule, ctx) => {
+        // Require a condition that can identify a charge even when there is no schedule
         if (
             !rule.merchantId &&
             !rule.merchantName &&
@@ -51,6 +56,8 @@ export const billMatchingRuleSchema = z
                 code: "custom",
                 message: "Add a merchant, amount or description condition",
             });
+
+        // Treat amount tolerance as a range around a known positive amount
         if (
             rule.amount !== null &&
             (rule.amount <= 0 || rule.amountTolerance >= rule.amount)
@@ -66,6 +73,8 @@ export const billMatchingRuleSchema = z
                 path: ["amountTolerance"],
                 message: "Enable an amount before setting its tolerance",
             });
+
+        // A frequency range requires a known charge and a tolerance shorter than the interval
         if (
             rule.intervalDays !== null &&
             (rule.intervalToleranceDays >= rule.intervalDays ||
@@ -84,6 +93,7 @@ export const billMatchingRuleSchema = z
                 message: "Enable frequency before setting its tolerance",
             });
     });
+
 export const billMatchingCommandSchema = z.discriminatedUnion("action", [
     z.strictObject({
         action: z.literal("rule.save"),
@@ -97,14 +107,15 @@ export const billMatchingCommandSchema = z.discriminatedUnion("action", [
     }),
     z.strictObject({
         action: z.literal("payments.read"),
-        transactionIds: identities.min(1),
+        transactionIds: transactionIdentitiesSchema.min(1),
     }),
     z.strictObject({
         action: z.literal("suggest"),
-        transactionIds: identities.refine(
-            (v) => v.length > 0,
+        transactionIds: transactionIdentitiesSchema.refine(
+            (transactions) => transactions.length > 0,
             "Select at least one transaction",
         ),
     }),
 ]);
+
 export type BillMatchingCommand = z.infer<typeof billMatchingCommandSchema>;

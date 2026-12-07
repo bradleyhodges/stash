@@ -11,7 +11,7 @@ import {
     vi,
 } from "vitest";
 
-import { PayeeInput } from "../../app/components/wealth/payees/payee-input";
+import { PayeeInput } from "../../app/components/wealth/payees/input";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), change: vi.fn() }));
 vi.mock("@repo/design-system/fonts", () => ({

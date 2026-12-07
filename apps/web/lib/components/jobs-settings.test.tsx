@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-
 import { JobsPanel } from "@/app/components/settings/application/jobs";
 
 vi.mock("@/app/context/csrf-provider", () => ({
@@ -46,7 +45,6 @@ afterEach(async () => {
     root = undefined;
     client?.clear();
     container?.remove();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
 async function render() {
@@ -68,14 +66,16 @@ async function render() {
         ),
     );
 }
-function button(label: string) {
+const button = (label: string): HTMLButtonElement => {
     const item = [...document.querySelectorAll("button")].find(
-        (node) => node.textContent?.trim() === label,
+        (node) =>
+            (node.getAttribute("aria-label") ?? node.textContent?.trim()) ===
+            label,
     );
-    expect(item, `button ${label}`).toBeTruthy();
+    if (!item) throw new Error(`Expected a button labelled ${label}`);
 
-    return item!;
-}
+    return item;
+};
 async function click(label: string) {
     await act(async () => button(label).click());
 }
@@ -88,31 +88,41 @@ async function loaded() {
         );
     });
 }
-async function input(name: string, value: string) {
-    const node = document.querySelector<HTMLInputElement>(
-        `input[name="${name}"]`,
-    );
-    expect(node).toBeTruthy();
+const typeInto = async (
+    node: HTMLInputElement,
+    value: string,
+): Promise<void> => {
     await act(async () => {
         Object.getOwnPropertyDescriptor(
             HTMLInputElement.prototype,
             "value",
         )?.set?.call(node, value);
-        node?.dispatchEvent(new Event("input", { bubbles: true }));
+        node.dispatchEvent(new Event("input", { bubbles: true }));
     });
-}
+};
+
+const input = async (name: string, value: string): Promise<void> => {
+    const node = document.querySelector<HTMLInputElement>(
+        `input[name="${name}"]`,
+    );
+    if (!node) throw new Error(`Expected an input named ${name}`);
+
+    await typeInto(node, value);
+};
 
 it("queues a manual run through the CSRF command boundary and safely retries a lost response", async () => {
-    const request = vi.fn(async (_url: string, options?: RequestInit) => {
-        if (options?.method === "POST")
-            throw new TypeError("secret provider payload");
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) => {
+            if (options?.method === "POST")
+                throw new TypeError("secret provider payload");
 
-        return response(page);
-    });
-    vi.stubGlobal("fetch", request);
+            return response(page);
+        },
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
-    await click("Run now");
+    await click("Run Notifications now");
     expect(container.textContent).not.toContain("secret provider payload");
     expect(container.textContent).toContain("could not confirm");
     const first = request.mock.calls.find(
@@ -140,13 +150,14 @@ it("queues a manual run through the CSRF command boundary and safely retries a l
 
 it("keeps a schedule draft across remote changes and saves only after reviewing the latest version", async () => {
     let current = page;
-    const request = vi.fn(async (_url: string, options?: RequestInit) =>
-        response(options?.method === "POST" ? {} : current),
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) =>
+            response(options?.method === "POST" ? {} : current),
     );
-    vi.stubGlobal("fetch", request);
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
-    await click("Edit schedule");
+    await click("Edit Notifications schedule");
     await input("schedule", "0 9 * * *");
     current = {
         ...page,
@@ -185,17 +196,14 @@ it("keeps a schedule draft across remote changes and saves only after reviewing 
 
 it("removes sensitive history and drafts immediately after administrator access is revoked", async () => {
     let forbidden = false;
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async () =>
-            forbidden
-                ? response({ error: "Administrator access required" }, 403)
-                : response(page),
-        ),
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+        forbidden
+            ? response({ error: "Administrator access required" }, 403)
+            : response(page),
     );
     await render();
     await loaded();
-    await click("Edit schedule");
+    await click("Edit Notifications schedule");
     await input("schedule", "0 9 * * *");
     client.setQueryData(["application-jobs", "older"], page);
     forbidden = true;
@@ -224,16 +232,18 @@ it("paginates bounded history without repeating live records and cancels only ac
         error_code: "unknown-secret",
         counts: { failed: 2, token: 123 },
     };
-    const request = vi.fn(async (url: string, options?: RequestInit) => {
-        if (options?.method === "POST") return response({ runId });
+    const request = vi.fn(
+        async (url: RequestInfo | URL, options?: RequestInit) => {
+            if (options?.method === "POST") return response({ runId });
 
-        return response(
-            url.includes("cursor=")
-                ? { schedules: [job], runs: [older], nextCursor: null }
-                : { ...page, nextCursor: runId },
-        );
-    });
-    vi.stubGlobal("fetch", request);
+            return response(
+                String(url).includes("cursor=")
+                    ? { schedules: [job], runs: [older], nextCursor: null }
+                    : { ...page, nextCursor: runId },
+            );
+        },
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
     await click("Cancel run");
@@ -247,7 +257,9 @@ it("paginates bounded history without repeating live records and cancels only ac
     await click("Older runs");
     await act(async () => {
         await vi.waitFor(() =>
-            expect(container.textContent).toContain("2 failed"),
+            expect(
+                container.querySelector('[aria-label="2 failed"]'),
+            ).not.toBeNull(),
         );
     });
     expect(
@@ -258,11 +270,7 @@ it("paginates bounded history without repeating live records and cancels only ac
     expect(container.textContent).not.toContain("unknown-secret");
     expect(container.textContent).not.toContain("token");
     expect(button("Older runs").disabled).toBe(true);
-    expect(
-        [...container.querySelectorAll("button")].some(
-            (node) => node.textContent === "Cancel run",
-        ),
-    ).toBe(false);
+    expect(container.querySelector('[aria-label="Cancel run"]')).toBeNull();
     await click("Newer runs");
     expect(container.textContent).toContain("Running");
 });
@@ -275,7 +283,7 @@ it("shows loading, a safe error with retry, and distinct empty states", async ()
                 settle = resolve;
             }),
     );
-    vi.stubGlobal("fetch", request);
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     expect(container.textContent).toContain("Loading jobs");
     await act(async () =>
@@ -300,23 +308,38 @@ it("shows loading, a safe error with retry, and distinct empty states", async ()
 });
 
 it("validates cron fields and timezone before submitting, and saves the enabled switch independently", async () => {
-    const request = vi.fn(async (_url: string, options?: RequestInit) =>
-        response(options?.method === "POST" ? {} : page),
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) =>
+            response(options?.method === "POST" ? {} : page),
     );
-    vi.stubGlobal("fetch", request);
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
-    await click("Edit schedule");
+    await click("Edit Notifications schedule");
     await input("schedule", "* * * *");
-    await input("timezone", "Not/AZone");
     await click("Save schedule");
     expect(document.body.textContent).toContain("Enter five fields");
-    expect(document.body.textContent).toContain("Enter a valid timezone");
     expect(
         request.mock.calls.filter(([, options]) => options?.method === "POST"),
     ).toHaveLength(0);
     await input("schedule", job.schedule);
-    await input("timezone", "UTC");
+
+    await click("UTC");
+    const search = document.querySelector<HTMLInputElement>(
+        '[placeholder="Search timezone..."]',
+    );
+    if (!search) throw new Error("Expected the timezone search input");
+
+    await typeInto(search, "Not/AZone");
+    expect(document.body.textContent).toContain("No timezone found");
+    await typeInto(search, "Australia/Perth");
+    const perth = document.querySelector<HTMLElement>(
+        '[role="option"][data-value="Australia/Perth" i]',
+    );
+    if (!perth)
+        throw new Error("Expected Australia/Perth in the timezone results");
+
+    await act(async () => perth.click());
     const enabled =
         document.querySelector<HTMLButtonElement>('[role="checkbox"]');
     expect(enabled).toBeTruthy();
@@ -331,22 +354,24 @@ it("validates cron fields and timezone before submitting, and saves the enabled 
         version: 1,
         enabled: false,
         schedule: job.schedule,
-        timezone: "UTC",
+        timezone: "Australia/Perth",
     });
 });
 
 it("blocks an obsolete schedule after a server conflict until it has been reloaded", async () => {
     let current = page;
-    const request = vi.fn(async (_url: string, options?: RequestInit) => {
-        if (options?.method !== "POST") return response(current);
-        current = { ...page, schedules: [{ ...job, version: 2 }] };
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) => {
+            if (options?.method !== "POST") return response(current);
+            current = { ...page, schedules: [{ ...job, version: 2 }] };
 
-        return response({ error: "private raw conflict" }, 409);
-    });
-    vi.stubGlobal("fetch", request);
+            return response({ error: "private raw conflict" }, 409);
+        },
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
-    await click("Edit schedule");
+    await click("Edit Notifications schedule");
     await input("schedule", "0 10 * * *");
     await click("Save schedule");
     expect(button("Save schedule").disabled).toBe(true);
@@ -365,32 +390,34 @@ it("keeps manual runs available while scheduling is off, and recovers from a que
         schedules: [{ ...job, enabled: false }],
         runs: [{ ...run, status: "queued" }],
     };
-    const request = vi.fn(async (_url: string, options?: RequestInit) =>
-        options?.method === "POST"
-            ? response({ error: "Conflict" }, 409)
-            : response(off),
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) =>
+            options?.method === "POST"
+                ? response({ error: "Conflict" }, 409)
+                : response(off),
     );
-    vi.stubGlobal("fetch", request);
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
     expect(container.textContent).toContain("Schedule off");
-    expect(button("Run now").disabled).toBe(false);
-    await click("Run now");
+    expect(button("Run Notifications now").disabled).toBe(false);
+    await click("Run Notifications now");
     expect(container.textContent).toContain("already has a queued run");
-    expect(button("Run now").disabled).toBe(false);
+    expect(button("Run Notifications now").disabled).toBe(false);
     expect(button("Cancel run").disabled).toBe(false);
 });
 
 it("clears protected data on a rejected mutation and after leaving Jobs", async () => {
-    const request = vi.fn(async (_url: string, options?: RequestInit) =>
-        options?.method === "POST"
-            ? response({ error: "Denied" }, 401)
-            : response(page),
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) =>
+            options?.method === "POST"
+                ? response({ error: "Denied" }, 401)
+                : response(page),
     );
-    vi.stubGlobal("fetch", request);
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
-    await click("Run now");
+    await click("Run Notifications now");
     expect(container.textContent).toContain(
         "administrator access is no longer available",
     );
@@ -403,18 +430,19 @@ it("clears protected data on a rejected mutation and after leaving Jobs", async 
 
 it("routes backup creation and scheduling through Backups while retaining history and cancellation", async () => {
     const backupJob = { ...job, id: "backups", label: "Backups" };
-    const request = vi.fn(async (_url: string, options?: RequestInit) =>
-        response(
-            options?.method === "POST"
-                ? { runId }
-                : {
-                      ...page,
-                      schedules: [backupJob],
-                      runs: [{ ...run, job_id: "backups" }],
-                  },
-        ),
+    const request = vi.fn(
+        async (_url: RequestInfo | URL, options?: RequestInit) =>
+            response(
+                options?.method === "POST"
+                    ? { runId }
+                    : {
+                          ...page,
+                          schedules: [backupJob],
+                          runs: [{ ...run, job_id: "backups" }],
+                      },
+            ),
     );
-    vi.stubGlobal("fetch", request);
+    vi.spyOn(globalThis, "fetch").mockImplementation(request);
     await render();
     await loaded();
     expect(

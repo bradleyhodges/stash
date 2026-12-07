@@ -15,6 +15,33 @@ import {
 } from "./http.ts";
 import type { Input, OperationId, Output, RedbarkErrorBody } from "./types.ts";
 
+const DEFAULT_BASE_URL = "https://api.redbark.com/v2";
+const MAX_HEADER_LENGTH = 255;
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const DEFAULT_RETRIES = 2;
+const MAX_RETRIES = 5;
+const DEFAULT_RETRY_DELAY_MS = 500;
+const MAX_INITIAL_RETRY_DELAY_MS = 60_000;
+const DEFAULT_MAX_RETRY_DELAY_MS = 30_000;
+const RETRYABLE_STATUSES = [429, 500, 502, 503, 504];
+
+const DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+const MAX_RESPONSE_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_MAX_PAGES = 10_000;
+const MAX_PAGES = 1_000_000;
+
+const API_ERROR_TYPES: readonly string[] = [
+    "invalid_request_error",
+    "authentication_error",
+    "permission_error",
+    "rate_limit_error",
+    "idempotency_error",
+    "upstream_error",
+    "api_error",
+];
+
 export interface RedbarkOptions {
     apiKey: string;
     /** Defaults to the checked-in contract release. */
@@ -48,10 +75,12 @@ export type RequestArgs<K extends OperationId> =
     Record<string, never> extends Input<K>
         ? [input?: Input<K>, options?: RequestOptions]
         : [input: Input<K>, options?: RequestOptions];
+
 export interface RedbarkResponse<T> {
     data: T;
     metadata: ResponseMetadata;
 }
+
 export type ListOperation = {
     [K in OperationId]: Output<K> extends { object: "list"; data: unknown[] }
         ? (typeof endpoints)[K]["method"] extends "GET"
@@ -59,11 +88,15 @@ export type ListOperation = {
             : never
         : never;
 }[OperationId];
+
 export type ListItem<K extends ListOperation> =
     Output<K> extends { data: (infer T)[] } ? T : never;
+
 export interface PaginationOptions extends RequestOptions {
-    /** Hard safety bound. Default 10,000 pages. */ maxPages?: number;
+    /** Hard safety bound. Default 10,000 pages. */
+    maxPages?: number;
 }
+
 export type PaginationArgs<K extends ListOperation> =
     Record<string, never> extends Input<K>
         ? [input?: Input<K>, options?: PaginationOptions]
@@ -75,7 +108,7 @@ interface WireInput {
     body?: unknown;
 }
 
-/** Shared transport for generated methods. No ambient credentials or global mutable state. */
+/** Shared transport for generated methods with explicitly supplied credentials. */
 export class RedbarkTransport {
     readonly #apiKey: string;
     readonly #version: string;
@@ -87,36 +120,47 @@ export class RedbarkTransport {
     readonly #maxRetryDelay: number;
     readonly #maxResponseBytes: number;
 
+    /**
+     * Validate configuration before a generated operation can make a request.
+     *
+     * @param options - The credentials and transport settings for this client.
+     *
+     * @throws {RedbarkClientError} If credentials, the URL or a request limit is invalid.
+     */
     constructor(options: RedbarkOptions) {
+        // Validate header values without including credentials in errors
         this.#apiKey = headerValue(options.apiKey, "apiKey");
         this.#version = headerValue(
             options.apiVersion ?? API_VERSION,
             "apiVersion",
-            255,
+            MAX_HEADER_LENGTH,
         );
+
+        // Require a trusted HTTPS base URL with no credentials or query state
         try {
-            this.#baseUrl = new URL(
-                options.baseUrl ?? "https://api.redbark.com/v2",
-            );
+            this.#baseUrl = new URL(options.baseUrl ?? DEFAULT_BASE_URL);
         } catch {
             throw new RedbarkClientError(
                 "configuration",
                 "baseUrl must be an absolute HTTPS URL.",
             );
         }
+
         if (
             this.#baseUrl.protocol !== "https:" ||
             this.#baseUrl.username ||
             this.#baseUrl.password ||
             this.#baseUrl.search ||
             this.#baseUrl.hash
-        ) {
+        )
             throw new RedbarkClientError(
                 "configuration",
                 "baseUrl must use HTTPS with no credentials, query, or fragment.",
             );
-        }
+
         this.#baseUrl.pathname = this.#baseUrl.pathname.replace(/\/+$/, "");
+
+        // Check the transport and normalize limits before creating timers or reading bodies
         this.#fetch = options.fetch ?? globalThis.fetch;
         if (typeof this.#fetch !== "function")
             throw new RedbarkClientError(
@@ -124,33 +168,48 @@ export class RedbarkTransport {
                 "A fetch implementation is required.",
             );
         this.#timeout = integer(
-            options.timeoutMs ?? 30_000,
+            options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
             "timeoutMs",
             1,
-            2_147_483_647,
+            MAX_TIMER_DELAY_MS,
         );
-        this.#retries = integer(options.maxRetries ?? 2, "maxRetries", 0, 5);
+        this.#retries = integer(
+            options.maxRetries ?? DEFAULT_RETRIES,
+            "maxRetries",
+            0,
+            MAX_RETRIES,
+        );
         this.#retryDelay = integer(
-            options.retryDelayMs ?? 500,
+            options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS,
             "retryDelayMs",
             0,
-            60_000,
+            MAX_INITIAL_RETRY_DELAY_MS,
         );
         this.#maxRetryDelay = integer(
-            options.maxRetryDelayMs ?? 30_000,
+            options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS,
             "maxRetryDelayMs",
             0,
-            2_147_483_647,
+            MAX_TIMER_DELAY_MS,
         );
         this.#maxResponseBytes = integer(
-            options.maxResponseBytes ?? 16 * 1024 * 1024,
+            options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES,
             "maxResponseBytes",
             1,
-            1024 * 1024 * 1024,
+            MAX_RESPONSE_BYTES,
         );
     }
 
-    /** Invoke any documented operation with its exact request and response types. */
+    /**
+     * Invoke an operation with the request and response types from the API contract.
+     *
+     * @param operation - The operation ID from the published API.
+     * @param args - The operation's input and optional request overrides.
+     *
+     * @returns The decoded response payload.
+     *
+     * @throws {RedbarkClientError} If validation, transport or decoding fails.
+     * @throws {RedbarkApiError} If Redbark returns an unsuccessful status.
+     */
     async request<K extends OperationId>(
         operation: K,
         ...args: RequestArgs<K>
@@ -158,11 +217,22 @@ export class RedbarkTransport {
         return (await this.requestWithResponse(operation, ...args)).data;
     }
 
-    /** Includes request ID, rate limits, and replay metadata. */
+    /**
+     * Invoke an operation and retain its response metadata.
+     *
+     * @param operation - The operation ID from the published API.
+     * @param args - The operation's input and optional request overrides.
+     *
+     * @returns The decoded payload with diagnostics such as request ID and rate limits.
+     *
+     * @throws {RedbarkClientError} If validation, transport or decoding fails.
+     * @throws {RedbarkApiError} If Redbark returns an unsuccessful status.
+     */
     requestWithResponse<K extends OperationId>(
         operation: K,
-        ...[input, options]: RequestArgs<K>
+        ...args: RequestArgs<K>
     ): Promise<RedbarkResponse<Output<K>>> {
+        const [input, options] = args;
         const wire = (input ?? {}) as WireInput;
 
         return this.#send(
@@ -173,7 +243,138 @@ export class RedbarkTransport {
         );
     }
 
+    /**
+     * Yield list pages sequentially as the consumer requests them.
+     *
+     * @param operation - The GET list operation to paginate.
+     * @param args - The initial operation input and optional pagination settings.
+     *
+     * @returns An iterator yielding pages by following Redbark's supplied links.
+     *
+     * @throws {RedbarkClientError} If a page, link or pagination bound is invalid.
+     * @throws {RedbarkApiError} If Redbark rejects a page request.
+     */
+    async *pages<K extends ListOperation>(
+        operation: K,
+        ...args: PaginationArgs<K>
+    ): AsyncGenerator<Output<K>, void, undefined> {
+        const [input, options = {}] = args;
+        if (!Object.hasOwn(endpoints, operation) || !endpoints[operation].list)
+            throw new RedbarkClientError(
+                "pagination",
+                "Only GET list operations support pagination.",
+            );
+        const maxPages = integer(
+            options.maxPages ?? DEFAULT_MAX_PAGES,
+            "maxPages",
+            1,
+            MAX_PAGES,
+        );
+
+        // Anchor provider links to the original resource and track repeated URLs
+        let url = this.#url(operation, input ?? {});
+        const first = new URL(url);
+        const visited = new Set<string>();
+        for (let count = 0; ; count++) {
+            if (count >= maxPages)
+                throw new RedbarkClientError(
+                    "pagination",
+                    "Pagination exceeded maxPages.",
+                );
+            if (visited.has(url.href))
+                throw new RedbarkClientError(
+                    "pagination",
+                    "Redbark returned a repeated pagination URL.",
+                );
+            visited.add(url.href);
+
+            // Validate the list envelope before yielding it to the consumer
+            const { data } = await this.#send(
+                operation,
+                url,
+                undefined,
+                options,
+            );
+            const page: unknown = data;
+            if (
+                !isRecord(page) ||
+                page.object !== "list" ||
+                !Array.isArray(page.data) ||
+                !(
+                    page.next_page_url === null ||
+                    typeof page.next_page_url === "string"
+                )
+            )
+                throw new RedbarkClientError(
+                    "invalid_response",
+                    "Redbark returned an invalid list envelope.",
+                );
+            yield data;
+            if (page.next_page_url === null) return;
+
+            // Resolve opaque continuation links without sending credentials off-resource
+            try {
+                url = new URL(page.next_page_url, first);
+            } catch {
+                throw new RedbarkClientError(
+                    "pagination",
+                    "Redbark returned an invalid pagination URL.",
+                );
+            }
+            if (
+                url.origin !== first.origin ||
+                url.pathname !== first.pathname ||
+                url.username ||
+                url.password ||
+                url.hash
+            )
+                throw new RedbarkClientError(
+                    "pagination",
+                    "Pagination URL must target the same origin and resource.",
+                );
+        }
+    }
+
+    /**
+     * Yield individual resources from sequential list pages.
+     *
+     * @param operation - The GET list operation to paginate.
+     * @param args - The initial operation input and optional pagination settings.
+     *
+     * @returns An iterator that fetches another page only when needed.
+     *
+     * @throws {RedbarkClientError} If iteration is cancelled or a page cannot be processed.
+     * @throws {RedbarkApiError} If Redbark rejects a page request.
+     */
+    async *iterate<K extends ListOperation>(
+        operation: K,
+        ...args: PaginationArgs<K>
+    ): AsyncGenerator<ListItem<K>, void, undefined> {
+        for await (const page of this.pages(operation, ...args)) {
+            for (const item of page.data) {
+                // Observe cancellation even while yielding from a downloaded page
+                if (args[1]?.signal?.aborted)
+                    throw new RedbarkClientError(
+                        "aborted",
+                        "Redbark iteration was cancelled.",
+                    );
+                yield item as ListItem<K>;
+            }
+        }
+    }
+
+    /**
+     * Apply the operation's input rules and encode its path and query values.
+     *
+     * @param operation - The operation ID from the published API.
+     * @param input - The values to include in the request.
+     *
+     * @returns A URL under the configured API base path.
+     *
+     * @throws {RedbarkClientError} If the operation or its required inputs are invalid.
+     */
     #url(operation: OperationId, input: WireInput): URL {
+        // Accept only published operation IDs, excluding inherited object properties
         if (!Object.hasOwn(endpoints, operation))
             throw new RedbarkClientError(
                 "validation",
@@ -185,6 +386,8 @@ export class RedbarkTransport {
                 "validation",
                 "Unknown Redbark operation.",
             );
+
+        // Validate documented parameters before encoding them as URL data
         let path: string = endpoint.path;
         const query = new URLSearchParams();
         for (const parameter of endpoint.parameters) {
@@ -197,12 +400,14 @@ export class RedbarkTransport {
                     );
                 continue;
             }
+
             validateParameter(
                 value,
                 parameter.schema,
                 parameter.name,
                 parameter.location,
             );
+
             if (parameter.location === "path") {
                 if (
                     typeof value !== "string" ||
@@ -235,6 +440,8 @@ export class RedbarkTransport {
                 }
             }
         }
+
+        // Reject unknown parameters and missing bodies before dispatch
         for (const location of ["path", "query"] as const) {
             for (const name of Object.keys(input[location] ?? {})) {
                 if (
@@ -253,12 +460,26 @@ export class RedbarkTransport {
                 "validation",
                 "A request body is required.",
             );
+
         const url = new URL(`${this.#baseUrl.href.replace(/\/$/, "")}${path}`);
         url.search = query.toString();
 
         return url;
     }
 
+    /**
+     * Send a request with a shared deadline for attempts, waits and response reads.
+     *
+     * @param operation - Identifies the operation and its HTTP method.
+     * @param url - The validated URL that receives credentials.
+     * @param body - The operation's optional JSON payload.
+     * @param options - Per-request overrides for cancellation, caching and retries.
+     *
+     * @returns The decoded payload with its response diagnostics.
+     *
+     * @throws {RedbarkClientError} If validation, transport or decoding fails.
+     * @throws {RedbarkApiError} If Redbark returns an unsuccessful status.
+     */
     async #send<K extends OperationId>(
         operation: K,
         url: URL,
@@ -270,8 +491,10 @@ export class RedbarkTransport {
             options.timeoutMs ?? this.#timeout,
             "timeoutMs",
             1,
-            2_147_483_647,
+            MAX_TIMER_DELAY_MS,
         );
+
+        // Attach an idempotency key only for methods that support safe replay
         const headers = new Headers({
             Authorization: `Bearer ${this.#apiKey}`,
             "Redbark-Version": this.#version,
@@ -285,10 +508,16 @@ export class RedbarkTransport {
                 );
             headers.set(
                 "Idempotency-Key",
-                headerValue(options.idempotencyKey, "idempotencyKey", 255),
+                headerValue(
+                    options.idempotencyKey,
+                    "idempotencyKey",
+                    MAX_HEADER_LENGTH,
+                ),
             );
         }
         if (options.noStore) headers.set("Cache-Control", "no-store");
+
+        // Encode the body once so an eligible retry sends exactly the same payload
         let serialized: string | undefined;
         if (body !== undefined) {
             if (method === "GET")
@@ -313,8 +542,10 @@ export class RedbarkTransport {
         }
         if (serialized !== undefined || method === "POST" || method === "PATCH")
             headers.set("Content-Type", "application/json");
+
+        // Use one abort controller across the fetch, response stream and retry delay
         const controller = new AbortController();
-        const cancel = () =>
+        const cancel = (): void =>
             controller.abort(
                 new RedbarkClientError(
                     "aborted",
@@ -333,6 +564,7 @@ export class RedbarkTransport {
                 ),
             timeout,
         );
+
         const safeToRetry =
             method === "GET" ||
             ((method === "POST" || method === "DELETE") &&
@@ -364,6 +596,8 @@ export class RedbarkTransport {
                     await delay(this.#backoff(attempt), controller.signal);
                     continue;
                 }
+
+                // Keep an HTTP failure's status even if its error body cannot be read
                 const info = metadata(response);
                 let payload: unknown;
                 let responseFailure: unknown;
@@ -386,6 +620,7 @@ export class RedbarkTransport {
                     payload = null;
                     responseFailure = error;
                 }
+
                 if (response.ok) {
                     if (!isRecord(payload))
                         throw new RedbarkClientError(
@@ -395,6 +630,8 @@ export class RedbarkTransport {
 
                     return { data: payload as Output<K>, metadata: info };
                 }
+
+                // Retry only transient statuses within the attempt and delay budgets
                 const apiError = new RedbarkApiError(
                     info,
                     parseError(payload),
@@ -403,7 +640,7 @@ export class RedbarkTransport {
                         : { cause: responseFailure },
                 );
                 const retryable =
-                    [429, 500, 502, 503, 504].includes(response.status) ||
+                    RETRYABLE_STATUSES.includes(response.status) ||
                     (response.status === 409 &&
                         apiError.error?.code === "idempotency_key_in_use");
                 const wait = Math.max(
@@ -420,125 +657,42 @@ export class RedbarkTransport {
                 await delay(wait, controller.signal);
             }
         } finally {
+            // Release the deadline and the caller listener on every exit
             clearTimeout(timer);
             options.signal?.removeEventListener("abort", cancel);
         }
     }
 
+    /**
+     * Spread concurrent retries using full jitter within the configured ceiling.
+     *
+     * @param attempt - The zero-based attempt that just failed.
+     *
+     * @returns The delay in milliseconds before the next attempt.
+     */
     #backoff(attempt: number): number {
         return Math.floor(
             Math.random() *
                 Math.min(this.#maxRetryDelay, this.#retryDelay * 2 ** attempt),
         );
     }
-
-    /** Lazy sequential pages. Follows server links exactly and never prefetches. */
-    async *pages<K extends ListOperation>(
-        operation: K,
-        ...[input, options = {}]: PaginationArgs<K>
-    ): AsyncGenerator<Output<K>, void, undefined> {
-        if (!Object.hasOwn(endpoints, operation) || !endpoints[operation].list)
-            throw new RedbarkClientError(
-                "pagination",
-                "Only GET list operations support pagination.",
-            );
-        const maxPages = integer(
-            options.maxPages ?? 10_000,
-            "maxPages",
-            1,
-            1_000_000,
-        );
-        let url = this.#url(operation, input ?? {});
-        const first = new URL(url);
-        const visited = new Set<string>();
-        for (let count = 0; ; count++) {
-            if (count >= maxPages)
-                throw new RedbarkClientError(
-                    "pagination",
-                    "Pagination exceeded maxPages.",
-                );
-            if (visited.has(url.href))
-                throw new RedbarkClientError(
-                    "pagination",
-                    "Redbark returned a repeated pagination URL.",
-                );
-            visited.add(url.href);
-            const { data } = await this.#send(
-                operation,
-                url,
-                undefined,
-                options,
-            );
-            const page: unknown = data;
-            if (
-                !isRecord(page) ||
-                page.object !== "list" ||
-                !Array.isArray(page.data) ||
-                !(
-                    page.next_page_url === null ||
-                    typeof page.next_page_url === "string"
-                )
-            )
-                throw new RedbarkClientError(
-                    "invalid_response",
-                    "Redbark returned an invalid list envelope.",
-                );
-            yield data;
-            if (page.next_page_url === null) return;
-            try {
-                url = new URL(page.next_page_url, first);
-            } catch {
-                throw new RedbarkClientError(
-                    "pagination",
-                    "Redbark returned an invalid pagination URL.",
-                );
-            }
-            if (
-                url.origin !== first.origin ||
-                url.pathname !== first.pathname ||
-                url.username ||
-                url.password ||
-                url.hash
-            )
-                throw new RedbarkClientError(
-                    "pagination",
-                    "Pagination URL must target the same origin and resource.",
-                );
-        }
-    }
-
-    /** Lazy individual resources; breaking the loop stops further requests. */
-    async *iterate<K extends ListOperation>(
-        operation: K,
-        ...args: PaginationArgs<K>
-    ): AsyncGenerator<ListItem<K>, void, undefined> {
-        for await (const page of this.pages(operation, ...args)) {
-            for (const item of page.data) {
-                if (args[1]?.signal?.aborted)
-                    throw new RedbarkClientError(
-                        "aborted",
-                        "Redbark iteration was cancelled.",
-                    );
-                yield item as ListItem<K>;
-            }
-        }
-    }
 }
 
-function parseError(payload: unknown): RedbarkErrorBody["error"] | null {
+/**
+ * Extract the provider's structured error from an untrusted response.
+ *
+ * @param payload - The decoded response body.
+ *
+ * @returns The error details if they match the published envelope, otherwise null.
+ */
+const parseError = (payload: unknown): RedbarkErrorBody["error"] | null => {
     if (!isRecord(payload) || !isRecord(payload.error)) return null;
+
+    // Retain provider details only when the discriminator and fields are valid
     const value = payload.error;
     if (
         typeof value.type !== "string" ||
-        ![
-            "invalid_request_error",
-            "authentication_error",
-            "permission_error",
-            "rate_limit_error",
-            "idempotency_error",
-            "upstream_error",
-            "api_error",
-        ].includes(value.type) ||
+        !API_ERROR_TYPES.includes(value.type) ||
         typeof value.code !== "string" ||
         typeof value.message !== "string" ||
         !(value.param === null || typeof value.param === "string") ||
@@ -547,8 +701,9 @@ function parseError(payload: unknown): RedbarkErrorBody["error"] | null {
     )
         return null;
 
+    // The field checks above establish the generated structural type
     return value as unknown as RedbarkErrorBody["error"];
-}
+};
 
 interface ParameterSchema {
     anyOf?: readonly ParameterSchema[];
@@ -562,7 +717,14 @@ interface ParameterSchema {
     pattern?: string;
 }
 
-/** Check the constraints emitted by the OpenAPI generator before encoding a value. */
+/**
+ * Check a value against the constraints emitted by the OpenAPI generator.
+ *
+ * @param value - The path or query value or an individual array item.
+ * @param schema - The generated constraints for this value.
+ *
+ * @returns Whether the value satisfies the supported constraints.
+ */
 const matchesParameter = (value: unknown, schema: ParameterSchema): boolean => {
     if (
         schema.anyOf &&
@@ -572,7 +734,8 @@ const matchesParameter = (value: unknown, schema: ParameterSchema): boolean => {
     if (schema.enum && !schema.enum.includes(value)) return false;
     if (schema.type === "string") {
         if (typeof value !== "string") return false;
-        // OpenAPI counts Unicode code points. Reject clearly oversized strings before allocating.
+
+        // Reject clearly oversized strings before allocating their OpenAPI code points
         if (
             schema.maxLength !== undefined &&
             value.length > schema.maxLength * 2
@@ -609,7 +772,16 @@ const matchesParameter = (value: unknown, schema: ParameterSchema): boolean => {
     );
 };
 
-/** Report rejected parameters without including caller data in the error. */
+/**
+ * Report rejected parameters without including caller data in errors.
+ *
+ * @param value - The caller's parameter value.
+ * @param schema - The expected constraints from the API contract.
+ * @param name - The published parameter name.
+ * @param location - The parameter's position in the request URL.
+ *
+ * @throws {RedbarkClientError} If the parameter violates its schema.
+ */
 const validateParameter = (
     value: unknown,
     schema: ParameterSchema,

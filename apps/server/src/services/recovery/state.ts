@@ -15,7 +15,15 @@ export class RecoveryStateError extends Error {
     }
 }
 
-/** Require caller transaction ownership and undo only this helper's work when it fails. */
+/**
+ * Run one state operation inside the caller's transaction.
+ *
+ * @param client - The session that owns the transaction.
+ * @param signal - The caller's cancellation signal.
+ * @param operation - The recovery state work protected by a savepoint.
+ *
+ * @throws {RecoveryStateError} If no transaction exists or the state work fails.
+ */
 const inCallerTransaction = async (
     client: pg.Client,
     signal: AbortSignal,
@@ -24,6 +32,7 @@ const inCallerTransaction = async (
     let saved = false;
     try {
         signal.throwIfAborted();
+
         try {
             await client.query("SAVEPOINT stash_recovery_state");
             saved = true;
@@ -36,6 +45,8 @@ const inCallerTransaction = async (
                 throw new RecoveryStateError("transaction_required");
             throw error;
         }
+
+        // Leave the surrounding transaction and roll back only this helper on failure
         await operation();
         signal.throwIfAborted();
         await client.query("RELEASE SAVEPOINT stash_recovery_state");
@@ -52,7 +63,9 @@ const inCallerTransaction = async (
                 );
             }
         }
+
         if (signal.aborted) throw new RecoveryStateError("cancelled");
+
         throw error instanceof RecoveryStateError
             ? error
             : new RecoveryStateError("state_failed");
@@ -60,24 +73,31 @@ const inCallerTransaction = async (
 };
 
 /**
- * Fence first-run restore against ordinary administrator provisioning until the outer transaction ends.
- * Invoke before copying any rows. Any existing user closes setup, even without an administrator.
- * The caller supplies a READ COMMITTED transaction and finite query/lock limits tied to signal.
+ * Fence first-run restore against administrator provisioning until transaction end.
+ *
+ * @param client - A READ COMMITTED transaction with finite query and lock waits.
+ * @param signal - The operation lifetime that owns the fence.
+ *
+ * @throws {RecoveryStateError} If an existing user or completed setup closes admission.
+ *
+ * @remarks Call before copying rows so existing users can close setup.
  */
 export const assertRecoveryFirstRunInTransaction = (
     client: pg.Client,
     signal: AbortSignal,
 ): Promise<void> =>
     inCallerTransaction(client, signal, async () => {
-        // A retained snapshot could hide an administrator committed while this transaction waited for the fence.
+        // A fresh snapshot must see any administrator committed while waiting for the fence
         const isolation = await client.query<{ transaction_isolation: string }>(
             "SHOW transaction_isolation",
         );
         if (isolation.rows[0]?.transaction_isolation !== "read committed")
             throw new RecoveryStateError("state_failed");
+
         await client.query("SELECT pg_catalog.pg_advisory_xact_lock(782341,2)");
         signal.throwIfAborted();
-        // Also fence writers that do not use the bootstrap advisory key.
+
+        // Fence writers that do not use the bootstrap advisory key
         await client.query(
             'LOCK TABLE stash."user",stash.instance_config IN SHARE ROW EXCLUSIVE MODE',
         );
@@ -87,14 +107,18 @@ export const assertRecoveryFirstRunInTransaction = (
             )
         ).rows[0];
         if (!state) throw new RecoveryStateError("state_failed");
+
         if (state.complete || state.users)
             throw new RecoveryStateError("configured");
     });
 
 /**
- * Finalize copied, current-schema data inside the caller's first-run restore transaction.
- * The caller must first hold the first-run fence and quiesce workers; this is not a general reset API.
- * Financial/configuration data and completed history remain intact. Only stale execution authority,
+ * Finalize copied current-schema data inside the first-run restore transaction.
+ *
+ * @param client - The caller's session after fencing first-run admission and pausing workers.
+ * @param signal - The operation lifetime for finalization.
+ *
+ * @remarks Financial data and completed history stay intact while stale execution authority,
  * authentication sessions and the legacy database product key are invalidated.
  */
 export const finalizeRecoveryStateInTransaction = (
@@ -102,6 +126,7 @@ export const finalizeRecoveryStateInTransaction = (
     signal: AbortSignal,
 ): Promise<void> =>
     inCallerTransaction(client, signal, async () => {
+        // Require a restored administrator before making setup complete
         await client.query(
             'LOCK TABLE stash."user",stash.user_role,stash.instance_config IN SHARE ROW EXCLUSIVE MODE',
         );
@@ -110,6 +135,7 @@ export const finalizeRecoveryStateInTransaction = (
         );
         if (!administrator.rowCount)
             throw new RecoveryStateError("administrator_required");
+
         const configured = await client.query(
             "UPDATE stash.instance_config SET is_setup_complete=true,stash_pro_product_key=NULL,version=version+1,updated_at=clock_timestamp() WHERE singleton RETURNING singleton",
         );
@@ -117,9 +143,10 @@ export const finalizeRecoveryStateInTransaction = (
             throw new RecoveryStateError("state_failed");
         signal.throwIfAborted();
 
+        // Expire restored sessions and finish interrupted notification work
         await client.query("DELETE FROM stash.session");
         await client.query("DELETE FROM stash.verification_token");
-        // An in-flight send may have reached its provider; preserve that uncertainty instead of claiming cancellation.
+        // Preserve uncertainty for sends that may already have reached the provider
         await client.query(
             "UPDATE stash.notification_delivery SET status=CASE WHEN status='sending' THEN 'uncertain' ELSE 'cancelled' END,error_code='worker_interrupted',completed_at=clock_timestamp(),lease_token=NULL,lease_until=NULL WHERE status IN ('pending','sending')",
         );
@@ -132,7 +159,8 @@ export const finalizeRecoveryStateInTransaction = (
             "UPDATE stash.job_run SET status='interrupted',error_code='runtime_stopped',finished_at=clock_timestamp(),lease_token=NULL,lease_expires_at=NULL WHERE status IN ('queued','running')",
         );
         await client.query("DELETE FROM stash.job_lease");
-        // Stop archived Redbark cycles without running their reconciliation or deleting cached financial records.
+
+        // Retire archived Redbark cycles without reconciling cached financial records
         await client.query(
             "UPDATE stash.redbark_consumer_task t SET status='failed',error_code='worker_interrupted',revision=revision+1,updated_at=clock_timestamp() FROM stash.redbark_consumer_cycle c WHERE t.cycle_id=c.id AND c.status='running' AND t.status='pending'",
         );
@@ -142,7 +170,7 @@ export const finalizeRecoveryStateInTransaction = (
         await client.query("DELETE FROM stash.redbark_consumer_lease");
         signal.throwIfAborted();
 
-        // Provider read cursors and queued enrichment remain valid; only claims owned by the old process expire.
+        // Preserve provider cursors and queues while expiring the old process's claims
         await client.query(
             "UPDATE stash.stripe_connection SET lease_token=NULL,lease_until=NULL WHERE lease_token IS NOT NULL OR lease_until IS NOT NULL",
         );
