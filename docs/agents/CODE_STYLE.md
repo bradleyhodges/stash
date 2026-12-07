@@ -44,9 +44,9 @@ Arrange each module in the following order, subject to runtime dependencies.
    and place any supporting types immediately before their first use. Use 
    *UPPER_SNAKE_CASE* for shared configuration constants, with uppercase
    letters and underscores between words. Examples include `ISSUES_URL`,
-   `CHIP_CLASSES` and `LINK_GAP`. Collections of *UPPER_SNAKE_CASE* configuration 
-   constants where the declaration and its value only occupy one line do not
-   need a space between them, and can be clustered together. Example:
+   `CHIP_CLASSES` and `LINK_GAP`. *UPPER_SNAKE_CASE* configuration constants 
+   do not need double-linebreaks between them, and can be clustered together. 
+   Example:
     ```typescript
     const MAX_TRADES = 10_000;
     const MIN_TRADE_UNITS = 1e-10;
