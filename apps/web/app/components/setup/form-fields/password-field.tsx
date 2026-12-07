@@ -10,14 +10,16 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconEye, IconEyeOff } from "@tabler/icons-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactElement, useEffect, useId, useMemo, useState } from "react";
 import { useController } from "react-hook-form";
 import zxcvbn from "zxcvbn";
-
 import type { FormSchema } from "@/app/schemas/setup/form";
-
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
+
+const PASSWORD_REVEAL_MS = 10_000;
+
+const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const;
 
 type InputFieldName = {
     [Key in keyof FormSchema]-?: NonNullable<FormSchema[Key]> extends
@@ -27,6 +29,13 @@ type InputFieldName = {
         : never;
 }[keyof FormSchema];
 
+/**
+ * Connects a setup password field to the form and limits how long it stays visible.
+ *
+ * @param props - The form binding, display options and input attributes.
+ *
+ * @returns The password field with its visibility control and optional strength indicator.
+ */
 export const PasswordField = ({
     label,
     control,
@@ -42,25 +51,28 @@ export const PasswordField = ({
     name: InputFieldName;
     checkPasswordStrength?: boolean;
 } & CommonFieldProps &
-    Omit<React.ComponentProps<typeof Input>, "name" | "value">) => {
+    Omit<
+        React.ComponentProps<typeof Input>,
+        "name" | "value"
+    >): ReactElement => {
     const id = useId();
     const [isVisible, setIsVisible] = useState<boolean>(false);
-    const timeout = useRef<NodeJS.Timeout | null>(null);
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef, stopErrorAnimation } =
         useFieldErrorAnimation<HTMLDivElement>(control, fieldState.invalid);
-    const password = field.value as string | undefined;
+    const password = typeof field.value === "string" ? field.value : undefined;
 
-    // Once the password is revealed, hide it again after 20 seconds
     useEffect(() => {
-        if (isVisible) {
-            timeout.current = setTimeout(() => {
-                setIsVisible(false);
-            }, 10000);
-        }
+        if (!isVisible) return;
 
-        return () => clearTimeout(timeout.current!);
-    }, [isVisible, timeout]);
+        // Cancel the reveal timer when the password is hidden or the field unmounts
+        const timeout = setTimeout(
+            () => setIsVisible(false),
+            PASSWORD_REVEAL_MS,
+        );
+
+        return () => clearTimeout(timeout);
+    }, [isVisible]);
 
     const strength = useMemo(() => {
         if (!checkPasswordStrength || !password) return null;
@@ -113,44 +125,48 @@ export const PasswordField = ({
                     }}
                     type={isVisible ? "text" : "password"}
                 />
+
                 <div
-                    className="absolute top-0 right-0 z-20 h-9 w-11 border-l border-l-kumo-line transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
+                    className="border-l-kumo-line peer-data-[removing=true]/input:border-kumo-line/40! absolute top-0 right-0 z-20 h-9 w-11 border-l transition-opacity duration-100"
                     data-slot="end-children"
                 >
                     <Tooltip>
-                        <TooltipTrigger delay={400}>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                data-slot="end-children-button"
-                                className={cn(
-                                    "group mt-px flex h-8.5 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0! p-0 pr-1 hover:border-0!",
-                                )}
-                                aria-controls="password"
-                                aria-label={
-                                    isVisible
-                                        ? "Hide password"
-                                        : "Show password"
-                                }
-                                aria-pressed={isVisible}
-                                onClick={() => setIsVisible(!isVisible)}
-                            >
-                                {isVisible ? (
-                                    <IconEyeOff
-                                        stroke={2}
-                                        aria-hidden="true"
-                                        size={16}
-                                    />
-                                ) : (
-                                    <IconEye
-                                        stroke={2}
-                                        aria-hidden="true"
-                                        size={16}
-                                    />
-                                )}
-                            </Button>
-                        </TooltipTrigger>
+                        <TooltipTrigger
+                            delay={400}
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    data-slot="end-children-button"
+                                    className={cn(
+                                        "group mt-px flex h-8.5 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0! p-0 pr-1 hover:border-0!",
+                                    )}
+                                    aria-controls={id}
+                                    aria-label={
+                                        isVisible
+                                            ? "Hide password"
+                                            : "Show password"
+                                    }
+                                    aria-pressed={isVisible}
+                                    onClick={() => setIsVisible(!isVisible)}
+                                >
+                                    {isVisible ? (
+                                        <IconEyeOff
+                                            stroke={2}
+                                            aria-hidden="true"
+                                            size={16}
+                                        />
+                                    ) : (
+                                        <IconEye
+                                            stroke={2}
+                                            aria-hidden="true"
+                                            size={16}
+                                        />
+                                    )}
+                                </Button>
+                            }
+                        />
 
                         <TooltipContent className="px-2 py-1 text-xs">
                             {isVisible ? "Hide password" : "Show password"}
@@ -161,25 +177,23 @@ export const PasswordField = ({
 
             {checkPasswordStrength && (
                 <div className="w-full px-0.5">
-                    {/* Password strength indicator */}
                     <div
                         aria-label="Password strength"
-                        aria-valuemax={4}
+                        aria-valuemax={STRENGTH_SEGMENTS.length}
                         aria-valuemin={0}
                         aria-valuenow={strength?.score}
                         className="pointer-events-none flex h-1 w-full flex-row items-center gap-1 rounded-full"
                         role="progressbar"
                         tabIndex={-1}
                     >
-                        {Array.from({ length: 4 }).map((_, index) => {
+                        {STRENGTH_SEGMENTS.map((segment) => {
                             const segmentValid =
-                                index + 1 <= Number(strength?.score);
+                                segment <= Number(strength?.score);
 
                             return (
                                 <div
-                                    // biome-ignore lint/suspicious/noArrayIndexKey: Literally the only possible way there is to do it
-                                    key={index}
-                                    className="h-1 w-1/4 overflow-hidden rounded-full bg-border"
+                                    key={segment}
+                                    className="bg-border h-1 w-1/4 overflow-hidden rounded-full"
                                 >
                                     <div
                                         className={cn(
@@ -214,7 +228,7 @@ export const PasswordField = ({
     );
 };
 
-const getStrengthColor = (score: number, length: number) => {
+const getStrengthColor = (score: number, length: number): string => {
     if (score === 0 || length === 0) return "bg-border";
     if (score <= 1) return "bg-red-500";
     if (score <= 2) return "bg-orange-500";

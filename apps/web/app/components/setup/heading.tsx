@@ -1,13 +1,16 @@
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
+import type { ReactElement, ReactNode } from "react";
+
+type SetupHeadingProps = {
+    children: ReactNode;
+    className?: string;
+};
 
 export const SetupHeading = ({
     children,
     className,
-}: {
-    children: React.ReactNode;
-    className?: string;
-}) => {
+}: SetupHeadingProps): ReactElement => {
     return (
         <h1
             className={cn(
@@ -22,11 +25,11 @@ export const SetupHeading = ({
 };
 
 export const SetupSubHeading = ({
+    as: Element = "p",
     children,
     className,
-}: {
-    children: React.ReactNode;
-    className?: string;
-}) => {
-    return <p className={cn("text-base font-[350]", className)}>{children}</p>;
-};
+}: SetupHeadingProps & { as?: "p" | "div" }): ReactElement => (
+    <Element className={cn("text-base font-[350]", className)}>
+        {children}
+    </Element>
+);

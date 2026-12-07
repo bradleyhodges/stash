@@ -2,10 +2,9 @@
 
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import Image from "next/image";
-import { useCallback, useEffect } from "react";
+import { type ReactElement, useCallback, useEffect } from "react";
 import { useFormContext } from "react-hook-form";
-
-import ICantBelieveWeActuallyHaveToDoThisShit from "@/app/assets/img/reallybruh.png";
+import setupIllustration from "@/app/assets/img/reallybruh.png";
 import { CheckboxField } from "@/app/components/setup/form-fields/checkbox";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import { TermsContent } from "@/app/components/setup/terms-content";
@@ -13,7 +12,8 @@ import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
 import Link from "@/lib/link";
 
-export const FinancialAdviceStep = () => {
+/** Presents the terms and unlocks acceptance when their final marker is visible. */
+export const FinancialAdviceStep = (): ReactElement => {
     const {
         control,
         clearErrors,
@@ -71,11 +71,12 @@ export const FinancialAdviceStep = () => {
         <div className="p-1">
             <div className="relative h-40 w-full overflow-hidden rounded-xl">
                 <Image
-                    src={ICantBelieveWeActuallyHaveToDoThisShit}
+                    src={setupIllustration}
                     alt=""
                     className="h-auto max-h-40 w-full scale-110 object-cover"
                     aria-hidden={true}
                 />
+
                 <p
                     className="absolute right-0 bottom-0 left-0 z-10 w-full py-3 text-center text-sm font-semibold text-white text-shadow-lg text-shadow-slate-950/10"
                     aria-hidden={true}
@@ -88,7 +89,10 @@ export const FinancialAdviceStep = () => {
                 <div className="flex flex-col px-4 pt-3 pb-2">
                     <SetupHeading>First, housekeeping...</SetupHeading>
 
-                    <SetupSubHeading className="mt-3 flex flex-col gap-3">
+                    <SetupSubHeading
+                        as="div"
+                        className="mt-3 flex flex-col gap-3"
+                    >
                         <p>
                             Before we get started, Australian law requires that
                             we make it really clear to you that Stash is{" "}
@@ -102,6 +106,7 @@ export const FinancialAdviceStep = () => {
                             It's a tool for you to help you understand your
                             finances and encourage smarter saving practices.
                         </p>
+
                         <p>
                             You'll need to read and accept the terms of use
                             below to continue.
@@ -109,9 +114,10 @@ export const FinancialAdviceStep = () => {
                     </SetupSubHeading>
                 </div>
 
-                <div className="relative rounded-xl border border-kumo-line bg-accent/20">
+                <div className="border-kumo-line bg-accent/20 relative rounded-xl border">
                     <ScrollArea className="h-64">
                         <TermsContent />
+
                         <div
                             ref={observeEndOfTerms}
                             aria-hidden="true"
