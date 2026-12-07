@@ -1,4 +1,4 @@
-import { ArrowsClockwise, type Icon } from "@phosphor-icons/react";
+import { type Icon, IconRefresh } from "@tabler/icons-react";
 import React from "react";
 import { cn } from "../lib/utils";
 import { useLinkComponent } from "../lib/utils/link-provider";
@@ -39,7 +39,7 @@ type ButtonBaseProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     children?: React.ReactNode;
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
-    /** Icon from `@phosphor-icons/react` or a React element. Rendered before children. */
+    /** Icon from `@tabler/icons-react` or a React element. Rendered before children. */
     icon?: Icon | React.ReactNode;
     /** Shows a loading spinner and disables interaction. */
     loading?: boolean;
@@ -80,7 +80,7 @@ export type LinkButtonProps = React.AnchorHTMLAttributes<HTMLAnchorElement> &
         children?: React.ReactNode;
         /** Additional CSS classes merged via `cn()`. */
         className?: string;
-        /** Icon from `@phosphor-icons/react` or a React element. Rendered before children. */
+        /** Icon from `@tabler/icons-react` or a React element. Rendered before children. */
         icon?: Icon | React.ReactNode;
         /** When `true`, opens in a new tab with `rel="noopener noreferrer"`. */
         external?: boolean;
@@ -180,7 +180,8 @@ export const RefreshButton = ({
         disabled={loading || props.disabled}
         aria-busy={loading || props["aria-busy"]}
     >
-        <ArrowsClockwise
+        <IconRefresh
+            stroke={2}
             className={cn({
                 "animate-refresh": loading,
                 "size-4.5": props.size === "base" || !props.size,

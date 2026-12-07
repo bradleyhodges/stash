@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { IconCheck, IconCopy } from "@tabler/icons-react";
 import {
     Children,
     cloneElement,
@@ -185,9 +185,9 @@ function Clipboard({ text }: { text: string }) {
             aria-label="Copy"
         >
             {isCopied ? (
-                <CheckIcon weight="bold" className="text-kumo-success" />
+                <IconCheck stroke={2} className="text-kumo-success" />
             ) : (
-                <CopyIcon weight="regular" />
+                <IconCopy stroke={2} />
             )}
         </Button>
     );

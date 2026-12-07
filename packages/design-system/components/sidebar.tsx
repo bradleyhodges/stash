@@ -3,11 +3,11 @@
 import { Collapsible as CollapsibleBase } from "@base-ui/react/collapsible";
 import { Dialog as DialogBase } from "@base-ui/react/dialog";
 import {
-    CaretRightIcon,
-    MagnifyingGlassIcon,
-    SidebarSimpleIcon,
-    XIcon,
-} from "@phosphor-icons/react";
+    IconCaretRightFilled,
+    IconMenu2,
+    IconX,
+    IconZoom,
+} from "@tabler/icons-react";
 import React, {
     type ComponentPropsWithoutRef,
     type CSSProperties,
@@ -423,7 +423,7 @@ const SidebarRoot = Object.assign(
                                 className="absolute top-2 right-2 z-60 flex size-11 items-center justify-center rounded-lg text-kumo-default transition-colors hover:bg-kumo-tint"
                                 data-haptic="light"
                             >
-                                <XIcon className="size-5" aria-hidden="true" />
+                                <IconX className="size-5" aria-hidden="true" />
                             </DialogBase.Close>
                             <div
                                 data-sidebar="sidebar"
@@ -800,7 +800,7 @@ const SidebarGroupLabel = Object.assign(
                     {...(props as ComponentPropsWithoutRef<"button">)}
                 >
                     {content}
-                    <CaretRightIcon
+                    <IconCaretRightFilled
                         className={cn(
                             "ml-auto size-3 shrink-0 text-kumo-subtle transition-transform duration-200",
                             "group-data-panel-open/group-label:rotate-90",
@@ -1517,7 +1517,7 @@ const SidebarInput = Object.assign(
             )}
             {...props}
         >
-            <MagnifyingGlassIcon className="size-4 shrink-0 text-kumo-subtle" />
+            <IconZoom className="size-4 shrink-0 text-kumo-subtle" />
             <span className="flex-1 truncate text-left group-data-[state=collapsed]/sidebar:hidden">
                 {children ?? placeholder}
             </span>
@@ -1537,7 +1537,7 @@ const SidebarInput = Object.assign(
 
 /**
  * Button that toggles the sidebar open/collapsed. Uses `toggleSidebar()` from context.
- * Defaults to a `SidebarSimpleIcon`, left-aligned.
+ * Defaults to a `IconMenu2`, left-aligned.
  *
  * @example
  * ```tsx
@@ -1576,7 +1576,7 @@ const SidebarTrigger = Object.assign(
                 }}
                 {...props}
             >
-                {children ?? <SidebarSimpleIcon className="size-5" />}
+                {children ?? <IconMenu2 className="size-5" />}
             </button>
         );
     },
@@ -1768,7 +1768,7 @@ const SidebarResizeHandle = Object.assign(
  */
 function SidebarMenuChevron({ className }: { className?: string }) {
     return (
-        <CaretRightIcon
+        <IconCaretRightFilled
             className={cn(
                 "ml-auto size-4 shrink-0 text-kumo-subtle transition-transform duration-200",
                 // Auto-rotate when inside an open Collapsible trigger
