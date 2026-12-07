@@ -1,7 +1,5 @@
 import { randomBytes } from "node:crypto";
-
 import type pg from "pg";
-
 import { type RecoveryDatabaseReader, validateCandidate } from "./database.js";
 import {
     quoteRecoveryIdentifier as identifier,
@@ -11,35 +9,14 @@ import {
 } from "./reconstruct-catalog.js";
 import { validateRecoveryOwnership } from "./reconstruct-ownership.js";
 
-type Failure =
-    | "same_database"
-    | "destination_not_empty"
-    | "schema_mismatch"
-    | "invalid_data"
-    | "cancelled"
-    | "transaction_required";
-export class RecoveryReconstructionError extends Error {
-    constructor(readonly code: Failure) {
-        super(`Recovery data reconstruction failed (${code})`);
-        this.name = "RecoveryReconstructionError";
-    }
-}
-export type RecoveryDataRow = Readonly<Record<string, string | null>>;
-interface Options {
-    source: RecoveryDatabaseReader;
-    /** A trusted, freshly migrated destination inside the caller's explicit transaction. */
-    target: pg.Client;
-    signal: AbortSignal;
-    /** Pure application-owned transformation, normally credential re-encryption with explicit keys. */
-    transformRow?: (
-        table: string,
-        row: RecoveryDataRow,
-        signal: AbortSignal,
-    ) => Promise<RecoveryDataRow>;
-}
-const maxRowBytes = 16 * 1024 ** 2;
-const maxTotalBytes = 128 * 1024 ** 3;
-const startupTables = new Set([
+const MAX_ROW_BYTES = 16 * 1024 ** 2;
+const MAX_TOTAL_BYTES = 128 * 1024 ** 3;
+const MAX_TOTAL_ROWS = 10_000_000;
+const MAX_BATCH_BYTES = 8 * 1024 ** 2;
+const MAX_BATCH_ROWS = 100;
+const MAX_BATCH_PARAMETERS = 60_000;
+
+const STARTUP_TABLES = new Set([
     "instance_config",
     "notification_job",
     "transaction_category",
@@ -51,7 +28,41 @@ const startupTables = new Set([
     "wealth_snapshot_job",
 ]);
 
-/** Serialize dates/numbers/bytea through PostgreSQL text without JavaScript precision changes. */
+type Failure =
+    | "same_database"
+    | "destination_not_empty"
+    | "schema_mismatch"
+    | "invalid_data"
+    | "cancelled"
+    | "transaction_required";
+
+export class RecoveryReconstructionError extends Error {
+    constructor(readonly code: Failure) {
+        super(`Recovery data reconstruction failed (${code})`);
+        this.name = "RecoveryReconstructionError";
+    }
+}
+
+export type RecoveryDataRow = Readonly<Record<string, string | null>>;
+
+interface ReconstructOptions {
+    source: RecoveryDatabaseReader;
+    /** A trusted, freshly migrated destination inside the caller's explicit transaction. */
+    target: pg.Client;
+    signal: AbortSignal;
+    /** Pure application-owned transformation, normally credential re-encryption with explicit keys. */
+    transformRow?: (
+        table: string,
+        row: RecoveryDataRow,
+        signal: AbortSignal,
+    ) => Promise<RecoveryDataRow>;
+}
+
+/**
+ * Use matching PostgreSQL text formats on both ends of the transfer.
+ *
+ * @param database - The source or destination session inside its own transaction.
+ */
 const configureTransfer = async (database: RecoveryQuery): Promise<void> => {
     await database.query("SET LOCAL search_path=pg_catalog");
     await database.query("SET LOCAL TimeZone='UTC'");
@@ -62,7 +73,14 @@ const configureTransfer = async (database: RecoveryQuery): Promise<void> => {
     await database.query("SET LOCAL row_security=off");
 };
 
-/** Insert only the fixed target column list; source strings are always bound values. */
+/**
+ * Insert a batch into the trusted target using only its fixed writable columns.
+ *
+ * @param target - The trusted destination connection.
+ * @param table - The validated source and destination table definition.
+ * @param rows - Data serialized as PostgreSQL text values.
+ * @param signal - Cancels the copy before or after each database write.
+ */
 const insertRows = async (
     target: RecoveryQuery,
     table: RecoveryTable,
@@ -70,9 +88,12 @@ const insertRows = async (
     signal: AbortSignal,
 ): Promise<void> => {
     if (!rows.length) return;
+
     signal.throwIfAborted();
     const columns = table.columns.filter((column) => !column.generated);
     const values: (string | null)[] = [];
+
+    // Bind source text as values and take every SQL identifier from the validated catalog
     const expressions = rows.map(
         (row) =>
             `(${columns
@@ -81,10 +102,12 @@ const insertRows = async (
                     if (value !== null && typeof value !== "string")
                         throw new RecoveryReconstructionError("invalid_data");
                     values.push(value);
+
                     return `$${values.length}`;
                 })
                 .join(",")})`,
     );
+
     await target.query(
         `INSERT INTO stash.${identifier(table.name)} (${columns.map((column) => identifier(column.name)).join(",")}) VALUES ${expressions.join(",")}`,
         values,
@@ -93,12 +116,19 @@ const insertRows = async (
 };
 
 /**
- * Copy data into a trusted schema without importing archived SQL, types, defaults or triggers.
- * Requires caller-owned BEGIN/ROLLBACK and never commits. Its savepoint also restores the target
- * if a caller catches failure. Source must remain inside its restricted stable read transaction.
+ * Copy table data into an independently trusted schema under the caller's transaction.
+ *
+ * @param options - The restricted source reader, trusted session and optional row transform.
+ *
+ * @returns The number of copied tables, rows and source bytes.
+ *
+ * @throws {RecoveryReconstructionError} If the source or target is incompatible or copying fails.
+ *
+ * @remarks A savepoint protects the caller's transaction without committing it.
+ * The source must stay in its stable read-only snapshot.
  */
 export const reconstructRecoveryDataInTransaction = async (
-    options: Options,
+    options: ReconstructOptions,
 ): Promise<{ tables: number; rows: number; bytes: number }> => {
     const { source, target } = options;
     const signal = AbortSignal.any([options.signal, source.signal]);
@@ -116,6 +146,8 @@ export const reconstructRecoveryDataInTransaction = async (
         } catch {
             throw new RecoveryReconstructionError("transaction_required");
         }
+
+        // Align the text transfer format and confirm the source and target remain separate
         await configureTransfer(source);
         await configureTransfer(destination);
         await target.query("SET LOCAL statement_timeout='10s'");
@@ -136,6 +168,8 @@ export const reconstructRecoveryDataInTransaction = async (
             sourceDatabase === targetDatabase
         )
             throw new RecoveryReconstructionError("same_database");
+
+        // Compare trusted migration history and exact catalog shape before reading row data
         let tables: RecoveryTable[];
         try {
             const ledger = await validateCandidate(target, source.migrations);
@@ -153,6 +187,8 @@ export const reconstructRecoveryDataInTransaction = async (
         } catch {
             throw new RecoveryReconstructionError("schema_mismatch");
         }
+
+        // Fence the destination and require only expected startup seed data
         const tableList = tables
             .map((table) => `stash.${identifier(table.name)}`)
             .join(",");
@@ -162,7 +198,7 @@ export const reconstructRecoveryDataInTransaction = async (
         for (const table of tables) {
             signal.throwIfAborted();
             if (
-                !startupTables.has(table.name) &&
+                !STARTUP_TABLES.has(table.name) &&
                 (
                     await target.query(
                         `SELECT 1 FROM ONLY stash.${identifier(table.name)} LIMIT 1`,
@@ -171,6 +207,8 @@ export const reconstructRecoveryDataInTransaction = async (
             )
                 throw new RecoveryReconstructionError("destination_not_empty");
         }
+
+        // Save destination constraint definitions and trigger modes before the bulk copy
         const foreignKeys = (
             await target.query<{
                 table: string;
@@ -194,6 +232,7 @@ export const reconstructRecoveryDataInTransaction = async (
                 `ALTER TABLE stash.${identifier(table.name)} DISABLE TRIGGER USER`,
             );
         await target.query(`TRUNCATE TABLE ${tableList}`);
+
         const result = { tables: tables.length, rows: 0, bytes: 0 };
 
         for (const table of tables) {
@@ -202,7 +241,8 @@ export const reconstructRecoveryDataInTransaction = async (
             if (!columns.length)
                 throw new RecoveryReconstructionError("schema_mismatch");
             cursor = `stash_copy_${randomBytes(8).toString("hex")}`;
-            // Size is checked inside PostgreSQL before a value can enter the driver's result buffer.
+
+            // Bound each serialized row in PostgreSQL before it enters the driver buffer
             const valuesSql = columns
                 .map((column) => {
                     const name = identifier(column.name);
@@ -214,7 +254,7 @@ export const reconstructRecoveryDataInTransaction = async (
                 })
                 .join(",");
             await source.query(
-                `DECLARE ${identifier(cursor)} NO SCROLL CURSOR FOR SELECT CASE WHEN pg_catalog.octet_length(data)>${maxRowBytes} THEN NULL ELSE data END AS data,pg_catalog.octet_length(data) AS bytes FROM (SELECT pg_catalog.json_build_array(${valuesSql})::pg_catalog.text AS data FROM ONLY stash.${identifier(table.name)}) bounded`,
+                `DECLARE ${identifier(cursor)} NO SCROLL CURSOR FOR SELECT CASE WHEN pg_catalog.octet_length(data)>${MAX_ROW_BYTES} THEN NULL ELSE data END AS data,pg_catalog.octet_length(data) AS bytes FROM (SELECT pg_catalog.json_build_array(${valuesSql})::pg_catalog.text AS data FROM ONLY stash.${identifier(table.name)}) bounded`,
             );
             let batch: RecoveryDataRow[] = [];
             let batchBytes = 0;
@@ -229,10 +269,11 @@ export const reconstructRecoveryDataInTransaction = async (
                 const fetchedRow = fetched[0];
                 if (
                     !fetchedRow.data ||
-                    fetchedRow.bytes > maxRowBytes ||
+                    fetchedRow.bytes > MAX_ROW_BYTES ||
                     !Number.isSafeInteger(fetchedRow.bytes)
                 )
                     throw new RecoveryReconstructionError("invalid_data");
+
                 const values: unknown = JSON.parse(fetchedRow.data);
                 if (
                     !Array.isArray(values) ||
@@ -248,6 +289,8 @@ export const reconstructRecoveryDataInTransaction = async (
                         values[index] as string | null,
                     ]),
                 );
+
+                // Transform only validated scalar data and charge both source and transformed sizes
                 const transformed = options.transformRow
                     ? await options.transformRow(table.name, row, signal)
                     : row;
@@ -256,31 +299,40 @@ export const reconstructRecoveryDataInTransaction = async (
                 );
                 if (
                     Object.keys(transformed).length !== columns.length ||
-                    transformedBytes > maxRowBytes
+                    transformedBytes > MAX_ROW_BYTES
                 )
                     throw new RecoveryReconstructionError("invalid_data");
+
                 batch.push(transformed);
                 result.rows++;
                 result.bytes += fetchedRow.bytes;
                 batchBytes += transformedBytes;
-                if (result.bytes > maxTotalBytes || result.rows > 10_000_000)
+                if (
+                    result.bytes > MAX_TOTAL_BYTES ||
+                    result.rows > MAX_TOTAL_ROWS
+                )
                     throw new RecoveryReconstructionError("invalid_data");
+
                 if (
                     batch.length >=
-                        Math.min(100, Math.floor(60000 / columns.length)) ||
-                    batchBytes >= 8 * 1024 ** 2
+                        Math.min(
+                            MAX_BATCH_ROWS,
+                            Math.floor(MAX_BATCH_PARAMETERS / columns.length),
+                        ) ||
+                    batchBytes >= MAX_BATCH_BYTES
                 ) {
                     await insertRows(destination, table, batch, signal);
                     batch = [];
                     batchBytes = 0;
                 }
             }
+
             await insertRows(destination, table, batch, signal);
             await source.query(`CLOSE ${identifier(cursor)}`);
             cursor = undefined;
         }
 
-        // Recreating the trusted definitions forces real validation; enabling old FK triggers would not.
+        // Recreate and validate the trusted constraints against all copied rows
         for (const key of foreignKeys) {
             signal.throwIfAborted();
             await target.query(
@@ -290,7 +342,10 @@ export const reconstructRecoveryDataInTransaction = async (
                 `ALTER TABLE stash.${identifier(key.table)} VALIDATE CONSTRAINT ${identifier(key.name)}`,
             );
         }
+
         await validateRecoveryOwnership(destination, signal);
+
+        // Restore the destination's original trigger modes only after ownership validation
         for (const trigger of triggers) {
             const mode = {
                 O: "ENABLE",
@@ -303,10 +358,13 @@ export const reconstructRecoveryDataInTransaction = async (
                 `ALTER TABLE stash.${identifier(trigger.table)} ${mode} TRIGGER ${identifier(trigger.name)}`,
             );
         }
+
         signal.throwIfAborted();
         await target.query("RELEASE SAVEPOINT stash_reconstruct_data");
+
         return result;
     } catch (error) {
+        // Roll back table and trigger changes without consuming the caller's transaction
         if (saved)
             await target
                 .query("ROLLBACK TO SAVEPOINT stash_reconstruct_data")

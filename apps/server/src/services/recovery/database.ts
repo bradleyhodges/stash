@@ -2,10 +2,8 @@ import { randomBytes } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-
 import type pg from "pg";
 import { z } from "zod";
-
 import type { Environment } from "../../config.js";
 import { MAX_BACKUP_ARCHIVE_ENTRY_BYTES } from "../backups/contracts.js";
 import { withDatabaseEnvironment } from "../backups/database.js";
@@ -16,7 +14,6 @@ import {
 } from "../backups/private-files.js";
 import { runBackupProcess } from "../backups/process.js";
 import type { RecoveryDumpInput } from "../backups/staged-dump.js";
-
 import {
     cleanupDatabaseResources,
     configuration,
@@ -31,17 +28,14 @@ import {
 
 export { RecoveryDatabaseError } from "./database-resources.js";
 
-/** Dispose only an untrusted candidate journal; target journals have a separate entry point. */
-export const cleanupRecoveryDatabase = (options: {
-    metadataPath: string;
-    env?: Environment;
-}): Promise<void> =>
-    cleanupDatabaseResources({
-        ...options,
-        parseMetadata: (value) => metadataSchema.parse(value),
-    });
+const DEFAULT_DATABASE_LIMIT_BYTES = 128 * 1024 ** 3;
+const MAX_DATABASE_LIMIT_BYTES = 1024 ** 4;
+const DEFAULT_OPERATION_TIMEOUT_MS = 15 * 60_000;
+const MAX_OPERATION_TIMEOUT_MS = 3_600_000;
+const MAX_MIGRATION_COUNT = 1_000;
+const SIZE_CHECK_INTERVAL_MS = 1_000;
 
-const metadataSchema = z.strictObject({
+const CANDIDATE_METADATA_SCHEMA = z.strictObject({
     version: z.literal(1),
     token: z.string().regex(/^[a-f0-9]{64}$/),
     cluster: recoveryClusterDigest,
@@ -55,9 +49,8 @@ const metadataSchema = z.strictObject({
     roleOid: z.number().int().positive().nullable(),
     phase: z.enum(["creating", "restoring", "untrusted", "reading"]),
 });
-type Metadata = z.infer<typeof metadataSchema>;
-const defaultDatabaseLimit = 128 * 1024 ** 3;
-const maximumDatabaseLimit = 1024 ** 4;
+
+type Metadata = z.infer<typeof CANDIDATE_METADATA_SCHEMA>;
 
 export interface RecoveryMigration {
     name: string;
@@ -70,7 +63,7 @@ const validMigrationManifest = (
     migrations: readonly RecoveryMigration[],
 ): boolean =>
     migrations.length > 0 &&
-    migrations.length <= 1000 &&
+    migrations.length <= MAX_MIGRATION_COUNT &&
     migrations.every(
         ({ name, sha512, sha256 }, index) =>
             name.startsWith(`${String(index + 1).padStart(4, "0")}-`) &&
@@ -78,7 +71,7 @@ const validMigrationManifest = (
             (sha256 === null || /^[a-f0-9]{64}$/.test(sha256)),
     );
 
-interface Options {
+interface RestoreDatabaseOptions {
     input: string | RecoveryDumpInput;
     workingDirectory: string;
     env?: Environment;
@@ -111,14 +104,29 @@ export interface RecoveryDatabaseReader {
 }
 
 /**
- * Read a sealed UNTRUSTED candidate through a fresh restricted login and a stable read-only snapshot.
+ * Dispose of an untrusted candidate using its own verified journal format.
  *
- * Only trusted internal extraction code may supply the callback. It must use fixed, validated
- * queries; the source's executable objects remain untrusted. Never pass the reader to HTTP code.
- * A crashed prior read is resealed before reopening, and every outcome reseals with fresh control
- * authority rather than running archive SQL as the migration owner.
- * The callback must use reader.signal for all other I/O and settle cooperatively. Its
- * settlement is always awaited so caller rollback cannot race late target writes.
+ * @param options - The candidate metadata path and owner configuration.
+ */
+export const cleanupRecoveryDatabase = (options: {
+    metadataPath: string;
+    env?: Environment;
+}): Promise<void> =>
+    cleanupDatabaseResources({
+        ...options,
+        parseMetadata: (value) => CANDIDATE_METADATA_SCHEMA.parse(value),
+    });
+
+/**
+ * Read a sealed untrusted candidate through a restricted, repeatable-read session.
+ *
+ * @param options - The journal path, installed migrations, cluster settings and lifetime.
+ * @param operation - Trusted extraction code using fixed validated queries and reader cancellation.
+ *
+ * @returns The callback result after the resource is resealed.
+ *
+ * @remarks Only trusted internal code can use this reader. Awaiting callback settlement
+ * prevents rollback from racing writes to the reconstruction target.
  */
 export const readRecoveryDatabase = async <T>(
     options: {
@@ -131,14 +139,15 @@ export const readRecoveryDatabase = async <T>(
     operation: (source: RecoveryDatabaseReader) => Promise<T>,
 ): Promise<T> => {
     const env = options.env ?? process.env;
-    const timeoutMs = options.timeoutMs ?? 15 * 60_000;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_OPERATION_TIMEOUT_MS;
     let config: ReturnType<typeof configuration>;
     let metadata: Metadata;
     try {
         config = configuration(env);
         if (!isAbsolute(options.metadataPath))
             throw new RecoveryDatabaseError("invalid_configuration");
-        metadata = metadataSchema.parse(
+
+        metadata = CANDIDATE_METADATA_SCHEMA.parse(
             await readPrivateJson(options.metadataPath),
         );
         if (
@@ -151,14 +160,16 @@ export const readRecoveryDatabase = async <T>(
                 metadata.database ||
             !Number.isSafeInteger(timeoutMs) ||
             timeoutMs < 1 ||
-            timeoutMs > 3_600_000 ||
+            timeoutMs > MAX_OPERATION_TIMEOUT_MS ||
             !validMigrationManifest(options.expectedMigrations)
         )
             throw new RecoveryDatabaseError("invalid_configuration");
     } catch {
         throw new RecoveryDatabaseError("invalid_configuration");
     }
+
     if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
+
     return withDatabaseResources(
         {
             config,
@@ -180,7 +191,16 @@ export const readRecoveryDatabase = async <T>(
     );
 };
 
-/** Internal read-only adapter used only with a direct verified candidate or trusted-target session. */
+/**
+ * Wrap a verified candidate or trusted target session in a read-only snapshot.
+ *
+ * @param client - The isolated database connection.
+ * @param signal - Cancels candidate reads and dependent writes.
+ * @param expectedMigrations - The installed migration manifest.
+ * @param operation - The callback that consumes the restricted reader.
+ *
+ * @returns The callback's result after its snapshot has been released.
+ */
 export const withRecoveryReader = async <T>(
     client: pg.Client,
     signal: AbortSignal,
@@ -194,26 +214,31 @@ export const withRecoveryReader = async <T>(
         const reader: RecoveryDatabaseReader = {
             migrations,
             signal,
-            async query<Row extends pg.QueryResultRow>(
+            query: async <Row extends pg.QueryResultRow>(
                 text: string,
                 values?: readonly unknown[],
-            ): Promise<pg.QueryResult<Row>> {
+            ): Promise<pg.QueryResult<Row>> => {
                 if (!reading) throw new RecoveryDatabaseError("read_failed");
                 if (signal.aborted)
                     throw new RecoveryDatabaseError("cancelled");
+
                 const result = await client.query<Row>(
                     text,
                     values ? [...values] : undefined,
                 );
                 if (!reading || signal.aborted)
                     throw new RecoveryDatabaseError("cancelled");
+
                 return result;
             },
         };
+
         if (signal.aborted) throw new RecoveryDatabaseError("cancelled");
-        // Await target-side cancellation too; a Promise.race would allow late writes after rollback.
+
+        // Await target-side cancellation before rolling back the shared read snapshot
         const value = await operation(reader);
         if (signal.aborted) throw new RecoveryDatabaseError("cancelled");
+
         return value;
     } finally {
         reading = false;
@@ -221,7 +246,16 @@ export const withRecoveryReader = async <T>(
     }
 };
 
-/** Check compatibility as the restore login, without executing migrations or trusting archived executable objects. */
+/**
+ * Verify that an isolated database's ledger matches the installed migration prefix.
+ *
+ * @param client - The restricted session used to inspect candidate tables.
+ * @param expected - The installed manifest with legacy and current checksums.
+ *
+ * @returns The exact prefix supported by the candidate's data.
+ *
+ * @throws {RecoveryDatabaseError} If the schema is incompatible or its ledger diverges.
+ */
 export const validateCandidate = async (
     client: pg.Client,
     expected: readonly RecoveryMigration[],
@@ -237,7 +271,7 @@ export const validateCandidate = async (
     if (tables.rowCount !== 4 || !names.has("name") || !names.has("sha256"))
         throw new RecoveryDatabaseError("incompatible_dump");
 
-    // Verify the archived format against its claimed migration boundary without hash fallback.
+    // Require the checksum format declared by the archived table without hash fallback
     const current = names.has("sha512");
     const rows = (
         await client.query<{ name: string; checksum: string | null }>(
@@ -260,10 +294,19 @@ export const validateCandidate = async (
         )
     )
         throw new RecoveryDatabaseError("incompatible_dump");
+
     return expected.slice(0, rows.length);
 };
 
-/** Abort a running restore when its candidate exceeds the configured PostgreSQL size budget. */
+/**
+ * Monitor the isolated database size and cancel a restore that exceeds its budget.
+ *
+ * @param config - The owner configuration used for size queries.
+ * @param databaseOid - Identifies the owned candidate database.
+ * @param byteLimit - The admitted maximum candidate size.
+ * @param signal - The restore lifetime.
+ * @param restore - Runs pg_restore with the combined operation and budget signal.
+ */
 const withDatabaseSizeLimit = async (
     config: ReturnType<typeof configuration>,
     databaseOid: number,
@@ -272,6 +315,7 @@ const withDatabaseSizeLimit = async (
     restore: (signal: AbortSignal) => Promise<unknown>,
 ): Promise<void> => {
     await session(config, signal, async (client) => {
+        /** Verify the candidate still exists and fits its configured byte limit. */
         const check = async (): Promise<void> => {
             const { rows } = await client.query<{ bytes: string | null }>(
                 "SELECT pg_catalog.pg_database_size($1::oid)::text AS bytes",
@@ -286,14 +330,14 @@ const withDatabaseSizeLimit = async (
 
         await check();
 
-        // Use a separate signal for the monitor so stopping it never cancels a completed restore.
+        // Give monitor shutdown its own signal so it cannot cancel a completed restore
         const stopped = new AbortController();
         const oversized = new AbortController();
         const interval = AbortSignal.any([signal, stopped.signal]);
         const checks = (async () => {
             try {
                 while (!interval.aborted) {
-                    await sleep(1000, undefined, {
+                    await sleep(SIZE_CHECK_INTERVAL_MS, undefined, {
                         signal: interval,
                         ref: false,
                     });
@@ -313,7 +357,7 @@ const withDatabaseSizeLimit = async (
             await checks;
         }
 
-        // Catch an increase between the last observation and pg_restore completing.
+        // Check for growth between the last observation and process completion
         signal.throwIfAborted();
         oversized.signal.throwIfAborted();
         await check();
@@ -323,20 +367,27 @@ const withDatabaseSizeLimit = async (
 /**
  * Restore untrusted archive SQL directly as a fresh restricted login in a disposable database.
  *
- * The sealed result remains UNTRUSTED: matching migrations do not authorize promotion or
- * execution as the migration owner. No ownership transfer, live rename or migration occurs.
+ * @param options - The bounded native dump, installed manifest and private workspace.
+ *
+ * @returns A sealed untrusted candidate with explicit cleanup.
+ *
+ * @throws {RecoveryDatabaseError} If validation, resource creation or restore fails.
+ *
+ * @remarks Matching migrations do not authorize running archive SQL as the owner.
  */
 export const restoreRecoveryDatabase = async (
-    options: Options,
+    options: RestoreDatabaseOptions,
 ): Promise<RecoveryDatabaseCandidate> => {
     const { input } = options;
     const env = options.env ?? process.env;
     let config: ReturnType<typeof configuration>;
-    const timeoutMs = options.timeoutMs ?? 15 * 60_000;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_OPERATION_TIMEOUT_MS;
     const workingDirectory = resolve(options.workingDirectory);
     const rawLimit = env.STASH_RECOVERY_DATABASE_MAX_BYTES;
     const byteLimit =
-        rawLimit === undefined ? defaultDatabaseLimit : Number(rawLimit);
+        rawLimit === undefined
+            ? DEFAULT_DATABASE_LIMIT_BYTES
+            : Number(rawLimit);
     try {
         config = configuration(env);
         if (
@@ -345,18 +396,21 @@ export const restoreRecoveryDatabase = async (
             workingDirectory === parse(workingDirectory).root ||
             !Number.isSafeInteger(timeoutMs) ||
             timeoutMs < 1 ||
-            timeoutMs > 3_600_000 ||
+            timeoutMs > MAX_OPERATION_TIMEOUT_MS ||
             (rawLimit !== undefined && !/^\d+$/.test(rawLimit)) ||
             !Number.isSafeInteger(byteLimit) ||
             byteLimit < 1 ||
-            byteLimit > maximumDatabaseLimit ||
+            byteLimit > MAX_DATABASE_LIMIT_BYTES ||
             !validMigrationManifest(options.expectedMigrations)
         )
             throw new RecoveryDatabaseError("invalid_configuration");
     } catch {
         throw new RecoveryDatabaseError("invalid_configuration");
     }
+
     if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
+
+    // Reject unsupported source files and sizes before creating any isolated resources
     try {
         const metadata = typeof input === "string" ? await lstat(input) : null;
         const size = typeof input === "string" ? metadata?.size : input.size;
@@ -371,13 +425,14 @@ export const restoreRecoveryDatabase = async (
     } catch {
         throw new RecoveryDatabaseError("invalid_dump");
     }
+
     const suffix = randomBytes(16).toString("hex");
     const lockKey = randomBytes(8);
     const metadata: Metadata = {
         version: 1,
         token: randomBytes(32).toString("hex"),
         cluster: config.cluster,
-        // Unlike the role comment marker, the cleanup lock remains private to the journal.
+        // Keep the cleanup lock private to the journal while publishing the ownership marker
         lockKey: [lockKey.readInt32BE(0), lockKey.readInt32BE(4)],
         database: `stash_restore_${suffix}`,
         role: `stash_restore_role_${suffix}`,
@@ -386,12 +441,14 @@ export const restoreRecoveryDatabase = async (
         phase: "creating",
     };
     const metadataPath = join(workingDirectory, `database-${suffix}.json`);
+
     try {
         await privateDirectory(workingDirectory);
         await writePrivateJson(metadataPath, metadata);
     } catch {
         throw new RecoveryDatabaseError("restore_failed");
     }
+
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([options.signal, deadline]);
     const password = randomBytes(32).toString("hex");
@@ -417,7 +474,7 @@ export const restoreRecoveryDatabase = async (
             ),
         );
 
-        // pg_restore never receives the owner login, and RESET ROLE cannot escape this session identity.
+        // Give pg_restore only the restricted login so role resets cannot gain owner authority
         if (metadata.databaseOid === null)
             throw new RecoveryDatabaseError("restore_failed");
         const databaseOid = metadata.databaseOid;
@@ -465,6 +522,8 @@ export const restoreRecoveryDatabase = async (
                         }),
                 ),
         );
+
+        // Validate the ledger through the restricted login before sealing its access
         signal.throwIfAborted();
         const migrations = await session(restricted, signal, async (client) => {
             await client.query("BEGIN READ ONLY");
@@ -473,8 +532,10 @@ export const restoreRecoveryDatabase = async (
                 options.expectedMigrations,
             );
             await client.query("ROLLBACK");
+
             return result;
         });
+
         await session(config, signal, async (client) => {
             await resources(client, metadata);
             await client.query(
@@ -502,7 +563,8 @@ export const restoreRecoveryDatabase = async (
             roleOid: metadata.roleOid,
             metadataPath,
             migrations,
-            dispose: () => cleanupRecoveryDatabase({ metadataPath, env }),
+            dispose: (): Promise<void> =>
+                cleanupRecoveryDatabase({ metadataPath, env }),
         };
     } catch (error) {
         await cleanupRecoveryDatabase({ metadataPath, env });

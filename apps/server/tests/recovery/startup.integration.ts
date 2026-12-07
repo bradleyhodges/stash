@@ -7,10 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-
 import { migrateDatabase } from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
-
 import { recordRecoveryCommit } from "../../src/services/recovery/commit.js";
 import {
     openRecoveryFiles,
@@ -21,8 +19,14 @@ import { recoveryFileConfiguration } from "../../src/services/recovery/reconcile
 test("compiled core resolves interrupted file commits before reporting ready", {
     timeout: 40_000,
 }, async (t) => {
-    assert.ok(process.env.DATABASE_URL);
-    const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    const databaseUrl = process.env.DATABASE_URL;
+    assert.ok(databaseUrl);
+    const admin = new pg.Client({ connectionString: databaseUrl });
+
+    // Use the fixture URL directly and keep any inherited database secret file out of Core
+    const childEnvironment = { ...process.env };
+    delete childEnvironment.STASH_DATABASE_URL_FILE;
+
     await admin.connect();
     try {
         for (const committed of [false, true])
@@ -38,7 +42,7 @@ test("compiled core resolves interrupted file commits before reporting ready", {
                     let database: pg.Client | undefined;
                     try {
                         await admin.query(`CREATE DATABASE "${name}"`);
-                        const url = new URL(process.env.DATABASE_URL as string);
+                        const url = new URL(databaseUrl);
                         url.pathname = `/${name}`;
                         database = new pg.Client({
                             connectionString: url.href,
@@ -87,7 +91,7 @@ test("compiled core resolves interrupted file commits before reporting ready", {
                                 cwd: new URL("../../", import.meta.url),
                                 windowsHide: true,
                                 env: {
-                                    ...process.env,
+                                    ...childEnvironment,
                                     ...env,
                                     HOST: "127.0.0.1",
                                     PORT: String(port),
@@ -96,7 +100,6 @@ test("compiled core resolves interrupted file commits before reporting ready", {
                                         randomBytes(32).toString("hex"),
                                     STASH_ENCRYPTION_KEY:
                                         randomBytes(32).toString("hex"),
-                                    STASH_DATABASE_URL_FILE: "",
                                     STASH_REDBARK_API_KEY: "",
                                     STASH_GOLDAPI_API_KEY: "",
                                     STASH_OPENAI_API_KEY: "",

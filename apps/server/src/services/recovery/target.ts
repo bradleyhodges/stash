@@ -1,13 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { isAbsolute, join, parse, resolve } from "node:path";
-
 import {
     migrateDatabase,
     migrationManifest,
 } from "@repo/database/scripts/migrations.mjs";
 import type pg from "pg";
 import { z } from "zod";
-
 import type { Environment } from "../../config.js";
 import {
     privateDirectory,
@@ -32,7 +30,11 @@ import {
     withDatabaseResources,
 } from "./database-resources.js";
 
-const targetSchema = z.strictObject({
+const DEFAULT_TARGET_TIMEOUT_MS = 15 * 60_000;
+const MAX_TARGET_TIMEOUT_MS = 3_600_000;
+const TARGET_QUERY_TIMEOUT_MS = 125_000;
+
+const TARGET_METADATA_SCHEMA = z.strictObject({
     version: z.literal(1),
     kind: z.literal("trusted-target"),
     token: z.string().regex(/^[a-f0-9]{64}$/),
@@ -47,7 +49,8 @@ const targetSchema = z.strictObject({
     roleOid: z.number().int().positive().nullable(),
     phase: z.enum(["creating", "initializing", "ready", "working"]),
 });
-type TargetMetadata = z.infer<typeof targetSchema>;
+
+type TargetMetadata = z.infer<typeof TARGET_METADATA_SCHEMA>;
 
 /** An installed schema, not a claim that copied data has been validated or promoted. */
 export interface RecoveryTarget {
@@ -76,27 +79,43 @@ export interface RecoveryTargetSession {
     migrations: readonly RecoveryMigration[];
 }
 
-/** Keep explicit disposal independent from the cancelled preparation lifetime. */
+/**
+ * Dispose of a journalled trusted target under a separate cleanup lifetime.
+ *
+ * @param options - The metadata path and owner database configuration.
+ */
 export const cleanupRecoveryTarget = (options: {
     metadataPath: string;
     env?: Environment;
 }): Promise<void> =>
     cleanupDatabaseResources({
         ...options,
-        parseMetadata: (value) => targetSchema.parse(value),
+        parseMetadata: (value) => TARGET_METADATA_SCHEMA.parse(value),
     });
 
 /** Limit resource lifetime without accepting caller-supplied SQL or migration paths. */
 const timeout = (value: number | undefined): number => {
-    const result = value ?? 15 * 60_000;
-    if (!Number.isSafeInteger(result) || result < 1 || result > 3_600_000)
+    const result = value ?? DEFAULT_TARGET_TIMEOUT_MS;
+    if (
+        !Number.isSafeInteger(result) ||
+        result < 1 ||
+        result > MAX_TARGET_TIMEOUT_MS
+    )
         throw new RecoveryDatabaseError("invalid_configuration");
+
     return result;
 };
 
 /**
  * Build a new isolated target solely from the application's installed migration resources.
- * The source's claimed prefix must exactly match those trusted bytes. No archived SQL is executed.
+ *
+ * @param options - The private workspace, trusted migration prefix and lifetime.
+ *
+ * @returns A sealed target journalled for later access or cleanup.
+ *
+ * @throws {RecoveryDatabaseError} If configuration, schema creation or sealing fails.
+ *
+ * @remarks The source's migration prefix must match the installed bytes exactly.
  */
 export const createRecoveryTarget = async (options: {
     workingDirectory: string;
@@ -111,6 +130,7 @@ export const createRecoveryTarget = async (options: {
     let timeoutMs: number;
     const directory = resolve(options.workingDirectory);
     try {
+        // Check each claimed migration against the installed manifest before allocating resources
         config = configuration(env);
         timeoutMs = timeout(options.timeoutMs);
         installed = await migrationManifest();
@@ -130,6 +150,7 @@ export const createRecoveryTarget = async (options: {
     } catch {
         throw new RecoveryDatabaseError("invalid_configuration");
     }
+
     if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
     const suffix = randomBytes(16).toString("hex");
     const lock = randomBytes(8);
@@ -146,16 +167,19 @@ export const createRecoveryTarget = async (options: {
         phase: "creating",
     };
     const metadataPath = join(directory, `target-${suffix}.json`);
+
+    // Publish resource identity first so an interrupted creation can be recovered
     try {
         await privateDirectory(directory);
         await writePrivateJson(metadataPath, metadata);
     } catch {
         throw new RecoveryDatabaseError("target_failed");
     }
+
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([options.signal, deadline]);
     try {
-        // Normal trusted startup creates stash_app. Never let recovery create or modify global memberships.
+        // Require the runtime role from trusted startup without altering its global memberships
         await session(config, signal, async (client) => {
             const ready = await client.query(
                 "SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='stash_app'",
@@ -163,6 +187,8 @@ export const createRecoveryTarget = async (options: {
             if (!ready.rowCount)
                 throw new RecoveryDatabaseError("invalid_configuration");
         });
+
+        // Install schema as an isolated owner using only the validated migration prefix
         const password = randomBytes(32).toString("hex");
         await createDatabaseResources(
             config,
@@ -190,10 +216,13 @@ export const createRecoveryTarget = async (options: {
                 const actual = await validateCandidate(client, installed);
                 if (actual.length !== options.migrations.length)
                     throw new RecoveryDatabaseError("target_failed");
+
                 return actual;
             },
-            125_000,
+            TARGET_QUERY_TIMEOUT_MS,
         );
+
+        // Seal temporary credentials and persist verified identities before exposing the target
         await session(config, signal, (client) =>
             sealCandidate(client, metadata),
         );
@@ -202,6 +231,7 @@ export const createRecoveryTarget = async (options: {
         signal.throwIfAborted();
         if (metadata.databaseOid === null || metadata.roleOid === null)
             throw new RecoveryDatabaseError("target_failed");
+
         return {
             trust: "trusted-schema",
             database: metadata.database,
@@ -210,7 +240,8 @@ export const createRecoveryTarget = async (options: {
             roleOid: metadata.roleOid,
             metadataPath,
             migrations,
-            dispose: () => cleanupRecoveryTarget({ metadataPath, env }),
+            dispose: (): Promise<void> =>
+                cleanupRecoveryTarget({ metadataPath, env }),
         };
     } catch (error) {
         await cleanupRecoveryTarget({ metadataPath, env });
@@ -225,7 +256,11 @@ export const createRecoveryTarget = async (options: {
 
 /**
  * Reopen only a verified trusted target, then reseal after callback settlement on every outcome.
- * The callback owns BEGIN/COMMIT/ROLLBACK and must cooperate with signal for any other I/O.
+ *
+ * @param options - The journal path, configured cluster and operation lifetime.
+ * @param operation - The callback that owns its transaction and observes cancellation.
+ *
+ * @returns The result of working with the protected trusted-schema target.
  */
 export const withRecoveryTarget = async <T>(
     options: TargetAccessOptions,
@@ -240,7 +275,7 @@ export const withRecoveryTarget = async <T>(
         timeoutMs = timeout(options.timeoutMs);
         if (!isAbsolute(options.metadataPath))
             throw new RecoveryDatabaseError("invalid_configuration");
-        metadata = targetSchema.parse(
+        metadata = TARGET_METADATA_SCHEMA.parse(
             await readPrivateJson(options.metadataPath),
         );
         if (
@@ -252,10 +287,12 @@ export const withRecoveryTarget = async <T>(
                 metadata.database
         )
             throw new RecoveryDatabaseError("invalid_configuration");
+
         installed = await migrationManifest();
     } catch {
         throw new RecoveryDatabaseError("invalid_configuration");
     }
+
     return withDatabaseResources(
         {
             config,
@@ -266,16 +303,24 @@ export const withRecoveryTarget = async <T>(
             activePhase: "working",
             sealedPhase: "ready",
             failureCode: "target_failed",
-            queryTimeoutMs: 125_000,
+            queryTimeoutMs: TARGET_QUERY_TIMEOUT_MS,
         },
         async (client, signal) => {
             const migrations = await validateCandidate(client, installed);
+
             return operation({ client, signal, migrations });
         },
     );
 };
 
-/** Reopen a prepared target through the same bounded read-only adapter used by trusted copying code. */
+/**
+ * Reopen a prepared target through the bounded table-data reader.
+ *
+ * @param options - The verified target journal and access lifetime.
+ * @param operation - Reads data through the stable read-only snapshot.
+ *
+ * @returns The reader callback's result.
+ */
 export const readRecoveryTarget = <T>(
     options: TargetAccessOptions,
     operation: (reader: RecoveryDatabaseReader) => Promise<T>,

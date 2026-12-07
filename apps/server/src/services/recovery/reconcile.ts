@@ -1,5 +1,4 @@
 import { join } from "node:path";
-
 import type { Environment } from "../../config.js";
 import { readPrivateJson, withBackupLock } from "../backups/private-files.js";
 import { PRO_STATE_DIRECTORY, servicePaths } from "../paths.js";
@@ -10,7 +9,15 @@ import {
     withLiveRecoveryDatabase,
 } from "./live-database.js";
 
-/** Keep the currently activated Pro identity while restoring other application files. */
+/**
+ * Configure the filesystem journal and roots for the current instance.
+ *
+ * @param env - The instance paths and live database destination.
+ *
+ * @returns Filesystem roots and the database binding recorded in the journal.
+ *
+ * @remarks The application root keeps the current installation's Pro identity.
+ */
 export const recoveryFileConfiguration = (
     env: Environment,
 ): {
@@ -19,6 +26,7 @@ export const recoveryFileConfiguration = (
     binding: string;
 } => {
     const paths = servicePaths(env);
+
     return {
         journalDirectory: join(paths.data, "recovery"),
         binding: liveRecoveryIdentity(env),
@@ -33,30 +41,40 @@ export const recoveryFileConfiguration = (
     };
 };
 
-/**
- * Reconcile durable filesystem evidence before migrations, readiness or application writers.
- * A database outage during an uncertain commit fails closed; it must never be
- * interpreted as proof that the database rolled back. The recovery-directory lock
- * prevents startup from racing another process that is still restoring files.
- */
-export const reconcileRecoveryFiles = async (options: {
+interface RecoveryReconcileOptions {
     env?: Environment;
     signal: AbortSignal;
     committed?: (id: string, signal: AbortSignal) => Promise<boolean>;
-}): Promise<"none" | "completed" | "rolled_back"> => {
+}
+
+/**
+ * Reconcile the durable filesystem journal before startup permits writers.
+ *
+ * @param options - Instance configuration, cancellation and optional commit verification.
+ *
+ * @returns Whether a prior restore was absent, completed or rolled back.
+ *
+ * @remarks An outage while checking an uncertain commit leaves the journal unresolved.
+ */
+export const reconcileRecoveryFiles = async (
+    options: RecoveryReconcileOptions,
+): Promise<"none" | "completed" | "rolled_back"> => {
     options.signal.throwIfAborted();
     const env = options.env ?? process.env;
     const directory = join(servicePaths(env).data, "recovery");
+
     return withBackupLock(directory, options.signal, async (signal) => {
-        // An active owner may not have published files.json yet, so even absence is checked under its lock.
-        // Ordinary startup still needs no recovery database configuration when the journal is absent.
+        // Check even journal absence under the lock because an active restore may not have published it yet
         if ((await readPrivateJson(join(directory, "files.json"))) === null)
             return "none";
+
         const files = await openRecoveryFiles({
             ...recoveryFileConfiguration(env),
             legacyBinding: liveRecoveryIdentity(env, "sha256"),
         });
         if (!files) return "none";
+
+        // Resolve uncertain installed files against the durable database commit marker
         const committed =
             options.committed ??
             ((id, lifetime) =>
@@ -68,12 +86,15 @@ export const reconcileRecoveryFiles = async (options: {
             (files.phase === "installed" &&
                 (await committed(files.id, signal)));
         signal.throwIfAborted();
-        // The chosen direction must settle before releasing the lock, even during shutdown.
+
+        // Finish the chosen direction before releasing the lock, including during shutdown
         if (complete) {
             await files.complete();
             return "completed";
         }
+
         await files.rollback();
+
         return "rolled_back";
     });
 };
