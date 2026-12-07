@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { type FileHandle, open, unlink } from "node:fs/promises";
-
 import { archiveEncryption } from "../backups/archive-crypto.js";
 import {
     type StagedRecoveryInput,
@@ -9,6 +8,7 @@ import {
 import { RecoveryServiceError } from "./service-contract.js";
 
 const HEADER_BYTES = 8;
+
 const GZIP_MAGIC = Buffer.from([31, 139, 8]);
 
 type ArchiveHash = "sha256" | "sha512";
@@ -26,15 +26,27 @@ export type CapturedRecoveryArchive = CaptureIntegrity &
           }
     );
 
-/** Capture exactly the admitted bytes, sealing any archive without an encrypted envelope. */
-export const captureRecoveryArchive = async (options: {
+interface CaptureOptions {
     stream: AsyncIterable<Uint8Array>;
     path: string;
     size: number;
     signal: AbortSignal;
     hash?: ArchiveHash;
     progress?(bytes: number): void;
-}): Promise<CapturedRecoveryArchive> => {
+}
+
+/**
+ * Capture exactly the admitted archive bytes under an owned private descriptor.
+ *
+ * @param options - The source stream, exact size, destination and cancellation controls.
+ *
+ * @returns The sealed archive or the captured encrypted envelope with its digest.
+ *
+ * @throws {RecoveryServiceError} If the source ends early or exceeds its admitted size.
+ */
+export const captureRecoveryArchive = async (
+    options: CaptureOptions,
+): Promise<CapturedRecoveryArchive> => {
     const { path, signal, size } = options;
     signal.throwIfAborted();
     const hash = options.hash ?? "sha512";
@@ -43,7 +55,11 @@ export const captureRecoveryArchive = async (options: {
     let received = 0;
 
     /** Count and hash the input once while preserving its original chunk order. */
-    const bounded = async function* () {
+    const bounded = async function* (): AsyncGenerator<
+        Uint8Array,
+        void,
+        undefined
+    > {
         for await (const chunk of options.stream) {
             signal.throwIfAborted();
             received += chunk.byteLength;
@@ -53,6 +69,7 @@ export const captureRecoveryArchive = async (options: {
             options.progress?.(received);
             yield chunk;
         }
+
         signal.throwIfAborted();
         if (received !== size) throw new RecoveryServiceError("invalid_backup");
     };
@@ -61,7 +78,7 @@ export const captureRecoveryArchive = async (options: {
     let offset = 0;
     let tail: Uint8Array | undefined;
     try {
-        // Hold only the format prefix and a view into the chunk that completes it.
+        // Retain only the format prefix and a view into the chunk that completes it
         while (offset < header.length) {
             const part = await chunks.next();
             if (part.done) break;
@@ -72,19 +89,23 @@ export const captureRecoveryArchive = async (options: {
             tail = part.value.subarray(length);
         }
 
-        const replay = async function* () {
+        /** Reassemble the inspected prefix and untouched chunks for the staging writer. */
+        const replay = async function* (): AsyncGenerator<Uint8Array> {
             yield header.subarray(0, offset);
             if (tail?.length) yield tail;
             yield* chunks;
         };
+
         const encryption = archiveEncryption(header);
         if (!encryption) {
+            // Seal plaintext before any bytes reach the staging descriptor
             const sealed = await stageRecoveryInput(
                 path,
                 replay(),
                 signal,
                 "archive",
             );
+
             return {
                 ...sealed,
                 encryption: "none",
@@ -94,18 +115,19 @@ export const captureRecoveryArchive = async (options: {
             };
         }
 
-        // A complete encrypted envelope can be authenticated and replayed directly from its descriptor.
+        // Keep the whole encrypted envelope for authentication and replay
         const file = await open(path, "wx+", 0o600);
         try {
             await unlink(path);
             await file.writeFile(replay(), { signal });
+
             return {
                 encryption,
                 size,
                 file,
                 hash,
                 checksum: digest.digest("hex"),
-                close: () => file.close(),
+                close: (): Promise<void> => file.close(),
             };
         } catch (error) {
             await file.close();

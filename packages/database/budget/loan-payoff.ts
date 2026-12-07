@@ -33,13 +33,13 @@ const lenderFrequencies: Record<string, number> = {
 };
 
 /** Provider loan decimals are major units; lending_rate is a fraction, unlike the liability's percentage. */
-export function loanPayoffDetails(
+export const loanPayoffDetails = (
     loan: Liability,
     payload: unknown,
     observedAt: string | null = null,
     configuredRate: number | null = loan.interestRate,
     lender: string | null = null,
-): LoanPayoffDetails {
+): LoanPayoffDetails => {
     const details = object(payload);
     const terms = object(details.loan_details);
     if (loan.syncedFields !== undefined) {
@@ -136,7 +136,7 @@ export function loanPayoffDetails(
         balanceObservedAt: loan.bankObservedAt,
         lender,
     };
-}
+};
 
 export interface PayoffPoint {
     date: string;
@@ -151,7 +151,8 @@ export interface PayoffProjection {
     points: PayoffPoint[];
 }
 
-function monthDate(asOf: string, month: number) {
+/** Projects the date for a payment month while clamping short months to their last day. */
+const monthDate = (asOf: string, month: number): string => {
     const date = new Date(`${asOf}T00:00:00Z`);
     const year = date.getUTCFullYear();
     const target = date.getUTCMonth() + month;
@@ -160,7 +161,7 @@ function monthDate(asOf: string, month: number) {
     return new Date(Date.UTC(year, target, Math.min(date.getUTCDate(), last)))
         .toISOString()
         .slice(0, 10);
-}
+};
 
 const payoffDateSchema = z.iso.date();
 

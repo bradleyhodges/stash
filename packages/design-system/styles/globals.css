@@ -1,13 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@heroui/styles";
 @import "tailwind-rounded-out";
-@import "@repo/design-system/styles/fonts.css";
+@import "./fonts.css";
 
 @plugin "@tailwindcss/typography";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 @source "../components/**/*.{ts,tsx}";
 @source "../fonts/**/*.{ts,tsx}";
 @source "../hooks/**/*.{ts,tsx}";
@@ -18,6 +17,11 @@
     /* Additional text sizes */
     --text-xxs: 0.625rem;
     --text-xxs--line-height: calc(1 / 0.625);
+
+    /* Filled and transparent controls share the same dark surface. */
+    --color-field: var(--field-fill, transparent);
+    --color-field-solid: var(--field-fill, var(--color-white));
+    --color-field-hover: var(--field-fill, var(--color-gray-50));
 
     /* Semantic colour utilities: resolve from the active light/dark palette. */
     --color-background: var(--background);
@@ -301,7 +305,7 @@
         @apply hidden!;
     }
     .maplibregl-ctrl-attrib {
-        @apply border-border! bg-background! text-muted-foreground! rounded-md! border! shadow-sm!;
+        @apply rounded-md! border! border-border! bg-background! text-muted-foreground! shadow-sm!;
     }
     .maplibregl-ctrl-attrib a {
         @apply text-muted-foreground!;
@@ -463,6 +467,10 @@
             0px 8px 10px -2px hsl(0 0% 0% / 0.1);
         --shadow-2xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.25);
     }
+
+    .dark {
+        --field-fill: color-mix(in oklab, var(--input) 30%, transparent);
+    }
 }
 
 /* Direct CSS consumers of --color-* also need mode-aware token values. */
@@ -600,14 +608,6 @@
     --warning-foreground: var(--color-amber-400);
 }
 
-.border-ring {
-    @apply border-[#2b7fff];
-}
-
-.cover {
-    @apply pointer-events-none absolute inset-0 top-0 right-0 bottom-0 left-0 z-10 size-full overflow-hidden select-none;
-}
-
 @layer base {
     ::after,
     ::before,
@@ -632,63 +632,57 @@
     [role="button"]:not(:disabled) {
         @apply cursor-pointer;
     }
-
-    .text-xxs {
-        font-size: var(--text-xxs);
-        line-height: var(--tw-leading, var(--text-xxs--line-height));
-    }
 }
 
-.animated-link {
-    @apply relative inline-block no-underline;
-
-    &::before {
-        @apply absolute bottom-0 left-0 h-0.5 w-full content-[''];
-        background-color: currentColor;
-        transform: scaleX(0); /* Initially hide the underline */
-        transform-origin: bottom right; /* Set the origin for scaling */
-        transition: transform 0.25s ease-out; /* Add a smooth transition */
+@layer components {
+    .cover {
+        @apply pointer-events-none absolute inset-0 z-10 size-full overflow-hidden select-none;
     }
 
-    &:hover::before {
-        transform: scaleX(1); /* Expand the underline on hover */
+    .animated-link {
+        @apply relative inline-block no-underline;
+
+        &::before {
+            @apply absolute bottom-0 left-0 h-0.5 w-full content-[''];
+            background-color: currentColor;
+            transform: scaleX(0);
+            transform-origin: bottom right;
+            transition: transform 0.25s ease-out;
+        }
+
+        &:hover::before {
+            transform: scaleX(1);
+            transform-origin: bottom left;
+        }
+    }
+
+    .animated-link-hovered::before {
+        transform: scaleX(1);
         transform-origin: bottom left;
     }
-}
 
-.animated-link-hovered {
-    &::before {
-        transform: scaleX(1); /* Expand the underline on hover */
-        transform-origin: bottom left;
+    .box {
+        @apply relative rounded-xl border-0 bg-white shadow-lg ring-2 shadow-slate-500/10 ring-slate-500/6.5;
     }
-}
 
-.box {
-    @apply relative rounded-xl border-0 bg-white shadow-lg ring-2 shadow-slate-500/10 ring-slate-500/6.5;
-}
+    .content {
+        @apply container mx-auto select-none;
+    }
 
-.content {
-    @apply container mx-auto select-none;
-}
+    .content-padded {
+        @apply container mx-auto px-8 py-6 select-none;
+    }
 
-.content-padded {
-    @apply container mx-auto px-8 py-6 select-none;
-}
+    .content-padding {
+        @apply px-8 py-6;
+    }
 
-.content-padding {
-    @apply px-8 py-6;
-}
-
-.content-padding-xl {
-    @apply px-8 py-6 xl:px-12 xl:py-12;
+    .content-padding-xl {
+        @apply px-8 py-6 xl:px-12 xl:py-12;
+    }
 }
 
 @layer utilities {
-    .text-base {
-        font-size: var(--text-base);
-        line-height: var(--tw-leading, var(--text-base--line-height));
-    }
-
     .no-scrollbar {
         -ms-overflow-style: none;
         scrollbar-width: none;
@@ -705,10 +699,6 @@
     }
     body {
         @apply bg-background text-foreground;
-    }
-    button:not(:disabled),
-    [role="button"]:not(:disabled) {
-        cursor: pointer;
     }
 }
 
@@ -828,11 +818,7 @@
     }
 }
 
-.font-medium {
-    font-weight: 500;
-}
-
-@layer utilities {
+@layer base {
     body {
         font-size: 1rem;
         text-size-adjust: 100%;
@@ -855,13 +841,9 @@
     h6 {
         font-family: var(--font-figtree), var(--font-sans);
     }
+}
 
-    .font-sans {
-        font-family:
-            "Inter", var(--font-alliance), var(--font-fs-me), -apple-system,
-            BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
-    }
-
+@layer components {
     .typeset-app {
         --typeset-font-body: var(--font-geist);
         --typeset-font-heading: var(--font-figtree);

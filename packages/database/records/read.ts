@@ -17,12 +17,12 @@ import { ownedRecord, unavailable } from "./owned";
 import { readIncomeRecord } from "./read-income";
 
 /** Direct lookup prevents a valid link depending on the current collection page. */
-export async function readRecord(
+export const readRecord = async (
     user: string,
     kind: RecordKind,
     id: string,
     client?: DatabaseClient,
-): Promise<RecordDetail> {
+): Promise<RecordDetail> => {
     if (
         !id.trim() ||
         id.length > 128 ||
@@ -153,4 +153,4 @@ export async function readRecord(
             };
         }
     }
-}
+};

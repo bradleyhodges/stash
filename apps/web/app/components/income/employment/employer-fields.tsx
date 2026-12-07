@@ -264,7 +264,7 @@ function ProRataHoursFields({
             <FormGrid
                 className={cn(
                     "flex! w-fit grow-0 flex-row items-center gap-1",
-                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+                    "peer border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 z-5 h-9.25! min-w-0 rounded-md border bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-3",
                 )}
             >
                 <NumberField
@@ -314,7 +314,7 @@ function ProRataHoursFields({
                     <option value="day">days</option>
                 </SelectField>
 
-                <span className="px-2 text-sm font-semibold text-kumo-subtle">
+                <span className="text-kumo-subtle px-2 text-sm font-semibold">
                     per
                 </span>
 
@@ -351,7 +351,7 @@ function ProRataHoursFields({
             {proRataCasualFigure &&
                 proRataCasualUnit &&
                 proRataCasualPeriod && (
-                    <span className="mt-0.5 text-xs text-kumo-subtle">
+                    <span className="text-kumo-subtle mt-0.5 text-xs">
                         You work {proRataCasualFigure} {proRataCasualUnit}
                         {proRataCasualFigure === 1 ? "" : "s"} per{" "}
                         {proRataCasualPeriod}

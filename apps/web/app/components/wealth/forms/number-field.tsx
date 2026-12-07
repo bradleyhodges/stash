@@ -181,7 +181,7 @@ export function NumberField({
                                 "peer z-5 h-9 align-middle! leading-9! tabular-nums",
                                 appearAsText
                                     ? "pointer-events-none! border-none! bg-transparent! shadow-none! ring-0!"
-                                    : "bg-white",
+                                    : "bg-field-solid",
                                 prefix &&
                                     (prefix.length > 1 ? "ps-14" : "ps-7"),
                                 suffix && "pe-14",
@@ -226,7 +226,7 @@ export function NumberField({
                         {prefix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50 md:text-sm"
+                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! peer-disabled:opacity-50"
                             >
                                 {prefix}
                             </span>
@@ -234,7 +234,7 @@ export function NumberField({
                         {suffix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 inset-e-0 z-10 flex h-9 items-center py-1 pe-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50 md:text-sm"
+                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-e-0 z-10 flex h-9 items-center py-1 pe-3 text-base leading-9! peer-disabled:opacity-50"
                             >
                                 {suffix}
                             </span>

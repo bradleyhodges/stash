@@ -153,12 +153,15 @@ export function Field({
                     onValueChange={onValueChange}
                     required={required}
                     label={label}
-                    className={cn("h-9 bg-white", className)}
+                    className={cn("bg-field-solid h-9", className)}
                 />
             ) : (
                 <Input
                     placeholders={placeholders}
-                    className={cn("keeper-ignore h-9 bg-white", className)}
+                    className={cn(
+                        "keeper-ignore bg-field-solid h-9",
+                        className,
+                    )}
                     data-1p-ignore
                     data-bwignore="true"
                     autoComplete="off"

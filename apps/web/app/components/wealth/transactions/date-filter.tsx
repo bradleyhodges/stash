@@ -85,10 +85,10 @@ export function TransactionDateFilter({
                             />
                         }
                         className={cn(
-                            "min-w-0 text-base data-placeholder:text-muted-foreground",
+                            "data-placeholder:text-muted-foreground min-w-0 text-base",
                             rangeLabel(value) !== "All time"
-                                ? "bg-primary/5 text-primary! ring-primary/20"
-                                : "bg-white font-medium!",
+                                ? "bg-primary/5 text-primary ring-primary/20"
+                                : "bg-white font-medium",
                         )}
                     />
                 }
@@ -105,7 +105,7 @@ export function TransactionDateFilter({
                         Date range
                     </PopoverTitle>
 
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-muted-foreground text-xs">
                         Australia/Perth (UTC+08:00)
                     </span>
                 </div>
@@ -143,7 +143,7 @@ export function TransactionDateFilter({
                     >
                         <span
                             aria-hidden="true"
-                            className="mb-0 w-full px-2 py-1 text-xs! font-medium text-muted-foreground data-[variant=label]:text-sm data-[variant=legend]:text-base"
+                            className="text-muted-foreground mb-0 w-full px-2 py-1 text-xs! font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base"
                         >
                             Preset range
                         </span>
@@ -220,7 +220,7 @@ export function TransactionDateFilter({
                     </FormGrid>
 
                     {!valid && (
-                        <p role="status" className="text-xs text-destructive">
+                        <p role="status" className="text-destructive text-xs">
                             Start date must be before the end date.
                         </p>
                     )}

@@ -47,9 +47,9 @@ export function PortalRouteError({
 
     return (
         <div className="content flex min-h-[min(32rem,calc(100vh-8rem))] items-center justify-center px-6 py-10 lg:px-8">
-            <LayerCard className="w-full max-w-2xl p-6 sm:p-8">
+            <LayerCard className="w-full max-w-2xl">
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-kumo-danger/10 text-kumo-danger">
+                    <div className="bg-kumo-danger/10 text-kumo-danger flex size-10 shrink-0 items-center justify-center rounded-lg">
                         <IconAlertTriangle
                             aria-hidden="true"
                             className="size-5"
@@ -57,24 +57,24 @@ export function PortalRouteError({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-kumo-danger">
+                        <p className="text-kumo-danger text-sm font-medium">
                             Could not load {routeLabel}
                         </p>
-                        <h1 className="mt-2 text-2xl font-semibold text-balance text-kumo-default">
+                        <h1 className="text-kumo-default mt-2 text-2xl font-semibold text-balance">
                             This portal area could not load.
                         </h1>
-                        <p className="mt-3 max-w-xl text-sm leading-6 text-kumo-subtle">
+                        <p className="text-kumo-subtle mt-3 max-w-xl text-sm leading-6">
                             We have captured the error for review. Try again
                             now; if it keeps failing, the reference below will
                             help support trace the issue.
                         </p>
 
                         {reference ? (
-                            <dl className="mt-4 rounded-lg border border-kumo-line bg-kumo-tint px-3 py-2">
-                                <dt className="text-xs font-medium text-kumo-subtle">
+                            <dl className="border-kumo-line bg-kumo-tint mt-4 rounded-lg border px-3 py-2">
+                                <dt className="text-kumo-subtle text-xs font-medium">
                                     Error reference
                                 </dt>
-                                <dd className="mt-1 font-mono text-xs break-all text-kumo-default">
+                                <dd className="text-kumo-default mt-1 font-mono text-xs break-all">
                                     {reference}
                                 </dd>
                             </dl>
@@ -95,7 +95,7 @@ export function PortalRouteError({
                                 Try again
                             </Button>
                             <Link
-                                className="inline-flex h-9 w-max items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-kumo-default outline-none hover:bg-kumo-tint focus-visible:ring-2 focus-visible:ring-kumo-brand"
+                                className="text-kumo-default hover:bg-kumo-tint focus-visible:ring-kumo-brand inline-flex h-9 w-max items-center gap-1.5 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-2"
                                 href="/dashboard"
                             >
                                 <IconArrowLeft

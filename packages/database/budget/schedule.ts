@@ -30,10 +30,11 @@ export const ANNUAL_PAYMENTS: Record<PlanFrequency, number> = {
 const dayMs = 86_400_000;
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
 
-export function recurringSchedule(
+/** Builds a day-based or month-based schedule anchored to the supplied due date. */
+export const recurringSchedule = (
     anchor: string,
     frequency: Exclude<PlanFrequency, "twice-monthly">,
-): PlanSchedule {
+): PlanSchedule => {
     const days = { week: 7, fortnight: 14, "four-weeks": 28 }[
         frequency as "week" | "fortnight" | "four-weeks"
     ];
@@ -48,14 +49,14 @@ export function recurringSchedule(
         months,
         days: [utc(anchor).getUTCDate()],
     };
-}
+};
 
 /** Civil dates only: no timezone/DST drift, no repayment phase guessed from an employment start date. */
-export function planOccurrences(
+export const planOccurrences = (
     entries: PlanEntry[],
     from: string,
     to: string,
-): PlanOccurrence[] {
+): PlanOccurrence[] => {
     const start = utc(from),
         end = utc(to);
     if (
@@ -107,10 +108,14 @@ export function planOccurrences(
             a.entry.name.localeCompare(b.entry.name) ||
             a.id.localeCompare(b.id),
     );
-}
+};
 
 /** Keep planned averages separate from the exact number of payments in a calendar month. */
-export function calendarCoverage(plan: BudgetPlan, from: string, to: string) {
+export const calendarCoverage = (
+    plan: BudgetPlan,
+    from: string,
+    to: string,
+): PlanEntry[] => {
     return plan.entries.filter(
         (entry) =>
             (!entry.startDate || entry.startDate <= to) &&
@@ -119,4 +124,4 @@ export function calendarCoverage(plan: BudgetPlan, from: string, to: string) {
                 entry.amount === null ||
                 (entry.amount > 0 && !entry.schedule)),
     );
-}
+};

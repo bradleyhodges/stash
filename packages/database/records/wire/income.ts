@@ -23,9 +23,28 @@ import {
 
 type ConvertId = (kind: ResourceKind, id: string) => string;
 
-function incomeIdentifiers(convert: ConvertId) {
-    const nullable = (kind: ResourceKind, id: string | null) =>
+type IncomeIdentifiers = {
+    employerInput(value: EmployerInput): EmployerInput;
+    employer(value: Employer): Employer;
+    employmentInput(value: EmploymentInput): EmploymentInput;
+    employment(value: Employment): Employment;
+    rentalInput(value: RentalInput): RentalInput;
+    rental(value: RentalIncome): RentalIncome;
+    target<T extends IncomeTarget>(value: T): T;
+    source(value: IncomeSource): IncomeSource;
+    ruleInput(value: IncomeRuleInput): IncomeRuleInput;
+    rule(value: IncomeRule): IncomeRule;
+    stripe(value: StripeConnection): StripeConnection;
+    state(value: IncomeState): IncomeState;
+    receipts(value: IncomeReceipts): IncomeReceipts;
+    command(value: IncomeCommand): IncomeCommand;
+};
+
+/** Creates matching public and stored identifier transforms for income records. */
+const incomeIdentifiers = (convert: ConvertId): IncomeIdentifiers => {
+    const nullable = (kind: ResourceKind, id: string | null): string | null =>
         id === null ? null : convert(kind, id);
+
     const employerInput = (value: EmployerInput): EmployerInput => ({
         ...value,
         ...(value.id === undefined
@@ -41,6 +60,7 @@ function incomeIdentifiers(convert: ConvertId) {
         employer: employerInput(value.employer),
         linkedAccountId: nullable("account", value.linkedAccountId),
     });
+
     const employment = (value: Employment): Employment => ({
         ...value,
         id: convert("employment", value.id),
@@ -60,6 +80,8 @@ function incomeIdentifiers(convert: ConvertId) {
     });
     const target = <T extends IncomeTarget>(value: T): T =>
         "id" in value ? { ...value, id: convert(value.type, value.id) } : value;
+
+    /** Converts the provider-specific parts of a cached receipt identity. */
     const source = (value: IncomeSource): IncomeSource => ({
         ...value,
         connectionId: convert("connection", value.connectionId),
@@ -86,15 +108,21 @@ function incomeIdentifiers(convert: ConvertId) {
         ...value,
         id: convert("connection", value.id),
     });
-    const account = (value: IncomeState["accounts"][number]) => ({
+    const account = (
+        value: IncomeState["accounts"][number],
+    ): IncomeState["accounts"][number] => ({
         ...value,
         id: convert("account", value.id),
         connectionId: convert("connection", value.connectionId),
     });
-    const property = (value: IncomeState["properties"][number]) => ({
+    const property = (
+        value: IncomeState["properties"][number],
+    ): IncomeState["properties"][number] => ({
         ...value,
         id: convert("property", value.id),
     });
+
+    /** Converts both visible records and the reference lists used by closed editors. */
     const state = (value: IncomeState): IncomeState => ({
         ...value,
         employments: value.employments.map(employment),
@@ -114,6 +142,7 @@ function incomeIdentifiers(convert: ConvertId) {
             stripeConnections: value.references.stripeConnections.map(stripe),
         },
     });
+
     const receipts = (value: IncomeReceipts): IncomeReceipts => ({
         ...value,
         receipts: value.receipts.map((receipt) => ({
@@ -125,6 +154,8 @@ function incomeIdentifiers(convert: ConvertId) {
             ),
         })),
     });
+
+    /** Converts only the identifiers carried by the command's action. */
     const command = (value: IncomeCommand): IncomeCommand => {
         switch (value.action) {
             case "employment.create":
@@ -189,7 +220,7 @@ function incomeIdentifiers(convert: ConvertId) {
         receipts,
         command,
     };
-}
+};
 
 const publicIds = incomeIdentifiers(toPublicId);
 const privateIds = incomeIdentifiers(fromPublicId);
@@ -223,10 +254,10 @@ export const publicIncomeCommand = publicIds.command;
 export const privateIncomeCommand = privateIds.command;
 
 /** Mutation IDs describe the changed resource; preference writes have no resource ID. */
-export function publicIncomeResult(
+export const publicIncomeResult = (
     command: IncomeCommand,
     result: IncomeResult,
-): IncomeResult {
+): IncomeResult => {
     if (!result.id || command.action === "preference.weekStart")
         return { success: true };
     const kind = command.action.startsWith("employment.")
@@ -238,4 +269,4 @@ export function publicIncomeResult(
             : "txn";
 
     return { success: true, id: toPublicId(kind, result.id) };
-}
+};

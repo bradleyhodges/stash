@@ -4,8 +4,12 @@ type Background = ReturnType<typeof createBackgroundServices>;
 
 /**
  * Hold initial background writers until filesystem recovery has a durable outcome.
- * Releasing once does not couple Pro monitoring to later database readiness. Shutdown
- * permanently wins over a late reconciliation or repeated lifecycle migration attempt.
+ *
+ * @param background - The job scheduler and other background services.
+ *
+ * @returns The same service lifecycle plus a recovery outcome notification.
+ *
+ * @remarks Shutdown permanently wins over a late reconciliation or a repeated start.
  */
 export const createRecoveryBackgroundBarrier = (
     background: Background,
@@ -24,20 +28,20 @@ export const createRecoveryBackgroundBarrier = (
 
     return {
         ...background,
-        start() {
+        start: (): void => {
             requested = true;
             startWhenAllowed();
         },
-        reconciled(signal) {
+        reconciled: (signal: AbortSignal): void => {
             signal.throwIfAborted();
             reconciled = true;
             startWhenAllowed();
         },
-        stop() {
+        stop: (): void => {
             stopped = true;
             background.stop();
         },
-        close() {
+        close: (): Promise<void> => {
             stopped = true;
             return background.close();
         },

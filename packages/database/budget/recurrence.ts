@@ -7,7 +7,7 @@ export type { RecurrenceExceptions } from "@repo/shared/budget/recurrence-types"
 
 const DAY = 86_400_000;
 /** Strict civil-date parsing avoids JavaScript's silent rollover of invalid dates. */
-export function recurrenceDate(value: string): Date {
+export const recurrenceDate = (value: string): Date => {
     const date = new Date(`${value}T00:00:00Z`);
     if (
         !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
@@ -17,12 +17,12 @@ export function recurrenceDate(value: string): Date {
         throw new RangeError("Use a valid calendar date");
 
     return date;
-}
+};
 /** Each monthly slot clamps independently; set semantics deduplicate coincident slots. */
-export function recurrenceSet(
+export const recurrenceSet = (
     schedule: PlanSchedule,
     exceptions: RecurrenceExceptions = schedule,
-): RRuleSet {
+): RRuleSet => {
     const dtstart = recurrenceDate(schedule.anchor);
     const set = new RRuleSet();
     if (schedule.kind === "interval") {
@@ -71,21 +71,21 @@ export function recurrenceSet(
     }
 
     return set;
-}
+};
 /** RFC 5545 recurrence lines for future calendar integration. */
-export function recurrenceLines(
+export const recurrenceLines = (
     schedule: PlanSchedule,
     exceptions: RecurrenceExceptions = schedule,
-): string[] {
+): string[] => {
     return recurrenceSet(schedule, exceptions).valueOf();
-}
+};
 /** Bounded to one year, with an explicit output cap even for caller-provided schedules. */
-export function recurrenceBetween(
+export const recurrenceBetween = (
     schedule: PlanSchedule,
     from: string,
     to: string,
     exceptions: RecurrenceExceptions = schedule,
-): string[] {
+): string[] => {
     const start = recurrenceDate(from),
         end = recurrenceDate(to);
     if (+end < +start || +end - +start > 366 * DAY)
@@ -129,13 +129,13 @@ export function recurrenceBetween(
     return recurrenceSet(aligned, exceptions)
         .between(start, end, true, (_, index) => index < 500)
         .map((date) => date.toISOString().slice(0, 10));
-}
+};
 /** Search only the next year so exclusions cannot cause an unbounded next-date query. */
-export function nextRecurrence(
+export const nextRecurrence = (
     schedule: PlanSchedule,
     from: string,
     exceptions: RecurrenceExceptions = schedule,
-): string | null {
+): string | null => {
     const end = recurrenceDate(from);
     end.setUTCDate(end.getUTCDate() + 366);
 
@@ -147,4 +147,4 @@ export function nextRecurrence(
             exceptions,
         )[0] ?? null
     );
-}
+};

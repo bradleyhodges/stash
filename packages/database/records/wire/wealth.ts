@@ -30,10 +30,11 @@ const nullable = (
     value: string | null,
 ) => (value === null ? null : convert(kind, value));
 
-function snapshotDetails(
+/** Converts leaf and section identities in the saved wealth snapshot. */
+const snapshotDetails = (
     value: WealthSnapshotDetails,
     convert: ConvertId,
-): WealthSnapshotDetails {
+): WealthSnapshotDetails => {
     return {
         ...value,
         assets: value.assets.map((row) => ({
@@ -58,12 +59,13 @@ function snapshotDetails(
             linkedAccountId: nullable(convert, "account", row.linkedAccountId),
         })),
     };
-}
+};
 
-function vehicle<T extends Partial<VehicleDetails>>(
+/** Converts optional vehicle relationships while preserving partial editor inputs. */
+const vehicle = <T extends Partial<VehicleDetails>>(
     value: T,
     convert: ConvertId,
-): T {
+): T => {
     return {
         ...value,
         ...(value.registrationBudgetId !== undefined && {
@@ -88,36 +90,38 @@ function vehicle<T extends Partial<VehicleDetails>>(
             ),
         }),
     };
-}
-function assetInput(value: AssetInput, convert: ConvertId): AssetInput {
+};
+/** Converts linked assets, liabilities and vehicle budget references in an editor input. */
+const assetInput = (value: AssetInput, convert: ConvertId): AssetInput => {
     return {
         ...value,
         ...(value.vehicle && { vehicle: vehicle(value.vehicle, convert) }),
     };
-}
-function liabilityInput<T extends LiabilityInput>(
+};
+/** Converts an editor's linked repayment account reference. */
+const liabilityInput = <T extends LiabilityInput>(
     value: T,
     convert: ConvertId,
-): T {
+): T => {
     return {
         ...value,
         linkedAccountId: nullable(convert, "account", value.linkedAccountId),
     };
-}
-function asset(value: Asset, convert: ConvertId): Asset {
+};
+const asset = (value: Asset, convert: ConvertId): Asset => {
     return {
         ...value,
         id: convert(assetKind(value.kind), value.id),
         liabilityIds: value.liabilityIds.map((id) => convert("liability", id)),
         ...(value.vehicle && { vehicle: vehicle(value.vehicle, convert) }),
     };
-}
-function liability(value: Liability, convert: ConvertId): Liability {
+};
+const liability = (value: Liability, convert: ConvertId): Liability => {
     return {
         ...liabilityInput(value, convert),
         id: convert("liability", value.id),
     };
-}
+};
 export const publicAsset = (value: Asset) => asset(value, toPublicId);
 export const publicLiability = (value: Liability) =>
     liability(value, toPublicId);
@@ -147,7 +151,8 @@ export const publicSuperAccount = (value: SuperAccount): SuperAccount => ({
     href: recordHref("super", value.id),
 });
 
-function state(value: WealthState, convert: ConvertId): WealthState {
+/** Converts wealth workspace records together with their nested references. */
+const state = (value: WealthState, convert: ConvertId): WealthState => {
     return {
         ...value,
         assets: value.assets.map((row) => asset(row, convert)),
@@ -205,13 +210,14 @@ function state(value: WealthState, convert: ConvertId): WealthState {
             assetId: convert(assetKind(row.kind), row.assetId),
         })),
     };
-}
+};
 export const publicWealthState = (value: WealthState) =>
     state(value, toPublicId);
 export const privateWealthState = (value: WealthState) =>
     state(value, fromPublicId);
 
-function command(value: WealthCommand, convert: ConvertId): WealthCommand {
+/** Converts identifiers according to the record and action in the wealth command. */
+const command = (value: WealthCommand, convert: ConvertId): WealthCommand => {
     switch (value.action) {
         case "account.nickname":
             return { ...value, id: convert("account", value.id) };
@@ -288,16 +294,17 @@ function command(value: WealthCommand, convert: ConvertId): WealthCommand {
         default:
             return value;
     }
-}
+};
 export const publicWealthCommand = (value: WealthCommand) =>
     command(value, toPublicId);
 export const privateWealthCommand = (value: WealthCommand) =>
     command(value, fromPublicId);
 
-export function publicWealthResult(
+/** Returns the public identifier for the resource changed by the command. */
+export const publicWealthResult = (
     command: WealthCommand,
     result: WealthResult,
-): WealthResult {
+): WealthResult => {
     if (!result.id || command.action === "planning.save")
         return { success: result.success };
     let kind: ResourceKind;
@@ -356,4 +363,4 @@ export function publicWealthResult(
     }
 
     return { ...result, id: toPublicId(kind, result.id) };
-}
+};

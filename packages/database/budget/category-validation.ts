@@ -6,11 +6,11 @@ import type { Transaction } from "../transaction";
 import { BUDGET_CATEGORIES, defaultBudgetCategory } from "./categories";
 
 /** Preserve occupied/source groups while limiting new choices to the owner's live catalogue. */
-export async function availableBudgetCategories(
+export const availableBudgetCategories = async (
     sql: Transaction,
     user: string,
     categories: string[],
-) {
+): Promise<Set<string>> => {
     const names = [...new Set(categories)];
     if (!names.length) return new Set<string>();
     const sources = await sql<
@@ -41,15 +41,15 @@ export async function availableBudgetCategories(
     for (const { name } of live) allowed.add(name);
 
     return allowed;
-}
+};
 
 /** Validate assignments; obsolete ordering-only labels can instead be safely omitted. */
-export async function requireBudgetCategories(
+export const requireBudgetCategories = async (
     sql: Transaction,
     user: string,
     categories: string[],
-) {
+): Promise<void> => {
     const available = await availableBudgetCategories(sql, user, categories);
     if (categories.some((name) => !available.has(name)))
         throw new DomainError("Choose an available category from the list");
-}
+};

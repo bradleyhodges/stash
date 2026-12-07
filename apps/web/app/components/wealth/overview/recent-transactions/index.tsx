@@ -58,7 +58,7 @@ export const OverviewRecentTransactions = (): ReactElement => {
                     <Link href="/bills" className="w-full hover:no-underline!">
                         <Button
                             variant="ghost"
-                            className="group/button h-8! min-h-0! w-full items-center justify-center gap-1 py-0.5! text-center hover:bg-primary/10! hover:text-primary!"
+                            className="group/button hover:bg-primary/10 hover:text-primary h-8 min-h-0! w-full items-center justify-center gap-1 py-0.5 text-center"
                         >
                             View all
                             <IconArrowRight

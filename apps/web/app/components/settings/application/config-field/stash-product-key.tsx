@@ -106,7 +106,7 @@ export const StashProductKeyField = ({
                         {props.prefix && (
                             <span
                                 aria-hidden="true"
-                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! peer-disabled:opacity-50 md:text-sm"
+                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! peer-disabled:opacity-50"
                             >
                                 {props.prefix}
                             </span>

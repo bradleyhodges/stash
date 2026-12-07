@@ -25,14 +25,14 @@ import { ANNUAL_PAYMENTS } from "./schedule";
 
 const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100);
 /** Resolve planned savings without treating transfers as consumption or recorded goal progress. */
-export function allocateBudget(
+export const allocateBudget = (
     plan: BudgetPlan,
     assignments: BudgetAssignment[],
     allocations: SavingsAllocation[],
     accounts: PlanAccount[],
     goals: Goal[],
     incomeAccounts: Record<string, string | null> = {},
-): AllocationPlan {
+): AllocationPlan => {
     const assigned = new Map(assignments.map((row) => [row.sourceKey, row]));
     const entries: RoutedEntry[] = plan.entries.map((entry) => {
         const assignment = assigned.get(entry.id);
@@ -209,10 +209,10 @@ export function allocateBudget(
                 ? null
                 : (cents(plan.monthlyAvailable) - savings) / 100,
     };
-}
+};
 
 /** Largest-remainder distribution keeps every monthly cent assigned exactly once across pay sources. */
-function splitCents(total: number, weights: number[]): number[] {
+const splitCents = (total: number, weights: number[]): number[] => {
     const sum = weights.reduce((a, b) => a + b, 0);
     if (sum <= 0) return weights.map(() => 0);
     const exact = weights.map((weight) => (total * weight) / sum);
@@ -224,14 +224,14 @@ function splitCents(total: number, weights: number[]): number[] {
     for (let i = 0; i < spare; i++) result[order[i].index]++;
 
     return result;
-}
+};
 
 /** Per-pay set-asides, not payment instructions: existing balances and bank execution are intentionally excluded. */
-export function paydayPlan(
+export const paydayPlan = (
     plan: AllocationPlan,
     incomeId: string,
     payingFromAccountId?: string | null,
-): PaydayPlan | null {
+): PaydayPlan | null => {
     const incomes = paydayIncomes(plan);
     const combinedFrequency = combinedPaydayFrequency(incomeId);
     const incomeIndex = incomes.findIndex((e) => e.id === incomeId);
@@ -415,4 +415,4 @@ export function paydayPlan(
             : (cents(income.amount ?? 0) - perPayTotal) / 100,
         issues: [...new Set(issues)],
     };
-}
+};

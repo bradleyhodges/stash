@@ -8,11 +8,11 @@ import type { Tables } from "../types/supabase";
 import { readBankAccountContext } from "../wealth/accounts";
 
 /** Complete plan inputs with only the columns and owned references used by composition. */
-export async function readBudgetPlanInputs(
+export const readBudgetPlanInputs = async (
     client: DatabaseReader,
     user: string,
     signal?: AbortSignal,
-) {
+) => {
     const [
         budgets,
         jobs,
@@ -256,4 +256,4 @@ export async function readBudgetPlanInputs(
         categories,
         employers,
     };
-}
+};

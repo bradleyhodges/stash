@@ -81,7 +81,7 @@ export function TransactionExport({
                                 className="size-4 opacity-60"
                             />
                         }
-                        className="min-w-0 bg-white text-base font-medium! data-placeholder:text-muted-foreground"
+                        className="data-placeholder:text-muted-foreground min-w-0 bg-white text-base font-medium"
                     />
                 }
             >

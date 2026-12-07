@@ -30,10 +30,11 @@ const payFrequencies = {
 const round = (amount: number) =>
     Math.round((amount + Number.EPSILON) * 100) / 100;
 
-function paySchedule(
+/** Derives a pay schedule from the explicitly recorded phase and payday fields. */
+const paySchedule = (
     job: Employment,
     frequency: PlanFrequency,
-): PlanSchedule | null {
+): PlanSchedule | null => {
     if (frequency === "twice-monthly") {
         if (!job.payDayOfMonth || !job.secondPayDayOfMonth) return null;
 
@@ -63,7 +64,7 @@ function paySchedule(
     }
 
     return null;
-}
+};
 
 /** Retain each source once; calculate totals in one currency without converting other entries. */
 export const composeBudgetPlan = (

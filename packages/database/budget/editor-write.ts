@@ -19,11 +19,11 @@ interface Source {
 }
 
 /** Keep each source and its assignment atomic while other valid draft items can still save. */
-export async function saveEditorItems(
+export const saveEditorItems = async (
     sql: Transaction,
     user: string,
     command: Extract<BudgetPlanCommand, { action: "items.save" }>,
-): Promise<BudgetItemsSaveResult> {
+): Promise<BudgetItemsSaveResult> => {
     const [state] = await sql<
         { revision: string }[]
     >`select revision from stash.budget_editor_state where "user"=${user}`;
@@ -232,4 +232,4 @@ export async function saveEditorItems(
     result.revision = savedState.revision;
 
     return result;
-}
+};

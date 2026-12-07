@@ -59,7 +59,7 @@ export function RedbarkApiKeyField({
                     autoCapitalize="off"
                     spellCheck={false}
                     disabled={status.redbarkManaged}
-                    className="peer z-20 bg-white ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
+                    className="peer bg-field-solid z-20 ps-20 pe-8 font-[GeistMono,ui-monospace,SFMono-Regular,Roboto_Mono,Menlo,Monaco,Liberation_Mono,DejaVu_Sans_Mono,Courier_New,monospace]!"
                     onChange={(event) => {
                         invalidate();
                         clearErrors("redbarkApiKey");
@@ -107,7 +107,7 @@ function ValidationIcon({
 }: {
     validation: Validation;
 }) {
-    if (pending) return <Spinner className="size-4 text-primary" />;
+    if (pending) return <Spinner className="text-primary size-4" />;
     if (valid)
         return <IconCheck className="size-4 text-green-500" stroke={2} />;
 

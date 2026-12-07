@@ -11,14 +11,15 @@ export type ButtonProps = React.ComponentProps<typeof BaseButton> & {
     static?: boolean;
 };
 
-/** Application feedback belongs here so the shadcn source stays replaceable. */
-export function Button({
+/** Apply Stash's typography, motion, and haptic feedback to a shared button. */
+export const Button = ({
     className,
     variant = "default",
     size = "default",
+    nativeButton = true,
     static: isStatic = false,
     ...props
-}: ButtonProps) {
+}: ButtonProps): React.ReactElement => {
     const haptic =
         variant === "link"
             ? undefined
@@ -30,12 +31,14 @@ export function Button({
         <BaseButton
             variant={variant}
             size={size}
+            nativeButton={nativeButton}
             data-variant={variant}
             data-size={size}
             data-app-button=""
             data-haptic={haptic}
             className={cn(
-                "rounded-lg font-semibold transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:not-aria-[haspopup]:translate-y-0 motion-reduce:transition-none",
+                "rounded-lg transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:not-aria-[haspopup]:translate-y-0 motion-reduce:transition-none",
+                nativeButton ? "font-bold" : "font-semibold",
                 !isStatic &&
                     variant !== "link" &&
                     "motion-safe:enabled:active:scale-[0.96]",
@@ -44,4 +47,4 @@ export function Button({
             {...props}
         />
     );
-}
+};

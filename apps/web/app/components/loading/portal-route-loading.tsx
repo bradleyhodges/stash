@@ -39,10 +39,7 @@ export const PortalRouteLoading = ({
                                 "Insights",
                                 "Wealth distribution",
                             ].map((title) => (
-                                <LayerCard
-                                    key={title}
-                                    className="space-y-2 p-5"
-                                >
+                                <LayerCard key={title} className="space-y-2">
                                     <h2 className="font-semibold">{title}</h2>
                                     <p className="text-sm">
                                         Your financial overview for this period
