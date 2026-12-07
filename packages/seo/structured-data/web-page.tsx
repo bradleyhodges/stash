@@ -1,8 +1,11 @@
 import { JsonLdScript } from "next-seo";
 import type { ReactElement } from "react";
-
 import { absoluteSiteUrl } from "../site";
-import { absoluteStructuredDataUrl, organizationId, websiteId } from "./shared";
+import {
+    absoluteStructuredDataUrl,
+    ORGANIZATION_ID,
+    WEBSITE_ID,
+} from "./shared";
 
 interface WebPageStructuredDataProperties {
     readonly path: string;
@@ -31,10 +34,10 @@ export const WebPageStructuredData = ({
         description,
         inLanguage: "en-AU",
         isPartOf: {
-            "@id": websiteId,
+            "@id": WEBSITE_ID,
         },
         publisher: {
-            "@id": organizationId,
+            "@id": ORGANIZATION_ID,
         },
         ...(image ? { image: absoluteStructuredDataUrl(image) } : {}),
         ...(about ? { about } : {}),

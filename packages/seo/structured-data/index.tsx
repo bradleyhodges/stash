@@ -1,17 +1,17 @@
 import { JsonLdScript } from "next-seo";
 import type { ReactElement } from "react";
-
-import { organization, website } from "./shared";
+import { ORGANIZATION, WEBSITE } from "./shared";
 
 export const SiteStructuredData = (): ReactElement => (
     <>
         <JsonLdScript
-            data={organization}
+            data={ORGANIZATION}
             id="stash-organization"
             scriptKey="stash-organization"
         />
+
         <JsonLdScript
-            data={website}
+            data={WEBSITE}
             id="stash-website"
             scriptKey="stash-website"
         />

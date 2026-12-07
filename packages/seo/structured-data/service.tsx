@@ -1,8 +1,7 @@
 import { JsonLdScript } from "next-seo";
 import type { ReactElement } from "react";
-
 import { absoluteSiteUrl } from "../site";
-import { organizationId } from "./shared";
+import { ORGANIZATION_ID } from "./shared";
 
 interface ServiceStructuredDataProperties {
     readonly path: string;
@@ -29,7 +28,7 @@ export const ServiceStructuredData = ({
         description,
         serviceType,
         provider: {
-            "@id": organizationId,
+            "@id": ORGANIZATION_ID,
         },
         ...(audience
             ? {
