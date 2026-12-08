@@ -20,7 +20,7 @@ export const BudgetOverviewIncomePlan = ({
     const unallocatedPercentage = unallocated / income;
 
     return (
-        <div className="overflow-hidden rounded-xl border border-kumo-line bg-white p-5">
+        <div className="flex h-62.5 flex-col justify-between overflow-hidden rounded-xl border border-kumo-line bg-white p-5">
             <div className="flex flex-col gap-0.5">
                 <SectionTitle className="text-[15px]!">
                     Monthly income plan
@@ -35,40 +35,42 @@ export const BudgetOverviewIncomePlan = ({
                 </span>
             </div>
 
-            <div className="mt-8 flex flex-row items-center gap-0.5 overflow-hidden rounded-full bg-gray-100">
-                <i
-                    className="h-3 rounded-[100px_50px_50px_100px] bg-primary"
-                    style={{ width: `${spendingPercentage * 100}%` }}
-                />
-                <i
-                    className="h-3 rounded-[50px] bg-green-600"
-                    style={{ width: `${savingsPercentage * 100}%` }}
-                />
-                <i
-                    className="h-3 rounded-[50px_100px_100px_50px] bg-gray-200 bg-[repeating-linear-gradient(45deg,#e5e7eb_0px,#e5e7eb_3px,#d1d5dc_3px,#d1d5dc_6px)]"
-                    style={{ width: `${unallocatedPercentage * 100}%` }}
-                />
-            </div>
+            <div className="flex w-full flex-col gap-6">
+                <div className="flex flex-row items-center gap-0.5 overflow-hidden rounded-full bg-gray-100">
+                    <i
+                        className="h-3 rounded-[100px_50px_50px_100px] bg-primary"
+                        style={{ width: `${spendingPercentage * 100}%` }}
+                    />
+                    <i
+                        className="h-3 rounded-[50px] bg-green-600"
+                        style={{ width: `${savingsPercentage * 100}%` }}
+                    />
+                    <i
+                        className="h-3 rounded-[50px_100px_100px_50px] bg-gray-200 bg-[repeating-linear-gradient(45deg,#e5e7eb_0px,#e5e7eb_3px,#d1d5dc_3px,#d1d5dc_6px)]"
+                        style={{ width: `${unallocatedPercentage * 100}%` }}
+                    />
+                </div>
 
-            <div className="mt-6 flex flex-col gap-2.5">
-                <IncomePlanLegend
-                    color="bg-primary"
-                    label="Budgeted spending"
-                    amount={plannedSpending}
-                    currency={currency}
-                />
-                <IncomePlanLegend
-                    color="bg-green-600"
-                    label="Planned savings"
-                    amount={plannedSavings}
-                    currency={currency}
-                />
-                <IncomePlanLegend
-                    color="bg-[repeating-linear-gradient(45deg,#e5e7eb_0px,#e5e7eb_3px,#d1d5dc_3px,#d1d5dc_6px)]"
-                    label="Unallocated"
-                    amount={unallocated}
-                    currency={currency}
-                />
+                <div className="flex flex-col gap-2.5">
+                    <IncomePlanLegend
+                        color="bg-primary"
+                        label="Budgeted spending"
+                        amount={plannedSpending}
+                        currency={currency}
+                    />
+                    <IncomePlanLegend
+                        color="bg-green-600"
+                        label="Planned savings"
+                        amount={plannedSavings}
+                        currency={currency}
+                    />
+                    <IncomePlanLegend
+                        color="bg-[repeating-linear-gradient(45deg,#e5e7eb_0px,#e5e7eb_3px,#d1d5dc_3px,#d1d5dc_6px)]"
+                        label="Unallocated"
+                        amount={unallocated}
+                        currency={currency}
+                    />
+                </div>
             </div>
         </div>
     );
@@ -92,7 +94,12 @@ const IncomePlanLegend = ({
                 <span className="truncate">{label}</span>
             </div>
 
-            <span className="truncate font-semibold">
+            <span
+                className={cn(
+                    "truncate font-medium",
+                    label === "Unallocated" ? "text-green-600" : "",
+                )}
+            >
                 {money(amount, currency)}
             </span>
         </div>

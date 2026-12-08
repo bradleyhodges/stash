@@ -19,7 +19,7 @@ import { BudgetSavings } from "../../app/components/wealth/budget/allocation-lis
 import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/items/assignment-dialog";
 import { BudgetBreakdown } from "../../app/components/wealth/budget/overview/breakdown";
 import { BudgetPayday } from "../../app/components/wealth/budget/overview/payday";
-import { BudgetSavingsGoals } from "../../app/components/wealth/budget/overview/savings";
+import { BudgetSavingsGoals } from "../../app/components/wealth/budget/overview/savings-goals";
 import { GoalFunding } from "../../app/components/wealth/goals/funding";
 import { money } from "../wealth/format";
 

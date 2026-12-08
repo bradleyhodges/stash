@@ -19,7 +19,6 @@ import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { ListSelectField } from "../forms/select-field";
 import { fieldNumber, fieldText } from "../forms/values";
-import { TextLink } from "../shared/text-link";
 
 /**
  * Creates or edits a savings allocation and limits linked goals and accounts to its
@@ -262,12 +261,6 @@ const AllocationFields = ({
                 ]}
             />
         </FormGrid>
-
-        <p className="text-sm leading-6 text-kumo-subtle">
-            Allocations plan future transfers in {currency}. They do not move
-            money or change a goal's recorded savings.{" "}
-            <TextLink href="/goals">Manage your goals</TextLink>.
-        </p>
     </>
 );
 

@@ -9,14 +9,8 @@ import {
     resolvePaydaySource,
 } from "@repo/database/budget/payday-options";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import { cn } from "@repo/design-system/lib/utils";
-import type {
-    AllocationPlan,
-    PaydayPlan,
-    PlanAccount,
-} from "@repo/shared/budget/allocation-types";
+import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import { type JSX, useState } from "react";
-import { money } from "@/lib/wealth/format";
 import { ListSelectField } from "../../../forms/select-field";
 import { AccountLabel } from "../../../shared/account-label";
 import {
@@ -35,15 +29,13 @@ import {
     SectionTitle,
 } from "../../../shared/section";
 import { TextLink } from "../../../shared/text-link";
-import { PaydayDestination } from "./destination";
+import { PaydayAllocations } from "./allocations";
+import { PaydayAmounts } from "./amounts";
 
 const PAYDAY_CYCLES = [
     { value: DEFAULT_PAYDAY_SOURCE, label: PLAN_FREQUENCIES.fortnight },
     { value: "all:month", label: PLAN_FREQUENCIES.month },
 ];
-const SELECT_HEIGHT = "h-8 pointer-coarse:h-11";
-const SELECT_TRIGGER =
-    "bg-kumo-control px-2.5 text-sm font-normal text-kumo-default";
 
 /** Previews how much to set aside from the selected income and payment cycle. */
 export const BudgetPayday = ({
@@ -81,17 +73,19 @@ export const BudgetPayday = ({
     );
 
     return (
-        <Section className="my-0">
+        <Section>
             <SectionHeader className="min-h-11 gap-2 px-4 py-2 sm:px-4">
-                <SectionTitle>Payday plan</SectionTitle>
+                <SectionTitle className="text-[15px]! leading-none">
+                    Payday plan
+                </SectionTitle>
 
                 <PaydayHelp />
             </SectionHeader>
 
-            <SectionContent className="space-y-3 p-4 sm:p-4">
+            <SectionContent className="space-y-3 px-0 py-4 sm:px-0 sm:py-4">
                 {payday ? (
                     <>
-                        <div className="grid grid-cols-2 items-start gap-2">
+                        <div className="grid grid-cols-2 items-start gap-2 px-4">
                             <ListSelectField
                                 label="Income source"
                                 showLabel={false}
@@ -100,8 +94,8 @@ export const BudgetPayday = ({
                                 }
                                 onValueChange={setSelectedIncome}
                                 items={incomeOptions}
-                                triggerContainerClassName={SELECT_HEIGHT}
-                                className={SELECT_TRIGGER}
+                                triggerContainerClassName="h-8 pointer-coarse:h-11"
+                                className="h-9! min-h-9! bg-kumo-control px-2.5 text-sm font-normal text-kumo-default pointer-coarse:h-11!"
                             />
 
                             {combined ? (
@@ -111,8 +105,8 @@ export const BudgetPayday = ({
                                     value={cycle}
                                     onValueChange={setSelectedCycle}
                                     items={PAYDAY_CYCLES}
-                                    triggerContainerClassName={SELECT_HEIGHT}
-                                    className={SELECT_TRIGGER}
+                                    triggerContainerClassName="h-8 pointer-coarse:h-11"
+                                    className="h-9! min-h-9! bg-kumo-control px-2.5 text-sm font-normal text-kumo-default pointer-coarse:h-11!"
                                 />
                             ) : (
                                 <p className="flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-tint px-2.5 text-sm pointer-coarse:min-h-11">
@@ -139,16 +133,23 @@ export const BudgetPayday = ({
                                         />
                                     ),
                                 }))}
-                                triggerContainerClassName={SELECT_HEIGHT}
-                                className={SELECT_TRIGGER}
+                                triggerContainerClassName="h-8 pointer-coarse:h-11"
+                                className="h-9! min-h-9! bg-kumo-control px-2.5 text-sm font-normal text-kumo-default pointer-coarse:h-11!"
                             />
                         )}
+
+                        <PaydayAmounts
+                            payday={payday}
+                            currency={plan.currency}
+                            paidInto={
+                                !choosePayingFrom ? receiving?.name : undefined
+                            }
+                        />
 
                         <PaydayAllocations
                             payday={payday}
                             currency={plan.currency}
                             receiving={receiving}
-                            showReceiving={!choosePayingFrom}
                         />
                     </>
                 ) : (
@@ -160,110 +161,6 @@ export const BudgetPayday = ({
                 )}
             </SectionContent>
         </Section>
-    );
-};
-
-/** Presents the per-cycle summary, remaining setup and destination totals. */
-const PaydayAllocations = ({
-    payday,
-    currency,
-    receiving,
-    showReceiving,
-}: {
-    payday: PaydayPlan;
-    currency: string;
-    receiving?: PlanAccount;
-    showReceiving: boolean;
-}): JSX.Element => (
-    <>
-        <PaydayAmounts
-            payday={payday}
-            currency={currency}
-            paidInto={showReceiving ? receiving?.name : undefined}
-        />
-
-        {!receiving && (
-            <TextLink href={payday.income.href} className="block">
-                Set the receiving account
-            </TextLink>
-        )}
-
-        {payday.issues.length > 0 && (
-            <ul className="space-y-1 rounded-md bg-amber-50 p-2.5 text-xs leading-5 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                {payday.issues.map((issue) => (
-                    <li key={issue}>{issue}</li>
-                ))}
-            </ul>
-        )}
-
-        {payday.destinations.length > 0 && (
-            <ul className="divide-y divide-kumo-hairline">
-                {payday.destinations.map((destination) => (
-                    <PaydayDestination
-                        key={destination.accountId ?? "unassigned"}
-                        destination={destination}
-                        currency={currency}
-                        receivingId={receiving?.id}
-                    />
-                ))}
-            </ul>
-        )}
-
-        <dl className="flex items-baseline justify-between gap-2 border-t border-kumo-line pt-3 text-sm">
-            <dt>Total to set aside</dt>
-
-            <dd className="font-medium tabular-nums">
-                {money(payday.required, currency)}
-            </dd>
-        </dl>
-    </>
-);
-
-/** Pairs the payment and remaining funds while keeping a shortfall or missing amount visible. */
-const PaydayAmounts = ({
-    payday,
-    currency,
-    paidInto,
-}: {
-    payday: PaydayPlan;
-    currency: string;
-    paidInto?: string;
-}): JSX.Element => {
-    const remaining = payday.unallocated;
-    const shortfall = remaining !== null && remaining < 0;
-
-    return (
-        <dl className="grid grid-cols-2 divide-x divide-kumo-line py-0.5">
-            <div className="min-w-0 space-y-0.5 pr-3">
-                <dt className="text-xs leading-4 wrap-anywhere text-kumo-subtle">
-                    {paidInto ? `Paid into ${paidInto}` : "Income per cycle"}
-                </dt>
-
-                <dd className="text-lg font-semibold tabular-nums">
-                    {money(payday.income.amount, currency)}
-                </dd>
-            </div>
-
-            <div className="min-w-0 space-y-0.5 pl-3 text-right">
-                <dt className="text-xs leading-4 text-kumo-subtle">
-                    {shortfall ? "Shortfall" : "Left to allocate"}
-                </dt>
-
-                <dd
-                    className={cn(
-                        "text-lg font-semibold tabular-nums",
-                        remaining !== null &&
-                            (shortfall
-                                ? "text-red-700 dark:text-red-300"
-                                : "text-emerald-700 dark:text-emerald-300"),
-                    )}
-                >
-                    {remaining === null
-                        ? "Needs review"
-                        : money(Math.abs(remaining), currency)}
-                </dd>
-            </div>
-        </dl>
     );
 };
 

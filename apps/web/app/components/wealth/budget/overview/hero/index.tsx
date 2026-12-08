@@ -33,7 +33,7 @@ export const BudgetOverviewHero = ({
     const percentSpent = Math.round((spent / budgeted) * 100);
 
     return (
-        <div className="overflow-hidden rounded-xl border border-kumo-line bg-white">
+        <div className="h-62.5 overflow-hidden rounded-xl border border-kumo-line bg-white">
             <div className="relative min-h-40 w-full overflow-hidden">
                 <Image
                     src={HeroImage}
