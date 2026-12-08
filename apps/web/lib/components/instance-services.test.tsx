@@ -24,7 +24,13 @@ vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "service-csrf" }),
 }));
 vi.mock("@repo/design-system/components/time", () => ({
-    Timestamp: ({ value }: { value: string }) => <time>{value}</time>,
+    Timestamp: ({
+        value,
+        children,
+    }: {
+        value: string;
+        children?: ReactNode;
+    }) => <time dateTime={value}>{children ?? value}</time>,
     useTimeZone: () => ({ accountZone: "UTC", viewerZone: "UTC" }),
 }));
 const date = "2026-10-28T10:00:00Z";
@@ -99,6 +105,8 @@ afterEach(async () => {
     container?.remove();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
 });
 async function render(node: ReactNode) {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -214,48 +222,77 @@ function cached() {
     });
 }
 
-it("activation refreshes member branding from the confirmed response without caching admin fields", async () => {
-    let activated = false;
-    const request = vi.fn(async (url: string, options?: RequestInit) => {
-        if (options?.method === "POST") {
-            activated = true;
-            return response(pro);
-        }
-        if (url === "/_core/pro/entitlements")
-            return response({
-                confirmed: activated,
-                features: activated ? pro.features : [],
-            });
-        return response({
+it.each([
+    {
+        from: "an unconfigured instance",
+        initial: {
+            ...pro,
+            state: "unconfigured",
+            instanceId: null,
+            features: [],
+            subscriptionStatus: null,
+            lastConfirmedAt: null,
+            lastCheckedAt: null,
+        },
+    },
+    {
+        from: "an unverified saved identity",
+        initial: {
             ...REVOKED_PRO_STATUS,
             features: [],
+            issue: {
+                code: "invalid_credentials",
+                retryable: false,
+                since: date,
+            },
+        },
+    },
+])(
+    "activates $from and refreshes member branding without caching admin fields",
+    async ({ initial }) => {
+        let activated = false;
+        const request = vi.fn(async (url: string, options?: RequestInit) => {
+            if (options?.method === "POST") {
+                activated = true;
+                return response(pro);
+            }
+            if (url === "/_core/pro/entitlements")
+                return response({
+                    confirmed: activated,
+                    features: activated ? pro.features : [],
+                });
+            return response(initial);
         });
-    });
-    const activation = mockProActivation(request);
-    await render(
-        <>
-            <InstanceBrand />
-            <ProPanel />
-        </>,
-    );
-    await visible("Needs attention");
-    expect(container.querySelector('img[alt="Pro"]')).toBeNull();
-    await click("Enter product key");
-    await input("productKey", FORMATTED_PRODUCT_KEY);
-    await activation.click("Activate Stash Pro");
-    await act(async () =>
-        vi.waitFor(() =>
-            expect(container.querySelector('img[alt="Pro"]')).not.toBeNull(),
-        ),
-    );
-    expect(client.getQueryData(instanceEntitlementsQueryKey)).toEqual({
-        confirmed: true,
-        features: pro.features,
-    });
-    expect(
-        request.mock.calls.filter(([url]) => url === "/_core/pro/entitlements"),
-    ).toHaveLength(2);
-});
+        const activation = mockProActivation(request);
+        await render(
+            <>
+                <InstanceBrand />
+                <ProPanel />
+            </>,
+        );
+        await visible("Enter product key");
+        expect(container.querySelector('img[alt="Pro"]')).toBeNull();
+        await click("Enter product key");
+        await input("productKey", FORMATTED_PRODUCT_KEY);
+        await activation.click("Activate Stash Pro");
+        await act(async () =>
+            vi.waitFor(() =>
+                expect(
+                    container.querySelector('img[alt="Pro"]'),
+                ).not.toBeNull(),
+            ),
+        );
+        expect(client.getQueryData(instanceEntitlementsQueryKey)).toEqual({
+            confirmed: true,
+            features: pro.features,
+        });
+        expect(
+            request.mock.calls.filter(
+                ([url]) => url === "/_core/pro/entitlements",
+            ),
+        ).toHaveLength(2);
+    },
+);
 
 it("shows a fixed Pro TLS message while retaining confirmed features", async () => {
     vi.stubGlobal(
@@ -273,6 +310,42 @@ it("shows a fixed Pro TLS message while retaining confirmed features", async () 
     expect(container.textContent).toContain(
         "Stash could not connect securely to Pro. Check this server's trusted certificates and TLS proxy settings.",
     );
+});
+
+it("checks the installed licence on demand and displays the new result", async () => {
+    const checkedAt = "2026-10-28T18:00:00.000Z";
+    vi.stubEnv("TZ", "Australia/Perth");
+    vi.setSystemTime(new Date(checkedAt));
+    const request = vi.fn(async (_url: string, options?: RequestInit) =>
+        response(
+            options?.method === "POST"
+                ? { ...pro, lastCheckedAt: checkedAt }
+                : pro,
+        ),
+    );
+    vi.stubGlobal("fetch", request);
+    await render(<ProPanel />);
+    await visible("This instance is connected to Stash Pro.");
+
+    // A manual check must issue a protected request even when the saved status is recent
+    await click("Check now");
+    expect(request.mock.calls).toContainEqual([
+        "/_core/admin/pro/check",
+        expect.objectContaining({
+            method: "POST",
+            headers: expect.objectContaining({
+                "x-portal-csrf-token": "service-csrf",
+            }),
+        }),
+    ]);
+    await visible("a few seconds ago");
+    expect(
+        container.querySelector(`time[datetime="${checkedAt}"]`),
+    ).not.toBeNull();
+    expect(client.getQueryData(instanceEntitlementsQueryKey)).toEqual({
+        confirmed: true,
+        features: pro.features,
+    });
 });
 
 it("keeps confirmed Pro features during a licensing issue and requires an explicit pending replacement", async () => {

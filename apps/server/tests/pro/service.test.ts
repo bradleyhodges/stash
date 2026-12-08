@@ -285,6 +285,46 @@ test("confirmed entitlements survive outages, explicit revocation, and process r
     assert.equal((await service.refreshEntitlement()).issue, null);
 });
 
+test("a manual entitlement check records a new result and can retry a temporary outage immediately", async (t) => {
+    let entitlementCalls = 0;
+    let reply = json(entitlement);
+    const f = await fixture(t, async (url, init) => {
+        if (String(url).endsWith("/v1/entitlement")) {
+            entitlementCalls++;
+            assert.match(
+                new Headers(init?.headers).get("authorization") ?? "",
+                /^Bearer [a-f0-9]{64}$/,
+            );
+            assert.equal(init?.body, undefined);
+        }
+
+        return reply.clone();
+    });
+    await f.service.activate(productKey);
+    f.advance();
+
+    // Show the result of this attempt and retain the last confirmed features
+    reply = remoteError("service_unavailable", 503);
+    const failed = await f.service.refreshEntitlement(undefined, {
+        manual: true,
+    });
+    assert.equal(failed.lastCheckedAt, "2026-10-28T01:00:00.000Z");
+    assert.equal(failed.issue?.code, "service_unavailable");
+    assert.deepEqual(failed.features, entitlement.entitlement.features);
+
+    // Keep the scheduled wait while permitting a deliberate administrator retry
+    reply = json(entitlement);
+    await assert.rejects(f.service.refreshEntitlement(), {
+        code: "retry_deferred",
+    });
+    const recovered = await f.service.refreshEntitlement(undefined, {
+        manual: true,
+    });
+    assert.equal(recovered.state, "active");
+    assert.equal(recovered.retryAt, null);
+    assert.equal(entitlementCalls, 2);
+});
+
 test("competing service instances cannot race activation and pending proof is never silently replaced", async (t) => {
     let release!: () => void;
     let started!: () => void;
@@ -365,6 +405,10 @@ test("retry-after delays and cancellation preserve pending identity", async (t) 
         f.service.activate(productKey),
         (error: unknown) =>
             error instanceof ProError && error.code === "retry_deferred",
+    );
+    await assert.rejects(
+        f.service.refreshEntitlement(undefined, { manual: true }),
+        { code: "retry_deferred" },
     );
     await assert.rejects(
         f.service.refreshEntitlement(AbortSignal.abort()),

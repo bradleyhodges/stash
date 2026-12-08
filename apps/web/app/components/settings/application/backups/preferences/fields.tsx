@@ -1,3 +1,4 @@
+import { IconLockExclamation } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
 import type {
@@ -48,25 +49,31 @@ export const BackupSettingsFields = ({
         : "";
 
     return (
-        <>
+        <div>
+            {!encryption && (
+                <p
+                    role="status"
+                    className="m-2 gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                >
+                    <IconLockExclamation
+                        className="mb-1.5 -ml-0.5 size-5"
+                        stroke={2.5}
+                    />
+                    <span className="font-bold">Encryption is turned off.</span>{" "}
+                    Anyone with the archive can access its data, credentials and
+                    original application encryption key. Store and transfer
+                    these archives securely.
+                </p>
+            )}
+
             <ToggleRow
                 label="Encrypt backups"
                 description={`Protect the full archive with your recovery key. ${encryptionDescription}`}
                 checked={encryption}
                 onChange={(value: boolean) => onChange("encryption", value)}
                 disabled={disabled || encryptionManaged}
+                containerClassName="px-4 [&_[data-slot='description']]:text-xs [&_[data-slot='description']]:leading-4"
             />
-
-            {!encryption && (
-                <p
-                    role="status"
-                    className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
-                >
-                    Encryption is off. Anyone with the archive can access its
-                    data, credentials and original application encryption key.
-                    Store and transfer these archives securely.
-                </p>
-            )}
 
             <ToggleRow
                 label="Remote backups"
@@ -76,10 +83,14 @@ export const BackupSettingsFields = ({
                 disabled={
                     disabled || remoteManaged || (!remote && !canEnableRemote)
                 }
+                containerClassName="px-4 [&_[data-slot='description']]:text-xs [&_[data-slot='description']]:leading-4"
             />
 
             {remote && !encryption && (
-                <p role="status" className="text-sm text-kumo-subtle">
+                <p
+                    role="status"
+                    className="px-4 py-2.5 text-sm text-kumo-subtle"
+                >
                     Remote uploads are paused while encryption is off. Local
                     backups can still run. Enable encryption to resume uploads.
                 </p>
@@ -97,6 +108,6 @@ export const BackupSettingsFields = ({
                     . Local backups remain available.
                 </p>
             )}
-        </>
+        </div>
     );
 };

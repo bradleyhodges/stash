@@ -54,6 +54,18 @@ describe("asset detail input contracts", () => {
             }).success,
         ).toBe(false);
     });
+    it("rejects submitted vehicle images above the size limit", () => {
+        const result = wealthCommandSchema.safeParse({
+            ...create,
+            asset: { ...create.asset, vehicle: { image: "a".repeat(16_385) } },
+        });
+
+        expect(result).toMatchObject({
+            success: false,
+            error: { issues: [{ path: ["asset", "vehicle", "image"] }] },
+        });
+    });
+
     it("rejects details for a different asset kind and backwards occupancy dates", () => {
         expect(
             wealthCommandSchema.safeParse({

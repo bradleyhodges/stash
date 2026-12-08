@@ -9,7 +9,7 @@ import {
 import { createPublicId } from "@repo/shared/records/identifiers";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
-import type { JSX } from "react";
+import type { JSX, ReactElement } from "react";
 import { useRef, useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { AccountSelectField } from "../forms/account-select-field";
@@ -19,7 +19,6 @@ import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { ListSelectField } from "../forms/select-field";
 import { fieldNumber, fieldText } from "../forms/values";
-import { TextLink } from "../shared/text-link";
 
 /**
  * Creates or edits a savings allocation and limits linked goals and accounts to its
@@ -33,6 +32,7 @@ export const AllocationDialog = ({
     preset = "custom",
     goalId,
     compact = false,
+    trigger = allocationTrigger(allocation, preset, goalId, compact),
     ...control
 }: {
     plan: AllocationPlan;
@@ -40,6 +40,7 @@ export const AllocationDialog = ({
     preset?: SavingsAllocation["preset"];
     goalId?: string;
     compact?: boolean;
+    trigger?: ReactElement;
 } & EntryDialogControl): JSX.Element => {
     const save = useBudgetPlanCommand();
     const draftId = useRef("");
@@ -93,7 +94,7 @@ export const AllocationDialog = ({
                 draftId.current =
                     allocation?.id ?? createPublicId("allocation");
             }}
-            trigger={allocationTrigger(allocation, preset, goalId, compact)}
+            trigger={trigger}
             onSubmit={(form, requestId) =>
                 save({
                     action: "allocation.save",
@@ -260,12 +261,6 @@ const AllocationFields = ({
                 ]}
             />
         </FormGrid>
-
-        <p className="text-sm leading-6 text-kumo-subtle">
-            Allocations plan future transfers in {currency}. They do not move
-            money or change a goal's recorded savings.{" "}
-            <TextLink href="/goals">Manage your goals</TextLink>.
-        </p>
     </>
 );
 

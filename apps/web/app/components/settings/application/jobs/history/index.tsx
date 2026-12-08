@@ -151,7 +151,7 @@ export const RunHistoryTable = ({
         <div
             data-slot="table"
             className={cn(
-                "mt-4 w-full rounded-xl border border-kumo-line bg-surface-secondary [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]",
+                "mt-4 w-full rounded-[calc(var(--radius)+5px)] border border-kumo-line bg-surface-secondary [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]",
                 isFirstLoad && "animate-pulse opacity-50",
             )}
             style={
@@ -177,7 +177,7 @@ export const RunHistoryTable = ({
                 <span>Duration</span>
             </div>
 
-            <div className="w-full rounded-lg border-t border-t-kumo-line bg-kumo-base">
+            <div className="w-full rounded-[calc(var(--radius)+5px)] border-t border-t-kumo-line bg-kumo-base">
                 {orderedRuns.map(({ run: row }) => (
                     <JobHistoryRow
                         key={row.id}

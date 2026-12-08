@@ -87,7 +87,10 @@ export type ProService = {
     ) => Promise<ProStatus>;
 
     /** Retry confirmation of a pending identity or refresh the confirmed identity. */
-    refreshEntitlement: (signal?: AbortSignal) => Promise<ProStatus>;
+    refreshEntitlement: (
+        signal?: AbortSignal,
+        settings?: { manual?: boolean },
+    ) => Promise<ProStatus>;
 
     propertySearch: (
         query: string,
@@ -214,6 +217,7 @@ export const createProService = (options: ProServiceOptions): ProService => {
         write: () => Promise<void>,
         request: () => Promise<EntitlementResponse>,
         signal: AbortSignal,
+        returnIssue = false,
     ): Promise<ProStatus> => {
         state.lastCheckedAt = new Date(clock()).toISOString();
         try {
@@ -277,6 +281,10 @@ export const createProService = (options: ProServiceOptions): ProService => {
                     // Keep the stored issue unacknowledged so the next check can retry delivery
                 }
             }
+
+            // A manual check renders the recorded outcome while background callers need the failure
+            if (returnIssue) return status(state);
+
             throw error;
         }
     };
@@ -436,12 +444,18 @@ export const createProService = (options: ProServiceOptions): ProService => {
                 }, operationSignal);
             }, signal),
 
-        /** Check the saved pending identity when one exists, otherwise refresh the confirmed identity. */
-        refreshEntitlement: (signal?: AbortSignal) =>
+        /** Check the saved identity immediately on request, subject to the hosted rate limit. */
+        refreshEntitlement: (
+            signal?: AbortSignal,
+            { manual = false }: { manual?: boolean } = {},
+        ) =>
             run(
                 async (operationSignal) =>
                     store.locked(async (state, write, lockSignal) => {
-                        readyToRetry(state);
+                        // A manual check can retry a transient failure before the next scheduled attempt
+                        if (!manual || state.issue?.code === "rate_limited")
+                            readyToRetry(state);
+
                         const credentials = state.pending ?? state.active;
                         if (!credentials) throw new ProError("not_activated");
 
@@ -455,6 +469,7 @@ export const createProService = (options: ProServiceOptions): ProService => {
                                     lockSignal,
                                 ),
                             lockSignal,
+                            manual,
                         );
                     }, operationSignal),
                 signal,

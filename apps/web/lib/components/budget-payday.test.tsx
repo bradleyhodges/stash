@@ -9,7 +9,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { BudgetPayday } from "../../app/components/wealth/budget/payday";
+import { BudgetPayday } from "../../app/components/wealth/budget/overview/payday";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" } },
@@ -114,12 +114,7 @@ function fixture(): AllocationPlan {
 }
 
 let root: Root, container: HTMLDivElement, plan: AllocationPlan;
-const render = () =>
-    act(async () =>
-        root.render(
-            <BudgetPayday plan={plan} heading="When your income arrives" />,
-        ),
-    );
+const render = () => act(async () => root.render(<BudgetPayday plan={plan} />));
 const select = (label: string) =>
     container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`);
 async function choose(label: string, value: string) {
@@ -131,7 +126,7 @@ async function choose(label: string, value: string) {
     });
 }
 const keptAccount = () =>
-    [...container.querySelectorAll(".grid")].find((row) =>
+    [...container.querySelectorAll("summary")].find((row) =>
         row.textContent?.includes("Keep here"),
     )?.textContent;
 beforeEach(async () => {
@@ -148,30 +143,36 @@ afterEach(async () => {
 });
 
 it("defaults to all sources fortnightly and routes Keep here through the paying account", async () => {
-    expect(select("For each payment from")?.value).toBe("all:fortnight");
+    expect(select("Income source")?.selectedOptions[0]?.text).toBe(
+        "All income",
+    );
+    expect(select("Pay frequency")?.value).toBe("all:fortnight");
     expect(container.textContent).toContain("$2,769.23");
     expect(select("Paying from")?.value).toBe(testId("a"));
     expect(keptAccount()).toContain("Everyday");
     await choose("Paying from", testId("b"));
     expect(keptAccount()).toContain("Rental account");
     expect(container.textContent).toContain("$2,769.23");
-    await choose("For each payment from", "all:month");
+    await choose("Pay frequency", "all:month");
     expect(container.textContent).toContain("$6,000.00");
     expect(select("Paying from")?.value).toBe(testId("b"));
 });
 
 it("restores the receiving account display for an individual source or one shared account", async () => {
-    await choose("For each payment from", `budget:${testId("salary")}`);
+    await choose("Pay frequency", "all:month");
+    await choose("Income source", `budget:${testId("salary")}`);
     expect(select("Paying from")).toBeNull();
-    expect(container.textContent).toContain("Arrives in");
+    expect(select("Pay frequency")).toBeNull();
+    expect(container.textContent).toContain("Paid into Everyday");
     expect(container.textContent).toContain("$4,000.00");
     plan.entries = plan.entries.map((entry) => ({
         ...entry,
         accountId: testId("a"),
     }));
-    await choose("For each payment from", "all:month");
+    await choose("Income source", "all:fortnight");
     expect(select("Paying from")).toBeNull();
-    expect(container.textContent).toContain("Arrives in");
+    expect(select("Pay frequency")?.value).toBe("all:month");
+    expect(container.textContent).toContain("Paid into Everyday");
 });
 
 it("uses the saved default and falls back when its source is no longer available", async () => {
@@ -185,17 +186,15 @@ it("uses the saved default and falls back when its source is no longer available
         paydaySource: "all:month",
     };
     await render();
-    expect(select("For each payment from")?.value).toBe("all:month");
+    expect(select("Pay frequency")?.value).toBe("all:month");
     plan.editor.paydaySource = `budget:${testId("salary")}`;
     await render();
-    expect(select("For each payment from")?.value).toBe(
-        `budget:${testId("salary")}`,
-    );
+    expect(select("Income source")?.value).toBe(`budget:${testId("salary")}`);
     plan.entries = plan.entries.filter(
         (entry) => entry.id !== `budget:${testId("salary")}`,
     );
     await render();
-    expect(select("For each payment from")?.value).toBe("all:fortnight");
+    expect(select("Pay frequency")?.value).toBe("all:fortnight");
 });
 
 it("shows setup guidance when no eligible income exists", async () => {
@@ -204,5 +203,5 @@ it("shows setup guidance when no eligible income exists", async () => {
     );
     await render();
     expect(container.textContent).toContain("Configure income");
-    expect(select("For each payment from")).toBeNull();
+    expect(select("Income source")).toBeNull();
 });

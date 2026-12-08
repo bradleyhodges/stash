@@ -60,6 +60,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     let admin = true;
     let activationError: Error | undefined;
     let activationInput: unknown;
+    let checks = 0;
     const audit: string[] = [];
     const boundary = createAdministratorBoundary({
         secret: () => secret,
@@ -77,6 +78,12 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
             backups,
             pro: {
                 getStatus: async () => status,
+                refreshEntitlement: async (signal?: AbortSignal) => {
+                    signal?.throwIfAborted();
+                    checks++;
+
+                    return { ...status, lastCheckedAt: "2026-10-28T18:00:00Z" };
+                },
                 activate: async (productKey, signal, options) => {
                     signal?.throwIfAborted();
                     if (activationError) throw activationError;
@@ -258,6 +265,31 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     assert.equal(unsafe.statusCode, 422);
     assert.equal(unsafe.json().code, "remote_encryption_required");
     assert.equal((await backups.settings()).revision, 1);
+
+    // Status reads and unauthorized requests must never contact the licence service
+    assert.equal(
+        (await app.inject({ url: "/_core/admin/pro", headers })).statusCode,
+        200,
+    );
+    const check = { method: "POST", url: "/_core/admin/pro/check" } as const;
+    assert.equal(
+        (
+            await app.inject({
+                ...check,
+                headers: { cookie: headers.cookie, origin },
+            })
+        ).statusCode,
+        403,
+    );
+    assert.equal(checks, 0);
+
+    const checked = await app.inject({ ...check, headers });
+    assert.equal(checked.statusCode, 200);
+    assert.equal(checked.headers["cache-control"], "private, no-store");
+    assert.equal(checked.json().lastCheckedAt, "2026-10-28T18:00:00Z");
+    assert.equal(checks, 1);
+    assert.equal(audit.at(-1), "pro_check");
+
     const invalid = await app.inject({
         method: "POST",
         url: "/_core/admin/pro/activate",

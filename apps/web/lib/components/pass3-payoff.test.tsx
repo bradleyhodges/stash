@@ -3,7 +3,7 @@ import { act, type ComponentProps, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, expect, it, vi } from "vitest";
 
-import { BudgetPayoffTab } from "../../app/components/wealth/budget/payoff-tab";
+import { BudgetPayoffTab } from "../../app/components/wealth/budget/items/item-dialog/payoff-calculator";
 
 vi.mock("@repo/design-system/components/evilcharts/charts/area-chart", () => ({
     Area: () => null,

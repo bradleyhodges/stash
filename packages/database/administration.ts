@@ -42,6 +42,7 @@ const serviceActions = [
     "backup_recovery_key",
     "backup_download",
     "pro_activate",
+    "pro_check",
 ] as const;
 export type ServiceAction = (typeof serviceActions)[number];
 

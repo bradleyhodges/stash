@@ -5,6 +5,7 @@ import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { isSecureRecoveryOrigin } from "@repo/setup/recovery";
+import { IconKey } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import { type ReactElement, useState } from "react";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/instance-services/client";
 import {
     confirmedEntitlements,
+    type ProStatus,
     proStatusSchema,
 } from "@/lib/instance-services/contracts";
 import { instanceEntitlementsQueryKey } from "@/lib/instance-services/entitlements";
@@ -31,6 +33,7 @@ import {
 } from "@/lib/instance-services/use-service-task";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
 import motion from "../../../wealth/shared/workspace-motion.module.css";
+import { ProActivation } from "./activation";
 import { Pricing } from "./pricing";
 import { ProStatusSummary } from "./status";
 import { WhatsIncluded } from "./whats-included";
@@ -42,6 +45,7 @@ export const ProPanel = (): ReactElement => {
     const task = useServiceTask();
     const [blocked, setBlocked] = useState(false);
     const [message, setMessage] = useState("");
+    const [action, setAction] = useState<"activate" | "check" | null>(null);
     const query = usePro(!blocked);
 
     // Keep access revoked even after the shared hook removes the failed query
@@ -52,9 +56,56 @@ export const ProPanel = (): ReactElement => {
     );
     if (denied && !blocked) setBlocked(true);
 
-    /** Refresh the saved status without repeating an activation request. */
-    const refresh = (): void => {
-        void query.refetch();
+    /**
+     * Update administrator status and member entitlements from a completed operation.
+     *
+     * @param status - Credential-free status returned by the Core service.
+     * @param signal - The settings view's lifetime and administrator access signal.
+     */
+    const publishStatus = async (
+        status: ProStatus,
+        signal: AbortSignal,
+    ): Promise<void> => {
+        // Cancel reads started before the operation so they cannot overwrite its result
+        await Promise.all([
+            client.cancelQueries({ queryKey: proQueryKey }),
+            client.cancelQueries({ queryKey: instanceEntitlementsQueryKey }),
+        ]);
+        signal.throwIfAborted();
+
+        client.setQueryData(proQueryKey, status);
+        client.setQueryData(
+            instanceEntitlementsQueryKey,
+            confirmedEntitlements(status),
+        );
+        void client.invalidateQueries({
+            queryKey: instanceEntitlementsQueryKey,
+        });
+    };
+
+    /** Ask Core to validate its saved licence credential with the hosted service. */
+    const check = async (): Promise<void> => {
+        setAction("check");
+        setMessage("");
+
+        try {
+            await task.run(async (signal) => {
+                const status = await serviceJson(
+                    await fetch("/_core/admin/pro/check", {
+                        method: "POST",
+                        signal,
+                        headers: serviceHeaders(csrfToken),
+                        cache: "no-store",
+                        body: "{}",
+                    }),
+                    proStatusSchema,
+                );
+
+                await publishStatus(status, signal);
+            });
+        } catch {
+            // The shared task exposes a safe error alongside the last saved status
+        }
     };
 
     /**
@@ -67,9 +118,10 @@ export const ProPanel = (): ReactElement => {
         productKey: string,
         replacePending: boolean = false,
     ): Promise<void> => {
+        setAction("activate");
         setMessage("");
         try {
-            const status = await task.run(async (signal) => {
+            await task.run(async (signal) => {
                 if (!isSecureRecoveryOrigin(location.origin))
                     throw new ServiceRequestError(
                         400,
@@ -100,7 +152,7 @@ export const ProPanel = (): ReactElement => {
                 );
                 signal.throwIfAborted();
 
-                return serviceJson(
+                const status = await serviceJson(
                     await fetch("/_core/admin/pro/activate", {
                         method: "POST",
                         signal,
@@ -109,19 +161,8 @@ export const ProPanel = (): ReactElement => {
                     }),
                     proStatusSchema,
                 );
-            });
-            await client.cancelQueries({ queryKey: proQueryKey });
-            await client.cancelQueries({
-                queryKey: instanceEntitlementsQueryKey,
-            });
-            task.ensureActive();
-            client.setQueryData(proQueryKey, status);
-            client.setQueryData(
-                instanceEntitlementsQueryKey,
-                confirmedEntitlements(status),
-            );
-            void client.invalidateQueries({
-                queryKey: instanceEntitlementsQueryKey,
+
+                await publishStatus(status, signal);
             });
             setMessage("Stash Pro activation confirmed.");
             void client.invalidateQueries({
@@ -169,7 +210,7 @@ export const ProPanel = (): ReactElement => {
                 <Button
                     variant="secondary"
                     disabled={query.isFetching}
-                    onClick={refresh}
+                    onClick={() => void query.refetch()}
                 >
                     Try again
                 </Button>
@@ -232,11 +273,32 @@ export const ProPanel = (): ReactElement => {
                     ) : (
                         <ProStatusSummary
                             status={status}
-                            error={query.error}
-                            refreshing={query.isFetching}
+                            error={
+                                (action === "check" && task.error) ||
+                                query.error
+                            }
+                            checking={action === "check" && task.busy}
                             busy={task.busy}
-                            refresh={refresh}
+                            check={check}
+                        />
+                    )}
+
+                    {/* Keep the form mounted when the offer gives way to a pending or failed result */}
+                    {status.state !== "active" && (
+                        <ProActivation
+                            configured={status.instanceId !== null}
+                            busy={task.busy}
                             activate={activate}
+                            trigger={
+                                <Button
+                                    variant="secondary"
+                                    size="lg"
+                                    className="mt-4 w-full justify-center"
+                                    icon={<IconKey aria-hidden="true" />}
+                                >
+                                    Enter product key
+                                </Button>
+                            }
                         />
                     )}
                 </div>
@@ -247,12 +309,6 @@ export const ProPanel = (): ReactElement => {
                     {message}
                 </p>
             )}
-
-            {/* <ProActivation
-                busy={task.busy}
-                activate={activate}
-                configured={status.instanceId !== null}
-            /> */}
 
             <WhatsIncluded />
         </div>

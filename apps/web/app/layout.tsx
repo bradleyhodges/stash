@@ -27,7 +27,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             data-scroll-behavior="smooth"
             className={cn(
                 fonts,
-                "typeset typeset-app bg-kumo-base size-full overflow-x-hidden scroll-smooth",
+                "typeset typeset-app size-full overflow-x-hidden scroll-smooth bg-kumo-base",
             )}
             suppressHydrationWarning
         >
@@ -36,7 +36,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             </head>
             <body
                 className={cn(
-                    "bg-kumo-base relative size-full",
+                    "relative size-full bg-kumo-base",
                     font.inter.className,
                 )}
             >

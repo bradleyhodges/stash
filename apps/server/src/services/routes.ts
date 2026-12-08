@@ -32,6 +32,7 @@ const PRO_HTTP_STATUS = new Map<ProErrorCode, number>([
     ["activation_pending", 409],
     ["credential_recipient_expired", 409],
     ["busy", 409],
+    ["not_activated", 409],
     ["rate_limited", 429],
     ["retry_deferred", 429],
     ["invalid_license", 422],
@@ -55,7 +56,10 @@ interface ServiceRoutesOptions {
         ReturnType<typeof createBackupService>,
         "settings" | "list" | "updateSettings" | "recoveryKey" | "download"
     >;
-    pro: Pick<ReturnType<typeof createProService>, "getStatus" | "activate">;
+    pro: Pick<
+        ReturnType<typeof createProService>,
+        "getStatus" | "activate" | "refreshEntitlement"
+    >;
     actor(request: FastifyRequest): string;
     authorizeAction(actor: string, action: ServiceAction): Promise<void>;
 }
@@ -227,6 +231,31 @@ export const serviceRoutes = (
             async (_request, reply) => {
                 try {
                     return await options.pro.getStatus();
+                } catch (error) {
+                    return failure(error, reply);
+                }
+            },
+        );
+        app.post(
+            "/pro/check",
+            {
+                bodyLimit: SERVICE_BODY_LIMIT_BYTES,
+                handlerTimeout: SERVICE_HANDLER_TIMEOUT_MS,
+                onRequest: markPrivate,
+            },
+            async (request, reply) => {
+                try {
+                    // Record the administrator action before checking the installed credential
+                    await options.authorizeAction(
+                        options.actor(request),
+                        "pro_check",
+                    );
+
+                    return await requestOperation(request, reply, (signal) =>
+                        options.pro.refreshEntitlement(signal, {
+                            manual: true,
+                        }),
+                    );
                 } catch (error) {
                     return failure(error, reply);
                 }

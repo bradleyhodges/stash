@@ -1,13 +1,11 @@
 import dayjs from "@repo/dayjs";
 import { Button } from "@repo/design-system/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
-import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowUpRight,
     IconBook,
     IconCheck,
     IconCloudKey,
-    IconKey,
     IconRefresh,
 } from "@tabler/icons-react";
 import type { ReactElement } from "react";
@@ -15,7 +13,6 @@ import type { ProStatus } from "@/lib/instance-services/contracts";
 import { issueMessage, serviceMessage } from "@/lib/instance-services/errors";
 import { Status } from "../../../wealth/shared/status";
 import { TextLink } from "../../../wealth/shared/text-link";
-import { type ActivationFormProps, ProActivation } from "./activation";
 
 const INSTANCES_URL = "https://usestash.net/account/instances";
 const BILLING_URL = "https://usestash.net/account/billing";
@@ -34,31 +31,29 @@ type StatusDate = { id: string; label: string; value: string | null };
 type SummaryProps = {
     status: ProStatus;
     error?: Error | null;
-    refreshing: boolean;
+    checking: boolean;
     busy: boolean;
-    refresh: () => void;
-    activate: ActivationFormProps["activate"];
+    check: () => Promise<void>;
 };
 
 /**
- * Shows the entitlement check state, subscription status and available activation or
- * recovery actions.
+ * Shows the entitlement check state, subscription status and recovery information.
  *
  * @param props - The latest status, pending flags and entitlement actions.
  */
 export const ProStatusSummary = ({
     status,
     error,
-    refreshing,
+    checking,
     busy,
-    refresh,
-    activate,
+    check,
 }: SummaryProps): ReactElement => {
     const state = STATES[status.state];
     const trial = status.subscriptionStatus === "trialing";
     const isLicenseRevoked = status?.issue?.code === "license_revoked";
     const isExpiredLicense = status?.issue?.code === "invalid_license";
     const interrupted = status.state === "pending" || status.state === "issue";
+    const confirmedAt = status.lastConfirmedAt;
 
     // Retain useful historical information without presenting it as a fresh check
     // Keep completed checks, scheduled retries and subscription dates individually labelled
@@ -72,7 +67,7 @@ export const ProStatusSummary = ({
                 : isExpiredLicense
                   ? "Expired after"
                   : "Last working",
-            value: status.lastConfirmedAt,
+            value: confirmedAt,
         },
     ];
 
@@ -116,7 +111,7 @@ export const ProStatusSummary = ({
                         <span className="block w-full p-4">
                             <span className="font-semibold">
                                 {isLicenseRevoked
-                                    ? `This instance's stored Pro license ${dates.find((date) => date.id === "confirmed")?.value ? `was revoked ${dayjs(dates.find((date) => date.id === "confirmed")?.value).fromNow()}` : "has been revoked"}.`
+                                    ? `This instance's stored Pro license ${confirmedAt ? `was revoked ${dayjs(Date.parse(confirmedAt)).fromNow()}` : "has been revoked"}.`
                                     : "Your Stash Pro subscription failed to renew."}
                             </span>{" "}
                             Remote services check your license on each request,
@@ -160,8 +155,7 @@ export const ProStatusSummary = ({
 
             {status.state === "pending" && (
                 <p className="text-sm text-kumo-subtle">
-                    Check the saved status before trying the same product key
-                    again.
+                    Check the licence before trying the same product key again.
                 </p>
             )}
 
@@ -173,82 +167,51 @@ export const ProStatusSummary = ({
             )}
 
             <dl className="space-y-2 text-sm">
-                {dates.map(({ id, label, value }: StatusDate) =>
-                    value ? (
-                        isLicenseRevoked && id === "confirmed" ? null : (
-                            <div
-                                key={id}
-                                className="flex flex-wrap justify-between gap-x-3 gap-y-1"
-                            >
-                                <dt className="text-muted-foreground">
-                                    {label}
-                                </dt>
+                {dates.map(({ id, label, value }: StatusDate) => {
+                    if (!value || (isLicenseRevoked && id === "confirmed"))
+                        return null;
 
-                                <dd className="tabular-nums">
-                                    {id === "checked" ||
-                                    !dayjs(value).isBefore(
-                                        dayjs().subtract(1, "month"),
-                                    ) ? (
-                                        <Timestamp value={value}>
-                                            {dayjs(value).fromNow()}
-                                        </Timestamp>
-                                    ) : (
-                                        <Timestamp
-                                            value={value}
-                                            preset="dateTime"
-                                        />
-                                    )}
-                                </dd>
-                            </div>
-                        )
-                    ) : null,
-                )}
+                    // Preserve Core's UTC offset before passing the timestamp to Day.js
+                    const instant = dayjs(Date.parse(value));
+                    const relative =
+                        id === "checked" ||
+                        !instant.isBefore(dayjs().subtract(1, "month"));
+
+                    return (
+                        <div
+                            key={id}
+                            className="flex flex-wrap justify-between gap-x-3 gap-y-1"
+                        >
+                            <dt className="text-muted-foreground">{label}</dt>
+
+                            <dd className="tabular-nums">
+                                {relative ? (
+                                    <Timestamp value={value}>
+                                        {instant.fromNow()}
+                                    </Timestamp>
+                                ) : (
+                                    <Timestamp
+                                        value={value}
+                                        preset="dateTime"
+                                    />
+                                )}
+                            </dd>
+                        </div>
+                    );
+                })}
             </dl>
 
-            <div className="flex flex-row items-center gap-2">
-                <Button
-                    variant={isLicenseRevoked ? "tertiary" : "primary"}
-                    size="lg"
-                    className={cn(
-                        "justify-center",
-                        isLicenseRevoked ? "w-1/3 px-0!" : "w-full",
-                    )}
-                    icon={<IconRefresh className="size-4" aria-hidden="true" />}
-                    loading={refreshing}
-                    disabled={busy}
-                    onClick={refresh}
-                >
-                    {refreshing
-                        ? "Checking…"
-                        : isLicenseRevoked
-                          ? "Re-check"
-                          : "Check now"}
-                </Button>
-
-                {isLicenseRevoked && (
-                    <ProActivation
-                        trigger={
-                            <Button
-                                variant="primary"
-                                size="lg"
-                                disabled={busy}
-                                className="w-2/3 justify-center font-semibold"
-                                icon={
-                                    <IconKey
-                                        className="-ml-2 size-4"
-                                        aria-hidden="true"
-                                    />
-                                }
-                            >
-                                Enter product key
-                            </Button>
-                        }
-                        configured={false}
-                        busy={busy}
-                        activate={activate}
-                    />
-                )}
-            </div>
+            <Button
+                variant={isLicenseRevoked ? "tertiary" : "primary"}
+                size="lg"
+                className="w-full justify-center"
+                icon={<IconRefresh className="size-4" aria-hidden="true" />}
+                loading={checking}
+                disabled={busy}
+                onClick={() => void check()}
+            >
+                {checking ? "Checking…" : "Check now"}
+            </Button>
 
             <TextLink
                 href={isExpiredLicense ? BILLING_URL : INSTANCES_URL}

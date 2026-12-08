@@ -55,8 +55,13 @@
     }
 
     [data-slot="dialog-content"] {
-        @apply shadow-xl;
-
+        --tw-shadow:
+            0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)),
+            0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+        box-shadow:
+            var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+            var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+            var(--tw-shadow);
         transition:
             transform 200ms ease-in-out 100ms,
             opacity 180ms ease-out,
@@ -64,9 +69,14 @@
     }
 
     [data-nested-dialog-open] {
-        @apply opacity-50 shadow-2xl;
-        filter: blur(12px);
+        @apply opacity-50;
 
+        --tw-shadow: 0 25px 50px -12px var(--tw-shadow-color, rgb(0 0 0 / 0.25));
+        box-shadow:
+            var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+            var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+            var(--tw-shadow);
+        filter: blur(12px);
         transform: scale(calc(1 - var(--nested-dialogs) * 0.1))
             translateY(calc(var(--nested-dialogs) * -10px));
         transition:

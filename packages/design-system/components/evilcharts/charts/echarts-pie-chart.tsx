@@ -24,6 +24,7 @@ import {
     tooltipRow,
     tooltipVariantClass,
 } from "@repo/design-system/components/evilcharts/ui/echarts-tooltip";
+import type { TooltipComponentFormatterCallbackParams } from "echarts";
 import { PieChart, type PieSeriesOption } from "echarts/charts";
 import {
     TooltipComponent,
@@ -53,12 +54,17 @@ import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 // existing consumers/examples keep importing them from the chart module.
 export type {
     ChartConfig,
+    EChartsOption,
     EChartsRenderer,
     LegendVariant,
+    TooltipComponentFormatterCallbackParams,
+    TooltipComponentOption,
     TooltipPosition,
     TooltipRoundness,
     TooltipVariant,
 };
+
+export type TooltipFormatter = NonNullable<TooltipComponentOption["formatter"]>;
 
 // Modular registration keeps the bundle lean — only the pieces this chart needs.
 // A pie has no coordinate system, so there is no GridComponent and no axes; the

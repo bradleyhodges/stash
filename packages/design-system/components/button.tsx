@@ -120,6 +120,7 @@ export const Button = ({
                 "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none",
                 animate && "motion-safe:enabled:active:scale-[0.96]",
                 "font-semibold tracking-[0.005em] will-change-transform",
+                "group/button",
                 className,
             )}
             disabled={loading || disabled}
@@ -139,7 +140,14 @@ export const Button = ({
             {loading ? (
                 <Spinner size={size === "lg" ? 16 : 14} />
             ) : (
-                <IconSlot icon={IconComponent} />
+                <IconSlot
+                    icon={IconComponent}
+                    className={cn(
+                        "size-4",
+                        variant === "primary" &&
+                            "opacity-50 transition-opacity duration-200 ease-in-out group-hover/button:opacity-100 motion-reduce:transition-none",
+                    )}
+                />
             )}
 
             {children != null && <span className="contents">{children}</span>}
@@ -241,14 +249,24 @@ export const LinkButton = ({
 /** Renders Tabler components alongside ready-to-render React nodes. */
 const IconSlot = ({
     icon,
+    className,
+    ...props
 }: {
     icon?: Icon | React.ReactNode;
+    className?: string;
+    props?: React.SVGProps<SVGSVGElement>;
 }): React.ReactNode => {
     if (!isIconComponent(icon)) return icon;
 
     const IconComponent = icon;
 
-    return <IconComponent />;
+    return (
+        <IconComponent
+            data-slot="icon"
+            className={cn("size-4", className)}
+            {...props}
+        />
+    );
 };
 
 const isIconComponent = (icon: Icon | React.ReactNode): icon is Icon =>

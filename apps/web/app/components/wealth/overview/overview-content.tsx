@@ -214,41 +214,6 @@ export const OverviewContent = (): ReactElement => {
     );
 };
 
-/**
- * Whether a query has finished its first attempt, successfully or not.
- *
- * @param query - The query's data and error.
- * @returns True once the query has data or has failed.
- */
-const settled = (query: { data?: unknown; error?: Error | null }) =>
-    query.data !== undefined || !!query.error;
-
-type OverviewReport<T> = {
-    data: T | undefined;
-    error: Error | null;
-    status: { loading: boolean; failed: boolean };
-};
-
-/**
- * Reads the report for the active currency, keeping cached data usable during a failed refresh.
- *
- * @param query - The report and any query error.
- * @param currency - The currency required for dashboard comparisons.
- */
-const readReport = <T extends { currency: string }>(
-    query: { data: T | undefined; error: Error | null },
-    currency: string,
-): OverviewReport<T> => {
-    const data = query.data?.currency === currency ? query.data : undefined;
-    const error = data ? null : query.error;
-
-    return {
-        data,
-        error,
-        status: { loading: !data && !error, failed: !!error },
-    };
-};
-
 type PulseMetric<T> = OverviewReport<never>["status"] & { value: T | null };
 type OverviewActivity = {
     current: OverviewReport<
@@ -262,7 +227,7 @@ type OverviewActivity = {
 };
 
 /** Compares available bank activity and attaches the originating query's state to each pulse value. */
-const overviewActivity = (
+export const overviewActivity = (
     flows: ReturnType<typeof useOverviewFlows>,
     currency: string,
     cash: number,
@@ -306,5 +271,40 @@ const overviewActivity = (
         },
         savings: { value: savings, ...baseline.status },
         buffer: { value: buffer, ...baseline.status },
+    };
+};
+
+/**
+ * Whether a query has finished its first attempt, successfully or not.
+ *
+ * @param query - The query's data and error.
+ * @returns True once the query has data or has failed.
+ */
+const settled = (query: { data?: unknown; error?: Error | null }) =>
+    query.data !== undefined || !!query.error;
+
+type OverviewReport<T> = {
+    data: T | undefined;
+    error: Error | null;
+    status: { loading: boolean; failed: boolean };
+};
+
+/**
+ * Reads the report for the active currency, keeping cached data usable during a failed refresh.
+ *
+ * @param query - The report and any query error.
+ * @param currency - The currency required for dashboard comparisons.
+ */
+const readReport = <T extends { currency: string }>(
+    query: { data: T | undefined; error: Error | null },
+    currency: string,
+): OverviewReport<T> => {
+    const data = query.data?.currency === currency ? query.data : undefined;
+    const error = data ? null : query.error;
+
+    return {
+        data,
+        error,
+        status: { loading: !data && !error, failed: !!error },
     };
 };
