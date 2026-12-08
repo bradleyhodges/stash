@@ -51,7 +51,7 @@ export const BudgetPage = async (): Promise<JSX.Element> => {
                         <BudgetTabsAside />
                     </div>
 
-                    <BudgetOverviewPanel />
+                    <BudgetOverviewPanel categoryIcons={categoryIcons} />
 
                     <BudgetItemsPanel categoryIcons={categoryIcons} />
                 </UrlTabs>

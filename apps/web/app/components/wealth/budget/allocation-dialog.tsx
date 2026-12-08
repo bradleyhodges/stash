@@ -9,7 +9,7 @@ import {
 import { createPublicId } from "@repo/shared/records/identifiers";
 import { recordHref } from "@repo/shared/records/links";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
-import type { JSX } from "react";
+import type { JSX, ReactElement } from "react";
 import { useRef, useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { AccountSelectField } from "../forms/account-select-field";
@@ -33,6 +33,7 @@ export const AllocationDialog = ({
     preset = "custom",
     goalId,
     compact = false,
+    trigger = allocationTrigger(allocation, preset, goalId, compact),
     ...control
 }: {
     plan: AllocationPlan;
@@ -40,6 +41,7 @@ export const AllocationDialog = ({
     preset?: SavingsAllocation["preset"];
     goalId?: string;
     compact?: boolean;
+    trigger?: ReactElement;
 } & EntryDialogControl): JSX.Element => {
     const save = useBudgetPlanCommand();
     const draftId = useRef("");
@@ -93,7 +95,7 @@ export const AllocationDialog = ({
                 draftId.current =
                     allocation?.id ?? createPublicId("allocation");
             }}
-            trigger={allocationTrigger(allocation, preset, goalId, compact)}
+            trigger={trigger}
             onSubmit={(form, requestId) =>
                 save({
                     action: "allocation.save",

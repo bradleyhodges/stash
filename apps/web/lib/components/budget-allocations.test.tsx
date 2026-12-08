@@ -17,8 +17,9 @@ import {
 import { AllocationDialog } from "../../app/components/wealth/budget/allocation-dialog";
 import { BudgetSavings } from "../../app/components/wealth/budget/allocation-list";
 import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/items/assignment-dialog";
-import { BudgetInsights } from "../../app/components/wealth/budget/overview/insights";
+import { BudgetBreakdown } from "../../app/components/wealth/budget/overview/breakdown";
 import { BudgetPayday } from "../../app/components/wealth/budget/overview/payday";
+import { BudgetSavingsGoals } from "../../app/components/wealth/budget/overview/savings";
 import { GoalFunding } from "../../app/components/wealth/goals/funding";
 import { money } from "../wealth/format";
 
@@ -259,7 +260,7 @@ async function submit() {
 
 describe("budget allocation workflow", () => {
     it.each(["AUD", "NZD", "USD"])(
-        "renders %s balances, breakdowns, payday routing and goal contributions without mixing currencies",
+        "renders %s breakdowns, payday routing and goal contributions without mixing currencies",
         async (currency) => {
             const current = currencyPlan(currency);
             const currentGoal = current.goals.find(
@@ -269,36 +270,32 @@ describe("budget allocation workflow", () => {
             await act(async () =>
                 root.render(
                     <>
-                        <BudgetInsights
+                        <BudgetBreakdown
                             plan={current}
-                            balanceHeading={<h2>Balance</h2>}
-                            breakdownHeading={<h2>Breakdown</h2>}
+                            heading={<h2>Breakdown</h2>}
                         />
-                        <BudgetPayday
-                            plan={current}
-                            heading={<h2>Payday</h2>}
-                        />
-                        <BudgetSavings
-                            plan={current}
-                            heading={<h2>Savings</h2>}
-                        />
+
+                        <BudgetPayday plan={current} />
+
+                        <BudgetSavingsGoals plan={current} />
+
                         <GoalFunding plan={current} goal={currentGoal} />
                     </>,
                 ),
             );
-            expect(container.textContent).toContain(money(4000, currency));
+            expect(container.textContent).toContain(money(1846.15, currency));
             expect(container.textContent).toContain(
-                `Planned expenses ${money(500, currency)}`,
+                `${currency} bills${money(500, currency)}`,
             );
             expect(container.textContent).toContain(
                 `${money(250, currency)} planned each month`,
             );
             expect(container.textContent).toContain(
-                `Emergency fund ${money(115.38, currency)}`,
+                `Emergency fund${money(115.38, currency)}`,
             );
             expect(container.textContent).toContain("Keep here");
             expect(container.textContent).toContain(
-                `excluded from this ${currency} summary`,
+                `This transfer plan includes ${currency} only`,
             );
             for (const other of ["AUD", "NZD", "USD"].filter(
                 (code) => code !== currency,
@@ -403,11 +400,7 @@ describe("budget allocation workflow", () => {
         expect(command.allocation.id).not.toBe(command.requestId);
     });
     it("retains the chosen account and text goal identity when editing a masked amount", async () => {
-        await act(async () =>
-            root.render(
-                <AllocationDialog plan={plan} allocation={allocation} />,
-            ),
-        );
+        await act(async () => root.render(<BudgetSavingsGoals plan={plan} />));
         await click("Edit Emergency fund allocation");
         const amount =
             document.querySelector<HTMLInputElement>('[name="amount"]');
@@ -448,21 +441,21 @@ describe("budget allocation workflow", () => {
         await act(async () =>
             root.render(
                 <>
-                    <BudgetPayday
-                        plan={plan}
-                        heading={<h2>When your income arrives</h2>}
-                    />
+                    <BudgetPayday plan={plan} />
+
                     <GoalFunding plan={plan} goal={goal} />
                 </>,
             ),
         );
         expect(container.textContent).toContain("Keep here");
         expect(container.textContent).toContain("Transfer");
-        expect(container.textContent).toContain("All sources, each fortnight");
+        expect(container.textContent).toContain("All income");
+        expect(container.textContent).toContain("Fortnightly");
         expect(container.textContent).toContain("$1,500.00");
-        expect(container.textContent).toContain("Emergency fund $115.38");
+        expect(container.textContent).toContain("Emergency fund$115.38");
         expect(container.textContent).toContain("$250.00 planned each month");
         expect(container.textContent).toContain("Savings account");
-        expect(container.textContent).toContain("Suggested transfers only");
+        await click("About Payday plan");
+        expect(document.body.textContent).toContain("Suggested transfers only");
     });
 });
