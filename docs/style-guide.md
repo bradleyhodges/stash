@@ -169,7 +169,7 @@ specifies a system monospace stack. The stylesheet also imports Typekit CSS.
 | `text-sm`   | 13px / ~15.3px                                 | Field labels and metric labels. Hints can add `leading-5` for wrapped text.                                           |
 | `text-base` | 14px / 20px                                    | Standard Kumo button, workspace description and section title                                                         |
 | `text-lg`   | 16px / 20px                                    | [Overview balance sheet](../apps/web/app/components/wealth/overview/balance-sheet.tsx) subtotals                      |
-| `text-xl`   | 20px / 28px                                    | [Budget progress tiles](../apps/web/app/components/wealth/budget/progress-tiles.tsx) values                           |
+| `text-xl`   | 20px / 28px                                    | [Budget progress tiles](../apps/web/app/components/wealth/budget/items/progress-tiles.tsx) values                     |
 | `text-2xl`  | 24px / 32px                                    | Workspace title and metric values, both with `leading-tight`                                                          |
 | `text-3xl`  | 30px / 36px                                    | [Asset card summary](../apps/web/app/components/wealth/assets/asset-card-summary.tsx) value                           |
 | `text-4xl`  | 36px / 40px                                    | [Net worth hero](../apps/web/app/components/wealth/overview/net-worth-hero.tsx) value below `sm`, with `leading-none` |

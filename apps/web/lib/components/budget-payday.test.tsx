@@ -9,7 +9,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { BudgetPayday } from "../../app/components/wealth/budget/payday";
+import { BudgetPayday } from "../../app/components/wealth/budget/overview/payday";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" } },

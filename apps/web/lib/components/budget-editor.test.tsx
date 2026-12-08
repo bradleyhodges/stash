@@ -16,10 +16,9 @@ import {
     it,
     vi,
 } from "vitest";
-
-import { BudgetGridRowActions } from "../../app/components/wealth/budget/grid-row-actions";
-import { BudgetItems } from "../../app/components/wealth/budget/items";
-import { BudgetItemsPanel } from "../../app/components/wealth/budget/items-panel";
+import { BudgetItemsPanel } from "../../app/components/wealth/budget/items";
+import { BudgetItems } from "../../app/components/wealth/budget/items/editor";
+import { BudgetGridRowActions } from "../../app/components/wealth/budget/items/grid-row-actions";
 import {
     BudgetPlanProvider,
     useBudgetEditor,

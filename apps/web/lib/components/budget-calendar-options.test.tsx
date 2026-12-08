@@ -5,8 +5,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { BudgetItemDialog } from "../../app/components/wealth/budget/item-dialog";
-import { BudgetLinkedItem } from "../../app/components/wealth/budget/linked-item";
+import { BudgetItemDialog } from "../../app/components/wealth/budget/items/item-dialog";
+import { BudgetLinkedItem } from "../../app/components/wealth/budget/items/linked-item";
 import {
     BudgetPlanProvider,
     useBudgetEditor,

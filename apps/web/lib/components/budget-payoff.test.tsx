@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { BudgetItemDialog } from "../../app/components/wealth/budget/item-dialog";
+import { BudgetItemDialog } from "../../app/components/wealth/budget/items/item-dialog";
 import { createBudgetDraft } from "../wealth/budget-editor";
 
 vi.mock("@repo/design-system/fonts", () => ({

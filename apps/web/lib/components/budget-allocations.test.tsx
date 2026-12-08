@@ -16,9 +16,9 @@ import {
 
 import { AllocationDialog } from "../../app/components/wealth/budget/allocation-dialog";
 import { BudgetSavings } from "../../app/components/wealth/budget/allocation-list";
-import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/assignment-dialog";
-import { BudgetInsights } from "../../app/components/wealth/budget/insights";
-import { BudgetPayday } from "../../app/components/wealth/budget/payday";
+import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/items/assignment-dialog";
+import { BudgetInsights } from "../../app/components/wealth/budget/overview/insights";
+import { BudgetPayday } from "../../app/components/wealth/budget/overview/payday";
 import { GoalFunding } from "../../app/components/wealth/goals/funding";
 import { money } from "../wealth/format";
 
