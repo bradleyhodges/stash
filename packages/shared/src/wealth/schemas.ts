@@ -106,7 +106,12 @@ const vehicleDetails = z.strictObject({
     registrationBudgetId: id.nullable(),
     insuranceBudgetId: id.nullable(),
     servicingBudgetId: id.nullable(),
-    image: optionalText(16_384),
+    // Saved data URLs can exceed the size accepted for new image input
+    image: z
+        .string()
+        .trim()
+        .transform((value) => value || null)
+        .nullable(),
 });
 
 const propertyDetails = z.strictObject({
@@ -134,7 +139,10 @@ const asset = z.strictObject({
     currentValue: money,
     valuationDate: date.nullable(),
     isPrimaryResidence: z.boolean(),
-    vehicle: vehicleDetails.partial().optional(),
+    vehicle: vehicleDetails
+        .extend({ image: optionalText(16_384) })
+        .partial()
+        .optional(),
     property: propertyDetails.partial().optional(),
     other: z
         .strictObject({

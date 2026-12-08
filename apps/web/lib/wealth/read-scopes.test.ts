@@ -12,6 +12,7 @@ vi.mock("@repo/database/server", () => ({
     createDatabaseClient: mocks.client,
 }));
 const { readWealth } = await import("@repo/database/wealth/read");
+const STORED_VEHICLE_IMAGE = `data:image/png;base64,${"AAAA".repeat(4_096)}`;
 const id = (value: number) => value.toString().padStart(26, "0");
 const date = "2026-10-18";
 const portfolioTables = [
@@ -64,7 +65,7 @@ async function fixture(failedTable?: string) {
                 average_annual_kms: null,
                 added_value_accessories: null,
                 condition: null,
-                image: "data:image/png;base64,c2FtcGxl",
+                image: STORED_VEHICLE_IMAGE,
             },
         ],
         holding: [1, 2].map((value) => ({
@@ -244,6 +245,7 @@ describe("wealth read scopes", () => {
             ["instance_config", ...portfolioTables, ...additionalTables].sort(),
         );
         expect(calls.every((call) => !/[a-z]\.\*/.test(call.sql))).toBe(true);
+        expect(state.assets[0].vehicle?.image).toBe(STORED_VEHICLE_IMAGE);
         expect(state.budgets).toHaveLength(1);
         expect(state.goals).toHaveLength(1);
         expect(state.trades[0].holdingName).toBe("Holding 1");
@@ -286,7 +288,7 @@ describe("wealth read scopes", () => {
             expect(scoped.summary).toEqual(all.summary);
             expect(scoped.summary.netWorth).toBe(130);
             expect(scoped.assets[0].vehicle?.image).toBe(
-                scope === "vehicles" ? all.assets[0].vehicle?.image : null,
+                scope === "vehicles" ? STORED_VEHICLE_IMAGE : null,
             );
             expect(scoped.holdings).toHaveLength(1);
             expect(scoped.pagination.holdings).toEqual({
