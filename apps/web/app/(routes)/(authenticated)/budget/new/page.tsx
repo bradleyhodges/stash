@@ -1,5 +1,5 @@
-import { BudgetPage } from "@/app/components/wealth/budget";
 import { BudgetDialog } from "@/app/components/wealth/budget/dialog";
+import BudgetPage from "../page";
 
 export { metadata } from "../page";
 
