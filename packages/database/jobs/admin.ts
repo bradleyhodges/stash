@@ -7,7 +7,7 @@ import { JobAccessError, type JobMetadata, type NextOccurrence } from "./types";
 interface RunRow {
     id: string;
     job_id: string;
-    trigger: "manual" | "scheduled";
+    trigger: "manual" | "scheduled" | "rule_change";
     status: string;
     requested_at: string;
     started_at: string | null;

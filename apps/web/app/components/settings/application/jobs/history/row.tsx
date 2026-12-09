@@ -37,6 +37,11 @@ import {
 import { mapJobSummaryItems } from "./summary-items";
 
 const LONG_RUNNING_JOB_THRESHOLD_MS = 5 * 60 * 1_000; // 5 minutes
+const TRIGGER_LABELS: Record<JobRun["trigger"], string> = {
+    manual: "Manual",
+    scheduled: "Scheduled",
+    rule_change: "Rule change",
+};
 
 /**
  * Displays job progress and results with timestamps in the account or viewer time zone.
@@ -306,7 +311,7 @@ export const JobHistoryRow = ({
                 className="col-start-1 row-start-3 text-sm xl:col-start-auto xl:row-start-auto"
                 data-slot="trigger-cell"
             >
-                {run.trigger === "manual" ? "Manual" : "Scheduled"}
+                {TRIGGER_LABELS[run.trigger]}
             </span>
 
             <span

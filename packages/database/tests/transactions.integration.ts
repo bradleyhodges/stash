@@ -6,6 +6,7 @@ import {
     type TransactionIdentity,
 } from "@repo/shared/budget-matching/types";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
+import { refreshBillMatchesInTransaction } from "../budget-matching/jobs";
 import {
     readBillMatchingProjectionInTransaction,
     readBillRulesInTransaction,
@@ -28,6 +29,7 @@ async function main() {
     try {
         try {
             await inTransaction(async (sql) => {
+                const signal = new AbortController().signal;
                 const user = `test-transactions-${randomUUID()}`,
                     other = `test-transactions-${randomUUID()}`;
                 for (const id of [user, other])
@@ -245,6 +247,7 @@ async function main() {
                     account_id: account.id,
                     name: "Fixture subscription",
                 });
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 const projection =
                     await readBillMatchingProjectionInTransaction(
                         sql,
@@ -261,6 +264,7 @@ async function main() {
                 const [{ id: nextId }] = await sql<
                     { id: string }[]
                 >`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at) values(${connection.id},${account.id},'fixture-next',${sql.json({ date: "2026-11-01", amount: { amount: -1999, currency: "AUD" }, status: "posted", description: "Fixture subscription payment", merchant_name: "Fixture subscription" })},now(),now()) returning id`;
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 const next = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,
@@ -632,6 +636,11 @@ const verifyBillAccountConditions = async (
             rule: { ...baseRule, ...conditions },
         });
 
+        await refreshBillMatchesInTransaction(
+            sql,
+            user,
+            new AbortController().signal,
+        );
         const projection = await readBillMatchingProjectionInTransaction(
             sql,
             user,
@@ -761,6 +770,14 @@ const verifyBillAccountConditions = async (
         "Transfer into spending account",
         "posted",
     );
+    const awaitingJob = await readMarch();
+    assert.equal(
+        awaitingJob.statuses.get(receivingRules[0].sourceKey)?.status,
+        "not_paid",
+    );
+
+    const signal = new AbortController().signal;
+    await refreshBillMatchesInTransaction(sql, user, signal);
     const firstImport = await readMarch();
     assert.equal(
         firstImport.statuses.get(receivingRules[0].sourceKey)?.status,
@@ -786,6 +803,8 @@ const verifyBillAccountConditions = async (
         "ANZ M-BANKING FUNDS TFER TRANSFER 718215 TO 013456987654321",
         "posted",
     );
+    await refreshBillMatchesInTransaction(sql, user, signal);
+    await refreshBillMatchesInTransaction(sql, user, signal);
     const complete = await readMarch();
     for (const [rule, amount] of [
         [receivingRules[0], 860.72],
@@ -799,6 +818,12 @@ const verifyBillAccountConditions = async (
             lastPaidDate: "2027-03-08",
         });
     }
+
+    assert.equal(
+        complete.links.size,
+        2,
+        "A retry and a newly paired debit each leave one match per repayment",
+    );
 };
 
 main().catch((error) => {

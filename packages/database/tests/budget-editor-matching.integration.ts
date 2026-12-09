@@ -4,6 +4,7 @@ import { budgetPlanCommandSchema } from "@repo/shared/budget/schemas";
 import { billMatchingCommandSchema } from "@repo/shared/budget-matching/schemas";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
 import { writeBudgetPlanInTransaction } from "../budget/write";
+import { refreshBillMatchesInTransaction } from "../budget-matching/jobs";
 import {
     readBillMatchingProjectionInTransaction,
     readBillRulesInTransaction,
@@ -21,7 +22,9 @@ const main = async (): Promise<void> => {
     try {
         try {
             await inTransaction(async (sql) => {
-                // Both native tables require RLS, private ACLs and CRUD access for the runtime
+                const signal = new AbortController().signal;
+
+                // The native tables require RLS, private ACLs and CRUD access for the runtime
                 const grants = await sql<
                     {
                         name: string;
@@ -35,17 +38,21 @@ const main = async (): Promise<void> => {
                             select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as permission
                             where permission.grantee = 0
                         ) as public_access,
-                        has_table_privilege(current_user, c.oid, 'SELECT')
-                            and has_table_privilege(current_user, c.oid, 'INSERT')
-                            and has_table_privilege(current_user, c.oid, 'UPDATE')
-                            and has_table_privilege(current_user, c.oid, 'DELETE') as runtime_access
+                        has_table_privilege('stash_app', c.oid, 'SELECT')
+                            and has_table_privilege('stash_app', c.oid, 'INSERT')
+                            and has_table_privilege('stash_app', c.oid, 'UPDATE')
+                            and has_table_privilege('stash_app', c.oid, 'DELETE') as runtime_access
                     from pg_class c join pg_namespace n on n.oid = c.relnamespace
                     where n.nspname = 'stash' and c.relkind = 'r'
-                        and c.relname in ('budget_editor_state', 'budget_matching_rule')
+                        and c.relname in ('budget_editor_state', 'budget_matching_rule', 'bill_payment_match')
                     order by c.relname`;
                 assert.deepEqual(
                     grants.map((grant) => grant.name),
-                    ["budget_editor_state", "budget_matching_rule"],
+                    [
+                        "bill_payment_match",
+                        "budget_editor_state",
+                        "budget_matching_rule",
+                    ],
                 );
                 for (const grant of grants)
                     assert.deepEqual(
@@ -374,6 +381,7 @@ const main = async (): Promise<void> => {
                         }),
                     /Selected payments/,
                 );
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 let projection = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,
@@ -450,6 +458,7 @@ const main = async (): Promise<void> => {
                         ],
                     },
                 });
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 const explicitProjection =
                     await readBillMatchingProjectionInTransaction(
                         sql,
@@ -595,6 +604,7 @@ const main = async (): Promise<void> => {
                 >`select name from stash.redbark_category where user_redbark_id=${connection} and stash.stash_transaction_category_available(${user},name) order by name limit 1`;
                 assert.ok(category);
                 await sql`insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer) values(${user},${connection},${account},${nextId},${category.name},'',true)`;
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 projection = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,
@@ -640,6 +650,7 @@ const main = async (): Promise<void> => {
                 const followingDay = new Date(Date.parse(finalDay) + 86400000)
                     .toISOString()
                     .slice(0, 10);
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 projection = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,

@@ -28,7 +28,6 @@ import { transactionIdentityInput } from "./inputs";
 import {
     allowsBillReceipts,
     compareBillTransactions,
-    createBillMatcher,
     isBillCharge,
     isEligibleBillSeed,
     matchesBillConditions,
@@ -41,7 +40,6 @@ const MILLISECONDS_PER_DAY = 86_400_000;
 const MAX_MATCHING_RULE_ROWS = 200;
 const MAX_CLASSIFIER_ROWS = 200;
 const MAX_ATTRIBUTION_ROWS = 10_000;
-const TRANSFER_PAIR_WINDOW_DAYS = 3;
 
 interface StoredRule {
     id: string;
@@ -203,71 +201,59 @@ export const readBillCharges = async (
     );
 };
 
-type ChargeRange = { from: string; to: string; rules: BillMatchingRule[] };
-
-type ChargeCandidate = {
-    transaction: Transaction;
-    manuallyAttributed: boolean;
-};
-
 /**
- * Streams eligible bill payments in calendar order across bounded keyset pages.
+ * Streams eligible bill payments across the owner's imported history in calendar order.
  *
  * @param sql - The active transaction.
  * @param user - The owner of the bank records.
- * @param selection - The reporting window and rules that define the candidates.
- * @param consume - The callback for each payment in order.
+ * @param rules - The active rules that define the candidates.
+ * @param signal - Cancels the scan between pages.
+ * @param consume - The callback for each batch of ready payments in order.
  */
 export const streamBillCharges = async (
     sql: SqlTransaction,
     user: string,
-    selection: ChargeRange,
-    consume: (candidate: ChargeCandidate) => void,
+    rules: BillMatchingRule[],
+    signal: AbortSignal,
+    consume: (charges: Transaction[]) => Promise<void>,
 ): Promise<void> => {
+    signal.throwIfAborted();
     const classifiers = await readClassifiers(sql, user);
-    const receiptRules = selection.rules.some(allowsBillReceipts);
 
-    // Find both sides of pairs even when the debit sits in a neighbouring reporting period
-    const transfers = selection.rules.some(usesBillTransfers)
-        ? await readBillTransfers(
-              sql,
-              user,
-              receiptRules
-                  ? shiftDay(selection.from, -TRANSFER_PAIR_WINDOW_DAYS)
-                  : selection.from,
-              receiptRules
-                  ? shiftDay(selection.to, TRANSFER_PAIR_WINDOW_DAYS)
-                  : selection.to,
-          )
+    // Find both sides of a pair even if Stash imported them on different pages
+    const transfers = rules.some(usesBillTransfers)
+        ? await readBillTransfers(sql, user)
         : undefined;
     const explicitRules = new Map<string, BillMatchingRule[]>();
 
     // Explicit anchors qualify independently of the conditions for new automatic matches
-    for (const rule of selection.rules)
+    for (const rule of rules)
         for (const seed of rule.seedTransactions) {
             const key = billTransactionKey(seed);
             explicitRules.set(key, [...(explicitRules.get(key) ?? []), rule]);
         }
 
     let after: ChargeCursor | undefined;
-    let pending: ChargeCandidate[] = [];
+    let pending: Transaction[] = [];
 
     /** Emits rows safe to order while retaining the calendar boundary for the next page. */
-    const flush = (before?: string): void => {
-        pending.sort((a, b) =>
-            compareBillTransactions(a.transaction, b.transaction),
-        );
-        const retained: ChargeCandidate[] = [];
+    const flush = async (before?: string): Promise<void> => {
+        pending.sort(compareBillTransactions);
+        const retained: Transaction[] = [];
+        const ready: Transaction[] = [];
         for (const candidate of pending) {
-            const { date } = candidate.transaction;
+            const { date } = candidate;
             if (before && date && date >= before) retained.push(candidate);
-            else consume(candidate);
+            else ready.push(candidate);
         }
         pending = retained;
+
+        if (ready.length) await consume(ready);
     };
 
     while (true) {
-        const page = await readChargePage(sql, user, { ...selection, after });
+        signal.throwIfAborted();
+        const page = await readChargePage(sql, user, { rules, after });
         for (const raw of page) {
             const row = shapeCharge(raw, classifiers, transfers?.destinations);
             const key = billTransactionKey(transactionIdentity(row));
@@ -277,34 +263,17 @@ export const streamBillCharges = async (
 
             if (
                 row.date &&
-                row.date >= selection.from &&
-                row.date < selection.to &&
-                (selection.rules.some((rule) =>
-                    matchesBillConditions(rule, row),
-                ) ||
+                (rules.some((rule) => matchesBillConditions(rule, row)) ||
                     explicitRules
                         .get(key)
                         ?.some((rule) => isEligibleBillSeed(rule, row)))
             )
-                pending.push({
-                    transaction: row,
-                    manuallyAttributed:
-                        raw.has_budget_attribution && isBillCharge(row),
-                });
+                pending.push(row);
         }
 
-        if (page.length < CHARGE_PAGE_SIZE) {
-            flush();
+        const last = page.at(-1);
+        if (page.length < CHARGE_PAGE_SIZE || !last?.date) return flush();
 
-            return;
-        }
-
-        const last = page[page.length - 1];
-        if (!last.date) {
-            flush();
-
-            return;
-        }
         after = {
             date: last.date,
             connectionId: last.user_redbark_id,
@@ -315,7 +284,7 @@ export const streamBillCharges = async (
         const rawDay = receiptDate(last.date.slice(0, 10));
 
         // Zoned timestamps can move to a neighbouring Perth day after sorting
-        if (rawDay) flush(shiftDay(rawDay, -2));
+        if (rawDay) await flush(shiftDay(rawDay, -2));
     }
 };
 
@@ -338,7 +307,7 @@ type BillPaymentWindow = {
     through: string;
 };
 
-/** Read-time projection automatically includes later imports without mutating provider records. */
+/** Reads saved automatic matches and current manual assignments in one snapshot. */
 export const readBillMatchingProjection = async (
     user: string,
     from: string,
@@ -388,13 +357,6 @@ export const readBillMatchingProjectionInTransaction = async (
     if (!rules.length && !assignments.size)
         return { links, statuses, sources, assignments, automaticPaymentDates };
 
-    const identities = rules
-        .filter((r) => r.intervalDays !== null)
-        .flatMap((r) => r.seedTransactions);
-    const seeds = identities.length
-        ? await readBillCharges(sql, user, { identities })
-        : [];
-
     // Include earlier payments for active budget rules without expanding the displayed totals
     const paymentStarts = new Map<string, string>();
     if (paymentWindow) {
@@ -405,13 +367,8 @@ export const readBillMatchingProjectionInTransaction = async (
         }
     }
 
-    // The matcher also needs prior seed history to evaluate conditions based on cadence
-    const earliest = [
-        from,
-        ...paymentStarts.values(),
-        ...seeds.flatMap((s) => s.date ?? []),
-    ].sort()[0];
-    const matcher = createBillMatcher(sources.map((source) => source.rule));
+    const earliest = [from, ...paymentStarts.values()].sort()[0];
+    const ruleById = new Map(rules.map((rule) => [rule.id, rule]));
     for (const rule of rules)
         statuses.set(rule.sourceKey, {
             status: "not_paid",
@@ -421,40 +378,35 @@ export const readBillMatchingProjectionInTransaction = async (
             lastPaidDate: null,
         });
 
-    await streamBillCharges(
-        sql,
-        user,
-        { from: earliest, to, rules },
-        ({ transaction: row, manuallyAttributed }) => {
-            const key = billTransactionKey(transactionIdentity(row));
-            const rule = matcher.match(row);
+    const payments = rules.length
+        ? await readStoredBillPayments(sql, user, earliest, to)
+        : [];
+    for (const payment of payments) {
+        const key = billTransactionKey(payment);
+        const rule = ruleById.get(payment.ruleId);
+        if (!rule || assignments.has(key)) continue;
 
-            // Advance the recurring matcher before applying a one-off assignment
-            if (!rule || !row.date || assignments.has(key)) return;
+        // Only automatic payments through the plan date can advance a schedule
+        const paymentStart = paymentStarts.get(rule.sourceKey);
+        if (
+            paymentWindow &&
+            paymentStart &&
+            payment.date >= paymentStart &&
+            payment.date <= paymentWindow.through
+        )
+            automaticPaymentDates.set(rule.sourceKey, payment.date);
 
-            // Only settled, automatically attributed payments through the plan date can move a schedule
-            const paymentStart = paymentStarts.get(rule.sourceKey);
-            if (
-                paymentWindow &&
-                paymentStart &&
-                row.date >= paymentStart &&
-                row.date <= paymentWindow.through &&
-                !manuallyAttributed
-            )
-                automaticPaymentDates.set(rule.sourceKey, row.date);
+        if (payment.date < from) continue;
+        const status = statuses.get(rule.sourceKey);
+        if (!status) continue;
 
-            if (row.date < from || row.date >= to) return;
-            links.set(key, rule);
-            const status = statuses.get(rule.sourceKey);
-            if (!status) return;
-            status.status = "paid";
-            status.transactionCount++;
-            status.amount =
-                Math.round((status.amount + Math.abs(row.amount ?? 0)) * 100) /
-                100;
-            status.lastPaidDate = row.date;
-        },
-    );
+        links.set(key, rule);
+        status.status = "paid";
+        status.transactionCount++;
+        status.amount =
+            Math.round((status.amount + payment.amount) * 100) / 100;
+        status.lastPaidDate = payment.date;
+    }
 
     // Count a manually assigned expense against its chosen budget once
     for (const { budgetId, transaction } of assignments.values()) {
@@ -483,6 +435,40 @@ export const readBillMatchingProjectionInTransaction = async (
     return { links, statuses, sources, assignments, automaticPaymentDates };
 };
 
+type StoredBillPayment = TransactionIdentity & {
+    ruleId: string;
+    date: string;
+    amount: number;
+};
+
+/** Reads job results for active bank records and gives live manual assignments precedence. */
+const readStoredBillPayments = async (
+    sql: SqlTransaction,
+    user: string,
+    from: string,
+    to: string,
+): Promise<StoredBillPayment[]> =>
+    sql<StoredBillPayment[]>`
+        select t.user_redbark_id as "connectionId", t.account_id as "accountId",
+            t.id as "transactionId", p.rule_id as "ruleId", p.paid_on as date, p.amount::float8 as amount
+        from stash.bill_payment_match p
+        join stash.redbark_transaction t on t.id=p.transaction_id and t.deleted_at is null
+        join stash.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id
+            and a."user"=p."user" and a.deleted_at is null
+        join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=p."user"
+        where p."user"=${user} and p.paid_on>=${from} and p.paid_on<${to}
+            and lower(t.status) in ('posted','booked')
+            and not exists (
+                select 1 from stash.transaction_annotation n
+                join stash.budget b on b.id=n.budget_id and b."user"=n."user"
+                    and b.deleted_at is null and b.direction='expense' and upper(b.currency)=upper(t.currency)
+                where n."user"=p."user" and n.user_redbark_id=t.user_redbark_id
+                    and n.account_id=t.account_id and n.transaction_id=t.id
+                    and not n.is_transfer and t.amount<0
+            )
+        order by p.paid_on, p.transaction_id
+    `;
+
 interface ChargeRow {
     id: string;
     user_redbark_id: string;
@@ -499,7 +485,6 @@ interface ChargeRow {
     category: string;
     note: string;
     manual: boolean;
-    has_budget_attribution: boolean;
     is_transfer: boolean;
 }
 /** Converts cached minor units without guessing the scale of an unknown currency. */
@@ -530,8 +515,6 @@ interface ChargeCursor {
 type ChargeSelection =
     | { identities: TransactionIdentity[] }
     | {
-          from: string;
-          to: string;
           rules: BillMatchingRule[];
           after?: ChargeCursor;
       };
@@ -618,7 +601,7 @@ const candidatePredicate = (
     );
 };
 
-/** Reads one stable page of owned, booked candidates by identity or date and rule scope. */
+/** Reads one stable page of owned, booked candidates by identity or rule scope. */
 const readChargePage = async (
     sql: SqlTransaction,
     user: string,
@@ -630,7 +613,7 @@ const readChargePage = async (
     const predicate =
         "identities" in selection
             ? sql`(t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(selection.identities.map(transactionIdentityInput))}::jsonb))`
-            : sql`t.date>=${shiftDay(selection.from, -2)} and t.date<${shiftDay(selection.to, 2)} and (${candidatePredicate(sql, selection.rules)})`;
+            : sql`t.date is not null and (${candidatePredicate(sql, selection.rules)})`;
 
     return sql<ChargeRow[]>`
         select t.id,t.user_redbark_id,t.account_id,t.date,t.description,
@@ -639,10 +622,6 @@ const readChargePage = async (
             coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,
             coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,
             n.transaction_id is not null as manual,
-            n.budget_id is not null and exists (
-                select 1 from stash.budget b where b.id=n.budget_id and b."user"=${user}
-                    and b.deleted_at is null and b.direction='expense' and upper(b.currency)=upper(t.currency)
-            ) as has_budget_attribution,
             coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer
         from stash.redbark_transaction t
         join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user}
@@ -672,16 +651,16 @@ type BillTransfers = {
  *
  * @param sql - The active database transaction.
  * @param user - The owner of both accounts in every returned transfer.
- * @param from - The first Perth calendar date to include.
- * @param to - The first Perth calendar date to exclude.
+ * @param from - The first Perth calendar date to include, if bounded.
+ * @param to - The first Perth calendar date to exclude, if bounded.
  *
  * @returns Destination accounts by debit identity and the receipt identities they cover.
  */
 const readBillTransfers = async (
     sql: SqlTransaction,
     user: string,
-    from: string,
-    to: string,
+    from?: string,
+    to?: string,
 ): Promise<BillTransfers> => {
     const pairs = await sql<
         (TransactionIdentity & {
@@ -693,7 +672,7 @@ const readBillTransfers = async (
         select out_connection as "connectionId", out_account as "accountId",
             out_id as "transactionId", in_account as "destinationId",
             in_connection as "receiptConnectionId", in_id as "receiptId"
-        from stash.stash_transaction_transfer_pairs(${user},${from}::date,${to}::date)
+        from stash.stash_transaction_transfer_pairs(${user},${from ?? null}::date,${to ?? null}::date)
     `;
 
     const destinations = new Map<string, string>();
