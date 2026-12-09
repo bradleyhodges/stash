@@ -1,15 +1,22 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
+    type BillMatchingRule,
     billTransactionKey,
     type TransactionIdentity,
 } from "@repo/shared/budget-matching/types";
 import { createPublicId, fromPublicId } from "@repo/shared/records/identifiers";
+import { refreshBillMatchesInTransaction } from "../budget-matching/jobs";
 import {
     readBillMatchingProjectionInTransaction,
     readBillRulesInTransaction,
 } from "../budget-matching/read";
-import { inTransaction, transactionClient } from "../transaction";
+import { writeBillMatchingInTransaction } from "../budget-matching/write";
+import {
+    inTransaction,
+    type Transaction,
+    transactionClient,
+} from "../transaction";
 import type { RecurringSuggestionWithEvidence } from "../transactions/types";
 import { writeTransactionInTransaction } from "../transactions/write";
 
@@ -22,6 +29,7 @@ async function main() {
     try {
         try {
             await inTransaction(async (sql) => {
+                const signal = new AbortController().signal;
                 const user = `test-transactions-${randomUUID()}`,
                     other = `test-transactions-${randomUUID()}`;
                 for (const id of [user, other])
@@ -239,6 +247,7 @@ async function main() {
                     account_id: account.id,
                     name: "Fixture subscription",
                 });
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 const projection =
                     await readBillMatchingProjectionInTransaction(
                         sql,
@@ -255,6 +264,7 @@ async function main() {
                 const [{ id: nextId }] = await sql<
                     { id: string }[]
                 >`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at) values(${connection.id},${account.id},'fixture-next',${sql.json({ date: "2026-11-01", amount: { amount: -1999, currency: "AUD" }, status: "posted", description: "Fixture subscription payment", merchant_name: "Fixture subscription" })},now(),now()) returning id`;
+                await refreshBillMatchesInTransaction(sql, user, signal);
                 const next = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,
@@ -471,6 +481,10 @@ async function main() {
                         ?.sourceKey,
                     matching[0].rule.sourceKey,
                 );
+                await verifyBillAccountConditions(sql, user, other, {
+                    id: account.id,
+                    connectionId: connection.id,
+                });
                 verified = true;
                 throw rollback;
             });
@@ -479,12 +493,339 @@ async function main() {
         }
         assert.ok(verified);
         console.log(
-            "Verified transaction rule ownership, missing receipt rejection and atomic retry-safe recurring budgets; fixtures rolled back.",
+            "Verified transaction rule ownership, bill account conditions and atomic retry-safe recurring budgets; fixtures rolled back.",
         );
     } finally {
         await db.end({ timeout: 1 });
     }
 }
+
+/**
+ * Verifies persistence and projection against real cached transfer legs.
+ *
+ * @param sql - The transaction that will roll back the fixtures.
+ * @param user - The owner of the expense and paying accounts.
+ * @param other - An unrelated owner whose account must be rejected.
+ * @param everyday - The owner's existing paying account.
+ */
+const verifyBillAccountConditions = async (
+    sql: Transaction,
+    user: string,
+    other: string,
+    everyday: { id: string; connectionId: string },
+): Promise<void> => {
+    /** Adds an account on a separate connection so pairing cannot rely on a shared bank. */
+    const addAccount = async (
+        owner: string,
+        name: string,
+    ): Promise<typeof everyday> => {
+        const [connection] = await sql<{ id: string }[]>`
+            insert into stash.user_redbark("user",remote_id)
+            values(${owner},${randomUUID()}) returning id
+        `;
+        const [account] = await sql<{ id: string }[]>`
+            insert into stash.redbark_account(remote_id,"user",user_redbark_id,name,currency)
+            values(${randomUUID()},${owner},${connection.id},${name},'AUD') returning id
+        `;
+
+        return { ...account, connectionId: connection.id };
+    };
+    const loan = await addAccount(user, "Home loan");
+    const joint = await addAccount(user, "Joint account");
+    const foreign = await addAccount(other, "Foreign account");
+
+    /** Records one bank posting and returns the full cached identity. */
+    const addPayment = async (
+        account: typeof everyday,
+        amount: number,
+        date: string,
+        description: string,
+        markTransfer = false,
+    ): Promise<TransactionIdentity> => {
+        const [payment] = await sql<{ id: string }[]>`
+            insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at)
+            values(${account.connectionId},${account.id},${randomUUID()},${sql.json(
+                {
+                    amount: { amount, currency: "AUD" },
+                    status: "posted",
+                    date,
+                    description,
+                },
+            )},now(),now()) returning id
+        `;
+        if (markTransfer)
+            await sql`
+                insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer)
+                values(${user},${account.connectionId},${account.id},${payment.id},'Groceries','',true)
+            `;
+
+        return {
+            accountId: account.id,
+            connectionId: account.connectionId,
+            transactionId: payment.id,
+        };
+    };
+
+    // The debit is on 1 February in Perth and its receipt is outside the projection
+    const debit = await addPayment(
+        everyday,
+        -25000,
+        "2027-01-31T18:30:00Z",
+        "TRANSFER 313131",
+        true,
+    );
+    await addPayment(loan, 25000, "2027-02-02", "TRANSFER 313131");
+    const ordinary = await addPayment(
+        joint,
+        -1300,
+        "2027-02-01",
+        "Card payment",
+    );
+
+    // Neither a foreign credit nor an ambiguous receipt confirms a tracked transfer
+    await addPayment(everyday, -12000, "2027-02-01", "TRANSFER 414141", true);
+    await addPayment(foreign, 12000, "2027-02-01", "TRANSFER 414141");
+    await addPayment(everyday, -10000, "2027-02-01", "TRANSFER 515151", true);
+    await addPayment(loan, 10000, "2027-01-29", "TRANSFER 515151");
+    await addPayment(everyday, -10000, "2027-01-26", "TRANSFER 515151", true);
+
+    const [budget] = await sql<{ id: string }[]>`
+        insert into stash.budget("user",name,direction,amount,currency,frequency,next_due)
+        values(${user},'Home loan repayment','expense',250,'AUD','month','2027-02-01') returning id
+    `;
+    const baseRule: BillMatchingRule = {
+        id: fromPublicId("matching_rule", createPublicId("matching_rule")),
+        sourceKey: `budget:${budget.id}`,
+        name: "Home loan repayment",
+        enabled: true,
+        currency: "AUD",
+        merchantId: null,
+        merchantName: null,
+        amount: null,
+        amountTolerance: 0,
+        intervalDays: null,
+        intervalToleranceDays: 0,
+        descriptionKeywords: [],
+        seedTransactions: [],
+    };
+    for (const { conditions, payments, amount } of [
+        { conditions: { transfersOnly: true }, payments: [debit], amount: 250 },
+        {
+            conditions: { toAccountIds: [loan.id, joint.id] },
+            payments: [debit],
+            amount: 250,
+        },
+        {
+            conditions: { fromAccountIds: [joint.id, everyday.id] },
+            payments: [debit, ordinary],
+            amount: 263,
+        },
+        {
+            conditions: {
+                transfersOnly: true,
+                fromAccountIds: [joint.id],
+                toAccountIds: [loan.id],
+            },
+            payments: [],
+            amount: 0,
+        },
+    ]) {
+        await writeBillMatchingInTransaction(sql, user, {
+            action: "rule.save",
+            requestId: randomUUID(),
+            rule: { ...baseRule, ...conditions },
+        });
+
+        await refreshBillMatchesInTransaction(
+            sql,
+            user,
+            new AbortController().signal,
+        );
+        const projection = await readBillMatchingProjectionInTransaction(
+            sql,
+            user,
+            "2027-02-01",
+            "2027-02-02",
+        );
+        const saved = projection.sources.find(
+            ({ rule }) => rule.id === baseRule.id,
+        )?.rule;
+        assert.equal(saved?.transfersOnly, conditions.transfersOnly);
+        assert.deepEqual(saved?.fromAccountIds, conditions.fromAccountIds);
+        assert.deepEqual(saved?.toAccountIds, conditions.toAccountIds);
+
+        assert.deepEqual(
+            new Set(projection.links.keys()),
+            new Set(payments.map(billTransactionKey)),
+        );
+        const status = projection.statuses.get(baseRule.sourceKey);
+        assert.equal(status?.transactionCount, payments.length);
+        assert.equal(status?.amount, amount);
+    }
+
+    const suggestion = await writeBillMatchingInTransaction(sql, user, {
+        action: "suggest",
+        transactionIds: [debit],
+    });
+    assert.equal(suggestion.prefill?.amount, 275);
+    await assert.rejects(
+        () =>
+            writeBillMatchingInTransaction(sql, user, {
+                action: "rule.save",
+                requestId: randomUUID(),
+                rule: { ...baseRule, toAccountIds: [foreign.id] },
+            }),
+        /Choose available tracked accounts/,
+    );
+
+    // The consumer can import the receiving account's page before the funding account's page
+    const variable = await addAccount(user, "Variable home loan");
+    const [debt] = await sql<{ id: string }[]>`
+        insert into stash.liability("user",name,type,wealth_type,currency,start_balance,linked_account)
+        values(${user},'Variable home loan','loan','mortgage','AUD',150000,${variable.id}) returning id
+    `;
+    const receivingRules: BillMatchingRule[] = [
+        { ...baseRule, toAccountIds: [loan.id] },
+        {
+            ...baseRule,
+            id: fromPublicId("matching_rule", createPublicId("matching_rule")),
+            sourceKey: `liability:${debt.id}`,
+            name: "Variable home loan",
+            toAccountIds: [variable.id],
+        },
+    ];
+    for (const rule of receivingRules)
+        await writeBillMatchingInTransaction(sql, user, {
+            action: "rule.save",
+            requestId: randomUUID(),
+            rule,
+        });
+
+    /** Sends a bank posting through the same cache trigger used by the consumer. */
+    const importPosting = async (
+        account: typeof everyday,
+        id: string,
+        amount: number,
+        description: string,
+        status: string,
+    ): Promise<void> => {
+        const [bank] = await sql<
+            { source_account_id: string; account_id: string }[]
+        >`
+            select u.remote_id as source_account_id,a.remote_id as account_id
+            from stash.redbark_account a
+            join stash.user_redbark u on u.id=a.user_redbark_id
+            where a.id=${account.id}
+        `;
+        await sql`
+            insert into stash.redbark_resource(source_account_id,kind,scope_id,resource_id,payload,seen_cycle)
+            values(${bank.source_account_id},'transaction',${bank.account_id},${id},${sql.json(
+                {
+                    id,
+                    object: "transaction",
+                    account: bank.account_id,
+                    date: "2027-03-08",
+                    status,
+                    amount: { amount, currency: "AUD" },
+                    direction: amount > 0 ? "credit" : "debit",
+                    description,
+                    reference: null,
+                    extended_description: null,
+                },
+            )},${randomUUID()})
+            on conflict(source_account_id,kind,scope_id,resource_id)
+            do update set payload=excluded.payload,observed_at=now(),changed_at=now()
+        `;
+    };
+
+    const readMarch = () =>
+        readBillMatchingProjectionInTransaction(
+            sql,
+            user,
+            "2027-03-01",
+            "2027-04-01",
+        );
+    const initial = await readMarch();
+    for (const rule of receivingRules)
+        assert.equal(initial.statuses.get(rule.sourceKey)?.status, "not_paid");
+
+    await importPosting(
+        loan,
+        "txn_fixed_credit",
+        86072,
+        "ANZ M-BANKING TRANSFER 718215 FROM 123456789",
+        "posted",
+    );
+    await importPosting(
+        variable,
+        "txn_variable_credit",
+        33000,
+        "ANZ M-BANKING TRANSFER 718216 FROM 123456789",
+        "pending",
+    );
+    await importPosting(
+        joint,
+        "txn_funding",
+        119072,
+        "Transfer into spending account",
+        "posted",
+    );
+    const awaitingJob = await readMarch();
+    assert.equal(
+        awaitingJob.statuses.get(receivingRules[0].sourceKey)?.status,
+        "not_paid",
+    );
+
+    const signal = new AbortController().signal;
+    await refreshBillMatchesInTransaction(sql, user, signal);
+    const firstImport = await readMarch();
+    assert.equal(
+        firstImport.statuses.get(receivingRules[0].sourceKey)?.status,
+        "paid",
+        "A posted loan credit must pay the budget expense even before the outgoing leg is imported",
+    );
+    assert.equal(
+        firstImport.statuses.get(receivingRules[1].sourceKey)?.status,
+        "not_paid",
+    );
+
+    await importPosting(
+        variable,
+        "txn_variable_credit",
+        33000,
+        "ANZ M-BANKING TRANSFER 718216 FROM 123456789",
+        "posted",
+    );
+    await importPosting(
+        everyday,
+        "txn_fixed_debit",
+        -86072,
+        "ANZ M-BANKING FUNDS TFER TRANSFER 718215 TO 013456987654321",
+        "posted",
+    );
+    await refreshBillMatchesInTransaction(sql, user, signal);
+    await refreshBillMatchesInTransaction(sql, user, signal);
+    const complete = await readMarch();
+    for (const [rule, amount] of [
+        [receivingRules[0], 860.72],
+        [receivingRules[1], 330],
+    ] as const) {
+        assert.deepEqual(complete.statuses.get(rule.sourceKey), {
+            status: "paid",
+            ruleId: rule.id,
+            transactionCount: 1,
+            amount,
+            lastPaidDate: "2027-03-08",
+        });
+    }
+
+    assert.equal(
+        complete.links.size,
+        2,
+        "A retry and a newly paired debit each leave one match per repayment",
+    );
+};
+
 main().catch((error) => {
     console.error(
         error instanceof assert.AssertionError

@@ -623,6 +623,11 @@ async function presentFeed(
         return {
             ...transaction,
             anchorId: `transaction-${digest}`,
+            ...(account &&
+                transaction.amount !== null &&
+                transaction.amount < 0 && {
+                    transferDestinationAccountId: account.id,
+                }),
             ...(row.transfer_counterpart_id && {
                 transfer: {
                     direction:

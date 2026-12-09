@@ -1,13 +1,14 @@
 "use client";
 
 import {
-    isBillCharge,
+    isEligibleBillSeed,
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
 import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import {
+    type BillAccountConditions,
     type BillConditions,
     billTransactionKey,
     MAX_BILL_MATCHING_PAYMENTS,
@@ -55,6 +56,7 @@ const selectionLimitMessage = `Choose up to ${MAX_BILL_MATCHING_PAYMENTS} paymen
  */
 export const BillTransactionPicker = ({
     currency,
+    accountConditions,
     initial = [],
     initialIdentities = [],
     onSelect,
@@ -62,6 +64,7 @@ export const BillTransactionPicker = ({
     triggerClassName,
 }: {
     currency: string;
+    accountConditions?: BillAccountConditions;
     initial?: Transaction[];
     initialIdentities?: TransactionIdentity[];
     onSelect: (
@@ -218,7 +221,7 @@ export const BillTransactionPicker = ({
             )}
 
             <PaymentChoices
-                currency={currency}
+                paymentConditions={{ ...accountConditions, currency }}
                 selected={selected}
                 prior={prior}
                 onToggle={(row, checked) =>
@@ -249,14 +252,14 @@ export const BillTransactionPicker = ({
  * @param props - The currency, prior choices and selection actions.
  */
 const PaymentChoices = ({
-    currency,
+    paymentConditions,
     selected,
     onToggle,
     prior,
     savedChoices,
     onClearSelection,
 }: {
-    currency: string;
+    paymentConditions: Pick<BillConditions, "currency"> & BillAccountConditions;
     selected: TransactionIdentity[];
     onToggle: (row: Transaction, checked: boolean) => void;
     prior: TransactionIdentity[];
@@ -305,8 +308,7 @@ const PaymentChoices = ({
             (query.data?.pages.flatMap((page) => page.transactions) ?? [])
                 .filter(
                     (row) =>
-                        isBillCharge(row) &&
-                        row.currency.toUpperCase() === currency &&
+                        isEligibleBillSeed(paymentConditions, row) &&
                         !priorKeys.has(keyFor(row)),
                 )
                 .map((row) => [keyFor(row), row]),

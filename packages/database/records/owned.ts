@@ -35,6 +35,8 @@ interface OwnedRecords {
         | "currency"
         | "frequency"
         | "next_due"
+        | "additional_dates"
+        | "excluded_dates"
         | "deleted_at"
     >;
     budget_allocation: Pick<Tables<"budget_allocation">, "id" | "deleted_at">;
@@ -78,7 +80,7 @@ export const ownedRecord = async <T extends OwnedTable>(
         employment: sql`select t."id", t."employer", t."type", t."status", t."start_date", t."resign_date", t."end_date", t."annual_salary", t."net_pay", t."next_pay_date", t."pay_currency", t."pay_frequency", t."pay_day_of_week", t."pay_day_of_month", t."pay_day_of_month_2", t."annual_bonus_amount", t."annual_bonus_percent", t."annual_bonus_pay_frequency", t."au_super_percent", t."au_tax_no_taxfree_threshold", t."linked_pay_account", t."pro_rata_casual_hours", t."pro_rata_casual_unit", t."pro_rata_casual_period", t."au_salary_sacrifice_amount", t."au_salary_sacrifice_frequency", t."au_voluntary_super_amount", t."deleted_at" from stash."employment" t where t."user" = ${user} and t.id = ${id} limit 2`,
         rental_income: sql`select t."id", t."name", t."property_id", t."amount", t."currency", t."frequency", t."start_date", t."end_date", t."next_due", t."linked_account", t."payment_provider", t."payment_start_date", t."deleted_at" from stash."rental_income" t where t."user" = ${user} and t.id = ${id} limit 2`,
         holding: sql`select t."id", t."symbol", t."name", t."type", t."currency", t."units", t."current_price", t."price_date",t.price_source,t.price_observed_at,t.price_fx_date from stash."holding" t where t."user" = ${user} and t.id = ${id} limit 2`,
-        budget: sql`select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due", t."deleted_at" from stash."budget" t where t."user" = ${user} and t.id = ${id} limit 2`,
+        budget: sql`select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due", t."additional_dates", t."excluded_dates", t."deleted_at" from stash."budget" t where t."user" = ${user} and t.id = ${id} limit 2`,
         budget_allocation: sql`select t."id", t."deleted_at" from stash."budget_allocation" t where t."user" = ${user} and t.id = ${id} limit 2`,
         wealth_goal: sql`select t."id", t."name", t."currency", t."target_amount", t."saved_amount", t."target_date", t."deleted_at" from stash."wealth_goal" t where t."user" = ${user} and t.id = ${id} limit 2`,
         super_account: sql`select t."id", t."name", t."currency", t."balance", t."balance_date" from stash."super_account" t where t."user" = ${user} and t.id = ${id} limit 2`,

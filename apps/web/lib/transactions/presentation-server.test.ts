@@ -147,6 +147,44 @@ it("links a one-off budget attribution even when no matching rule exists", async
     });
     expect(result.description).toBe(charge.description);
 });
+
+it.each([-100, 100])(
+    "links settled transfer payments of %s to the matched debt",
+    async (amount) => {
+        const payment = {
+            ...row("mortgage"),
+            amount,
+            isTransfer: true,
+        };
+        const sourceKey = "liability:01ARZ3NDEKTSV4RRFFQ69G5FAD";
+        const rule = { id: "rule", sourceKey };
+        mocks.bills.mockResolvedValue({
+            links: new Map([
+                [JSON.stringify(["connection", "account", "mortgage"]), rule],
+            ]),
+            sources: [{ rule, name: "Home loan" }],
+            statuses: new Map(),
+        });
+        const [result] = await presentTransactions(
+            {} as DatabaseClient,
+            "owner",
+            [payment],
+            [],
+        );
+
+        expect(result.presentation).toMatchObject({
+            kind: "bill",
+            label: "Payment for Home loan",
+            link: {
+                type: "liability",
+                href: "/liabilities/liability_01ARZ3NDEKTSV4RRFFQ69G5FAD",
+            },
+        });
+        expect(result.isTransfer).toBe(true);
+        expect(mocks.classify).not.toHaveBeenCalled();
+    },
+);
+
 it("uses existing income matches, property names and raw descriptions", async () => {
     mocks.classify.mockResolvedValue([
         receipt("salary", {

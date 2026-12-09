@@ -107,6 +107,8 @@ export const readRecord = async (
                     currency: row.currency,
                     frequency: row.frequency as Budget["frequency"],
                     nextDue: row.next_due,
+                    additionalDates: row.additional_dates,
+                    excludedDates: row.excluded_dates,
                 },
             };
         }

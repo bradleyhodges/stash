@@ -1,6 +1,10 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { act, useId } from "react";
+import type {
+    CashFlow,
+    CashFlowFilters,
+} from "@repo/database/transactions/cash-flow";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
     afterEach,
@@ -11,9 +15,8 @@ import {
     it,
     vi,
 } from "vitest";
-
+import BudgetPage from "../../app/(routes)/(authenticated)/budget/page";
 import { BillsController } from "../../app/components/wealth/bills";
-import { BudgetPage } from "../../app/components/wealth/budget";
 import { GoalsPage } from "../../app/components/wealth/goals";
 import { GoalProgressCard } from "../../app/components/wealth/goals/progress-card";
 import type { Budget, Goal } from "../wealth/types";
@@ -21,10 +24,15 @@ import type { Budget, Goal } from "../wealth/types";
 const planState = vi.hoisted(() => ({
     available: true,
     error: null as Error | null,
-    observe: vi.fn(),
     refetch: vi.fn(),
 }));
-const flowState = vi.hoisted(() => ({ outflow: 0, currency: "AUD" }));
+const flowState = vi.hoisted(() => ({
+    outflow: 0,
+    currency: "AUD",
+    pending: false,
+    error: null as Error | null,
+    refetch: vi.fn(),
+}));
 const goalsState = vi.hoisted(() => ({
     total: 1,
     request: vi.fn(),
@@ -138,42 +146,75 @@ vi.mock("@/lib/wealth/client", () => ({
 }));
 vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlanCommand: () => vi.fn(),
-    useBudgetPlan: () => {
-        planState.observe(useId());
-
-        return {
-            error: planState.error,
-            refetch: planState.refetch,
-            data: planState.available
-                ? allocateBudget(
-                      composeBudgetPlan(
-                          {
-                              budgets: budgetItems,
-                              employments: [],
-                              rentals: [],
-                              liabilities: [],
-                          },
-                          "2026-10-09",
-                      ),
-                      [],
-                      [],
-                      [],
-                      [],
-                  )
-                : undefined,
-        };
-    },
+    useBudgetPlan: () => ({
+        error: planState.error,
+        refetch: planState.refetch,
+        data: planState.available
+            ? allocateBudget(
+                  composeBudgetPlan(
+                      {
+                          budgets: budgetItems,
+                          employments: [],
+                          rentals: [],
+                          liabilities: [],
+                      },
+                      "2026-10-09",
+                  ),
+                  budgetItems.map(({ id, name }) => ({
+                      sourceKey: `budget:${id}`,
+                      category: name,
+                      merchant: "",
+                      accountId: null,
+                      fundingSourceKey: null,
+                  })),
+                  [],
+                  [],
+                  [],
+              )
+            : undefined,
+    }),
 }));
 vi.mock("@/lib/income/client", () => ({
     useIncome: () => ({ data: { preferences: { startOfWeek: 0 } } }),
 }));
 vi.mock("@/lib/transactions/client", () => ({
-    useCashFlow: () => ({
-        data: {
-            currency: flowState.currency,
-            outflow: flowState.outflow,
-            coverage: { unavailable: 0 },
-        },
+    useCashFlow: ({ from, to }: CashFlowFilters) => ({
+        data:
+            flowState.pending || flowState.error
+                ? undefined
+                : ({
+                      from,
+                      to,
+                      currency: flowState.currency,
+                      inflow: 0,
+                      outflow: flowState.outflow,
+                      net: -flowState.outflow,
+                      count: flowState.outflow > 0 ? 1 : 0,
+                      sources: [],
+                      categories:
+                          flowState.outflow > 0
+                              ? [
+                                    {
+                                        name: "Rent",
+                                        amount: flowState.outflow,
+                                        count: 1,
+                                    },
+                                ]
+                              : [],
+                      points: [],
+                      interval: "day",
+                      coverage: {
+                          transfers: 0,
+                          ignored: 0,
+                          unavailable: 0,
+                          excludedCurrencies: [],
+                          excludedCurrencyCount: 0,
+                          latestObservation: to,
+                      },
+                  } satisfies CashFlow),
+        isPending: flowState.pending,
+        error: flowState.error,
+        refetch: flowState.refetch,
     }),
     useSuggestions: () => ({
         data: { suggestions: [], sampleSize: 25, limited: false },
@@ -203,12 +244,15 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    window.history.replaceState(null, "", "/");
     planState.available = true;
     planState.error = null;
-    planState.observe.mockClear();
     planState.refetch.mockClear();
     flowState.outflow = 0;
     flowState.currency = "AUD";
+    flowState.pending = false;
+    flowState.error = null;
+    flowState.refetch.mockClear();
     goalsState.total = 1;
     goalsState.request.mockClear();
     container = document.createElement("div");
@@ -218,6 +262,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.useRealTimers();
 });
 async function search(name: string, value: string) {
     const input = container.querySelector<HTMLInputElement>(`[name="${name}"]`);
@@ -241,15 +286,14 @@ function button(text: string) {
 describe("wealth insight interactions", () => {
     it("filters budget details without changing the monthly plan totals and can recover from no matches", async () => {
         await act(async () => root.render(await BudgetPage()));
-        expect(
-            new Set(planState.observe.mock.calls.map(([owner]) => owner)).size,
-        ).toBe(1);
         expect(container.querySelectorAll("h1")).toHaveLength(1);
         expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
-        expect(container.textContent).not.toContain("Not on track");
-        expect(container.textContent).toContain("On track");
-        expect(container.textContent).toContain("$2,790.00");
+        expect(container.textContent).toContain("Unallocated$2,790.00");
+
+        // The items panel loads its table on first entry
         await act(async () => button("Budget items").click());
+        expect(window.location.hash).toBe("#items");
+        await act(async () => vi.dynamicImportSettled());
         expect(container.querySelectorAll("[data-budget-item]")).toHaveLength(
             3,
         );
@@ -269,26 +313,84 @@ describe("wealth insight interactions", () => {
         );
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
         await act(async () => button("Overview").click());
-        expect(container.textContent).toContain("$2,790.00");
-        expect(
-            new Set(planState.observe.mock.calls.map(([owner]) => owner)).size,
-        ).toBe(1);
+        expect(container.textContent).toContain("Unallocated$2,790.00");
     });
-    it("updates the budget status from the current spending pace", async () => {
+
+    it("compares month-to-date spending with the budget and links to the matching transactions", async () => {
+        vi.setSystemTime(new Date("2026-10-14T08:00:00Z"));
+        flowState.outflow = 500;
+
+        await act(async () => root.render(await BudgetPage()));
+
+        // The hero includes both expense categories while the link isolates rent
+        expect(container.textContent).toContain(
+            "Expenses remaining this month",
+        );
+        expect(container.textContent).toContain("$710.00");
+        expect(container.textContent).toContain("41% of budget spent");
+        expect(container.textContent).toContain("As at 14 October");
+
+        const rent = container.querySelector<HTMLAnchorElement>(
+            'a[aria-label="View Rent transactions"]',
+        );
+        expect(rent?.textContent).toContain("$1,200.00");
+        expect(rent?.textContent).toContain("$500.00");
+        expect(rent?.textContent).toContain("$700.00");
+        expect(rent?.pathname).toBe("/transactions");
+        expect(Object.fromEntries(new URLSearchParams(rent?.search))).toEqual({
+            categories: "Rent",
+            direction: "expense",
+            from: "2026-10-01",
+            to: "2026-10-14",
+        });
+    });
+
+    it("updates the budget status and identifies the overspent category", async () => {
         await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).toContain("On track");
+        expect(container.textContent).not.toContain("Not on track");
 
         flowState.outflow = 2000;
         await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).toContain("Not on track");
+        expect(container.textContent).toContain("Rent is $800.00 over budget");
     });
+
     it("withholds the spending comparison while reports have different currencies", async () => {
         flowState.currency = "NZD";
+        flowState.outflow = 2000;
         await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).not.toContain("On track");
         expect(container.textContent).not.toContain("Not on track");
-        expect(container.textContent).toContain("$2,790.00");
+        expect(container.textContent).not.toContain(
+            "Expenses remaining this month",
+        );
+        expect(container.textContent).not.toContain("over budget");
+        expect(container.textContent).toContain("Unallocated$2,790.00");
+        expect(
+            container.querySelector('a[aria-label="View Rent transactions"]')
+                ?.textContent,
+        ).toContain("Not available");
     });
+
+    it("keeps the income plan visible while spending loads and lets the user retry a failed report", async () => {
+        flowState.pending = true;
+        await act(async () => root.render(await BudgetPage()));
+        expect(
+            container.querySelector('[role="status"]')?.textContent,
+        ).toContain("Loading this month's spending");
+        expect(container.textContent).toContain("Unallocated$2,790.00");
+
+        flowState.pending = false;
+        flowState.error = new Error("Spending unavailable");
+        await act(async () => root.render(await BudgetPage()));
+        expect(
+            container.querySelector('[role="alert"]')?.textContent,
+        ).toContain("This month's spending couldn't be loaded");
+        await act(async () => button("Retry spending").click());
+        expect(flowState.refetch).toHaveBeenCalledOnce();
+    });
+
     it("keeps the Budget page shell during loading and errors, then marks stale plan values", async () => {
         planState.available = false;
         await act(async () => root.render(await BudgetPage()));
@@ -309,7 +411,7 @@ describe("wealth insight interactions", () => {
         expect(container.textContent).toContain(
             "These are the last loaded amounts",
         );
-        expect(container.textContent).toContain("$2,790.00");
+        expect(container.textContent).toContain("Unallocated$2,790.00");
     });
     it("navigates the Bills calendar and retains recurring-payment context", async () => {
         const now = new Date();

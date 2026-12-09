@@ -7,13 +7,11 @@ Stash is a self-hosted budgeting and wealth management tool for a single owner. 
 
 ## Supported Versions
 
-The latest tagged release and current `stable` branch receive security fixes. Older releases do not. If you're running an older release, upgrade, and check whether the issue still occurs before you report it.
+The `stable` branch receives security fixes. Once a stable release is available, its latest minor series also receives fixes. Before 1.0.0, check whether the issue still occurs on the latest alpha or the current `stable` branch before reporting it.
 
 | Version                  | Supported          |
 | ------------------------ | ------------------ |
-| 0.8.1 (latest release)   | :white_check_mark: |
-| 0.8.x                    | :white_check_mark: |
-| < 0.8                    | :x:                |
+| No stable release yet    | —                  |
 
 ## Reporting a Vulnerability
 

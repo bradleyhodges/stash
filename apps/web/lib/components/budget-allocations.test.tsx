@@ -231,6 +231,27 @@ function button(text: string) {
 async function click(text: string) {
     await act(async () => button(text).click());
 }
+
+/** Opens a payday destination and returns the panel associated with its trigger. */
+const openPaydayDestination = async (name: string): Promise<HTMLElement> => {
+    const trigger = [
+        ...container.querySelectorAll<HTMLButtonElement>(
+            "button[aria-expanded]",
+        ),
+    ].find((node) => node.textContent?.startsWith(name));
+    if (!trigger) throw new Error(`Missing payday destination ${name}`);
+
+    // Follow the accordion's accessible relationship to inspect this account's items
+    await act(async () => trigger.click());
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(
+        trigger.getAttribute("aria-controls") ?? "",
+    );
+    if (!panel) throw new Error(`Missing payday details for ${name}`);
+
+    return panel;
+};
+
 /** Exercise the labelled select even when its empty value uses a placeholder. */
 const openSelect = async (name: string) => {
     const label = [
@@ -291,11 +312,18 @@ describe("budget allocation workflow", () => {
                 `${money(250, currency)} planned each month`,
             );
             expect(container.textContent).toContain(
-                `Emergency fund${money(115.38, currency)}`,
+                `Emergency fund${money(250, currency)} per month`,
             );
             expect(container.textContent).toContain("Keep here");
             expect(container.textContent).toContain(
                 `This transfer plan includes ${currency} only`,
+            );
+
+            const paydayDetails = await openPaydayDestination(
+                `${currency} account`,
+            );
+            expect(paydayDetails.textContent).toContain(
+                `Emergency fund${money(115.38, currency)}`,
             );
             for (const other of ["AUD", "NZD", "USD"].filter(
                 (code) => code !== currency,
@@ -452,9 +480,13 @@ describe("budget allocation workflow", () => {
         expect(container.textContent).toContain("All income");
         expect(container.textContent).toContain("Fortnightly");
         expect(container.textContent).toContain("$1,500.00");
-        expect(container.textContent).toContain("Emergency fund$115.38");
+        expect(container.textContent).not.toContain("Emergency fund$115.38");
+
+        // The per-pay contribution appears under the receiving account when expanded
+        const paydayDetails = await openPaydayDestination("Savings account");
+        expect(paydayDetails.textContent).toContain("Emergency fund$115.38");
         expect(container.textContent).toContain("$250.00 planned each month");
-        expect(container.textContent).toContain("Savings account");
+
         await click("About Payday plan");
         expect(document.body.textContent).toContain("Suggested transfers only");
     });

@@ -155,7 +155,7 @@ test("durable job commands, dispatch and fencing use real PostgreSQL transaction
             "expired work is interrupted and downtime coalesces to a pending occurrence",
             async () => {
                 await sql`update stash.job_lease set expires_at=clock_timestamp()-interval '1 second'`;
-                await sql`update stash.job_schedule set enabled=true,next_run_at=clock_timestamp()-interval '2 days'`;
+                await sql`update stash.job_schedule set enabled=true,next_run_at=clock_timestamp()-interval '2 days' where id in ('snapshot','drain')`;
                 await Promise.all([store.dispatch(), store.dispatch()]);
                 assert.equal(
                     (
@@ -169,7 +169,7 @@ test("durable job commands, dispatch and fencing use real PostgreSQL transaction
                     ).length,
                     2,
                 );
-                await sql`update stash.job_schedule set next_run_at=clock_timestamp()-interval '2 days'`;
+                await sql`update stash.job_schedule set next_run_at=clock_timestamp()-interval '2 days' where id in ('snapshot','drain')`;
                 await store.dispatch();
                 assert.equal(
                     (
@@ -179,7 +179,7 @@ test("durable job commands, dispatch and fencing use real PostgreSQL transaction
                 );
                 assert.equal(
                     (
-                        await sql`select id from stash.job_schedule where next_run_at<=clock_timestamp()`
+                        await sql`select id from stash.job_schedule where id in ('snapshot','drain') and next_run_at<=clock_timestamp()`
                     ).length,
                     0,
                 );

@@ -50,6 +50,12 @@ export const publicTransaction = (transaction: Transaction): Transaction => {
                 ? null
                 : toPublicId("merchant", transaction.merchantId),
         href: transactionHref(identity),
+        ...(transaction.transferDestinationAccountId && {
+            transferDestinationAccountId: toPublicId(
+                "account",
+                transaction.transferDestinationAccountId,
+            ),
+        }),
         ...(transaction.transfer
             ? {
                   transfer: {

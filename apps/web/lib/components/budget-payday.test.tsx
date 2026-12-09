@@ -125,9 +125,11 @@ async function choose(label: string, value: string) {
         control.dispatchEvent(new Event("change", { bubbles: true }));
     });
 }
+
+/** Finds the destination that currently keeps money in the paying account. */
 const keptAccount = () =>
-    [...container.querySelectorAll("summary")].find((row) =>
-        row.textContent?.includes("Keep here"),
+    [...container.querySelectorAll("button[aria-expanded]")].find((trigger) =>
+        trigger.textContent?.includes("Keep here"),
     )?.textContent;
 beforeEach(async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
