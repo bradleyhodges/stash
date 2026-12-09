@@ -2,7 +2,7 @@
 # Docker-managed volumes retain all data across image updates and container replacement.
 services:
     stash:
-        image: ghcr.io/bradleyhodges/stash:latest
+        image: ghcr.io/bradleyhodges/stash:alpha
         container_name: stash
         ports:
             - "${STASH_WEB_PORT:-6350}:6350"
