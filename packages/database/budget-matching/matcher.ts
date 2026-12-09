@@ -49,13 +49,16 @@ export const transactionIdentity = (
     transactionId: row.id,
 });
 
-/** Check the debit side only so both legs of a transfer cannot pay the same bill. */
-const isBookedDebit = (row: BillTransaction): boolean =>
+/** Checks whether a dated, settled bank posting can contribute to a bill payment. */
+export const isBookedBillTransaction = (row: BillTransaction): boolean =>
     ["posted", "booked"].includes(row.status.toLowerCase()) &&
     row.amount !== null &&
     Number.isFinite(row.amount) &&
-    row.amount < 0 &&
+    row.amount !== 0 &&
     receiptDate(row.date) !== null;
+
+const isBookedDebit = (row: BillTransaction): boolean =>
+    row.amount !== null && row.amount < 0 && isBookedBillTransaction(row);
 
 /** Ordinary bill charges exclude transactions classified as transfers. */
 export const isBillCharge = (row: BillTransaction): boolean =>
@@ -73,6 +76,12 @@ export const usesBillTransfers = (rule: BillAccountConditions): boolean =>
             rule.fromAccountIds?.length ||
             rule.toAccountIds?.length,
     );
+
+/** A receiving-account rule can use the credit alone when it requires no verified sender. */
+export const allowsBillReceipts = (rule: BillAccountConditions): boolean =>
+    Boolean(rule.toAccountIds?.length) &&
+    !rule.transfersOnly &&
+    !rule.fromAccountIds?.length;
 
 /**
  * Checks the currency and payment type of a past reference payment.
@@ -110,7 +119,7 @@ export const billMerchantNames = (
  * Evaluates every enabled condition for a future payment.
  *
  * @param rule - The payment and account criteria enabled for this bill.
- * @param row - The outgoing transaction to compare in currency major units.
+ * @param row - The charge or receiving payment in currency major units.
  *
  * @returns Whether this transaction satisfies the rule before cadence is considered.
  */
@@ -118,7 +127,21 @@ export const matchesBillConditions = (
     rule: BillConditions & BillAccountConditions,
     row: BillTransaction,
 ): boolean => {
-    if (!isEligibleBillSeed(rule, row)) return false;
+    const received = row.amount !== null && row.amount > 0;
+
+    // A posted credit identifies its receiving account without a matching debit
+    if (received) {
+        if (
+            !allowsBillReceipts(rule) ||
+            row.currency.toUpperCase() !== rule.currency ||
+            !isBookedBillTransaction(row)
+        )
+            return false;
+    } else if (!isEligibleBillSeed(rule, row)) return false;
+
+    const destination = received
+        ? row.accountId
+        : row.transferDestinationAccountId;
 
     // Each side accepts any selected account and the two sides apply independently
     if (
@@ -128,8 +151,7 @@ export const matchesBillConditions = (
         return false;
     if (
         rule.toAccountIds?.length &&
-        (!row.transferDestinationAccountId ||
-            !rule.toAccountIds.includes(row.transferDestinationAccountId))
+        (!destination || !rule.toAccountIds.includes(destination))
     )
         return false;
 
@@ -173,7 +195,7 @@ export const createBillMatcher = (rules: BillMatchingRule[]): BillMatcher => {
 
     return {
         match: (row: BillTransaction): BillMatchingRule | null => {
-            if (!isBillPayment(row)) return null;
+            if (!isBookedBillTransaction(row)) return null;
             const day = receiptDate(row.date);
             if (!day) return null;
 
@@ -182,9 +204,8 @@ export const createBillMatcher = (rules: BillMatchingRule[]): BillMatcher => {
             );
             const candidates = explicit ?? active;
             const eligible = candidates.filter((rule) => {
-                if (!rule.enabled || !isEligibleBillSeed(rule, row))
-                    return false;
-                if (explicit) return true;
+                if (!rule.enabled) return false;
+                if (explicit) return isEligibleBillSeed(rule, row);
                 if (!matchesBillConditions(rule, row)) return false;
                 if (rule.intervalDays === null) return true;
                 const prior = previous.get(rule.id);

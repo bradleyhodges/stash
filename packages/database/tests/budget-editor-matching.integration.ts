@@ -355,7 +355,7 @@ const main = async (): Promise<void> => {
                                 },
                             ],
                         }),
-                    /available booked expenses/,
+                    /available booked payments/,
                 );
                 await assert.rejects(
                     () =>

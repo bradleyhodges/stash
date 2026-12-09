@@ -140,6 +140,38 @@ assert.equal(matchesBillConditions({ ...rule, toAccountIds }, october), false);
 assert.equal(matchesBillConditions({ ...rule, toAccountIds }, transfer), true);
 assert.equal(matchesBillConditions(rule, transfer), false);
 
+const receipt = { ...october, accountId: destination, amount: 100 };
+assert.equal(matchesBillConditions({ ...rule, toAccountIds }, receipt), true);
+assert.equal(matchesBillConditions(rule, receipt), false);
+assert.equal(
+    matchesBillConditions(
+        { ...rule, toAccountIds, transfersOnly: true },
+        receipt,
+    ),
+    false,
+);
+assert.equal(
+    matchesBillConditions(
+        { ...rule, toAccountIds, fromAccountIds: [destination] },
+        receipt,
+    ),
+    false,
+);
+assert.equal(
+    matchesBillConditions(
+        { ...rule, toAccountIds },
+        { ...receipt, status: "pending" },
+    ),
+    false,
+);
+assert.equal(
+    matchesBillConditions(
+        { ...rule, toAccountIds },
+        { ...receipt, accountId: "different" },
+    ),
+    false,
+);
+
 const scopeOnlyRule = {
     ...rule,
     merchantId: null,

@@ -668,6 +668,137 @@ const verifyBillAccountConditions = async (
             }),
         /Choose available tracked accounts/,
     );
+
+    // The consumer can import the receiving account's page before the funding account's page
+    const variable = await addAccount(user, "Variable home loan");
+    const [debt] = await sql<{ id: string }[]>`
+        insert into stash.liability("user",name,type,wealth_type,currency,start_balance,linked_account)
+        values(${user},'Variable home loan','loan','mortgage','AUD',150000,${variable.id}) returning id
+    `;
+    const receivingRules: BillMatchingRule[] = [
+        { ...baseRule, toAccountIds: [loan.id] },
+        {
+            ...baseRule,
+            id: fromPublicId("matching_rule", createPublicId("matching_rule")),
+            sourceKey: `liability:${debt.id}`,
+            name: "Variable home loan",
+            toAccountIds: [variable.id],
+        },
+    ];
+    for (const rule of receivingRules)
+        await writeBillMatchingInTransaction(sql, user, {
+            action: "rule.save",
+            requestId: randomUUID(),
+            rule,
+        });
+
+    /** Sends a bank posting through the same cache trigger used by the consumer. */
+    const importPosting = async (
+        account: typeof everyday,
+        id: string,
+        amount: number,
+        description: string,
+        status: string,
+    ): Promise<void> => {
+        const [bank] = await sql<
+            { source_account_id: string; account_id: string }[]
+        >`
+            select u.remote_id as source_account_id,a.remote_id as account_id
+            from stash.redbark_account a
+            join stash.user_redbark u on u.id=a.user_redbark_id
+            where a.id=${account.id}
+        `;
+        await sql`
+            insert into stash.redbark_resource(source_account_id,kind,scope_id,resource_id,payload,seen_cycle)
+            values(${bank.source_account_id},'transaction',${bank.account_id},${id},${sql.json(
+                {
+                    id,
+                    object: "transaction",
+                    account: bank.account_id,
+                    date: "2027-03-08",
+                    status,
+                    amount: { amount, currency: "AUD" },
+                    direction: amount > 0 ? "credit" : "debit",
+                    description,
+                    reference: null,
+                    extended_description: null,
+                },
+            )},${randomUUID()})
+            on conflict(source_account_id,kind,scope_id,resource_id)
+            do update set payload=excluded.payload,observed_at=now(),changed_at=now()
+        `;
+    };
+
+    const readMarch = () =>
+        readBillMatchingProjectionInTransaction(
+            sql,
+            user,
+            "2027-03-01",
+            "2027-04-01",
+        );
+    const initial = await readMarch();
+    for (const rule of receivingRules)
+        assert.equal(initial.statuses.get(rule.sourceKey)?.status, "not_paid");
+
+    await importPosting(
+        loan,
+        "txn_fixed_credit",
+        86072,
+        "ANZ M-BANKING TRANSFER 718215 FROM 123456789",
+        "posted",
+    );
+    await importPosting(
+        variable,
+        "txn_variable_credit",
+        33000,
+        "ANZ M-BANKING TRANSFER 718216 FROM 123456789",
+        "pending",
+    );
+    await importPosting(
+        joint,
+        "txn_funding",
+        119072,
+        "Transfer into spending account",
+        "posted",
+    );
+    const firstImport = await readMarch();
+    assert.equal(
+        firstImport.statuses.get(receivingRules[0].sourceKey)?.status,
+        "paid",
+        "A posted loan credit must pay the budget expense even before the outgoing leg is imported",
+    );
+    assert.equal(
+        firstImport.statuses.get(receivingRules[1].sourceKey)?.status,
+        "not_paid",
+    );
+
+    await importPosting(
+        variable,
+        "txn_variable_credit",
+        33000,
+        "ANZ M-BANKING TRANSFER 718216 FROM 123456789",
+        "posted",
+    );
+    await importPosting(
+        everyday,
+        "txn_fixed_debit",
+        -86072,
+        "ANZ M-BANKING FUNDS TFER TRANSFER 718215 TO 013456987654321",
+        "posted",
+    );
+    const complete = await readMarch();
+    for (const [rule, amount] of [
+        [receivingRules[0], 860.72],
+        [receivingRules[1], 330],
+    ] as const) {
+        assert.deepEqual(complete.statuses.get(rule.sourceKey), {
+            status: "paid",
+            ruleId: rule.id,
+            transactionCount: 1,
+            amount,
+            lastPaidDate: "2027-03-08",
+        });
+    }
 };
 
 main().catch((error) => {

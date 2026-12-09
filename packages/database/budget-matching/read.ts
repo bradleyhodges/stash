@@ -26,6 +26,7 @@ import { readRuleConditions } from "../transactions/rule-conditions";
 import { currencyMinorUnitFactor } from "./currency";
 import { transactionIdentityInput } from "./inputs";
 import {
+    allowsBillReceipts,
     compareBillTransactions,
     createBillMatcher,
     isBillCharge,
@@ -40,6 +41,7 @@ const MILLISECONDS_PER_DAY = 86_400_000;
 const MAX_MATCHING_RULE_ROWS = 200;
 const MAX_CLASSIFIER_ROWS = 200;
 const MAX_ATTRIBUTION_ROWS = 10_000;
+const TRANSFER_PAIR_WINDOW_DAYS = 3;
 
 interface StoredRule {
     id: string;
@@ -187,8 +189,8 @@ export const readBillCharges = async (
     const days = selection.includeTransfers
         ? rows.flatMap((row) => receiptDate(row.date) ?? []).sort()
         : [];
-    const destinations = days.length
-        ? await readTransferDestinations(
+    const transfers = days.length
+        ? await readBillTransfers(
               sql,
               user,
               days[0],
@@ -196,18 +198,20 @@ export const readBillCharges = async (
           )
         : undefined;
 
-    return rows.map((row) => shapeCharge(row, classifiers, destinations));
+    return rows.map((row) =>
+        shapeCharge(row, classifiers, transfers?.destinations),
+    );
 };
 
 type ChargeRange = { from: string; to: string; rules: BillMatchingRule[] };
 
 /**
- * Streams eligible charges in calendar order across bounded keyset pages.
+ * Streams eligible bill payments in calendar order across bounded keyset pages.
  *
  * @param sql - The active transaction.
  * @param user - The owner of the bank records.
  * @param selection - The reporting window and rules that define the candidates.
- * @param consume - The callback for each charge in order.
+ * @param consume - The callback for each payment in order.
  */
 export const streamBillCharges = async (
     sql: SqlTransaction,
@@ -216,12 +220,19 @@ export const streamBillCharges = async (
     consume: (row: Transaction) => void,
 ): Promise<void> => {
     const classifiers = await readClassifiers(sql, user);
-    const destinations = selection.rules.some(usesBillTransfers)
-        ? await readTransferDestinations(
+    const receiptRules = selection.rules.some(allowsBillReceipts);
+
+    // Find both sides of pairs even when the debit sits in a neighbouring reporting period
+    const transfers = selection.rules.some(usesBillTransfers)
+        ? await readBillTransfers(
               sql,
               user,
-              selection.from,
-              selection.to,
+              receiptRules
+                  ? shiftDay(selection.from, -TRANSFER_PAIR_WINDOW_DAYS)
+                  : selection.from,
+              receiptRules
+                  ? shiftDay(selection.to, TRANSFER_PAIR_WINDOW_DAYS)
+                  : selection.to,
           )
         : undefined;
     const explicitRules = new Map<string, BillMatchingRule[]>();
@@ -250,7 +261,12 @@ export const streamBillCharges = async (
     while (true) {
         const page = await readChargePage(sql, user, { ...selection, after });
         for (const raw of page) {
-            const row = shapeCharge(raw, classifiers, destinations);
+            const row = shapeCharge(raw, classifiers, transfers?.destinations);
+            const key = billTransactionKey(transactionIdentity(row));
+
+            // A confirmed pair is accounted for by its debit, including across sync pages
+            if (transfers?.receipts.has(key)) continue;
+
             if (
                 row.date &&
                 row.date >= selection.from &&
@@ -259,7 +275,7 @@ export const streamBillCharges = async (
                     matchesBillConditions(rule, row),
                 ) ||
                     explicitRules
-                        .get(billTransactionKey(transactionIdentity(row)))
+                        .get(key)
                         ?.some((rule) => isEligibleBillSeed(rule, row)))
             )
                 pending.push(row);
@@ -507,22 +523,30 @@ const candidatePredicate = (
             rule.merchantId && !rule.merchantName && !rule.merchantNames?.length
                 ? sql`and t.merchant_id::text=${rule.merchantId}`
                 : sql``;
+        const receiptAccounts = allowsBillReceipts(rule)
+            ? rule.toAccountIds
+            : undefined;
+        const magnitude = receiptAccounts ? sql`abs(t.amount)` : sql`-t.amount`;
         const amount =
             rule.amount === null
                 ? sql``
-                : sql`and -t.amount between
+                : sql`and ${magnitude} between
                     ${Math.floor((rule.amount - rule.amountTolerance) * factor - 1e-6)}
                     and ${Math.ceil((rule.amount + rule.amountTolerance) * factor + 1e-6)}`;
         const account = rule.fromAccountIds?.length
             ? sql`and t.account_id=any(${rule.fromAccountIds}::text[])`
             : sql``;
+        const debit = sql`(t.amount<0 ${account})`;
+        const direction = receiptAccounts
+            ? sql`(${debit} or (t.amount>0 and t.account_id=any(${receiptAccounts}::text[])))`
+            : debit;
 
         return sql`(
-            (upper(t.currency)=${rule.currency} ${merchant} ${amount} ${account})
-            or (t.user_redbark_id::text,t.account_id,t.id) in (
+            (upper(t.currency)=${rule.currency} and ${direction} ${merchant} ${amount})
+            or (t.amount<0 and (t.user_redbark_id::text,t.account_id,t.id) in (
                 select value->>'connectionId',value->>'accountId',value->>'transactionId'
                 from jsonb_array_elements(${sql.json(seeds)}::jsonb)
-            )
+            ))
         )`;
     });
 
@@ -532,50 +556,94 @@ const candidatePredicate = (
     );
 };
 
-/** Reads one stable page of owned booked expenses, by identity or a date and rule scope. */
+/** Reads one stable page of owned, booked candidates by identity or date and rule scope. */
 const readChargePage = async (
     sql: SqlTransaction,
     user: string,
     selection: ChargeSelection,
 ): Promise<RowList<ChargeRow[]>> => {
     const after = "after" in selection ? selection.after : undefined;
+    const outgoingOnly =
+        "identities" in selection || !selection.rules.some(allowsBillReceipts);
     const predicate =
         "identities" in selection
             ? sql`(t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(selection.identities.map(transactionIdentityInput))}::jsonb))`
             : sql`t.date>=${shiftDay(selection.from, -2)} and t.date<${shiftDay(selection.to, 2)} and (${candidatePredicate(sql, selection.rules)})`;
 
-    return sql<
-        ChargeRow[]
-    >`select t.id,t.user_redbark_id,t.account_id,t.date,t.description,coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,t.merchant_id,t.amount,t.currency,t.status,coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,n.transaction_id is not null as manual,coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user} join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id and a."user"=${user} and a.deleted_at is null left join stash.transaction_annotation n on n."user"=${user} and n.user_redbark_id=t.user_redbark_id and n.account_id=t.account_id and n.transaction_id=t.id left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id and c.deleted_at is null left join stash.merchant m on m.id=t.merchant_id where t.deleted_at is null and t.amount<0 and lower(t.status) in ('posted','booked') and ${predicate} ${after ? sql`and (t.date,t.user_redbark_id,t.account_id,t.id)>(${after.date},${after.connectionId},${after.accountId},${after.id})` : sql``} order by t.date,t.user_redbark_id,t.account_id,t.id limit ${CHARGE_PAGE_SIZE}`;
+    return sql<ChargeRow[]>`
+        select t.id,t.user_redbark_id,t.account_id,t.date,t.description,
+            coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,
+            t.merchant_id,t.amount,t.currency,t.status,
+            coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,
+            coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,
+            n.transaction_id is not null as manual,
+            coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer
+        from stash.redbark_transaction t
+        join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user}
+        join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id
+            and a.id=t.account_id and a."user"=${user} and a.deleted_at is null
+        left join stash.transaction_annotation n on n."user"=${user}
+            and n.user_redbark_id=t.user_redbark_id and n.account_id=t.account_id and n.transaction_id=t.id
+        left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id
+            and c.id=t.category_id and c.deleted_at is null
+        left join stash.merchant m on m.id=t.merchant_id
+        where t.deleted_at is null and lower(t.status) in ('posted','booked')
+            ${outgoingOnly ? sql`and t.amount<0` : sql``}
+            and ${predicate}
+            ${after ? sql`and (t.date,t.user_redbark_id,t.account_id,t.id)>(${after.date},${after.connectionId},${after.accountId},${after.id})` : sql``}
+        order by t.date,t.user_redbark_id,t.account_id,t.id
+        limit ${CHARGE_PAGE_SIZE}
+    `;
+};
+
+type BillTransfers = {
+    destinations: Map<string, string>;
+    receipts: Set<string>;
 };
 
 /**
- * Reads the confirmed destination of each debit posted in the matching window.
+ * Resolves both identities of confirmed transfers with debits in the matching window.
  *
  * @param sql - The active database transaction.
  * @param user - The owner of both accounts in every returned transfer.
  * @param from - The first Perth calendar date to include.
  * @param to - The first Perth calendar date to exclude.
  *
- * @returns The destination account ID keyed by the full debit transaction identity.
+ * @returns Destination accounts by debit identity and the receipt identities they cover.
  */
-const readTransferDestinations = async (
+const readBillTransfers = async (
     sql: SqlTransaction,
     user: string,
     from: string,
     to: string,
-): Promise<Map<string, string>> => {
+): Promise<BillTransfers> => {
     const pairs = await sql<
-        (TransactionIdentity & { destinationId: string })[]
+        (TransactionIdentity & {
+            destinationId: string;
+            receiptConnectionId: string;
+            receiptId: string;
+        })[]
     >`
         select out_connection as "connectionId", out_account as "accountId",
-            out_id as "transactionId", in_account as "destinationId"
+            out_id as "transactionId", in_account as "destinationId",
+            in_connection as "receiptConnectionId", in_id as "receiptId"
         from stash.stash_transaction_transfer_pairs(${user},${from}::date,${to}::date)
     `;
 
-    return new Map(
-        pairs.map((pair) => [billTransactionKey(pair), pair.destinationId]),
-    );
+    const destinations = new Map<string, string>();
+    const receipts = new Set<string>();
+    for (const pair of pairs) {
+        destinations.set(billTransactionKey(pair), pair.destinationId);
+        receipts.add(
+            billTransactionKey({
+                connectionId: pair.receiptConnectionId,
+                accountId: pair.destinationId,
+                transactionId: pair.receiptId,
+            }),
+        );
+    }
+
+    return { destinations, receipts };
 };
 
 /** Resolves bank DTO fields and applies the same classification as the transaction feed. */
