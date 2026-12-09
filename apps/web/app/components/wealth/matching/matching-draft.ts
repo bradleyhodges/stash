@@ -2,6 +2,8 @@ import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import { billMerchantNames } from "@repo/database/budget-matching/matcher";
 import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
 
+const LEGACY_MERCHANT_SEPARATOR = " / ";
+
 export interface MatchingDraft {
     rule: BillMatchingRule;
     merchant: boolean;
@@ -20,18 +22,29 @@ export const matchingDraft = (
     rule: BillMatchingRule,
     merchantLabel: string = "",
 ): MatchingDraft => {
+    // Older rules may contain a joined list in either saved merchant field.
+    const merchantNames = billMerchantNames({
+        merchantName: null,
+        merchantNames: [
+            rule.merchantName,
+            ...(rule.merchantNames ?? []),
+        ].flatMap((name) => name?.split(LEGACY_MERCHANT_SEPARATOR) ?? []),
+    });
+    const selectedMerchant = [merchantLabel, rule.merchantName].find(
+        (name) => name && !name.includes(LEGACY_MERCHANT_SEPARATOR),
+    );
+
     return {
         rule,
-        merchant: Boolean(rule.merchantId || billMerchantNames(rule).length),
+        merchant: Boolean(rule.merchantId || merchantNames.length),
         amount: rule.amount !== null,
         frequency: rule.intervalDays !== null,
         keywords: rule.descriptionKeywords.length > 0,
         transfersOnly: rule.transfersOnly === true,
         fromAccounts: Boolean(rule.fromAccountIds?.length),
         toAccounts: Boolean(rule.toAccountIds?.length),
-        merchantLabel:
-            merchantLabel || rule.merchantName || "Selected merchant",
-        merchantNames: billMerchantNames(rule),
+        merchantLabel: selectedMerchant ?? "Selected merchant",
+        merchantNames,
     };
 };
 

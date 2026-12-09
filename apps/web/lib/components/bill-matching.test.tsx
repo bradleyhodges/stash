@@ -801,6 +801,60 @@ it("lets the user edit multiple merchant aliases without losing commas in a name
     });
 });
 
+it.each([
+    {
+        merchantName: "UsenetNow / Frugal Usenet / Blocknews",
+        merchantNames: [],
+    },
+    {
+        merchantName: null,
+        merchantNames: ["UsenetNow / Frugal Usenet / Blocknews"],
+    },
+])(
+    "restores older merchant lists as individual editable chips",
+    async (aliases) => {
+        const rule: BillMatchingRule = {
+            ...conditions,
+            ...aliases,
+            id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+            sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+            name: "Usenet",
+            enabled: true,
+            intervalDays: null,
+            intervalToleranceDays: 0,
+            seedTransactions: [],
+        };
+
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={cache}>
+                    <BillRuleDialog rule={rule} onApply={selected} />
+                </QueryClientProvider>,
+            ),
+        );
+        await act(async () => button("Edit matching rule").click());
+
+        element('button[aria-label="Remove UsenetNow"]');
+        element('button[aria-label="Remove Frugal Usenet"]');
+        element('button[aria-label="Remove Blocknews"]');
+        await act(async () =>
+            element<HTMLButtonElement>(
+                'button[aria-label="Remove Frugal Usenet"]',
+            ).click(),
+        );
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+
+        expect(selected.mock.calls[0][0]).toMatchObject({
+            merchantName: null,
+            merchantNames: ["UsenetNow", "Blocknews"],
+        });
+    },
+);
+
 async function addMerchant(name: string) {
     const field = element<HTMLInputElement>('input[name="matchingMerchant"]');
     await act(async () => {
