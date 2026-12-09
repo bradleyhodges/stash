@@ -84,6 +84,85 @@ for (const invalid of ["", "x".repeat(201)])
 const october = charge("october", "2026-10-01"),
     november = charge("november", "2026-11-01");
 const key = (r: BillTransaction) => billTransactionKey(transactionIdentity(r));
+
+const destination = "01ARZ3NDEKTSV4RRFFQ69G5FAY";
+const transfer = {
+    ...october,
+    isTransfer: true,
+    transferDestinationAccountId: destination,
+};
+const fromAccountIds = [connectionId, october.accountId];
+const toAccountIds = [connectionId, destination];
+const accountRule = {
+    ...rule,
+    fromAccountIds,
+    toAccountIds,
+    transfersOnly: true,
+};
+
+assert.equal(matchesBillConditions(accountRule, transfer), true);
+assert.equal(
+    matchesBillConditions(accountRule, { ...transfer, amount: 100 }),
+    false,
+);
+assert.equal(
+    matchesBillConditions(accountRule, { ...transfer, amount: -104 }),
+    false,
+);
+assert.equal(
+    matchesBillConditions(accountRule, { ...transfer, status: "pending" }),
+    false,
+);
+assert.equal(
+    matchesBillConditions(accountRule, { ...transfer, accountId: "different" }),
+    false,
+);
+assert.equal(
+    matchesBillConditions(accountRule, {
+        ...transfer,
+        transferDestinationAccountId: "different",
+    }),
+    false,
+);
+assert.equal(
+    matchesBillConditions(accountRule, {
+        ...transfer,
+        transferDestinationAccountId: undefined,
+    }),
+    false,
+);
+assert.equal(matchesBillConditions({ ...rule, fromAccountIds }, october), true);
+assert.equal(
+    matchesBillConditions({ ...rule, fromAccountIds }, transfer),
+    true,
+);
+assert.equal(matchesBillConditions({ ...rule, toAccountIds }, october), false);
+assert.equal(matchesBillConditions({ ...rule, toAccountIds }, transfer), true);
+assert.equal(matchesBillConditions(rule, transfer), false);
+
+const scopeOnlyRule = {
+    ...rule,
+    merchantId: null,
+    amount: null,
+    amountTolerance: 0,
+    descriptionKeywords: [],
+};
+for (const condition of [
+    { transfersOnly: true },
+    { fromAccountIds: [connectionId] },
+    { toAccountIds: [destination] },
+])
+    assert.equal(
+        billMatchingRuleSchema.safeParse({ ...scopeOnlyRule, ...condition })
+            .success,
+        true,
+    );
+assert.equal(
+    billMatchingRuleSchema.safeParse({ ...scopeOnlyRule, fromAccountIds: [] })
+        .success,
+    false,
+);
+
 assert.equal(matchBillTransactions([rule], [november, seed, october]).size, 3);
 assert.equal(
     matchBillTransactions([rule], [october]).size,

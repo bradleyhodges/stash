@@ -435,6 +435,7 @@ const BillRuleDraftFields = ({
                                 : "Prefill with past payments"
                         }
                         currency={draft.rule.currency}
+                        accountConditions={draftRule(draft)}
                         initial={chosen}
                         initialIdentities={draft.rule.seedTransactions}
                         onSelect={(rows, conditions, identities) => {
@@ -450,12 +451,15 @@ const BillRuleDraftFields = ({
                                     : {}),
                                 seedTransactions: identities,
                             };
-                            setDraft(
-                                matchingDraft(
+                            setDraft({
+                                ...matchingDraft(
                                     next,
                                     rows[0]?.merchant ?? draft.merchantLabel,
                                 ),
-                            );
+                                transfersOnly: draft.transfersOnly,
+                                fromAccounts: draft.fromAccounts,
+                                toAccounts: draft.toAccounts,
+                            });
                             onSuggestionChange();
                         }}
                         triggerClassName={cn("relative z-5")}

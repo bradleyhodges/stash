@@ -19,9 +19,10 @@ import {
 } from "../transaction";
 import { transactionIdentityInput } from "./inputs";
 import {
-    isBillCharge,
+    isBillPayment,
     isEligibleBillSeed,
     suggestBillConditions,
+    usesBillTransfers,
 } from "./matcher";
 import { suggestBillPaymentPrefill } from "./prefill";
 import { readBillCharges, readBillRulesInTransaction } from "./read";
@@ -75,20 +76,22 @@ export const writeBillMatchingInTransaction = async (
         return {
             transactions: await readBillCharges(sql, user, {
                 identities: command.transactionIds,
+                includeTransfers: true,
             }),
         };
 
     if (command.action === "suggest") {
         const rows = await readBillCharges(sql, user, {
             identities: command.transactionIds,
+            includeTransfers: true,
         });
         if (
             rows.length !== command.transactionIds.length ||
-            rows.some((r) => !isBillCharge(r)) ||
+            rows.some((r) => !isBillPayment(r)) ||
             new Set(rows.map((r) => r.currency)).size !== 1
         )
             throw new DomainError(
-                "Choose available booked expenses in one currency",
+                "Choose available booked payments in one currency",
                 400,
             );
 
@@ -213,10 +216,29 @@ export const saveBillRuleInTransaction = async (
             );
     }
 
+    // Account conditions can only reference tracked accounts owned by this user
+    const accountIds = [
+        ...new Set([
+            ...(rule.fromAccountIds ?? []),
+            ...(rule.toAccountIds ?? []),
+        ]),
+    ];
+    if (accountIds.length) {
+        const accounts = await sql<{ id: string }[]>`
+            select a.id from stash.redbark_account a
+            join stash.user_redbark u on u.id=a.user_redbark_id and u."user"=a."user"
+            where a."user"=${user} and a.deleted_at is null and a.id=any(${accountIds}::text[])
+        `;
+        if (accounts.length !== accountIds.length)
+            throw new DomainError("Choose available tracked accounts", 400);
+    }
+
     // Revalidate every explicit identity against the current bank cache
+    const includeTransfers = usesBillTransfers(rule);
     const seeds = rule.seedTransactions.length
         ? await readBillCharges(sql, user, {
               identities: rule.seedTransactions,
+              includeTransfers,
           })
         : [];
     if (
@@ -224,7 +246,9 @@ export const saveBillRuleInTransaction = async (
         seeds.some((row) => !isEligibleBillSeed(rule, row))
     )
         throw new DomainError(
-            "Selected payments must be available booked expenses in the bill's currency, excluding transfers",
+            includeTransfers
+                ? "Selected payments must be booked payments in the bill's currency that fit the transfer conditions"
+                : "Selected payments must be available booked expenses in the bill's currency, excluding transfers",
             400,
         );
 
@@ -237,6 +261,9 @@ export const saveBillRuleInTransaction = async (
         intervalDays,
         intervalToleranceDays,
         descriptionKeywords,
+        transfersOnly,
+        fromAccountIds,
+        toAccountIds,
     } = rule;
     const conditions = sql.json({
         merchantId,
@@ -247,6 +274,9 @@ export const saveBillRuleInTransaction = async (
         intervalDays,
         intervalToleranceDays,
         descriptionKeywords,
+        transfersOnly,
+        fromAccountIds,
+        toAccountIds,
     });
 
     return requireRow(

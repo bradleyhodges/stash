@@ -64,6 +64,14 @@ const matchingRule = (
         id: convert("matching_rule", rule.id),
         sourceKey: sourceKey(rule.sourceKey),
         merchantId: nullableId(convert, "merchant", rule.merchantId),
+        ...(rule.fromAccountIds !== undefined && {
+            fromAccountIds: rule.fromAccountIds.map((id) =>
+                convert("account", id),
+            ),
+        }),
+        ...(rule.toAccountIds !== undefined && {
+            toAccountIds: rule.toAccountIds.map((id) => convert("account", id)),
+        }),
         seedTransactions: rule.seedTransactions.map((identity) =>
             transactionIdentity(identity, convert),
         ),
@@ -127,6 +135,12 @@ export const publicMatchingState = (
     return {
         ...state,
         rules: state.rules.map(publicMatchingRule),
+        ...(state.accounts && {
+            accounts: state.accounts.map((account) => ({
+                ...account,
+                id: toPublicId("account", account.id),
+            })),
+        }),
         sourceIssues: Object.fromEntries(
             Object.entries(state.sourceIssues).map(([id, issue]) => [
                 toPublicId("matching_rule", id),

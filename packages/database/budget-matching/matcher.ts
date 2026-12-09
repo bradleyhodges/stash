@@ -1,4 +1,5 @@
 import type {
+    BillAccountConditions,
     BillConditions,
     BillMatchingRule,
     BillTransaction,
@@ -48,20 +49,51 @@ export const transactionIdentity = (
     transactionId: row.id,
 });
 
-/** Bill matching uses settled outgoing charges with a readable amount and date. */
-export const isBillCharge = (row: BillTransaction): boolean =>
+/** Check the debit side only so both legs of a transfer cannot pay the same bill. */
+const isBookedDebit = (row: BillTransaction): boolean =>
     ["posted", "booked"].includes(row.status.toLowerCase()) &&
-    !row.isTransfer &&
     row.amount !== null &&
     Number.isFinite(row.amount) &&
     row.amount < 0 &&
     receiptDate(row.date) !== null;
 
-/** Explicit examples establish ownership; future-charge conditions can be narrower. */
+/** Ordinary bill charges exclude transactions classified as transfers. */
+export const isBillCharge = (row: BillTransaction): boolean =>
+    !row.isTransfer && isBookedDebit(row);
+
+/** Payment suggestions can use an ordinary charge or a confirmed transfer debit. */
+export const isBillPayment = (row: BillTransaction): boolean =>
+    isBookedDebit(row) &&
+    (!row.isTransfer || Boolean(row.transferDestinationAccountId));
+
+/** Determines when a rule can use confirmed transfers from the bank cache. */
+export const usesBillTransfers = (rule: BillAccountConditions): boolean =>
+    Boolean(
+        rule.transfersOnly ||
+            rule.fromAccountIds?.length ||
+            rule.toAccountIds?.length,
+    );
+
+/**
+ * Checks the currency and payment type of a past reference payment.
+ *
+ * @param rule - The bill currency and account conditions allowed for this rule.
+ * @param row - The transaction selected as a past payment.
+ *
+ * @returns Whether the transaction can establish a payment history for this rule.
+ */
 export const isEligibleBillSeed = (
-    rule: Pick<BillConditions, "currency">,
+    rule: Pick<BillConditions, "currency"> & BillAccountConditions,
     row: BillTransaction,
-): boolean => isBillCharge(row) && row.currency.toUpperCase() === rule.currency;
+): boolean => {
+    if (row.currency.toUpperCase() !== rule.currency) return false;
+
+    // A destination or transfer-only condition requires a verified receiving account
+    if (rule.transfersOnly || rule.toAccountIds?.length)
+        return Boolean(row.transferDestinationAccountId) && isBookedDebit(row);
+
+    return rule.fromAccountIds?.length ? isBillPayment(row) : isBillCharge(row);
+};
 
 /** Deduplicates aliases by their normalised value and preserves display text. */
 export const billMerchantNames = (
@@ -74,15 +106,36 @@ export const billMerchantNames = (
     ).values(),
 ];
 
-/** All enabled conditions apply; signed bank expenses are compared in currency major units. */
+/**
+ * Evaluates every enabled condition for a future payment.
+ *
+ * @param rule - The payment and account criteria enabled for this bill.
+ * @param row - The outgoing transaction to compare in currency major units.
+ *
+ * @returns Whether this transaction satisfies the rule before cadence is considered.
+ */
 export const matchesBillConditions = (
-    rule: BillConditions,
+    rule: BillConditions & BillAccountConditions,
     row: BillTransaction,
 ): boolean => {
+    if (!isEligibleBillSeed(rule, row)) return false;
+
+    // Each side accepts any selected account and the two sides apply independently
+    if (
+        rule.fromAccountIds?.length &&
+        !rule.fromAccountIds.includes(row.accountId)
+    )
+        return false;
+    if (
+        rule.toAccountIds?.length &&
+        (!row.transferDestinationAccountId ||
+            !rule.toAccountIds.includes(row.transferDestinationAccountId))
+    )
+        return false;
+
     const names = billMerchantNames(rule);
 
     return (
-        isEligibleBillSeed(rule, row) &&
         ((!rule.merchantId && !names.length) ||
             (rule.merchantId !== null && rule.merchantId === row.merchantId) ||
             names.some(
@@ -120,7 +173,7 @@ export const createBillMatcher = (rules: BillMatchingRule[]): BillMatcher => {
 
     return {
         match: (row: BillTransaction): BillMatchingRule | null => {
-            if (!isBillCharge(row)) return null;
+            if (!isBillPayment(row)) return null;
             const day = receiptDate(row.date);
             if (!day) return null;
 
@@ -188,7 +241,7 @@ export const matchBillTransactions = (
 export const suggestBillConditions = (
     transactions: BillTransaction[],
 ): BillConditions => {
-    const rows = transactions.filter(isBillCharge);
+    const rows = transactions.filter(isBillPayment);
     if (
         !rows.length ||
         new Set(rows.map((r) => r.currency.toUpperCase())).size !== 1

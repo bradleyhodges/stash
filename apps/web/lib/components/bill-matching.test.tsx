@@ -53,6 +53,28 @@ const earlier = {
     id: "txn_01M4QMYT73B7FANB0FQAXJ2603",
     date: "2026-08-01",
 };
+const destinationId = "account_01M4QMYT73B7FANB0FQAXJ2602";
+const backupAccountId = "account_01M4QMYT73B7FANB0FQAXJ2603";
+const trackedAccounts = [
+    {
+        id: charge.accountId,
+        name: "Everyday",
+        lastFour: "1111",
+        institutionLogo: null,
+    },
+    {
+        id: destinationId,
+        name: "Home loan",
+        lastFour: "2222",
+        institutionLogo: null,
+    },
+    {
+        id: backupAccountId,
+        name: "Joint account",
+        lastFour: "3333",
+        institutionLogo: null,
+    },
+];
 const conditions: BillConditions = {
     currency: "AUD",
     merchantId: null,
@@ -143,6 +165,13 @@ beforeEach(() => {
                 });
             }
             const url = new URL(input, "https://test.invalid");
+            if (url.pathname === "/api/budget/matching")
+                return Response.json({
+                    accounts: trackedAccounts,
+                    rules: [],
+                    sourceIssues: {},
+                });
+
             const page = Number(url.searchParams.get("page"));
             const search = url.searchParams.get("search");
             const row = page === 2 || search ? nextCharge : charge;
@@ -947,6 +976,73 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
     const saved = selected.mock.calls[0][0];
     expect(saved.descriptionKeywords).toEqual(["monthly", phrase]);
     expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
+});
+
+it("saves and reopens both account lists and can turn a condition off", async () => {
+    const source = {
+        id: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+        name: "Home loan payment",
+        currency: "AUD",
+    };
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog source={source} onApply={selected} />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Set up automatic payment matching").click());
+    await act(async () =>
+        element<HTMLElement>('[id$="-transfersOnly"]').click(),
+    );
+    await act(async () =>
+        element<HTMLElement>('[id$="-fromAccounts"]').click(),
+    );
+    await act(async () => element<HTMLElement>('[id$="-toAccounts"]').click());
+    await settle();
+
+    const paying = '[role="group"][aria-label="Paying accounts"]';
+    const receiving = '[role="group"][aria-label="Receiving accounts"]';
+    const fromEveryday = `${paying} input[id$="${charge.accountId}"]`;
+    const fromJoint = `${paying} input[id$="${backupAccountId}"]`;
+    const toLoan = `${receiving} input[id$="${destinationId}"]`;
+    await act(async () => element<HTMLElement>(fromEveryday).click());
+    await act(async () => element<HTMLElement>(fromJoint).click());
+    await act(async () => element<HTMLElement>(toLoan).click());
+    await act(async () => button("Use this rule").click());
+
+    expect(selected).toHaveBeenCalledOnce();
+    const saved = selected.mock.calls[0][0];
+    expect(saved).toMatchObject({
+        transfersOnly: true,
+        fromAccountIds: [charge.accountId, backupAccountId],
+        toAccountIds: [destinationId],
+    });
+
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    key="edit"
+                    source={source}
+                    rule={saved}
+                    onApply={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Edit draft rule").click());
+    await settle();
+    for (const selector of [fromEveryday, fromJoint, toLoan])
+        expect(element<HTMLInputElement>(selector).checked).toBe(true);
+
+    await act(async () =>
+        element<HTMLElement>('[id$="-fromAccounts"]').click(),
+    );
+    await act(async () => button("Use this rule").click());
+    expect(selected).toHaveBeenCalledTimes(2);
+    expect(selected.mock.calls[1][0].fromAccountIds).toBeUndefined();
+    expect(selected.mock.calls[1][0].toAccountIds).toEqual([destinationId]);
 });
 
 vi.mock("@/app/context/instance-config", () => ({

@@ -8,10 +8,14 @@ export interface MatchingDraft {
     amount: boolean;
     frequency: boolean;
     keywords: boolean;
+    transfersOnly: boolean;
+    fromAccounts: boolean;
+    toAccounts: boolean;
     merchantLabel: string;
     merchantNames: string[];
 }
 
+/** Restores each condition toggle from its saved value when opening a rule. */
 export const matchingDraft = (
     rule: BillMatchingRule,
     merchantLabel: string = "",
@@ -22,12 +26,16 @@ export const matchingDraft = (
         amount: rule.amount !== null,
         frequency: rule.intervalDays !== null,
         keywords: rule.descriptionKeywords.length > 0,
+        transfersOnly: rule.transfersOnly === true,
+        fromAccounts: Boolean(rule.fromAccountIds?.length),
+        toAccounts: Boolean(rule.toAccountIds?.length),
         merchantLabel:
             merchantLabel || rule.merchantName || "Selected merchant",
         merchantNames: billMerchantNames(rule),
     };
 };
 
+/** Serializes enabled conditions, retaining empty enabled account lists for validation. */
 export const draftRule = (draft: MatchingDraft): BillMatchingRule => {
     return {
         ...billRuleInput(draft.rule),
@@ -48,5 +56,12 @@ export const draftRule = (draft: MatchingDraft): BillMatchingRule => {
         descriptionKeywords: draft.keywords
             ? draft.rule.descriptionKeywords
             : [],
+        transfersOnly: draft.transfersOnly || undefined,
+        fromAccountIds: draft.fromAccounts
+            ? (draft.rule.fromAccountIds ?? [])
+            : undefined,
+        toAccountIds: draft.toAccounts
+            ? (draft.rule.toAccountIds ?? [])
+            : undefined,
     };
 };
