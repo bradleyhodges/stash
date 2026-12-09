@@ -1,0 +1,33 @@
+{
+    "version": "0.8.2",
+    "date": "2026-12-09",
+    "upgradeWarning": "This is the first public alpha of Stash. Keep an encrypted backup and its recovery key before upgrading an existing instance.",
+    "changes": [
+        {
+            "type": "new",
+            "text": "Self-host Stash with Docker Compose and store your financial records in your own PostgreSQL database",
+            "docs": "https://docs.usestash.net/getting-started/install"
+        },
+        {
+            "type": "new",
+            "text": "Track accounts, transactions, recurring bills, savings goals and other assets and liabilities in one place"
+        },
+        {
+            "type": "new",
+            "text": "See this month's spending, planned income, savings and upcoming paydays in the budget overview"
+        },
+        {
+            "type": "new",
+            "text": "Create encrypted backups and restore your records from an archive using its recovery key",
+            "docs": "https://docs.usestash.net/features/backups"
+        },
+        {
+            "type": "note",
+            "text": "Set the Stash image in Docker Compose to ghcr.io/bradleyhodges/stash:v0.8.2 to install this release"
+        },
+        {
+            "type": "note",
+            "text": "Use ghcr.io/bradleyhodges/stash:alpha to follow the alpha channel"
+        }
+    ]
+}

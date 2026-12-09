@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -60,13 +60,4 @@ export const generateNotes = (_config, { cwd, nextRelease, options }) => {
 
         throw error;
     }
-};
-
-/** Stage the same validated JSON as a GitHub Release asset. */
-export const prepare = (_config, { cwd, nextRelease }) => {
-    const { json } = readReleaseNotes(nextRelease.gitTag, cwd);
-    const outDir = join(cwd, "release-notes-out");
-
-    mkdirSync(outDir, { recursive: true });
-    writeFileSync(join(outDir, "release-notes.json"), json);
 };

@@ -65,13 +65,24 @@ export const parseVersion = (version: string): ParsedVersion => {
 };
 
 /**
- * Identifies the prerelease suffixes Stash uses for release tags.
+ * Identifies a pre-1.0 Stash release, including an unsuffixed Git tag.
  *
  * @param version - The build version or tag to check.
  *
- * @returns Whether the version ends with a recognized prerelease suffix.
+ * @returns Whether the version is a valid zero-major Stash release.
+ */
+export const isAlphaRelease = (version: string): boolean =>
+    VERSION_PATTERN.exec(normalizeVersion(version))?.[1] === "0";
+
+/**
+ * Identifies alpha releases and builds with a recognised prerelease suffix.
+ *
+ * @param version - The build version or tag to check.
+ *
+ * @returns Whether Stash treats the version as a prerelease.
  */
 export const isPrerelease = (version: string): boolean =>
+    isAlphaRelease(version) ||
     PRERELEASE_PATTERN.test(normalizeVersion(version));
 
 /**

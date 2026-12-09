@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
+const FIRST_STABLE_ROW = "| No stable release yet    | —                  |";
+
 /** Replace only the version values in the Supported Versions table. */
 const updateSupportedVersions = (policy, tag) => {
-    const version = /^v(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
+    const version = /^v([1-9]\d*\.\d+\.\d+)$/.exec(tag)?.[1];
     if (!version)
         throw new Error(`Expected a stable Stash release tag, got ${tag}.`);
 
@@ -15,6 +17,21 @@ const updateSupportedVersions = (policy, tag) => {
         throw new Error(
             "SECURITY.md is missing its Supported Versions section.",
         );
+
+    // Fill the table when the first supported stable series is published
+    if (sections[sectionIndex].includes(FIRST_STABLE_ROW)) {
+        const stableRows = [
+            `| ${version} (latest release) | :white_check_mark: |`,
+            `| ${series}.x | :white_check_mark: |`,
+            `| < ${series} | :x: |`,
+        ];
+        sections[sectionIndex] = sections[sectionIndex].replace(
+            FIRST_STABLE_ROW,
+            stableRows.join("\n"),
+        );
+
+        return sections.join("");
+    }
 
     const rows = [
         [

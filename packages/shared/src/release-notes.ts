@@ -161,6 +161,7 @@ export const renderReleaseNotesMarkdown = (
         lines.push(
             "",
             `### ${highlight.title}`,
+            "",
             highlight.docs
                 ? `${highlight.body} [${capitalize(releaseLinkLabel(highlight.docs))}](${highlight.docs})`
                 : highlight.body,
@@ -174,13 +175,14 @@ export const renderReleaseNotesMarkdown = (
             lines.push(
                 "",
                 `### ${SECTION_TITLES[type]}`,
+                "",
                 ...changes.map(renderChange),
             );
     }
 
     // Link stable patches back to the release notes that cover their feature series
     const parsed = parseVersion(titleVersion);
-    if (!parsed.isPrerelease && parsed.patch > 0) {
+    if (!isPrerelease(titleVersion) && parsed.patch > 0) {
         lines.push(
             "",
             `Other release notes: ${RELEASES_TAG_URL}/v${parsed.major}.${parsed.minor}.0`,
@@ -198,16 +200,12 @@ export const releaseLinkLabel = (url: string): "docs" | "GitHub" =>
  *
  * @param version - The release version to check.
  *
- * @returns Whether it is a stable x.y.0 release newer than 0.0.0.
+ * @returns Whether it is a stable x.y.0 release from 1.0.0 onwards.
  */
 export const isMinorRelease = (version: string): boolean => {
     const parsed = parseVersion(version);
 
-    return (
-        !parsed.isPrerelease &&
-        parsed.patch === 0 &&
-        parsed.major + parsed.minor > 0
-    );
+    return !parsed.isPrerelease && parsed.patch === 0 && parsed.major > 0;
 };
 
 const capitalize = (text: string): string =>

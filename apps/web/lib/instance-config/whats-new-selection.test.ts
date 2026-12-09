@@ -36,3 +36,19 @@ it("reopens notes without including future releases", () => {
         selectReopen(notes, "4.2.1").lead.map((note) => note.version),
     ).toEqual(["4.2.0"]);
 });
+
+it("opens the matching alpha notes for an unsuffixed pre-1.0 release", () => {
+    const alphaNotes: ReleaseNotesFile[] = ["0.9.0", "0.8.2"].map(
+        (version) => ({
+            version,
+            date: "2026-12-09",
+            changes: [{ type: "note", text: "Alpha release" }],
+        }),
+    );
+
+    expect(selectAutoOpen(alphaNotes, "0.8.2", "0.8.1")?.lead).toEqual([
+        alphaNotes[1],
+    ]);
+    expect(selectAutoOpen(alphaNotes, "0.8.2", "0.8.2")).toBeNull();
+    expect(selectReopen(alphaNotes, "0.8.2").lead).toEqual([alphaNotes[1]]);
+});
