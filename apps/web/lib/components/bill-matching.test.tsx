@@ -310,7 +310,7 @@ it("lets a rule reopened from rules management remove all saved examples while p
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await act(async () => button("Prefill with past payments").click());
     await settle();
     expect(paymentReads).toEqual([
@@ -570,7 +570,7 @@ it("only offers the enabled control for a persisted rule", async () => {
         );
 
     await act(async () => renderRule(false));
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     expect(document.body.textContent).not.toContain("Enable this rule");
 
     await act(async () => button("Cancel").click());
@@ -611,10 +611,10 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await act(async () => button("Close").click());
     expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     const field = element<HTMLInputElement>('input[name="matchingName"]');
     await act(async () => {
         Object.getOwnPropertyDescriptor(
@@ -672,7 +672,7 @@ async function openPrefillConfirmation() {
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await act(async () =>
         element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
             new Event("submit", { bubbles: true, cancelable: true }),
@@ -853,7 +853,7 @@ it.each([false, true])(
                 </QueryClientProvider>,
             ),
         );
-        await act(async () => button("Edit draft rule").click());
+        await act(async () => button("Edit matching rule").click());
         await addMerchant("Carpe Online");
         if (removeDefault) {
             await act(async () =>
@@ -931,7 +931,7 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     const field = element<HTMLInputElement>('input[name="matchingKeywords"]');
     const phrase = "public transport, WA";
     await act(async () => {
@@ -1031,7 +1031,7 @@ it("saves and reopens both account lists and can turn a condition off", async ()
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await settle();
     for (const selector of [fromEveryday, fromJoint, toLoan])
         expect(element<HTMLInputElement>(selector).checked).toBe(true);

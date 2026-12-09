@@ -284,7 +284,7 @@ export const BillRuleDialog = ({
 const billRuleDialogLabels = (
     confirmation: boolean,
     hasRule: boolean,
-    persisted: boolean,
+    _persisted: boolean,
     applying: boolean,
     triggerLabel?: string,
 ) => {
@@ -295,9 +295,7 @@ const billRuleDialogLabels = (
         trigger:
             triggerLabel ??
             (hasRule
-                ? persisted
-                    ? "Edit matching rule"
-                    : "Edit draft rule"
+                ? "Edit matching rule"
                 : "Set up automatic payment matching"),
         submit: confirmation
             ? "Use selected details"
