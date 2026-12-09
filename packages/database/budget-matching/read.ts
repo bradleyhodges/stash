@@ -205,6 +205,11 @@ export const readBillCharges = async (
 
 type ChargeRange = { from: string; to: string; rules: BillMatchingRule[] };
 
+type ChargeCandidate = {
+    transaction: Transaction;
+    manuallyAttributed: boolean;
+};
+
 /**
  * Streams eligible bill payments in calendar order across bounded keyset pages.
  *
@@ -217,7 +222,7 @@ export const streamBillCharges = async (
     sql: SqlTransaction,
     user: string,
     selection: ChargeRange,
-    consume: (row: Transaction) => void,
+    consume: (candidate: ChargeCandidate) => void,
 ): Promise<void> => {
     const classifiers = await readClassifiers(sql, user);
     const receiptRules = selection.rules.some(allowsBillReceipts);
@@ -245,15 +250,18 @@ export const streamBillCharges = async (
         }
 
     let after: ChargeCursor | undefined;
-    let pending: Transaction[] = [];
+    let pending: ChargeCandidate[] = [];
 
     /** Emits rows safe to order while retaining the calendar boundary for the next page. */
     const flush = (before?: string): void => {
-        pending.sort(compareBillTransactions);
-        const retained: Transaction[] = [];
-        for (const row of pending) {
-            if (before && row.date && row.date >= before) retained.push(row);
-            else consume(row);
+        pending.sort((a, b) =>
+            compareBillTransactions(a.transaction, b.transaction),
+        );
+        const retained: ChargeCandidate[] = [];
+        for (const candidate of pending) {
+            const { date } = candidate.transaction;
+            if (before && date && date >= before) retained.push(candidate);
+            else consume(candidate);
         }
         pending = retained;
     };
@@ -278,7 +286,11 @@ export const streamBillCharges = async (
                         .get(key)
                         ?.some((rule) => isEligibleBillSeed(rule, row)))
             )
-                pending.push(row);
+                pending.push({
+                    transaction: row,
+                    manuallyAttributed:
+                        raw.has_budget_attribution && isBillCharge(row),
+                });
         }
 
         if (page.length < CHARGE_PAGE_SIZE) {
@@ -318,6 +330,12 @@ type BillMatchingProjection = {
     statuses: Map<string, BillMatchingStatus>;
     sources: BillRuleSource[];
     assignments: Map<string, BudgetAttribution>;
+    automaticPaymentDates: Map<string, string>;
+};
+
+type BillPaymentWindow = {
+    fromBySource: ReadonlyMap<string, string>;
+    through: string;
 };
 
 /** Read-time projection automatically includes later imports without mutating provider records. */
@@ -326,6 +344,7 @@ export const readBillMatchingProjection = async (
     from: string,
     to: string,
     transaction?: SqlTransaction,
+    paymentWindow?: BillPaymentWindow,
 ): Promise<BillMatchingProjection> => {
     if (transaction)
         return readBillMatchingProjectionInTransaction(
@@ -333,10 +352,18 @@ export const readBillMatchingProjection = async (
             user,
             from,
             to,
+            paymentWindow,
         );
 
     return inTransaction(
-        (sql) => readBillMatchingProjectionInTransaction(sql, user, from, to),
+        (sql) =>
+            readBillMatchingProjectionInTransaction(
+                sql,
+                user,
+                from,
+                to,
+                paymentWindow,
+            ),
         "repeatable read",
     );
 };
@@ -347,6 +374,7 @@ export const readBillMatchingProjectionInTransaction = async (
     user: string,
     from: string,
     to: string,
+    paymentWindow?: BillPaymentWindow,
 ): Promise<BillMatchingProjection> => {
     const sources = (await readBillRulesInTransaction(sql, user)).filter(
         (source) => source.issue === null,
@@ -355,9 +383,10 @@ export const readBillMatchingProjectionInTransaction = async (
     const links = new Map<string, BillMatchingRule>();
     const statuses = new Map<string, BillMatchingStatus>();
     const assignments = await readBudgetAttributions(sql, user, from, to);
+    const automaticPaymentDates = new Map<string, string>();
 
     if (!rules.length && !assignments.size)
-        return { links, statuses, sources, assignments };
+        return { links, statuses, sources, assignments, automaticPaymentDates };
 
     const identities = rules
         .filter((r) => r.intervalDays !== null)
@@ -366,8 +395,22 @@ export const readBillMatchingProjectionInTransaction = async (
         ? await readBillCharges(sql, user, { identities })
         : [];
 
-    // Start from the original anchors so earlier charges can establish the cadence for this period
-    const earliest = [from, ...seeds.flatMap((s) => s.date ?? [])].sort()[0];
+    // Include earlier payments for active budget rules without expanding the displayed totals
+    const paymentStarts = new Map<string, string>();
+    if (paymentWindow) {
+        for (const rule of rules) {
+            const start = paymentWindow.fromBySource.get(rule.sourceKey);
+            if (start && start <= paymentWindow.through)
+                paymentStarts.set(rule.sourceKey, start);
+        }
+    }
+
+    // The matcher also needs prior seed history to evaluate conditions based on cadence
+    const earliest = [
+        from,
+        ...paymentStarts.values(),
+        ...seeds.flatMap((s) => s.date ?? []),
+    ].sort()[0];
     const matcher = createBillMatcher(sources.map((source) => source.rule));
     for (const rule of rules)
         statuses.set(rule.sourceKey, {
@@ -378,22 +421,40 @@ export const readBillMatchingProjectionInTransaction = async (
             lastPaidDate: null,
         });
 
-    await streamBillCharges(sql, user, { from: earliest, to, rules }, (row) => {
-        const key = billTransactionKey(transactionIdentity(row));
-        const rule = matcher.match(row);
+    await streamBillCharges(
+        sql,
+        user,
+        { from: earliest, to, rules },
+        ({ transaction: row, manuallyAttributed }) => {
+            const key = billTransactionKey(transactionIdentity(row));
+            const rule = matcher.match(row);
 
-        // Advance the recurring matcher before applying a one-off assignment
-        if (assignments.has(key)) return;
-        if (!rule || !row.date || row.date < from || row.date >= to) return;
-        links.set(key, rule);
-        const status = statuses.get(rule.sourceKey);
-        if (!status) return;
-        status.status = "paid";
-        status.transactionCount++;
-        status.amount =
-            Math.round((status.amount + Math.abs(row.amount ?? 0)) * 100) / 100;
-        status.lastPaidDate = row.date;
-    });
+            // Advance the recurring matcher before applying a one-off assignment
+            if (!rule || !row.date || assignments.has(key)) return;
+
+            // Only settled, automatically attributed payments through the plan date can move a schedule
+            const paymentStart = paymentStarts.get(rule.sourceKey);
+            if (
+                paymentWindow &&
+                paymentStart &&
+                row.date >= paymentStart &&
+                row.date <= paymentWindow.through &&
+                !manuallyAttributed
+            )
+                automaticPaymentDates.set(rule.sourceKey, row.date);
+
+            if (row.date < from || row.date >= to) return;
+            links.set(key, rule);
+            const status = statuses.get(rule.sourceKey);
+            if (!status) return;
+            status.status = "paid";
+            status.transactionCount++;
+            status.amount =
+                Math.round((status.amount + Math.abs(row.amount ?? 0)) * 100) /
+                100;
+            status.lastPaidDate = row.date;
+        },
+    );
 
     // Count a manually assigned expense against its chosen budget once
     for (const { budgetId, transaction } of assignments.values()) {
@@ -419,7 +480,7 @@ export const readBillMatchingProjectionInTransaction = async (
         statuses.set(sourceKey, status);
     }
 
-    return { links, statuses, sources, assignments };
+    return { links, statuses, sources, assignments, automaticPaymentDates };
 };
 
 interface ChargeRow {
@@ -438,6 +499,7 @@ interface ChargeRow {
     category: string;
     note: string;
     manual: boolean;
+    has_budget_attribution: boolean;
     is_transfer: boolean;
 }
 /** Converts cached minor units without guessing the scale of an unknown currency. */
@@ -577,6 +639,10 @@ const readChargePage = async (
             coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,
             coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,
             n.transaction_id is not null as manual,
+            n.budget_id is not null and exists (
+                select 1 from stash.budget b where b.id=n.budget_id and b."user"=${user}
+                    and b.deleted_at is null and b.direction='expense' and upper(b.currency)=upper(t.currency)
+            ) as has_budget_attribution,
             coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer
         from stash.redbark_transaction t
         join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user}

@@ -388,6 +388,52 @@ const main = async (): Promise<void> => {
                     projection.statuses.get(item.sourceKey)?.transactionCount,
                     1,
                 );
+
+                const paymentWindow = {
+                    through: "2026-11-01",
+                    fromBySource: new Map([[item.sourceKey, "2026-10-01"]]),
+                };
+                const november = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    "2026-11-01",
+                    "2026-12-01",
+                    paymentWindow,
+                );
+                assert.equal(
+                    november.automaticPaymentDates?.get(item.sourceKey),
+                    "2026-10-01",
+                    "the last eligible automatic payment still informs the next month",
+                );
+                assert.equal(november.links.size, 0);
+                assert.equal(
+                    november.statuses.get(item.sourceKey)?.status,
+                    "not_paid",
+                );
+
+                const beforePayment =
+                    await readBillMatchingProjectionInTransaction(
+                        sql,
+                        user,
+                        "2026-10-01",
+                        "2026-11-01",
+                        { ...paymentWindow, through: "2026-09-30" },
+                    );
+                assert.equal(beforePayment.automaticPaymentDates.size, 0);
+
+                // A manual attribution prevents the same transaction from rescheduling the bill
+                await sql`insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer,budget_id) values(${user},${connection},${account},${nextId},'Bills','',false,${budgetId})`;
+                const manuallyAssigned =
+                    await readBillMatchingProjectionInTransaction(
+                        sql,
+                        user,
+                        "2026-11-01",
+                        "2026-12-01",
+                        paymentWindow,
+                    );
+                assert.equal(manuallyAssigned.automaticPaymentDates.size, 0);
+                await sql`delete from stash.transaction_annotation where "user"=${user} and user_redbark_id=${connection} and account_id=${account} and transaction_id=${nextId}`;
+
                 await sql`update stash.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('DEBIT CARD PURCHASE DEPARTMENT OF TRANSPOR PERTH AUS'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
                 await match({
                     action: "rule.save",

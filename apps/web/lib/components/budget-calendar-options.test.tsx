@@ -188,6 +188,23 @@ it("copies saved preferences and applies independent changes to the budget draft
     });
 });
 
+it("shows the projected next due date in the budget item editor", async () => {
+    if (!entry.budget) throw new Error("Missing the budget fixture");
+
+    const current = {
+        ...entry,
+        budget: { ...entry.budget, nextDue: "2027-01-09" },
+        lastMatchedPaymentDate: "2026-12-09",
+    };
+    plan.entries = [current];
+    await open(current);
+
+    const label = [...document.querySelectorAll("label")].find(
+        (element) => element.textContent === "Next due date",
+    );
+    expect(label?.control).toHaveProperty("value", "09/01/2027");
+});
+
 it("shows both preferences for linked sources and preserves them in the draft", async () => {
     const linked: RoutedEntry = {
         ...entry,
