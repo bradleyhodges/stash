@@ -105,7 +105,7 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
     ```yaml docker-compose.yaml
     services:
       stash:
-        image: ghcr.io/bradleyhodges/stash:latest
+        image: ghcr.io/bradleyhodges/stash:alpha
         container_name: stash
         ports:
           - "${STASH_WEB_PORT:-6350}:6350"
