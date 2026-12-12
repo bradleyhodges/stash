@@ -684,11 +684,18 @@ export async function readTransactions(
     };
 }
 
-/** A direct review link resolves one owned provider identity, regardless of table filters. */
-export async function readTransaction(
+/**
+ * Open a review link using the owned transaction identity that survived bank reconciliation.
+ *
+ * @param userId - The transaction owner.
+ * @param identity - The connection, account and transaction from the link.
+ *
+ * @returns The current review record and its category options.
+ */
+export const readTransaction = async (
     userId: string,
     identity: { id: string; connectionId: string; accountId: string },
-): Promise<{ transaction: Transaction; categories: TransactionCategory[] }> {
+): Promise<{ transaction: Transaction; categories: TransactionCategory[] }> => {
     const unavailable = () => {
         throw new DomainError(
             "This transaction is unavailable or no longer exists.",
@@ -702,26 +709,31 @@ export async function readTransaction(
     )
         unavailable();
     const db = getDatabase();
+
+    // Retired account links resolve only if their surviving transaction belongs to this user
+    const current = await queryOne<{
+        id: string;
+        connectionId: string;
+        accountId: string;
+    }>(
+        db,
+        sql`select transaction_id as id, connection_id as "connectionId", account_id as "accountId"
+            from stash.resolve_bank_transaction(${userId},${identity.connectionId},${identity.accountId},${identity.id})`,
+    );
+    if (!current) return unavailable();
+
     const ctx = await context(db, userId);
-    if (
-        !ctx.transferAccounts.some(
-            (account) =>
-                account.id === identity.accountId &&
-                account.connectionId === identity.connectionId,
-        )
-    )
-        unavailable();
     const result = await readTransactionFeed(
         db,
         userId,
         { page: 1, limit: 1 },
-        [identity],
+        [current],
     );
     if (!result.rows.length) return unavailable();
     const [transaction] = await presentFeed(db, userId, result.rows, ctx);
 
     return { transaction, categories: ctx.categories };
-}
+};
 /** Limit scans to the latest 5,000 rows and disclose the sample boundary. */
 export const readSuggestions = async (
     userId: string,

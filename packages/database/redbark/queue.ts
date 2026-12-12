@@ -3,6 +3,7 @@ import "server-only";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 import type { Cycle, RedbarkCommand } from "./commands";
+import { lockRedbarkOwners, restoreRedbarkDuplicates } from "./duplicates";
 
 /** Add discovered jobs without creating a second task for an existing checkpoint. */
 export const insertJobs = async (
@@ -114,8 +115,11 @@ export const finishCycle = async (
     );
     if (deferred) return { status: "pending", deferred };
     // Reconcile deletions only for scopes backed by complete inventory
+    await lockRedbarkOwners(sql, cycle.source_account_id);
     await sql`update stash.redbark_resource r set deleted_at=now() where r.source_account_id=${cycle.source_account_id} and r.seen_cycle<>${cycle.id} and r.deleted_at is null and exists(select 1 from stash.redbark_consumer_task t where t.cycle_id=${cycle.id} and t.kind=r.kind and t.scope_id=r.scope_id group by t.kind,t.scope_id having bool_and(t.status='completed') and bool_or(t.reconcile))`;
     await sql`update stash.redbark_resource child set deleted_at=now() where child.source_account_id=${cycle.source_account_id} and child.deleted_at is null and exists(select 1 from stash.redbark_resource parent where parent.source_account_id=${cycle.source_account_id} and parent.deleted_at is not null and parent.resource_id=child.scope_id and ((parent.kind='account_item' and child.kind in ('balance','account_details','transaction','holding','trade')) or (parent.kind='sync' and child.kind in ('sync_run','category_mapping')) or (parent.kind='ruleset' and child.kind='rule') or (parent.kind='destination' and child.kind='destination_resource')))`;
+    await restoreRedbarkDuplicates(sql, cycle.source_account_id);
+
     // Keep the overall job outcome separate from the completeness of bank history
     const counts = requireRow(
         await sql<

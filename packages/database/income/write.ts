@@ -10,6 +10,7 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { resolveBankTransactionIdentities } from "../transactions/identity";
 import { rentalDto } from "./dto";
 import { assertRentalScheduleUpdate } from "./rental-schedule";
 import {
@@ -317,7 +318,20 @@ const dispatch = async (
         }
         case "receipt.assign":
         case "receipt.clear": {
-            const s = c.source;
+            // A stale receipt link follows the surviving bank transaction
+            const s =
+                c.source.provider === "bank"
+                    ? {
+                          ...c.source,
+                          ...requireRow(
+                              await resolveBankTransactionIdentities(
+                                  sql,
+                                  user,
+                                  [c.source],
+                              ),
+                          ),
+                      }
+                    : c.source;
             const account = s.provider === "bank" ? s.accountId : "";
             const receipt = await checkReceipt(sql, user, s);
             if (c.action === "receipt.clear")

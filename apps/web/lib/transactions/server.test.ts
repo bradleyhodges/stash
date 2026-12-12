@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { closeDatabase, transactionClient } from "@repo/database/transaction";
 import { selectedAccounts } from "@repo/database/transactions/filters";
 import {
@@ -152,6 +153,24 @@ describe.skipIf(!integration)("native transaction read integration", () => {
                     [JSON.stringify(rows)],
                 );
         }
+
+        // Exercise the shipped identity resolver against the same temporary tables as the feed
+        const migration = await readFile(
+            new URL(
+                "../../../../packages/database/drizzle/bootstrap/0030-redbark-transaction-aliases.sql",
+                import.meta.url,
+            ),
+            "utf8",
+        );
+        const resolver = migration.match(
+            /^CREATE FUNCTION stash\.resolve_bank_transaction[\s\S]*?^\$\$;/m,
+        )?.[0];
+        if (!resolver)
+            throw new Error(
+                "The Redbark identity migration is missing its resolver",
+            );
+        await connection.unsafe(resolver.replace(/stash\./g, "pg_temp."));
+
         const unsafe = (statement: string, params: unknown[] = []) => {
             const table =
                 /from (?:"stash"|stash)\."([^"]+)"/.exec(statement)?.[1] ??
@@ -569,6 +588,45 @@ describe.skipIf(!integration)("native transaction read integration", () => {
             await expect(
                 readTransaction(user, { id, connectionId, accountId }),
             ).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("opens the surviving transaction from a link to a retired duplicate account", async () => {
+        const canonical = transaction(0, "01ARZ3NDEKTSV4RRFFQ69G5FA7");
+        const aliasAccount = "01ARZ3NDEKTSV4RRFFQ69G5FA4";
+        const aliasId = "01ARZ3NDEKTSV4RRFFQ69G5FA8";
+        await cacheFixture(
+            [
+                canonical,
+                {
+                    ...transaction(1, aliasId),
+                    account_id: aliasAccount,
+                    deleted_at: "2026-12-12",
+                    duplicate_of_id: canonical.id,
+                },
+            ],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [
+                {
+                    id: aliasAccount,
+                    user_redbark_id: canonical.user_redbark_id,
+                    user: "owner",
+                    name: "Old account",
+                    deleted_at: "2026-12-12",
+                },
+            ],
+        );
+
+        const result = await readTransaction("owner", {
+            id: aliasId,
+            connectionId: String(canonical.user_redbark_id),
+            accountId: aliasAccount,
+        });
+        expect(result.transaction.id).toBe(canonical.id);
+        expect(result.transaction.accountId).toBe(canonical.account_id);
     });
 
     it("keeps a confirmed transfer title on a single transaction review without inventing a grouped row", async () => {

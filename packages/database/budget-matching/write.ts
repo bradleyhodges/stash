@@ -17,6 +17,7 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { resolveBankTransactionIdentities } from "../transactions/identity";
 import { transactionIdentityInput } from "./inputs";
 import {
     isBillCharge,
@@ -157,9 +158,20 @@ export const saveBillRuleInTransaction = async (
     user: string,
     rule: BillMatchingRule,
 ): Promise<string> => {
-    if (rule.seedTransactions.length) {
+    // An editor opened before the import can submit one or both old references
+    const resolved = await resolveBankTransactionIdentities(
+        sql,
+        user,
+        rule.seedTransactions,
+    );
+    const identities = [
+        ...new Map(
+            resolved.map((seed) => [billTransactionKey(seed), seed]),
+        ).values(),
+    ];
+    if (identities.length) {
         // A charge explicitly linked to another bill remains reserved for that bill
-        const selected = new Set(rule.seedTransactions.map(billTransactionKey));
+        const selected = new Set(identities.map(billTransactionKey));
         const rules = await readBillRulesInTransaction(sql, user);
         if (
             rules.some(
@@ -214,13 +226,13 @@ export const saveBillRuleInTransaction = async (
     }
 
     // Revalidate every explicit identity against the current bank cache
-    const seeds = rule.seedTransactions.length
+    const seeds = identities.length
         ? await readBillCharges(sql, user, {
-              identities: rule.seedTransactions,
+              identities,
           })
         : [];
     if (
-        seeds.length !== rule.seedTransactions.length ||
+        seeds.length !== identities.length ||
         seeds.some((row) => !isEligibleBillSeed(rule, row))
     )
         throw new DomainError(
@@ -252,7 +264,7 @@ export const saveBillRuleInTransaction = async (
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into stash.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(rule.seedTransactions.map(transactionIdentityInput)) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
+        >`insert into stash.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(identities.map(transactionIdentityInput)) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
         "Rule is unavailable",
     ).id;
 };

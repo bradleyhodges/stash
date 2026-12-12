@@ -21,6 +21,7 @@ import {
     type Transaction as SqlTransaction,
 } from "../transaction";
 import { applyRules } from "../transactions/classification";
+import { resolveBankTransactionIdentities } from "../transactions/identity";
 import { readRuleConditions } from "../transactions/rule-conditions";
 import { currencyMinorUnitFactor } from "./currency";
 import { transactionIdentityInput } from "./inputs";
@@ -150,10 +151,13 @@ export const readBillCharges = async (
     selection: { identities: TransactionIdentity[] },
 ): Promise<Transaction[]> => {
     const classifiers = await readClassifiers(sql, user);
+    const resolved = await resolveBankTransactionIdentities(
+        sql,
+        user,
+        selection.identities,
+    );
     const identities = [
-        ...new Map(
-            selection.identities.map((i) => [billTransactionKey(i), i]),
-        ).values(),
+        ...new Map(resolved.map((i) => [billTransactionKey(i), i])).values(),
     ];
 
     const rows: Transaction[] = [];

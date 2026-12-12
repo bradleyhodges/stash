@@ -125,7 +125,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 29);
+    assert.equal(manifest.length, 30);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
     assert.ok(
@@ -387,6 +387,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0027-migration-ledger-sha512.sql",
                 "0028-pro-backup-tls-outcome.sql",
                 "0029-diagnostics.sql",
+                "0030-redbark-transaction-aliases.sql",
             ],
         );
         const budgetReference = await database.query(`
