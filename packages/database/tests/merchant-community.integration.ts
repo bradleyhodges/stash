@@ -126,6 +126,30 @@ test("validates Ed25519 signatures, channel separation, and duplicate artifacts"
     );
 });
 
+test("accepts a signed manifest carrying all 512 permitted artifact references", () => {
+    const artifacts = Array.from({ length: 512 }, (_, index) => ({
+        kind: "catalogue" as const,
+        sha256: createHash("sha256").update(String(index)).digest("hex"),
+        bytes: 256 * 1024,
+    }));
+    const signed = encodeManifest({
+        schemaVersion: 1,
+        channel: "pro",
+        sequence: 1,
+        matchingVersion: "a".repeat(128),
+        metadataVersion: "b".repeat(128),
+        artifacts,
+    });
+
+    assert.ok(signed.payload.length > 65_536);
+    assert.ok(Buffer.byteLength(JSON.stringify(signed)) < 96 * 1024);
+    assert.equal(
+        verifyCatalogueManifest(signed, "pro", verifier).manifest.artifacts
+            .length,
+        512,
+    );
+});
+
 test("activates complete signed catalogues and retries explicitly consented contributions", async () => {
     const url = new URL(
         process.env.DATABASE_URL ?? "postgres://missing.invalid",

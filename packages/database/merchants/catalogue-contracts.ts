@@ -12,6 +12,7 @@ import {
 export const MAX_CATALOGUE_ARTIFACT_BYTES = 4 * 1024 * 1024;
 export const MAX_CATALOGUE_BYTES = 128 * 1024 * 1024;
 export const MAX_CATALOGUE_RULES = 10_000;
+const MAX_SIGNED_PAYLOAD_BYTES = 88 * 1024;
 
 export const catalogueChannelSchema = z.enum(["pro", "public"]);
 export type CatalogueChannel = z.infer<typeof catalogueChannelSchema>;
@@ -19,7 +20,7 @@ export type CatalogueChannel = z.infer<typeof catalogueChannelSchema>;
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const signedManifest = z.strictObject({
     keyId: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
-    payload: z.base64url().max(65_536),
+    payload: z.base64url().max(MAX_SIGNED_PAYLOAD_BYTES),
     signature: z.base64url().length(86),
 });
 
