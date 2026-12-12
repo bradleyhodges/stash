@@ -14,6 +14,9 @@ services:
             AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
             # Set this to the public origin when users sign in through a custom host or port.
             STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
+            # Leave these unset for administrator control, or set either to false in .env to opt out.
+            STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED:
+            STASH_IS_ANONYMOUS_TELEMETRY_ENABLED:
             STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
             DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
             PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
