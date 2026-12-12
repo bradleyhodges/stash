@@ -43,6 +43,7 @@ const DIRECTIVES: readonly [string, readonly string[]][] = [
         "connect-src",
         [
             "'self'",
+            "https://basemaps.cartocdn.com",
             "https://*.betterstackdata.com",
             "https://*.ingest.de.sentry.io",
             "https://*.ingest.sentry.io",
@@ -56,6 +57,7 @@ const DIRECTIVES: readonly [string, readonly string[]][] = [
             "https://maps.googleapis.com",
             "https://places.googleapis.com",
             "https://r.stripe.com",
+            "https://tiles.basemaps.cartocdn.com",
             "https://vitals.vercel-insights.com",
             "https://vercel.live",
         ],

@@ -49,7 +49,7 @@ export const BackupScheduleSummary = ({
 
     /** Queues a manual backup and preserves its request ID if the outcome is uncertain. */
     const createBackup = async (): Promise<void> => {
-        if (inFlight.current || disabled || !job) return;
+        if (inFlight.current || disabled || !job || !keyReady) return;
 
         // Lock immediately so a second click cannot queue another run before React updates
         inFlight.current = true;
@@ -202,10 +202,17 @@ export const BackupScheduleSummary = ({
                         </p>
                     )}
 
+                    {!keyReady && (
+                        <p className="mb-3 text-sm text-kumo-subtle">
+                            Confirm that you have saved your recovery key to
+                            start an encrypted backup.
+                        </p>
+                    )}
+
                     <div className="flex flex-wrap gap-2">
                         <Button
                             variant="primary"
-                            disabled={editing || busy || disabled || !job}
+                            disabled={editing || disabled || !job || !keyReady}
                             onClick={createBackup}
                             icon={retryId ? IconRefresh : IconBolt}
                         >

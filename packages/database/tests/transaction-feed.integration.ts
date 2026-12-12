@@ -41,16 +41,14 @@ async function main() {
                 insert into stash.user_redbark values ('bank-a','owner'),('bank-b','owner'),('foreign-bank','other');
                 insert into stash.redbark_account values ('spending','bank-a','owner','11111111',null),('savings','bank-b','owner','22222222',null),('foreign','foreign-bank','other','33333333',null),('inconsistent','bank-a','other','44444444',null);
             `);
-            const bootstrap = await readFile(
-                new URL("../drizzle/bootstrap/schema.sql", import.meta.url),
+            const migration = await readFile(
+                new URL(
+                    "../drizzle/bootstrap/0029-bill-transfer-matching.sql",
+                    import.meta.url,
+                ),
                 "utf8",
             );
-            const definition =
-                /CREATE FUNCTION stash\.stash_transaction_feed\([\s\S]*?\n\$_\$;/.exec(
-                    bootstrap,
-                )?.[0];
-            assert.ok(definition, "Bootstrap must define the transaction feed");
-            await sql.unsafe(definition);
+            await sql.unsafe(migration);
             await sql`revoke all on function stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer) from public`;
             await sql`grant execute on function stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer) to stash_app`;
             const add = async (

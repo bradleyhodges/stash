@@ -4,6 +4,7 @@ import type { MerchantCommand } from "@repo/shared/merchants/schemas";
 import { acceptedCatalogueVersions } from "@repo/txn-merchant";
 import type { Transaction } from "../transaction";
 import type { Json } from "../types/supabase";
+import { resolveMerchantCatalogue } from "./rules";
 
 type ClaimedMerchant = {
     id: string;
@@ -30,6 +31,12 @@ export const claimMerchant = async (
     owner: string,
     c: Extract<MerchantCommand, { action: "claim" }>,
 ): Promise<ClaimedMerchant | null> => {
+    const versions = sql(
+        acceptedCatalogueVersions(
+            (await resolveMerchantCatalogue(sql)).version,
+        ),
+    );
+
     // Reopen due work and remove expired artwork in limited batches
     await sql`update stash.merchant_enrichment_job set state='pending',stage='identify',research_attempt=0,attempts=0,owner=null,lease_until=null,updated_at=now() where merchant_id in (select q.merchant_id from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where x.identity is null and q.state='idle' and q.available_at<=now() order by q.available_at limit 500 for update of q skip locked)`;
     await sql`delete from stash.merchant_logo where merchant_id in (select merchant_id from stash.merchant_logo where expires_at<=now() limit 500)`;
@@ -45,9 +52,11 @@ export const claimMerchant = async (
         }[]
     >`select q.merchant_id,q.stage,q.attempts,q.research_attempt from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where (q.state='pending' or (q.state='processing' and q.lease_until<now())) and q.available_at<=now() and (not ${c.skip_logos} or q.stage<>'logo') and (not ${c.only_logos} or q.stage='logo') and (not ${c.only_named} or x.merchant_name is not null)
         and not exists(select 1 from stash.merchant_enrichment_job paused where paused.stage=q.stage and paused.last_error='provider_insufficient_quota' and paused.available_at>now())
-        and exists(select 1 from stash.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null)
+        and exists(select 1 from stash.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null
+            and t.merchant_correction_id is null)
         and not exists(select 1 from stash.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null
-            and (t.merchant_rule_version is null or t.merchant_rule_version not in ${sql(acceptedCatalogueVersions())}))
+            and t.merchant_correction_id is null
+            and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}))
         and (x.identity->>'source' is distinct from 'txn_merchant' or (q.stage='logo' and x.identity->>'domain' is not null))
         order by case q.stage when 'logo' then 0 when 'fallback' then 1 else 2 end,(x.merchant_name is null),q.available_at,q.merchant_id for update of q skip locked limit 1`;
     if (!job) return null;

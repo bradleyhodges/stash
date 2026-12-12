@@ -87,7 +87,7 @@ export const JobSchedulesRow = ({
                     )
                 ) : (
                     <span className="text-sm text-kumo-subtle">
-                        No automatic runs while scheduling is off.
+                        Scheduled runs are off.
                     </span>
                 )}
             </span>

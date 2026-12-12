@@ -8,6 +8,7 @@ type Result = Record<string, unknown>;
 type Runner = (context: Context) => Promise<Result>;
 interface DomainRunners {
     redbark: (enqueue: boolean, context: Context) => Promise<Result>;
+    transactionMatching: Runner;
     merchants: Runner;
     metals: Runner;
     wealth: Runner;
@@ -25,6 +26,10 @@ interface DomainRunners {
 const DEFAULT_RUNNERS: DomainRunners = {
     redbark: async (enqueue, context) =>
         (await import("./redbark/adapter.js")).runRedbark(enqueue, context),
+    transactionMatching: async ({ signal }) =>
+        (await import("@repo/database/budget-matching/jobs")).runBillMatching(
+            signal,
+        ),
     merchants: async (context) =>
         (await import("./merchants/adapter.js")).runMerchants(context),
     metals: async (context) =>
@@ -102,7 +107,8 @@ const result = (id: string, raw: Result): JobResult => {
         const failures = count(raw.failures);
         if (failures !== undefined)
             counts.failed = Math.max(counts.failed ?? 0, failures);
-    } else if (id === "wealth") set("succeeded", raw.captured);
+    } else if (id === "transaction-matching") set("succeeded", raw.matched);
+    else if (id === "wealth") set("succeeded", raw.captured);
     else if (
         id === "metals" ||
         id === "stripe" ||
@@ -265,6 +271,14 @@ export const createDomainJobs = (
             240000,
             (context) => runners.redbark(false, context),
             "redbark",
+        ),
+        define(
+            "transaction-matching",
+            "Transaction matching",
+            "Match synced payments to budget items and linked debts.",
+            "*/5 * * * *",
+            240000,
+            runners.transactionMatching,
         ),
         define(
             "merchants",

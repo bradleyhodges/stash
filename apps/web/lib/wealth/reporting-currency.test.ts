@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 // Bill matching uses its own transaction; currency selection does not alter its projection.
 vi.mock("@repo/database/budget-matching/read", () => ({
-    readBillMatchingProjection: async () => ({ statuses: new Map() }),
+    readBillMatchingProjection: async () => ({
+        statuses: new Map(),
+        automaticPaymentDates: new Map(),
+    }),
 }));
 const mocks = vi.hoisted(() => ({ client: vi.fn() }));
 vi.mock("@repo/database/server", () => ({

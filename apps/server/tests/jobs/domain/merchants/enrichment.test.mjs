@@ -579,6 +579,44 @@ test("catalogue matching runs before any paid work and reports its own coverage"
     assert.equal(result.rulesRemaining, true);
 });
 
+test("catalogue backfill handles a full backlog in bounded transactions", async () => {
+    const actions = [];
+    const store = {
+        async call(action, data) {
+            actions.push(action);
+            if (action === "match_rules") {
+                assert.equal(data.limit, 200);
+                return {
+                    processed: 200,
+                    matched: 150,
+                    ambiguous: 1,
+                    remaining: true,
+                };
+            }
+            if (action === "claim") return null;
+            if (action === "cooldowns") return [];
+            assert.fail("no provider action should be required");
+        },
+    };
+    const providers = createProviders(config, async () =>
+        assert.fail("No provider request"),
+    );
+    const result = await enrich(store, providers, signal);
+
+    assert.deepEqual(actions, [
+        "match_rules",
+        "match_rules",
+        "match_rules",
+        "match_rules",
+        "claim",
+        "cooldowns",
+    ]);
+    assert.equal(result.rulesProcessed, 800);
+    assert.equal(result.rulesMatched, 600);
+    assert.equal(result.rulesAmbiguous, 4);
+    assert.equal(result.rulesRemaining, true);
+});
+
 test("missing provider credentials defer unmatched jobs without reserving paid quota", async () => {
     const store = storeFor([{ ...candidate }]);
     const providers = createProviders({ ...config, openaiKey: "" }, async () =>

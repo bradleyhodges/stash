@@ -18,7 +18,6 @@ export const TransactionRecordDialog = (props: {
         <ReviewTransaction
             {...props}
             initiallyOpen
-            url={false}
             onClose={() => router.replace("/transactions")}
         />
     );

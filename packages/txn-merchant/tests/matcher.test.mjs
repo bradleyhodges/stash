@@ -215,6 +215,74 @@ test("priority wins deterministically and ties fail as ambiguous regardless of o
     });
 });
 
+test("exact indexes preserve winners and ties across case modes and unindexed rules", () => {
+    const rules = [
+        rule({ debit: true }, { id: "direction-only", priority: 1 }),
+        rule(
+            { description: { regex: "EXAMPLE" } },
+            { id: "regex", priority: 10 },
+        ),
+        rule(
+            {
+                description: {
+                    eq: "ＰＡＹＰＡＬ *EXAMPLE SYDNEY",
+                    case_sensitive: true,
+                },
+            },
+            { id: "case-sensitive", priority: 10 },
+        ),
+        rule(
+            {
+                description: { eq: "paypal *example sydney" },
+                amount: { eq: "19.99" },
+            },
+            { id: "folded", priority: 10 },
+        ),
+        rule(
+            {
+                description: {
+                    eq: "PAYPAL *EXAMPLE SYDNEY",
+                    contains: "EXAMPLE",
+                },
+                amount: { eq: "80" },
+            },
+            { id: "exact-with-amount", priority: 20 },
+        ),
+    ];
+    const matcher = createMatcher(rules);
+    const independentlyCompiled = rules.map((entry) => createMatcher([entry]));
+
+    // Compare the combined indexes with the existing rule-by-rule priority semantics
+    for (const input of [
+        txn,
+        { ...txn, description: " PAYPAL  *EXAMPLE\tSYDNEY " },
+        { ...txn, description: "paypal *example sydney" },
+        { ...txn, amount: { value: "80", currency: "AUD" } },
+        { ...txn, description: "PAYPAL *OTHER SYDNEY" },
+        { ...txn, description: "PAYPAL".repeat(800) },
+        {},
+    ]) {
+        const qualifying = independentlyCompiled
+            .map((evaluate) => evaluate(input))
+            .filter((result) => result.status === "matched")
+            .map((result) => result.rule)
+            .sort((left, right) => right.priority - left.priority);
+        const highest = qualifying.filter(
+            (entry) => entry.priority === qualifying[0].priority,
+        );
+        const expected =
+            highest.length > 1
+                ? {
+                      status: "ambiguous",
+                      ruleIds: highest.map(({ id }) => id).sort(),
+                  }
+                : highest.length
+                  ? { status: "matched", rule: highest[0] }
+                  : { status: "unmatched" };
+        assert.deepEqual(matcher(input), expected);
+    }
+});
+
 test("invalid catalogue rules fail at compile time", () => {
     for (const match of [
         {},

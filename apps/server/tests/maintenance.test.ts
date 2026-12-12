@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { createMaintenance, MaintenanceError } from "../src/maintenance.js";
+import { createBackupSnapshot } from "../src/services/backups/jobs.js";
 
 function fixture(
     overrides: Partial<Parameters<typeof createMaintenance>[0]> = {},
@@ -52,6 +53,77 @@ function fixture(
 
     return { controller, events };
 }
+
+test("backup waits for an import beyond the web drain deadline without blocking requests", async () => {
+    const { controller, events } = fixture({ drainMs: 10 });
+    const signal = new AbortController().signal;
+    const snapshot = createBackupSnapshot(
+        {
+            pause: async (options) => {
+                assert.equal(options.excludeRunId, "backup");
+                assert.equal(options.signal, signal);
+                await delay(25);
+                events.push("import:finished");
+
+                return () => {
+                    events.push("scheduler:resume");
+                };
+            },
+        },
+        controller,
+    );
+
+    const backup = snapshot(
+        async () => {
+            assert.equal(controller.state.active, true);
+
+            return 42;
+        },
+        signal,
+        { runId: "backup" },
+    );
+
+    // An overlapping bank import must not spend the web drain budget
+    assert.equal(controller.state.active, false);
+    assert.equal(await controller.trackOperation(async () => "ready"), "ready");
+    assert.equal(await backup, 42);
+    assert.equal(events[0], "import:finished");
+    assert.equal(events.at(-1), "scheduler:resume");
+    assert.equal(controller.state.active, false);
+    await controller.close();
+});
+
+test("a failed backup releases its scheduler pause and recovery bypasses the extra wait", async () => {
+    const { controller } = fixture();
+    let pauses = 0;
+    const snapshot = createBackupSnapshot(
+        {
+            pause: async () => {
+                pauses++;
+
+                return () => {
+                    pauses--;
+                };
+            },
+        },
+        controller,
+    );
+    const signal = new AbortController().signal;
+    await assert.rejects(
+        snapshot(
+            async () => {
+                assert.equal(pauses, 1);
+                throw new Error("capture failed");
+            },
+            signal,
+            { runId: "backup" },
+        ),
+        MaintenanceError,
+    );
+    assert.equal(pauses, 0);
+    assert.equal(await snapshot(async () => pauses, signal, {}), 0);
+    await controller.close();
+});
 
 test("snapshot gates admissions and drains active handlers before stopping web and capturing", async () => {
     const { controller, events } = fixture();

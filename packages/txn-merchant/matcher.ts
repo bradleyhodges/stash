@@ -16,19 +16,37 @@ export type MatchResult =
     | { status: "unmatched" }
     | { status: "ambiguous"; ruleIds: string[] };
 
-function normalize(text: string, caseSensitive = false) {
+interface MatchInput {
+    text: string | undefined;
+    foldedText: string | undefined;
+    currency: string | undefined;
+    value: bigint | null;
+    debit: boolean | null | undefined;
+}
+
+interface CompiledRule {
+    rule: Rule;
+    matches: (input: MatchInput) => boolean;
+}
+
+/** Normalizes Unicode and whitespace before evaluating a literal or regular expression. */
+const normalize = (text: string, caseSensitive = false): string => {
     const result = text.normalize("NFKC").replace(/\s+/gu, " ").trim();
 
     return caseSensitive ? result : result.toLowerCase();
-}
-function list(value: string | string[] | undefined) {
+};
+
+/** Treats singular and plural literal conditions as the same list operation. */
+const list = (value: string | string[] | undefined): string[] => {
     return value === undefined
         ? []
         : typeof value === "string"
           ? [value]
           : value;
-}
-function compile(rule: Rule) {
+};
+
+/** Compiles validated comparisons once for all transactions evaluated under the catalogue. */
+const compile = (rule: Rule): CompiledRule["matches"] => {
     const d = rule.match.description;
     const clean = (value: string) => normalize(value, d?.case_sensitive);
     const eq = d?.eq === undefined ? undefined : clean(d.eq);
@@ -47,28 +65,19 @@ function compile(rule: Rule) {
         },
     );
 
-    return (
-        input: TransactionInput,
-        currency: string | undefined,
-        value: bigint | null,
-    ) => {
-        if (rule.match.debit !== undefined && input.debit !== rule.match.debit)
+    return ({ text, foldedText, debit, currency, value }) => {
+        if (rule.match.debit !== undefined && debit !== rule.match.debit)
             return false;
         if (d) {
+            const candidate = d.case_sensitive ? text : foldedText;
+            if (!candidate || (eq !== undefined && candidate !== eq))
+                return false;
             if (
-                typeof input.description !== "string" ||
-                input.description.length > 4096
+                !contains.every((part) => candidate.includes(part)) ||
+                excludes.some((part) => candidate.includes(part))
             )
                 return false;
-            const text = clean(input.description);
-            if (!text || (eq !== undefined && text !== eq)) return false;
-            if (
-                !contains.every((part) => text.includes(part)) ||
-                excludes.some((part) => text.includes(part))
-            )
-                return false;
-            if (regex && !regex.test(normalize(input.description, true)))
-                return false;
+            if (regex && (!text || !regex.test(text))) return false;
         }
         if (a?.currency) {
             if (
@@ -94,38 +103,87 @@ function compile(rule: Rule) {
 
         return true;
     };
-}
+};
 
-/** Validate and compile once. Equal-priority matches never choose an arbitrary merchant. */
-export function createMatcher(
+/**
+ * Validates and compiles a catalogue into a deterministic transaction matcher.
+ *
+ * @param source - The rules to validate and compile.
+ * @returns A matcher that reports equal-priority rules as ambiguous.
+ */
+export const createMatcher = (
     source: readonly unknown[],
-): (input: TransactionInput) => MatchResult {
+): ((input: TransactionInput) => MatchResult) => {
     if (source.length > 10000) throw new Error("Catalogue exceeds 10000 rules");
     const rules = source.map((value) => ruleSchema.parse(value));
     if (new Set(rules.map((rule) => rule.id)).size !== rules.length)
         throw new Error("Duplicate rule ID");
-    const compiled = rules
-        .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
-        .map((rule) => ({ rule, matches: compile(rule) }));
+    // Index required equality tests without changing the meaning of the rest of a rule
+    const exact = new Map<string, CompiledRule[]>();
+    const folded = new Map<string, CompiledRule[]>();
+    const remaining: CompiledRule[] = [];
+    const ordered = rules.sort(
+        (a, b) => b.priority - a.priority || a.id.localeCompare(b.id),
+    );
+    for (const rule of ordered) {
+        const entry = { rule, matches: compile(rule) };
+        const description = rule.match.description;
+        if (description?.eq === undefined) {
+            remaining.push(entry);
+            continue;
+        }
+
+        const index = description.case_sensitive ? exact : folded;
+        const key = normalize(description.eq, description.case_sensitive);
+        const candidates = index.get(key);
+        if (candidates) candidates.push(entry);
+        else index.set(key, [entry]);
+    }
 
     return (input) => {
         if (!input || typeof input !== "object" || Array.isArray(input))
             return { status: "unmatched" };
 
-        // Normalize only the bounded transaction amount once, even for a large catalogue.
+        // Normalize each bounded field once, including the original case for regex predicates
         const rawCurrency = input.amount?.currency;
-        const currency =
-            typeof rawCurrency === "string" && rawCurrency.length === 3
-                ? rawCurrency.toUpperCase()
+        const description = input.description;
+        const text =
+            typeof description === "string" && description.length <= 4096
+                ? normalize(description, true)
                 : undefined;
-        const value = decimal(input.amount?.value);
+        const normalized: MatchInput = {
+            text,
+            foldedText: text?.toLowerCase(),
+            currency:
+                typeof rawCurrency === "string" && rawCurrency.length === 3
+                    ? rawCurrency.toUpperCase()
+                    : undefined,
+            value: decimal(input.amount?.value),
+            debit: input.debit,
+        };
+        const candidateGroups = [
+            remaining,
+            normalized.text ? exact.get(normalized.text) : undefined,
+            normalized.foldedText
+                ? folded.get(normalized.foldedText)
+                : undefined,
+        ];
+
+        // Each group is priority-ordered, so lower-priority rules can stop while ties accumulate across groups
         let winner: Rule | undefined;
         const ids: string[] = [];
-        for (const entry of compiled) {
-            if (winner && entry.rule.priority < winner.priority) break;
-            if (!entry.matches(input, currency, value)) continue;
-            winner ??= entry.rule;
-            ids.push(entry.rule.id);
+        for (const candidates of candidateGroups) {
+            if (!candidates) continue;
+            for (const entry of candidates) {
+                if (winner && entry.rule.priority < winner.priority) break;
+                if (!entry.matches(normalized)) continue;
+                if (!winner || entry.rule.priority > winner.priority) {
+                    winner = entry.rule;
+                    ids.length = 0;
+                }
+
+                ids.push(entry.rule.id);
+            }
         }
         if (ids.length > 1) return { status: "ambiguous", ruleIds: ids.sort() };
 
@@ -133,4 +191,4 @@ export function createMatcher(
             ? { status: "matched", rule: winner }
             : { status: "unmatched" };
     };
-}
+};

@@ -1,7 +1,38 @@
 import { JobAccessError } from "@repo/database/jobs/types";
 import type { JobCommand } from "@repo/shared/jobs/schema";
+import type { createJobRuntime } from "../../jobs/scheduler.js";
 import type { JobDefinition } from "../../jobs/types.js";
+import type { createMaintenance } from "../../maintenance.js";
 import type { BackupResult } from "./contracts.js";
+import type { BackupServiceOptions } from "./service.js";
+
+/**
+ * Let running imports finish before starting the short user-facing maintenance window.
+ *
+ * @param jobs - The scheduler that owns this backup and any concurrent imports.
+ * @param maintenance - The existing barrier for application writers and web traffic.
+ *
+ * @returns A snapshot handler that preserves the backup deadline and cancellation signal.
+ */
+export const createBackupSnapshot =
+    (
+        jobs: Pick<ReturnType<typeof createJobRuntime>, "pause">,
+        maintenance: Pick<ReturnType<typeof createMaintenance>, "snapshot">,
+    ): BackupServiceOptions["snapshot"] =>
+    async (operation, signal, { runId }) => {
+        // Recovery and other callers without a scheduler lease retain their normal admission checks
+        if (!runId) return maintenance.snapshot(operation, signal);
+
+        // Keep the web app available while jobs finish, excluding the backup's own lease
+        const context = { excludeRunId: runId };
+        const resume = await jobs.pause({ ...context, signal });
+        try {
+            // Hold this pause until maintenance has acquired and released its own writer barriers
+            return await maintenance.snapshot(operation, signal, context);
+        } finally {
+            resume();
+        }
+    };
 
 /**
  * Require a readable saved recovery key when enabling or running encrypted backups.
