@@ -250,8 +250,8 @@ export const createDomainJobs = (
             : []),
         define(
             "redbark-snapshot",
-            "Bank snapshot",
-            "Discover and refresh connected bank information.",
+            "Import from Redbark",
+            "Checks Redbark for connected accounts and imports available balances and transactions into Stash.",
             "0 * * * *",
             240000,
             (context) => runners.redbark(true, context),
@@ -259,8 +259,8 @@ export const createDomainJobs = (
         ),
         define(
             "redbark-drain",
-            "Bank queue",
-            "Continue saved bank import work.",
+            "Continue pending imports",
+            "Continues any unfinished Redbark import from where it left off.",
             "*/5 * * * *",
             240000,
             (context) => runners.redbark(false, context),
