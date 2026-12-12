@@ -33,7 +33,14 @@ and select changes to existing matches in transaction review.
 | `STASH_MERCHANT_CATALOGUE_KEYS` | JSON object mapping release key IDs to base64url-encoded Ed25519 SPKI public keys. Obtain these through the release configuration. |
 
 The **Merchant contributions** job leases requests from the encrypted outbox.
-Its history records delivery counts. The **Merchant catalogue** job verifies
+Its history records delivery counts. The hosted service permits 12 report
+attempts per public IP address per UTC day for free and older instances.
+Verified Pro instances receive 50 attempts per instance per UTC day. Core
+obtains a daily pass separately so no licence credentials accompany a report.
+When the service returns a rate limit, the encrypted report waits until the
+indicated retry time without using up a delivery attempt.
+
+The **Merchant catalogue** job verifies
 signatures, content digests and merchant references before activation. Pro
 downloads require an active hosted entitlement. If a licence lapses or its
 access lease expires, new matches use the public or bundled catalogue and

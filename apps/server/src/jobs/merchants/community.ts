@@ -11,7 +11,7 @@ const PUBLIC_TIMEOUT = 30_000;
 
 /** Dispatches consented contributions and separately maintains the eligible catalogue channels. */
 export const createMerchantCommunityJobs = (
-    pro: Pick<ProService, "merchantCatalogue">,
+    pro: Pick<ProService, "merchantCatalogue" | "merchantAllowance">,
     env: Readonly<Record<string, string | undefined>>,
 ): JobDefinition[] => [
     {
@@ -33,6 +33,13 @@ export const createMerchantCommunityJobs = (
             );
             const counts = { processed: 0, sent: 0, failed: 0, deferred: 0 };
 
+            // Acquire at most one allowance for this run, and only after claiming a submission
+            let pass: Promise<string | null> | undefined;
+
+            /** Reuse the same daily allowance for all reports in this job. */
+            const allowance = (): Promise<string | null> =>
+                (pass ??= pro.merchantAllowance(signal));
+
             // Leave the remaining time for the active claim and clean cancellation
             const stopClaimingAt = Date.now() + 70_000;
             while (
@@ -43,6 +50,7 @@ export const createMerchantCommunityJobs = (
                 const state = await deliverMerchantContribution(
                     configuredFetch,
                     signal,
+                    allowance,
                 );
                 if (state === "idle") break;
 

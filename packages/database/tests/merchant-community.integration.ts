@@ -360,7 +360,13 @@ const deliveryLifecycle = async (): Promise<void> => {
     let attempts = 0;
     const fetcher: typeof fetch = async (url, init) => {
         assert.equal(new URL(String(url)).pathname, "/v1/contributions");
-        assert.ok(!new Headers(init?.headers).has("authorization"));
+        const headers = new Headers(init?.headers);
+        assert.ok(!headers.has("authorization"));
+        assert.ok(!headers.has("x-stash-fingerprint"));
+        assert.equal(
+            headers.get("X-Stash-Merchant-Pass"),
+            attempts === 0 ? null : "a".repeat(128),
+        );
         assert.ok(init?.body instanceof FormData);
         const report = JSON.parse(String(init.body.get("report")));
         assert.deepEqual(report, {
@@ -385,7 +391,9 @@ const deliveryLifecycle = async (): Promise<void> => {
         await sql`update stash.merchant_contribution_outbox set available_at = now() where id = ${idempotencyKey}`;
     });
     assert.equal(
-        await deliverMerchantContribution(fetcher, signal),
+        await deliverMerchantContribution(fetcher, signal, async () =>
+            "a".repeat(128),
+        ),
         "delivered",
     );
     assert.equal(

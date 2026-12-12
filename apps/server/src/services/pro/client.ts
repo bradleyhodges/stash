@@ -103,6 +103,11 @@ const ERROR_STATUS_CODES: Record<number, readonly ProErrorCode[]> = {
 };
 
 export type ProClient = {
+    /** Request a daily anonymous allowance without sending a transaction to the licence service. */
+    merchantAllowance: (
+        auth: InstanceAuth,
+        signal: AbortSignal,
+    ) => Promise<string>;
     /** Retrieve a leased manifest or one immutable catalogue artifact from the Pro origin. */
     merchantCatalogue: (
         auth: InstanceAuth,
@@ -449,6 +454,17 @@ export const createProClient = (
     };
 
     return {
+        /** Use the fixed entitlement origin so upload hosts never receive licence credentials. */
+        merchantAllowance: async (auth, signal) => {
+            const result = await request(
+                `${ENTITLEMENTS_ORIGIN}/v1/merchant-allowance`,
+                z.strictObject({ pass: z.string().regex(/^[a-f0-9]{128}$/) }),
+                { headers: headers(auth) },
+                signal,
+            );
+
+            return result.pass;
+        },
         /** Streams catalogue data so the caller can verify the complete body against the release. */
         merchantCatalogue: (auth, target, signal) => {
             const requestHeaders = new Headers(headers(auth));

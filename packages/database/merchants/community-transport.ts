@@ -71,6 +71,7 @@ export const merchantRequest = async (
     fetcher: typeof fetch,
     signal?: AbortSignal,
     timeout = 30_000,
+    allowance?: string | null,
 ): Promise<Response> => {
     // Resolve only an operator-configured HTTPS origin and reject redirects
     const origin = new URL(
@@ -89,10 +90,21 @@ export const merchantRequest = async (
         ? AbortSignal.any([signal, deadline])
         : deadline;
     const form = input instanceof FormData;
+
+    // A short-lived allowance belongs only to the official submission endpoint
+    const headers = new Headers();
+    if (!form) headers.set("content-type", "application/json");
+    if (
+        allowance &&
+        path === "/v1/contributions" &&
+        origin.origin === FALLBACK_ORIGIN
+    )
+        headers.set("X-Stash-Merchant-Pass", allowance);
+
     const response = await fetcher(new URL(path, origin), {
         method: "POST",
         body: form ? input : JSON.stringify(input),
-        ...(form ? {} : { headers: { "content-type": "application/json" } }),
+        headers,
         cache: "no-store",
         redirect: "error",
         signal: deadlineSignal,

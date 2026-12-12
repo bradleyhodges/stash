@@ -96,6 +96,7 @@ export type ProService = {
         query: string,
         signal?: AbortSignal,
     ) => ReturnType<ProClient["propertySearch"]>;
+    merchantAllowance: (signal: AbortSignal) => Promise<string | null>;
     merchantCatalogue: (
         target: { etag: string | null } | { sha256: string },
         signal: AbortSignal,
@@ -478,6 +479,30 @@ export const createProService = (options: ProServiceOptions): ProService => {
                     }, operationSignal),
                 signal,
             ),
+        /** Keep expired and unactivated instances eligible for the anonymous free allowance. */
+        merchantAllowance: (signal) =>
+            run(async (operationSignal) => {
+                const state = await store.read();
+                if (!state?.active) return null;
+
+                try {
+                    return await client.merchantAllowance(
+                        auth(state, state.active),
+                        operationSignal,
+                    );
+                } catch (error) {
+                    if (
+                        error instanceof ProError &&
+                        [
+                            "invalid_credentials",
+                            "license_revoked",
+                            "not_found",
+                        ].includes(error.code)
+                    )
+                        return null;
+                    throw error;
+                }
+            }, signal),
         /** Checks the saved Pro identity without making credentials available to the catalogue store. */
         merchantCatalogue: (target, signal) =>
             run(async (operationSignal) => {

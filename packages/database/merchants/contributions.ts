@@ -161,6 +161,7 @@ export const withdrawMerchantContribution = async (
 export const deliverMerchantContribution = async (
     fetcher: typeof fetch,
     signal: AbortSignal,
+    allowance?: () => Promise<string | null>,
 ): Promise<"idle" | "delivered" | "deferred" | "failed"> => {
     if (signal.aborted) return "idle";
 
@@ -170,7 +171,12 @@ export const deliverMerchantContribution = async (
 
     try {
         // The durable request ID lets the server return the same receipt after an uncertain response
-        const receipt = await sendContribution(claim, fetcher, signal);
+        const receipt = await sendContribution(
+            claim,
+            fetcher,
+            signal,
+            allowance,
+        );
         await completeContribution(claim, lease, receipt);
         return "delivered";
     } catch (error) {
@@ -230,6 +236,7 @@ const sendContribution = async (
     claim: JobClaim,
     fetcher: typeof fetch,
     signal: AbortSignal,
+    allowance?: () => Promise<string | null>,
 ): Promise<Receipt | null> => {
     const { decrypt } = await import("@repo/crypto");
 
@@ -266,11 +273,15 @@ const sendContribution = async (
         );
     }
 
+    // Resolve an opaque quota pass separately from the report and its idempotency hash
+    const pass = await allowance?.();
     const response = await merchantRequest(
         "/v1/contributions",
         form,
         fetcher,
         signal,
+        undefined,
+        pass,
     );
 
     return merchantContributionResponse.parse(await readMerchantJson(response));
