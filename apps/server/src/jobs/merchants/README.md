@@ -27,7 +27,7 @@ and select changes to existing matches in transaction review.
 
 | Setting | Effect |
 | --- | --- |
-| `STASH_MERCHANT_CONTRIBUTIONS_ENABLED=true` | Enables hosted business/place search, reporting, and delivery of consented examples and withdrawals. |
+| `STASH_MERCHANT_CONTRIBUTIONS_ENABLED` | Defaults to `true` for every user, including free users. Set to `false` to disable hosted business/place search, reporting and delivery of consented examples and withdrawals. |
 | `MERCHANT_CONTRIBUTION_ORIGIN` | Optional HTTPS service origin for staging. Defaults to `https://merchants.usestash.net`. |
 | `STASH_MERCHANT_CATALOGUE_ENABLED=true` | Enables the daily catalogue job and activation of verified public and Pro snapshots. |
 | `STASH_MERCHANT_CATALOGUE_KEYS` | JSON object mapping release key IDs to base64url-encoded Ed25519 SPKI public keys. Obtain these through the release configuration. |

@@ -95,7 +95,7 @@ const post = (
 
 beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("STASH_MERCHANT_CONTRIBUTIONS_ENABLED", "true");
+    vi.stubEnv("STASH_MERCHANT_CONTRIBUTIONS_ENABLED", undefined);
     vi.stubEnv("AUTH_SECRET", "example-signing-secret-do-not-use-1234");
     mocked.user.mockResolvedValue(USER);
     mocked.preview.mockResolvedValue({
@@ -125,6 +125,52 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("transaction merchant corrections", () => {
+    it("prefers a published merchant over its bundled copy while keeping other locations", async () => {
+        const published = {
+            ...CATALOGUE_ENTRY,
+            kind: "branch",
+            domain: "example.test",
+            locality: "Perth",
+            pending: false,
+        };
+        const bundled = {
+            ...published,
+            id: "legacy-example",
+            kind: "business",
+            localOnly: true,
+        };
+        const other = { ...bundled, id: "legacy-other", locality: "Fremantle" };
+        mocked.search.mockResolvedValue([published]);
+        mocked.lookup.mockResolvedValue([bundled, other]);
+
+        const search = { action: "search", query: "Example Café" };
+        const response = await post(search);
+        expect(await response.json()).toEqual({
+            merchants: [
+                { ...published, source: "community" },
+                { ...other, source: "community" },
+            ],
+            communityUnavailable: false,
+        });
+
+        // An unavailable service must leave the bundled results usable
+        mocked.search.mockRejectedValueOnce(new Error("Offline"));
+        const offline = await post(search);
+        expect(await offline.json()).toMatchObject({
+            merchants: [bundled, other],
+            communityUnavailable: true,
+        });
+    });
+
+    it("honours an explicit instance opt-out for the contribution preview", async () => {
+        vi.stubEnv("STASH_MERCHANT_CONTRIBUTIONS_ENABLED", "false");
+        const response = await post({ action: "preview", ...IDENTITY });
+        expect(await response.json()).toMatchObject({
+            sharingAvailable: false,
+            example: null,
+        });
+    });
+
     it("updates only the selected local transaction without sending a donation", async () => {
         const result = await post({
             action: "apply",

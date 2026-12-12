@@ -79,7 +79,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
             );
         const command = parsed.data;
         const sharing =
-            process.env.STASH_MERCHANT_CONTRIBUTIONS_ENABLED === "true";
+            process.env.STASH_MERCHANT_CONTRIBUTIONS_ENABLED !== "false";
 
         switch (command.action) {
             case "search":
@@ -181,6 +181,16 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
 const reply = (data: unknown, status = 200): NextResponse =>
     NextResponse.json(data, { status, headers: PRIVATE_HEADERS });
 
+/** Compare the display identity of a bundled rule with its published replacement. */
+const catalogueIdentity = (
+    entry: Pick<CorrectionSearchResult, "name" | "domain" | "locality">,
+): string =>
+    JSON.stringify(
+        [entry.name, entry.domain, entry.locality].map((text) =>
+            text?.trim().toLowerCase(),
+        ),
+    );
+
 /** Return owner-owned records and deduplicated catalogue results, even during a hosted outage. */
 const search = async (
     user: string,
@@ -225,9 +235,18 @@ const search = async (
                 remoteId: entry.remoteId ?? undefined,
             });
         }
+    // Bundled rules use legacy IDs. Hide only exact fallback copies of published locations,
+    // preserving distinct hosted records, private corrections and offline results
+    const published = new Set<string>();
     for (const result of [hosted, cached]) {
         if (result.status !== "fulfilled") continue;
         for (const entry of result.value) {
+            if (entry.domain && entry.kind !== "brand") {
+                const identity = catalogueIdentity(entry);
+                if ("localOnly" in entry && entry.localOnly) {
+                    if (published.has(identity)) continue;
+                } else if (!entry.pending) published.add(identity);
+            }
             if (known.has(entry.id)) continue;
             known.add(entry.id);
             merchants.push({ ...entry, source: "community" });

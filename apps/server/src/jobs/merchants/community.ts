@@ -25,7 +25,7 @@ export const createMerchantCommunityJobs = (
         timeoutMs: 115_000,
         enabled: true,
         run: async ({ signal }): Promise<JobResult> => {
-            if (env.STASH_MERCHANT_CONTRIBUTIONS_ENABLED !== "true")
+            if (env.STASH_MERCHANT_CONTRIBUTIONS_ENABLED === "false")
                 return { status: "skipped" };
 
             const { deliverMerchantContribution } = await import(

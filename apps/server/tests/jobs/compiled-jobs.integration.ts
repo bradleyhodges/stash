@@ -322,6 +322,11 @@ test("compiled core registers all services and runs domain jobs without provider
             runs.map((run) => run.job_id),
             EXPECTED_JOB_IDS.filter((id) => id !== "backups"),
         );
+        // An unlicensed instance can drain consented reports with the default settings
+        assert.equal(
+            runs.find((run) => run.job_id === "merchant-contributions")?.status,
+            "completed",
+        );
         assert.ok(
             runs.every((run) =>
                 ["completed", "skipped", "busy", "deferred"].includes(

@@ -17,8 +17,8 @@ services:
             # Leave these unset for administrator control, or set either to false in .env to opt out.
             STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED:
             STASH_IS_ANONYMOUS_TELEMETRY_ENABLED:
-            # Merchant corrections work locally. Enable the hosted services after configuring the rollout.
-            STASH_MERCHANT_CONTRIBUTIONS_ENABLED: ${STASH_MERCHANT_CONTRIBUTIONS_ENABLED:-false}
+            # All users can contribute with consent. Catalogue downloads require a trusted signing key.
+            STASH_MERCHANT_CONTRIBUTIONS_ENABLED: ${STASH_MERCHANT_CONTRIBUTIONS_ENABLED:-true}
             STASH_MERCHANT_CATALOGUE_ENABLED: ${STASH_MERCHANT_CATALOGUE_ENABLED:-false}
             STASH_MERCHANT_CATALOGUE_KEYS: ${STASH_MERCHANT_CATALOGUE_KEYS:-}
             MERCHANT_CONTRIBUTION_ORIGIN: ${MERCHANT_CONTRIBUTION_ORIGIN:-}
