@@ -64,6 +64,11 @@ test("core request and domain errors reach Settings with causes while responses 
     try {
         app.lifecycle.start();
         await app.lifecycle.waitForAttempt();
+        const policy = await app.server.inject("/_core/diagnostics");
+        assert.equal(policy.statusCode, 200);
+        assert.equal(policy.headers["cache-control"], "no-store");
+        assert.equal(policy.json(), null);
+
         const response = await app.server.inject({
             url: "/_core/admin/jobs",
             headers: { authorization: "Bearer header-secret" },

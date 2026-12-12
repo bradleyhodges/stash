@@ -1,7 +1,7 @@
-import { initializeSentry } from "@repo/observability/instrumentation";
 import * as Sentry from "@sentry/nextjs";
 
-export const register = async () => {
+/** Keep native profiling and instance network access in the Node.js runtime. */
+export const register = async (): Promise<void> => {
     if (process.env.NEXT_RUNTIME === "nodejs") {
         // Map logged stack frames from server chunks back to source files and lines.
         process.setSourceMapsEnabled?.(true);
@@ -11,16 +11,16 @@ export const register = async () => {
         applicationLogger().info("application.started", {
             operation: "startup",
         });
+
+        const { serverOptions } = await import(
+            "@repo/observability/instrumentation"
+        );
+        const options = await serverOptions("web");
+        if (options) Sentry.init(options);
     }
-    await initializeSentry({
-        app: "portal",
-        defaultTracesSampleRate:
-            process.env.NODE_ENV === "development" ? 1 : 0.2,
-        defaultProfilesSampleRate:
-            process.env.NODE_ENV === "development" ? 1 : 0.1,
-    });
 };
 
+/** Retain detailed request diagnostics locally and apply the reporting policy to Sentry. */
 export const onRequestError: typeof Sentry.captureRequestError = async (
     ...args
 ) => {

@@ -32,6 +32,7 @@ import {
     createSessionBoundary,
 } from "./lib/admin.js";
 import { reportCoreFailure } from "./logging.js";
+import { startReporting, stopReporting } from "./reporting.js";
 import { buildServer } from "./server.js";
 import { createBackgroundServices } from "./services/background.js";
 import { assertBackupCommandReady } from "./services/backups/jobs.js";
@@ -116,6 +117,7 @@ export async function start() {
                 background.reconciled(signal);
                 progress?.({ phase: "migrations" });
                 await dependencies.migrate(signal, progress);
+                await startReporting();
             },
             close: async () => {
                 const { closeConfiguredNetwork } = await import(
@@ -124,6 +126,7 @@ export async function start() {
                 const failures: unknown[] = [];
                 for (const close of [
                     services.close,
+                    stopReporting,
                     closeConfiguredNetwork,
                     closeDatabase,
                     dependencies.close,

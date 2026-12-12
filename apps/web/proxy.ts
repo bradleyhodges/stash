@@ -19,7 +19,6 @@ const PUBLIC_CACHE_PATH_PREFIXES = [
     "/auth",
     "/api/auth/callback",
     "/health",
-    "/monitoring",
     "/error-pages",
     "/not-found",
     "/setup",
@@ -179,6 +178,14 @@ export const proxy: NextProxy = async (request, event) => {
 
     // Drop the "x-powered-by" header
     response.headers.delete("x-powered-by");
+
+    // Allow the browser profiler only on configured builds. Core supplies the live sampling policy
+    if (
+        process.env.STASH_SENTRY_APP_DSN &&
+        process.env.STASH_IS_ANONYMOUS_TELEMETRY_ENABLED !== "false"
+    )
+        response.headers.set("Document-Policy", "js-profiling");
+
     applyPortalCsrfCookie(response, request, csrfToken);
 
     return response;
@@ -187,7 +194,7 @@ export const proxy: NextProxy = async (request, event) => {
 export const config = {
     matcher: [
         // Skip Next.js internals and all static files, unless found in search params
-        "/((?!_next|health|manifest\\.json$|monitoring(?:/.*)?$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+        "/((?!_next|health|manifest\\.json$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
         // Skip the error pages
         "/error-pages(.*)",
         // Skip the not found page

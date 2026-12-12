@@ -26,6 +26,9 @@
         "@repo/redbark": "workspace:*",
         "@repo/setup": "workspace:*",
         "@repo/shared": "workspace:*",
+        "@sentry/core": "^11.15.0",
+        "@sentry/node": "^11.15.0",
+        "@sentry/profiling-node": "^11.15.0",
         "cron": "4.4.2",
         "dotenv": "^18.0.10",
         "fastify": "^5.12.8",
@@ -49,6 +52,7 @@
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "rimraf": "^6.1.4",
+        "sentry": "0.50.0",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }

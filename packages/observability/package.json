@@ -7,13 +7,13 @@
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
+        "@repo/database": "workspace:*",
+        "@repo/network": "workspace:*",
+        "@sentry/core": "^11.15.0",
         "@sentry/nextjs": "^11.15.0",
         "@sentry/profiling-node": "^11.15.0",
-        "@t3-oss/env-nextjs": "^0.13.11",
-        "@vercel/otel": "^2.3.0",
         "server-only": "0.0.1",
-        "winston": "^3.19.0",
-        "zod": "4.6.7"
+        "winston": "^3.19.0"
     },
     "devDependencies": {
         "@opentelemetry/api": "1.10.0",

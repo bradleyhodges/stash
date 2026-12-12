@@ -1,6 +1,7 @@
 import { posix, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 
+import { browserDiagnostics } from "@repo/observability/instrumentation";
 import Fastify, {
     type FastifyPluginAsync,
     type FastifyRequest,
@@ -26,6 +27,7 @@ import {
 } from "./maintenance.js";
 import { maintenanceStatic } from "./maintenance-static.js";
 import { createNextProxy } from "./proxy.js";
+import { traceCoreOperation } from "./reporting.js";
 import { startupContentSecurityPolicy, startupHtml } from "./startup-page.js";
 import { createSupervisorControl } from "./supervisor-control.js";
 import { REQUEST_LOG_REDACT } from "./utils/logger.js";
@@ -201,9 +203,12 @@ export async function buildServer({
                     .header("Retry-After", "10")
                     .send(unavailable);
 
-            return maintenance.trackOperation(async () =>
-                handler.call(this, request, reply),
-            );
+            return maintenance.trackOperation(async () => {
+                const run = () => handler.call(this, request, reply);
+                if (path === "/_core/diagnostics") return run();
+
+                return traceCoreOperation("request.handler", run);
+            });
         };
     });
 
@@ -280,6 +285,10 @@ export async function buildServer({
             ip: request.ip,
         });
     });
+    // This read-only policy contains no credentials or private instance configuration
+    server.get("/_core/diagnostics", async (_request, reply) =>
+        reply.type("application/json").send(await browserDiagnostics()),
+    );
     server.get("/_core/health/live", async () => ({ status: "ok" }));
     server.get("/_core/startup/status", async () => ({
         ...lifecycle.progress.snapshot(),

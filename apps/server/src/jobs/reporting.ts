@@ -3,6 +3,7 @@ import {
     safeLogDetails,
 } from "@repo/observability/log-record";
 import { reportCoreFailure } from "../logging.js";
+import { captureCoreIssue } from "../reporting.js";
 
 export type JobFailureReporter = (
     error: unknown,
@@ -29,6 +30,8 @@ export const createJobFailureReporter = (
     );
 
     return (error, context) => {
+        captureCoreIssue(error);
+
         reportCoreFailure(
             "jobs.failed",
             operation,
