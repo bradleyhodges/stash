@@ -77,14 +77,47 @@ export const merchantDetails = (value: unknown): MerchantDetails | null => {
 
     // Prefer the known brand spelling for canonical domains
     const domain = merchantDomain(data.domain);
+    const source =
+        data.source === "local_correction"
+            ? "local_correction"
+            : typeof data.hosted_id === "string" &&
+                data.source === "txn_merchant"
+              ? "catalogue"
+              : null;
+    const brandName = text("brand_name");
+    const position =
+        data.coordinates && typeof data.coordinates === "object"
+            ? (data.coordinates as Record<string, unknown>)
+            : null;
+    const latitude = position?.latitude;
+    const longitude = position?.longitude;
+    const coordinates =
+        typeof latitude === "number" &&
+        Number.isFinite(latitude) &&
+        Math.abs(latitude) <= 90 &&
+        typeof longitude === "number" &&
+        Number.isFinite(longitude) &&
+        Math.abs(longitude) <= 180
+            ? {
+                  latitude,
+                  longitude,
+                  label:
+                      typeof position?.label === "string"
+                          ? position.label.trim().slice(0, 256) || null
+                          : null,
+              }
+            : null;
 
     return {
-        brand: (domain && BRAND_DISPLAY_NAMES[domain]) || brand,
+        brand: (!source && domain && BRAND_DISPLAY_NAMES[domain]) || brand,
         domain,
         entity: text("entity"),
         description: text("description", 2000),
         help: merchantWebsite(data.help),
         abn: text("abn") ?? text("au_abn"),
         phone: text("phone"),
+        ...(brandName ? { brandName } : {}),
+        ...(coordinates ? { coordinates } : {}),
+        ...(source ? { source } : {}),
     };
 };

@@ -7,8 +7,8 @@ separate scheduler process is required.
 
 ## Catalogue and identity
 
-Each invocation first rematches up to 200 stale or unevaluated transactions
-against `@repo/txn-merchant`. Catalogue identities take precedence over paid
+Each invocation first rematches up to 800 stale or unevaluated transactions in
+batches of 200 with a separate time budget. Catalogue identities take precedence over paid
 research. Original provider fields remain intact; matching records retain the
 rule/version and catalogue hash. Pending catalogue work is reported separately,
 and `rulesRemaining` does not mean matching is complete.
@@ -17,6 +17,30 @@ Only merchants with live transactions fully evaluated against the current
 catalogue can enter paid work. Curated identities skip research; a curated
 domain without an icon can still need artwork. Bundled icons do not expire.
 See `packages/txn-merchant/README.md` for catalogue authoring and validation.
+
+## Corrections and community catalogue
+
+An explicit transaction correction takes precedence over local patterns and
+catalogue rules. When the user shares an example, a matching pattern can also
+apply to eligible unmatched transactions on the same account. Users can preview
+and select changes to existing matches in transaction review.
+
+| Setting | Effect |
+| --- | --- |
+| `STASH_MERCHANT_CONTRIBUTIONS_ENABLED=true` | Enables hosted business/place search, reporting, and delivery of consented examples and withdrawals. |
+| `MERCHANT_CONTRIBUTION_ORIGIN` | Optional HTTPS service origin for staging. Defaults to `https://merchants.usestash.net`. |
+| `STASH_MERCHANT_CATALOGUE_ENABLED=true` | Enables the daily catalogue job and activation of verified public and Pro snapshots. |
+| `STASH_MERCHANT_CATALOGUE_KEYS` | JSON object mapping release key IDs to base64url-encoded Ed25519 SPKI public keys. Obtain these through the release configuration. |
+
+The **Merchant contributions** job leases requests from the encrypted outbox.
+Its history records delivery counts. The **Merchant catalogue** job verifies
+signatures, content digests and merchant references before activation. Pro
+downloads require an active hosted entitlement. If a licence lapses or its
+access lease expires, new matches use the public or bundled catalogue and
+historical assignments retain their artwork. Run either job from **Application
+settings → Jobs** to verify staging connectivity. Keep signed release artifacts
+available for the preceding release so the publisher can roll forward to its
+contents if an accuracy regression warrants rollback.
 
 Identity writes and stage changes are atomic. Durable identify/fallback/logo
 stages have exclusive leases, bounded retries and cooldowns. Uncertain database

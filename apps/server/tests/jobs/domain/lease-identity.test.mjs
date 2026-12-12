@@ -27,6 +27,13 @@ mock.module(moduleUrl("database/transaction.ts"), {
     exports: {
         inTransaction: async (work) =>
             work(async (strings, owner) => {
+                if (
+                    /from stash\.merchant_correction c where c\.needs_backfill/.test(
+                        strings.join("?"),
+                    )
+                )
+                    return [];
+
                 assert.match(
                     strings.join("?"),
                     /insert into stash.redbark_consumer_lease/,

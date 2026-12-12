@@ -103,6 +103,12 @@ const ERROR_STATUS_CODES: Record<number, readonly ProErrorCode[]> = {
 };
 
 export type ProClient = {
+    /** Retrieve a leased manifest or one immutable catalogue artifact from the Pro origin. */
+    merchantCatalogue: (
+        auth: InstanceAuth,
+        target: { etag: string | null } | { sha256: string },
+        signal: AbortSignal,
+    ) => Promise<Response>;
     /** Search for addresses using the authenticated property provider. */
     propertySearch: (
         auth: InstanceAuth,
@@ -443,6 +449,30 @@ export const createProClient = (
     };
 
     return {
+        /** Streams catalogue data so the caller can verify the complete body against the release. */
+        merchantCatalogue: (auth, target, signal) => {
+            const requestHeaders = new Headers(headers(auth));
+            let path = "/v1/merchant-catalogue/manifest";
+
+            // Permit only a fixed operation or a validated digest under the same origin
+            if ("sha256" in target) {
+                if (!/^[a-f0-9]{64}$/.test(target.sha256))
+                    throw new ProError("invalid_request");
+                path = `/v1/merchant-catalogue/artifacts/${target.sha256}`;
+            } else if (target.etag) {
+                requestHeaders.set("if-none-match", target.etag);
+            }
+
+            return send(new URL(path, ENTITLEMENTS_ORIGIN), {
+                headers: requestHeaders,
+                signal: AbortSignal.any([
+                    signal,
+                    AbortSignal.timeout(MAX_TIMEOUT_MS),
+                ]),
+                redirect: "error",
+                cache: "no-store",
+            });
+        },
         /** Autocomplete remains server-to-server; browser clients never receive the credential. */
         propertySearch: (
             auth: InstanceAuth,

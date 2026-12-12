@@ -92,6 +92,14 @@ const migrations = [
         "../drizzle/bootstrap/0030-redbark-transaction-aliases.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0031-merchant-corrections.sql",
+        import.meta.url,
+    ),
+    new URL(
+        "../drizzle/bootstrap/0032-community-merchant-services.sql",
+        import.meta.url,
+    ),
 ];
 const legacyLedgerLength = migrations.findIndex((url) =>
     url.pathname.endsWith(`/${sha512LedgerMigration}`),

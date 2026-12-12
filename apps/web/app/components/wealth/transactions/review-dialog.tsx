@@ -25,6 +25,7 @@ import { TransactionBillLink } from "../matching/transaction-link";
 import { RuleDialog } from "../rules/rule-dialog";
 import { BudgetItemField } from "./budget-item-field";
 import { TransactionCategoryField } from "./category-field";
+import { MerchantCorrectionAction } from "./merchant-correction-action";
 
 /**
  * Edits a transaction's review fields and retains the current category and transfer state
@@ -145,6 +146,13 @@ export const ReviewTransaction = ({
             </p>
 
             <div className="flex flex-col items-start gap-1">
+                {!isTransfer &&
+                    !row.isTransfer &&
+                    !row.transfer &&
+                    row.presentation?.kind !== "transfer" && (
+                        <MerchantCorrectionAction transaction={row} />
+                    )}
+
                 <RuleDialog
                     categories={categories}
                     initial={transactionRuleDraft({

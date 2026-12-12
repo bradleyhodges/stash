@@ -4,6 +4,7 @@ import {
     safeErrorDetails,
 } from "@repo/observability/log-record";
 import type { Environment } from "../config.js";
+import { createMerchantCommunityJobs } from "../jobs/merchants/community.js";
 import type { JobDefinition } from "../jobs/types.js";
 import { dumpDatabase, validateDatabaseDump } from "./backups/database.js";
 import { createBackupJob } from "./backups/jobs.js";
@@ -37,7 +38,11 @@ interface InstanceServiceOptions {
     health: NonNullable<ProServiceOptions["health"]>;
     reportIssue?: ProServiceOptions["reportIssue"];
     report?(
-        event: "backup_dump_warning" | `logo_${LogoIssue}` | "recovery_failed",
+        event:
+            | "backup_dump_warning"
+            | `logo_${LogoIssue}`
+            | "recovery_failed"
+            | "merchant_catalogue_kickoff_failed",
         details?: LogDetails,
     ): void;
 }
@@ -90,6 +95,27 @@ export const createInstanceServices = (
 
     const pro: ProService = {
         ...instancePro,
+        /** Refreshes the merchant catalogue after a successful new entitlement confirmation. */
+        activate: async (key, signal, settings) => {
+            const result = await instancePro.activate(key, signal, settings);
+            if (
+                result.state !== "active" ||
+                env.STASH_MERCHANT_CATALOGUE_ENABLED !== "true"
+            )
+                return result;
+
+            // Preserve successful activation if the scheduler is temporarily unavailable
+            try {
+                const { enqueueMerchantCatalogueSync } = await import(
+                    "@repo/database/merchants/catalogue"
+                );
+                await enqueueMerchantCatalogueSync();
+            } catch {
+                options.report?.("merchant_catalogue_kickoff_failed");
+            }
+
+            return result;
+        },
         /** Holds both Pro and network writers paused before maintenance can proceed. */
         pause: async (
             settings: { signal?: AbortSignal } = {},
@@ -229,7 +255,10 @@ export const createInstanceServices = (
         logos,
         recovery,
         paths,
-        jobs: [createBackupJob(backups)],
+        jobs: [
+            createBackupJob(backups),
+            ...createMerchantCommunityJobs(pro, env),
+        ],
         /** Stops recovery first, then closes the adapters it may have been using. */
         close: async (): Promise<void> => {
             const recoveryResult = await Promise.allSettled([recovery.close()]);

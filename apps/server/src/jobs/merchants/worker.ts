@@ -6,7 +6,9 @@ import {
     EnrichmentError,
 } from "./providers.ts";
 
-const RULES_PER_INVOCATION = 200;
+const RULES_PER_BATCH = 200;
+const MAX_RULE_BATCHES = 4;
+const RULE_WORK_BUDGET_MS = 20_000;
 const DEFAULT_MAX_JOBS = 60;
 const MAX_CONCURRENCY = 12;
 const MAX_FALLBACK_REQUESTS = 3;
@@ -62,15 +64,7 @@ export const enrich = async (
     signal.throwIfAborted();
 
     // Evaluate local catalogue matches before admitting any paid work
-    const rules = (await store.call("match_rules", {
-        limit: RULES_PER_INVOCATION,
-    })) as {
-        processed: number;
-        matched: number;
-        ambiguous: number;
-        remaining: boolean;
-        version?: string;
-    };
+    const rules = await drainCatalogueBacklog(store, signal);
 
     const result: EnrichmentCounters = {
         rulesProcessed: rules.processed,
@@ -298,4 +292,47 @@ export const enrich = async (
               ? "deferred"
               : "completed",
     };
+};
+
+type RuleBatch = {
+    processed: number;
+    matched: number;
+    ambiguous: number;
+    remaining: boolean;
+    version?: string;
+};
+
+/** Catches up a stale catalogue in short transactions while reserving time for enrichment. */
+const drainCatalogueBacklog = async (
+    store: Store,
+    signal: AbortSignal,
+): Promise<RuleBatch> => {
+    const summary: RuleBatch = {
+        processed: 0,
+        matched: 0,
+        ambiguous: 0,
+        remaining: false,
+    };
+    const until = Date.now() + RULE_WORK_BUDGET_MS;
+
+    for (
+        let index = 0;
+        index < MAX_RULE_BATCHES && Date.now() < until;
+        index += 1
+    ) {
+        signal.throwIfAborted();
+        const batch = (await store.call("match_rules", {
+            limit: RULES_PER_BATCH,
+        })) as RuleBatch;
+
+        // Yield when competing writers hold rows or the current catalogue is up to date
+        summary.processed += batch.processed;
+        summary.matched += batch.matched;
+        summary.ambiguous += batch.ambiguous;
+        summary.remaining = batch.remaining;
+        summary.version = batch.version;
+        if (!batch.remaining || batch.processed < RULES_PER_BATCH) break;
+    }
+
+    return summary;
 };

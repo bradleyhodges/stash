@@ -2953,6 +2953,102 @@ export const redbark_tradeInStash = stash.table.withRLS(
     ],
 );
 
+export const merchant_local_identityInStash = stash.table.withRLS(
+    "merchant_local_identity",
+    {
+        owner_id: text()
+            .notNull()
+            .references(() => userInStash.id, { onDelete: "cascade" }),
+        merchant_id: text()
+            .primaryKey()
+            .references(() => merchantInStash.id, { onDelete: "cascade" }),
+        hosted_id: text(),
+    },
+    (table) => [
+        unique().on(table.owner_id, table.hosted_id),
+        unique().on(table.owner_id, table.merchant_id),
+        check(
+            "merchant_local_identity_hosted_id_check",
+            sql`length(hosted_id) BETWEEN 1 AND 128`,
+        ),
+        pgPolicy("merchant_local_identity_app", {
+            for: "all",
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+
+export const merchant_correctionInStash = stash.table.withRLS(
+    "merchant_correction",
+    {
+        id: uuid().defaultRandom().primaryKey(),
+        owner_id: text().notNull(),
+        request_id: uuid().notNull(),
+        merchant_id: text().notNull(),
+        connection_id: text().notNull(),
+        account_id: text().notNull(),
+        transaction_id: text().notNull(),
+        previous_correction_id: uuid(),
+        descriptor_key: text(),
+        raw_name_key: text(),
+        currency: text(),
+        direction: smallint(),
+        needs_backfill: boolean().default(false).notNull(),
+        similar_count: integer().default(0).notNull(),
+        undone_at: timestamp({ mode: "string", withTimezone: true }),
+        created_at: timestamp({ mode: "string", withTimezone: true })
+            .defaultNow()
+            .notNull(),
+    },
+    (table) => [
+        unique().on(table.owner_id, table.request_id),
+        foreignKey({
+            columns: [table.previous_correction_id],
+            foreignColumns: [table.id],
+            name: "merchant_correction_previous_correction_id_fkey",
+        }).onDelete("set null"),
+        foreignKey({
+            columns: [table.owner_id, table.merchant_id],
+            foreignColumns: [
+                merchant_local_identityInStash.owner_id,
+                merchant_local_identityInStash.merchant_id,
+            ],
+            name: "merchant_correction_owner_id_merchant_id_fkey",
+        }).onDelete("cascade"),
+        uniqueIndex("merchant_correction_active_pattern_idx")
+            .on(
+                table.connection_id,
+                table.account_id,
+                table.descriptor_key,
+                table.currency,
+                table.direction,
+            )
+            .where(sql`undone_at IS NULL AND descriptor_key IS NOT NULL`),
+        index("merchant_correction_backfill_idx")
+            .on(table.created_at, table.id)
+            .where(sql`needs_backfill AND undone_at IS NULL`),
+        check(
+            "merchant_correction_similar_count_check",
+            sql`similar_count >= 0`,
+        ),
+        check(
+            "merchant_correction_check",
+            sql`descriptor_key IS NULL OR (
+            length(descriptor_key) BETWEEN 4 AND 512 AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$'
+            AND direction IS NOT NULL AND direction IN (-1, 1)
+        )`,
+        ),
+        pgPolicy("merchant_correction_app", {
+            for: "all",
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
+    ],
+);
+
 export const redbark_transactionInStash = stash.table.withRLS(
     "redbark_transaction",
     {
@@ -2998,10 +3094,28 @@ export const redbark_transactionInStash = stash.table.withRLS(
         merchant_id: text().references(() => merchantInStash.id),
         merchant_rule_id: text(),
         merchant_rule_version: text(),
+        merchant_correction_id: uuid().references(
+            () => merchant_correctionInStash.id,
+            { onDelete: "set null" },
+        ),
+        merchant_correction_manual: boolean().default(false).notNull(),
         id: text().default(sql`stash.generate_ulid(NULL::text)`).primaryKey(),
         duplicate_of_id: text(),
     },
     (table) => [
+        index("redbark_transaction_correction_idx")
+            .on(table.merchant_correction_id)
+            .where(sql`merchant_correction_id IS NOT NULL`),
+        index("redbark_transaction_correction_descriptor_idx")
+            .on(
+                table.user_redbark_id,
+                table.account_id,
+                sql`stash.merchant_correction_label(description)`,
+                sql`upper(currency)`,
+                sql`sign(amount)`,
+            )
+            .where(sql`deleted_at IS NULL AND duplicate_of_id IS NULL AND merchant_correction_id IS NULL
+            AND length(stash.merchant_correction_label(description)) BETWEEN 4 AND 512`),
         foreignKey({
             columns: [table.user_redbark_id, table.duplicate_of_id],
             foreignColumns: [table.user_redbark_id, table.id],
@@ -3090,9 +3204,9 @@ export const redbark_transactionInStash = stash.table.withRLS(
                 table.merchant_rule_version.asc().nullsFirst(),
                 table.user_redbark_id.asc().nullsLast(),
                 table.account_id.asc().nullsLast(),
-                table.remote_id.asc().nullsLast(),
+                table.id.asc().nullsLast(),
             )
-            .where(sql`(deleted_at IS NULL)`),
+            .where(sql`deleted_at IS NULL AND merchant_correction_id IS NULL`),
         uniqueIndex("redbark_transaction_scope_id").using(
             "btree",
             table.user_redbark_id.asc().nullsLast(),
