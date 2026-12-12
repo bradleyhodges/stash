@@ -1,4 +1,3 @@
-import type { JobCommand } from "@repo/shared/jobs/schema";
 import Link from "next/link";
 import type { ReactElement } from "react";
 import type { useJobs } from "@/lib/jobs/client";
@@ -7,19 +6,11 @@ import { RunHistoryTable } from "../jobs/history";
 
 type BackupJobControlsProps = {
     query: ReturnType<typeof useJobs>;
-    keyReady: boolean;
-    keyUnavailable: boolean;
-    dirty: boolean;
     busy: boolean;
-    command: (input: JobCommand) => Promise<unknown>;
 };
 
 /**
- * Coordinates manual runs, retries and schedule editing around the saved backup
- * configuration.
- *
- * @param props - The current schedule query, recovery status, unsaved state and backup
- *   command.
+ * Shows recent backup runs and links to the complete job history.
  */
 export const BackupJobControls = ({
     query,
