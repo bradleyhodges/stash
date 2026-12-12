@@ -1,7 +1,6 @@
 "use client";
 
 import { isBillCharge } from "@repo/database/budget-matching/matcher";
-import { transactionHref } from "@repo/database/records/transaction-links";
 import { Button } from "@repo/design-system/components/button";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { IconPencil } from "@tabler/icons-react";
@@ -54,9 +53,8 @@ export const ReviewTransaction = ({
 
     return (
         <EntryDialog
-            url={transactionHref(row)}
-            returnUrl="/transactions"
             {...control}
+            url={false}
             title="Review transaction"
             fieldsetClassName="dark:[&_label]:text-foreground dark:[&_[role=combobox]]:bg-kumo-base dark:[&_[role=combobox]]:text-foreground"
             trackFormChanges={false}
