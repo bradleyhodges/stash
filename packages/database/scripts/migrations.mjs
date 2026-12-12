@@ -87,9 +87,17 @@ const migrations = [
         "../drizzle/bootstrap/0028-pro-backup-tls-outcome.sql",
         import.meta.url,
     ),
+    new URL(
+        "../drizzle/bootstrap/0029-bill-transfer-matching.sql",
+        import.meta.url,
+    ),
     new URL("../drizzle/bootstrap/0029-diagnostics.sql", import.meta.url),
     new URL(
         "../drizzle/bootstrap/0030-redbark-transaction-aliases.sql",
+        import.meta.url,
+    ),
+    new URL(
+        "../drizzle/bootstrap/0030-transaction-matching-job.sql",
         import.meta.url,
     ),
     new URL(
@@ -184,22 +192,59 @@ export const migrationManifest = async () =>
         sha256,
     }));
 
+// Both branches shipped migrations after 0028. Their original filenames and
+// checksums are durable identifiers in installed databases and backup archives.
+const billMigrations = [
+    "0029-bill-transfer-matching.sql",
+    "0030-transaction-matching-job.sql",
+];
+const merchantMigrations = [
+    "0029-diagnostics.sql",
+    "0030-redbark-transaction-aliases.sql",
+    "0031-merchant-corrections.sql",
+    "0032-community-merchant-services.sql",
+];
+
+/** Return installed entries only for an exact current or pre-merge migration prefix. */
+export const migrationPrefix = (installed, names) => {
+    if (!names.length || names.length > installed.length) return null;
+
+    // The merged history and both original histories are ordered by full filename
+    const matches = (history) =>
+        names.every((name, index) => history[index]?.name === name);
+    if (matches(installed)) return installed.slice(0, names.length);
+
+    // Limit alternate prefixes to the migrations that existed before the merge
+    for (const branch of [billMigrations, merchantMigrations]) {
+        const history = installed.filter(
+            ({ name }) => name < "0029-" || branch.includes(name),
+        );
+        if (matches(history)) return history.slice(0, names.length);
+    }
+
+    return null;
+};
+
 /**
  * Serialize migrations and roll back the entire change on failure.
  * Recovery may build a fresh trusted schema through an exact installed migration;
  * ordinary startup always applies the complete manifest and never downgrades.
  * @param {import("pg").Client} client
- * @param {{ through?: string, onProgress?: (completed: number, total: number) => void }} options
+ * @param {{ through?: string | readonly string[], onProgress?: (completed: number, total: number) => void }} options
  */
 export const migrateDatabase = async (client, options = {}) => {
     const sources = await migrationSources();
     const through = options.through;
-    const end =
-        through === undefined
-            ? sources.length - 1
-            : sources.findIndex(({ name }) => name === through);
-    if (end < 0) throw new Error("Unknown migration target");
-    const selected = sources.slice(0, end + 1);
+    // An archive identifies its entire history because the two branches share version numbers
+    const selected = Array.isArray(through)
+        ? migrationPrefix(sources, through)
+        : through === undefined
+          ? sources
+          : sources.slice(
+                0,
+                sources.findIndex(({ name }) => name === through) + 1,
+            );
+    if (!selected?.length) throw new Error("Unknown migration target");
     let completed = 0;
     options.onProgress?.(completed, selected.length);
     await client.query("BEGIN");

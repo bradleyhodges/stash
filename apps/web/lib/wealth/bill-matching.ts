@@ -7,6 +7,7 @@ import {
 import { transactionQueryParams } from "@repo/database/transactions/filters";
 import type { BillMatchingCommand } from "@repo/shared/budget-matching/schemas";
 import type {
+    BillMatchingAccount,
     BillMatchingRule,
     BillMatchingSuggestion,
     TransactionIdentity,
@@ -37,6 +38,7 @@ export function useBillMatchingRules(enabled = true) {
         queryFn: ({ signal }) =>
             read<{
                 rules: BillMatchingRule[];
+                accounts?: BillMatchingAccount[];
                 sourceIssues?: Record<string, string>;
             }>("/api/budget/matching", signal),
         enabled,

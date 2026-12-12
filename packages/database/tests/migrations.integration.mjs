@@ -125,7 +125,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 32);
+    assert.equal(manifest.length, 34);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
     assert.ok(
@@ -188,6 +188,46 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
             /Migration checksum changed: 0010/,
         );
     });
+});
+
+test("restore both pre-merge matching histories and upgrade them without replaying installed SQL", async () => {
+    const manifest = await migrationManifest();
+    const shared = manifest.slice(0, 28).map(({ name }) => name);
+    const bills = [
+        "0029-bill-transfer-matching.sql",
+        "0030-transaction-matching-job.sql",
+    ];
+    const merchants = [
+        "0029-diagnostics.sql",
+        "0030-redbark-transaction-aliases.sql",
+        "0031-merchant-corrections.sql",
+        "0032-community-merchant-services.sql",
+    ];
+
+    for (const branch of [bills, merchants])
+        await isolatedDatabase(async (database) => {
+            // Reject a fabricated gap before installing any schema
+            await assert.rejects(
+                migrateDatabase(database, { through: [...shared, branch[1]] }),
+                /Unknown migration/,
+            );
+
+            const through = [...shared, ...branch];
+            await migrateDatabase(database, { through });
+            const ledger = await database.query(
+                "SELECT name FROM stash.schema_migration ORDER BY name",
+            );
+            assert.deepEqual(
+                ledger.rows.map(({ name }) => name),
+                through,
+            );
+
+            await migrateDatabase(database);
+            const upgraded = await database.query(
+                "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
+            );
+            assert.deepEqual(upgraded.rows, manifest);
+        });
 });
 
 test("the push digest upgrade keeps existing devices and fences old writers", async () => {
@@ -386,8 +426,10 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0026-merchant-logo-sha512.sql",
                 "0027-migration-ledger-sha512.sql",
                 "0028-pro-backup-tls-outcome.sql",
+                "0029-bill-transfer-matching.sql",
                 "0029-diagnostics.sql",
                 "0030-redbark-transaction-aliases.sql",
+                "0030-transaction-matching-job.sql",
                 "0031-merchant-corrections.sql",
                 "0032-community-merchant-services.sql",
             ],

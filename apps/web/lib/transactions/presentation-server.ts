@@ -2,6 +2,7 @@ import "server-only";
 
 import {
     isBillCharge,
+    isBookedBillTransaction,
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
 import { readBillMatchingProjection } from "@repo/database/budget-matching/read";
@@ -21,16 +22,27 @@ import {
 } from "./presentation";
 import type { Transaction } from "./types";
 
-/** Decorates a page using owned source records, never provider guesses or page-local pairing. */
-export async function presentTransactions(
+/**
+ * Gives matched bills and verified income or transfer sources linked titles.
+ *
+ * @param db - The database client for income lookups.
+ * @param user - The owner of the bank transactions and matching rules.
+ * @param rows - The transaction page or selected details to decorate.
+ * @param accounts - The owner's accounts available for transfer presentation.
+ * @param counterparts - Confirmed receiving or sending accounts from the feed.
+ *
+ * @returns The original transactions with linked titles for resolved sources.
+ */
+export const presentTransactions = async (
     db: DatabaseClient,
     user: string,
     rows: Transaction[],
     accounts: TransferAccount[],
     counterparts: ReadonlyMap<string, TransferAccount> = new Map(),
-): Promise<Transaction[]> {
+): Promise<Transaction[]> => {
+    // Outgoing transfers and incoming credits can both provide a booked bill payment
     const billDates = rows
-        .filter(isBillCharge)
+        .filter(isBookedBillTransaction)
         .flatMap((r) => receiptDate(r.date) ?? [])
         .sort();
     const billProjection = billDates.length
@@ -54,7 +66,10 @@ export async function presentTransactions(
                 (r.amount ?? 0) > 0 &&
                 !r.isTransfer &&
                 !r.transfer &&
-                !counterparts.has(transactionKey(r)),
+                !counterparts.has(transactionKey(r)) &&
+                !billProjection?.links.has(
+                    billTransactionKey(transactionIdentity(r)),
+                ),
         );
     const context = candidates.length ? await incomeContext(db, user) : null;
     const receipts = context
@@ -102,21 +117,7 @@ export async function presentTransactions(
     const transferIds = new Set(transfers.map(transactionKey));
 
     return rows.map((row) => {
-        if (transferIds.has(transactionKey(row))) {
-            const counterpart =
-                counterparts.get(transactionKey(row)) ??
-                transferCounterpart({ ...row, reference: null }, [], accounts);
-            const own = accounts.find(
-                (a) =>
-                    a.id === row.accountId &&
-                    a.connectionId === row.connectionId,
-            );
-
-            return {
-                ...row,
-                presentation: transferPresentation(row, counterpart, own),
-            };
-        }
+        // A transfer that paid a bill links to the expense while retaining its bank identity
         const billKey = billTransactionKey(transactionIdentity(row));
         const assignment = billProjection?.assignments?.get(billKey);
         if (assignment && isBillCharge(row))
@@ -136,7 +137,7 @@ export async function presentTransactions(
         const bill = billProjection?.links.get(billKey);
         const source =
             bill && billProjection?.sources.find((s) => s.rule.id === bill.id);
-        if (bill && source && isBillCharge(row)) {
+        if (bill && source) {
             const [kind, id] = bill.sourceKey.split(":");
 
             return {
@@ -156,6 +157,23 @@ export async function presentTransactions(
                 },
             };
         }
+
+        if (transferIds.has(transactionKey(row))) {
+            const counterpart =
+                counterparts.get(transactionKey(row)) ??
+                transferCounterpart({ ...row, reference: null }, [], accounts);
+            const own = accounts.find(
+                (a) =>
+                    a.id === row.accountId &&
+                    a.connectionId === row.connectionId,
+            );
+
+            return {
+                ...row,
+                presentation: transferPresentation(row, counterpart, own),
+            };
+        }
+
         const target = matched.get(
             sourceKey({
                 provider: "bank",
@@ -206,4 +224,4 @@ export async function presentTransactions(
 
         return row;
     });
-}
+};

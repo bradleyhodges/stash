@@ -28,6 +28,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --recursive
 
+      - name: Typecheck web and server
+        run: pnpm --filter web --filter server run typecheck
+
       - name: Lint check (knip)
         env:
           AUTH_SECRET: build-only-not-a-deployment-secret-000000

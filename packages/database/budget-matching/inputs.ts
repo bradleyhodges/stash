@@ -33,5 +33,10 @@ export const billRuleInput = (
     intervalDays: rule.intervalDays,
     intervalToleranceDays: rule.intervalToleranceDays,
     descriptionKeywords: rule.descriptionKeywords,
+    ...(rule.transfersOnly !== undefined && {
+        transfersOnly: rule.transfersOnly,
+    }),
+    ...(rule.fromAccountIds && { fromAccountIds: rule.fromAccountIds }),
+    ...(rule.toAccountIds && { toAccountIds: rule.toAccountIds }),
     seedTransactions: rule.seedTransactions.map(transactionIdentityInput),
 });

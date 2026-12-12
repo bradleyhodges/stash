@@ -53,8 +53,8 @@ export const BillMatchingRulesList = (): JSX.Element => {
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-2xl text-sm text-kumo-subtle">
-                    Link bank charges to budget items. All enabled conditions
-                    must match, and transfers are excluded.
+                    Link bank payments to budget items. All enabled conditions
+                    must match.
                 </p>
 
                 {unconfigured.length > 0 && (
@@ -217,6 +217,13 @@ const describeRule = (rule: BillMatchingRule): string => {
             : null,
         rule.descriptionKeywords.length
             ? `Description contains ${rule.descriptionKeywords.map((word) => `“${word}”`).join(" and ")}`
+            : null,
+        rule.transfersOnly ? "Transfers only" : null,
+        rule.fromAccountIds?.length
+            ? `From ${rule.fromAccountIds.length} ${rule.fromAccountIds.length === 1 ? "account" : "accounts"}`
+            : null,
+        rule.toAccountIds?.length
+            ? `To ${rule.toAccountIds.length} ${rule.toAccountIds.length === 1 ? "account" : "accounts"}`
             : null,
     ]
         .filter(Boolean)
