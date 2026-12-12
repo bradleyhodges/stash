@@ -29,5 +29,8 @@ backups
 **/*.log
 **/.vercel
 **/.sentryclirc
+**/.stash-diagnostics.json
+docs/sentry-agent-prompts
+docs/agents/sentry-agent-prompts
 apps/pro
 workers

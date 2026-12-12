@@ -28,6 +28,7 @@ RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
 RUN pnpm turbo run build --filter=@repo/shared
 
 FROM dependencies AS builder
+ARG STASH_RELEASE_MAPS=0
 ARG APP_COMMIT=
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -38,6 +39,8 @@ RUN STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000
     AUTH_SECRET=build-only-not-a-deployment-secret-000000 \
     DATABASE_URL=postgresql://build:build@127.0.0.1:1/build \
     pnpm --filter web exec next build
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN \
+    if [ "$STASH_RELEASE_MAPS" = 1 ]; then node scripts/release/sourcemaps.mjs; fi
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store
 
@@ -92,7 +95,7 @@ COPY --from=builder --chown=node:node /app/apps/web/public /app/apps/web/public
 COPY --from=builder --chown=node:node /core/dist /app/apps/server/dist
 COPY --from=builder --chown=node:node /core/node_modules /app/apps/server/node_modules
 COPY --from=builder --chown=node:node /core/package.json /app/apps/server/package.json
-COPY --chown=node:node docker/core-supervisor.mjs docker/healthcheck.mjs /app/docker/
+COPY --chown=node:node docker/core-supervisor.mjs docker/diagnostics.mjs docker/healthcheck.mjs /app/docker/
 COPY docker/postgresql-openssl.cnf /app/docker/
 
 # Copy the database initialization script
@@ -112,6 +115,12 @@ ARG APP_TAG=
 ARG APP_COMMIT=
 ARG APP_BUILD_DATE=
 ARG CACHE_BUST=
+
+# Bind public ingestion keys to the exact JavaScript shipped by the official release
+ARG STASH_RELEASE_MAPS=0
+RUN --mount=type=secret,id=STASH_SENTRY_APP_DSN,env=STASH_SENTRY_APP_DSN \
+    --mount=type=secret,id=STASH_SENTRY_CORE_DSN,env=STASH_SENTRY_CORE_DSN \
+    if [ "$STASH_RELEASE_MAPS" = 1 ]; then node docker/diagnostics.mjs; fi
 
 # Write build info to JSON file
 RUN printf '{"version":"%s","tag":"%s","commit":"%s","buildDate":"%s"}\n' \
