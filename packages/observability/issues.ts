@@ -124,10 +124,12 @@ export const applicationIssue = (
 
     // Reject external scripts even if the call stack includes an application event handler
     const stack = exception.stacktrace?.frames ?? [];
-    const origin =
-        runtime === "browser" && typeof location !== "undefined"
-            ? location.origin
-            : null;
+    // Core compiles the same filter without the browser DOM declarations
+    const host = globalThis as typeof globalThis & {
+        location?: { origin: string };
+    };
+    const origin = runtime === "browser" ? host.location?.origin : undefined;
+
     if (
         expectedFailure(hint.originalException) ||
         values.some(
