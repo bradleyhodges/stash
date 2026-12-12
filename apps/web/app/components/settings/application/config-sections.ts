@@ -133,6 +133,25 @@ export const CONFIG_SECTIONS: Record<
                 },
             ],
         },
+        {
+            title: "Diagnostics",
+            description:
+                "Official Stash builds send diagnostics to Sentry for the web app and core service.",
+            fields: [
+                {
+                    key: "is_automatic_issue_reporting_enabled",
+                    label: "Automatically report issues",
+                    kind: "toggle",
+                    hint: "Send unexpected application errors and their stack traces to help us fix bugs.",
+                },
+                {
+                    key: "is_anonymous_telemetry_enabled",
+                    label: "Share anonymous telemetry",
+                    kind: "toggle",
+                    hint: "Share sampled performance traces, CPU profiles and application metrics to help us find slow operations.",
+                },
+            ],
+        },
     ],
     integrations: [
         {

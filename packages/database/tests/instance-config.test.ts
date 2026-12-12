@@ -10,6 +10,35 @@ import {
     instanceConfigSchema,
 } from "../instance-config/schema";
 
+test("diagnostic preferences default on and can be disabled independently", () => {
+    const values = instanceConfigSchema.parse({});
+    assert.equal(values.is_automatic_issue_reporting_enabled, true);
+    assert.equal(values.is_anonymous_telemetry_enabled, true);
+
+    // A partial save must leave the other preference untouched
+    const patch = instanceConfigPatchSchema.parse({
+        version: 1,
+        values: { is_anonymous_telemetry_enabled: false },
+    });
+    assert.deepEqual(patch.values, { is_anonymous_telemetry_enabled: false });
+
+    // The administrator sees the effective value and lock for each deployment override
+    const state = publicInstanceConfig(
+        { version: 1, updated_at: "", values },
+        { STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED: "false" },
+    );
+    assert.equal(state.values.is_automatic_issue_reporting_enabled, false);
+    assert.equal(state.overrides.is_automatic_issue_reporting_enabled, true);
+    assert.equal(state.values.is_anonymous_telemetry_enabled, true);
+    assert.equal(state.overrides.is_anonymous_telemetry_enabled, false);
+    assert.equal(
+        applyEnvironmentOverrides(values, {
+            STASH_IS_ANONYMOUS_TELEMETRY_ENABLED: "false",
+        }).is_anonymous_telemetry_enabled,
+        false,
+    );
+});
+
 test("shared logos default on and explicit environment false overrides storage", () => {
     const defaults = instanceConfigSchema.parse({});
     assert.equal(defaults.is_logo_contribution_enabled, true);
