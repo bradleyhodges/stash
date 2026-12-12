@@ -12,7 +12,7 @@ vi.mock("@sentry/nextjs", () => ({
     browserProfilingIntegration: vi.fn(),
 }));
 vi.mock("@repo/database/instance-config", () => ({
-    getInstanceConfig: mocks.config,
+    readDiagnosticSettings: mocks.config,
 }));
 vi.mock("@repo/network", () => ({ configuredFetch: mocks.fetch }));
 vi.mock("@sentry/profiling-node", () => ({
@@ -189,6 +189,7 @@ describe("instance diagnostics", () => {
 
         for (const error of [
             new Error("NEXT_REDIRECT"),
+            Object.assign(new Error(), { name: "ResponseAborted" }),
             new Error("Invalid API key"),
             new Error("fetch failed"),
             Object.assign(new Error("fail"), { statusCode: 409 }),

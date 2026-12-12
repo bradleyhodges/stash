@@ -95,6 +95,34 @@ export const getInstanceConfig = async (): Promise<InstanceConfig> => {
     return applyEnvironmentOverrides(stored.values);
 };
 
+type DiagnosticSettings = Pick<
+    InstanceConfig,
+    "is_automatic_issue_reporting_enabled" | "is_anonymous_telemetry_enabled"
+>;
+
+/** Read committed permissions across processes without caching or decrypting provider keys. */
+export const readDiagnosticSettings = async (): Promise<DiagnosticSettings> => {
+    // An opt-out in web must also stop core and previously opened browser tabs
+    const [row] = await transactionClient()<DiagnosticSettings[]>`
+        select is_automatic_issue_reporting_enabled, is_anonymous_telemetry_enabled
+        from stash.instance_config where singleton
+    `;
+    if (!row)
+        throw new InstanceConfigError("Instance configuration is missing", 503);
+
+    // Use the same strict boolean overrides as the administrator settings form
+    const effective = applyEnvironmentOverrides(
+        instanceConfigFields.parse(row),
+    );
+
+    return {
+        is_automatic_issue_reporting_enabled:
+            effective.is_automatic_issue_reporting_enabled,
+        is_anonymous_telemetry_enabled:
+            effective.is_anonymous_telemetry_enabled,
+    };
+};
+
 /** Administrator-only, shaped settings response that never includes credential values. */
 export const readInstanceConfig = async (
     actor: string,

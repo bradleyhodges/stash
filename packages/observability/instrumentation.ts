@@ -46,10 +46,10 @@ export const destinationFor = (app: "app" | "core"): Destination | null => {
 const preferences = async (): Promise<Preferences> => {
     try {
         // Avoid opening the database or loading encryption keys for unconfigured builds
-        const { getInstanceConfig } = await import(
+        const { readDiagnosticSettings } = await import(
             "@repo/database/instance-config"
         );
-        const settings = await suppressTracing(() => getInstanceConfig());
+        const settings = await suppressTracing(() => readDiagnosticSettings());
         return {
             issues: settings.is_automatic_issue_reporting_enabled,
             telemetry: settings.is_anonymous_telemetry_enabled,

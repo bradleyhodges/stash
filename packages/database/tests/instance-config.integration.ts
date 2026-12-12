@@ -43,6 +43,7 @@ test("instance configuration protects credentials and serializes administrator c
         const {
             getInstanceConfig,
             getStoredInstanceConfig,
+            readDiagnosticSettings,
             readInstanceConfig,
             saveInstanceConfig,
             invalidateInstanceConfig,
@@ -403,6 +404,24 @@ test("instance configuration protects credentials and serializes administrator c
                     hasStatus(400),
                 );
                 assert.equal((await getInstanceConfig()).country, "AU");
+            },
+        );
+        await context.test(
+            "diagnostic delivery bypasses cached preferences after a remote opt-out",
+            async () => {
+                assert.equal(
+                    (await getInstanceConfig()).is_anonymous_telemetry_enabled,
+                    true,
+                );
+
+                // Simulate a commit by the web process while core still holds an older snapshot
+                await database?.query(
+                    "update stash.instance_config set is_anonymous_telemetry_enabled=false",
+                );
+                assert.deepEqual(await readDiagnosticSettings(), {
+                    is_automatic_issue_reporting_enabled: true,
+                    is_anonymous_telemetry_enabled: false,
+                });
             },
         );
     } finally {

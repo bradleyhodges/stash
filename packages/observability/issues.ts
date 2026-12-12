@@ -8,7 +8,7 @@ import type {
 export const ISSUE_MESSAGE = "Unexpected Stash application error";
 
 const EXPECTED_TYPE =
-    /^(?:AbortError|TimeoutError|ZodError|DomainError|IdentifierError|WealthAccessError|NotificationError|InstanceConfigError|Redbark(?:Api|Client)Error|ProError|MaintenanceError|Backup(?:Process)?Error|Recovery\w+Error|ChunkLoadError|NotAllowedError|QuotaExceededError|NetworkError|AuthError)$/;
+    /^(?:AbortError|ResponseAborted|TimeoutError|ZodError|DomainError|IdentifierError|WealthAccessError|NotificationError|InstanceConfigError|Redbark(?:Api|Client)Error|ProError|MaintenanceError|Backup(?:Process)?Error|Recovery\w+Error|ChunkLoadError|NotAllowedError|QuotaExceededError|NetworkError|AuthError)$/;
 const EXPECTED_CODE =
     /^(?:E(?:CONN\w+|ACCES|PERM|NOSPC|PIPE|NOTFOUND|TIMEDOUT|HOSTUNREACH|NETWORKUNREACH|NETUNREACH|AI_AGAIN|ROFS|NOENT)|UND_ERR_\w+|ERR_TLS_\w+|ABORT_ERR|28...|08...|53...|57P0[123]|2350[35]|invalid_api_key|unauthorized|rate_limit\w*)$/i;
 const EXPECTED_MESSAGE =
