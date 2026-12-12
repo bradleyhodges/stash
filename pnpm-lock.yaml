@@ -186,7 +186,7 @@ overrides:
   '@types/react-dom': 19.3.0
   '@bradleyhodges/jsonapi>next': 15.5.18
   esbuild: 0.28.2
-  sharp-ico>sharp: 0.35.5
+  sharp-ico>sharp: 0.35.6
 
 patchedDependencies:
   next-auth@4.24.15: e0df9185b173ad2069016076ae394c776b6bf59e391a3cea676151f043ce0a99
@@ -10382,8 +10382,8 @@ packages:
     engines: {node: '>=22.0.0', pnpm: '>=10.0.0'}
     hasBin: true
 
-  tailwind-merge@3.7.1:
-    resolution: {integrity: sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ==}
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
 
   tailwind-rounded-out@2.0.0:
     resolution: {integrity: sha512-QPZGy7zvE/qbN81e9MrLZhd+CPTHlHcrKAp0TKrJFb/yfcpwD7mY8bCwD8aCBMtEPtexKSVAKfQsMrk1cNkPEA==}
@@ -11779,7 +11779,7 @@ snapshots:
       server-only: 0.0.1
       sha1: 1.1.1
       swr: 2.5.1(react@19.3.1)
-      tailwind-merge: 3.7.1
+      tailwind-merge: 3.7.3
       ts-node: 10.9.2(@types/node@24.19.4)(typescript@5.9.3)
       tslib: 2.9.1
       typescript: 5.9.3
@@ -16602,7 +16602,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-easy-sort: 1.8.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      tailwind-merge: 3.7.1
+      tailwind-merge: 3.7.3
     transitivePeerDependencies:
       - '@types/react'
       - '@types/react-dom'
@@ -20062,7 +20062,7 @@ snapshots:
       tinyglobby: 0.2.17
       vscode-languageserver-textdocument: 1.0.16
 
-  tailwind-merge@3.7.1: {}
+  tailwind-merge@3.7.3: {}
 
   tailwind-rounded-out@2.0.0: {}
 
