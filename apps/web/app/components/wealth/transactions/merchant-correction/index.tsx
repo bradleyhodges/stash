@@ -767,6 +767,8 @@ const deliveryMessage = (
             ? "The withdrawal could not be delivered."
             : "The contribution could not be delivered.";
     if (delivery?.operation === "withdraw") return "Withdrawal queued.";
+    if (delivery?.errorCode === "rate_limited")
+        return "Submission limit reached. Stash will retry automatically when the limit resets.";
 
     return "Contribution queued. Stash will send it in the background.";
 };

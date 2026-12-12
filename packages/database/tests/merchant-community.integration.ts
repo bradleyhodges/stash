@@ -331,6 +331,32 @@ const deliveryLifecycle = async (): Promise<void> => {
         null,
     );
 
+    // The final network retry must survive a quota refusal until the server's reset time
+    await inTransaction(async (sql) => {
+        await sql`update stash.merchant_contribution_outbox set attempts = 15 where id = ${idempotencyKey}`;
+    });
+    assert.equal(
+        await deliverMerchantContribution(
+            async () =>
+                new Response(null, {
+                    status: 429,
+                    headers: { "retry-after": "3600" },
+                }),
+            signal,
+        ),
+        "deferred",
+    );
+    await inTransaction(async (sql) => {
+        const [queued] = await sql`select state, attempts, error_code,
+            available_at > now() + interval '59 minutes' and report_ciphertext is not null as retained
+            from stash.merchant_contribution_outbox where id = ${idempotencyKey}`;
+        assert.equal(queued?.state, "queued");
+        assert.equal(queued?.attempts, 15);
+        assert.equal(queued?.error_code, "rate_limited");
+        assert.equal(queued?.retained, true);
+        await sql`update stash.merchant_contribution_outbox set attempts = 0, available_at = now() where id = ${idempotencyKey}`;
+    });
+
     let attempts = 0;
     const fetcher: typeof fetch = async (url, init) => {
         assert.equal(new URL(String(url)).pathname, "/v1/contributions");

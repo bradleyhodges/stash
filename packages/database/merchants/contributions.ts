@@ -181,11 +181,21 @@ export const deliverMerchantContribution = async (
             remote.status === 429 ||
             remote.status === 408;
         const errorCode =
-            remote && !retry ? `rejected_${remote.status}` : "unavailable";
+            remote?.status === 429
+                ? "rate_limited"
+                : remote && !retry
+                  ? `rejected_${remote.status}`
+                  : "unavailable";
         const delay =
             remote?.retryAfter ?? Math.min(43_200, 60 * 2 ** claim.attempts);
 
-        return deferContribution(claim.id, lease, retry, delay, errorCode);
+        return deferContribution(
+            claim.id,
+            lease,
+            retry,
+            Math.max(60, delay),
+            errorCode,
+        );
     }
 };
 
@@ -310,13 +320,18 @@ const deferContribution = async (
     errorCode: string,
 ): Promise<"deferred" | "failed"> =>
     inTransaction(async (sql) => {
+        // A quota refusal precedes ingestion. Return that attempt to the retry budget,
+        // while preserving the absolute expiry and any earlier uncertain deliveries
+        const limited = errorCode === "rate_limited";
         const [row] = await sql<
             { state: ContributionState }[]
         >`with outcome as (
-        select id, (${retry} and attempts < ${MAX_ATTEMPTS} and now() + make_interval(secs => ${delay}) < expires_at) as retry
+        select id, (${retry} and (${limited} or attempts < ${MAX_ATTEMPTS})
+            and now() + make_interval(secs => ${delay}) < expires_at) as retry
         from stash.merchant_contribution_outbox where id = ${id} and lease_id = ${lease}
     ) update stash.merchant_contribution_outbox as report
         set state = case when outcome.retry then 'queued' else 'failed' end,
+            attempts = report.attempts - case when ${limited} then 1 else 0 end,
             lease_id = null, available_at = now() + make_interval(secs => ${delay}), updated_at = now(), error_code = ${errorCode},
             report_ciphertext = case when outcome.retry then report_ciphertext end,
             file_ciphertext = case when outcome.retry then file_ciphertext end,
