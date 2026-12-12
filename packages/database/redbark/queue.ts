@@ -95,19 +95,28 @@ export async function nextTask(
             ).length > 0,
     };
 }
-/** Reconcile only fully completed scopes, preserving data from failed or permission-denied scans. */
-export async function finishCycle(
+/**
+ * Reconcile completed scopes and record the coverage of a complete transaction scan.
+ *
+ * @param sql - The transaction holding the current cycle lock.
+ * @param cycle - The running import cycle and its transaction history cutoff.
+ *
+ * @returns The cycle outcome and task counts, or the pending work count.
+ */
+export const finishCycle = async (
     sql: Transaction,
     cycle: Cycle,
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown>> => {
     const { deferred } = requireRow(
         await sql<{ deferred: number }[]>`
         select count(*)::int as deferred from stash.redbark_consumer_task
         where cycle_id=${cycle.id} and status='pending'`,
     );
     if (deferred) return { status: "pending", deferred };
+    // Reconcile deletions only for scopes backed by complete inventory
     await sql`update stash.redbark_resource r set deleted_at=now() where r.source_account_id=${cycle.source_account_id} and r.seen_cycle<>${cycle.id} and r.deleted_at is null and exists(select 1 from stash.redbark_consumer_task t where t.cycle_id=${cycle.id} and t.kind=r.kind and t.scope_id=r.scope_id group by t.kind,t.scope_id having bool_and(t.status='completed') and bool_or(t.reconcile))`;
     await sql`update stash.redbark_resource child set deleted_at=now() where child.source_account_id=${cycle.source_account_id} and child.deleted_at is null and exists(select 1 from stash.redbark_resource parent where parent.source_account_id=${cycle.source_account_id} and parent.deleted_at is not null and parent.resource_id=child.scope_id and ((parent.kind='account_item' and child.kind in ('balance','account_details','transaction','holding','trade')) or (parent.kind='sync' and child.kind in ('sync_run','category_mapping')) or (parent.kind='ruleset' and child.kind='rule') or (parent.kind='destination' and child.kind='destination_resource')))`;
+    // Keep the overall job outcome separate from the completeness of bank history
     const counts = requireRow(
         await sql<
             {
@@ -115,13 +124,25 @@ export async function finishCycle(
                 failed: number;
                 skipped: number;
                 incomplete: number;
+                transactions_complete: boolean;
             }[]
-        >`select count(*)::int as tasks,count(*) filter(where status='failed')::int as failed,count(*) filter(where status='skipped')::int as skipped,count(*) filter(where status<>'completed')::int as incomplete from stash.redbark_consumer_task where cycle_id=${cycle.id}`,
+        >`select count(*)::int as tasks,
+            count(*) filter (where status='failed')::int as failed,
+            count(*) filter (where status='skipped')::int as skipped,
+            count(*) filter (where status<>'completed')::int as incomplete,
+            count(*) filter (where kind='account_item') > 0 and
+                count(*) filter (where kind in ('account_item','transaction') and status<>'completed') = 0
+                as transactions_complete
+        from stash.redbark_consumer_task where cycle_id=${cycle.id}`,
     );
     const status = counts.incomplete ? "partial" : "succeeded";
     await sql`update stash.redbark_consumer_cycle set status=${status},finished_at=now() where id=${cycle.id}`;
-    if (status === "succeeded")
-        await sql`update stash.user_redbark set last_synced_at=now() where remote_id=${cycle.source_account_id}`;
+
+    // Bank scans end at cycle start even if pagination carries them into a later day
+    if (counts.transactions_complete)
+        await sql`update stash.user_redbark
+            set last_synced_at=greatest(last_synced_at,${cycle.started_at}::timestamptz)
+            where remote_id=${cycle.source_account_id}`;
 
     return {
         status,
@@ -130,4 +151,4 @@ export async function finishCycle(
         failed: counts.failed,
         skipped: counts.skipped,
     };
-}
+};

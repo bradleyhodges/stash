@@ -4,7 +4,63 @@ import { merchantCommandSchema } from "@repo/shared/merchants/schemas";
 import { catalogueVersion } from "@repo/txn-merchant";
 import { merchantInTransaction, nextMerchantRetry } from "../merchants/write";
 import { commandSchema, redbarkInTransaction } from "../redbark/commands";
-import { inTransaction, requireRow, transactionClient } from "../transaction";
+import {
+    inTransaction,
+    requireRow,
+    type Transaction,
+    transactionClient,
+} from "../transaction";
+
+/**
+ * Verify that skipped optional reads do not hide a complete bank transaction scan.
+ *
+ * @param sql - The rolled-back fixture transaction.
+ * @param owner - The current import lease owner.
+ * @param account - The fixture's provider profile ID.
+ * @param link - The local association whose freshness is checked.
+ */
+const verifyRedbarkFreshness = async (
+    sql: Transaction,
+    owner: string,
+    account: string,
+    link: string,
+): Promise<void> => {
+    const coveredThrough = "2026-10-09T07:00:00Z";
+
+    // Complete both cycles with the limited scopes of a regular Stash credential.
+    for (const status of ["completed", "failed"] as const) {
+        const startedAt =
+            status === "completed" ? coveredThrough : "2026-10-09T08:00:00Z";
+        const cycle = requireRow(
+            await sql<{ id: string }[]>`
+                insert into stash.redbark_consumer_cycle (source_account_id, scheduled_hour, started_at)
+                values (${account}, ${startedAt}, ${startedAt}) returning id`,
+        );
+        await sql`
+            insert into stash.redbark_consumer_task (cycle_id, job_key, kind, spec, status)
+            values (${cycle.id}, 'inventory', 'account_item', '{}', 'completed'),
+                (${cycle.id}, 'transactions', 'transaction', '{}', ${status}),
+                (${cycle.id}, 'other-transactions', 'transaction', '{}', 'completed'),
+                (${cycle.id}, 'keys', 'api_key', '{}', 'skipped'),
+                (${cycle.id}, 'events', 'event_destination', '{}', 'skipped')`;
+
+        // Keep the partial result visible while recording only verified transaction coverage.
+        const outcome = await redbarkInTransaction(sql, owner, {
+            action: "finish",
+            account,
+        });
+        assert.equal(outcome.status, "partial");
+        assert.equal(
+            requireRow(
+                await sql<{ covered: boolean }[]>`
+                    select last_synced_at is not distinct from ${coveredThrough}::timestamptz as covered
+                    from stash.user_redbark where id=${link}`,
+            ).covered,
+            true,
+            `Expected coverage through the last complete transaction scan (${status} scan)`,
+        );
+    }
+};
 
 /** All fixtures, lease changes and quota reservations are rolled back; no providers are contacted. */
 async function main() {
@@ -281,6 +337,7 @@ async function main() {
                     (await rb("finish", { account })).status,
                     "succeeded",
                 );
+                await verifyRedbarkFreshness(sql, owner, account, link);
                 const { id: mid } = requireRow(
                     await sql<
                         { id: string }[]
