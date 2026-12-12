@@ -70,6 +70,8 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
     ```
     </CodeGroup>
 
+    Official images share unexpected errors and sampled performance data with Sentry by default. To turn off either option before you start Stash, add the corresponding [diagnostics override](/operations/deployment-settings#turn-off-diagnostics) to `.env`.
+
     Restrict access to your `.env` file so that other users on your system cannot read or modify your secrets.
 
     <CodeGroup>
@@ -116,9 +118,15 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
           STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
           AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
           STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
+          STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED:
+          STASH_IS_ANONYMOUS_TELEMETRY_ENABLED:
           STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
           DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
           PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
+          # The bundled PostgreSQL service uses the private Compose network.
+          DATABASE_SSL: ${DATABASE_SSL:-false}
+          DATABASE_SSL_CA: ${DATABASE_SSL_CA:-}
+          STASH_PG_CHANNEL_BINDING: ${STASH_PG_CHANNEL_BINDING:-}
         depends_on:
           postgres:
             condition: service_healthy
@@ -129,7 +137,7 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
             - stash-network
 
       postgres:
-          image: postgres:18-bookworm@latest
+          image: postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
           container_name: stash-db
           networks:
             - stash-network
@@ -143,8 +151,6 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
             POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex value}
             STASH_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a different random hex value}
             POSTGRES_DB: stash
-          secrets:
-            - runtime-db-password
           volumes:
             - ./data/postgres:/var/lib/postgresql
           healthcheck:

@@ -20,6 +20,8 @@ From your avatar menu, open **Application settings** as an administrator. Use **
 | **Time format** | **12-hour** (`h:mm a`) by default, or **24-hour** (`HH:mm`). | `STASH_TIME_FORMAT` |
 | **Check for new versions** | On by default. Enables version check notices. Applying a release is a deployment operation. | `STASH_IS_VERSION_CHECK_ENABLED` |
 | **Share and reuse business logos** | On by default. Controls contributed business logo sharing and reuse. | `STASH_IS_LOGO_CONTRIBUTION_ENABLED` |
+| **Automatically report issues** | On by default. Sends [unexpected application errors and stack traces](/operations/instance-settings#diagnostics) to Sentry. | `STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED` |
+| **Share anonymous telemetry** | On by default. Sends [sampled traces, CPU profiles and timing metrics](/operations/instance-settings#diagnostics) to Sentry. | `STASH_IS_ANONYMOUS_TELEMETRY_ENABLED` |
 
 Date and time formats control how values appear in views that use these defaults. Currency sets the reporting total and starting currency for new records. If you change from AUD to USD, the original AUD record still shows in AUD. Only figures available in USD count in the new reporting total. [Net worth and snapshots](/reference/wealth/net-worth)
 

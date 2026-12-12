@@ -46,3 +46,36 @@ their JSON source. Mark `0.x.y` releases as prereleases.
 For local builds, use `pnpm build`. Use `pnpm release --dry-run` with Node.js
 26.13 or later to preview the version and notes. After the first release, the
 local preview uses semantic-release and may need GitHub credentials.
+
+## Sentry reporting and source maps
+
+Before publishing, configure these GitHub Actions secrets for the Stash repository.
+The publish step fails if any are missing. Previews and ordinary Docker builds
+do not use them.
+
+| Actions secret | Value in the `stashlabs` Sentry organisation |
+| --- | --- |
+| `STASH_SENTRY_APP_DSN` | Public DSN for `stash-app` (Next.js server and browser). |
+| `STASH_SENTRY_CORE_DSN` | Public DSN for `stash-core` (core service). |
+| `SENTRY_AUTH_TOKEN` | Organisation token with `org:ci` access to upload source maps for both projects. |
+
+BuildKit mounts the upload token for the source-map step only. The builder injects
+debug IDs and uploads the matching JavaScript and maps under `stash-app@<git-sha>`
+and `stash-core@<git-sha>`. It then removes browser maps before copying the static
+assets into the image. An upload failure stops publication. Check the project and
+token permissions, then retry the release from `stable`.
+
+The final image contains the two public ingestion keys, the revision and a digest
+of the packaged application JavaScript. The supervisor checks the revision and
+digest at startup. A missing manifest or a changed bundle disables delivery.
+Anyone with the image can copy its DSNs, so the check prevents accidental
+reporting from custom builds and cannot authenticate individual installations.
+Keep the upload token out of runtime settings, build arguments and local dotenv files.
+
+For local development, put only the two DSN variables in the ignored
+`apps/server/.env.local` and restart `pnpm dev`. The development supervisor
+starts both services. Filter for the `development` environment in Sentry.
+Production samples 5% of eligible traces and selects 10% of profiling sessions
+for trace-linked CPU profiles. Development samples both at 100%. Both environments
+honour the independent issue reporting and telemetry preferences. See
+[instance diagnostics](../../apps/docs/operations/instance-settings.mdx#diagnostics).

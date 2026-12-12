@@ -7,7 +7,7 @@ Sign in as an administrator, select your avatar and open **Application settings*
 
 | Tab | What you can do there |
 | --- | --- |
-| **General** | [Set reporting and display defaults](#general). |
+| **General** | [Set reporting and display defaults](#general) and [choose which diagnostics to share](#diagnostics). |
 | **Integrations** | [Configure bank, pricing, merchant and Stripe providers](/operations/integrations). |
 | **Network** | [Change outbound DNS and request timeouts](/operations/network). |
 | **Notifications** | [Configure delivery providers and digest timing](/operations/notification-providers). |
@@ -31,6 +31,23 @@ Change the fields you need and select **Save changes**. Wait for **Application s
 | **Date format** and **Time format** | Choose the displayed numeric date and 12- or 24-hour format. Inputs still use the formats expected by their fields. |
 | **Check for new versions** | Enables release checks and version notices. Install an update through your deployment. |
 | **Share and reuse business logos** | Lets Stash use the shared logo cache. On installations without Stash Pro, contributions use business domains and hashed brand names. Stash keeps transaction details and credentials out of the contribution. |
+
+## Diagnostics
+
+Official Stash Docker images send diagnostics to Sentry to help the maintainers find bugs and slow operations. Both settings start on, including when you upgrade an existing instance. They apply to everyone using the web app and to the core service that runs background jobs. Ordinary builds from source have no reporting destination.
+
+Open **Application settings → General → Diagnostics**. Clear either checkbox or both, select **Save changes** and wait for **Application settings saved.** To opt out before the container starts, use the [deployment settings](/operations/deployment-settings#turn-off-diagnostics).
+
+![Diagnostics with both reporting options selected](/images/screenshots/admin/diagnostics.png)
+
+| Setting | What Stash sends |
+| --- | --- |
+| **Automatically report issues** | Unexpected exceptions with the error type, Stash version and stack frames that identify code locations. Stash replaces the original error message and filters out known problems such as invalid provider credentials and cancelled requests. |
+| **Share anonymous telemetry** | Sampled traces, CPU profiles where supported and operation timings. These measure how long work takes and which functions use CPU time. |
+
+The two choices work independently. Stash checks them again before sending queued reports. Refresh already open tabs after turning reporting back on. Local [application logs](/operations/jobs-and-logs) remain available either way.
+
+Reports exclude financial records, account details, request bodies, cookies and integration keys. Stash does not record screen replays. Server requests use your [outbound network settings](/operations/network). Browsers contact Sentry directly using their own network settings, so a browser blocker can prevent delivery. Sentry can see the connecting IP address and, for browser requests, the site origin and browser information.
 
 ## Understand environment overrides
 

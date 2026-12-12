@@ -55,6 +55,8 @@ Once you’re in, try [adding a recurring bill](https://docs.usestash.net/gettin
 
 Your instance stores its financial records in your database. Bank sync retrieves balances and transactions through Redbark. Stash does not initiate payments or move money.
 
+Official Docker images send unexpected application errors and sampled performance data to Sentry by default. You can turn either option off in **Application settings → General → Diagnostics** or [opt out before first start](https://docs.usestash.net/operations/deployment-settings#turn-off-diagnostics).
+
 **Stash Pro is optional.** There is no paywall - all app features are available whether you have a Pro subscription or not. [Stash Pro](https://docs.usestash.net/operations/stash-pro) adds hosted services such as market data, encrypted off-site backups, and uptime monitoring. Your Stash instance still runs on your own infrastructure.
 
 ## Backups and upgrades
