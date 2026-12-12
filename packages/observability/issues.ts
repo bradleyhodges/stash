@@ -10,7 +10,9 @@ export const ISSUE_MESSAGE = "Unexpected Stash application error";
 const EXPECTED_TYPE =
     /^(?:AbortError|ResponseAborted|TimeoutError|ZodError|DomainError|IdentifierError|WealthAccessError|NotificationError|InstanceConfigError|Redbark(?:Api|Client)Error|ProError|MaintenanceError|Backup(?:Process)?Error|Recovery\w+Error|ChunkLoadError|NotAllowedError|QuotaExceededError|NetworkError|AuthError)$/;
 const EXPECTED_CODE =
-    /^(?:E(?:CONN\w+|ACCES|PERM|NOSPC|PIPE|NOTFOUND|TIMEDOUT|HOSTUNREACH|NETWORKUNREACH|NETUNREACH|AI_AGAIN|ROFS|NOENT)|UND_ERR_\w+|ERR_TLS_\w+|ABORT_ERR|28...|08...|53...|57P0[123]|2350[35]|invalid_api_key|unauthorized|rate_limit\w*)$/i;
+    /^(?:E(?:CONN\w+|ACCES|PERM|NOSPC|PIPE|NOTFOUND|TIMEDOUT|HOSTUNREACH|NETWORKUNREACH|NETUNREACH|AI_AGAIN|ROFS|NOENT)|UND_ERR_\w+|ERR_TLS_\w+|ABORT_ERR|28...|08...|53...|57014|57P0[123]|2350[35]|CORE_DATABASE_BUSY|invalid_api_key|unauthorized|rate_limit\w*)$/i;
+const PROVIDER_FAILURE =
+    /^(?:invalid_configuration|(?:provider|stripe|goldapi|brandfetch(?:_logo)?|openai|redbark)_(?:not_configured|credentials|permissions|rate_limited|unavailable|timeout|cancelled|insufficient_quota|http_[45]\d\d))$/i;
 const EXPECTED_MESSAGE =
     /NEXT_(?:REDIRECT|NOT_FOUND|HTTP_ERROR_FALLBACK)|DYNAMIC_SERVER_USAGE|(?:invalid|missing|expired|incorrect|unauthori[sz]ed|revoked).{0,32}(?:api[ _-]?key|credential|access token|authentication|password)|(?:api[ _-]?key|credential|token).{0,24}(?:invalid|missing|expired|revoked)|\b(?:HTTP|status(?: code)?)\s*[:=]?\s*[45]\d\d\b|failed to fetch|fetch failed|network request failed|networkerror|load failed|loading chunk|aborted|unauthori[sz]ed|forbidden|rate limit|timed? ?out|logo unavailable|hydration failed|ResizeObserver loop|failed to find server action|server components render/i;
 const ERROR_TYPES = new Set([
@@ -41,8 +43,12 @@ export const expectedFailure = (error: unknown): boolean => {
             EXPECTED_MESSAGE.test(error.message)
         )
             return true;
-        if ("code" in error && EXPECTED_CODE.test(String(error.code)))
-            return true;
+        // Provider clients may expose only a stable code when wrapping an HTTP response
+        if ("code" in error) {
+            const code = String(error.code);
+            if (EXPECTED_CODE.test(code) || PROVIDER_FAILURE.test(code))
+                return true;
+        }
 
         error = error.cause;
     }
@@ -116,17 +122,26 @@ export const applicationIssue = (
     )
         return null;
 
-    // Reject extension errors even if they called into a React event handler
+    // Reject external scripts even if the call stack includes an application event handler
     const stack = exception.stacktrace?.frames ?? [];
+    const origin =
+        runtime === "browser" && typeof location !== "undefined"
+            ? location.origin
+            : null;
     if (
         expectedFailure(hint.originalException) ||
         values.some(
             ({ type, value }) =>
                 EXPECTED_TYPE.test(type ?? "") ||
+                PROVIDER_FAILURE.test(value ?? "") ||
                 EXPECTED_MESSAGE.test(value ?? ""),
         ) ||
-        stack.some(({ filename }) =>
-            /extension:|^blob:|^data:/.test(filename ?? ""),
+        stack.some(
+            ({ filename = "" }) =>
+                /extension:|^blob:|^data:/.test(filename) ||
+                (origin &&
+                    /^https?:\/\//.test(filename) &&
+                    !filename.startsWith(`${origin}/`)),
         )
     )
         return null;

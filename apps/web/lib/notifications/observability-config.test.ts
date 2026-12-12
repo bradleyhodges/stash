@@ -190,6 +190,10 @@ describe("instance diagnostics", () => {
         for (const error of [
             new Error("NEXT_REDIRECT"),
             Object.assign(new Error(), { name: "ResponseAborted" }),
+            Object.assign(new Error(), { code: "57014" }),
+            Object.assign(new Error(), { code: "stripe_credentials" }),
+            Object.assign(new Error(), { code: "provider_http_403" }),
+            Object.assign(new Error(), { code: "goldapi_not_configured" }),
             new Error("Invalid API key"),
             new Error("fetch failed"),
             Object.assign(new Error("fail"), { statusCode: 409 }),
@@ -203,5 +207,10 @@ describe("instance diagnostics", () => {
         if (!frame) throw new Error("Missing fixture frame");
         frame.filename = "chrome-extension://example/content.js";
         expect(applicationIssue(event, {}, "browser")).toBeNull();
+        vi.stubGlobal("location", new URL("https://stash.example"));
+        frame.filename = "https://custom.example/_next/static/chunks/app.js";
+        expect(applicationIssue(event, {}, "browser")).toBeNull();
+        frame.filename = "https://stash.example/_next/static/chunks/app.js";
+        expect(applicationIssue(event, {}, "browser")).not.toBeNull();
     });
 });
