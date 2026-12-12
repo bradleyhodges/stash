@@ -14,6 +14,8 @@ import { consume } from "./worker.ts";
 
 const REDBARK_ORIGIN = "https://api.redbark.com";
 const DEFAULT_BASE_URL = `${REDBARK_ORIGIN}/v2`;
+// Reserve the last 30 seconds of the four-minute job for checkpointing and lease release
+const IMPORT_BUDGET_MS = 210_000;
 
 const CONFIGURATION_SCHEMA = z.object({
     apiKey: z.string().min(1),
@@ -53,6 +55,7 @@ export const runRedbark = async (
     context: Parameters<JobDefinition["run"]>[0],
 ): Promise<RunOutcome> => {
     const { signal, runId } = context;
+    const budget = AbortSignal.timeout(IMPORT_BUDGET_MS);
 
     signal.throwIfAborted();
     const instance = await getInstanceConfig();
@@ -90,6 +93,7 @@ export const runRedbark = async (
         baseUrl: parsed.data.baseUrl,
         enqueue,
         signal,
+        budget,
         reportFailure: createJobFailureReporter(
             "redbark_import",
             { jobId: enqueue ? "redbark-snapshot" : "redbark-drain", runId },

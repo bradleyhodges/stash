@@ -31,6 +31,8 @@ export interface WorkerOptions {
     baseUrl: string;
     enqueue: boolean;
     signal: AbortSignal;
+    /** Stops further provider reads while allowing durable writes to settle. */
+    budget?: AbortSignal;
     /** Allow deterministic scheduling tests. */
     pause?: (ms: number, signal: AbortSignal) => Promise<void>;
     now?: () => number;
@@ -75,6 +77,9 @@ export const consume = async (
     // Combine caller cancellation and lease loss before requesting any provider data
     const lease = new AbortController();
     const signal = AbortSignal.any([options.signal, lease.signal]);
+    const reads = options.budget
+        ? AbortSignal.any([signal, options.budget])
+        : signal;
     let heartbeat: ReturnType<typeof setTimeout> | undefined;
     let renewal: Promise<void> | undefined;
     let finishing = false;
@@ -121,14 +126,18 @@ export const consume = async (
             legacy_credential: options.legacyCredentialId,
             enqueue: options.enqueue,
         });
-        if (gate.deferred)
+        signal.throwIfAborted();
+        if (gate.deferred || reads.aborted)
             return { status: "deferred", pages, failures, deferred: 1 };
         nextAllowed.cheap = now() + CHEAP_REQUEST_INTERVAL_MS;
 
         let profile: Account;
         try {
-            profile = await client.getMe({}, { signal });
+            profile = await client.getMe({}, { signal: reads });
         } catch (error) {
+            signal.throwIfAborted();
+            if (options.budget?.aborted && !(error instanceof RedbarkApiError))
+                return { status: "deferred", pages, failures, deferred: 1 };
             if (!(error instanceof RedbarkApiError) || error.status !== 429)
                 throw error;
             await deferRateLimit(store, credential, error);
@@ -147,11 +156,12 @@ export const consume = async (
                 jobs: roots(),
             });
 
-        while (!signal.aborted) {
+        while (!reads.aborted) {
             const next = await store.call("next", {
                 account: profile.id,
                 credential,
             });
+            if (reads.aborted) break;
             if (!next.task) {
                 const finish = await store.call("finish", {
                     account: profile.id,
@@ -186,8 +196,10 @@ export const consume = async (
                 }
 
                 // Pace requests below the per-key tier ceilings
+                stage = "pace";
                 const delay = Math.max(0, (nextAllowed[tier] ?? 0) - now());
-                if (delay) await pause(delay, signal);
+                if (delay) await pause(delay, reads);
+                if (reads.aborted) break;
                 nextAllowed[tier] =
                     now() +
                     (tier === "cheap"
@@ -195,6 +207,7 @@ export const consume = async (
                         : OTHER_REQUEST_INTERVAL_MS);
 
                 // Derive the only valid continuation path from the trusted operation and its input
+                stage = "prepare";
                 const input = requestInput(task);
                 const expectedPath = path.replace(
                     /\{([^}]+)\}/g,
@@ -213,7 +226,7 @@ export const consume = async (
                 const response = await client.requestWithResponse(
                     task.spec.operation,
                     input,
-                    { signal },
+                    { signal: reads },
                 );
 
                 signal.throwIfAborted();
@@ -258,6 +271,13 @@ export const consume = async (
                 pages++;
             } catch (error) {
                 if (signal.aborted) break;
+                // A paused or interrupted read can resume at the same cursor without spending a retry
+                if (
+                    reads.aborted &&
+                    !(error instanceof RedbarkApiError) &&
+                    (stage === "pace" || stage === "request")
+                )
+                    break;
                 const context = {
                     taskId: task.id,
                     cycleId: task.cycle_id,
@@ -332,6 +352,13 @@ export const consume = async (
                         cause: error,
                     });
             }
+        }
+
+        // Count untouched tasks through the durable queue, including any newly discovered children
+        if (!signal.aborted && options.budget?.aborted) {
+            const finish = await store.call("finish", { account: profile.id });
+
+            return { ...finish, pages, failures };
         }
 
         return { status: "pending", pages, failures };
