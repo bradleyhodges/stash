@@ -2,7 +2,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { rules as bundledRules, createMatcher } from "@repo/txn-merchant";
-import type { CatalogueIcon } from "@repo/txn-merchant/icons";
+import {
+    icons as bundledIcons,
+    type CatalogueIcon,
+} from "@repo/txn-merchant/icons";
 import { inTransaction, type Transaction } from "../transaction";
 import {
     type CatalogueChannel,
@@ -18,6 +21,10 @@ import type { MerchantSearchResult } from "./community-contracts";
 import { readMerchantBytes } from "./community-transport";
 import { refreshCatalogueMerchants } from "./rule-merchants";
 import type { MerchantCatalogue } from "./rules";
+
+const BUNDLED_IDENTITIES = new Map(
+    bundledRules.map(({ id, identity }) => [id, identity]),
+);
 
 type CatalogueTransport = {
     channel: CatalogueChannel;
@@ -103,10 +110,18 @@ export const readActiveMerchantCatalogue = async (
                 if (!merchant)
                     throw new Error("Catalogue rule has an unknown merchant");
 
+                // Carry forward bundled artwork while the release still describes the same business
+                const bundled = BUNDLED_IDENTITIES.get(id);
+                const sameBusiness =
+                    bundled &&
+                    merchant.name === (bundled.entity ?? bundled.brand) &&
+                    (merchant.domain ?? null) === (bundled.domain ?? null);
                 const asset = merchant.logoSha256
                     ? assets.get(merchant.logoSha256)
                     : undefined;
-                if (asset) icons[id] = asset;
+                const icon =
+                    asset ?? (sameBusiness ? bundledIcons[id] : undefined);
+                if (icon) icons[id] = icon;
 
                 return [
                     id,

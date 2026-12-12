@@ -8,6 +8,7 @@ import {
 } from "node:crypto";
 import { test } from "node:test";
 import { rules as bundledRules } from "@repo/txn-merchant";
+import { icons as bundledIcons } from "@repo/txn-merchant/icons";
 import {
     readActiveMerchantCatalogue,
     searchLocalMerchantCatalogue,
@@ -40,8 +41,9 @@ const firstChunk = {
         { id: merchantId, name: identity.brand, kind: "business" },
         ...bundledRules.map(({ id, identity }) => ({
             id: `merchant_seed_${id}`,
-            name: identity.brand,
+            name: identity.entity ?? identity.brand,
             kind: "business",
+            domain: identity.domain ?? undefined,
         })),
     ],
     rules: bundledRules.map(({ id, ...rule }) => ({
@@ -216,6 +218,11 @@ const catalogueLifecycle = async (): Promise<void> => {
     assert.equal(
         active?.match({ description: "BIRCH DEMO" }).status,
         "matched",
+    );
+
+    assert.equal(
+        active?.icons["amazon-au"]?.sha512,
+        bundledIcons["amazon-au"]?.sha512,
     );
 
     status = 304;
