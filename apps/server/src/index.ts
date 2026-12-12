@@ -35,7 +35,10 @@ import { reportCoreFailure } from "./logging.js";
 import { startReporting, stopReporting } from "./reporting.js";
 import { buildServer } from "./server.js";
 import { createBackgroundServices } from "./services/background.js";
-import { assertBackupCommandReady } from "./services/backups/jobs.js";
+import {
+    assertBackupCommandReady,
+    createBackupSnapshot,
+} from "./services/backups/jobs.js";
 import type { BackupServiceOptions } from "./services/backups/service.js";
 import { createInstanceServices } from "./services/composition.js";
 import { webHealthy } from "./services/health.js";
@@ -192,10 +195,7 @@ export async function start() {
         },
     });
     ready = app.ready;
-    snapshot = (operation, signal, context) =>
-        app.maintenance.snapshot(operation, signal, {
-            excludeRunId: context.runId,
-        });
+    snapshot = createBackupSnapshot(jobs, app.maintenance);
     await app.server.listen({ host: config.host, port: config.port });
     app.lifecycle.start();
     background.start();
