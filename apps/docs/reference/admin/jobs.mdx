@@ -15,6 +15,7 @@ These are the initial UTC schedules. Use the current schedule shown on your inst
 | --- | --- | --- |
 | **Bank snapshot** | Hourly on the hour | Checks Redbark connections and queues updates for connected accounts. |
 | **Bank queue** | Every five minutes | Continues bank import work saved by the earlier runs. |
+| **Transaction matching** | Every five minutes | Matches synced payments to budget items and linked debts. Saving or removing a bill rule also queues a run. |
 | **Merchants** | Every five minutes starting at minute 2 | Matches merchants and updates details and artwork where available. |
 | **Metal prices** | Daily at 00:05 | Checks daily precious metal prices. |
 | **Wealth snapshots** | Hourly at minute 15 | Captures a daily total and detailed monthly snapshots when due. |

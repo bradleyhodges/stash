@@ -284,7 +284,7 @@ export const BillRuleDialog = ({
 const billRuleDialogLabels = (
     confirmation: boolean,
     hasRule: boolean,
-    persisted: boolean,
+    _persisted: boolean,
     applying: boolean,
     triggerLabel?: string,
 ) => {
@@ -295,9 +295,7 @@ const billRuleDialogLabels = (
         trigger:
             triggerLabel ??
             (hasRule
-                ? persisted
-                    ? "Edit matching rule"
-                    : "Edit draft rule"
+                ? "Edit matching rule"
                 : "Set up automatic payment matching"),
         submit: confirmation
             ? "Use selected details"
@@ -435,6 +433,7 @@ const BillRuleDraftFields = ({
                                 : "Prefill with past payments"
                         }
                         currency={draft.rule.currency}
+                        accountConditions={draftRule(draft)}
                         initial={chosen}
                         initialIdentities={draft.rule.seedTransactions}
                         onSelect={(rows, conditions, identities) => {
@@ -450,12 +449,15 @@ const BillRuleDraftFields = ({
                                     : {}),
                                 seedTransactions: identities,
                             };
-                            setDraft(
-                                matchingDraft(
+                            setDraft({
+                                ...matchingDraft(
                                     next,
                                     rows[0]?.merchant ?? draft.merchantLabel,
                                 ),
-                            );
+                                transfersOnly: draft.transfersOnly,
+                                fromAccounts: draft.fromAccounts,
+                                toAccounts: draft.toAccounts,
+                            });
                             onSuggestionChange();
                         }}
                         triggerClassName={cn("relative z-5")}

@@ -62,6 +62,12 @@ const budget = {
 
 describe("budget public identifiers", () => {
     it("round-trips every mutation with synthetic source keys and nested batch references", () => {
+        const accountRule = {
+            ...rule,
+            transfersOnly: true,
+            fromAccountIds: [raw],
+            toAccountIds: ["01M4QMYT73B7FANB0FQAXJ2601"],
+        };
         const commands: BudgetPlanCommand[] = [
             {
                 action: "calendar.save",
@@ -118,7 +124,7 @@ describe("budget public identifiers", () => {
                 ],
                 categoryOrder: ["Bills"],
                 itemOrder: [`budget:${raw}`],
-                matchingRules: [rule],
+                matchingRules: [accountRule],
             },
         ];
         for (const command of commands) {
@@ -129,12 +135,18 @@ describe("budget public identifiers", () => {
         const wire = publicMatchingCommand({
             action: "rule.save",
             requestId,
-            rule,
+            rule: accountRule,
         });
+        if (wire.action !== "rule.save")
+            throw new Error("Expected rule save command");
+        expect(wire.rule.fromAccountIds).toEqual([id("account")]);
+        expect(wire.rule.toAccountIds).toEqual([
+            "account_01M4QMYT73B7FANB0FQAXJ2601",
+        ]);
         expect(privateMatchingCommand(wire)).toEqual({
             action: "rule.save",
             requestId,
-            rule,
+            rule: accountRule,
         });
         expect(billMatchingCommandSchema.parse(wire)).toEqual(wire);
         const suggest = publicMatchingCommand({

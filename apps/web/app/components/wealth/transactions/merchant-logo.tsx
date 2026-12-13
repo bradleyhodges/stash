@@ -49,7 +49,9 @@ export const MerchantLogo = ({
             ]}
             domain={
                 transaction.presentation?.logoDomain ??
-                transaction.merchantDetails?.domain
+                (transaction.merchantDetails?.source
+                    ? undefined
+                    : transaction.merchantDetails?.domain)
             }
             className={className}
             containerClassName={containerClassName}

@@ -15,7 +15,7 @@
         "start": "next start --port 6350",
         "analyze": "next analyze export --snapshot before > bundle-graph.jsonl",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
-        "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+        "typecheck": "next typegen && tsc --noEmit --emitDeclarationOnly false",
         "test": "vitest run && vitest run --config vitest.components.config.mts",
         "test:components": "vitest run --config vitest.components.config.mts"
     },

@@ -53,6 +53,28 @@ const earlier = {
     id: "txn_01M4QMYT73B7FANB0FQAXJ2603",
     date: "2026-08-01",
 };
+const destinationId = "account_01M4QMYT73B7FANB0FQAXJ2602";
+const backupAccountId = "account_01M4QMYT73B7FANB0FQAXJ2603";
+const trackedAccounts = [
+    {
+        id: charge.accountId,
+        name: "Everyday",
+        lastFour: "1111",
+        institutionLogo: null,
+    },
+    {
+        id: destinationId,
+        name: "Home loan",
+        lastFour: "2222",
+        institutionLogo: null,
+    },
+    {
+        id: backupAccountId,
+        name: "Joint account",
+        lastFour: "3333",
+        institutionLogo: null,
+    },
+];
 const conditions: BillConditions = {
     currency: "AUD",
     merchantId: null,
@@ -143,6 +165,13 @@ beforeEach(() => {
                 });
             }
             const url = new URL(input, "https://test.invalid");
+            if (url.pathname === "/api/budget/matching")
+                return Response.json({
+                    accounts: trackedAccounts,
+                    rules: [],
+                    sourceIssues: {},
+                });
+
             const page = Number(url.searchParams.get("page"));
             const search = url.searchParams.get("search");
             const row = page === 2 || search ? nextCharge : charge;
@@ -281,7 +310,7 @@ it("lets a rule reopened from rules management remove all saved examples while p
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await act(async () => button("Prefill with past payments").click());
     await settle();
     expect(paymentReads).toEqual([
@@ -541,7 +570,7 @@ it("only offers the enabled control for a persisted rule", async () => {
         );
 
     await act(async () => renderRule(false));
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     expect(document.body.textContent).not.toContain("Enable this rule");
 
     await act(async () => button("Cancel").click());
@@ -582,10 +611,10 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await act(async () => button("Close").click());
     expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     const field = element<HTMLInputElement>('input[name="matchingName"]');
     await act(async () => {
         Object.getOwnPropertyDescriptor(
@@ -643,7 +672,7 @@ async function openPrefillConfirmation() {
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     await act(async () =>
         element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
             new Event("submit", { bubbles: true, cancelable: true }),
@@ -772,6 +801,60 @@ it("lets the user edit multiple merchant aliases without losing commas in a name
     });
 });
 
+it.each([
+    {
+        merchantName: "UsenetNow / Frugal Usenet / Blocknews",
+        merchantNames: [],
+    },
+    {
+        merchantName: null,
+        merchantNames: ["UsenetNow / Frugal Usenet / Blocknews"],
+    },
+])(
+    "restores older merchant lists as individual editable chips",
+    async (aliases) => {
+        const rule: BillMatchingRule = {
+            ...conditions,
+            ...aliases,
+            id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+            sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+            name: "Usenet",
+            enabled: true,
+            intervalDays: null,
+            intervalToleranceDays: 0,
+            seedTransactions: [],
+        };
+
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={cache}>
+                    <BillRuleDialog rule={rule} onApply={selected} />
+                </QueryClientProvider>,
+            ),
+        );
+        await act(async () => button("Edit matching rule").click());
+
+        element('button[aria-label="Remove UsenetNow"]');
+        element('button[aria-label="Remove Frugal Usenet"]');
+        element('button[aria-label="Remove Blocknews"]');
+        await act(async () =>
+            element<HTMLButtonElement>(
+                'button[aria-label="Remove Frugal Usenet"]',
+            ).click(),
+        );
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+
+        expect(selected.mock.calls[0][0]).toMatchObject({
+            merchantName: null,
+            merchantNames: ["UsenetNow", "Blocknews"],
+        });
+    },
+);
+
 async function addMerchant(name: string) {
     const field = element<HTMLInputElement>('input[name="matchingMerchant"]');
     await act(async () => {
@@ -824,7 +907,7 @@ it.each([false, true])(
                 </QueryClientProvider>,
             ),
         );
-        await act(async () => button("Edit draft rule").click());
+        await act(async () => button("Edit matching rule").click());
         await addMerchant("Carpe Online");
         if (removeDefault) {
             await act(async () =>
@@ -902,7 +985,7 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Edit matching rule").click());
     const field = element<HTMLInputElement>('input[name="matchingKeywords"]');
     const phrase = "public transport, WA";
     await act(async () => {
@@ -947,6 +1030,73 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
     const saved = selected.mock.calls[0][0];
     expect(saved.descriptionKeywords).toEqual(["monthly", phrase]);
     expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
+});
+
+it("saves and reopens both account lists and can turn a condition off", async () => {
+    const source = {
+        id: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+        name: "Home loan payment",
+        currency: "AUD",
+    };
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog source={source} onApply={selected} />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Set up automatic payment matching").click());
+    await act(async () =>
+        element<HTMLElement>('[id$="-transfersOnly"]').click(),
+    );
+    await act(async () =>
+        element<HTMLElement>('[id$="-fromAccounts"]').click(),
+    );
+    await act(async () => element<HTMLElement>('[id$="-toAccounts"]').click());
+    await settle();
+
+    const paying = '[role="group"][aria-label="Paying accounts"]';
+    const receiving = '[role="group"][aria-label="Receiving accounts"]';
+    const fromEveryday = `${paying} input[id$="${charge.accountId}"]`;
+    const fromJoint = `${paying} input[id$="${backupAccountId}"]`;
+    const toLoan = `${receiving} input[id$="${destinationId}"]`;
+    await act(async () => element<HTMLElement>(fromEveryday).click());
+    await act(async () => element<HTMLElement>(fromJoint).click());
+    await act(async () => element<HTMLElement>(toLoan).click());
+    await act(async () => button("Use this rule").click());
+
+    expect(selected).toHaveBeenCalledOnce();
+    const saved = selected.mock.calls[0][0];
+    expect(saved).toMatchObject({
+        transfersOnly: true,
+        fromAccountIds: [charge.accountId, backupAccountId],
+        toAccountIds: [destinationId],
+    });
+
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    key="edit"
+                    source={source}
+                    rule={saved}
+                    onApply={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Edit matching rule").click());
+    await settle();
+    for (const selector of [fromEveryday, fromJoint, toLoan])
+        expect(element<HTMLInputElement>(selector).checked).toBe(true);
+
+    await act(async () =>
+        element<HTMLElement>('[id$="-fromAccounts"]').click(),
+    );
+    await act(async () => button("Use this rule").click());
+    expect(selected).toHaveBeenCalledTimes(2);
+    expect(selected.mock.calls[1][0].fromAccountIds).toBeUndefined();
+    expect(selected.mock.calls[1][0].toAccountIds).toEqual([destinationId]);
 });
 
 vi.mock("@/app/context/instance-config", () => ({

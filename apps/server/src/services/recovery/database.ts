@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { migrationPrefix } from "@repo/database/scripts/migrations.mjs";
 import type pg from "pg";
 import { z } from "zod";
 import type { Environment } from "../../config.js";
@@ -64,12 +65,24 @@ const validMigrationManifest = (
 ): boolean =>
     migrations.length > 0 &&
     migrations.length <= MAX_MIGRATION_COUNT &&
-    migrations.every(
-        ({ name, sha512, sha256 }, index) =>
-            name.startsWith(`${String(index + 1).padStart(4, "0")}-`) &&
+    migrations.every(({ name, sha512, sha256 }, index) => {
+        // Only the parallel bill and merchant histories share migration numbers
+        const previous = migrations[index - 1]?.name ?? "0000-";
+        const version = Number(name.slice(0, 4));
+        const prior = Number(previous.slice(0, 4));
+        const sibling =
+            (previous === "0029-bill-transfer-matching.sql" &&
+                name === "0029-diagnostics.sql") ||
+            (previous === "0030-redbark-transaction-aliases.sql" &&
+                name === "0030-transaction-matching-job.sql");
+
+        return (
+            /^\d{4}-[a-z0-9-]+\.sql$/.test(name) &&
+            (version === prior + 1 || sibling) &&
             /^[a-f0-9]{128}$/.test(sha512) &&
-            (sha256 === null || /^[a-f0-9]{64}$/.test(sha256)),
-    );
+            (sha256 === null || /^[a-f0-9]{64}$/.test(sha256))
+        );
+    });
 
 interface RestoreDatabaseOptions {
     input: string | RecoveryDumpInput;
@@ -281,21 +294,24 @@ export const validateCandidate = async (
             [expected.length + 1],
         )
     ).rows;
+    // Resolve a known history before comparing each digest with the installed source
+    const prefix = migrationPrefix(
+        expected,
+        rows.map((row) => row.name),
+    );
     if (
-        !rows.length ||
-        rows.length > expected.length ||
-        current !== (expected[rows.length - 1].sha256 === null) ||
+        !prefix ||
+        current !== (prefix[rows.length - 1].sha256 === null) ||
         rows.some(
             (row, index) =>
-                row.name !== expected[index].name ||
                 row.checksum === null ||
                 row.checksum !==
-                    (current ? expected[index].sha512 : expected[index].sha256),
+                    (current ? prefix[index].sha512 : prefix[index].sha256),
         )
     )
         throw new RecoveryDatabaseError("incompatible_dump");
 
-    return expected.slice(0, rows.length);
+    return prefix;
 };
 
 /**

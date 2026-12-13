@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { planOccurrences } from "@repo/database/budget/schedule";
 import {
     closeNativeFixtures,
     nativeTableFixture,
@@ -24,12 +25,25 @@ const matching = vi.hoisted(() =>
         links: new Map(),
         statuses: new Map(),
         sources: [],
+        automaticPaymentDates: new Map(),
     }),
 );
 vi.mock("@repo/database/budget-matching/read", () => ({
     readBillMatchingProjection: matching,
 }));
 const { readBudgetPlan } = await import("@repo/database/budget/read");
+
+const budgetId = testId("bill-with-next-due");
+const recurringBill = {
+    id: budgetId,
+    user: "owner",
+    name: "Internet",
+    direction: "expense",
+    amount: 100,
+    currency: "AUD",
+    frequency: "month",
+    next_due: "2026-12-08",
+};
 
 type Row = Record<string, unknown>;
 async function client(tables: Record<string, Row[]>, fail?: string) {
@@ -43,6 +57,87 @@ describe("connected plan service queries", () => {
         bank.mockClear();
         matching.mockClear();
     });
+    it.each([
+        ["week", "2026-11-04", "2026-12-09"],
+        ["fortnight", "2026-11-01", "2026-12-13"],
+        ["month", "2026-08-31", "2026-12-31"],
+        ["two-months", "2026-08-31", "2026-12-31"],
+        ["quarter", "2026-07-31", "2027-01-31"],
+        ["year", "2020-02-29", "2027-02-28"],
+    ])(
+        "rolls an expired %s date forward from its original cadence",
+        async (frequency, nextDue, expected) => {
+            const { db } = await client({
+                budget: [{ ...recurringBill, frequency, next_due: nextDue }],
+            });
+
+            const plan = await readBudgetPlan("owner", "2026-12-09", db);
+
+            expect(plan.entries[0].budget?.nextDue).toBe(expected);
+        },
+    );
+
+    it("moves a matched bill to the next payment date, including across a month boundary", async () => {
+        const { db } = await client({ budget: [recurringBill] });
+        const projection = {
+            links: new Map(),
+            statuses: new Map(),
+            sources: [],
+            automaticPaymentDates: new Map([
+                [`budget:${budgetId}`, "2026-12-09"],
+            ]),
+        };
+        matching
+            .mockResolvedValueOnce(projection)
+            .mockResolvedValueOnce(projection);
+
+        const december = await readBudgetPlan("owner", "2026-12-09", db);
+        const january = await readBudgetPlan("owner", "2027-01-01", db);
+
+        expect(december.entries[0].budget?.nextDue).toBe("2027-01-09");
+        expect(january.entries[0].budget?.nextDue).toBe("2027-01-09");
+        expect(
+            planOccurrences(december.entries, "2026-12-01", "2027-01-31").map(
+                ({ date }) => date,
+            ),
+        ).toEqual(["2026-12-08", "2027-01-09"]);
+    });
+
+    it("keeps a due date actionable today when matching has not found a payment", async () => {
+        const { db } = await client({ budget: [recurringBill] });
+        const projection = {
+            links: new Map(),
+            statuses: new Map([[`budget:${budgetId}`, { status: "not_paid" }]]),
+            sources: [],
+            automaticPaymentDates: new Map(),
+        };
+        matching
+            .mockResolvedValueOnce(projection)
+            .mockResolvedValueOnce(projection);
+
+        const today = await readBudgetPlan("owner", "2026-12-08", db);
+        const tomorrow = await readBudgetPlan("owner", "2026-12-09", db);
+
+        expect(today.entries[0].budget?.nextDue).toBe("2026-12-08");
+        expect(tomorrow.entries[0].budget?.nextDue).toBe("2027-01-08");
+    });
+
+    it("skips excluded yearly dates across more than one calendar year", async () => {
+        const { db } = await client({
+            budget: [
+                {
+                    ...recurringBill,
+                    frequency: "year",
+                    excluded_dates: ["2027-12-08", "2028-12-08"],
+                },
+            ],
+        });
+
+        const plan = await readBudgetPlan("owner", "2026-12-09", db);
+
+        expect(plan.entries[0].budget?.nextDue).toBe("2029-12-08");
+    });
+
     it("defaults budget display preferences for users without saved editor state", async () => {
         const { db } = await client({});
         const plan = await readBudgetPlan("owner", "2026-10-09", db);
@@ -324,6 +419,12 @@ describe("connected plan service queries", () => {
             "2026-10-01",
             "2026-11-01",
             db.$client,
+            {
+                through: "2026-10-09",
+                fromBySource: new Map([
+                    [`budget:${testId("bill")}`, "2026-10-01"],
+                ]),
+            },
         );
     });
 });

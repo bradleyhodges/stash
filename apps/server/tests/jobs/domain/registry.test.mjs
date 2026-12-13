@@ -9,6 +9,7 @@ function harness(overrides = {}) {
     const runners = Object.fromEntries(
         [
             "redbark",
+            "transactionMatching",
             "merchants",
             "metals",
             "wealth",
@@ -43,7 +44,7 @@ function harness(overrides = {}) {
     };
 }
 
-test("registry preserves the seven schedules, budgets and shared Redbark concurrency group", () => {
+test("registry preserves the eight schedules, budgets and shared Redbark concurrency group", () => {
     const { jobs } = harness();
     assert.deepEqual(
         jobs.map(({ id, schedule, timeoutMs, timezone }) => [
@@ -55,6 +56,7 @@ test("registry preserves the seven schedules, budgets and shared Redbark concurr
         [
             ["redbark-snapshot", "0 * * * *", 240000, "UTC"],
             ["redbark-drain", "*/5 * * * *", 240000, "UTC"],
+            ["transaction-matching", "*/5 * * * *", 240000, "UTC"],
             ["merchants", "2-59/5 * * * *", 240000, "UTC"],
             ["metals", "5 0 * * *", 45000, "UTC"],
             ["wealth", "15 * * * *", 45000, "UTC"],
@@ -63,7 +65,7 @@ test("registry preserves the seven schedules, budgets and shared Redbark concurr
         ],
     );
     assert.equal(jobs[0].group, jobs[1].group);
-    assert.equal(new Set(jobs.map((job) => job.group)).size, 6);
+    assert.equal(new Set(jobs.map((job) => job.group)).size, 7);
 });
 
 test("snapshot and drain preserve enqueue mode and cancellation context", async () => {

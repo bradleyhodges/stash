@@ -1,7 +1,10 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
-import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
+import type {
+    AllocationPlan,
+    RoutedEntry,
+} from "@repo/shared/budget/allocation-types";
 import {
     type BudgetColumn,
     type BudgetEditorItem,
@@ -80,28 +83,26 @@ export function createBudgetDraft(
     plan: AllocationPlan,
     visibleColumns = plan.editor?.visibleColumns ?? DEFAULT_BUDGET_COLUMNS,
 ): BudgetDraft {
-    const items = plan.entries.map(
-        (entry): BudgetEditorItem => ({
-            sourceKey: entry.id,
-            category: entry.category,
-            merchant: entry.merchant,
-            payeeId: entry.payeeId ?? null,
-            description: entry.description ?? "",
-            tags: entry.tags ?? [],
-            accountId:
-                entry.source === "employment" || entry.source === "rental"
-                    ? null
-                    : entry.accountId,
-            fundingSourceKey: entry.fundingSourceKey,
-            priority: entry.priority ?? DEFAULT_BUDGET_PRIORITY,
-            ...(entry.source === "liability"
-                ? { extraMonthlyPayment: entry.extraMonthlyPayment ?? 0 }
-                : {}),
-            showInBillsCalendar: entry.showInBillsCalendar ?? true,
-            notifyUpcomingPayments: entry.notifyUpcomingPayments ?? false,
-            ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
-        }),
-    );
+    const items = plan.entries.map<BudgetEditorItem>((entry) => ({
+        sourceKey: entry.id,
+        category: entry.category,
+        merchant: entry.merchant,
+        payeeId: entry.payeeId ?? null,
+        description: entry.description ?? "",
+        tags: entry.tags ?? [],
+        accountId:
+            entry.source === "employment" || entry.source === "rental"
+                ? null
+                : entry.accountId,
+        fundingSourceKey: entry.fundingSourceKey,
+        priority: entry.priority ?? DEFAULT_BUDGET_PRIORITY,
+        ...(entry.source === "liability"
+            ? { extraMonthlyPayment: entry.extraMonthlyPayment ?? 0 }
+            : {}),
+        showInBillsCalendar: entry.showInBillsCalendar ?? true,
+        notifyUpcomingPayments: entry.notifyUpcomingPayments ?? false,
+        ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
+    }));
     const keys = new Set(items.map((item) => item.sourceKey));
     const draft = {
         base: plan,
@@ -130,19 +131,55 @@ export function createBudgetDraft(
 export const draftChanged = (draft: BudgetDraft) =>
     fingerprint(draft) !== draft.original;
 
+type BudgetDueFields = Pick<Budget, "frequency" | "nextDue">;
+
+/** Identifies edits that leave the displayed date and cadence as supplied by the plan. */
+const keepsBudgetSchedule = (
+    budget: BudgetDueFields,
+    original?: Budget,
+): boolean =>
+    original?.nextDue === budget.nextDue &&
+    original.frequency === budget.frequency;
+
+/** Preserves the saved cadence anchor when a form submits the unchanged projected date. */
+export const budgetDueDateForSave = (
+    budget: BudgetDueFields,
+    original?: RoutedEntry,
+): string =>
+    original?.schedule && keepsBudgetSchedule(budget, original.budget)
+        ? original.schedule.anchor
+        : budget.nextDue;
+
 /** Unchanged rows keep their server values and avoid taking a savepoint for every displayed item. */
-export function changedBudgetItems(draft: BudgetDraft): BudgetEditorItem[] {
+export const changedBudgetItems = (draft: BudgetDraft): BudgetEditorItem[] => {
     const original = new Map(
         createBudgetDraft(draft.base).items.map((item) => [
             item.sourceKey,
             JSON.stringify(item),
         ]),
     );
-
-    return draft.items.filter(
-        (item) => original.get(item.sourceKey) !== JSON.stringify(item),
+    const entries = new Map(
+        draft.base.entries.map((entry) => [entry.id, entry]),
     );
-}
+
+    // Send the saved anchor for other edits so advancing an occurrence cannot shift its cadence
+    return draft.items
+        .filter((item) => original.get(item.sourceKey) !== JSON.stringify(item))
+        .map((item) =>
+            item.budget
+                ? {
+                      ...item,
+                      budget: {
+                          ...item.budget,
+                          nextDue: budgetDueDateForSave(
+                              item.budget,
+                              entries.get(item.sourceKey),
+                          ),
+                      },
+                  }
+                : item,
+        );
+};
 
 /** Advance the saved baseline without dropping rejected items, rules or deletions. */
 export function rebaseBudgetDraft(
@@ -308,11 +345,26 @@ export function moveDraftItem(
 }
 
 /** Reuse the allocation engine so percentages and remainder savings agree with the saved plan. */
-export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
+export const previewBudgetDraft = (draft: BudgetDraft): AllocationPlan => {
+    const originals = new Map(
+        draft.base.entries.map((entry) => [entry.id, entry]),
+    );
+
+    // Rebuild the draft schedules from their saved anchors unless the user changed a schedule
     const manual = composeBudgetPlan(
         {
             budgets: draft.items.flatMap((item) =>
-                item.budget ? [item.budget] : [],
+                item.budget
+                    ? [
+                          {
+                              ...item.budget,
+                              nextDue: budgetDueDateForSave(
+                                  item.budget,
+                                  originals.get(item.sourceKey),
+                              ),
+                          },
+                      ]
+                    : [],
             ),
             employments: [],
             rentals: [],
@@ -321,21 +373,35 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
         draft.base.asOf,
         draft.base.currency,
     );
-    const originals = new Map(
-        draft.base.entries.map((entry) => [entry.id, entry]),
-    );
     const manualEntries = new Map(
         manual.entries.map((entry) => [entry.id, entry]),
     );
     const entries = draft.items.flatMap((item) => {
-        const entry =
-            manualEntries.get(item.sourceKey) ?? originals.get(item.sourceKey);
+        const original = originals.get(item.sourceKey);
+        const entry = manualEntries.get(item.sourceKey) ?? original;
         if (!entry) return [];
 
+        // Keep the projected field value and the matched cadence during unrelated edits
+        const retainedPayment =
+            item.budget &&
+            original &&
+            keepsBudgetSchedule(item.budget, original.budget) &&
+            item.budget.direction === original.direction &&
+            item.budget.currency === original.currency
+                ? original.lastMatchedPaymentDate
+                : undefined;
         return [
             {
                 ...entry,
-                matching: originals.get(item.sourceKey)?.matching,
+                ...(item.budget &&
+                    entry.budget && {
+                        budget: {
+                            ...entry.budget,
+                            nextDue: item.budget.nextDue,
+                        },
+                        lastMatchedPaymentDate: retainedPayment,
+                    }),
+                matching: original?.matching,
                 priority: item.priority,
             },
         ];
@@ -391,4 +457,4 @@ export function previewBudgetDraft(draft: BudgetDraft): AllocationPlan {
                 .map((entry) => [entry.id, entry.accountId]),
         ),
     );
-}
+};

@@ -9,10 +9,21 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/dialog";
-import type { JSX } from "react";
+import dynamic from "next/dynamic";
+import { type JSX, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
+import { MerchantCorrectionAction } from "./merchant-correction-action";
 import { MerchantLogo } from "./merchant-logo";
 
+const LocationMap = dynamic(
+    () =>
+        import("./merchant-correction/map").then(
+            ({ LocationMap }) => LocationMap,
+        ),
+    { ssr: false, loading: () => <p role="status">Loading map…</p> },
+);
+
+/** Shows saved business details and lets the owner correct the merchant match. */
 export const MerchantDialog = ({
     transaction,
     onClose,
@@ -20,8 +31,10 @@ export const MerchantDialog = ({
     transaction: Transaction;
     onClose: () => void;
 }): JSX.Element | null => {
+    const [showMap, setShowMap] = useState(false);
     const details = transaction.merchantDetails;
     if (!details) return null;
+    const location = details.coordinates;
 
     return (
         <Dialog
@@ -59,6 +72,10 @@ export const MerchantDialog = ({
 
                     {details.abn && <Detail label="ABN">{details.abn}</Detail>}
 
+                    {details.brandName && (
+                        <Detail label="Brand">{details.brandName}</Detail>
+                    )}
+
                     {details.domain && (
                         <Detail label="Website">
                             <a
@@ -88,19 +105,56 @@ export const MerchantDialog = ({
                     {details.phone && (
                         <Detail label="Phone">{details.phone}</Detail>
                     )}
+
+                    {location && (
+                        <Detail label="Location">
+                            <div>
+                                {location.label ??
+                                    `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`}
+                            </div>
+
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                aria-expanded={showMap}
+                                onClick={() => setShowMap(!showMap)}
+                            >
+                                {showMap ? "Hide map" : "View map"}
+                            </Button>
+                        </Detail>
+                    )}
                 </dl>
+
+                {showMap && location && (
+                    <LocationMap
+                        location={{
+                            lat: location.latitude,
+                            lng: location.longitude,
+                        }}
+                    />
+                )}
 
                 {!details.entity &&
                     !details.abn &&
+                    !details.brandName &&
                     !details.domain &&
                     !details.help &&
-                    !details.phone && (
+                    !details.phone &&
+                    !location && (
                         <p className="text-sm text-muted-foreground">
                             No further business details are available yet.
                         </p>
                     )}
 
                 <DialogFooter>
+                    {!transaction.transfer &&
+                        !transaction.isTransfer &&
+                        transaction.presentation?.kind !== "transfer" && (
+                            <MerchantCorrectionAction
+                                transaction={transaction}
+                            />
+                        )}
+
                     <Button onClick={onClose}>Done</Button>
                 </DialogFooter>
             </DialogContent>

@@ -61,7 +61,7 @@ export const mergeRedbarkDuplicates = async (
             where active and duplicate_of_id is null and identity in (select identity from eligible)
             order by identity,created_at desc,id desc
         )
-        select stash.merge_redbark_transaction(source."user",source.user_redbark_id,source.id,target.id)
+        select stash.merge_merchant_corrected_redbark_transaction(source."user",source.user_redbark_id,source.id,target.id)
         from candidates source join preferred target using (identity)
         where source.id<>target.id and source.duplicate_of_id is null`;
 };
@@ -95,5 +95,5 @@ export const restoreRedbarkDuplicates = async (
                 and canonical.duplicate_of_id is null
             order by canonical.id, a.created_at desc, alias.id desc
         )
-        select stash.merge_redbark_transaction("user",user_redbark_id,old_id,new_id) from available`;
+        select stash.merge_merchant_corrected_redbark_transaction("user",user_redbark_id,old_id,new_id) from available`;
 };

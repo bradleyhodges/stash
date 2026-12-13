@@ -1,5 +1,6 @@
 import "server-only";
 
+import { applyImportedMerchantCorrections } from "../merchants/corrections";
 import { applyMerchantRules } from "../merchants/rules";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
@@ -45,11 +46,13 @@ export async function commitPage(
         // Reconcile duplicate projections before advancing the durable cursor
         const ids = rows.map((row) => row.resource_id);
         await mergeRedbarkDuplicates(sql, cycle.source_account_id, ids);
-        await applyMerchantRules(sql, 1000, {
+        const scope = {
             sourceAccountId: cycle.source_account_id,
             accountId: task.scope_id,
             ids,
-        });
+        };
+        await applyImportedMerchantCorrections(sql, scope);
+        await applyMerchantRules(sql, 1000, scope);
     }
     await insertJobs(sql, cycle.id, c.children);
     await sql`update stash.redbark_consumer_task set state=${sql.json(c.state)},revision=revision+1,pages=pages+1,rows_seen=rows_seen+${rows.length},attempts=0,error_code=null,request_id=null,updated_at=now(),status=${c.complete ? "completed" : "pending"} where id=${task.id}`;

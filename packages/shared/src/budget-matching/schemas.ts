@@ -19,6 +19,15 @@ const transactionIdentitiesSchema = z
         "Select each transaction once",
     );
 
+const accountIdsSchema = z
+    .array(ulidSchema)
+    .min(1, "Select at least one account")
+    .max(100)
+    .refine(
+        (ids) => new Set(ids).size === ids.length,
+        "Select each account once",
+    );
+
 /** Defines bill matching criteria and the prior transactions used to infer frequency. */
 export const billMatchingRuleSchema = z
     .strictObject({
@@ -41,6 +50,9 @@ export const billMatchingRuleSchema = z
         intervalDays: z.number().int().min(1).max(730).nullable(),
         intervalToleranceDays: z.number().int().min(0).max(60),
         descriptionKeywords: z.array(z.string().trim().min(2).max(100)).max(12),
+        transfersOnly: z.boolean().optional(),
+        fromAccountIds: accountIdsSchema.optional(),
+        toAccountIds: accountIdsSchema.optional(),
         seedTransactions: transactionIdentitiesSchema,
     })
     .superRefine((rule, ctx) => {
@@ -50,11 +62,15 @@ export const billMatchingRuleSchema = z
             !rule.merchantName &&
             !rule.merchantNames?.length &&
             rule.amount === null &&
-            !rule.descriptionKeywords.length
+            !rule.descriptionKeywords.length &&
+            !rule.transfersOnly &&
+            !rule.fromAccountIds?.length &&
+            !rule.toAccountIds?.length
         )
             ctx.addIssue({
                 code: "custom",
-                message: "Add a merchant, amount or description condition",
+                message:
+                    "Add a merchant, amount, description, transfer or account condition",
             });
 
         // Treat amount tolerance as a range around a known positive amount

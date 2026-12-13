@@ -32,7 +32,10 @@ vi.mock("@repo/database/server", () => ({
     }),
 }));
 vi.mock("@repo/database/budget-matching/read", () => ({
-    readBillMatchingProjection: () => ({ statuses: new Map() }),
+    readBillMatchingProjection: () => ({
+        statuses: new Map(),
+        automaticPaymentDates: new Map(),
+    }),
 }));
 vi.mock("@/lib/wealth/server", () => ({
     requireWealthUser: mocks.user,

@@ -8,6 +8,7 @@ import { useId } from "react";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField, NumberField } from "../forms/number-field";
+import { MatchingAccountChoices } from "./account-choices";
 import type { MatchingDraft } from "./matching-draft";
 
 export type { MatchingDraft } from "./matching-draft";
@@ -87,6 +88,24 @@ export const MatchingConditionFields = ({
             summary: "Every word or phrase must appear exactly",
             order: 4,
         },
+        {
+            key: "transfersOnly" as const,
+            label: "Match transfers only",
+            summary: "Transfers between accounts tracked in Stash",
+            order: 5,
+        },
+        {
+            key: "fromAccounts" as const,
+            label: "Match payments made from these accounts",
+            summary: "Any selected account can send the payment",
+            order: 6,
+        },
+        {
+            key: "toAccounts" as const,
+            label: "Match payments made to these accounts",
+            summary: "Any selected account can receive the transfer",
+            order: 7,
+        },
     ];
 
     return (
@@ -102,7 +121,11 @@ export const MatchingConditionFields = ({
                 <strong className="font-medium">
                     All selected conditions must match.
                 </strong>{" "}
-                Only booked expenses in {value.rule.currency} are linked.
+                Only booked{" "}
+                {value.transfersOnly || value.fromAccounts || value.toAccounts
+                    ? "payments"
+                    : "expenses"}{" "}
+                in {value.rule.currency} are linked.
             </p>
 
             {choices.map((choice) => (
@@ -152,7 +175,7 @@ export const MatchingConditionFields = ({
                         </span>
                     </label>
 
-                    {value[choice.key] && (
+                    {choice.key !== "transfersOnly" && value[choice.key] && (
                         <div className="mt-3 pl-7">
                             <MatchingConditionInputs
                                 kind={choice.key}
@@ -169,6 +192,7 @@ export const MatchingConditionFields = ({
     );
 };
 
+/** Renders the inputs for the selected condition inside its checkbox row. */
 const MatchingConditionInputs = ({
     kind,
     value,
@@ -176,7 +200,13 @@ const MatchingConditionInputs = ({
     merchantNames,
     changeMerchantNames,
 }: {
-    kind: "merchant" | "amount" | "frequency" | "keywords";
+    kind:
+        | "merchant"
+        | "amount"
+        | "frequency"
+        | "keywords"
+        | "fromAccounts"
+        | "toAccounts";
     value: MatchingDraft;
     change: (patch: Partial<BillMatchingRule>) => void;
     merchantNames: string[];
@@ -320,6 +350,22 @@ const MatchingConditionInputs = ({
                     />
                 )}
             </Field>
+        )}
+
+        {kind === "fromAccounts" && (
+            <MatchingAccountChoices
+                label="Paying accounts"
+                selected={value.rule.fromAccountIds ?? []}
+                onChange={(fromAccountIds) => change({ fromAccountIds })}
+            />
+        )}
+
+        {kind === "toAccounts" && (
+            <MatchingAccountChoices
+                label="Receiving accounts"
+                selected={value.rule.toAccountIds ?? []}
+                onChange={(toAccountIds) => change({ toAccountIds })}
+            />
         )}
     </>
 );
