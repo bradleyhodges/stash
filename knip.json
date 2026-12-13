@@ -153,7 +153,8 @@
                 "lib/*.{ts,tsx}",
                 "lib/**/*.{ts,tsx}",
                 "providers/*.{ts,tsx}"
-            ]
+            ],
+            "ignore": ["sounds/picker.html"]
         },
         "packages/auth": {
             "entry": ["tests/*.test.{cjs,ts}"]
