@@ -241,6 +241,7 @@ export interface EChartsBarChartProps<TData extends Record<string, unknown>> {
 
 export interface BarProps {
     dataKey: string; // series key — must exist on the data + config
+    maxWidth?: number; // limit the thickness of each bar in sparse datasets
     variant?: BarVariant; // fill style for this bar only
     radius?: number; // corner radius — falls back to the root barRadius
     animationType?: BarAnimationType; // grow-in order — falls back to the root animationType
@@ -315,6 +316,7 @@ const Legend: FC<LegendProps> = () => null;
 
 interface BarSeriesConfig {
     dataKey: string;
+    maxWidth?: number;
     variant: BarVariant;
     radius?: number;
     animationType?: BarAnimationType;
@@ -390,6 +392,7 @@ function collectConfig(children: ReactNode): CollectedConfig {
             const props = child.props as BarProps;
             bars.push({
                 dataKey: props.dataKey,
+                maxWidth: props.maxWidth,
                 variant: props.variant ?? "default",
                 radius: props.radius,
                 animationType: props.animationType,
@@ -1414,6 +1417,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
             type: "bar",
             data: dataPoints,
             stack: isStacked ? "total" : undefined,
+            barMaxWidth: bar.maxWidth,
             barGap,
             barCategoryGap,
             cursor: bar.isClickable ? "pointer" : "default",
