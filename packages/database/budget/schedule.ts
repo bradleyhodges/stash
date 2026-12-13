@@ -5,7 +5,8 @@ import type {
     PlanOccurrence,
     PlanSchedule,
 } from "@repo/shared/budget/types";
-import { recurrenceBetween } from "./recurrence";
+import type { Budget } from "@repo/shared/wealth/types";
+import { nextRecurrence, recurrenceBetween } from "./recurrence";
 
 export const PLAN_FREQUENCIES: Record<PlanFrequency, string> = {
     week: "Weekly",
@@ -54,6 +55,53 @@ export const recurringSchedule = (
     };
 };
 
+/** Returns the earliest payment that can establish the phase of a saved budget schedule. */
+export const budgetPaymentStart = (
+    anchor: string,
+    frequency: Budget["frequency"],
+): string => {
+    const schedule = recurringSchedule(anchor, frequency);
+
+    // Accept early payments in the due month or within one interval of a weekly due date
+    return schedule.kind === "monthly"
+        ? `${anchor.slice(0, 7)}-01`
+        : offsetDate(anchor, 1 - schedule.days);
+};
+
+/** Finds the next due date in the saved cadence or the cadence established by a matched payment. */
+export const nextBudgetDueDate = (
+    schedule: PlanSchedule,
+    frequency: Budget["frequency"],
+    asOf: string,
+    paymentDate?: string,
+): string => {
+    // A payment covers its own date, while an unpaid occurrence is still due today
+    const recurrence = paymentDate
+        ? recurringSchedule(paymentDate, frequency)
+        : schedule;
+    const floor = paymentDate === asOf ? offsetDate(asOf, 1) : asOf;
+    const startsInFuture = recurrence.anchor > floor;
+    let from = startsInFuture ? recurrence.anchor : floor;
+
+    // A one-off addition can precede the first recurring occurrence
+    const excluded = new Set(schedule.excludedDates);
+    const earlierAddition = schedule.additionalDates
+        ?.filter((date) => date >= floor && date < from && !excluded.has(date))
+        .sort()[0];
+    if (earlierAddition) return earlierAddition;
+    if (from === recurrence.anchor && !excluded.has(from)) return from;
+
+    // Each year window without a due date consumes at least one excluded occurrence
+    for (let window = 0; window <= excluded.size; window++) {
+        const next = nextRecurrence(recurrence, from, schedule);
+        if (next) return next;
+
+        from = offsetDate(from, MAX_CALENDAR_DAYS + 1);
+    }
+
+    return schedule.anchor;
+};
+
 /** Civil dates only: no timezone/DST drift, no repayment phase guessed from an employment start date. */
 export const planOccurrences = (
     entries: PlanEntry[],
@@ -92,21 +140,50 @@ export const planOccurrences = (
             entry.endDate && entry.endDate < to ? entry.endDate : to;
         if (floor > ceiling) continue;
 
-        // Preserve each recurring slot while applying one set of added dates
-        const slots =
-            schedule.kind === "monthly"
-                ? schedule.days.map((day) => ({ ...schedule, days: [day] }))
-                : [schedule];
-        for (const [slot, part] of slots.entries()) {
-            for (const date of recurrenceBetween(part, floor, ceiling, {
-                ...schedule,
-                additionalDates: slot === 0 ? schedule.additionalDates : [],
-            })) {
-                result.push({
-                    id: `${entry.id}:${date}:${slot}`,
-                    date,
-                    entry: { ...entry, amount },
-                });
+        // Keep past occurrences on the original schedule and phase future ones from the payment
+        const paid = entry.lastMatchedPaymentDate;
+        const throughPayment = paid && paid < ceiling ? paid : ceiling;
+        const periods =
+            paid && entry.budget
+                ? [
+                      { schedule, from: floor, to: throughPayment },
+                      {
+                          schedule: recurringSchedule(
+                              paid,
+                              entry.budget.frequency,
+                          ),
+                          from: paid < floor ? floor : offsetDate(paid, 1),
+                          to: ceiling,
+                      },
+                  ]
+                : [{ schedule, from: floor, to: ceiling }];
+
+        for (const period of periods) {
+            if (period.from > period.to) continue;
+
+            // Preserve each recurring slot while applying one set of added dates
+            const part = period.schedule;
+            const slots =
+                part.kind === "monthly"
+                    ? part.days.map((day) => ({ ...part, days: [day] }))
+                    : [part];
+            for (const [slot, recurrence] of slots.entries()) {
+                for (const date of recurrenceBetween(
+                    recurrence,
+                    period.from,
+                    period.to,
+                    {
+                        ...schedule,
+                        additionalDates:
+                            slot === 0 ? schedule.additionalDates : [],
+                    },
+                )) {
+                    result.push({
+                        id: `${entry.id}:${date}:${slot}`,
+                        date,
+                        entry: { ...entry, amount },
+                    });
+                }
             }
         }
     }
@@ -120,6 +197,12 @@ export const planOccurrences = (
 };
 
 const utc = (date: string): Date => new Date(`${date}T00:00:00Z`);
+
+/** Shifts a civil date by whole days without crossing a local timezone boundary. */
+const offsetDate = (date: string, days: number): string =>
+    new Date(+utc(date) + days * MILLISECONDS_PER_DAY)
+        .toISOString()
+        .slice(0, 10);
 
 /** Keep planned averages separate from the exact number of payments in a calendar month. */
 export const calendarCoverage = (

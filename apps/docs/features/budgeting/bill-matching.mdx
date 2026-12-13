@@ -33,7 +33,9 @@ To get a proposed cadence and due date, choose at least two regular payments fro
 
 ### Enter conditions yourself
 
-Skip prefill if you don't have past payments. Turn on **Merchant name**, **Purchase amount** or **Description words** and enter at least one usable condition. **Match any of these names...** accepts whole merchant names. Press Enter after each name or phrase you want to keep. Every description phrase must occur in the bank description. When you enable several condition types, they must all pass.
+Skip prefill if you don't have past payments. Add a merchant, amount, description, transfer or account condition. **Match any of these names...** accepts whole merchant names. Press Enter after each name or phrase you want to keep. Every description phrase must occur in the bank description. When you enable several condition types, they must all pass.
+
+To match payments into your loan account, turn on **Match payments made to these accounts** and select the loan account. A booked credit can qualify once Stash has imported it. To restrict the rule to transfers from Everyday or Joint Account, also turn on **Match payments made from these accounts** and select both paying accounts.
 
 ![Set up bill matching with Purchase amount enabled for a $500 charge and a $10 tolerance](/images/screenshots/budget/bill-rule.png)
 
@@ -41,7 +43,8 @@ Use **Time since the last charge** when you have selected past payments to ancho
 
 ## Resolve a missing or overlapping match
 
-- Check that the charge is settled, is money out, uses the bill's currency and is eligible after transfer classification.
+- **Transaction matching** runs every five minutes by default. Saving, pausing or deleting a bill rule also queues a run. Instance administrators can run it on demand or edit its schedule in **Application settings → Jobs**. Reload **Budget** after the run completes if you already have it open. [Background jobs and logs](/reference/admin/jobs)
+- Check that the payment is settled and uses the bill's currency. If your rule requires a confirmed transfer, check that both accounts are tracked and that Stash has paired the withdrawal with the deposit.
 - Check whether the transaction is already assigned manually or reserved as a past payment for another rule.
 - If more than one rule qualifies, narrow the rules in **Transaction rules → Bill matching** or assign the right budget item on the transaction.
 - Compare the payment with the bill's [scheduled date](/features/budgeting/bills-calendar). Link a charge that belongs to that bill even if the bank booked it on a different day.

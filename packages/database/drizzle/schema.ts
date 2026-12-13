@@ -182,7 +182,7 @@ export const job_runInStash = stash.table.withRLS(
             .where(sql`${table.finished_at} IS NOT NULL`),
         check(
             "job_run_trigger_check",
-            sql`${table.trigger} IN ('scheduled','manual')`,
+            sql`${table.trigger} IN ('scheduled','manual','rule_change')`,
         ),
         check(
             "job_run_status_check",
@@ -786,6 +786,7 @@ export const budget_matching_ruleInStash = stash.table.withRLS(
             .notNull(),
     },
     (table) => [
+        unique("budget_matching_rule_owner_id_key").on(table.user, table.id),
         unique("budget_matching_rule_user_source_key_key").on(
             table.user,
             table.source_key,
@@ -814,6 +815,43 @@ export const budget_matching_ruleInStash = stash.table.withRLS(
             "budget_matching_rule_source_key_check",
             sql`(source_key ~ '^(budget|liability):[a-zA-Z0-9_-]+$'::text)`,
         ),
+    ],
+);
+
+export const bill_payment_matchInStash = stash.table.withRLS(
+    "bill_payment_match",
+    {
+        user: text().notNull(),
+        transaction_id: text()
+            .notNull()
+            .references(() => redbark_transactionInStash.id, {
+                onDelete: "cascade",
+            }),
+        rule_id: text().notNull(),
+        paid_on: date().notNull(),
+        amount: numeric().notNull(),
+    },
+    (table) => [
+        primaryKey({ columns: [table.user, table.transaction_id] }),
+        foreignKey({
+            columns: [table.user, table.rule_id],
+            foreignColumns: [
+                budget_matching_ruleInStash.user,
+                budget_matching_ruleInStash.id,
+            ],
+        }).onDelete("cascade"),
+        index("bill_payment_match_window_idx").on(table.user, table.paid_on),
+        index("bill_payment_match_rule_idx").on(table.rule_id),
+        index("bill_payment_match_transaction_idx").on(table.transaction_id),
+        check(
+            "bill_payment_match_amount_check",
+            sql`${table.amount}>0 AND ${table.amount}<'Infinity'::numeric`,
+        ),
+        pgPolicy("stash_server_access", {
+            to: "stash_app",
+            using: sql`true`,
+            withCheck: sql`true`,
+        }),
     ],
 );
 

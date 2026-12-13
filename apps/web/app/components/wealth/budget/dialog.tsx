@@ -5,6 +5,7 @@ import { recordHref } from "@repo/shared/records/links";
 import { IconPencil } from "@tabler/icons-react";
 import type { JSX } from "react";
 import { useState } from "react";
+import { budgetDueDateForSave } from "@/lib/wealth/budget-editor";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Budget, Frequency } from "@/lib/wealth/types";
@@ -39,6 +40,7 @@ export const BudgetDialog = ({
     );
     const [calendarDraft, setCalendarDraft] = useState<boolean>();
     const [remindersDraft, setRemindersDraft] = useState<boolean>();
+    const [dueDateDraft, setDueDateDraft] = useState<string>();
     const showInBillsCalendar =
         calendarDraft ?? entry?.showInBillsCalendar ?? true;
     const notifyUpcomingPayments =
@@ -52,6 +54,7 @@ export const BudgetDialog = ({
             onOpen={() => {
                 setCalendarDraft(undefined);
                 setRemindersDraft(undefined);
+                setDueDateDraft(undefined);
             }}
             submitDisabled={Boolean(budget && !plan.data)}
             title={budget ? "Edit budget item" : "Add budget item"}
@@ -67,6 +70,12 @@ export const BudgetDialog = ({
                 ) : undefined
             }
             onSubmit={(form, requestId) => {
+                const frequency = fieldText(form, "frequency") as Frequency;
+                const nextDue = budgetDueDateForSave(
+                    { frequency, nextDue: fieldText(form, "nextDue") },
+                    entry,
+                );
+
                 const input = {
                     name: fieldText(form, "name"),
                     direction: fieldText(
@@ -75,8 +84,8 @@ export const BudgetDialog = ({
                     ) as Budget["direction"],
                     amount: fieldNumber(form, "amount"),
                     currency: fieldText(form, "currency"),
-                    frequency: fieldText(form, "frequency") as Frequency,
-                    nextDue: fieldText(form, "nextDue"),
+                    frequency,
+                    nextDue,
                     additionalDates: fieldText(form, "additionalDates")
                         .split(/[\s,]+/)
                         .filter(Boolean),
@@ -142,7 +151,13 @@ export const BudgetDialog = ({
                     name="nextDue"
                     label="Next due date"
                     type="date"
-                    defaultValue={budget?.nextDue ?? today()}
+                    value={
+                        dueDateDraft ??
+                        entry?.budget?.nextDue ??
+                        budget?.nextDue ??
+                        today()
+                    }
+                    onValueChange={setDueDateDraft}
                     required
                 />
             </FormGrid>

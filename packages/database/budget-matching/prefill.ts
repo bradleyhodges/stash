@@ -4,7 +4,7 @@ import type {
 } from "@repo/shared/budget-matching/types";
 import type { Frequency } from "@repo/shared/wealth/types";
 import { receiptDate } from "../income/matching";
-import { compareBillTransactions, isBillCharge } from "./matcher";
+import { compareBillTransactions, isBillPayment } from "./matcher";
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 
@@ -31,7 +31,7 @@ export const suggestBillPaymentPrefill = (
         new Date().toISOString().slice(0, 10),
 ): BillPaymentPrefill => {
     const rows = transactions
-        .filter(isBillCharge)
+        .filter(isBillPayment)
         .sort(compareBillTransactions);
     if (
         !rows.length ||

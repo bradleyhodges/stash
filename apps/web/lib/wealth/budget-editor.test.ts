@@ -76,6 +76,35 @@ plan.categories = ["Groceries", "Insurance", "Pets"].map((name) => ({
 }));
 
 describe("budget edit session", () => {
+    it("retains the saved cadence when an edit leaves the projected due date alone", () => {
+        const [income, ...otherEntries] = plan.entries;
+        if (!income.budget)
+            throw new Error("Missing the income budget fixture");
+
+        const draft = createBudgetDraft({
+            ...plan,
+            entries: [
+                {
+                    ...income,
+                    budget: { ...income.budget, nextDue: "2026-11-01" },
+                },
+                ...otherEntries,
+            ],
+        });
+        const item = draft.items[0];
+        const renamed = setDraftItem(draft, {
+            ...item,
+            description: "Main income",
+        });
+
+        expect(changedBudgetItems(renamed)[0].budget?.nextDue).toBe(
+            "2026-10-01",
+        );
+        expect(previewBudgetDraft(renamed).entries[0].budget?.nextDue).toBe(
+            "2026-11-01",
+        );
+    });
+
     it.each(["AUD", "NZD", "USD"])(
         "keeps %s draft totals and remainder savings separate from other currencies",
         (currency) => {

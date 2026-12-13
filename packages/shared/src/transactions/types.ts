@@ -26,6 +26,8 @@ export interface Transaction {
     categoryIcon: string | null;
     note: string;
     isTransfer: boolean;
+    /** The receiving account for a confirmed outgoing transfer, even when its credit is off-page. */
+    transferDestinationAccountId?: string;
     /** Confirmed display pairing; independent of the saved category or transfer override. */
     transfer?: {
         direction: "outgoing" | "incoming";

@@ -41,6 +41,8 @@ export interface PlanEntry {
     endDate: string | null;
     active: boolean;
     schedule: PlanSchedule | null;
+    /** A matched budget payment establishes the cadence for dates after that payment. */
+    lastMatchedPaymentDate?: string;
     issue: string | null;
     /** Only manual entries can be edited in Budget. */
     budget?: Budget;

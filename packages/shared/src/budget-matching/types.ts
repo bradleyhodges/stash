@@ -21,6 +21,11 @@ export interface BillConditions {
     intervalToleranceDays: number;
     descriptionKeywords: string[];
 }
+export interface BillAccountConditions {
+    transfersOnly?: boolean;
+    fromAccountIds?: string[];
+    toAccountIds?: string[];
+}
 export interface BillPaymentPrefill {
     amount: number;
     merchant: string | null;
@@ -30,7 +35,9 @@ export interface BillPaymentPrefill {
 export interface BillMatchingSuggestion extends BillConditions {
     prefill: BillPaymentPrefill;
 }
-export interface BillMatchingRule extends BillConditions {
+export interface BillMatchingRule
+    extends BillConditions,
+        BillAccountConditions {
     links?: { source: RecordLink | null };
     id: string;
     sourceKey: string;
@@ -40,8 +47,15 @@ export interface BillMatchingRule extends BillConditions {
 }
 export interface BillMatchingState {
     rules: BillMatchingRule[];
+    accounts?: BillMatchingAccount[];
     /** Rules stay removable when their source becomes unavailable or changes currency. */
     sourceIssues: Record<string, string>;
+}
+export interface BillMatchingAccount {
+    id: string;
+    name: string;
+    lastFour: string | null;
+    institutionLogo: string | null;
 }
 export interface BillMatchingStatus {
     status: "needs_matching" | "paid" | "not_paid";
@@ -63,6 +77,7 @@ export type BillTransaction = Pick<
     | "currency"
     | "status"
     | "isTransfer"
+    | "transferDestinationAccountId"
 >;
 /** Identifies a provider transaction across connections and accounts without delimiter collisions. */
 export const billTransactionKey = (row: TransactionIdentity): string =>

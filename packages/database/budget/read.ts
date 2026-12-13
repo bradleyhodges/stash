@@ -16,6 +16,7 @@ import { composeBudgetPlan } from "./compose";
 import { readBudgetEditor } from "./editor-read";
 import { loanPayoffDetails } from "./loan-payoff";
 import { readBudgetPlanInputs } from "./plan-inputs";
+import { budgetPaymentStart, nextBudgetDueDate } from "./schedule";
 
 /** Read all owned plan inputs and matched payments from one database snapshot. */
 export const readBudgetPlan = async (
@@ -59,24 +60,56 @@ const readBudgetPlanInSnapshot = async (
         detailsByAccount,
     } = await readBudgetPlanInputs(client, user, signal);
 
+    const manualBudgets = budgets.map(
+        (budget): Budget => ({
+            id: budget.id,
+            name: budget.name,
+            direction: budget.direction as Budget["direction"],
+            amount: budget.amount,
+            currency: budget.currency,
+            frequency: budget.frequency as Budget["frequency"],
+            nextDue: budget.next_due,
+            additionalDates: budget.additional_dates,
+            excludedDates: budget.excluded_dates,
+        }),
+    );
+
+    // Report this month's status while allowing earlier matched payments to inform the cadence
+    const monthStart = `${asOf.slice(0, 7)}-01`;
+    const nextMonth = new Date(`${monthStart}T00:00:00Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    signal?.throwIfAborted();
+    const matching = await readBillMatchingProjection(
+        user,
+        monthStart,
+        nextMonth.toISOString().slice(0, 10),
+        transaction,
+        {
+            through: asOf,
+            fromBySource: new Map(
+                manualBudgets.flatMap((budget) =>
+                    budget.direction === "expense"
+                        ? [
+                              [
+                                  `budget:${budget.id}`,
+                                  budgetPaymentStart(
+                                      budget.nextDue,
+                                      budget.frequency,
+                                  ),
+                              ] as const,
+                          ]
+                        : [],
+                ),
+            ),
+        },
+    );
+
     const accountsById = new Map(
         accounts.map((account) => [account.id, account]),
     );
     const plan = composeBudgetPlan(
         {
-            budgets: budgets.map(
-                (b): Budget => ({
-                    id: b.id,
-                    name: b.name,
-                    direction: b.direction as Budget["direction"],
-                    amount: b.amount,
-                    currency: b.currency,
-                    frequency: b.frequency as Budget["frequency"],
-                    nextDue: b.next_due,
-                    additionalDates: b.additional_dates,
-                    excludedDates: b.excluded_dates,
-                }),
-            ),
+            budgets: manualBudgets,
             employments: jobs.map((job) => employmentDto(job, employers)),
             rentals: rentals.map((r) =>
                 rentalDto(r, r.property.name ?? "Property"),
@@ -179,22 +212,23 @@ const readBudgetPlanInSnapshot = async (
         incomeAccounts,
     );
 
-    // Payment status covers the displayed month independently of the schedule averages
-    const monthStart = `${asOf.slice(0, 7)}-01`;
-    const nextMonth = new Date(`${monthStart}T00:00:00Z`);
-    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-    signal?.throwIfAborted();
-    const matching = await readBillMatchingProjection(
-        user,
-        monthStart,
-        nextMonth.toISOString().slice(0, 10),
-        transaction,
-    );
-
     allocated.editor = editor;
     allocated.categories = budgetCategoryCatalogue(categories);
 
     for (const entry of allocated.entries) {
+        // Expose the next due date while retaining the saved anchor for edits and calendar history
+        if (entry.budget && entry.schedule) {
+            const payment = matching.automaticPaymentDates.get(entry.id);
+            if (payment) entry.lastMatchedPaymentDate = payment;
+
+            entry.budget.nextDue = nextBudgetDueDate(
+                entry.schedule,
+                entry.budget.frequency,
+                asOf,
+                payment,
+            );
+        }
+
         if (entry.direction === "expense")
             entry.matching = matching.statuses.get(entry.id) ?? {
                 status: "needs_matching",
