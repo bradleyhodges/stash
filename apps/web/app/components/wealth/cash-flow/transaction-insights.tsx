@@ -11,12 +11,12 @@ import { useCashFlow } from "@/lib/transactions/client";
 import { EmptyState } from "../shared/empty-state";
 import { RefreshNotice } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
+import { FlowSpending } from "../transactions/insights/spending";
+import { FlowTrend } from "../transactions/insights/trend";
 import styles from "./cash-flow.module.css";
 import { FlowCoverage } from "./coverage";
 import { FlowLoadState } from "./load-state";
-import { FlowSpending } from "./spending";
 import { FlowTotals } from "./totals";
-import { FlowTrend } from "./trend";
 
 /**
  * Validates the active transaction filters and renders cash-flow results only when the
