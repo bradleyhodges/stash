@@ -1,12 +1,13 @@
 import {
     aggregateCashFlow,
     type CashFlow,
+    type FlowPoint,
 } from "@repo/database/transactions/cash-flow";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { CashFlowTrend } from "../../app/components/wealth/transactions/insights/plots";
-import { FlowSpending } from "../../app/components/wealth/transactions/insights/spending";
+import { FlowSpending } from "../../app/components/wealth/transactions/insights/spent-on";
+import { CashFlowTrend } from "../../app/components/wealth/transactions/insights/spent-on/charts/cash-flow";
 import { dateLabel, money } from "../wealth/format";
 
 type TooltipOptions = {
@@ -23,7 +24,7 @@ vi.mock(
     async () => ({
         SpendingRing: (
             await import(
-                "../../app/components/wealth/transactions/insights/chart"
+                "../../app/components/wealth/transactions/insights/spent-on/charts/spending"
             )
         ).default,
     }),
@@ -36,23 +37,29 @@ vi.mock(
             ({
                 children,
                 chartOptions,
+                data,
             }: {
                 children: ReactNode;
                 chartOptions: TooltipOptions;
+                data: Pick<FlowPoint, "date" | "inflow" | "outflow">[];
             }) => (
                 <>
                     {children}
 
-                    <output data-testid="trend">
-                        {chartOptions.tooltip.formatter([
-                            { dataIndex: 0 },
-                            { dataIndex: 0 },
-                        ])}
-                    </output>
+                    {data.map(({ date }, dataIndex) => (
+                        <output key={date} data-testid="trend" data-date={date}>
+                            {chartOptions.tooltip.formatter([
+                                { dataIndex },
+                                { dataIndex },
+                            ])}
+                        </output>
+                    ))}
                 </>
             ),
             {
-                Bar: () => null,
+                Bar: ({ dataKey }: { dataKey: string }) => (
+                    <span data-series={dataKey} />
+                ),
                 Grid: () => null,
                 Tooltip: () => null,
                 XAxis: () => null,
@@ -107,6 +114,70 @@ const coverage: CashFlow["coverage"] = {
     excludedCurrencyCount: 0,
     latestObservation: null,
 };
+
+it("keeps the dates, tooltips and keyboard control in the same chronological order", async () => {
+    const from = "2026-10-01";
+    const empty = "2026-10-02";
+    const to = "2026-10-03";
+    const currency = "AUD";
+    const flow = aggregateCashFlow(
+        [
+            { date: from, cents: 10000, source: "other", category: "" },
+            { date: to, cents: -2500, source: "other", category: "Groceries" },
+        ],
+        { from, to, account: "", search: "" },
+        coverage,
+        currency,
+    );
+    const points = [...flow.points].reverse();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    try {
+        await act(async () =>
+            root.render(<CashFlowTrend flow={{ ...flow, points }} />),
+        );
+
+        // Check the stack order and the matching tooltip at every plotted date
+        const bars = [...container.querySelectorAll("[data-series]")];
+        expect(bars.map((bar) => bar.getAttribute("data-series"))).toEqual([
+            "inflow",
+            "outflow",
+        ]);
+        const periods = [
+            ...container.querySelectorAll('[data-testid="trend"]'),
+        ];
+        expect(
+            periods.map((period) => period.getAttribute("data-date")),
+        ).toEqual([from, empty, to]);
+        expect(periods.map(tooltipText)).toEqual([
+            `${dateLabel(from)}In${money(100, currency)}Out${money(0, currency)}Net${money(100, currency)}`,
+            `${dateLabel(empty)}In${money(0, currency)}Out${money(0, currency)}Net${money(0, currency)}`,
+            `${dateLabel(to)}In${money(0, currency)}Out${money(25, currency)}Net${money(-25, currency)}`,
+        ]);
+        expect(points.map(({ date }) => date)).toEqual([to, empty, from]);
+
+        // Move the range control to the last plotted period and check what it announces
+        const slider = container.querySelector('input[type="range"]');
+        if (!(slider instanceof HTMLInputElement))
+            throw new Error("Missing cash-flow range control");
+        expect(slider.getAttribute("aria-valuetext")).toContain(
+            dateLabel(from),
+        );
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                "value",
+            )?.set?.call(slider, "2");
+            slider.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(slider.getAttribute("aria-valuetext")).toBe(
+            `${dateLabel(to)}, in ${money(0, currency)}, out ${money(25, currency)}, net ${money(-25, currency)}`,
+        );
+    } finally {
+        await act(async () => root.unmount());
+    }
+});
 
 it.each(["AUD", "NZD", "USD"])(
     "uses %s for partial periods, spending totals and distinct category tooltips",

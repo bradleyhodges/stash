@@ -57,6 +57,11 @@ const KUMO_BUTTON_VARIANTS = {
                 "bg-white border border-primary text-primary ring ring-kumo-hairline hover:bg-primary/10 disabled:bg-kumo-base/50 disabled:text-kumo-default/70 disabled:hover:bg-primary/10 data-[state=open]:not-hover:bg-kumo-base",
             description: "Tertiary button style for complementary actions",
         },
+        "tertiary-subtle": {
+            classes:
+                "bg-white border text-kumo-default hover:text-primary hover:ring-primary/40 ring ring-kumo-hairline hover:bg-primary/10 disabled:bg-kumo-base/50 disabled:text-kumo-default/70 disabled:hover:bg-primary/10 data-[state=open]:not-hover:bg-kumo-base",
+            description: "Tertiary button style for complementary actions",
+        },
         ghost: {
             classes:
                 "text-kumo-default hover:bg-kumo-tint shadow-none bg-inherit",

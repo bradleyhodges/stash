@@ -23,7 +23,7 @@ import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { SelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
-import { TransactionCategoryField } from "../transactions/category-field";
+import { TransactionCategoryField } from "../transactions/review-dialog/category-field";
 import { RuleConditionEditor } from "./condition-editor";
 
 /**

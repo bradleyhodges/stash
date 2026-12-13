@@ -109,7 +109,7 @@
     }
 }
 
-@media (pointer: coarse) {
+/* @media (pointer: coarse) {
     :root
         :is(
             [data-app-button],
@@ -128,7 +128,7 @@
         min-height: 44px;
         min-width: 44px;
     }
-}
+} */
 
 @media (forced-colors: active) {
     :focus-visible {

@@ -59,7 +59,7 @@ export const SavingsGoalRow = ({
                 </div>
             </div>
 
-            <span className="text-right tabular-nums">
+            <span className="text-right font-flex">
                 {allocation.monthlyAmount === null ? (
                     <span className="text-xs text-kumo-subtle">
                         Needs review

@@ -1,9 +1,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-
+import { TransactionsPage } from "../../app/components/wealth/transactions";
 import type { TransactionFilterState } from "../../app/components/wealth/transactions/filters";
-import { TransactionsContent } from "../../app/components/wealth/transactions/transactions-content";
 
 const mocks = vi.hoisted(() => ({
     params: new URLSearchParams("search=first&range=all"),
@@ -15,7 +14,7 @@ vi.mock("next/navigation", () => ({
     useRouter: () => ({ replace: mocks.replace }),
 }));
 vi.mock("@/lib/transactions/client", () => ({ useTransactions: mocks.query }));
-vi.mock("../../app/components/wealth/cash-flow/transaction-insights", () => ({
+vi.mock("../../app/components/wealth/transactions/insights", () => ({
     TransactionInsights: () => null,
 }));
 vi.mock("../../app/components/wealth/transactions/table", () => ({
@@ -34,6 +33,7 @@ vi.mock("../../app/components/wealth/transactions/filters", () => ({
     }) => (
         <button
             type="button"
+            data-testid="filters"
             onClick={() => onChange({ ...value, search: "edited" })}
         >
             {value.search}
@@ -42,13 +42,11 @@ vi.mock("../../app/components/wealth/transactions/filters", () => ({
 }));
 let root: Root;
 let container: HTMLDivElement;
-async function render() {
-    await act(async () =>
-        root.render(
-            <TransactionsContent filterHeader={null} insightsHeader={null} />,
-        ),
-    );
-}
+/** Render the page against the current URL without replacing its React root. */
+const render = async (): Promise<void> => {
+    await act(async () => root.render(<TransactionsPage />));
+};
+
 beforeEach(() => {
     mocks.params = new URLSearchParams("search=first&range=all");
     mocks.query.mockReturnValue({
@@ -68,13 +66,19 @@ afterEach(async () => {
 });
 it("applies external URL changes to the query and controls without remounting the page", async () => {
     await render();
-    expect(container.querySelector("button")?.textContent).toBe("first");
+    expect(
+        container.querySelector<HTMLButtonElement>('[data-testid="filters"]')
+            ?.textContent,
+    ).toBe("first");
     mocks.params = new URLSearchParams("search=second&range=all&page=2");
     await render();
     expect(mocks.query).toHaveBeenLastCalledWith(
         expect.objectContaining({ search: "second", page: 2 }),
     );
-    expect(container.querySelector("button")?.textContent).toBe("second");
+    expect(
+        container.querySelector<HTMLButtonElement>('[data-testid="filters"]')
+            ?.textContent,
+    ).toBe("second");
     mocks.params = new URLSearchParams("search=first&range=all");
     await render();
     expect(mocks.query).toHaveBeenLastCalledWith(
@@ -86,7 +90,11 @@ it("updates client filter history without a server-component navigation", async 
         .spyOn(window.history, "replaceState")
         .mockImplementation(() => undefined);
     await render();
-    await act(async () => container.querySelector("button")?.click());
+    await act(async () =>
+        container
+            .querySelector<HTMLButtonElement>('[data-testid="filters"]')
+            ?.click(),
+    );
     expect(history).toHaveBeenCalledWith(
         null,
         "",

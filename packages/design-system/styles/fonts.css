@@ -3,8 +3,8 @@
  * Generated from: fonts/index.ts
  * ========================================================================== */
 @theme inline {
-    --font-crimson-pro: var(--font-crimson-pro);
     --font-figtree: var(--font-figtree);
+    --font-flex: var(--font-flex);
     --font-geist-mono: var(--font-geist-mono);
     --font-inter: var(--font-inter);
 }

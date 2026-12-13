@@ -49,7 +49,7 @@ export const PaydayAllocations = ({
         <dl className="flex items-baseline justify-between gap-2 border-t border-kumo-line px-3 pt-3 text-sm text-kumo-subtle">
             <dt className="font-medium">Total to set aside</dt>
 
-            <dd className="font-medium tabular-nums">
+            <dd className="font-flex font-medium">
                 {money(payday.required, currency)}
             </dd>
         </dl>

@@ -67,9 +67,19 @@ export const FieldLayout = ({
             key={`${id}-${label}-component`}
         >
             <LazyMotion features={domMax}>
-                <AnimatePresence key={`${id}-${label}-animate`}>
+                <AnimatePresence key={`${id}-${label}-animate`} initial={false}>
                     <m.div
-                        layout
+                        initial={{ scale: 0.98, opacity: 0, height: 0 }}
+                        animate={{
+                            scale: 1,
+                            opacity: 1,
+                            height: "auto",
+                        }}
+                        exit={{ scale: 0.98, opacity: 0, height: 0 }}
+                        transition={{
+                            duration: 0.1,
+                            ease: "easeInOut",
+                        }}
                         className={cn(
                             "flex gap-1",
                             showLabel ? "min-h-5" : "sr-only",

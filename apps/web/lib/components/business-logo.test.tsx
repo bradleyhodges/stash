@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { BusinessLogo } from "../../app/components/wealth/shared/business-logo";
-import { MerchantLogo } from "../../app/components/wealth/transactions/merchant-logo";
+import { MerchantLogo } from "../../app/components/wealth/transactions/table/merchant/logo";
 import type { Transaction } from "../transactions/types";
 
 vi.mock("@/app/context/instance-config", () => ({

@@ -4,7 +4,7 @@ import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "../../shared/bank-logo";
-import { TransactionMerchantCell } from "../../transactions/merchant-cell";
+import { TransactionMerchantCell } from "../../transactions/table/merchant";
 
 /**
  * Formats amount direction consistently for transfers, debits and zero-value records.

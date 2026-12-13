@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { MerchantCorrection } from "@/app/components/wealth/transactions/merchant-correction";
+import { MerchantCorrection } from "@/app/components/wealth/transactions/table/merchant/fix-match/dialog";
+import {
+    type MerchantLogoDraft,
+    MerchantLogoField,
+    readMerchantLogo,
+} from "@/app/components/wealth/transactions/table/merchant/fix-match/dialog/assets";
 import { CsrfProvider } from "@/app/context/csrf-provider";
 import type { Transaction } from "../transactions/types";
 
@@ -29,7 +34,18 @@ const PAYMENT: Transaction = {
     categorisedBy: "bank",
 };
 
-it("searches with typed text and keeps example sharing off when correcting one transaction", async () => {
+it.each([
+    {
+        scenario: "corrects a match without sharing an example",
+        searchTerm: "Example Café",
+        hasMatch: true,
+    },
+    {
+        scenario: "offers to report a merchant when no results match",
+        searchTerm: "Unlisted Café",
+        hasMatch: false,
+    },
+])("$scenario", async ({ searchTerm, hasMatch }) => {
     const request = vi.fn(
         async (_url: string, init: RequestInit): Promise<Response> => {
             const command = JSON.parse(String(init.body));
@@ -50,14 +66,16 @@ it("searches with typed text and keeps example sharing off when correcting one t
             if (command.action === "search")
                 return Response.json({
                     communityUnavailable: false,
-                    merchants: [
-                        {
-                            id: "example-cafe",
-                            source: "community",
-                            name: "Example Café",
-                            kind: "business",
-                        },
-                    ],
+                    merchants: hasMatch
+                        ? [
+                              {
+                                  id: "example-cafe",
+                                  source: "community",
+                                  name: "Example Café",
+                                  kind: "business",
+                              },
+                          ]
+                        : [],
                 });
 
             return Response.json({
@@ -97,10 +115,21 @@ it("searches with typed text and keeps example sharing off when correcting one t
             Object.getOwnPropertyDescriptor(
                 HTMLInputElement.prototype,
                 "value",
-            )?.set?.call(search, "Example Café");
+            )?.set?.call(search, searchTerm);
             search.dispatchEvent(new Event("input", { bubbles: true }));
         });
         await act(async () => button("Search").click());
+
+        // The empty state renders the supplied button and opens the report step
+        if (!hasMatch) {
+            const reportButton = await vi.waitFor(() =>
+                button("Contribute a new merchant"),
+            );
+            await act(async () => reportButton.click());
+            expect(dialog.textContent).toContain("Add a missing merchant");
+            return;
+        }
+
         await vi.waitFor(() =>
             expect(button("Example Café").textContent).toContain("Business"),
         );
@@ -121,7 +150,7 @@ it("searches with typed text and keeps example sharing off when correcting one t
             JSON.parse(String(init.body)),
         );
         expect(payloads.filter(({ action }) => action === "search")).toEqual([
-            { action: "search", query: "Example Café" },
+            { action: "search", query: searchTerm },
         ]);
         expect(payloads.find(({ action }) => action === "apply")).toEqual(
             expect.objectContaining({
@@ -136,6 +165,55 @@ it("searches with typed text and keeps example sharing off when correcting one t
         await act(async () => root.unmount());
         client.clear();
         host.remove();
+        vi.unstubAllGlobals();
+    }
+});
+
+it("encodes the selected logo file and clears the draft when it is removed", async () => {
+    vi.stubGlobal(
+        "URL",
+        class extends URL {
+            static createObjectURL = vi.fn(() => "blob:merchant-logo");
+            static revokeObjectURL = vi.fn();
+        },
+    );
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const onChange = vi.fn<(draft?: MerchantLogoDraft) => void>();
+    const file = new File(["logo"], "logo.png", { type: "image/png" });
+
+    try {
+        await act(async () =>
+            root.render(<MerchantLogoField onChange={onChange} />),
+        );
+        const input = host.querySelector('input[type="file"]');
+        if (!input) throw new Error("Missing logo file input");
+        Object.defineProperty(input, "files", { value: [file] });
+        await act(async () =>
+            input.dispatchEvent(new Event("change", { bubbles: true })),
+        );
+
+        const draft = onChange.mock.lastCall?.[0];
+        if (!draft) throw new Error("Missing logo draft");
+        expect(draft.file).toBe(file);
+        await expect(readMerchantLogo(draft)).resolves.toMatchObject({
+            type: "image/png",
+            base64: "bG9nbw==",
+        });
+
+        await act(async () =>
+            root.render(
+                <MerchantLogoField value={draft} onChange={onChange} />,
+            ),
+        );
+        const remove = host.querySelector<HTMLButtonElement>(
+            'button[aria-label="Remove image"]',
+        );
+        if (!remove) throw new Error("Missing logo remove button");
+        await act(async () => remove.click());
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+    } finally {
+        await act(async () => root.unmount());
         vi.unstubAllGlobals();
     }
 });

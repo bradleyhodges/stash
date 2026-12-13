@@ -14,8 +14,7 @@ import {
     vi,
 } from "vitest";
 
-import { CashFlowHeader } from "../../app/components/wealth/cash-flow/section-header";
-import { TransactionInsights } from "../../app/components/wealth/cash-flow/transaction-insights";
+import { TransactionInsights } from "../../app/components/wealth/transactions/insights";
 import { money } from "../wealth/format";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -83,12 +82,7 @@ describe("cash-flow chart states", () => {
             const selected = { ...flow, currency };
             mocks.flow.mockReturnValue({ data: selected });
             await act(async () =>
-                root.render(
-                    <TransactionInsights
-                        filters={filters}
-                        sectionHeader={<h2>Transactions</h2>}
-                    />,
-                ),
+                root.render(<TransactionInsights filters={filters} />),
             );
             expect(container.textContent).toContain(money(100, currency));
             expect(container.textContent).toContain(money(50, currency));
@@ -115,12 +109,7 @@ describe("cash-flow chart states", () => {
                 data: aggregateCashFlow([], filters, coverage, currency),
             });
             await act(async () =>
-                root.render(
-                    <TransactionInsights
-                        filters={filters}
-                        sectionHeader={<h2>Transactions</h2>}
-                    />,
-                ),
+                root.render(<TransactionInsights filters={filters} />),
             );
             expect(container.textContent).toContain(
                 `Only posted ${currency} activity`,
@@ -135,14 +124,7 @@ describe("cash-flow chart states", () => {
             refetch: mocks.refetch,
         });
         await act(async () =>
-            root.render(
-                <TransactionInsights
-                    filters={filters}
-                    sectionHeader={
-                        <CashFlowHeader title="Cash flow at a glance" />
-                    }
-                />,
-            ),
+            root.render(<TransactionInsights filters={filters} />),
         );
         expect(
             container.querySelector('[role="alert"]')?.textContent,
@@ -158,14 +140,7 @@ describe("cash-flow chart states", () => {
     });
     it("makes the unmatched-credit basis and exclusions visible", async () => {
         await act(async () =>
-            root.render(
-                <TransactionInsights
-                    filters={filters}
-                    sectionHeader={
-                        <CashFlowHeader title="Cash flow at a glance" />
-                    }
-                />,
-            ),
+            root.render(<TransactionInsights filters={filters} />),
         );
         expect(container.textContent).toContain(
             "not attributed to employment or rent",
@@ -178,12 +153,7 @@ describe("cash-flow chart states", () => {
     it("keeps unbounded table queries available while explaining chart bounds", async () => {
         await act(async () =>
             root.render(
-                <TransactionInsights
-                    filters={{ ...filters, from: "" }}
-                    sectionHeader={
-                        <CashFlowHeader title="Cash flow at a glance" />
-                    }
-                />,
+                <TransactionInsights filters={{ ...filters, from: "" }} />,
             ),
         );
         expect(container.textContent).toContain(
@@ -197,14 +167,7 @@ describe("cash-flow chart states", () => {
             refetch: mocks.refetch,
         });
         await act(async () =>
-            root.render(
-                <TransactionInsights
-                    filters={filters}
-                    sectionHeader={
-                        <CashFlowHeader title="Cash flow at a glance" />
-                    }
-                />,
-            ),
+            root.render(<TransactionInsights filters={filters} />),
         );
         expect(container.textContent).toContain("couldn't be loaded");
         expect(container.textContent).not.toContain("Narrow the period");
