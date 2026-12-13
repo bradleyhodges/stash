@@ -169,6 +169,23 @@ async function submit(dialog: HTMLElement) {
     );
 }
 
+it("keeps the filtered transaction list in place while opening and cancelling review", async () => {
+    history.replaceState({}, "", "/transactions?page=3&search=shop#payment");
+    const original = location.href;
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    const back = vi.spyOn(history, "back");
+
+    const review = await open();
+    expect(location.href).toBe(original);
+    await act(async () => button(review, "Cancel").click());
+
+    expect(location.href).toBe(original);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+});
+
 it("attributes a single payment to an eligible budget item without creating a rule", async () => {
     const review = await open();
     expect(
@@ -372,13 +389,8 @@ it("requires a catalogue selection for a legacy category and disables saving whe
     await choose(review, "Entertainment");
     expect(button(review, "Save").disabled).toBe(false);
     vi.spyOn(window, "confirm").mockReturnValueOnce(true);
-    await act(async () => {
-        const changed = new Promise((resolve) =>
-            window.addEventListener("popstate", resolve, { once: true }),
-        );
-        button(review, "Cancel").click();
-        await changed;
-    });
+    await act(async () => button(review, "Cancel").click());
+    expect(review.hasAttribute("data-open")).toBe(false);
     await act(async () =>
         root.render(
             <ReviewTransaction

@@ -133,16 +133,14 @@ test("relinked bank accounts merge proven duplicates and carry user decisions fo
                         accountId: prior.account_id,
                         transactionId: prior.id,
                     };
-                    await sql`insert into stash.budget_matching_rule("user",source_key,name,currency,conditions,seed_transactions)
-                        values (${user},'budget:fixture','Fixture','AUD','{}',${sql.json([seed])})`;
-                    await sql`create table if not exists stash.bill_payment_match (
-                        "user" text not null,
-                        transaction_id text references stash.redbark_transaction(id) on delete cascade,
-                        rule_id text not null, paid_on date not null, amount numeric not null,
-                        primary key ("user",transaction_id)
-                    )`;
+                    // Exercise the installed ownership constraint when a payment moves to its canonical transaction
+                    const rule = requireRow(
+                        await sql<{ id: string }[]>`
+                            insert into stash.budget_matching_rule("user",source_key,name,currency,conditions,seed_transactions)
+                            values (${user},'budget:fixture','Fixture','AUD','{}',${sql.json([seed])}) returning id`,
+                    );
                     await sql`insert into stash.bill_payment_match("user",transaction_id,rule_id,paid_on,amount)
-                        values (${user},${prior.id},'legacy-rule','2026-12-10',2000)`;
+                        values (${user},${prior.id},${rule.id},'2026-12-10',2000)`;
 
                     await importPage("new", ["stable", "credit", "new-only"]);
                     const visible = await sql<

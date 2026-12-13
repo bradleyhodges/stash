@@ -11,6 +11,7 @@ import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import { claimMerchant, prepareBackfill } from "./claim";
 import { merchantCooldowns } from "./cooldowns";
+import { applyPendingMerchantCorrections } from "./corrections";
 import { applyMerchantRules, merchantRulesReady } from "./rules";
 
 const LOGO_MINIMUM_BYTES = 12;
@@ -81,7 +82,11 @@ export const merchantInTransaction = async (
     owner: string,
     c: MerchantCommand,
 ): Promise<unknown> => {
-    if (c.action === "match_rules") return applyMerchantRules(sql, c.limit);
+    if (c.action === "match_rules") {
+        // Apply accepted same-account corrections before the catalogue or provider fallback
+        await applyPendingMerchantCorrections(sql);
+        return applyMerchantRules(sql, c.limit);
+    }
     if (c.action === "claim") return claimMerchant(sql, owner, c);
     if (c.action === "prepare_backfill") return prepareBackfill(sql);
     if (c.action === "cooldowns") return merchantCooldowns(sql);

@@ -795,6 +795,55 @@ test("ambiguous database commit ends worker without marking a saved page failed"
     assert.match(reports[0].context.action, /reload the committed revision/);
 });
 
+test("the import budget defers a long snapshot and the next drain resumes its cursor", async () => {
+    const budget = new AbortController();
+    const h = harness(
+        [roots()[0], transactionTask().spec],
+        {},
+        {
+            budget: budget.signal,
+            reportFailure: () => assert.fail("Budget exhaustion is resumable"),
+        },
+    );
+    h.queue[1].state.page = "next-page";
+    const requests = [];
+    h.options.client.requestWithResponse = async (
+        operation,
+        input,
+        { signal },
+    ) => {
+        requests.push([operation, input]);
+        if (requests.length === 2) {
+            budget.abort();
+            signal.throwIfAborted();
+        }
+        return { data: list(), metadata: meta };
+    };
+
+    const snapshot = await consume(h.options);
+    assert.deepEqual(snapshot, {
+        status: "pending",
+        deferred: 1,
+        pages: 1,
+        failures: 0,
+    });
+    assert.equal(h.calls.at(-1).action, "release");
+    assert.equal(
+        h.calls.some(({ action }) => action === "fail"),
+        false,
+    );
+    assert.equal(h.queue[0].revision, 0);
+
+    const drain = await consume({
+        ...h.options,
+        enqueue: false,
+        budget: undefined,
+    });
+    assert.equal(drain.status, "succeeded");
+    assert.deepEqual(requests[2], requests[1]);
+    assert.equal(h.queue.length, 0);
+});
+
 test("deadline abort leaves page pending and releases lease", async () => {
     const h = harness(
         [roots()[0]],

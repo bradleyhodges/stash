@@ -3,6 +3,7 @@ import { isAbsolute, join, parse, resolve } from "node:path";
 import {
     migrateDatabase,
     migrationManifest,
+    migrationPrefix,
 } from "@repo/database/scripts/migrations.mjs";
 import type pg from "pg";
 import { z } from "zod";
@@ -134,16 +135,18 @@ export const createRecoveryTarget = async (options: {
         config = configuration(env);
         timeoutMs = timeout(options.timeoutMs);
         installed = await migrationManifest();
+        const prefix = migrationPrefix(
+            installed,
+            options.migrations.map(({ name }) => name),
+        );
         if (
             !isAbsolute(options.workingDirectory) ||
             directory === parse(directory).root ||
-            !options.migrations.length ||
-            options.migrations.length > installed.length ||
+            !prefix ||
             options.migrations.some(
                 (migration, index) =>
-                    migration.name !== installed[index].name ||
-                    migration.sha512 !== installed[index].sha512 ||
-                    migration.sha256 !== installed[index].sha256,
+                    migration.sha512 !== prefix[index].sha512 ||
+                    migration.sha256 !== prefix[index].sha256,
             )
         )
             throw new RecoveryDatabaseError("invalid_configuration");
@@ -211,7 +214,7 @@ export const createRecoveryTarget = async (options: {
                     `REVOKE CONNECT,TEMPORARY ON DATABASE "${metadata.database}" FROM PUBLIC`,
                 );
                 await migrateDatabase(client, {
-                    through: options.migrations.at(-1)?.name,
+                    through: options.migrations.map(({ name }) => name),
                 });
                 const actual = await validateCandidate(client, installed);
                 if (actual.length !== options.migrations.length)

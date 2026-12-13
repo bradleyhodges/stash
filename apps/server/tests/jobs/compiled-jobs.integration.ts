@@ -13,6 +13,8 @@ import pg from "pg";
 const EXPECTED_JOB_IDS = [
     "backups",
     "market",
+    "merchant-catalogue",
+    "merchant-contributions",
     "merchants",
     "metals",
     "notifications",
@@ -319,6 +321,11 @@ test("compiled core registers all services and runs domain jobs without provider
         assert.deepEqual(
             runs.map((run) => run.job_id),
             EXPECTED_JOB_IDS.filter((id) => id !== "backups"),
+        );
+        // An unlicensed instance can drain consented reports with the default settings
+        assert.equal(
+            runs.find((run) => run.job_id === "merchant-contributions")?.status,
+            "completed",
         );
         assert.ok(
             runs.every((run) =>
