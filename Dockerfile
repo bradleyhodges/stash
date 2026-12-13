@@ -39,7 +39,7 @@ RUN STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000
     AUTH_SECRET=build-only-not-a-deployment-secret-000000 \
     DATABASE_URL=postgresql://build:build@127.0.0.1:1/build \
     pnpm --filter web exec next build
-RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN \
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN,required=false \
     if [ "$STASH_RELEASE_MAPS" = 1 ]; then node scripts/release/sourcemaps.mjs; fi
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store

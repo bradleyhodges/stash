@@ -3175,6 +3175,26 @@ export const redbark_transactionInStash = stash.table.withRLS(
             sql`duplicate_of_id IS NULL OR (duplicate_of_id <> id AND deleted_at IS NOT NULL)`,
         ),
         foreignKey({
+            columns: [table.user_redbark_id, table.duplicate_of_id],
+            foreignColumns: [table.user_redbark_id, table.id],
+            name: "redbark_transaction_duplicate_owner_fk",
+        }),
+        unique("redbark_transaction_owner_id").on(
+            table.user_redbark_id,
+            table.id,
+        ),
+        index("redbark_transaction_remote_identity").on(
+            table.user_redbark_id,
+            table.remote_id,
+        ),
+        index("redbark_transaction_duplicate_target")
+            .on(table.user_redbark_id, table.duplicate_of_id)
+            .where(sql`duplicate_of_id IS NOT NULL`),
+        check(
+            "redbark_transaction_duplicate_hidden",
+            sql`duplicate_of_id IS NULL OR (duplicate_of_id <> id AND deleted_at IS NOT NULL)`,
+        ),
+        foreignKey({
             columns: [table.user_redbark_id, table.account_id],
             foreignColumns: [
                 redbark_accountInStash.user_redbark_id,
