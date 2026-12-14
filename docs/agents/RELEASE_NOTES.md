@@ -22,9 +22,12 @@ effect, include:
 - Code formatting and style changes.
 - Internal refactoring and file restructuring.
 - Documentation-only changes.
-- Test-only changes.
+- Test-only changes, or changes only touching tests.
 - Development-only dependency updates.
 - Development tooling and CI/CD configuration changes.
+- Fixes applied to items already documented in the release notes (ie. 
+  code changes required to make a previously-documented feature in the
+  same version release notes work).
 
 If a change satisfies both an inclusion and an exclusion criterion, the
 inclusion criterion takes precedence.
