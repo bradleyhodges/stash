@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
+    existsSync,
     mkdirSync,
     mkdtempSync,
     readFileSync,
@@ -56,6 +57,57 @@ const checkout = (t) => {
         JSON.parse(git("--git-dir=origin.git", "show", `stable:${path}`));
     return { context, git, stable };
 };
+
+test("the release renderer rejects a draft before writing assets and exports published notes", (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), "stash-render-"));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    mkdirSync(join(cwd, "release-notes"));
+    const output = join(cwd, "assets");
+    const render = () =>
+        spawnSync(
+            process.execPath,
+            [
+                join(
+                    import.meta.dirname,
+                    "../../.github/scripts/render-release-notes.mjs",
+                ),
+            ],
+            {
+                cwd,
+                encoding: "utf8",
+                env: {
+                    ...process.env,
+                    GITHUB_OUTPUT: join(cwd, "github-output"),
+                    RELEASE_TAG: "v0.9.0",
+                    RELEASE_NOTES_OUT_DIR: output,
+                },
+            },
+        );
+
+    // Drafts cannot create release assets or signal success to the next workflow step
+    writeFileSync(join(cwd, path), JSON.stringify(draft));
+    const blocked = render();
+    assert.equal(blocked.status, 1);
+    assert.match(
+        blocked.stderr,
+        /Cannot publish draft release notes for v0\.9\.0/,
+    );
+    assert.equal(existsSync(output), false);
+    assert.equal(existsSync(join(cwd, "github-output")), false);
+
+    const published = { ...draft, published: true, date: "2026-12-09" };
+    writeFileSync(join(cwd, path), JSON.stringify(published));
+    const success = render();
+    assert.equal(success.status, 0, success.stderr);
+    assert.match(
+        readFileSync(join(output, "release_notes.md"), "utf8"),
+        /Keep the selected payee/,
+    );
+    assert.deepEqual(
+        JSON.parse(readFileSync(join(output, "release-notes.json"), "utf8")),
+        published,
+    );
+});
 
 test("the original alpha retains its date without rewriting the archived JSON", () => {
     const { file, json } = readReleaseNotes(

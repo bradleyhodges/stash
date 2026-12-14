@@ -1,6 +1,6 @@
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { type NextFetchEvent, NextRequest, NextResponse } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { config, proxy } from "../../proxy";
 
@@ -16,8 +16,33 @@ vi.mock("@repo/security/middleware", () => ({
 
 const event = {} as NextFetchEvent;
 beforeEach(() => auth.mockReset());
+afterEach(() => vi.unstubAllEnvs());
 
 describe("proxy authentication responses", () => {
+    it.each([
+        [undefined, undefined, null],
+        ["https://example.test/1", "false", null],
+        ["https://example.test/1", undefined, "js-profiling"],
+        ["https://example.test/1", "true", "js-profiling"],
+    ] as const)(
+        "keeps monitoring private and gates profiling for DSN %s and telemetry %s",
+        async (dsn, telemetry, policy) => {
+            vi.stubEnv("STASH_SENTRY_APP_DSN", dsn);
+            vi.stubEnv("STASH_IS_ANONYMOUS_TELEMETRY_ENABLED", telemetry);
+            const url = "https://stash.test/monitoring";
+            expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+
+            // The old reporting path now follows the same authentication and caching rules as private pages
+            const response = await proxy(new NextRequest(url), event);
+            expect(auth).toHaveBeenCalledOnce();
+            expect(response?.headers.get("cache-control")).toContain("private");
+            expect(response?.headers.get("cache-control")).toContain(
+                "no-store",
+            );
+            expect(response?.headers.get("document-policy")).toBe(policy);
+        },
+    );
+
     it("serves the static app manifest anonymously while protecting other JSON routes", () => {
         for (const [url, matches] of [
             ["/manifest.json", false],
