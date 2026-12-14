@@ -45,23 +45,32 @@ it.each([
         searchTerm: "Unlisted Café",
         hasMatch: false,
     },
-])("$scenario", async ({ searchTerm, hasMatch }) => {
+    {
+        scenario:
+            "hides the missing merchant action when contributions are off",
+        searchTerm: "Unlisted Café",
+        hasMatch: false,
+        sharingAvailable: false,
+    },
+])("$scenario", async ({ searchTerm, hasMatch, sharingAvailable = true }) => {
     const request = vi.fn(
         async (_url: string, init: RequestInit): Promise<Response> => {
             const command = JSON.parse(String(init.body));
             if (command.action === "preview")
                 return Response.json({
-                    sharingAvailable: true,
+                    sharingAvailable,
                     activeCorrection: null,
                     similarCount: 1,
                     reviewableTransactions: [],
-                    example: {
-                        token: EXAMPLE_TOKEN,
-                        amountMinor: "-501",
-                        currency: "AUD",
-                        description: "EXAMPLE CAFE",
-                        merchantName: null,
-                    },
+                    example: sharingAvailable
+                        ? {
+                              token: EXAMPLE_TOKEN,
+                              amountMinor: "-501",
+                              currency: "AUD",
+                              description: "EXAMPLE CAFE",
+                              merchantName: null,
+                          }
+                        : null,
                 });
             if (command.action === "search")
                 return Response.json({
@@ -119,6 +128,17 @@ it.each([
             search.dispatchEvent(new Event("input", { bubbles: true }));
         });
         await act(async () => button("Search").click());
+
+        // Wait for the empty state so a pending search cannot satisfy the negative assertion
+        if (!sharingAvailable) {
+            await vi.waitFor(() =>
+                expect(dialog.textContent).toContain("match your search"),
+            );
+            expect(dialog.textContent).not.toContain(
+                "Contribute a new merchant",
+            );
+            return;
+        }
 
         // The empty state renders the supplied button and opens the report step
         if (!hasMatch) {

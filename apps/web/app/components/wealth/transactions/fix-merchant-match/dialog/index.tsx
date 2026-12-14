@@ -266,10 +266,10 @@ export const MerchantCorrection = ({
         });
     };
 
+    // Search can offer a missing merchant before there is a selection to review
+    const sharingAvailable = preview.data?.sharingAvailable ?? false;
     const sharingEnabled = Boolean(
-        preview.data?.sharingAvailable &&
-            selected?.canShare &&
-            preview.data.example,
+        sharingAvailable && selected?.canShare && preview.data?.example,
     );
 
     return (
@@ -327,7 +327,7 @@ export const MerchantCorrection = ({
                         >
                             {step === "search" && (
                                 <MerchantCorrectionSearchStep
-                                    sharingAvailable={sharingEnabled}
+                                    sharingAvailable={sharingAvailable}
                                     draft={draft}
                                     setDraft={setDraft}
                                     active={active}

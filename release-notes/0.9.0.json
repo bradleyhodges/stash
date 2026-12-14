@@ -145,6 +145,10 @@
         {
             "type": "new",
             "text": "Add, organise and merge categories, choose icons and manage Redbark links in Preferences → Categories"
+        },
+        {
+            "type": "fix",
+            "text": "Show Contribute a new merchant again when a merchant search finds no matches"
         }
     ]
 }
