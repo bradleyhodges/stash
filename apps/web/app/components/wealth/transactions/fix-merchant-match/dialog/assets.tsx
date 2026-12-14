@@ -82,7 +82,9 @@ export const MerchantLogoField = ({
 
             const type = MERCHANT_LOGO_TYPES.find((type) => type === file.type);
             if (!type || !file.size || file.size > MERCHANT_LOGO_MAX_BYTES) {
-                setError("Choose a still JPEG, PNG or WebP image up to 4 MB.");
+                setError(
+                    `Choose a still JPEG, PNG or WebP image up to ${maxSizeMB} MB.`,
+                );
                 return;
             }
 
@@ -236,16 +238,7 @@ export const MerchantLogoField = ({
                                         className="text-xs text-muted-foreground"
                                         id={`${inputId}-hint`}
                                     >
-                                        {MERCHANT_LOGO_TYPES
-                                            // Last item should be separated by ", or"
-                                            .map((type, index) =>
-                                                index ===
-                                                MERCHANT_LOGO_TYPES.length - 1
-                                                    ? `${type} or ${MERCHANT_LOGO_TYPES[index + 1]}`
-                                                    : type,
-                                            )
-                                            .join(", ")}{" "}
-                                        (max. {maxSizeMB} MB)
+                                        JPEG, PNG or WebP up to {maxSizeMB} MB
                                     </p>
 
                                     <Button

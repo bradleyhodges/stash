@@ -153,6 +153,10 @@
         {
             "type": "new",
             "text": "Turn merchant contributions on or off for everyone in Application settings → General"
+        },
+        {
+            "type": "fix",
+            "text": "Show the supported logo formats when reporting a missing merchant"
         }
     ]
 }

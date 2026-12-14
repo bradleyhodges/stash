@@ -206,6 +206,7 @@ it("encodes the selected logo file and clears the draft when it is removed", asy
         await act(async () =>
             root.render(<MerchantLogoField onChange={onChange} />),
         );
+        expect(host.textContent).toContain("JPEG, PNG or WebP up to 2 MB");
         const input = host.querySelector('input[type="file"]');
         if (!input) throw new Error("Missing logo file input");
         Object.defineProperty(input, "files", { value: [file] });

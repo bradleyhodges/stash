@@ -114,6 +114,7 @@ export const MerchantCorrectionSearchStep = ({
 
             {search.data && (
                 <MerchantCorrectionSearchResults
+                    key="search-results"
                     merchants={search.data.merchants}
                     onSelect={(option) =>
                         select({
@@ -171,10 +172,15 @@ export const MerchantCorrectionSearchStep = ({
                 </div>
             )}
 
-            {undone && <p role="status">Local change undone.</p>}
+            {undone && (
+                <p role="status" key="search-undone">
+                    Local change undone.
+                </p>
+            )}
 
             {delivery.data && (
                 <ContributionStatus
+                    key="search-delivery"
                     delivery={delivery.data}
                     busy={pending}
                     manage={manage}
