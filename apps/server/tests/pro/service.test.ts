@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fsPromises, {
     mkdtemp,
     readFile,
@@ -12,7 +12,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-
+import { merchantRequest } from "@repo/database/merchants/community-transport";
 import { ProError } from "../../src/services/pro/errors.js";
 import { createProService } from "../../src/services/pro/service.js";
 import { proFixtureKey, readProFixtureState } from "./state-fixture.js";
@@ -283,6 +283,93 @@ test("confirmed entitlements survive outages, explicit revocation, and process r
     response = json(entitlement);
     f.advance();
     assert.equal((await service.refreshEntitlement()).issue, null);
+});
+
+test("an expired licence allows anonymous merchant contributions without forwarding Pro credentials", async (t) => {
+    // Activate first so a missing local identity cannot produce a false positive
+    let requestedAllowance = false;
+    const { service } = await fixture(t, async (url) => {
+        if (String(url).endsWith("/activate")) return json(entitlement);
+        assert.equal(new URL(String(url)).pathname, "/v1/merchant-allowance");
+        requestedAllowance = true;
+
+        return remoteError("invalid_license", 403);
+    });
+    t.after(() => service.close());
+    await service.activate(productKey);
+
+    const signal = new AbortController().signal;
+    const allowance = await service.merchantAllowance(signal);
+    assert.ok(requestedAllowance);
+    assert.equal(allowance, null);
+
+    // Exercise the official contribution transport so a custom origin cannot suppress a leaked pass
+    t.mock.property(process, "env", {
+        ...process.env,
+        MERCHANT_CONTRIBUTION_ORIGIN: "https://merchants.usestash.net",
+    });
+    const form = new FormData();
+    form.set(
+        "report",
+        JSON.stringify({
+            idempotencyKey: randomUUID(),
+            consentVersion: 1,
+            target: { id: "birch" },
+            example: {
+                amountMinor: "-302",
+                currency: "AUD",
+                description: "BIRCH DEMO",
+                merchantName: "Birch Demo",
+            },
+        }),
+    );
+    const response = await merchantRequest(
+        "/v1/contributions",
+        form,
+        async (url, init) => {
+            assert.equal(
+                String(url),
+                "https://merchants.usestash.net/v1/contributions",
+            );
+            assert.equal(init?.method, "POST");
+            assert.equal(init?.body, form);
+            const headers = new Headers(init?.headers);
+            assert.equal(headers.has("X-Stash-Merchant-Pass"), false);
+            assert.equal(headers.has("authorization"), false);
+            assert.equal(headers.has("x-stash-fingerprint"), false);
+
+            return json(
+                {
+                    merchantId: "birch",
+                    receipt: "receipt-for-test-contribution",
+                },
+                201,
+            );
+        },
+        signal,
+        undefined,
+        allowance,
+    );
+    assert.equal(response.status, 201);
+});
+
+test("a transient allowance failure propagates so the contribution can be retried", async (t) => {
+    const { service } = await fixture(t, async (url) =>
+        String(url).endsWith("/activate")
+            ? json(entitlement)
+            : remoteError("service_unavailable", 503),
+    );
+    t.after(() => service.close());
+    await service.activate(productKey);
+
+    // A temporary outage must never silently consume the anonymous quota
+    await assert.rejects(
+        service.merchantAllowance(new AbortController().signal),
+        {
+            code: "service_unavailable",
+            retryable: true,
+        },
+    );
 });
 
 test("a manual entitlement check records a new result and can retry a temporary outage immediately", async (t) => {
