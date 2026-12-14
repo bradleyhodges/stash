@@ -1,0 +1,11 @@
+{
+    "$schema": "./schema.json",
+    "version": "0.9.0",
+    "published": false,
+    "changes": [
+        {
+            "type": "improved",
+            "text": "What's New shows only published releases and their release dates"
+        }
+    ]
+}

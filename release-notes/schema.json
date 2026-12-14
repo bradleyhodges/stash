@@ -4,7 +4,7 @@
     "description": "Release notes for one base version of Stash, shared by the GitHub release, changelog and What's New dialog.",
     "type": "object",
     "additionalProperties": false,
-    "required": ["version", "date", "changes"],
+    "required": ["version", "published", "changes"],
     "properties": {
         "$schema": {
             "description": "Path to the JSON schema for editor validation and completion.",
@@ -18,8 +18,13 @@
             "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
             "examples": ["1.2.0", "1.2.1"]
         },
+        "published": {
+            "description": "Leave false during development. The release workflow sets this to true and adds the date when it publishes the image.",
+            "type": "boolean",
+            "default": false
+        },
         "date": {
-            "description": "Release date in YYYY-MM-DD format.",
+            "description": "UTC publication date in YYYY-MM-DD format. Omit this field from drafts.",
             "type": "string",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
             "examples": ["2026-12-09"]
@@ -46,23 +51,40 @@
             "items": { "$ref": "#/definitions/highlight" }
         },
         "changes": {
-            "description": "Changes grouped by type when rendered. Entries within each group appear in the order given here.",
+            "description": "Changes grouped by type in the order given within each group. Include at least one change before release.",
             "type": "array",
-            "minItems": 1,
             "items": { "$ref": "#/definitions/change" }
         }
     },
-    "if": {
-        "properties": {
-            "version": { "type": "string", "pattern": "\\.0+$" }
+    "allOf": [
+        {
+            "if": {
+                "properties": { "published": { "const": true } },
+                "required": ["published"]
+            },
+            "then": {
+                "required": ["date"],
+                "properties": {
+                    "date": true,
+                    "changes": { "type": "array", "minItems": 1 }
+                }
+            },
+            "else": { "properties": { "date": false } }
+        },
+        {
+            "if": {
+                "properties": {
+                    "version": { "type": "string", "pattern": "\\.0+$" }
+                }
+            },
+            "else": {
+                "properties": {
+                    "headline": false,
+                    "highlights": false
+                }
+            }
         }
-    },
-    "else": {
-        "properties": {
-            "headline": false,
-            "highlights": false
-        }
-    },
+    ],
     "definitions": {
         "docs": {
             "description": "Link to the Stash documentation or the Stash GitHub repository.",

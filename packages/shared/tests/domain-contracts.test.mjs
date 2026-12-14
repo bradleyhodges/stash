@@ -77,6 +77,7 @@ test("release notes accept the editor schema link and keep strict field checks",
 
     const notes = {
         version: "1.2.1",
+        published: true,
         date: "2026-12-09",
         changes: [{ type: "fix", text: "Keep the selected payee" }],
     };

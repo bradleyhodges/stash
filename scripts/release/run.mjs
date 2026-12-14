@@ -53,7 +53,7 @@ const initialRelease = (dryRun) => {
 
     // Tag the reviewed commit only after both image pushes succeed
     publishImage({}, context);
-    git("tag", gitTag, gitHead);
+    git("tag", gitTag, "HEAD");
     git("push", "origin", `refs/tags/${gitTag}`);
 
     return gitTag;

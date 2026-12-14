@@ -1,7 +1,7 @@
 import {
     isMinorRelease,
+    parseStoredReleaseNotes,
     type ReleaseNotesFile,
-    releaseNotesFileSchema,
     WHATS_NEW_LEGACY,
 } from "@repo/shared/release-notes";
 import {
@@ -13,18 +13,19 @@ import {
 
 import { releaseNotesFiles } from "../../../release-notes";
 
-/** CI validates every file before it ships; this only keeps one bad file from blanking the app at runtime. */
+/** Show published notes only, keeping malformed entries out of the rest of the catalogue. */
 const parseReleaseNotes = (
     files: Record<string, unknown>,
 ): ReleaseNotesFile[] => {
     const notes: ReleaseNotesFile[] = [];
     for (const [path, raw] of Object.entries(files)) {
-        const result = releaseNotesFileSchema.safeParse(raw);
-        if (result.success) {
-            notes.push(result.data);
-        } else {
+        const result = parseStoredReleaseNotes(raw);
+        if (!result.success) {
             console.error(`Invalid release notes file ${path}:`, result.error);
+            continue;
         }
+
+        if (result.data.published) notes.push(result.data);
     }
 
     return notes.sort((a, b) => compareVersions(b.version, a.version));

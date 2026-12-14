@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-    releaseNotesFileSchema,
+    parseStoredReleaseNotes,
     releaseTagIssues,
     renderReleaseNotesMarkdown,
 } from "../../packages/shared/src/release-notes.ts";
@@ -35,7 +35,7 @@ export const readReleaseNotes = (tag, cwd = process.cwd()) => {
         throw new Error(`${path} contains invalid JSON`, { cause: error });
     }
 
-    const result = releaseNotesFileSchema.safeParse(raw);
+    const result = parseStoredReleaseNotes(raw);
     if (!result.success) {
         const issues = result.error.issues.map(
             (issue) => `${issue.path.join(".") || "File"}: ${issue.message}`,
@@ -47,7 +47,12 @@ export const readReleaseNotes = (tag, cwd = process.cwd()) => {
     const issues = releaseTagIssues(result.data, tag);
     if (issues.length > 0) throw new Error(issues.join("\n"));
 
-    return { json, markdown: renderReleaseNotesMarkdown(result.data, tag) };
+    return {
+        path,
+        file: result.data,
+        json,
+        markdown: renderReleaseNotesMarkdown(result.data, tag),
+    };
 };
 
 /** Validate curated notes before semantic-release prepares the version commit or image. */

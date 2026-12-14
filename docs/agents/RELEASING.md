@@ -8,7 +8,8 @@ release version, changelog and tag history.
 
 1. In GitHub Actions, run **Publish Stash release** on `stable` with **Preview the next
    version and release notes** enabled. Review the proposed version, then add
-   and register its approved JSON notes in the `release-notes/` catalogue. Run
+   and register its approved JSON notes in the `release-notes/` catalogue.
+   Set `published` to `false` and omit `date`. Run
    the preview again to review the rendered notes before publishing.
 2. When ready to ship, dispatch the same workflow on `stable` with preview
    disabled. After lint, type checks, and release-note validation, it builds
@@ -36,9 +37,17 @@ changelog before building. `fix` and `perf` generate patch releases,
 generates a major release.
 
 The workflow token needs write access to release tags and the Stash GHCR
-package. Later automated version commits also need write access to `stable`.
-If the Docker build or push fails, dispatch the workflow again from the current `stable`. If
-GitHub Release creation fails after the Git tag has been pushed, rerun the
+package. Later automated version and release note commits also need write
+access to `stable`.
+
+The runner sets `published` to `true` and adds the UTC build date in a local
+commit so the image includes the published notes. Only after both image pushes
+succeed does it push that commit to `stable` and tag it. If the build or an
+image push fails, the notes on `stable` remain a draft. Dispatch again from
+the current `stable` head. A retry after the notes reached `stable` preserves
+their original date. Direct tag releases require already published notes.
+
+If GitHub Release creation fails after the Git tag has been pushed, rerun the
 failed jobs on the same workflow run. To recover manually, render the notes for
 the existing tag with `.github/scripts/render-release-notes.mjs` and attach
 their JSON source. Mark `0.x.y` releases as prereleases.
