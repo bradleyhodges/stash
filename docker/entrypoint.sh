@@ -1,6 +1,17 @@
 #!/bin/sh
 set -e
 
+# Initialise bind-mounted storage before dropping privileges.
+if [ "$(id -u)" = "0" ]; then
+  if [ "$(stat -c '%u' /data)" = "0" ]; then
+    chmod 0700 /data
+    chown node:node /data
+  fi
+
+  # Re-execute the entrypoint as the unprivileged application user.
+  exec gosu node:node "$0" "$@"
+fi
+
 # Resolve _FILE env vars into their base names (e.g. JWT_SECRET_FILE -> JWT_SECRET)
 # Supports Docker Secrets and file-based secret management.
 for var in DATABASE_URL MIGRATION_DATABASE_URL DB_PASSWORD PG_PASSWORD STASH_ENCRYPTION_KEY AUTH_SECRET STASH_INTEGRATION_ENCRYPTION_KEY; do
@@ -27,5 +38,15 @@ for var in DATABASE_URL MIGRATION_DATABASE_URL DB_PASSWORD PG_PASSWORD STASH_ENC
     export "$var=$val"
   fi
 done
+
+# Ensure application directories exist with private permissions.
+(
+  umask 077
+
+  mkdir -p \
+    "${STASH_DATA_DIR:-/data}/application" \
+    "${STASH_DATA_DIR:-/data}/backups" \
+    "${STASH_STORAGE_DIR:-/data/storage}"
+)
 
 exec "$@"

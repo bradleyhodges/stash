@@ -106,7 +106,7 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh
 
 # Create data directories and set ownership
-RUN mkdir -p /data/storage /data/application /data/backups \
+RUN mkdir -p /data /data/storage /data/application /data/backups \
     && chown -R node:node /data
 
 # Build arguments for version info
@@ -148,15 +148,13 @@ ENV NODE_ENV=production \
     SENTRY_RELEASE=${APP_VERSION}-${APP_TAG} \
     SENTRY_ENVIRONMENT=production
 
-# Set user and port
-USER node
-
 # Expose only the core port
 EXPOSE 6350
 
 # Set stop signal and healthcheck
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD ["node", "/app/docker/healthcheck.mjs"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD ["gosu", "node:node", "node", "/app/docker/healthcheck.mjs"]
 
 # OCI image labels for container registries and tools like Renovate
 LABEL org.opencontainers.image.source="https://github.com/bradleyhodges/stash" \

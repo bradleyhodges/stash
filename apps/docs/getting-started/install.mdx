@@ -113,7 +113,6 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
           - "${STASH_WEB_PORT:-6350}:6350"
         stop_grace_period: 30s
         security_opt: ["no-new-privileges:true"]
-        cap_drop: ["ALL"]
         environment:
           STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
           AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
