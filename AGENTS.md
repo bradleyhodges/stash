@@ -7,12 +7,16 @@ These instructions apply to all coding agents working in this repository.
 **Read and follow `docs/agents/COMMIT_RULES.md` before any other work**, including
 running commands, generating code or modifying files.
 
+Agents MUST read and comply with the applicable instruction files before
+performing the corresponding activity.
+
 The following guides are mandatory whenever their scope applies.
 
 | Before | Read and apply |
 | --- | --- |
 | Writing or modifying TypeScript, TSX or JSX | `docs/agents/CODE_STYLE.md` |
 | Designing or changing UI components or CSS | `docs/style-guide.md` |
+| Assessing, writing, or modifying release notes | `docs/agents/RELEASE_NOTES.md` |
 | Preparing or publishing a release | `docs/agents/RELEASING.md` |
 
 ## Implementation
