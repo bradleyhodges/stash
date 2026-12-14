@@ -115,13 +115,15 @@ async function renderDialog(
 
 it("opens occurrence details from either calendar layout without navigating", async () => {
     const onSelect = vi.fn();
+    const start = new Date(2026, 9, 1, 12);
+
+    // Anchor the grid to the occurrence month regardless of the test runner's date
     await act(async () =>
         root.render(
             <BillsCalendar
                 title="October 2026"
-                prefix="2026-10"
-                days={31}
-                week={calendarWeek(0, 4)}
+                start={start}
+                week={calendarWeek(0, start.getDay())}
                 occurrences={[occurrence]}
                 onPrevious={vi.fn()}
                 onCurrent={vi.fn()}
@@ -130,15 +132,26 @@ it("opens occurrence details from either calendar layout without navigating", as
             />,
         ),
     );
+
+    // Both the month grid and the compact list should open the same dated payment
     const buttons = container.querySelectorAll<HTMLButtonElement>(
         'button[aria-haspopup="dialog"]',
     );
     expect(buttons).toHaveLength(2);
+    expect(
+        [...buttons].filter((node) => node.closest('[role="gridcell"]')),
+    ).toHaveLength(1);
+
     for (const node of buttons) {
+        expect(node.getAttribute("aria-label")).toContain("15 Oct 2026");
+        onSelect.mockClear();
+
         await act(async () => node.click());
-        expect(onSelect).toHaveBeenLastCalledWith(occurrence);
+
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(occurrence);
         expect(location.pathname).toBe("/bills");
     }
+
     expect(container.querySelectorAll("a")).toHaveLength(0);
 });
 

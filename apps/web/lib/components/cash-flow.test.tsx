@@ -32,10 +32,10 @@ const filters = {
 };
 const coverage: CashFlow["coverage"] = {
     transfers: 2,
-    ignored: 1,
+    ignored: 3,
     unavailable: 0,
-    excludedCurrencies: ["USD"],
-    excludedCurrencyCount: 1,
+    excludedCurrencies: ["EUR"],
+    excludedCurrencyCount: 4,
     latestObservation: "2026-10-09T00:00:00Z",
 };
 const flow = aggregateCashFlow(
@@ -43,7 +43,7 @@ const flow = aggregateCashFlow(
         { date: "2026-10-02", cents: 10000, category: "", source: "other" },
         {
             date: "2026-10-02",
-            cents: -5000,
+            cents: -4000,
             category: "Groceries",
             source: "other",
         },
@@ -106,22 +106,30 @@ describe("cash-flow chart states", () => {
             await act(async () =>
                 root.render(<TransactionInsights filters={filters} />),
             );
-            expect(container.textContent).toContain(money(100, currency));
-            expect(container.textContent).toContain(money(50, currency));
+
+            // Check the report totals independently of the legend and unmatched credits
+            expect(
+                Array.from(
+                    container.querySelectorAll("dl dd"),
+                    (amount) => amount.textContent,
+                ),
+            ).toEqual([
+                money(100, currency),
+                money(40, currency),
+                money(60, currency),
+            ]);
+
             expect(container.textContent).toContain(
                 `other credits (${money(100, currency)})`,
             );
             expect(container.textContent).toContain(
-                `· ${currency} · Perth dates`,
+                "Based on 2 transactions from 1 Oct 2026 – 9 Oct 2026",
             );
-            const categories = [...container.querySelectorAll("li")].filter(
+
+            const groceries = [...container.querySelectorAll("li")].find(
                 (node) => node.textContent?.includes("Groceries"),
             );
-            expect(
-                categories.some((node) =>
-                    node.textContent?.includes(money(50, currency)),
-                ),
-            ).toBe(true);
+            expect(groceries?.textContent).toContain(money(40, currency));
         },
     );
     it.each(["AUD", "NZD", "USD"])(
@@ -153,7 +161,8 @@ describe("cash-flow chart states", () => {
         ).toContain("Showing your last loaded information");
         expect(container.textContent).not.toContain("Refresh failed");
         expect(container.textContent).toContain("$100.00");
-        expect(container.textContent).toContain("2 included transactions");
+        expect(container.textContent).toContain("Based on 2 transactions");
+
         const retry = [...container.querySelectorAll("button")].find(
             (button) => button.textContent === "Retry update",
         );
@@ -167,9 +176,16 @@ describe("cash-flow chart states", () => {
         expect(container.textContent).toContain(
             "not attributed to employment or rent",
         );
-        expect(container.textContent).toContain(
-            "2 transfers · 1 ignored receipts · 1 transactions in USD",
+
+        // Verify each exclusion in the explanation independently of the list punctuation
+        const exclusions = [...container.querySelectorAll("p")].find(
+            (paragraph) => paragraph.textContent.includes("Does not include"),
         );
+        expect(exclusions?.textContent).toContain("2 transfers");
+        expect(exclusions?.textContent).toContain("3 ignored receipts");
+        expect(exclusions?.textContent).toContain("4 transactions in EUR");
+        expect(exclusions?.textContent).not.toContain("unavailable amounts");
+
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
     });
     it("keeps unbounded table queries available while explaining chart bounds", async () => {

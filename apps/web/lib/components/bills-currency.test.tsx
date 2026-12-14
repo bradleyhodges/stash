@@ -1,15 +1,36 @@
-import { createHash } from "node:crypto";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
+import type { Budget } from "@repo/shared/wealth/types";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeAll, expect, it, vi } from "vitest";
-
+import { afterEach, expect, it, vi } from "vitest";
 import { BillsController } from "../../app/components/wealth/bills";
 import { money } from "../wealth/format";
 
+const SCHEDULES = [
+    { currency: "AUD", income: 1000, expense: 100, nextDue: "2026-10-01" },
+    { currency: "NZD", income: 2000, expense: 200, nextDue: "2026-10-02" },
+    { currency: "USD", income: 3000, expense: 300, nextDue: "2026-10-03" },
+];
+
+// Annual expenses are due in full in October, unlike their monthly budget averages
+const BUDGETS = SCHEDULES.flatMap((schedule, index) =>
+    (["income", "expense"] as const).map(
+        (direction, slot): Budget => ({
+            id: `budget_01M4QMYT73B7FANB0FQAXJ26${index}${slot}`,
+            name: `${schedule.currency} ${direction}`,
+            direction,
+            amount: schedule[direction],
+            currency: schedule.currency,
+            frequency: direction === "income" ? "month" : "year",
+            nextDue: schedule.nextDue,
+        }),
+    ),
+);
+
 let plan: AllocationPlan;
+
 vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlan: () => ({ data: plan }),
 }));
@@ -22,37 +43,32 @@ vi.mock("@/lib/transactions/client", () => ({
 vi.mock("../../app/components/wealth/bills/suggestions", () => ({
     BillsSuggestions: () => null,
 }));
-vi.mock("../../app/components/wealth/bills/cashflow-chart", () => ({
-    BillsCashflowChart: () => null,
-}));
-beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));
 
-it.each(["AUD", "NZD", "USD"])(
-    "totals dated %s bills separately while retaining every currency in the calendar",
-    async (currency) => {
-        const now = new Date();
-        const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+// Keep the real monthly amounts table while avoiding canvas rendering in jsdom
+vi.mock(
+    "@repo/design-system/components/evilcharts/charts/echarts-bar-chart",
+    () => ({ EChartsBarChart: () => null }),
+);
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+it.each(SCHEDULES)(
+    "totals dated $currency bills separately while retaining every currency in the calendar",
+    async ({ currency, income, expense }) => {
+        vi.setSystemTime(new Date(2026, 9, 14, 12));
+
+        // Vary only the reporting currency across the same six scheduled payments
         plan = allocateBudget(
             composeBudgetPlan(
                 {
-                    budgets: ["AUD", "NZD", "USD"].flatMap((code, index) =>
-                        (["income", "expense"] as const).map((direction) => ({
-                            id: `0${createHash("sha256").update(`${code}-${direction}`).digest("hex").slice(0, 25).toUpperCase()}`,
-                            name: `${code} ${direction}`,
-                            direction,
-                            amount:
-                                (index + 1) *
-                                (direction === "income" ? 1000 : 100),
-                            currency: code,
-                            frequency: "month",
-                            nextDue: start,
-                        })),
-                    ),
+                    budgets: BUDGETS,
                     employments: [],
                     rentals: [],
                     liabilities: [],
                 },
-                start,
+                "2026-10-14",
                 currency,
             ),
             [],
@@ -60,9 +76,11 @@ it.each(["AUD", "NZD", "USD"])(
             [],
             [],
         );
+
         const container = document.createElement("div");
         document.body.append(container);
         const root = createRoot(container);
+
         try {
             await act(async () =>
                 root.render(
@@ -71,18 +89,41 @@ it.each(["AUD", "NZD", "USD"])(
                     />,
                 ),
             );
-            const metrics = container.querySelector("dl");
-            expect(metrics?.textContent).toContain(
-                money(plan.monthlyIncome, currency),
+
+            // Read the current month's income and outgoings in the reporting currency
+            const table = container.querySelector<HTMLTableElement>(
+                '[aria-label="Scheduled income and outgoings"] table',
             );
-            expect(metrics?.textContent).toContain(
-                money(plan.monthlyExpenses, currency),
+            if (!table) throw new Error("Missing monthly amounts table");
+
+            expect(table.caption?.textContent).toContain(
+                `Scheduled monthly amounts in ${currency}`,
             );
-            expect(metrics?.textContent).toContain(`· ${currency}`);
-            expect(metrics?.textContent).toContain("Scheduled payments6");
-            for (const code of ["AUD", "NZD", "USD"]) {
-                expect(container.textContent).toContain(`${code} income`);
-                expect(container.textContent).toContain(`${code} expense`);
+
+            const current = [...table.rows].find((row) =>
+                row.cells[0].textContent.includes("This month"),
+            );
+            expect(current?.cells[0].textContent).toContain("Oct 2026");
+            expect(current?.cells[1].textContent).toBe(money(income, currency));
+            expect(current?.cells[2].textContent).toBe(
+                money(expense, currency),
+            );
+
+            // Each payment should still appear in its original currency in the calendar
+            const payments = [
+                ...container.querySelectorAll(
+                    '[role="grid"] button[aria-haspopup="dialog"]',
+                ),
+            ];
+            expect(payments).toHaveLength(6);
+
+            for (const bill of BUDGETS) {
+                const payment = payments.find((node) =>
+                    node.textContent.includes(bill.name),
+                );
+                expect(payment?.textContent).toContain(
+                    money(bill.amount, bill.currency),
+                );
             }
         } finally {
             await act(async () => root.unmount());
