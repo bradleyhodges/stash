@@ -38,7 +38,8 @@ export const readTransactionCategories = async (
 type CategoryLink = {
     id: string;
     user_redbark_id: string;
-    categoryId: string;
+    categoryId: string | null;
+    sourceName: string | null;
     isTransfer: boolean;
 };
 
@@ -60,9 +61,9 @@ export const readTransactionCategoryCatalogue = async (
                     db,
                     sql`select coalesce(json_agg(q), '[]'::json) as data from (
                         select r.id, r.user_redbark_id, r.stash_category_id as "categoryId",
-                            r.name ilike '%transfer%' as "isTransfer"
+                            r.name as "sourceName", coalesce(r.name ilike '%transfer%', false) as "isTransfer"
                         from stash."redbark_category" r join stash.user_redbark u on u.id = r.user_redbark_id
-                        where u."user" = ${user} and r.deleted_at is null and r.stash_category_id is not null
+                        where u."user" = ${user} and r.deleted_at is null
                         order by r.id limit ${to - from + 1} offset ${from}
                     ) q`,
                     timeout,

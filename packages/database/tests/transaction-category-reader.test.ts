@@ -34,10 +34,16 @@ test("pages the owner's complete catalogue and excludes groups and foreign rows"
                 position,
             })),
             {
+                id: "other-group",
+                user: "other",
+                name: "Foreign group",
+                position: 0,
+            },
+            {
                 id: "other",
                 name: "Private",
                 user: "other",
-                parent_id: group.id,
+                parent_id: "other-group",
             },
             {
                 id: "missing",

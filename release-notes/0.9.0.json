@@ -189,6 +189,14 @@
         {
             "type": "fix",
             "text": "View cash flow trends, all spending categories and excluded transactions, including months with no income"
+        },
+        {
+            "type": "fix",
+            "text": "Keep accented and standalone categories distinct and preserve historical bank labels and transfer exclusions"
+        },
+        {
+            "type": "fix",
+            "text": "Use your renamed category for new loan repayments and leave them uncategorised if you removed the preset"
         }
     ]
 }

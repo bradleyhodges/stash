@@ -117,6 +117,7 @@ const migrations = [
         "../drizzle/bootstrap/0035-redbark-corrections.sql",
         import.meta.url,
     ),
+    new URL("../drizzle/bootstrap/0036-category-labels.sql", import.meta.url),
 ];
 const legacyLedgerLength = migrations.findIndex((url) =>
     url.pathname.endsWith(`/${sha512LedgerMigration}`),
@@ -329,6 +330,23 @@ export const migrateDatabase = async (client, options = {}) => {
                 options.onProgress?.(++completed, selected.length);
                 continue;
             }
+            // The immutable 0033 backfill folded accented labels together. Retain the original
+            // references transaction-locally for 0036 when upgrading through both in one pass
+            if (
+                name === "0033-categories.sql" &&
+                selected.some(
+                    (entry) => entry.name === "0036-category-labels.sql",
+                )
+            )
+                await client.query(`
+                    CREATE TEMP TABLE original_category_labels ON COMMIT DROP AS
+                    SELECT "user", 'budget' AS kind, source_key AS id, category FROM stash.budget_assignment
+                    UNION ALL SELECT "user", 'rule', id, category FROM stash.transaction_rule
+                    UNION ALL SELECT "user", 'annotation', id, category FROM stash.transaction_annotation;
+                    CREATE TEMP TABLE original_category_order ON COMMIT DROP AS
+                    SELECT "user", category_order FROM stash.budget_editor_state;
+                `);
+
             await client.query(source);
             if (companion) await companion.apply(client);
             if (name === sha512LedgerMigration) {

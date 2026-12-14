@@ -125,7 +125,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 36);
+    assert.equal(manifest.length, 38);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
     assert.ok(
@@ -435,6 +435,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0033-categories.sql",
                 "0034-merchant-contributions-setting.sql",
                 "0035-redbark-corrections.sql",
+                "0036-category-labels.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -687,6 +688,10 @@ test("category upgrade unifies labels, owner defaults, rules and budget order", 
             INSERT INTO stash.redbark_category (user_redbark_id,remote_id,parent_id,payload,observed_at,changed_at)
                 SELECT user_redbark_id,'cat_food',id,'{"name":"🛒  GROCERIES ","parent":"grp_food"}',now(),now()
                 FROM stash.redbark_category WHERE remote_id='grp_food';
+            INSERT INTO stash.redbark_category (user_redbark_id,remote_id,payload,observed_at,changed_at)
+                SELECT id,'standalone','{"name":"Standalone","parent":null}',now(),now() FROM stash.user_redbark;
+            INSERT INTO stash.budget_assignment ("user",source_key,category) VALUES
+                ('owner','budget:accent','Café'),('owner','budget:plain','Caf');
             INSERT INTO stash.transaction_rule ("user",name,pattern,category)
                 VALUES ('owner','Shopping','shop','🛒  GROCERIES ');
             INSERT INTO stash.budget_assignment ("user",source_key,category) VALUES
@@ -740,7 +745,24 @@ test("category upgrade unifies labels, owner defaults, rules and budget order", 
             "Treats and wants",
             "Utilities",
         ]);
-        assert.equal((await names("owner")).length, 31);
+        assert.equal((await names("owner")).length, 34);
+        assert.ok((await names("owner")).includes("Standalone"));
+        assert.deepEqual(
+            (
+                await database.query(
+                    `SELECT category FROM stash.budget_assignment WHERE source_key IN ('budget:accent','budget:plain') ORDER BY source_key`,
+                )
+            ).rows.map((row) => row.category),
+            ["Café", "Caf"],
+        );
+        assert.equal(
+            (
+                await database.query(
+                    `SELECT stash.category_key('  CAFÉ  ') = stash.category_key('Cafe\u0301') AS same`,
+                )
+            ).rows[0].same,
+            true,
+        );
         assert.ok((await names("owner")).includes("Local only"));
         assert.equal(
             (

@@ -248,13 +248,86 @@ test("presets, custom choices, Redbark links and history share an owner catalogu
         );
         await save({
             action: "link",
-            sourceId: moved[0].categories[0].sources[0].id,
+            sourceId: requireRow(
+                moved[0].categories[0].sources.filter(
+                    (source) => source.name === "🧰 NEW supplies",
+                ),
+            ).id,
             categoryId: target.id,
         });
         await save({ action: "delete", id, replacementId: target.id });
         await save({ action: "delete", id: parentId });
         await resource("category", "cat_supplies", remote);
-        assert.equal((await flow()).categories[0].name, "Business");
+        await resource("category", "cat_duplicate", {
+            ...remote,
+            name: "New supplies",
+        });
+        const linked =
+            await sql`select r.remote_id,c.name from stash.redbark_category r
+            left join stash.category c on c.id=r.stash_category_id
+            where r.remote_id in ('cat_supplies','cat_duplicate') order by r.remote_id`;
+        assert.deepEqual(
+            linked.map((row) => [row.remote_id, row.name]),
+            [
+                ["cat_duplicate", "Business"],
+                ["cat_supplies", "Business"],
+            ],
+        );
+        assert.deepEqual(
+            (await flow()).categories.map(({ name, amount }) => [name, amount]),
+            [["Business", 60]],
+        );
+
+        // Archived source labels remain useful for historical transactions without entering the picker
+        await resource("category", "cat_transfer", {
+            ...remote,
+            name: "Transfers",
+            archived: true,
+        });
+        await resource("transaction", "txn_3", {
+            ...payment,
+            category: "cat_hidden",
+        });
+        await resource("transaction", "txn_4", {
+            ...payment,
+            category: "cat_transfer",
+        });
+        const historical = await readTransactionCategoryCatalogue("owner");
+        assert.ok(
+            historical.rows.some(
+                (row) => row.categoryId === null && row.isTransfer,
+            ),
+        );
+        assert.deepEqual(
+            (await flow()).categories.map(({ name, amount }) => [name, amount]),
+            [
+                ["Business", 60],
+                ["Hidden", 30],
+            ],
+        );
+
+        // A root item is selectable on its own until a later page supplies children
+        await resource("category", "cat_root", {
+            ...remote,
+            name: "Root item",
+            parent: null,
+        });
+        const standalone = await readTransactionCategoryCatalogue("owner");
+        assert.ok(
+            standalone.categories.some((row) => row.name === "Root item"),
+        );
+        await resource("category", "cat_child", {
+            ...remote,
+            name: "Child item",
+            parent: "cat_root",
+        });
+        const nested = await readTransactionCategoryCatalogue("owner");
+        assert.ok(
+            nested.categories.some(
+                (row) => row.name === "Child item" && row.group === "Root item",
+            ),
+        );
+        assert.ok(!nested.categories.some((row) => row.name === "Root item"));
         assert.equal(
             (await sql`select category from stash.budget_assignment`)[0]
                 .category,

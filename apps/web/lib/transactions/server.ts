@@ -355,8 +355,12 @@ async function shape(
         const link = links.get(
             JSON.stringify([row.user_redbark_id, row.category_id]),
         );
-        const bank = link && byId.get(link.categoryId);
-        const category = annotation?.category ?? bank?.name ?? "Uncategorised";
+        const bank = link?.categoryId ? byId.get(link.categoryId) : undefined;
+        const category =
+            annotation?.category ??
+            bank?.name ??
+            link?.sourceName ??
+            "Uncategorised";
         const appearance = annotation
             ? byName.get(category.toLowerCase())
             : bank;

@@ -7,7 +7,7 @@ import {
     type LoanSyncedField,
     type WealthCommand,
 } from "@repo/shared/wealth/types";
-import { defaultBudgetCategory } from "../budget/categories";
+import { readDefaultBudgetCategory } from "../budget/calendar-preferences";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
@@ -253,11 +253,18 @@ export const saveLiability = async (
             JSON.stringify(old.synced_fields) !== JSON.stringify(syncedFields))
     )
         await sql`select stash.capture_liability_bank_observations(${savedId})`;
-    if (lender)
+    if (lender) {
+        const category = await readDefaultBudgetCategory(
+            sql,
+            user,
+            "liability",
+        );
+
         await sql`insert into stash.budget_assignment("user",source_key,category,merchant)
-            values(${user},${`liability:${savedId}`},${defaultBudgetCategory("liability")},${lender})
+            values(${user},${`liability:${savedId}`},${category},${lender})
             on conflict("user",source_key) do update set merchant=excluded.merchant,updated_at=now()
             where btrim(budget_assignment.merchant)=''`;
+    }
 
     return savedId;
 };

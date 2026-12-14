@@ -73,6 +73,19 @@ async function main() {
                             balanceSource: "bank",
                         },
                     });
+                // New lender assignments must use renamed presets and respect their removal
+                await sql`update stash.category set name='Repayments' where "user"=${user} and preset='debt-payments'`;
+                for (const expected of ["Repayments", "Uncategorised"]) {
+                    const linked = await account("AUD", "AUD");
+                    await sql`update stash.redbark_account set institution_name='Fixture lender' where id=${linked}`;
+                    const loan = await create(linked);
+                    const [assignment] =
+                        await sql`select category from stash.budget_assignment
+                        where "user"=${user} and source_key=${`liability:${loan.id}`}`;
+                    assert.equal(assignment.category, expected);
+                    await sql`delete from stash.category where "user"=${user} and preset='debt-payments'`;
+                }
+
                 const lowerCase = await account("aud", "aud");
                 const manual = await run({
                     action: "liability.create",

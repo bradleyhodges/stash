@@ -86,7 +86,7 @@ export const readCashFlow = async (
                 sql`
             select t.id,t.user_redbark_id,t.account_id,t.date,t.description,t.merchant_name,t.merchant_id,t.amount,t.currency,t.status,t.observed_at,
                 json_build_object('name',a.name,'nickname',a.nickname) as redbark_account,
-                case when c.id is null then null else json_build_object('name',local.name,'deleted_at',c.deleted_at) end as redbark_category,
+                case when c.id is null then null else json_build_object('name',coalesce(local.name,c.name),'deleted_at',c.deleted_at) end as redbark_category,
                 c.deleted_at is null and c.name ilike '%transfer%' as source_transfer,
                 case when m.id is null then null else json_build_object('merchant_name',m.merchant_name,'identity',m.identity) end as merchant
             from stash.redbark_transaction t
