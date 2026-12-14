@@ -6,6 +6,7 @@ import {
     type EventHint,
     type Metric,
     metrics,
+    type Options,
     type StreamedSpanJSON,
     type Transport,
 } from "@sentry/core";
@@ -24,9 +25,11 @@ export interface Destination {
 
 export type Diagnostics = Destination & Preferences;
 
-type ReadPreferences = () => Promise<Preferences | null>;
+type ReadPreferences = (signal: AbortSignal) => Promise<Preferences | null>;
 
 type Delivery = (url: string, init: RequestInit) => Promise<Response>;
+
+export const DISABLED: Preferences = { issues: false, telemetry: false };
 
 const OPERATION =
     /^(?:pageload|navigation|http\.(?:server|client)|db(?:\.sql\.query)?|ui\.render|function|resource\.(?:script|css)|job\.run|request\.handler|nextjs\.request)$/;
@@ -39,6 +42,27 @@ const PERFORMANCE_FIELDS = new Set([
     "app.runtime",
 ]);
 
+export type CommonSentryOptions = Destination &
+    Required<
+        Pick<
+            Options,
+            | "beforeSendMetric"
+            | "beforeSendSpan"
+            | "dataCollection"
+            | "maxBreadcrumbs"
+            | "sendClientReports"
+            | "tracePropagationTargets"
+            | "transport"
+        >
+    > & {
+        profileLifecycle: "trace";
+        profileSessionSampleRate: number;
+        enableLogs: false;
+        sendDefaultPii: false;
+        beforeSend: (event: ErrorEvent, hint: EventHint) => ErrorEvent | null;
+        tracesSampler: (context: { name: string }) => number;
+    };
+
 /** Configure only exception reports and sampled performance data for this process or page. */
 export const getCommonSentryOptions = (
     destination: Destination,
@@ -46,9 +70,9 @@ export const getCommonSentryOptions = (
     current: () => Preferences,
     read: ReadPreferences,
     deliver: Delivery,
-) => ({
+): CommonSentryOptions => ({
     ...destination,
-    profileLifecycle: "trace" as const,
+    profileLifecycle: "trace",
     profileSessionSampleRate:
         destination.environment === "development" ? 1 : 0.1,
     enableLogs: false,
@@ -137,6 +161,29 @@ export const getCommonSentryOptions = (
             : null,
 });
 
+/**
+ * Deny both channels if a permission read fails or outlasts its deadline.
+ *
+ * @param read - Reads the effective settings with cancellation where supported.
+ * @param signal - The delivery deadline, or a shorter limit for standalone policy reads.
+ *
+ * @returns The current permissions or a disabled policy while settings are unavailable.
+ */
+export const readPreferences = (
+    read: ReadPreferences,
+    signal: AbortSignal = AbortSignal.timeout(3000),
+): Promise<Preferences> =>
+    new Promise((resolve) => {
+        // Release the caller even when a database driver is still processing cancellation
+        const decline = (): void => resolve(DISABLED);
+        if (signal.aborted) return decline();
+
+        signal.addEventListener("abort", decline, { once: true });
+        read(signal)
+            .then((permissions) => resolve(permissions ?? DISABLED), decline)
+            .finally(() => signal.removeEventListener("abort", decline));
+    });
+
 /** Recheck permissions inside the SDK queue, including for buffered spans and profile chunks. */
 const reportingTransport = (
     options: BaseTransportOptions,
@@ -146,8 +193,10 @@ const reportingTransport = (
     // Keep the SDK's rate limiting and bounded flush behaviour for each independent channel
     const channel = (key: keyof Preferences): Transport =>
         createTransport({ ...options, bufferSize: 8 }, async ({ body }) => {
-            const preferences = await read();
-            if (!preferences?.[key]) return {};
+            // One deadline covers both the fresh permission check and the outbound request
+            const signal = AbortSignal.timeout(10_000);
+            const preferences = await readPreferences(read, signal);
+            if (signal.aborted || !preferences[key]) return {};
 
             const response = await deliver(options.url, {
                 method: "POST",
@@ -156,7 +205,7 @@ const reportingTransport = (
                 referrerPolicy: "no-referrer",
                 redirect: "error",
                 cache: "no-store",
-                signal: AbortSignal.timeout(10_000),
+                signal,
             });
             await response.body?.cancel();
 

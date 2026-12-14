@@ -107,7 +107,8 @@ RUN chmod 755 /entrypoint.sh
 
 # Create data directories and set ownership
 RUN mkdir -p /data /data/storage /data/application /data/backups \
-    && chown -R node:node /data
+    && chown -R node:node /data \
+    && install -d -m 0700 -o node -g node /logs
 
 # Build arguments for version info
 ARG APP_VERSION=0.9.0
@@ -154,7 +155,11 @@ EXPOSE 6350
 # Set stop signal and healthcheck
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
-    CMD ["gosu", "node:node", "node", "/app/docker/healthcheck.mjs"]
+    CMD if [ "$(id -u)" = "0" ]; then \
+            exec gosu node:node node /app/docker/healthcheck.mjs; \
+        else \
+            exec node /app/docker/healthcheck.mjs; \
+        fi
 
 # OCI image labels for container registries and tools like Renovate
 LABEL org.opencontainers.image.source="https://github.com/bradleyhodges/stash" \

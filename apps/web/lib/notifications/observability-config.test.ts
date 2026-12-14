@@ -21,14 +21,45 @@ vi.mock("@sentry/profiling-node", () => ({
 
 import { initializeSentry } from "@repo/observability/client";
 import {
+    type CommonSentryOptions,
+    getCommonSentryOptions,
+} from "@repo/observability/config";
+import {
     browserDiagnostics,
     serverOptions,
 } from "@repo/observability/instrumentation";
 import { applicationIssue, expectedFailure } from "@repo/observability/issues";
 
 const DSN = `https://${"a".repeat(32)}@o1.ingest.us.sentry.io/1`;
+const DESTINATION = {
+    dsn: DSN,
+    release: "stash-app@local",
+    environment: "development",
+} as const;
+
+/** Send a projected issue directly through the SDK queue to exercise its final permission check. */
+const sendIssue = async (
+    transport: ReturnType<CommonSentryOptions["transport"]>,
+): Promise<void> => {
+    await transport.send([
+        { event_id: "1", sent_at: "" },
+        [
+            [
+                { type: "event" },
+                {
+                    exception: {
+                        values: [
+                            { value: "Unexpected Stash application error" },
+                        ],
+                    },
+                },
+            ],
+        ],
+    ]);
+};
 
 afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.resetAllMocks();
@@ -56,7 +87,9 @@ describe("instance diagnostics", () => {
         expect(options?.profileLifecycle).toBe("trace");
         expect(options?.profileSessionSampleRate).toBe(1);
         expect(options?.tracesSampler({ name: "GET /health" })).toBe(0);
-        expect(options?.tracesSampler({ name: "GET /api/wealth" })).toBe(1);
+        await vi.waitFor(() =>
+            expect(options?.tracesSampler({ name: "GET /api/wealth" })).toBe(1),
+        );
         expect(options).not.toHaveProperty("tunnel");
 
         const transport = options?.transport({
@@ -97,6 +130,174 @@ describe("instance diagnostics", () => {
         expect(mocks.fetch).toHaveBeenCalledOnce();
     });
 
+    it("starts without a policy, bounds a stalled read and recovers on later activity", async () => {
+        vi.stubEnv("NODE_ENV", "development");
+        vi.stubEnv("STASH_SENTRY_APP_DSN", DSN);
+        const deadline = new AbortController();
+        vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+        const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+        mocks.config
+            .mockReturnValueOnce(new Promise(() => {}))
+            .mockResolvedValue({
+                is_automatic_issue_reporting_enabled: true,
+                is_anonymous_telemetry_enabled: true,
+            });
+
+        // Readiness must not wait for the first query to acquire a connection
+        const options = await serverOptions("web");
+        expect(options?.tracesSampler({ name: "GET /api/wealth" })).toBe(0);
+        await vi.waitFor(() =>
+            expect(mocks.config).toHaveBeenCalledWith(deadline.signal),
+        );
+
+        // A hung reader must release the shared refresh so a subsequent request can resample
+        deadline.abort();
+        await options?.beforeSend({ type: undefined }, {});
+        clock.mockReturnValue(6000);
+        await vi.waitFor(() =>
+            expect(options?.tracesSampler({ name: "GET /api/wealth" })).toBe(1),
+        );
+    });
+
+    it("reads fresh permission for delivery after a save even while older sampling is pending", async () => {
+        vi.stubEnv("NODE_ENV", "development");
+        vi.stubEnv("STASH_SENTRY_APP_DSN", DSN);
+        const enabled = {
+            is_automatic_issue_reporting_enabled: true,
+            is_anonymous_telemetry_enabled: false,
+        };
+        mocks.config.mockResolvedValue(enabled);
+        const options = await serverOptions("web");
+        if (!options) throw new Error("Expected configured server options");
+        const transport = options.transport({
+            url: "https://example.invalid",
+            recordDroppedEvent: vi.fn(),
+        });
+        mocks.fetch.mockResolvedValue(new Response(null));
+        await options.beforeSend({ type: undefined }, {});
+
+        // Hold a read that observed the old setting, then simulate an opt-out in the other process
+        let resolvePrior: ((settings: typeof enabled) => void) | undefined;
+        const prior = new Promise<typeof enabled>((resolve) => {
+            resolvePrior = resolve;
+        });
+        mocks.config.mockClear().mockReturnValueOnce(prior);
+        const pending = options.beforeSend({ type: undefined }, {});
+        await vi.waitFor(() => expect(mocks.config).toHaveBeenCalledOnce());
+        mocks.config.mockResolvedValue({
+            ...enabled,
+            is_automatic_issue_reporting_enabled: false,
+        });
+
+        const delivery = sendIssue(transport);
+        resolvePrior?.(enabled);
+        await Promise.all([pending, delivery]);
+        expect(mocks.config).toHaveBeenCalledTimes(2);
+        expect(mocks.fetch).not.toHaveBeenCalled();
+    });
+
+    it("shares one delivery deadline across policy and POST and frees stalled queue slots", async () => {
+        const allowed = { issues: true, telemetry: false };
+        const read = vi
+            .fn()
+            .mockReturnValueOnce(new Promise(() => {}))
+            .mockResolvedValue(allowed);
+        const options = getCommonSentryOptions(
+            DESTINATION,
+            "web",
+            () => allowed,
+            read,
+            mocks.fetch,
+        );
+        const transport = options.transport({
+            url: "https://example.invalid",
+            recordDroppedEvent: vi.fn(),
+        });
+        const stalled = new AbortController();
+        const successful = new AbortController();
+        const timeout = vi
+            .spyOn(AbortSignal, "timeout")
+            .mockReturnValueOnce(stalled.signal)
+            .mockReturnValueOnce(successful.signal);
+        mocks.fetch.mockResolvedValue(new Response(null));
+
+        const delivery = sendIssue(transport);
+        expect(timeout).toHaveBeenCalledWith(10_000);
+        expect(read).toHaveBeenCalledWith(stalled.signal);
+        stalled.abort();
+        await delivery;
+        expect(await transport.flush(100)).toBe(true);
+        expect(mocks.fetch).not.toHaveBeenCalled();
+
+        await sendIssue(transport);
+        expect(read).toHaveBeenLastCalledWith(successful.signal);
+        expect(mocks.fetch).toHaveBeenCalledWith(
+            "https://example.invalid",
+            expect.objectContaining({
+                method: "POST",
+                signal: successful.signal,
+            }),
+        );
+    });
+
+    it("recovers initial and delivery policy timeouts on browser activity without bypassing opt-outs", async () => {
+        const browser = new EventTarget();
+        vi.stubGlobal("window", browser);
+        const policy = { ...DESTINATION, issues: true, telemetry: false };
+        const fetcher = vi
+            .fn()
+            .mockRejectedValueOnce(new Error("offline"))
+            .mockResolvedValueOnce(Response.json(policy))
+            .mockRejectedValueOnce(new Error("timeout"))
+            .mockResolvedValueOnce(Response.json(policy))
+            .mockResolvedValueOnce(Response.json(policy))
+            .mockResolvedValueOnce(new Response(null))
+            .mockResolvedValueOnce(Response.json(null));
+        vi.stubGlobal("fetch", fetcher);
+
+        // Recover without a reload even when no SDK was installed on the initial page load
+        await initializeSentry();
+        expect(mocks.init).not.toHaveBeenCalled();
+        browser.dispatchEvent(new Event("online"));
+        await vi.waitFor(() => expect(mocks.init).toHaveBeenCalledOnce());
+        const options: CommonSentryOptions = mocks.init.mock.calls[0]?.[0];
+        const transport = options.transport({
+            url: "https://example.invalid",
+            recordDroppedEvent: vi.fn(),
+        });
+        const event = {
+            type: undefined,
+            exception: {
+                values: [
+                    {
+                        stacktrace: {
+                            frames: [
+                                { filename: "/_next/static/chunks/app.js" },
+                            ],
+                        },
+                    },
+                ],
+            },
+        };
+        expect(options.beforeSend(event, {})).not.toBeNull();
+        await sendIssue(transport);
+        expect(options.beforeSend(event, {})).toBeNull();
+
+        // The first issue after recovery can be delivered, but a subsequent revocation stops the next one
+        browser.dispatchEvent(new Event("focus"));
+        await vi.waitFor(() =>
+            expect(options.beforeSend(event, {})).not.toBeNull(),
+        );
+        await sendIssue(transport);
+        await sendIssue(transport);
+        expect(mocks.init).toHaveBeenCalledOnce();
+        expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+            ...Array(5).fill("/_core/diagnostics"),
+            "https://example.invalid",
+            "/_core/diagnostics",
+        ]);
+    });
+
     it("omits session replay and checks the current policy before direct browser delivery", async () => {
         const policy = {
             dsn: DSN,
@@ -122,21 +323,7 @@ describe("instance diagnostics", () => {
             url: "https://example.invalid",
             recordDroppedEvent: vi.fn(),
         });
-        await transport.send([
-            { event_id: "1", sent_at: "" },
-            [
-                [
-                    { type: "event" },
-                    {
-                        exception: {
-                            values: [
-                                { value: "Unexpected Stash application error" },
-                            ],
-                        },
-                    },
-                ],
-            ],
-        ]);
+        await sendIssue(transport);
         expect(fetcher.mock.calls.map(([url]) => url)).toEqual(
             Array(3).fill("/_core/diagnostics"),
         );

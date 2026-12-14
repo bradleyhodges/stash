@@ -506,6 +506,65 @@ test("instance configuration protects credentials and serializes administrator c
                 });
             },
         );
+        await context.test(
+            "diagnostic reads apply only strict reporting overrides when the saved resolver is disabled",
+            async () => {
+                // Empty DNS overrides are valid because the saved instance uses the system resolver
+                await sql`update stash.instance_config set is_network_use_custom_dns_resolver=false`;
+                const overrides = {
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_PRIMARY: "",
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_SECONDARY: "",
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_PRIMARY: "",
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_SECONDARY: "",
+                    STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED: "false",
+                    STASH_IS_ANONYMOUS_TELEMETRY_ENABLED: "true",
+                };
+                Object.assign(process.env, overrides);
+
+                try {
+                    const { values } = await readInstanceConfig("config-admin");
+                    assert.equal(
+                        values.is_network_use_custom_dns_resolver,
+                        false,
+                    );
+                    assert.deepEqual(await readDiagnosticSettings(), {
+                        is_automatic_issue_reporting_enabled: false,
+                        is_anonymous_telemetry_enabled: true,
+                    });
+
+                    // An ambiguous switch must never grant permission to send
+                    process.env.STASH_IS_ANONYMOUS_TELEMETRY_ENABLED = "yes";
+                    await assert.rejects(
+                        readDiagnosticSettings(),
+                        hasStatus(503),
+                    );
+                } finally {
+                    for (const name of Object.keys(overrides))
+                        delete process.env[name];
+                }
+            },
+        );
+
+        await context.test(
+            "the reporting deadline cancels a blocked policy query and later reads can recover",
+            async () => {
+                // Simulate a migration holding the settings table while diagnostics starts up
+                await sql.begin(async (connection) => {
+                    await connection`lock table stash.instance_config in access exclusive mode`;
+                    await assert.rejects(
+                        readDiagnosticSettings(AbortSignal.timeout(100)),
+                        { code: "57014" },
+                    );
+                });
+
+                // The cancelled operation must not poison the shared connection pool
+                assert.equal(
+                    (await readDiagnosticSettings())
+                        .is_automatic_issue_reporting_enabled,
+                    true,
+                );
+            },
+        );
     } finally {
         await closeDatabase();
         await database?.end();

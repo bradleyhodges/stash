@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { encode } from "next-auth/jwt";
 import pg from "pg";
 
@@ -48,14 +49,21 @@ test("compiled core registers all services and runs domain jobs without provider
     const origin = `http://127.0.0.1:${port}`;
     const secret = randomBytes(32).toString("hex");
     const directory = await mkdtemp(join(tmpdir(), "stash-jobs-runtime-"));
+
+    // Run outside the checkout so Core cannot reload local overrides from apps/server/.env
+    const entrypoint = fileURLToPath(
+        new URL("../../dist/index.js", import.meta.url),
+    );
     const child = spawn(
         process.execPath,
-        ["--conditions=react-server", "dist/index.js"],
+        ["--conditions=react-server", entrypoint],
         {
-            cwd: new URL("../../", import.meta.url),
+            cwd: directory,
             windowsHide: true,
             env: {
                 ...process.env,
+                // Let the database control both contribution states regardless of the parent environment
+                STASH_MERCHANT_CONTRIBUTIONS_ENABLED: undefined,
                 DATABASE_URL: url.href,
                 MIGRATION_DATABASE_URL: url.href,
                 STASH_ENCRYPTION_KEY: randomBytes(32).toString("hex"),

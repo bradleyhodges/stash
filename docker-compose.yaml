@@ -1,5 +1,6 @@
 # Set the four secrets below in .env (use a different random hex value for each).
-# Docker-managed volumes retain all data across image updates and container replacement.
+# Replace the bind mount paths below. When running as a non-root user, grant that user
+# write access to both the data and logs directories before starting Stash.
 services:
     stash:
         image: ghcr.io/bradleyhodges/stash:alpha

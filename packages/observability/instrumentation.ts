@@ -1,15 +1,21 @@
 import "server-only";
 
 import { configuredFetch } from "@repo/network";
-import { suppressTracing } from "@sentry/core";
 import {
+    type ErrorEvent,
+    type EventHint,
+    type Integration,
+    suppressTracing,
+} from "@sentry/core";
+import {
+    type CommonSentryOptions,
     type Destination,
+    DISABLED,
     type Diagnostics,
     getCommonSentryOptions,
     type Preferences,
+    readPreferences,
 } from "./config";
-
-const DISABLED = { issues: false, telemetry: false };
 
 /** Require an explicit local DSN or a release admitted by the container supervisor. */
 export const destinationFor = (app: "app" | "core"): Destination | null => {
@@ -42,22 +48,23 @@ export const destinationFor = (app: "app" | "core"): Destination | null => {
     };
 };
 
-/** Fail closed while the database is unavailable or still migrating. */
-const preferences = async (): Promise<Preferences> => {
-    try {
-        // Avoid opening the database or loading encryption keys for unconfigured builds
-        const { readDiagnosticSettings } = await import(
-            "@repo/database/instance-config"
-        );
-        const settings = await suppressTracing(() => readDiagnosticSettings());
-        return {
-            issues: settings.is_automatic_issue_reporting_enabled,
-            telemetry: settings.is_anonymous_telemetry_enabled,
-        };
-    } catch {
-        // Never let diagnostics interfere with startup, recovery or local logging
-        return DISABLED;
-    }
+/** Read the current permissions without tracing or caching the database query. */
+const preferences = async (signal: AbortSignal): Promise<Preferences> => {
+    // Avoid opening the database or loading encryption keys for unconfigured builds
+    const { readDiagnosticSettings } = await import(
+        "@repo/database/instance-config"
+    );
+
+    // A slow module load can consume the budget before a query even starts
+    signal.throwIfAborted();
+    const settings = await suppressTracing(() =>
+        readDiagnosticSettings(signal),
+    );
+
+    return {
+        issues: settings.is_automatic_issue_reporting_enabled,
+        telemetry: settings.is_anonymous_telemetry_enabled,
+    };
 };
 
 /** Return only the browser's public ingestion key, build identifiers and effective flags. */
@@ -65,14 +72,24 @@ export const browserDiagnostics = async (): Promise<Diagnostics | null> => {
     const destination = destinationFor("app");
     if (!destination) return null;
 
-    const permissions = await preferences();
+    const permissions = await readPreferences(preferences);
     if (!permissions.issues && !permissions.telemetry) return null;
 
     return { ...destination, ...permissions };
 };
 
-/** Initialise server sampling without polling a database that could be in recovery. */
-export const serverOptions = async (runtime: "web" | "core") => {
+type ServerOptions = Omit<CommonSentryOptions, "beforeSend"> & {
+    integrations: Integration[];
+    beforeSend: (
+        event: ErrorEvent,
+        hint: EventHint,
+    ) => Promise<ErrorEvent | null>;
+};
+
+/** Initialise server sampling without blocking readiness on instance settings. */
+export const serverOptions = async (
+    runtime: "web" | "core",
+): Promise<ServerOptions | null> => {
     const destination = destinationFor(runtime === "web" ? "app" : "core");
     if (!destination) return null;
 
@@ -80,9 +97,9 @@ export const serverOptions = async (runtime: "web" | "core") => {
     let nextRefresh = 0;
     let pending: Promise<Preferences> | undefined;
 
-    /** Deduplicate concurrent permission reads, including those started by tracing hooks. */
+    /** Share a bounded policy read only for local sampling and error filtering. */
     const refresh = (): Promise<Preferences> => {
-        pending ??= preferences().then((settings) => {
+        pending ??= readPreferences(preferences).then((settings) => {
             latest = settings;
             nextRefresh = Date.now() + 5000;
             pending = undefined;
@@ -97,17 +114,20 @@ export const serverOptions = async (runtime: "web" | "core") => {
         return latest;
     };
 
-    await refresh();
+    // Start disabled while the initial read runs independently of application startup
+    void refresh();
+
+    // Each delivery must see opt-outs committed since a pending sampling read began
     const options = getCommonSentryOptions(
         destination,
         runtime,
         current,
-        refresh,
+        preferences,
         (url, init) => suppressTracing(() => configuredFetch(url, init)),
     );
 
     // A missing native binary on an unsupported development platform must not stop Stash
-    const integrations = [];
+    const integrations: Integration[] = [];
     if (process.env.STASH_IS_ANONYMOUS_TELEMETRY_ENABLED !== "false") {
         try {
             const { nodeProfilingIntegration } = await import(
@@ -125,9 +145,13 @@ export const serverOptions = async (runtime: "web" | "core") => {
         ...options,
         integrations,
         // A failure may be the first activity after an idle period
-        beforeSend: async (...args: Parameters<typeof options.beforeSend>) => {
+        beforeSend: async (
+            event: ErrorEvent,
+            hint: EventHint,
+        ): Promise<ErrorEvent | null> => {
             await refresh();
-            return options.beforeSend(...args);
+
+            return options.beforeSend(event, hint);
         },
     };
 };

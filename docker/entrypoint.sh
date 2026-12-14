@@ -3,10 +3,12 @@ set -e
 
 # Initialise bind-mounted storage before dropping privileges.
 if [ "$(id -u)" = "0" ]; then
-  if [ "$(stat -c '%u' /data)" = "0" ]; then
-    chmod 0700 /data
-    chown node:node /data
-  fi
+  for directory in /data /logs; do
+    if [ "$(stat -c '%u' "$directory")" = "0" ] && [ -w "$directory" ]; then
+      chmod 0700 "$directory"
+      chown node:node "$directory"
+    fi
+  done
 
   # Re-execute the entrypoint as the unprivileged application user.
   exec gosu node:node "$0" "$@"

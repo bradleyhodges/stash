@@ -122,27 +122,38 @@ type DiagnosticSettings = Pick<
     "is_automatic_issue_reporting_enabled" | "is_anonymous_telemetry_enabled"
 >;
 
-/** Read committed permissions across processes without caching or decrypting provider keys. */
-export const readDiagnosticSettings = async (): Promise<DiagnosticSettings> => {
+/**
+ * Read committed permissions across processes without caching or decrypting provider keys.
+ *
+ * @param signal - Cancels queued or running queries when the reporting deadline expires.
+ *
+ * @returns Both reporting switches with their deployment overrides applied.
+ *
+ * @throws {InstanceConfigError} If the row is missing or a reporting override is invalid.
+ */
+export const readDiagnosticSettings = async (
+    signal?: AbortSignal,
+): Promise<DiagnosticSettings> => {
     // An opt-out in web must also stop core and previously opened browser tabs
     const [row] = await transactionClient()<DiagnosticSettings[]>`
         select is_automatic_issue_reporting_enabled, is_anonymous_telemetry_enabled
         from stash.instance_config where singleton
-    `;
+    `.signal(signal);
     if (!row)
         throw new InstanceConfigError("Instance configuration is missing", 503);
 
-    // Use the same strict boolean overrides as the administrator settings form
-    const effective = applyEnvironmentOverrides(
-        instanceConfigFields.parse(row),
-    );
+    // Only these two columns are present, so full validation would apply unrelated defaults
+    for (const key of [
+        "is_automatic_issue_reporting_enabled",
+        "is_anonymous_telemetry_enabled",
+    ] as const) {
+        const name = configEnvironmentName(key);
+        const override = process.env[name];
+        if (override !== undefined)
+            row[key] = parseBooleanOverride(name, override);
+    }
 
-    return {
-        is_automatic_issue_reporting_enabled:
-            effective.is_automatic_issue_reporting_enabled,
-        is_anonymous_telemetry_enabled:
-            effective.is_anonymous_telemetry_enabled,
-    };
+    return row;
 };
 
 /** Administrator-only, shaped settings response that never includes credential values. */

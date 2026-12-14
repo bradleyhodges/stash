@@ -153,6 +153,14 @@
         {
             "type": "improved",
             "text": "Redesigned the Bills calendar to make it easier to see your upcoming income and spending"
+        },
+        {
+            "type": "fix",
+            "text": "Run Docker health checks as a non-root user and initialise writable log directories on startup"
+        },
+        {
+            "type": "fix",
+            "text": "Recheck your diagnostics choices before sending and resume reporting after a temporary connection failure"
         }
     ]
 }
