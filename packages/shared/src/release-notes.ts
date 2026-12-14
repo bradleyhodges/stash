@@ -66,6 +66,8 @@ export type ReleaseHighlight = z.infer<typeof releaseHighlightSchema>;
 
 export const releaseNotesFileSchema = z
     .strictObject({
+        // Allow editors to resolve the local schema without relaxing unknown field checks
+        $schema: z.string().min(1).optional(),
         version: z.string().regex(/^\d+\.\d+\.\d+$/),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         headline: z.string().min(1).max(80).optional(),

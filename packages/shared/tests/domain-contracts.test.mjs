@@ -57,3 +57,34 @@ test("the package root resolves its existing public exports", async () => {
     const shared = await import("@repo/shared");
     assert.ok(Array.isArray(shared.RESTORE_PHASES));
 });
+
+test("release notes accept the editor schema link and keep strict field checks", async () => {
+    const { releaseNotesFileSchema, RELEASE_CHANGE_TYPES } = await import(
+        "../src/release-notes.ts"
+    );
+    const schema = JSON.parse(
+        await readFile(
+            new URL("../../release-notes/schema.json", PACKAGE_ROOT),
+            "utf8",
+        ),
+    );
+
+    // Keep editor suggestions in the same order as the rendered release sections
+    assert.deepEqual(
+        schema.definitions.change.properties.type.enum,
+        RELEASE_CHANGE_TYPES,
+    );
+
+    const notes = {
+        version: "1.2.1",
+        date: "2026-12-09",
+        changes: [{ type: "fix", text: "Keep the selected payee" }],
+    };
+    const linked = { $schema: "./schema.json", ...notes };
+
+    assert.ok(releaseNotesFileSchema.safeParse(notes).success);
+    assert.ok(releaseNotesFileSchema.safeParse(linked).success);
+    assert.ok(
+        !releaseNotesFileSchema.safeParse({ ...linked, typo: true }).success,
+    );
+});
