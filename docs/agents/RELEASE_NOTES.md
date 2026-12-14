@@ -37,13 +37,15 @@ inclusion criterion takes precedence.
 All paths are relative to the repository root.
 
 1. Read the `version` property from the root `package.json`.
-2. Resolve the release notes path as `release-notes/<version>.json`, using
-   the exact value of the `version` property, including any pre-release
-   identifiers.
+2. Use the base version returned by `getBaseVersion` in
+   `packages/shared/src/release-version.ts` for both the filename and stored
+   `version`. For example, `1.2.0-rc.1` uses `release-notes/1.2.0.json` and
+   `"version": "1.2.0"`.
 3. Read `release-notes/schema.json` to determine the required structure,
    permitted values, and validation constraints.
 4. If the release notes file exists, read its contents before modifying it.
-   Otherwise, create it using the following template, replacing `<version>`
+   If it is published, follow the post-release procedure below. Otherwise,
+   create a missing file using the following template, replacing `<version>`
    with the resolved application version.
 
 ```json
@@ -54,6 +56,18 @@ All paths are relative to the repository root.
     "changes": []
 }
 ```
+
+## After publication
+
+When the root version still points to published notes, append entries to
+`docs/unreleased.json` in the same commit as the change. Create it as a JSON
+array if needed. Validate each entry against `#/definitions/change` in
+`release-notes/schema.json`. Keep the published file and root version intact.
+
+When a new root version is set or the release preview confirms the next
+version, move the pending entries into that version's draft. Check for
+duplicates, remove the transferred entries and delete the empty pending file
+in the same commit. Verify the draft before publishing.
 
 ## Writing entries
 
@@ -87,19 +101,21 @@ Agents MUST NOT:
   schema validation.
 
 If the application version cannot be determined, the schema cannot be read,
-the target release notes are already published, or an existing release notes
-file is invalid, stop and report the blocker before committing.
+or an existing release notes file is invalid, stop and report the blocker
+before committing.
 
 ## Verification
 
-Before committing, agents MUST verify that:
+For pending entries, verify the array and each entry as described above,
+check for duplicates and stage the file with the implementation. For a
+versioned draft, agents MUST verify the following before committing.
 
 - Every qualifying change is represented in the current version's release
   notes.
 - The release notes file contains valid JSON and conforms to
   `release-notes/schema.json`.
-- The filename and `version` property match the exact application version
-  declared in the root `package.json`.
+- The filename and `version` property match the base version from
+  `package.json` or the confirmed release preview during release preparation.
 - The `published` property remains `false`.
 - No duplicate entries or unrelated modifications have been introduced.
 - The release notes changes are staged alongside the corresponding

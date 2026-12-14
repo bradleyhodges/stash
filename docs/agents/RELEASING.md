@@ -9,6 +9,8 @@ release version, changelog and tag history.
 1. In GitHub Actions, run **Publish Stash release** on `stable` with **Preview the next
    version and release notes** enabled. Review the proposed version, then add
    and register its approved JSON notes in the `release-notes/` catalogue.
+   Include any pending entries from `docs/unreleased.json` following the
+   [post-release procedure](./RELEASE_NOTES.md#after-publication).
    Set `published` to `false` and omit `date`. Run
    the preview again to review the rendered notes before publishing.
 2. When ready to ship, dispatch the same workflow on `stable` with preview
