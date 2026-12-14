@@ -64,6 +64,7 @@ export const MerchantCorrectionSearchStep = ({
         >
             <form
                 className="flex items-end gap-2"
+                key="search-form"
                 onSubmit={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -95,13 +96,17 @@ export const MerchantCorrectionSearchStep = ({
             </form>
 
             {search.isError && (
-                <p role="alert">
+                <p role="alert" key="search-error">
                     Merchant search is unavailable. Try searching again.
                 </p>
             )}
 
             {search.data?.communityUnavailable && (
-                <p role="status" className="text-muted-foreground">
+                <p
+                    role="status"
+                    className="text-muted-foreground"
+                    key="search-community-unavailable"
+                >
                     Community search is unavailable. Saved merchants are still
                     available.
                 </p>
@@ -147,7 +152,10 @@ export const MerchantCorrectionSearchStep = ({
             )}
 
             {active && !undone && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-kumo-line p-3">
+                <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-kumo-line p-3"
+                    key="search-active-merchant-correction"
+                >
                     <p className="font-medium">
                         Your saved merchant correction
                     </p>

@@ -22,6 +22,7 @@ export const MerchantCorrectionSearchResults = ({
         return (
             <p
                 role="status"
+                key="search-results-empty"
                 className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-kumo-line bg-kumo-tint/60 px-3 py-6 text-muted-foreground"
             >
                 <IconBuildingFactory stroke={2} />
@@ -34,7 +35,10 @@ export const MerchantCorrectionSearchResults = ({
         );
 
     return (
-        <ul className="divide-y divide-kumo-line rounded-lg border border-kumo-line">
+        <ul
+            className="divide-y divide-kumo-line rounded-lg border border-kumo-line"
+            key="search-results-list"
+        >
             {merchants.map((option) => (
                 <li key={`${option.source}-${option.id}`}>
                     <button

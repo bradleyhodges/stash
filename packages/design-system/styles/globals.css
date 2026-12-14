@@ -250,6 +250,8 @@
     --color-legend-muted: var(--legend-muted);
     --color-legend-foreground: var(--legend-foreground);
     --color-legend: var(--legend);
+    --color-invert-foreground: var(--invert-foreground);
+    --color-invert: var(--invert);
 }
 
 /* Typography plugin */
@@ -914,6 +916,15 @@
     --chart-marker-badge-foreground: oklch(0.84 0 0);
     --chart-segment-background: oklch(0.756 0 0 / 0.06);
     --chart-segment-line: oklch(0.5 0 0 / 0.25);
+    --destructive-foreground: var(--color-red-800);
+    --success: var(--color-emerald-500);
+    --success-foreground: var(--color-emerald-900);
+    --info: var(--color-violet-500);
+    --info-foreground: var(--color-violet-900);
+    --warning: var(--color-yellow-500);
+    --warning-foreground: var(--color-yellow-900);
+    --invert: var(--color-zinc-900);
+    --invert-foreground: var(--color-zinc-50);
 }
 
 .dark {
@@ -964,4 +975,13 @@
     --chart-marker-badge-foreground: oklch(0.15 0 0);
     --chart-segment-background: oklch(0.41 0.0127 248.14 / 0.25);
     --chart-segment-line: oklch(1 0 0 / 0.25);
+    --destructive-foreground: var(--color-red-600);
+    --success: var(--color-emerald-500);
+    --success-foreground: var(--color-emerald-600);
+    --info: var(--color-violet-500);
+    --info-foreground: var(--color-violet-600);
+    --warning: var(--color-yellow-500);
+    --warning-foreground: var(--color-yellow-600);
+    --invert: var(--color-zinc-700);
+    --invert-foreground: var(--color-zinc-50);
 }

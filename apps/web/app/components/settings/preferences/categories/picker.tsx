@@ -9,7 +9,7 @@ import {
 } from "@repo/design-system/components/popover";
 import { cn } from "@repo/design-system/lib/utils";
 import type { CategoryItem } from "@repo/shared/transactions/categories";
-import { IconChevronDown, IconCircleOff, IconTag } from "@tabler/icons-react";
+import { IconChevronDown, IconEraser, IconTag } from "@tabler/icons-react";
 import { type ReactElement, useState } from "react";
 import { CategoryIcon } from "../../../wealth/shared/category-icon";
 import { SYMBOL_SECTIONS } from "./symbols";
@@ -115,7 +115,7 @@ export const IconPicker = ({
                         variant="ghost"
                         size="sm"
                         type="button"
-                        icon={IconCircleOff}
+                        icon={IconEraser}
                         className="ml-auto h-8 text-sm"
                         onClick={() => choose(null, null)}
                     >
@@ -166,6 +166,7 @@ export const IconPicker = ({
                                             <CategoryIcon
                                                 category={{ tablerIcon, icon }}
                                                 className="size-5"
+                                                stroke={2}
                                             />
                                         </button>
                                     );

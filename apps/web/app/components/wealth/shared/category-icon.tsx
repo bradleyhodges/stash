@@ -199,9 +199,11 @@ type CategoryAppearance = {
 export const CategoryIcon = ({
     category,
     className,
+    stroke = 2.4,
 }: {
     category?: CategoryAppearance;
     className?: string;
+    stroke?: number;
 }): ReactElement | null => {
     if (!category) return null;
     const { colour, icon, tablerIcon } = category;
@@ -213,7 +215,8 @@ export const CategoryIcon = ({
         return (
             <IconComponent
                 aria-hidden="true"
-                className={cn("size-4 shrink-0", className)}
+                className={cn("size-3.75 shrink-0", className)}
+                stroke={stroke}
                 style={{ color: colour ?? undefined }}
             />
         );
@@ -224,7 +227,7 @@ export const CategoryIcon = ({
             <span
                 aria-hidden="true"
                 className={cn(
-                    "inline-flex size-4 shrink-0 items-center justify-center leading-none",
+                    "inline-flex size-3.75 shrink-0 items-center justify-center leading-none",
                     className,
                 )}
             >
@@ -235,7 +238,7 @@ export const CategoryIcon = ({
     return colour ? (
         <span
             aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full"
+            className="flex size-1.5 shrink-0 rounded-full"
             style={{ backgroundColor: colour }}
         />
     ) : null;

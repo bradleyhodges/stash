@@ -6,10 +6,11 @@ import type {
     CategoryItem,
 } from "@repo/shared/transactions/categories";
 import { type ReactElement, useState } from "react";
-import { EntryDialog } from "../../../wealth/forms/entry-dialog";
-import { Field } from "../../../wealth/forms/field";
-import { ListSelectField } from "../../../wealth/forms/select-field";
-import { type Appearance, IconPicker } from "./picker";
+import { EntryDialog } from "../../../../wealth/forms/entry-dialog";
+import { Field } from "../../../../wealth/forms/field";
+import { ListSelectField } from "../../../../wealth/forms/select-field";
+import { type Appearance, IconPicker } from "../picker";
+import { CategoryColorPicker } from "./color-picker";
 
 export type Edit =
     | { action: "add"; parentId: string | null }
@@ -188,21 +189,16 @@ export const CategoryDialog = ({
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-sm font-medium">
-                    Colour
-                    <input
-                        type="color"
-                        name="colour"
-                        value={appearance.colour ?? inherited}
-                        onChange={(event) =>
-                            setAppearance({
-                                ...appearance,
-                                colour: event.currentTarget.value,
-                            })
-                        }
-                        className="h-8 w-10 cursor-pointer rounded-md border border-kumo-line bg-kumo-base p-0.5"
-                    />
-                </label>
+                <CategoryColorPicker
+                    name="colour"
+                    value={appearance.colour ?? inherited}
+                    onValueChange={(value) =>
+                        setAppearance({
+                            ...appearance,
+                            colour: value,
+                        })
+                    }
+                />
 
                 <button
                     type="button"

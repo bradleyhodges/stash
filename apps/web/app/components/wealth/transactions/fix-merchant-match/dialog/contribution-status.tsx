@@ -16,7 +16,10 @@ export const ContributionStatus = ({
     busy: boolean;
     manage: MerchantCorrectionManageCallback;
 }): JSX.Element => (
-    <div className="space-y-2 rounded-lg border border-kumo-line bg-kumo-tint p-3">
+    <div
+        className="space-y-2 rounded-lg border border-kumo-line bg-kumo-tint p-3"
+        key="contribution-status"
+    >
         <p role="status">{deliveryMessage(delivery)}</p>
 
         {delivery?.state === "queued" &&
