@@ -149,6 +149,10 @@
         {
             "type": "fix",
             "text": "Show Contribute a new merchant again when a merchant search finds no matches"
+        },
+        {
+            "type": "new",
+            "text": "Turn merchant contributions on or off for everyone in Application settings → General"
         }
     ]
 }

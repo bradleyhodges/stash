@@ -131,6 +131,12 @@ export const CONFIG_SECTIONS: Record<
                     kind: "toggle",
                     hint: "Use the shared logo cache. Non-Pro installations also contribute website domains and hashed brand names. Transaction details and credentials are never shared.",
                 },
+                {
+                    key: "merchant_contributions_enabled",
+                    label: "Allow merchant contributions",
+                    kind: "toggle",
+                    hint: "Let users search online for merchants and places and report missing merchants. Sharing a transaction example requires consent. Turning this off pauses queued reports and withdrawals.",
+                },
             ],
         },
         {

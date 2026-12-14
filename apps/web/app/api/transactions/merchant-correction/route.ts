@@ -1,3 +1,4 @@
+import { readMerchantContributionsEnabled } from "@repo/database/instance-config";
 import { searchLocalMerchantCatalogue } from "@repo/database/merchants/catalogue";
 import {
     cancelMerchantContribution,
@@ -77,9 +78,10 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                 { error: "Check the merchant details and try again." },
                 400,
             );
+
+        // Recheck the instance setting even when an open dialog holds an earlier consent preview
         const command = parsed.data;
-        const sharing =
-            process.env.STASH_MERCHANT_CONTRIBUTIONS_ENABLED !== "false";
+        const sharing = await readMerchantContributionsEnabled();
 
         switch (command.action) {
             case "search":

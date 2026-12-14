@@ -55,6 +55,7 @@ export const instanceConfigFields = z.strictObject({
     is_coinmarketcap_api_enabled: z.boolean().default(false),
     is_brandfetch_api_enabled: z.boolean().default(false),
     is_logo_contribution_enabled: z.boolean().default(true),
+    merchant_contributions_enabled: z.boolean().default(true),
     is_automatic_issue_reporting_enabled: z.boolean().default(true),
     is_anonymous_telemetry_enabled: z.boolean().default(true),
     is_goldapi_api_enabled: z.boolean().default(false),

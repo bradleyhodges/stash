@@ -10,6 +10,7 @@ import {
     applyEnvironmentOverrides,
     InstanceConfigError,
     type InstanceConfigState,
+    parseBooleanOverride,
     publicInstanceConfig,
     type StoredInstanceConfig,
 } from "./resolve";
@@ -93,6 +94,27 @@ export const getInstanceConfig = async (): Promise<InstanceConfig> => {
 
     // Apply current overrides after reading the stored snapshot from the shared cache
     return applyEnvironmentOverrides(stored.values);
+};
+
+/** Check the current sharing permission before a hosted request or a queued delivery. */
+export const readMerchantContributionsEnabled = async (
+    environment: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<boolean> => {
+    // Preserve the existing deployment switch and the administrator's read-only override
+    const name = configEnvironmentName("merchant_contributions_enabled");
+    const override = environment[name];
+    if (override !== undefined) return parseBooleanOverride(name, override);
+
+    // Core and web run in separate processes, so bypass their cached settings after an opt-out
+    const [row] = await transactionClient()<
+        Pick<InstanceConfig, "merchant_contributions_enabled">[]
+    >`
+        select merchant_contributions_enabled from stash.instance_config where singleton
+    `;
+    if (!row)
+        throw new InstanceConfigError("Instance configuration is missing", 503);
+
+    return row.merchant_contributions_enabled;
 };
 
 type DiagnosticSettings = Pick<

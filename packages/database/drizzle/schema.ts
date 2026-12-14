@@ -1277,6 +1277,7 @@ export const instance_configInStash = stash.table.withRLS(
         is_coinmarketcap_api_enabled: boolean().default(false).notNull(),
         is_brandfetch_api_enabled: boolean().default(false).notNull(),
         is_logo_contribution_enabled: boolean().default(true).notNull(),
+        merchant_contributions_enabled: boolean().default(true).notNull(),
         is_automatic_issue_reporting_enabled: boolean().default(true).notNull(),
         is_anonymous_telemetry_enabled: boolean().default(true).notNull(),
         is_goldapi_api_enabled: boolean().default(false).notNull(),

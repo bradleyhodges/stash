@@ -6,6 +6,8 @@ vi.mock("server-only", () => ({}));
 
 const mocked = vi.hoisted(() => ({
     user: vi.fn(),
+    sharing: vi.fn(),
+    place: vi.fn(),
     preview: vi.fn(),
     save: vi.fn(),
     enqueue: vi.fn(),
@@ -21,6 +23,7 @@ vi.mock("@/lib/wealth/server", () => ({
     reportWealthFailure: vi.fn(),
 }));
 vi.mock("@repo/database/instance-config", () => ({
+    readMerchantContributionsEnabled: mocked.sharing,
     getInstanceConfig: vi.fn(async () => ({
         instance_url: "https://stash.example",
     })),
@@ -40,7 +43,7 @@ vi.mock("@repo/database/merchants/contributions", () => ({
     enqueueMerchantContribution: mocked.enqueue,
     searchMerchantContributions: mocked.search,
     readMerchantContributionStatus: mocked.status,
-    geocodeMerchantContribution: vi.fn(),
+    geocodeMerchantContribution: mocked.place,
     cancelMerchantContribution: vi.fn(),
     withdrawMerchantContribution: vi.fn(),
 }));
@@ -95,7 +98,7 @@ const post = (
 
 beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("STASH_MERCHANT_CONTRIBUTIONS_ENABLED", undefined);
+    mocked.sharing.mockResolvedValue(true);
     vi.stubEnv("AUTH_SECRET", "example-signing-secret-do-not-use-1234");
     mocked.user.mockResolvedValue(USER);
     mocked.preview.mockResolvedValue({
@@ -162,13 +165,43 @@ describe("transaction merchant corrections", () => {
         });
     });
 
-    it("honours an explicit instance opt-out for the contribution preview", async () => {
-        vi.stubEnv("STASH_MERCHANT_CONTRIBUTIONS_ENABLED", "false");
+    it("keeps local corrections available and blocks hosted actions after an opt-out", async () => {
+        const { example } = await (
+            await post({ action: "preview", ...IDENTITY })
+        ).json();
+        mocked.sharing.mockResolvedValue(false);
         const response = await post({ action: "preview", ...IDENTITY });
         expect(await response.json()).toMatchObject({
             sharingAvailable: false,
             example: null,
         });
+
+        // Searches can still use bundled matches without sending location or merchant queries
+        const query = "Example Café";
+        const local = await post({ action: "search", query });
+        expect(await local.json()).toMatchObject({
+            merchants: [CATALOGUE_ENTRY],
+        });
+        expect((await post({ action: "place", query })).status).toBe(503);
+        expect(mocked.search).not.toHaveBeenCalled();
+        expect(mocked.place).not.toHaveBeenCalled();
+
+        // A preview acquired before the administrator opted out cannot authorise a new contribution
+        const correction = {
+            action: "apply",
+            ...IDENTITY,
+            requestId: REQUEST_ID,
+            target: { source: "community", id: CATALOGUE_ENTRY.id },
+            applyToSimilar: false,
+        };
+        const stale = await post({
+            ...correction,
+            consent: { version: 1, preview: example.token },
+        });
+        expect(stale.status).toBe(503);
+        expect(mocked.save).not.toHaveBeenCalled();
+        expect((await post(correction)).status).toBe(200);
+        expect(mocked.enqueue).not.toHaveBeenCalled();
     });
 
     it("updates only the selected local transaction without sending a donation", async () => {

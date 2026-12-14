@@ -58,12 +58,7 @@ export const applyEnvironmentOverrides = (
         // Parse explicit false and zero as overrides and reject ambiguous value strings
         let value: unknown = raw;
         if (typeof defaults[key] === "boolean") {
-            if (raw !== "true" && raw !== "false")
-                throw new InstanceConfigError(
-                    `Invalid ${name} configuration`,
-                    503,
-                );
-            value = raw === "true";
+            value = parseBooleanOverride(name, raw);
         } else if (typeof defaults[key] === "number") {
             if (!/^-?\d+$/.test(raw))
                 throw new InstanceConfigError(
@@ -87,6 +82,14 @@ export const applyEnvironmentOverrides = (
         );
 
     return result.data;
+};
+
+/** Apply the same strict switch values to full settings reads and individual permission checks. */
+export const parseBooleanOverride = (name: string, raw: string): boolean => {
+    if (raw !== "true" && raw !== "false")
+        throw new InstanceConfigError(`Invalid ${name} configuration`, 503);
+
+    return raw === "true";
 };
 
 export type InstanceConfigState = {

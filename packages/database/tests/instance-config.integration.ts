@@ -45,6 +45,7 @@ test("instance configuration protects credentials and serializes administrator c
             getStoredInstanceConfig,
             readDiagnosticSettings,
             readInstanceConfig,
+            readMerchantContributionsEnabled,
             saveInstanceConfig,
             invalidateInstanceConfig,
             InstanceConfigError,
@@ -404,6 +405,87 @@ test("instance configuration protects credentials and serializes administrator c
                     hasStatus(400),
                 );
                 assert.equal((await getInstanceConfig()).country, "AU");
+            },
+        );
+        await context.test(
+            "merchant sharing follows administrator edits and explicit deployment overrides",
+            async () => {
+                const initial = await readInstanceConfig("config-admin");
+                assert.equal(
+                    initial.values.merchant_contributions_enabled,
+                    true,
+                );
+                assert.equal(
+                    initial.overrides.merchant_contributions_enabled,
+                    false,
+                );
+                const disable = {
+                    version: initial.version,
+                    values: { merchant_contributions_enabled: false },
+                };
+                await assert.rejects(
+                    saveInstanceConfig("config-user", disable),
+                    hasStatus(403),
+                );
+                await saveInstanceConfig("config-admin", disable);
+                assert.equal(await readMerchantContributionsEnabled(), false);
+                const saved = await readInstanceConfig("config-admin");
+                assert.equal(
+                    saved.values.merchant_contributions_enabled,
+                    false,
+                );
+                assert.equal(
+                    saved.values.is_logo_contribution_enabled,
+                    initial.values.is_logo_contribution_enabled,
+                );
+
+                // An explicit deployment value locks the switch without overwriting the saved choice
+                const key = configEnvironmentName(
+                    "merchant_contributions_enabled",
+                );
+                assert.equal(key, "STASH_MERCHANT_CONTRIBUTIONS_ENABLED");
+                process.env[key] = "true";
+                try {
+                    const managed = await readInstanceConfig("config-admin");
+                    assert.equal(
+                        managed.values.merchant_contributions_enabled,
+                        true,
+                    );
+                    assert.equal(
+                        managed.overrides.merchant_contributions_enabled,
+                        true,
+                    );
+                    assert.equal(
+                        await readMerchantContributionsEnabled(),
+                        true,
+                    );
+                    await assert.rejects(
+                        saveInstanceConfig("config-admin", {
+                            ...disable,
+                            version: saved.version,
+                        }),
+                        hasStatus(409),
+                    );
+                } finally {
+                    delete process.env[key];
+                }
+                assert.equal(await readMerchantContributionsEnabled(), false);
+
+                // Simulate another process changing the setting after the worker has cached it
+                assert.equal(
+                    (await getInstanceConfig()).merchant_contributions_enabled,
+                    false,
+                );
+                await sql`update stash.instance_config set merchant_contributions_enabled=true`;
+                assert.equal(await readMerchantContributionsEnabled(), true);
+                assert.equal(
+                    await readMerchantContributionsEnabled({ [key]: "false" }),
+                    false,
+                );
+                await assert.rejects(
+                    readMerchantContributionsEnabled({ [key]: "maybe" }),
+                    hasStatus(503),
+                );
             },
         );
         await context.test(

@@ -289,7 +289,8 @@ test("compiled core registers all services and runs domain jobs without provider
                 .status,
             400,
         );
-        for (const { id } of domainJobs) {
+        /** Request a manual run using the same endpoint as Application settings. */
+        const runJob = async (id: string): Promise<void> => {
             const response = await fetch(
                 `${origin}/_core/admin/jobs/commands`,
                 {
@@ -303,7 +304,9 @@ test("compiled core registers all services and runs domain jobs without provider
                 },
             );
             assert.equal(response.status, 202, await response.text());
-        }
+        };
+        for (const { id } of domainJobs) await runJob(id);
+
         let runs: { job_id: string; status: string }[] = [];
         for (let n = 0; n < 150; n++) {
             runs = (
@@ -335,6 +338,30 @@ test("compiled core registers all services and runs domain jobs without provider
             ),
             JSON.stringify({ runs, output }),
         );
+
+        // A switch changed by the web app must stop core without a restart or a schedule edit
+        await database.query(
+            "UPDATE stash.instance_config SET merchant_contributions_enabled=false",
+        );
+        await runJob("merchant-contributions");
+        let status: string | undefined;
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const { rows } = await database.query<{ status: string }>(
+                `SELECT status FROM stash.job_run
+                 WHERE job_id='merchant-contributions' AND trigger='manual'
+                 ORDER BY id DESC`,
+            );
+            if (
+                rows.length === 2 &&
+                !["queued", "running"].includes(rows[0].status)
+            ) {
+                status = rows[0].status;
+                break;
+            }
+            await delay(50);
+        }
+        assert.equal(status, "skipped", output);
+
         assert.deepEqual(
             (
                 await database.query(

@@ -25,9 +25,9 @@ export const createMerchantCommunityJobs = (
         timeoutMs: 115_000,
         enabled: true,
         run: async ({ signal }): Promise<JobResult> => {
-            if (env.STASH_MERCHANT_CONTRIBUTIONS_ENABLED === "false")
-                return { status: "skipped" };
-
+            const { readMerchantContributionsEnabled } = await import(
+                "@repo/database/instance-config"
+            );
             const { deliverMerchantContribution } = await import(
                 "@repo/database/merchants/contributions"
             );
@@ -47,6 +47,12 @@ export const createMerchantCommunityJobs = (
                 counts.processed < 8 &&
                 Date.now() < stopClaimingAt
             ) {
+                // Leave unclaimed reports and withdrawals queued if an administrator pauses sharing
+                if (!(await readMerchantContributionsEnabled(env))) {
+                    if (!counts.processed) return { status: "skipped" };
+                    break;
+                }
+
                 const state = await deliverMerchantContribution(
                     configuredFetch,
                     signal,

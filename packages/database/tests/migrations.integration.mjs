@@ -125,7 +125,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 35);
+    assert.equal(manifest.length, 36);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
     assert.ok(
@@ -433,6 +433,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0031-merchant-corrections.sql",
                 "0032-community-merchant-services.sql",
                 "0033-categories.sql",
+                "0034-merchant-contributions-setting.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -447,7 +448,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
         assert.deepEqual(
             (
                 await database.query(
-                    "SELECT country, region, is_automatic_issue_reporting_enabled, is_anonymous_telemetry_enabled FROM stash.instance_config",
+                    "SELECT country, region, is_automatic_issue_reporting_enabled, is_anonymous_telemetry_enabled, merchant_contributions_enabled FROM stash.instance_config",
                 )
             ).rows[0],
             {
@@ -455,6 +456,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 region: "",
                 is_automatic_issue_reporting_enabled: true,
                 is_anonymous_telemetry_enabled: true,
+                merchant_contributions_enabled: true,
             },
         );
         assert.equal(
