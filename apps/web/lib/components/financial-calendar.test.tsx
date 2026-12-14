@@ -2,11 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-
 import { CalendarPreferences } from "../../app/components/settings/preferences/calendar";
+import { PreferenceTabs } from "../../app/components/settings/preferences/tabs";
 import { DaysInQuarter } from "../../app/components/wealth/overview/days-in-quarter";
 import { CsrfProvider } from "../../app/context/csrf-provider";
 import { useCalendarPreferences } from "../wealth/calendar-preferences";
+
+vi.mock("@repo/design-system/hooks/use-mobile", () => ({
+    useIsMobile: () => false,
+}));
+vi.mock("next/dynamic", () => ({
+    default: () => () => <p>Category settings</p>,
+}));
 
 // Exercise the form's edits, saving and cache behavior with native input events.
 // The shared select controls have their own keyboard/portal coverage.
@@ -195,6 +202,37 @@ it("does not invent a calendar while loading and supports retrying a failed read
     await act(async () => retry?.click());
     await flush();
     expect(container.textContent).toContain("FY26–27 · Q2");
+});
+
+it("preserves an unsaved month while visiting Categories and returning to General", async () => {
+    history.replaceState({}, "", "/settings/preferences");
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <CsrfProvider csrfToken={"a".repeat(128)}>
+                    <PreferenceTabs>
+                        <CalendarPreferences />
+                    </PreferenceTabs>
+                </CsrfProvider>
+            </QueryClientProvider>,
+        ),
+    );
+
+    // Returning to the panel should recover local edits without touching the saved calendar
+    await select("Start month", "1");
+    const [general, categories] =
+        container.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    await act(async () => categories.click());
+    expect(container.textContent).toContain("Category settings");
+    await act(async () => general.click());
+    expect(
+        container.querySelector<HTMLSelectElement>(
+            'select[aria-label="Start month"]',
+        )?.value,
+    ).toBe("1");
+    expect(container.textContent).toContain("You have unsaved changes.");
+    expect(cache.getQueryData(key)).toEqual(preferences);
+    expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it("retains failed edits, sends CSRF protection and updates the countdown only after saving", async () => {

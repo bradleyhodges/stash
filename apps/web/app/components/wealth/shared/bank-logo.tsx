@@ -140,8 +140,8 @@ const getLogoCandidates = (
     const orderedCandidates = useDomainIcon
         ? [sharedSource, brandFetchSource, iconHorseSource, safeSource]
         : safeSource?.startsWith("/")
-          ? [safeSource, sharedSource, iconHorseSource, brandFetchSource]
-          : [sharedSource, safeSource, iconHorseSource, brandFetchSource];
+          ? [safeSource, sharedSource, brandFetchSource, iconHorseSource]
+          : [sharedSource, safeSource, brandFetchSource, iconHorseSource];
 
     return [
         ...new Set(

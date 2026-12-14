@@ -12,6 +12,7 @@ import {
 } from "@repo/observability/log-record";
 import { waitUnlessAborted } from "../lib/abort.js";
 import { reportCoreFailure } from "../logging.js";
+import { captureCoreIssue, traceCoreOperation } from "../reporting.js";
 import type { JobDefinition } from "./types.js";
 
 const DEFAULT_POLL_MS = 1_000;
@@ -202,10 +203,12 @@ export const createJobRuntime = ({
                 if (interruption) result = interruption;
                 else if (job)
                     result = sanitizeJobResult(
-                        await job.run({
-                            signal: controller.signal,
-                            runId: claim.id,
-                        }),
+                        await traceCoreOperation("job.run", () =>
+                            job.run({
+                                signal: controller.signal,
+                                runId: claim.id,
+                            }),
+                        ),
                     );
                 else throw new Error("Job is unavailable");
             } catch (error) {
@@ -214,11 +217,13 @@ export const createJobRuntime = ({
                     counts: {},
                     errorCode: "work_failed",
                 };
-                if (!controller.signal.aborted)
+                if (!controller.signal.aborted) {
+                    captureCoreIssue(error);
                     report("job_failed", claim.jobId, {
                         ...safeErrorDetails(error),
                         context: { ...context, stage: "run" },
                     });
+                }
             } finally {
                 settled = true;
                 clearTimeout(deadline);

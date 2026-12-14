@@ -1,5 +1,10 @@
 # Transaction merchants
 
+This workspace package retains the deterministic evaluator and bundled offline
+seed while catalogue authoring moves to
+[stash-transaction-engine](https://github.com/bradleyhodges/stash-transaction-engine).
+Submit new rules, merchant information and licensed artwork in that repository.
+
 A reviewed merchant catalogue and deterministic transaction matcher. Stash consumes
 this workspace package before OpenAI identity research and Brandfetch transaction
 matching. The package is private for now; it can be extracted into a public repository

@@ -6,6 +6,7 @@ import { selectAutoOpen, selectReopen } from "../releaseNotes";
 const notes: ReleaseNotesFile[] = ["4.3.1", "4.3.0", "4.2.0"].map(
     (version) => ({
         version,
+        published: true,
         date: "2026-10-24",
         changes: [{ type: "fix", text: "A test fixture" }],
     }),
@@ -41,6 +42,7 @@ it("opens the matching alpha notes for an unsuffixed pre-1.0 release", () => {
     const alphaNotes: ReleaseNotesFile[] = ["0.9.0", "0.8.2"].map(
         (version) => ({
             version,
+            published: true,
             date: "2026-12-09",
             changes: [{ type: "note", text: "Alpha release" }],
         }),

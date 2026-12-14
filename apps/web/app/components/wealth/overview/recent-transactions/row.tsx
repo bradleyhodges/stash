@@ -4,7 +4,7 @@ import type { JSX } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "../../shared/bank-logo";
-import { TransactionMerchantCell } from "../../transactions/merchant-cell";
+import { TransactionMerchantCell } from "../../transactions/table/merchant";
 
 /**
  * Formats amount direction consistently for transfers, debits and zero-value records.
@@ -41,7 +41,10 @@ export const OverviewRecentTransactionsRow = ({
                 )}
             </span>
 
-            <TransactionMerchantCell transaction={row} />
+            <TransactionMerchantCell
+                transaction={row}
+                className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-col xl:col-span-1 xl:col-start-auto xl:row-start-auto"
+            />
 
             <span
                 className="col-start-1 row-start-2 truncate text-xs text-kumo-subtle xl:col-start-auto xl:row-start-auto xl:text-base"

@@ -23,6 +23,19 @@ Exclude debugging artefacts and unrelated edits.
 
 Assess backwards compatibility separately. Even a small fix can be breaking.
 
+## Release notes
+
+Before creating a commit, agents MUST read and comply with
+[RELEASE_NOTES.md](./RELEASE_NOTES.md).
+
+- Assess all changes intended for the commit against the release notes
+  eligibility criteria.
+- Record and validate all required release notes before committing.
+- Include release notes changes in the same commit as the corresponding
+  implementation changes.
+- MUST NOT proceed with a commit if a mandatory release notes requirement
+  remains unsatisfied.
+
 ## Message format
 
 **Limit every line to 100 characters.** Include a header in every commit.

@@ -2,7 +2,41 @@ import "server-only";
 
 import { acceptedCatalogueVersions, type Rule } from "@repo/txn-merchant";
 import type { Transaction } from "../transaction";
+import { merchantDomain, merchantWebsite } from "./identity";
 import type { MerchantCatalogue } from "./rules";
+
+/**
+ * Refreshes identities already used by local transactions after a catalogue metadata release.
+ *
+ * @param sql - The transaction holding the snapshot the caller is activating.
+ * @param rules - The complete validated rules for that release.
+ * @param catalogue - The catalogue metadata and verified artwork for those rules.
+ */
+export const refreshCatalogueMerchants = async (
+    sql: Transaction,
+    rules: readonly Rule[],
+    catalogue: MerchantCatalogue,
+): Promise<void> => {
+    const keys = [
+        ...new Set(
+            Object.values(catalogue.hostedMerchants ?? {}).map(({ id }) =>
+                hostedLookupKey(catalogue, id),
+            ),
+        ),
+    ];
+    if (!keys.length) return;
+
+    // Refresh only identities already in use locally, so catalogue size does not determine local merchant writes
+    const rows = await sql<
+        { lookup_key: string }[]
+    >`select lookup_key from stash.merchant where lookup_key in ${sql(keys)}`;
+    const existing = new Set(rows.map((row) => row.lookup_key));
+    const relevant = rules.filter((rule) => {
+        const hosted = catalogue.hostedMerchants?.[rule.id];
+        return hosted && existing.has(hostedLookupKey(catalogue, hosted.id));
+    });
+    await persistRuleMerchants(sql, relevant, catalogue);
+};
 
 /**
  * Persists curated identities, artwork and enrichment jobs in batches.
@@ -21,20 +55,32 @@ export const persistRuleMerchants = async (
     const ids = new Map<string, string>();
     if (!rules.length) return ids;
 
-    // Resolve the canonical merchants in a stable order before locking their jobs
-    const entries = rules
-        .sort((a, b) => a.id.localeCompare(b.id))
-        .map((rule) => ({
-            lookup_key: `rule:${rule.id}`,
-            merchant_name: rule.identity.brand,
-            descriptor: rule.identity.brand,
-        }));
+    // Group multiple hosted rules for the same merchant before locking that identity once
+    const ruleKeys = new Map<string, string>();
+    const representatives = new Map<string, Rule>();
+    for (const rule of [...rules].sort((a, b) => a.id.localeCompare(b.id))) {
+        const hosted = catalogue.hostedMerchants?.[rule.id];
+        const key = hosted
+            ? hostedLookupKey(catalogue, hosted.id)
+            : `rule:${rule.id}`;
+        ruleKeys.set(rule.id, key);
+        if (!representatives.has(key)) representatives.set(key, rule);
+    }
+    const entries = [...representatives.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, rule]) => {
+            const name =
+                catalogue.hostedMerchants?.[rule.id]?.name ??
+                rule.identity.brand;
+            return { lookup_key: key, merchant_name: name, descriptor: name };
+        });
     const merchants = await sql<
         {
             id: string;
             lookup_key: string;
             identity: {
                 catalogue_version?: string;
+                metadata_version?: string;
                 domain?: string | null;
                 icon_source?: string | null;
             } | null;
@@ -43,21 +89,40 @@ export const persistRuleMerchants = async (
     const byKey = new Map(
         merchants.map((merchant) => [merchant.lookup_key, merchant]),
     );
+    for (const [ruleId, key] of ruleKeys) {
+        const merchant = byKey.get(key);
+        if (!merchant) throw new Error("catalogue_merchant_missing");
+        ids.set(ruleId, merchant.id);
+    }
     const versions = acceptedCatalogueVersions(catalogue.version);
 
-    // Update only identities whose provenance is outside the accepted catalogue versions
-    const updates = rules.flatMap((rule) => {
-        const merchant = byKey.get(`rule:${rule.id}`);
+    // Leave current metadata and artwork untouched while allowing display-only releases to refresh them
+    const updates = [...representatives].flatMap(([key, rule]) => {
+        const merchant = byKey.get(key);
         if (!merchant) throw new Error("catalogue_merchant_missing");
-        ids.set(rule.id, merchant.id);
+        const hosted = catalogue.hostedMerchants?.[rule.id];
         const version = merchant.identity?.catalogue_version;
-        if (version && versions.includes(version)) return [];
+        if (
+            version &&
+            versions.includes(version) &&
+            (!catalogue.metadataVersion ||
+                merchant.identity?.metadata_version ===
+                    catalogue.metadataVersion)
+        )
+            return [];
         const icon = catalogue.icons[rule.id];
         const identity = {
             ...rule.identity,
-            domain: rule.identity.domain ?? null,
+            brand: hosted?.name ?? rule.identity.brand,
+            brand_name: hosted?.brandName ?? null,
+            coordinates: hosted?.location ?? null,
+            hosted_id: hosted?.id ?? null,
+            domain: merchantDomain(hosted?.domain ?? rule.identity.domain),
+            description:
+                hosted?.description ?? rule.identity.description ?? null,
+            help: merchantWebsite(hosted?.helpUrl ?? rule.identity.help),
             entity: rule.identity.entity ?? null,
-            location: rule.identity.location ?? null,
+            location: hosted?.locality ?? rule.identity.location ?? null,
             abn: rule.identity.abn ?? null,
             phone: rule.identity.phone ?? null,
             confidence: null,
@@ -66,6 +131,7 @@ export const persistRuleMerchants = async (
             evidence: [],
             rule_id: rule.id,
             catalogue_version: catalogue.version,
+            metadata_version: catalogue.metadataVersion ?? null,
             icon_source: icon ? "catalogue" : null,
         };
 
@@ -73,7 +139,7 @@ export const persistRuleMerchants = async (
             {
                 id: merchant.id,
                 identity,
-                brand: rule.identity.brand,
+                brand: identity.brand,
                 remove_logo:
                     merchant.identity?.domain !== identity.domain ||
                     merchant.identity?.icon_source === "catalogue",
@@ -126,3 +192,7 @@ export const persistRuleMerchants = async (
 
     return ids;
 };
+
+/** Keeps paid historical artwork intact when the public release covers the same hosted ID. */
+const hostedLookupKey = (catalogue: MerchantCatalogue, id: string): string =>
+    catalogue.channel === "public" ? `hosted-public:${id}` : `hosted:${id}`;

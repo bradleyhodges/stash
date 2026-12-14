@@ -102,7 +102,6 @@
     --max-w-vw: 100vw;
 
     /* Existing animations. */
-    --animate-skeleton: skeleton 2s -1s infinite linear;
     --animate-smooth-ping: smooth-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
     --animate-pulse-shadow: pulse-shadow var(--duration) ease-out infinite;
     --animate-shake: shake 0.4s ease-in-out;
@@ -111,12 +110,6 @@
     --animate-accordion-up: accordion-up 0.2s ease-out;
     --animate-spinner-part: spinner-part 2s linear infinite;
     --animate-spinner-line: spinner-line 1.5s ease-in-out infinite;
-
-    @keyframes skeleton {
-        to {
-            background-position: -200% 0;
-        }
-    }
 
     @keyframes smooth-ping {
         90%,
@@ -257,6 +250,8 @@
     --color-legend-muted: var(--legend-muted);
     --color-legend-foreground: var(--legend-foreground);
     --color-legend: var(--legend);
+    --color-invert-foreground: var(--invert-foreground);
+    --color-invert: var(--invert);
 }
 
 /* Typography plugin */
@@ -921,6 +916,15 @@
     --chart-marker-badge-foreground: oklch(0.84 0 0);
     --chart-segment-background: oklch(0.756 0 0 / 0.06);
     --chart-segment-line: oklch(0.5 0 0 / 0.25);
+    --destructive-foreground: var(--color-red-800);
+    --success: var(--color-emerald-500);
+    --success-foreground: var(--color-emerald-900);
+    --info: var(--color-violet-500);
+    --info-foreground: var(--color-violet-900);
+    --warning: var(--color-yellow-500);
+    --warning-foreground: var(--color-yellow-900);
+    --invert: var(--color-zinc-900);
+    --invert-foreground: var(--color-zinc-50);
 }
 
 .dark {
@@ -971,4 +975,13 @@
     --chart-marker-badge-foreground: oklch(0.15 0 0);
     --chart-segment-background: oklch(0.41 0.0127 248.14 / 0.25);
     --chart-segment-line: oklch(1 0 0 / 0.25);
+    --destructive-foreground: var(--color-red-600);
+    --success: var(--color-emerald-500);
+    --success-foreground: var(--color-emerald-600);
+    --info: var(--color-violet-500);
+    --info-foreground: var(--color-violet-600);
+    --warning: var(--color-yellow-500);
+    --warning-foreground: var(--color-yellow-600);
+    --invert: var(--color-zinc-700);
+    --invert-foreground: var(--color-zinc-50);
 }

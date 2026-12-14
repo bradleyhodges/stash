@@ -13,6 +13,7 @@ import {
 import { readWealth } from "@repo/database/wealth/read";
 import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
+import { expectedFailure } from "@repo/observability/issues";
 import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
 import { IdentifierError } from "@repo/shared/records/identifiers";
@@ -62,8 +63,11 @@ export const reportWealthFailure = (
         operation,
         context,
     });
-    // Keep application context out of the external telemetry payload.
+    // Classify the original failure before replacing its message and provider status
+    if (!(error instanceof Error) || expectedFailure(error)) return;
+
     const reported = new Error(`Wealth ${operation} failed`);
+    reported.name = error.name;
     if (details.error?.stack) reported.stack = details.error.stack;
     captureSentryException(reported, {
         tags: {

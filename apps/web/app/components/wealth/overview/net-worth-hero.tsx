@@ -85,11 +85,11 @@ export const NetWorthHero = ({
                     </div>
 
                     <div className="flex flex-row items-center gap-4">
-                        <p className="text-4xl leading-none font-semibold tracking-[-0.055em] sm:text-5xl">
+                        <p className="font-flex text-4xl leading-none font-semibold tracking-tight sm:text-5xl">
                             <span className="sr-only">{netWorthValue}</span>
 
                             <span aria-hidden="true">
-                                <TextMorph className="leading-inherit tracking-[-0.055em] text-inherit">
+                                <TextMorph className="leading-inherit text-inherit">
                                     {whole}
                                 </TextMorph>
 

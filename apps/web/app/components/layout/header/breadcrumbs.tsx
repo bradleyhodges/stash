@@ -5,6 +5,7 @@ import { IconHome } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import type { JSX } from "react";
 import { Fragment } from "react";
+import { SkeletonBox } from "skullet/react";
 import { getBreadcrumbTrail } from "@/app/conf/routes";
 import { type BreadcrumbItem, useBreadcrumbs } from "@/app/context/breadcrumbs";
 
@@ -81,13 +82,26 @@ export const HeaderBreadcrumbs = ({
                                 key={`${route.href ?? "current"}-${route.label}`}
                             >
                                 {isLast || !route.href ? (
-                                    <Breadcrumbs.Current
-                                        {...(isLast &&
-                                            isLoading && { loading: true })}
-                                    >
-                                        <span className="font-medium">
-                                            {route.label}
-                                        </span>
+                                    <Breadcrumbs.Current>
+                                        {isLast && isLoading ? (
+                                            <span
+                                                className="block w-31 max-w-full"
+                                                role="status"
+                                            >
+                                                <span className="sr-only">
+                                                    Loading page name…
+                                                </span>
+
+                                                <SkeletonBox
+                                                    width="100%"
+                                                    height="0.8em"
+                                                />
+                                            </span>
+                                        ) : (
+                                            <span className="font-medium">
+                                                {route.label}
+                                            </span>
+                                        )}
                                     </Breadcrumbs.Current>
                                 ) : (
                                     <Breadcrumbs.Link

@@ -11,7 +11,10 @@ if (!tag) {
 }
 
 try {
-    const { json, markdown } = readReleaseNotes(tag);
+    const { file, json, markdown } = readReleaseNotes(tag);
+    if (!file.published)
+        throw new Error(`Cannot publish draft release notes for ${tag}.`);
+
     if (outDir) {
         mkdirSync(outDir, { recursive: true });
         writeFileSync(join(outDir, "release_notes.md"), markdown);

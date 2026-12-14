@@ -10,17 +10,36 @@ import {
 } from "@repo/txn-merchant";
 import { type CatalogueIcon, icons } from "@repo/txn-merchant/icons";
 import type { Transaction } from "../transaction";
+import { readActiveMerchantCatalogue } from "./catalogue";
+import type { MerchantCorrectionLocation } from "./corrections";
 import { persistRuleMerchants } from "./rule-merchants";
 
-export { BUNDLED_CATALOGUE as bundledCatalogue };
+export { BUNDLED_CATALOGUE as bundledCatalogue, resolveMerchantCatalogue };
 
 const DEFAULT_RULE_BATCH_SIZE = 200;
 const MAX_RULE_BATCH_SIZE = 1_000;
 
 export interface MerchantCatalogue {
     version: string;
+    metadataVersion?: string;
+    channel?: "public" | "pro";
     match(input: TransactionInput): MatchResult;
     icons: Readonly<Record<string, CatalogueIcon>>;
+    hostedMerchants?: Readonly<
+        Record<
+            string,
+            {
+                id: string;
+                name?: string;
+                brandName?: string | null;
+                description?: string | null;
+                domain?: string | null;
+                helpUrl?: string | null;
+                locality?: string | null;
+                location?: MerchantCorrectionLocation | null;
+            }
+        >
+    >;
 }
 
 const BUNDLED_CATALOGUE: MerchantCatalogue = {
@@ -66,12 +85,16 @@ interface RuleRow {
 export const merchantRulesReady = async (
     sql: Transaction,
     id: string,
-    version = catalogueVersion,
+    version?: string,
 ): Promise<boolean> => {
-    const versions = sql(acceptedCatalogueVersions(version));
+    const activeVersion =
+        version ?? (await resolveMerchantCatalogue(sql)).version;
+    const versions = sql(acceptedCatalogueVersions(activeVersion));
     const [row] = await sql<{ ready: boolean }[]>`select
-        exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null)
+        exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null
+            and merchant_correction_id is null)
         and not exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null
+            and merchant_correction_id is null
             and (merchant_rule_version is null or merchant_rule_version not in ${versions})) as ready`;
 
     return row?.ready === true;
@@ -91,10 +114,12 @@ export const applyMerchantRules = async (
     sql: Transaction,
     limit = DEFAULT_RULE_BATCH_SIZE,
     scope?: RuleScope,
-    catalogue: MerchantCatalogue = BUNDLED_CATALOGUE,
+    selectedCatalogue?: MerchantCatalogue,
 ): Promise<RulePassResult> => {
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_RULE_BATCH_SIZE)
         throw new Error("invalid_rule_batch_limit");
+    const catalogue =
+        selectedCatalogue ?? (await resolveMerchantCatalogue(sql));
     const scoped = scope
         ? sql`and t.user_redbark_id in (select id from stash.user_redbark where remote_id=${scope.sourceAccountId}) and exists(select 1 from stash.redbark_account a where a.id=t.account_id and a.user_redbark_id=t.user_redbark_id and a.remote_id=${scope.accountId}) and t.remote_id in ${sql(scope.ids)}`
         : sql``;
@@ -109,11 +134,19 @@ export const applyMerchantRules = async (
 
     // Lock only this batch so other workers can continue on different rows
     const versions = sql(acceptedCatalogueVersions(catalogue.version));
+    const historicalPro =
+        catalogue.channel === "pro"
+            ? sql``
+            : sql`
+        and not (t.merchant_rule_id is not null and exists (
+            select 1 from stash.merchant_catalogue_generation g
+            where g.matching_version=t.merchant_rule_version and g.channel='pro'
+        ))`;
     const rows = await sql<
         RuleRow[]
     >`select t.user_redbark_id,t.account_id,t.id,t.description,t.amount::text,t.currency,t.merchant_id,t.merchant_rule_id
-        from stash.redbark_transaction t where t.deleted_at is null
-        and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}) ${scoped}
+        from stash.redbark_transaction t where t.deleted_at is null and t.merchant_correction_id is null
+        and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}) ${historicalPro} ${scoped}
         order by t.merchant_rule_version nulls first,t.user_redbark_id,t.account_id,t.id limit ${limit} for update of t skip locked`;
     const result: RulePassResult = {
         processed: rows.length,
@@ -146,7 +179,7 @@ export const applyMerchantRules = async (
                   RuleRow,
                   "user_redbark_id" | "account_id" | "id" | "merchant_id"
               >[]
-          >`update stash.redbark_transaction t set payload=t.payload
+          >`update stash.redbark_transaction t set payload=t.payload,merchant_rule_id=null,merchant_rule_version=null
         from jsonb_to_recordset(${sql.json(restores)}) as v(user_redbark_id text,account_id text,id text)
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id returning t.user_redbark_id,t.account_id,t.id,t.merchant_id`
         : [];
@@ -195,9 +228,15 @@ export const applyMerchantRules = async (
     // Tell the caller when this pass leaves further work within the original scope
     const [pending] = await sql<
         { remaining: boolean }[]
-    >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null
-        and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}) ${scoped}) as remaining`;
+    >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null and t.merchant_correction_id is null
+        and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}) ${historicalPro} ${scoped}) as remaining`;
     result.remaining = pending?.remaining === true;
 
     return result;
 };
+
+/** Loads the last verified hosted catalogue or the application’s offline seed. */
+const resolveMerchantCatalogue = async (
+    sql: Transaction,
+): Promise<MerchantCatalogue> =>
+    (await readActiveMerchantCatalogue(sql)) ?? BUNDLED_CATALOGUE;

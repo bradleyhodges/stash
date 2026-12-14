@@ -1,7 +1,12 @@
 "use client";
-import { IconChevronDown } from "@tabler/icons-react";
-import type * as React from "react";
 
+import { Select as SelectPrimitive } from "@base-ui/react/select";
+import {
+    IconCheck,
+    IconChevronDown,
+    type TablerIcon,
+} from "@tabler/icons-react";
+import type * as React from "react";
 import { cn } from "../lib/utils";
 import {
     SelectContent as BaseSelectContent,
@@ -20,19 +25,51 @@ export {
     SelectValue,
 } from "./ui/select";
 
+export const SELECT_ITEM_CLASSNAME: string = BaseSelectItem({ children: null })
+    .props.className;
+
+export type SelectItemProps = SelectPrimitive.Item.Props & {
+    indicator?: TablerIcon;
+    textClassName?: string;
+};
+
 export function SelectItem({
     className,
+    children,
+    indicator,
+    textClassName,
     ...props
-}: React.ComponentProps<typeof BaseSelectItem>) {
+}: SelectItemProps) {
+    const Indicator = indicator ?? IconCheck;
+
     return (
-        <BaseSelectItem
+        <SelectPrimitive.Item
+            data-slot="select-item"
             data-haptic="selection"
             className={cn(
+                SELECT_ITEM_CLASSNAME,
                 "cursor-pointer text-base transition-colors",
                 className,
             )}
             {...props}
-        />
+        >
+            <SelectPrimitive.ItemText
+                className={cn(
+                    "flex flex-1 shrink-0 gap-2 whitespace-nowrap",
+                    textClassName,
+                )}
+            >
+                {children}
+            </SelectPrimitive.ItemText>
+
+            <SelectPrimitive.ItemIndicator
+                render={
+                    <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
+                }
+            >
+                <Indicator className="pointer-events-none" />
+            </SelectPrimitive.ItemIndicator>
+        </SelectPrimitive.Item>
     );
 }
 

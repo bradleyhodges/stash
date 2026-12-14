@@ -125,7 +125,7 @@ test("verified pre-formatting checksums normalize without replaying migrations; 
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 30);
+    assert.equal(manifest.length, 38);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{128}$/.test(entry.sha512)));
     assert.ok(
@@ -188,6 +188,46 @@ test("trusted migration prefixes reconstruct an older schema before its upgrade"
             /Migration checksum changed: 0010/,
         );
     });
+});
+
+test("restore both pre-merge matching histories and upgrade them without replaying installed SQL", async () => {
+    const manifest = await migrationManifest();
+    const shared = manifest.slice(0, 28).map(({ name }) => name);
+    const bills = [
+        "0029-bill-transfer-matching.sql",
+        "0030-transaction-matching-job.sql",
+    ];
+    const merchants = [
+        "0029-diagnostics.sql",
+        "0030-redbark-transaction-aliases.sql",
+        "0031-merchant-corrections.sql",
+        "0032-community-merchant-services.sql",
+    ];
+
+    for (const branch of [bills, merchants])
+        await isolatedDatabase(async (database) => {
+            // Reject a fabricated gap before installing any schema
+            await assert.rejects(
+                migrateDatabase(database, { through: [...shared, branch[1]] }),
+                /Unknown migration/,
+            );
+
+            const through = [...shared, ...branch];
+            await migrateDatabase(database, { through });
+            const ledger = await database.query(
+                "SELECT name FROM stash.schema_migration ORDER BY name",
+            );
+            assert.deepEqual(
+                ledger.rows.map(({ name }) => name),
+                through,
+            );
+
+            await migrateDatabase(database);
+            const upgraded = await database.query(
+                "SELECT name,sha512,sha256 FROM stash.schema_migration ORDER BY name",
+            );
+            assert.deepEqual(upgraded.rows, manifest);
+        });
 });
 
 test("the push digest upgrade keeps existing devices and fences old writers", async () => {
@@ -387,7 +427,15 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0027-migration-ledger-sha512.sql",
                 "0028-pro-backup-tls-outcome.sql",
                 "0029-bill-transfer-matching.sql",
+                "0029-diagnostics.sql",
+                "0030-redbark-transaction-aliases.sql",
                 "0030-transaction-matching-job.sql",
+                "0031-merchant-corrections.sql",
+                "0032-community-merchant-services.sql",
+                "0033-categories.sql",
+                "0034-merchant-contributions-setting.sql",
+                "0035-redbark-corrections.sql",
+                "0036-category-labels.sql",
             ],
         );
         const budgetReference = await database.query(`
@@ -402,10 +450,16 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
         assert.deepEqual(
             (
                 await database.query(
-                    "SELECT country, region FROM stash.instance_config",
+                    "SELECT country, region, is_automatic_issue_reporting_enabled, is_anonymous_telemetry_enabled, merchant_contributions_enabled FROM stash.instance_config",
                 )
             ).rows[0],
-            { country: "", region: "" },
+            {
+                country: "",
+                region: "",
+                is_automatic_issue_reporting_enabled: true,
+                is_anonymous_telemetry_enabled: true,
+                merchant_contributions_enabled: true,
+            },
         );
         assert.equal(
             (
@@ -492,7 +546,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                     "SELECT count(*)::int count FROM stash.transaction_category",
                 )
             ).rows[0].count,
-            24,
+            30,
         );
         const functions =
             await database.query(`SELECT count(*)::int count FROM pg_proc
@@ -618,6 +672,145 @@ test("financial calendar migration preserves preferences and constrains annual d
             financial_calendar_timezone: "Europe/London",
             start_of_week: 1,
         });
+    });
+});
+
+test("category upgrade unifies labels, owner defaults, rules and budget order", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database, {
+            through: "0032-community-merchant-services.sql",
+        });
+        await database.query(`
+            INSERT INTO stash."user"(id, email, username) VALUES ('owner','owner@example.invalid','owner');
+            INSERT INTO stash.user_redbark("user",remote_id) VALUES ('owner','source');
+            INSERT INTO stash.redbark_category (user_redbark_id,remote_id,payload,observed_at,changed_at)
+                SELECT id,'grp_food','{"name":"Food","parent":null}',now(),now() FROM stash.user_redbark;
+            INSERT INTO stash.redbark_category (user_redbark_id,remote_id,parent_id,payload,observed_at,changed_at)
+                SELECT user_redbark_id,'cat_food',id,'{"name":"🛒  GROCERIES ","parent":"grp_food"}',now(),now()
+                FROM stash.redbark_category WHERE remote_id='grp_food';
+            INSERT INTO stash.redbark_category (user_redbark_id,remote_id,payload,observed_at,changed_at)
+                SELECT id,'standalone','{"name":"Standalone","parent":null}',now(),now() FROM stash.user_redbark;
+            INSERT INTO stash.budget_assignment ("user",source_key,category) VALUES
+                ('owner','budget:accent','Café'),('owner','budget:plain','Caf');
+            INSERT INTO stash.transaction_rule ("user",name,pattern,category)
+                VALUES ('owner','Shopping','shop','🛒  GROCERIES ');
+            INSERT INTO stash.budget_assignment ("user",source_key,category) VALUES
+                ('owner','budget:first','Hobbies'),('owner','liability:second','Loan repayments'),
+                ('owner','budget:third','Local only'),('owner','budget:last','🛒  GROCERIES ');
+            UPDATE stash.budget_editor_state SET category_order =
+                array['Hobbies','🛒  GROCERIES ','Groceries','Loan repayments','Retired'] WHERE "user"='owner';
+        `);
+        await migrateDatabase(database);
+        await database.query(
+            `INSERT INTO stash."user"(id,email,username) VALUES ('other','other@example.invalid','other')`,
+        );
+
+        // Seed without a connection and preserve the older owner's extra assignment.
+        const names = async (user) =>
+            (
+                await database.query(
+                    "SELECT name FROM stash.stash_transaction_category_names($1) AS c(name) ORDER BY name",
+                    [user],
+                )
+            ).rows.map((row) => row.name);
+        assert.deepEqual(await names("other"), [
+            "Bank Fees",
+            "Business",
+            "Car",
+            "Debt Payments",
+            "Donations",
+            "Eating Out",
+            "Education & Childcare",
+            "Entertainment",
+            "Everything Else",
+            "Getting Around",
+            "Government & Tax",
+            "Groceries",
+            "Hobbies & Side Projects",
+            "Home & Garden",
+            "Insurance",
+            "Interest on Debt",
+            "Internet & Phone",
+            "Medical",
+            "Other Income",
+            "Personal Care",
+            "Pets",
+            "Rent & Mortgage",
+            "Rental income",
+            "Salary",
+            "Shopping",
+            "Subscriptions",
+            "Transfers",
+            "Travel",
+            "Treats and wants",
+            "Utilities",
+        ]);
+        assert.equal((await names("owner")).length, 34);
+        assert.ok((await names("owner")).includes("Standalone"));
+        assert.deepEqual(
+            (
+                await database.query(
+                    `SELECT category FROM stash.budget_assignment WHERE source_key IN ('budget:accent','budget:plain') ORDER BY source_key`,
+                )
+            ).rows.map((row) => row.category),
+            ["Café", "Caf"],
+        );
+        assert.equal(
+            (
+                await database.query(
+                    `SELECT stash.category_key('  CAFÉ  ') = stash.category_key('Cafe\u0301') AS same`,
+                )
+            ).rows[0].same,
+            true,
+        );
+        assert.ok((await names("owner")).includes("Local only"));
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT category FROM stash.transaction_rule",
+                )
+            ).rows[0].category,
+            "Groceries",
+        );
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT category_order FROM stash.budget_editor_state",
+                )
+            ).rows[0].category_order,
+            ["Hobbies & Side Projects", "Groceries", "Debt Payments"],
+        );
+
+        // Replaying the remote key cannot undo an owner's deliberate rename.
+        await database.query(`
+            UPDATE stash.category SET name='Produce', customised=true WHERE "user"='owner' AND name='Groceries';
+            UPDATE stash.redbark_category SET payload=payload WHERE remote_id='cat_food';
+            INSERT INTO stash.transaction_rule ("user",name,pattern,category)
+                VALUES ('owner','Custom','custom','Local only'), ('other','Budget','budget','Business');
+        `);
+        assert.ok(!(await names("owner")).includes("Groceries"));
+        assert.ok((await names("other")).includes("Groceries"));
+        assert.equal(
+            (
+                await database.query(
+                    `SELECT category FROM stash.transaction_rule WHERE name='Shopping'`,
+                )
+            ).rows[0].category,
+            "Produce",
+        );
+        assert.equal(
+            (
+                await database.query(
+                    `SELECT category FROM stash.budget_assignment WHERE source_key='budget:last'`,
+                )
+            ).rows[0].category,
+            "Produce",
+        );
+        await assert.rejects(
+            database.query(`INSERT INTO stash.transaction_rule ("user",name,pattern,category)
+            VALUES ('other','Foreign','foreign','Local only')`),
+            { code: "23514" },
+        );
     });
 });
 

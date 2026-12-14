@@ -2,6 +2,7 @@
 
 import { Tabs } from "@repo/design-system/components/tabs";
 import type { JSX, ReactNode } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
 import { CollectionFooter } from "../shared/collection-footer";
@@ -67,9 +68,12 @@ export const HistoryContent = ({
             <ViewTabsPanel value={view}>
                 {!data ? (
                     <LoadState
+                        label="Loading history…"
                         error={query.error}
                         retry={() => void query.refetch()}
-                    />
+                    >
+                        <RecordsSample />
+                    </LoadState>
                 ) : (
                     <Section>
                         {headers[view]}

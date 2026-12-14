@@ -9,6 +9,7 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { resolveBankTransactionIdentities } from "./identity";
 import { createRecurringBudget } from "./recurring";
 import { transactionCommand } from "./schemas";
 import type {
@@ -41,14 +42,17 @@ export const writeTransactionInTransaction = async (
 
     switch (command.action) {
         case "annotate": {
+            const { connectionId, accountId, transactionId } = requireRow(
+                await resolveBankTransactionIdentities(sql, user, [command]),
+            );
             // Require the entire owned account and connection identity before editing an annotation
             requireRow(
-                await sql`select t.id from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id join stash.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id where u."user"=${user} and a."user"=${user} and a.deleted_at is null and t.user_redbark_id=${command.connectionId} and t.account_id=${command.accountId} and t.id=${command.transactionId} and t.deleted_at is null`,
+                await sql`select t.id from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id join stash.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id where u."user"=${user} and a."user"=${user} and a.deleted_at is null and t.user_redbark_id=${connectionId} and t.account_id=${accountId} and t.id=${transactionId} and t.deleted_at is null`,
                 "Transaction is unavailable",
             );
             const [existing] = await sql<
                 { category: string }[]
-            >`select category from stash.transaction_annotation where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
+            >`select category from stash.transaction_annotation where "user"=${user} and user_redbark_id=${connectionId} and account_id=${accountId} and transaction_id=${transactionId}`;
             if (existing?.category !== command.category)
                 await requireCategory(sql, user, command.category);
 
@@ -57,9 +61,9 @@ export const writeTransactionInTransaction = async (
                 const [charge] = await readBillCharges(sql, user, {
                     identities: [
                         {
-                            connectionId: command.connectionId,
-                            accountId: command.accountId,
-                            transactionId: command.transactionId,
+                            connectionId,
+                            accountId,
+                            transactionId,
                         },
                     ],
                 });
@@ -77,11 +81,11 @@ export const writeTransactionInTransaction = async (
                 );
             }
 
-            await sql`insert into stash.transaction_annotation ${sql({ user, user_redbark_id: command.connectionId, account_id: command.accountId, transaction_id: command.transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
+            await sql`insert into stash.transaction_annotation ${sql({ user, user_redbark_id: connectionId, account_id: accountId, transaction_id: transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
 
             // Omitted assignment data preserves the current link unless the edit marks it as a transfer
             if (command.budgetItemId !== undefined || command.isTransfer)
-                await sql`update stash.transaction_annotation set budget_id=${command.isTransfer ? null : (command.budgetItemId ?? null)} where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
+                await sql`update stash.transaction_annotation set budget_id=${command.isTransfer ? null : (command.budgetItemId ?? null)} where "user"=${user} and user_redbark_id=${connectionId} and account_id=${accountId} and transaction_id=${transactionId}`;
             break;
         }
         case "rule.save": {

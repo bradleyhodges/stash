@@ -1,10 +1,6 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
-import {
-    BUDGET_CATEGORIES,
-    budgetCategoryCatalogue,
-} from "@repo/database/budget/categories";
+import { defaultBudgetCategory } from "@repo/database/budget/categories";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { publicTransactionCategory } from "@repo/database/records/wire/transactions";
 import { describe, expect, it } from "vitest";
 
 import { budgetSummary } from "./budget-summary";
@@ -102,25 +98,22 @@ describe("budget summary", () => {
     });
 });
 
-describe("built-in budget categories", () => {
-    it("adds all four categories with valid public identifiers and respects synced metadata", () => {
-        const categories = budgetCategoryCatalogue([]);
-        expect(categories.map((category) => category.name)).toEqual([
-            "Business",
-            "Hobbies",
-            "Subscriptions",
-            "Treats and wants",
-        ]);
-        expect(() => categories.map(publicTransactionCategory)).not.toThrow();
-        const custom = {
-            ...BUDGET_CATEGORIES[0],
-            colour: "#787878",
-            tablerIcon: "IconBuilding",
+describe("linked budget categories", () => {
+    it("follows renamed presets and never recreates a deleted choice", () => {
+        const category = {
+            id: "category",
+            preset: "debt-payments",
+            name: "Repayments",
+            group: "Housing",
+            icon: null,
+            colour: null,
         };
-        expect(
-            budgetCategoryCatalogue([custom]).find(
-                (category) => category.name === "Business",
-            ),
-        ).toEqual(custom);
+        expect(defaultBudgetCategory("liability", [category])).toBe(
+            "Repayments",
+        );
+        expect(defaultBudgetCategory("liability", [])).toBe("Uncategorised");
+        expect(defaultBudgetCategory("rental", [category])).toBe(
+            "Uncategorised",
+        );
     });
 });

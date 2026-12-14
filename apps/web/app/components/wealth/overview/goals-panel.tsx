@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { JSX } from "react";
+import { Loading } from "@/app/components/loading";
 import { money, percent } from "@/lib/wealth/format";
 import {
     type GoalOutlook,
@@ -17,7 +18,7 @@ import {
 } from "../shared/section";
 import { TextLink } from "../shared/text-link";
 import { ProgressTrack, ToneBadge, type VisualTone } from "../shared/visuals";
-import { PanelError, PanelSkeleton } from "./panel-state";
+import { PanelError } from "./panel-state";
 
 /** The number of goals that fit beside the debts panel without scrolling. */
 const VISIBLE_GOALS = 3;
@@ -124,7 +125,19 @@ export const GoalsPanel = ({
             retrying={retrying}
         />
     ) : (
-        <PanelSkeleton label="Loading goals" rows={3} />
+        <Loading label="Loading goals">
+            <ul className="space-y-5">
+                {["Emergency fund", "Holiday", "House deposit"].map((goal) => (
+                    <li key={goal} className="space-y-2">
+                        <p className="text-sm font-medium">{goal}</p>
+
+                        <div skullet-block="" className="h-2 rounded-full" />
+
+                        <p className="text-xs">$1,234 saved of $5,000</p>
+                    </li>
+                ))}
+            </ul>
+        </Loading>
     );
 
     return (

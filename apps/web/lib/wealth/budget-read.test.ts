@@ -147,46 +147,39 @@ describe("connected plan service queries", () => {
         });
     });
     it("includes live owner-scoped categories even when the budget has no items", async () => {
-        const row = {
-            user_redbark_id: testId("connection"),
-            user_redbark: { user: "owner" },
-            deleted_at: null,
-            archived: false,
-            parent_id: null,
-            source_parent_id: null,
+        const group = {
+            id: testId("group"),
+            user: "owner",
+            name: "Transport",
             position: 0,
-            color: null,
-            icon: null,
-            changed_at: "2026-10-12",
         };
         const { db } = await client({
-            redbark_category: [
+            category: [
+                group,
                 {
-                    ...row,
                     id: testId("car"),
+                    user: "owner",
+                    parent_id: group.id,
                     name: "Car",
                     tabler_icon: "IconCar",
                 },
                 {
-                    ...row,
                     id: testId("other"),
+                    user: "other",
+                    parent_id: group.id,
                     name: "Private",
-                    user_redbark: { user: "other" },
                 },
-                { ...row, id: testId("old"), name: "Archived", archived: true },
             ],
         });
         const plan = await readBudgetPlan("owner", "2026-10-12", db);
         expect(plan.entries).toEqual([]);
-        expect(plan.categories).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({ name: "Car", tablerIcon: "IconCar" }),
-                expect.objectContaining({ name: "Subscriptions" }),
-                expect.objectContaining({ name: "Treats and wants" }),
-                expect.objectContaining({ name: "Hobbies" }),
-                expect.objectContaining({ name: "Business" }),
-            ]),
-        );
+        expect(plan.categories).toEqual([
+            expect.objectContaining({
+                name: "Car",
+                group: "Transport",
+                tablerIcon: "IconCar",
+            }),
+        ]);
     });
     it("preserves the account name while omitting sensitive account details", async () => {
         bank.mockResolvedValueOnce({

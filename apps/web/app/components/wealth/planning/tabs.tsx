@@ -1,10 +1,11 @@
 "use client";
 
-import { Spinner } from "@repo/design-system/components/spinner";
 import { Tabs } from "@repo/design-system/components/tabs";
 import { type JSX, lazy, type ReactNode, Suspense, useState } from "react";
+import { Loading } from "@/app/components/loading";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { ViewTabsPanel } from "../shared/view-tabs";
+import { CalculatorSample } from "./sample";
 
 const PLANNING_TABS = ["tax", "fire", "loan"] as const;
 
@@ -15,17 +16,6 @@ const FireSection = lazy(async () => ({
 const LoanSection = lazy(async () => ({
     default: (await import("./loan")).LoanSection,
 }));
-
-const PANEL_LOADING = (
-    <div
-        className="flex min-h-40 items-center justify-center gap-2 text-sm"
-        role="status"
-    >
-        <Spinner aria-hidden="true" size={16} />
-
-        <span>Loading planning tool…</span>
-    </div>
-);
 
 type PlanningTab = (typeof PLANNING_TABS)[number];
 
@@ -58,7 +48,13 @@ export const PlanningTabs = ({
 
             <ViewTabsPanel value="fire" keepMounted>
                 {visited.has("fire") && (
-                    <Suspense fallback={PANEL_LOADING}>
+                    <Suspense
+                        fallback={
+                            <Loading label="Loading financial independence calculator…">
+                                <CalculatorSample calculator="fire" />
+                            </Loading>
+                        }
+                    >
                         <FireSection />
                     </Suspense>
                 )}
@@ -66,7 +62,13 @@ export const PlanningTabs = ({
 
             <ViewTabsPanel value="loan" keepMounted>
                 {visited.has("loan") && (
-                    <Suspense fallback={PANEL_LOADING}>
+                    <Suspense
+                        fallback={
+                            <Loading label="Loading loan payoff calculator…">
+                                <CalculatorSample calculator="loan" />
+                            </Loading>
+                        }
+                    >
                         <LoanSection />
                     </Suspense>
                 )}

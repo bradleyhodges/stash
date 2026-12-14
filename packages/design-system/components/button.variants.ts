@@ -19,20 +19,28 @@ const KUMO_BUTTON_VARIANTS = {
     },
     size: {
         xs: {
-            classes: "h-5 gap-1 rounded-sm px-1.5 text-xs",
+            classes: "h-5 gap-1 rounded-xl px-1.5 text-xs",
             description: "Extra small button for compact UIs",
         },
         sm: {
-            classes: "h-6.5 gap-1 rounded-md px-2 text-xs",
+            classes: "h-6.5 gap-1 rounded-xl px-2 text-xs",
             description: "Small button for secondary actions",
         },
         base: {
-            classes: "h-9 gap-1.5 rounded-lg px-3 text-base",
+            classes: "h-9 gap-1.5 rounded-xl px-3 text-base",
             description: "Default button size",
         },
         lg: {
-            classes: "h-10 gap-2 rounded-lg px-4 text-base",
+            classes: "h-10 gap-2 rounded-xl px-4 text-base",
             description: "Large button for primary CTAs",
+        },
+        icon: {
+            classes: "size-9 gap-1.5 rounded-xl text-base",
+            description: "Icon button size",
+        },
+        "icon-sm": {
+            classes: "size-6.5 gap-1.5 rounded-xl text-xs",
+            description: "Icon button size",
         },
     },
     compactSize: {
@@ -55,6 +63,11 @@ const KUMO_BUTTON_VARIANTS = {
         tertiary: {
             classes:
                 "bg-white border border-primary text-primary ring ring-kumo-hairline hover:bg-primary/10 disabled:bg-kumo-base/50 disabled:text-kumo-default/70 disabled:hover:bg-primary/10 data-[state=open]:not-hover:bg-kumo-base",
+            description: "Tertiary button style for complementary actions",
+        },
+        "tertiary-subtle": {
+            classes:
+                "bg-white border text-kumo-default hover:text-primary hover:ring-primary/40 ring ring-kumo-hairline hover:bg-primary/10 disabled:bg-kumo-base/50 disabled:text-kumo-default/70 disabled:hover:bg-primary/10 data-[state=open]:not-hover:bg-kumo-base",
             description: "Tertiary button style for complementary actions",
         },
         ghost: {
@@ -107,6 +120,8 @@ export interface KumoButtonVariantsProps {
      * - `"sm"` — Small for secondary actions
      * - `"base"` — Default size
      * - `"lg"` — Large for primary CTAs
+     * - `"icon"` — Standard icon button
+     * - `"icon-sm"` — Compact icon button
      * @default "base"
      */
     size?: KumoButtonSize;
@@ -129,7 +144,11 @@ export const buttonVariants = ({
     size = KUMO_BUTTON_DEFAULT_VARIANTS.size,
     shape = KUMO_BUTTON_DEFAULT_VARIANTS.shape,
 }: KumoButtonVariantsProps = {}): string => {
-    const isCompactShape = shape === "square" || shape === "circle";
+    // Icon sizes already set both dimensions, including on square and circle buttons
+    const needsCompactSize =
+        (shape === "square" || shape === "circle") &&
+        size !== "icon" &&
+        size !== "icon-sm";
 
     return cn(
         // Apply shared layout and focus styles before the selected variants
@@ -153,7 +172,7 @@ export const buttonVariants = ({
             shape,
             KUMO_BUTTON_DEFAULT_VARIANTS.shape,
         ).classes,
-        isCompactShape &&
+        needsCompactSize &&
             resolveVariant(
                 KUMO_BUTTON_VARIANTS.compactSize,
                 size,

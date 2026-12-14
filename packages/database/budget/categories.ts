@@ -1,65 +1,32 @@
 import type { PlanSource } from "@repo/shared/budget/types";
 import type { TransactionCategory } from "@repo/shared/transactions/types";
 
-export const BUDGET_CATEGORIES: readonly TransactionCategory[] = [
-    {
-        id: "00000000000000000000000001",
-        name: "Business",
-        group: "Budget",
-        colour: "#0f766e",
-        icon: null,
-        tablerIcon: "IconBriefcase",
-    },
-    {
-        id: "00000000000000000000000002",
-        name: "Hobbies",
-        group: "Budget",
-        colour: "#a16207",
-        icon: null,
-        tablerIcon: "IconPalette",
-    },
-    {
-        id: "00000000000000000000000003",
-        name: "Subscriptions",
-        group: "Budget",
-        colour: "#4338ca",
-        icon: null,
-        tablerIcon: "IconRepeat",
-    },
-    {
-        id: "00000000000000000000000004",
-        name: "Treats and wants",
-        group: "Budget",
-        colour: "#be185d",
-        icon: null,
-        tablerIcon: "IconGift",
-    },
-];
+/** Stable preset keys survive changes to the labels shown on linked budget sources. */
+export const SOURCE_PRESETS = {
+    liability: "debt-payments",
+    employment: "salary",
+    rental: "rental-income",
+    budget: null,
+} as const;
 
-/** Synced category metadata takes precedence over built-in Budget choices. */
-export const budgetCategoryCatalogue = (
-    categories: readonly TransactionCategory[],
-): TransactionCategory[] => {
-    return [
-        ...new Map(
-            [...BUDGET_CATEGORIES, ...categories].map((category) => [
-                category.name,
-                category,
-            ]),
-        ).values(),
-    ];
-};
+/** Uses the owner's current label for new sources and leaves a removed preset unassigned. */
+export const defaultBudgetCategory = (
+    source: PlanSource,
+    categories?: readonly TransactionCategory[],
+): string => {
+    const preset = SOURCE_PRESETS[source];
+    if (!preset) return "Uncategorised";
 
-/** Source groups apply only until an item is assigned a transaction category. */
-export const defaultBudgetCategory = (source: PlanSource): string => {
-    switch (source) {
-        case "liability":
-            return "Loan repayments";
-        case "employment":
-            return "Salary";
-        case "rental":
-            return "Rental income";
-        default:
-            return "Uncategorised";
-    }
+    // Pure planning calculations can run before an owner catalogue is available
+    if (!categories)
+        return source === "liability"
+            ? "Debt Payments"
+            : source === "employment"
+              ? "Salary"
+              : "Rental income";
+
+    return (
+        categories.find((category) => category.preset === preset)?.name ??
+        "Uncategorised"
+    );
 };

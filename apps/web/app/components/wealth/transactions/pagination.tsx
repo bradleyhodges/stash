@@ -18,11 +18,6 @@ import {
 import type { JSX } from "react";
 import { useId } from "react";
 
-/**
- * Bounds navigation to the current result pages and exposes the supported page sizes.
- *
- * @param props - The current page, result count, selected limit and change handlers.
- */
 export const TransactionPagination = ({
     page,
     limit,

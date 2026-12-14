@@ -59,7 +59,7 @@ export const PaydayDestination = ({
                         {action}
                     </span>
 
-                    <span className="text-right tabular-nums">
+                    <span className="text-right font-flex">
                         {money(destination.amount, currency)}
                     </span>
                 </AccordionTrigger>
@@ -85,7 +85,7 @@ export const PaydayDestination = ({
                                     </span>
                                 )}
 
-                                <span className="shrink-0 tabular-nums">
+                                <span className="shrink-0 font-flex">
                                     {money(item.amount, currency)}
                                 </span>
                             </li>

@@ -3,6 +3,7 @@
 import type { AllocationPlan } from "@repo/shared/budget/allocation-types";
 import dynamic from "next/dynamic";
 import { type ReactElement, type ReactNode, useState } from "react";
+import { ChartLoading } from "@/app/components/loading";
 import { money } from "@/lib/wealth/format";
 import { ListSelectField } from "../../../forms/select-field";
 import { AccountLabel } from "../../../shared/account-label";
@@ -33,7 +34,7 @@ const SLICE_COLOURS = [
 
 // The fixed-size chart frame and legend render while a funded budget loads the plotting code.
 const BudgetBreakdownChart = dynamic(() => import("./chart"), {
-    loading: () => null,
+    loading: () => <ChartLoading className="size-44 shrink-0" round />,
 });
 
 /** Groups the plan's expenses and savings by category or account for the monthly breakdown. */

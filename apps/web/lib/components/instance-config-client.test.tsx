@@ -1,3 +1,4 @@
+import { webcrypto } from "node:crypto";
 import { publicInstanceConfig } from "@repo/database/instance-config/resolve";
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import {
@@ -36,6 +37,9 @@ const MutationProbe = ({
 };
 
 it("sends only the sealed patch when a user replaces an integration key", async () => {
+    // Exercise the real credential exchange with Web Crypto in the jsdom window
+    vi.stubGlobal("crypto", webcrypto);
+
     const recipient = await createCredentialRecipient(
         "instance-settings",
         "8246d8d7-651c-466a-a148-c0da6b05a9ec",

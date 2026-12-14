@@ -241,6 +241,7 @@ export interface EChartsBarChartProps<TData extends Record<string, unknown>> {
 
 export interface BarProps {
     dataKey: string; // series key — must exist on the data + config
+    maxWidth?: number; // limit the thickness of each bar in sparse datasets
     variant?: BarVariant; // fill style for this bar only
     radius?: number; // corner radius — falls back to the root barRadius
     animationType?: BarAnimationType; // grow-in order — falls back to the root animationType
@@ -315,6 +316,7 @@ const Legend: FC<LegendProps> = () => null;
 
 interface BarSeriesConfig {
     dataKey: string;
+    maxWidth?: number;
     variant: BarVariant;
     radius?: number;
     animationType?: BarAnimationType;
@@ -390,6 +392,7 @@ function collectConfig(children: ReactNode): CollectedConfig {
             const props = child.props as BarProps;
             bars.push({
                 dataKey: props.dataKey,
+                maxWidth: props.maxWidth,
                 variant: props.variant ?? "default",
                 radius: props.radius,
                 animationType: props.animationType,
@@ -597,30 +600,44 @@ function measureValuePxPerUnit(
     }
 }
 
-// Measures the rendered width of one bar, so the `blocks` variant can make its
-// segments square (their width IS the bar width, and only layout knows it). The
-// category pitch comes from the axis; the bar occupies that minus the category
-// gap — a px number when the consumer set one, else ECharts' own "20%" default.
-function measureBarWidthPx(
+/**
+ * Reads each block series' thickness after ECharts applies grouping, gaps and width caps.
+ *
+ * @returns Whether any visible series needs its fill and background tiles rebuilt.
+ */
+const measureBlockWidths = (
     chart: EChartsInstance,
-    isHorizontal: boolean,
-    barCategoryGap: number | undefined,
-): number | null {
-    const finder = isHorizontal ? { yAxisIndex: 0 } : { xAxisIndex: 0 };
-    try {
-        const p0 = chart.convertToPixel(finder, 0);
-        const p1 = chart.convertToPixel(finder, 1);
-        if (typeof p0 !== "number" || typeof p1 !== "number") return null;
-        const pitch = Math.abs(p1 - p0);
-        if (!Number.isFinite(pitch) || pitch <= 0) return null;
-        const width =
-            barCategoryGap != null ? pitch - barCategoryGap : pitch * 0.8;
+    live: LiveState,
+): boolean => {
+    const { blockKeys } = live.handlers;
+    if (!blockKeys.size) return false;
 
-        return width > 1 ? width : null;
-    } catch {
-        return null;
+    // ECharts 6 types getModel as private. Keep the pre-layout fallback if it becomes unavailable
+    const instance = chart as unknown as {
+        getModel?: () => echarts.SeriesModel["ecModel"];
+    };
+    const model = instance.getModel?.();
+    if (!model) return false;
+
+    // Match IDs because spacer and brush series can change the positional indices
+    const widths = new Map<string, number>();
+    let changed = false;
+
+    for (const series of model.getSeries()) {
+        if (!blockKeys.has(series.id)) continue;
+
+        const size: unknown = series.getData().getLayout("size");
+        if (typeof size !== "number" || !Number.isFinite(size) || size <= 0)
+            continue;
+
+        widths.set(series.id, size);
+        if (live.blockWidths.get(series.id) !== size) changed = true;
     }
-}
+
+    live.blockWidths = widths;
+
+    return changed;
+};
 
 // Tiling texture fills tinted with the series' first color. Stripes are drawn
 // STRAIGHT (trivially seamless) and the pattern itself is rotated — zrender
@@ -632,6 +649,7 @@ function patternFill(
     kind: "hatched" | "buffer" | "blocks",
     color: string,
     blockSize = BLOCK_SIZE,
+    isHorizontal = false,
 ): ImagePatternObject | null {
     if (typeof document === "undefined") return null;
     const dpr = Math.max(window.devicePixelRatio || 1, 1);
@@ -653,11 +671,13 @@ function patternFill(
     });
 
     if (kind === "blocks") {
-        // 1px-wide tile: it repeats horizontally into a full-width band, and
-        // vertically into the stack of blocks.
-        size(1, blockSize + BLOCK_GAP);
+        // Repeat the square segments along the value axis in either orientation
+        const side = Math.max(1, Math.round(blockSize * dpr)) / dpr;
+        const pitch = side + BLOCK_GAP;
+        size(isHorizontal ? pitch : 1, isHorizontal ? 1 : pitch);
+
         ctx.fillStyle = withAlpha(color, 1);
-        ctx.fillRect(0, 0, 1, blockSize);
+        ctx.fillRect(0, 0, isHorizontal ? side : 1, isHorizontal ? 1 : side);
 
         return pattern();
     }
@@ -727,7 +747,7 @@ function barFillPaint(
             return patternFill("hatched", base) ?? solidVerticalPaint(slots, 1);
         case "blocks":
             return (
-                patternFill("blocks", base, blockSize) ??
+                patternFill("blocks", base, blockSize, isHorizontal) ??
                 solidVerticalPaint(slots, 1)
             );
         case "expandable":
@@ -847,7 +867,7 @@ interface OptionBuildContext {
     categories: string[];
     brushRange: BrushRange; // zoom window carried through rebuilds
     valuePxPerUnit: number | null; // measured value-axis pixels-per-unit (null pre-layout)
-    barWidthPx: number | null; // measured bar width — sizes the blocks variant's squares (null pre-layout)
+    blockWidths: ReadonlyMap<string, number>;
     // Openness per bar index for the expandable variant, plus which one the pointer
     // is on — driven by the hover rAF, read at build.
     expand: {
@@ -1252,6 +1272,17 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
           )
         : [];
 
+    // ECharts shares one width across a stack, so honour every segment's limit
+    const stackMaxWidth = isStacked
+        ? bars.reduce<number | undefined>((limit, bar) => {
+              if (bar.maxWidth === undefined) return limit;
+
+              return limit === undefined
+                  ? bar.maxWidth
+                  : Math.min(limit, bar.maxWidth);
+          }, undefined)
+        : undefined;
+
     const series: BarSeriesOption[] = bars.map((bar) => {
         const key = bar.dataKey;
         const slots = resolved.series[key] ?? [GRAY];
@@ -1266,7 +1297,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
         );
         // Square segments: the tile's height matches the measured bar width, so each
         // block is 1:1. Falls back to BLOCK_SIZE on the first push, before layout.
-        const blockSize = ctx.barWidthPx ?? BLOCK_SIZE;
+        const blockSize = ctx.blockWidths.get(key) ?? BLOCK_SIZE;
         const fill = barFillPaint(bar.variant, slots, isHorizontal, blockSize);
         const barAnim = bar.animationType ?? animationType;
         const isStripped = bar.variant === "stripped";
@@ -1298,6 +1329,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
                       BLOCK_TRACK_OPACITY,
                   ),
                   blockSize,
+                  isHorizontal,
               )
             : null;
 
@@ -1414,6 +1446,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
             type: "bar",
             data: dataPoints,
             stack: isStacked ? "total" : undefined,
+            barMaxWidth: stackMaxWidth ?? bar.maxWidth,
             barGap,
             barCategoryGap,
             cursor: bar.isClickable ? "pointer" : "default",
@@ -1517,7 +1550,7 @@ interface LiveState {
     hasRevealed: boolean; // the intro grow-in already played on this chart instance
     revealEndsAt: number; // performance.now() the entrance settles — gates the stripped-cap correction
     valuePxPerUnit: number | null; // measured value-axis pixels-per-unit — sizes the stripped cap
-    barWidthPx: number | null; // measured bar width — sizes the blocks variant's squares
+    blockWidths: Map<string, number>;
     // Openness per bar index for the expandable variant, plus which one the pointer
     // is on. Per-index so a bar being left keeps easing shut while the next one
     // opens — a single shared value made the outgoing bar snap.
@@ -1545,19 +1578,16 @@ interface LiveState {
         brushFormatLabel?: (value: string, index: number) => string;
         seriesKeys: string[];
         hasStripped: boolean; // any visible stripped bar → run the post-layout cap correction
-        hasBlocks: boolean; // any blocks bar → re-push once the bar width is measurable
+        blockKeys: Set<string>;
         hasStackGap: boolean; // stacked with >1 series → the segment gap needs the axis scale
         expandableKey: string | null; // the expandable series, if any — drives the column hover
-        barCategoryGap?: number; // consumer's category gap, needed to derive the bar width
         isHorizontal: boolean; // layout, for measuring the value axis in the finished handler
     };
     // Update-style re-push for paths that bypass React entirely (theme flips,
     // resizes) — set by the sync effect.
     repush: () => void;
-    // Rebuilds ONLY the stripped bar series (fresh per-datum cap fractions) and
-    // merges them with a silent lazyUpdate — never notMerge, so it leaves the
-    // dataZoom drag anchor and the running entrance untouched. Set by the sync effect.
-    patchStrippedCaps: () => void;
+    // Update a measured variant without resetting an active brush drag
+    patchSeries: (variant: "stripped" | "blocks") => void;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1612,7 +1642,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         hasRevealed: false,
         revealEndsAt: 0,
         valuePxPerUnit: null,
-        barWidthPx: null,
+        blockWidths: new Map(),
         expand: {
             key: null,
             hovered: null,
@@ -1633,13 +1663,13 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
             brushFormatLabel: undefined, // published with the committed brush callback
             seriesKeys: [],
             hasStripped: false,
-            hasBlocks: false,
+            blockKeys: new Set(),
             hasStackGap: false,
             expandableKey: null,
             isHorizontal: false,
         },
         repush: () => {},
-        patchStrippedCaps: () => {},
+        patchSeries: () => {},
     }).current;
 
     // Skeleton rows roll lazily on first use — an impure useRef initializer would
@@ -1752,7 +1782,6 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
             stackSegmentGap,
             clickableKeys,
             seriesKeys,
-            barCategoryGap,
             isHorizontal,
         });
         live.dataLength = data.length;
@@ -1765,7 +1794,6 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         stackSegmentGap,
         clickableKeys,
         seriesKeys,
-        barCategoryGap,
         isHorizontal,
         data.length,
     ]);
@@ -1821,7 +1849,6 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         isHorizontal,
         buildOption,
         chartOptions,
-        barCategoryGap,
         data,
         bars,
         isLoading,
@@ -1956,7 +1983,6 @@ function useBarChartRenderer({
     isHorizontal,
     buildOption,
     chartOptions,
-    barCategoryGap,
     data,
     bars,
     isLoading,
@@ -1979,7 +2005,6 @@ function useBarChartRenderer({
     isHorizontal: boolean;
     buildOption: () => EChartsOption;
     chartOptions: EChartsBarChartProps<Record<string, unknown>>["chartOptions"];
-    barCategoryGap: number | undefined;
     data: Record<string, unknown>[];
     bars: CollectedConfig["bars"];
     isLoading: boolean;
@@ -2090,6 +2115,9 @@ function useBarChartRenderer({
             live.brushRange = { start: zoom.start ?? 0, end: zoom.end ?? 100 };
             syncBrushOverlayNow();
 
+            // Zoom can resize uncapped bars without a React update
+            if (measureBlockWidths(chart, live)) live.patchSeries("blocks");
+
             const { onBrushChange: onChange } = live.handlers;
             if (!onChange) return;
             const len = live.dataLength;
@@ -2103,7 +2131,7 @@ function useBarChartRenderer({
         // Every push measures the axis scale and corrects stripped caps before it
         // paints, so this only catches rescales that BYPASS push — a dataZoom drag
         // narrowing the window until the value axis re-ranges. The correction is a
-        // SILENT series-only merge (patchStrippedCaps), so it can't reset a dataZoom
+        // SILENT series-only merge (patchSeries), so it can't reset a dataZoom
         // drag. Held off until the entrance finishes (revealEndsAt) so it never lands
         // mid-grow; guarded by an epsilon so a stable measurement doesn't loop.
         chart.on("finished", () => {
@@ -2117,7 +2145,7 @@ function useBarChartRenderer({
             )
                 return;
             live.valuePxPerUnit = measured;
-            live.patchStrippedCaps();
+            live.patchSeries("stripped");
         });
 
         // Hover tracking for the overlay: labels show while the pointer is over the
@@ -2186,7 +2214,7 @@ function useBarChartRenderer({
             };
             live.animateExpand = () => {};
             live.valuePxPerUnit = null;
-            live.barWidthPx = null;
+            live.blockWidths.clear();
             // The reveal guard belongs to the chart instance it guarded. Without this
             // reset, StrictMode's dev-only mount→unmount→remount plays the entrance on
             // the throwaway instance and the surviving one renders without it.
@@ -2238,22 +2266,7 @@ function useBarChartRenderer({
             // the corrected chart is the only thing ever shown. Doing this from the async
             // `finished` handler instead made the bars visibly re-align a frame later —
             // exactly the stripped-cap flicker this replaces.
-            let needsRebuild = false;
-            if (live.handlers.hasBlocks) {
-                const width = measureBarWidthPx(
-                    chart,
-                    isHorizontal,
-                    barCategoryGap,
-                );
-                if (
-                    width != null &&
-                    (live.barWidthPx == null ||
-                        Math.abs(width - live.barWidthPx) > 0.5)
-                ) {
-                    live.barWidthPx = width;
-                    needsRebuild = true;
-                }
-            }
+            let needsRebuild = measureBlockWidths(chart, live);
             if (live.handlers.hasStackGap || live.handlers.hasStripped) {
                 const scale = measureValuePxPerUnit(chart, isHorizontal);
                 if (
@@ -2283,7 +2296,7 @@ function useBarChartRenderer({
         // Drives the `expandable` hover: eases live.expand.progress toward its target
         // and re-merges ONLY the expandable series each frame, so the strip grows out
         // of the bar's middle. A series-scoped silent merge (same shape as
-        // patchStrippedCaps) — never a full notMerge push, which would fight the
+        // patchSeries) — never a full notMerge push, which would fight the
         // hover state it is animating.
         live.animateExpand = (key: string | null, index: number | null) => {
             const expandKeys = new Set(
@@ -2353,21 +2366,21 @@ function useBarChartRenderer({
             live.expandRaf = requestAnimationFrame(step);
         };
 
-        live.patchStrippedCaps = () => {
+        live.patchSeries = (variant) => {
             const option = buildOption();
             const series = Array.isArray(option.series)
                 ? option.series
                 : option.series
                   ? [option.series]
                   : [];
-            const strippedKeys = new Set(
+            const keys = new Set(
                 bars
-                    .filter((bar) => bar.variant === "stripped")
+                    .filter((bar) => bar.variant === variant)
                     .map((bar) => bar.dataKey),
             );
             const patch = series.filter(
                 (s): s is BarSeriesOption =>
-                    typeof s?.id === "string" && strippedKeys.has(s.id),
+                    typeof s?.id === "string" && keys.has(s.id),
             );
             if (patch.length)
                 chart.setOption(
@@ -2415,7 +2428,6 @@ function useBarChartRenderer({
         data.length,
         bars,
         isHorizontal,
-        barCategoryGap,
         syncBrushOverlayNow,
     ]);
 
@@ -2647,7 +2659,7 @@ function useBarChartOption<TData extends Record<string, unknown>>({
             categories,
             brushRange: live.brushRange,
             valuePxPerUnit: live.valuePxPerUnit,
-            barWidthPx: live.barWidthPx,
+            blockWidths: live.blockWidths,
             expand: live.expand,
             maxHighlightIndex,
         };
@@ -2732,12 +2744,10 @@ function getBarHandlers({
     stackSegmentGap,
     clickableKeys,
     seriesKeys,
-    barCategoryGap,
     isHorizontal,
 }: {
     clickableKeys: Set<string>;
     seriesKeys: string[];
-    barCategoryGap: number | undefined;
     isHorizontal: boolean;
     brushSlot: BrushSlot;
     hasStrippedBars: boolean;
@@ -2751,14 +2761,17 @@ function getBarHandlers({
         brushFormatLabel: brushSlot.formatLabel,
         seriesKeys,
         hasStripped: hasStrippedBars,
-        hasBlocks: bars.some((bar) => bar.variant === "blocks"),
+        blockKeys: new Set(
+            bars
+                .filter((bar) => bar.variant === "blocks")
+                .map((bar) => bar.dataKey),
+        ),
         hasStackGap:
             (stackType === "stacked" || stackType === "percent") &&
             bars.length > 1 &&
             stackSegmentGap > 0,
         expandableKey:
             bars.find((bar) => bar.variant === "expandable")?.dataKey ?? null,
-        barCategoryGap,
         isHorizontal,
     };
 }

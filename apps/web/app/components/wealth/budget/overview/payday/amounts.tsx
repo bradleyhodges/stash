@@ -23,7 +23,7 @@ export const PaydayAmounts = ({
                     {paidInto ? `Paid into ${paidInto}` : "Income per cycle"}
                 </dt>
 
-                <dd className="text-lg font-semibold tabular-nums">
+                <dd className="font-flex text-lg font-semibold">
                     {money(payday.income.amount, currency)}
                 </dd>
             </div>
@@ -35,7 +35,7 @@ export const PaydayAmounts = ({
 
                 <dd
                     className={cn(
-                        "text-lg font-semibold tabular-nums",
+                        "font-flex text-lg font-semibold",
                         remaining !== null &&
                             (shortfall
                                 ? "text-red-700 dark:text-red-300"

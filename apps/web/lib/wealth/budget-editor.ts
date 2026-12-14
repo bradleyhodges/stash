@@ -456,5 +456,6 @@ export const previewBudgetDraft = (draft: BudgetDraft): AllocationPlan => {
                 )
                 .map((entry) => [entry.id, entry.accountId]),
         ),
+        draft.base.categories,
     );
 };

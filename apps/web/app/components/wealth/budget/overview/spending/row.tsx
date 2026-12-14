@@ -51,7 +51,7 @@ export const SpendingRow = ({
 
                 <SpendingCell
                     className={cn(
-                        "justify-end text-right text-kumo-subtle",
+                        "justify-end text-right font-flex text-kumo-subtle",
 
                         row.budget === null ||
                             (row?.budget === 0 && "text-gray-300"),
@@ -62,7 +62,7 @@ export const SpendingRow = ({
 
                 <SpendingCell
                     className={cn(
-                        "justify-end text-right",
+                        "justify-end text-right font-flex",
                         row.spent === null ||
                             (row?.spent === 0 && "text-gray-300"),
                     )}
@@ -112,8 +112,9 @@ export const SpendingRow = ({
                 <SpendingCell
                     className={cn(
                         "justify-end text-right text-kumo-subtle",
-                        overspent &&
-                            "font-medium text-red-700 dark:text-red-300",
+                        overspent
+                            ? "font-medium text-red-700 dark:text-red-300"
+                            : "font-flex",
                     )}
                 >
                     {row.remaining === null ? (

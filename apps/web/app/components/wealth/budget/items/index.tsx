@@ -2,14 +2,21 @@
 
 import { TabsContent } from "@repo/design-system/components/tabs";
 import { type ComponentProps, type JSX, lazy, Suspense } from "react";
-import { WorkspaceSkeleton } from "../../shared/workspace-skeleton";
+import { Loading } from "../../../loading";
 import { BudgetPlanContent } from "../plan-provider";
+import { BudgetItemsSample } from "../sample";
 import type { BudgetItemsView } from "./editor";
 
 const LazyBudgetItemsView = lazy(() =>
     import("./editor").then(({ BudgetItemsView }) => ({
         default: BudgetItemsView,
     })),
+);
+
+const ITEMS_LOADING = (
+    <Loading label="Loading budget items…">
+        <BudgetItemsSample />
+    </Loading>
 );
 
 /**
@@ -22,8 +29,8 @@ export const BudgetItemsPanel = (
     props: ComponentProps<typeof BudgetItemsView>,
 ): JSX.Element => (
     <TabsContent value="items">
-        <BudgetPlanContent>
-            <Suspense fallback={<WorkspaceSkeleton />}>
+        <BudgetPlanContent fallback={ITEMS_LOADING}>
+            <Suspense fallback={ITEMS_LOADING}>
                 <LazyBudgetItemsView {...props} />
             </Suspense>
         </BudgetPlanContent>

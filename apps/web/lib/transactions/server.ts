@@ -180,18 +180,6 @@ type FeedRow = {
     category_id: string | null;
 };
 
-interface CategoryAppearance {
-    name: string | null;
-    colour: string | null;
-    icon: string | null;
-}
-
-function present(value: string | null) {
-    const trimmed = value?.trim();
-
-    return trimmed ? trimmed : null;
-}
-
 const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
 
@@ -254,8 +242,22 @@ async function shape(
             | "is_transfer"
         >
     >();
-    const categories = new Map<string, CategoryAppearance>();
-    const categoriesByName = new Map<string, CategoryAppearance>();
+    // Every provider alias, manual assignment and rule uses the same local appearance
+    const byId = new Map(
+        ctx.categories.map((category) => [category.id, category]),
+    );
+    const byName = new Map(
+        ctx.categories.map((category) => [
+            category.name.toLowerCase(),
+            category,
+        ]),
+    );
+    const links = new Map(
+        ctx.categoryRows.map((row) => [
+            JSON.stringify([row.user_redbark_id, row.id]),
+            row,
+        ]),
+    );
     const merchants = new Map<string, MerchantDetails>();
     const lookups: (() => Promise<void>)[] = [];
     const annotationGroups = new Map<
@@ -314,24 +316,6 @@ async function shape(
             });
         }
     }
-    for (const row of ctx.categoryRows) {
-        const appearance = {
-            name: row.name,
-            colour: present(row.color),
-            icon: present(row.icon),
-        };
-        categories.set(
-            JSON.stringify([row.user_redbark_id, row.id]),
-            appearance,
-        );
-        if (!row.name) continue;
-        const nameKey = JSON.stringify([
-            row.user_redbark_id,
-            row.name.toLocaleLowerCase("en-AU"),
-        ]);
-        if (!categoriesByName.has(nameKey))
-            categoriesByName.set(nameKey, appearance);
-    }
     for (const ids of lookupBatches(
         rows.flatMap((row) => (row.merchant_id ? [row.merchant_id] : [])),
     )) {
@@ -368,23 +352,18 @@ async function shape(
         const annotation = annotations.get(
             JSON.stringify([row.user_redbark_id, row.account_id, row.id]),
         );
-        const bank = categories.get(
+        const link = links.get(
             JSON.stringify([row.user_redbark_id, row.category_id]),
         );
-        const named = (name: string) =>
-            ctx.categories.find(
-                (category) =>
-                    category.name.toLocaleLowerCase("en-AU") ===
-                    name.toLocaleLowerCase("en-AU"),
-            ) ??
-            categoriesByName.get(
-                JSON.stringify([
-                    row.user_redbark_id,
-                    name.toLocaleLowerCase("en-AU"),
-                ]),
-            );
-        const category = annotation?.category ?? bank?.name ?? "Uncategorised";
-        const appearance = annotation ? named(category) : bank;
+        const bank = link?.categoryId ? byId.get(link.categoryId) : undefined;
+        const category =
+            annotation?.category ??
+            bank?.name ??
+            link?.sourceName ??
+            "Uncategorised";
+        const appearance = annotation
+            ? byName.get(category.toLowerCase())
+            : bank;
         const shaped = applyRules(
             {
                 id: row.id,
@@ -421,23 +400,24 @@ async function shape(
                 status: row.status ?? "unknown",
                 category,
                 categoryColour: appearance?.colour ?? null,
-                categoryIcon: appearance?.icon ?? null,
+                categoryIcon:
+                    appearance?.tablerIcon ?? appearance?.icon ?? null,
                 note: annotation?.note ?? "",
                 budgetItemId: annotation?.budget_id ?? null,
                 isTransfer:
-                    annotation?.is_transfer ??
-                    /transfer/i.test(bank?.name ?? ""),
+                    annotation?.is_transfer ?? link?.isTransfer ?? false,
                 categorisedBy: annotation ? "you" : "bank",
             },
             ctx.rules,
         );
         if (shaped.categorisedBy !== "rule") return shaped;
-        const ruleAppearance = named(shaped.category);
+        const ruleAppearance = byName.get(shaped.category.toLowerCase());
 
         return {
             ...shaped,
             categoryColour: ruleAppearance?.colour ?? null,
-            categoryIcon: ruleAppearance?.icon ?? null,
+            categoryIcon:
+                ruleAppearance?.tablerIcon ?? ruleAppearance?.icon ?? null,
         };
     });
 }
@@ -689,11 +669,18 @@ export async function readTransactions(
     };
 }
 
-/** A direct review link resolves one owned provider identity, regardless of table filters. */
-export async function readTransaction(
+/**
+ * Open a review link using the owned transaction identity that survived bank reconciliation.
+ *
+ * @param userId - The transaction owner.
+ * @param identity - The connection, account and transaction from the link.
+ *
+ * @returns The current review record and its category options.
+ */
+export const readTransaction = async (
     userId: string,
     identity: { id: string; connectionId: string; accountId: string },
-): Promise<{ transaction: Transaction; categories: TransactionCategory[] }> {
+): Promise<{ transaction: Transaction; categories: TransactionCategory[] }> => {
     const unavailable = () => {
         throw new DomainError(
             "This transaction is unavailable or no longer exists.",
@@ -707,26 +694,31 @@ export async function readTransaction(
     )
         unavailable();
     const db = getDatabase();
+
+    // Retired account links resolve only if their surviving transaction belongs to this user
+    const current = await queryOne<{
+        id: string;
+        connectionId: string;
+        accountId: string;
+    }>(
+        db,
+        sql`select transaction_id as id, connection_id as "connectionId", account_id as "accountId"
+            from stash.resolve_bank_transaction(${userId},${identity.connectionId},${identity.accountId},${identity.id})`,
+    );
+    if (!current) return unavailable();
+
     const ctx = await context(db, userId);
-    if (
-        !ctx.transferAccounts.some(
-            (account) =>
-                account.id === identity.accountId &&
-                account.connectionId === identity.connectionId,
-        )
-    )
-        unavailable();
     const result = await readTransactionFeed(
         db,
         userId,
         { page: 1, limit: 1 },
-        [identity],
+        [current],
     );
     if (!result.rows.length) return unavailable();
     const [transaction] = await presentFeed(db, userId, result.rows, ctx);
 
     return { transaction, categories: ctx.categories };
-}
+};
 /** Limit scans to the latest 5,000 rows and disclose the sample boundary. */
 export const readSuggestions = async (
     userId: string,

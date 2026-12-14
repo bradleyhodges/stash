@@ -32,9 +32,13 @@ import {
     createSessionBoundary,
 } from "./lib/admin.js";
 import { reportCoreFailure } from "./logging.js";
+import { startReporting, stopReporting } from "./reporting.js";
 import { buildServer } from "./server.js";
 import { createBackgroundServices } from "./services/background.js";
-import { assertBackupCommandReady } from "./services/backups/jobs.js";
+import {
+    assertBackupCommandReady,
+    createBackupSnapshot,
+} from "./services/backups/jobs.js";
 import type { BackupServiceOptions } from "./services/backups/service.js";
 import { createInstanceServices } from "./services/composition.js";
 import { webHealthy } from "./services/health.js";
@@ -116,6 +120,7 @@ export async function start() {
                 background.reconciled(signal);
                 progress?.({ phase: "migrations" });
                 await dependencies.migrate(signal, progress);
+                await startReporting();
             },
             close: async () => {
                 const { closeConfiguredNetwork } = await import(
@@ -124,6 +129,7 @@ export async function start() {
                 const failures: unknown[] = [];
                 for (const close of [
                     services.close,
+                    stopReporting,
                     closeConfiguredNetwork,
                     closeDatabase,
                     dependencies.close,
@@ -189,10 +195,7 @@ export async function start() {
         },
     });
     ready = app.ready;
-    snapshot = (operation, signal, context) =>
-        app.maintenance.snapshot(operation, signal, {
-            excludeRunId: context.runId,
-        });
+    snapshot = createBackupSnapshot(jobs, app.maintenance);
     await app.server.listen({ host: config.host, port: config.port });
     app.lifecycle.start();
     background.start();

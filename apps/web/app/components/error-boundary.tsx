@@ -70,8 +70,7 @@ const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
                 </h1>
 
                 <p className="mt-3 text-sm leading-6 text-kumo-subtle">
-                    We have captured the error. Please try again, and contact us
-                    if it keeps happening.
+                    Try again. If the problem continues, contact support.
                 </p>
 
                 {shouldShowErrorDetails ? (

@@ -414,17 +414,9 @@ describe("wealth insight interactions", () => {
         expect(container.textContent).toContain("Unallocated$2,790.00");
     });
     it("navigates the Bills calendar and retains recurring-payment context", async () => {
-        const now = new Date();
-        const formatter = new Intl.DateTimeFormat("en-AU", {
-            month: "long",
-            year: "numeric",
-        });
-        const current = formatter.format(
-            new Date(now.getFullYear(), now.getMonth(), 1, 12),
-        );
-        const next = formatter.format(
-            new Date(now.getFullYear(), now.getMonth() + 1, 1, 12),
-        );
+        // Start one month before the annual insurance payment in the plan
+        vi.setSystemTime(new Date(2026, 9, 9, 12));
+
         await act(async () =>
             root.render(
                 <BillsController
@@ -432,15 +424,33 @@ describe("wealth insight interactions", () => {
                 />,
             ),
         );
-        expect(container.querySelector("h2")?.textContent).toBe(current);
+
+        /** Read the announced month after each navigation action. */
+        const month = (): string | undefined =>
+            container.querySelector(
+                '[data-slot="calendar-nav"] [aria-live="polite"]',
+            )?.textContent;
+
+        expect(month()).toBe("October 2026");
+
+        // Check that navigation updates the scheduled payments as well as the month label
         await act(async () =>
             container
                 .querySelector<HTMLButtonElement>('[aria-label="Next month"]')
                 ?.click(),
         );
-        expect(container.querySelector("h2")?.textContent).toBe(next);
-        await act(async () => button("This month").click());
-        expect(container.querySelector("h2")?.textContent).toBe(current);
+
+        expect(month()).toBe("November 2026");
+        expect(container.querySelector('[role="grid"]')?.textContent).toContain(
+            "Insurance",
+        );
+
+        await act(async () => button("Today").click());
+
+        expect(month()).toBe("October 2026");
+        expect(
+            container.querySelector('[role="grid"]')?.textContent,
+        ).not.toContain("Insurance");
         expect(container.textContent).toContain("No new patterns to review");
         expect(container.textContent).toContain(
             "Based on 25 cached transactions",

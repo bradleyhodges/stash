@@ -1,5 +1,4 @@
 import { randomUUID, webcrypto } from "node:crypto";
-
 import {
     createCredentialRecipient,
     createRecoveryKeySender,
@@ -14,6 +13,7 @@ import { InstanceBrand } from "@/app/components/layout/instance-brand";
 import { BackupsPanel } from "@/app/components/settings/application/backups";
 import { ProPanel } from "@/app/components/settings/application/pro";
 import { instanceEntitlementsQueryKey } from "@/lib/instance-services/entitlements";
+import { setRemoteHttpOrigin } from "./remote-http";
 
 // Vite loads SVGs as URLs; Next supplies their intrinsic dimensions at build time.
 vi.mock("next/image", () => ({
@@ -435,7 +435,8 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
 });
 
 it("shows Pro status without a product key input on remote HTTP", async () => {
-    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    setRemoteHttpOrigin();
+
     const request = vi.fn(async (_url: string) => response(REVOKED_PRO_STATUS));
     vi.stubGlobal("fetch", request);
     await render(<ProPanel />);
@@ -451,7 +452,8 @@ it("shows Pro status without a product key input on remote HTTP", async () => {
 });
 
 it("explains how to download a recovery key when Stash is open over remote HTTP", async () => {
-    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    setRemoteHttpOrigin();
+
     const request = vi.fn(async (url: string) =>
         response(
             url.endsWith("/pro")
@@ -508,9 +510,9 @@ it("downloads the recovery key without caching secret material before queuing an
     });
     vi.stubGlobal("fetch", request);
     await render(<BackupsPanel />);
-    await visible("Create backup");
-    expect(button("Create backup").disabled).toBe(true);
-    await click("Edit backup schedule");
+    await visible("Backup now");
+    expect(button("Backup now").disabled).toBe(true);
+    await click("Edit schedule");
     expect(
         checkbox("Scheduled runs enabled").getAttribute("aria-disabled"),
     ).toBe("true");
@@ -533,8 +535,8 @@ it("downloads the recovery key without caching secret material before queuing an
     });
     expect(cached()).not.toContain("b".repeat(64));
     expect(document.body.textContent).not.toContain("b".repeat(64));
-    expect(button("Create backup").disabled).toBe(false);
-    await click("Create backup");
+    expect(button("Backup now").disabled).toBe(false);
+    await click("Backup now");
     const call = request.mock.calls.find(([url]) => url.endsWith("/commands"));
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
         action: "run",
@@ -628,7 +630,7 @@ it("shows paused uploads and only allows remote settings with encryption", async
     expect(container.textContent).toContain(
         "original application encryption key",
     );
-    expect(button("Create backup").disabled).toBe(false);
+    expect(button("Backup now").disabled).toBe(false);
     await act(async () => checkbox("Remote backups").click());
     await click("Save backup settings");
 
@@ -694,7 +696,7 @@ it("keeps archive downloads available when the saved recovery key is unreadable"
     expect(container.querySelector("a[download]")?.getAttribute("href")).toBe(
         `/_core/admin/backups/${id}/download`,
     );
-    expect(button("Create backup").disabled).toBe(true);
+    expect(button("Backup now").disabled).toBe(true);
     expect(container.textContent).not.toContain(
         "Generate and download recovery key",
     );
@@ -810,7 +812,7 @@ it("blocks unconfirmed remote features and shows retained archive downloads and 
         `/_core/admin/backups/${modern.id}/download`,
     ]);
     expect(container.textContent).toContain("Encrypted");
-    expect(container.textContent).toContain("Post-quantum encrypted");
+    expect(container.textContent).toContain("Encrypted (PQE)");
 });
 
 it("recovers from an initial service error without displaying backend text", async () => {
@@ -890,8 +892,8 @@ it("keeps the same backup command identifier after a lost response and strips un
     });
     vi.stubGlobal("fetch", request);
     await render(<BackupsPanel />);
-    await visible("Create backup");
-    await click("Create backup");
+    await visible("Backup now");
+    await click("Backup now");
     await visible("could not be confirmed");
     expect(container.textContent).not.toContain("private transport error");
     expect(cached()).not.toContain("secret-credential");
@@ -945,7 +947,7 @@ it.each(["url", "anchor"])(
             }),
         );
         await render(<BackupsPanel />);
-        await visible("Create backup");
+        await visible("Backup now");
         expect(container.textContent).not.toContain(
             "I have safely stored the current recovery key",
         );
@@ -964,13 +966,13 @@ it.each(["url", "anchor"])(
             });
         });
         await visible("Download recovery key");
-        expect(button("Create backup").disabled).toBe(true);
+        expect(button("Backup now").disabled).toBe(true);
         expect(container.textContent).not.toContain("private download failure");
         expect(cached()).not.toContain("b".repeat(64));
         await remount(<BackupsPanel />);
         await visible("Download recovery key");
-        expect(button("Create backup").disabled).toBe(true);
-        await click("Edit backup schedule");
+        expect(button("Backup now").disabled).toBe(true);
+        await click("Edit schedule");
         expect(
             checkbox("Scheduled runs enabled").getAttribute("aria-disabled"),
         ).toBe("true");
@@ -1005,25 +1007,25 @@ it("lets administrators confirm a saved recovery key without downloading it agai
     vi.stubGlobal("fetch", request);
     await render(<BackupsPanel />);
     await visible("Download recovery key");
-    expect(button("Create backup").disabled).toBe(true);
+    expect(button("Backup now").disabled).toBe(true);
     const confirmationLabel = "I have safely stored the current recovery key";
     await act(async () => checkbox(confirmationLabel).click());
     expect(checkbox(confirmationLabel).getAttribute("aria-checked")).toBe(
         "true",
     );
-    expect(button("Create backup").disabled).toBe(false);
+    expect(button("Backup now").disabled).toBe(false);
     expect(
         request.mock.calls.some(([url]) => url.endsWith("/recovery-key")),
     ).toBe(false);
 
     await act(async () => checkbox(confirmationLabel).click());
-    expect(button("Create backup").disabled).toBe(true);
+    expect(button("Backup now").disabled).toBe(true);
     await act(async () => checkbox(confirmationLabel).click());
     currentKeyId = "c".repeat(64);
     await click("Refresh backups");
     await act(async () => {
         await vi.waitFor(() =>
-            expect(button("Create backup").disabled).toBe(true),
+            expect(button("Backup now").disabled).toBe(true),
         );
     });
     expect(checkbox(confirmationLabel).getAttribute("aria-checked")).toBe(
@@ -1031,9 +1033,9 @@ it("lets administrators confirm a saved recovery key without downloading it agai
     );
     await click("Download recovery key");
     await visible("Recovery key download started");
-    expect(button("Create backup").disabled).toBe(false);
+    expect(button("Backup now").disabled).toBe(false);
     await remount(<BackupsPanel />);
     await visible("Download recovery key");
-    expect(button("Create backup").disabled).toBe(true);
+    expect(button("Backup now").disabled).toBe(true);
     expect(cached()).not.toContain("b".repeat(64));
 });

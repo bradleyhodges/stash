@@ -5,6 +5,7 @@ import { connect } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { releaseEnvironment } from "./diagnostics.mjs";
 
 function port(value, name, fallback) {
     if (value === undefined) return String(fallback);
@@ -41,6 +42,7 @@ export function runtimeCommands(env = process.env) {
         STASH_DATABASE_APPLICATION_NAME: webTag,
     };
     delete webEnvironment.MIGRATION_DATABASE_URL;
+    delete webEnvironment.STASH_SENTRY_CORE_DSN;
     delete webEnvironment.STASH_INTEGRATION_ENCRYPTION_KEY;
     delete webEnvironment.STASH_SUPERVISED;
     delete webEnvironment.STASH_WEB_DATABASE_APPLICATION_NAME;
@@ -495,7 +497,11 @@ if (
     import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
     try {
-        process.exitCode = await superviseCore(runtimeCommands());
+        const environment = await releaseEnvironment(
+            process.cwd(),
+            process.env,
+        );
+        process.exitCode = await superviseCore(runtimeCommands(environment));
     } catch {
         console.error(
             JSON.stringify({

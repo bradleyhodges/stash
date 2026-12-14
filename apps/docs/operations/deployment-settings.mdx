@@ -31,6 +31,24 @@ STASH_INSTANCE_URL=http://localhost:7350
 
 Run `docker compose up -d`, then `docker compose port stash 6350` to confirm Docker publishes the new host port. Open `http://localhost:7350/health` and check for `OK` before signing in.
 
+## Turn off diagnostics
+
+Official Docker images enable both [diagnostic settings](/operations/instance-settings#diagnostics) by default. To opt out before first use, add either line or both to `.env` when using the repository's `docker-compose.yaml`.
+
+```dotenv
+STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED=false
+STASH_IS_ANONYMOUS_TELEMETRY_ENABLED=false
+```
+
+If you use an older or custom Compose file, add the corresponding entries under the `stash` service's existing `environment` block.
+
+```yaml
+STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED: "false"
+STASH_IS_ANONYMOUS_TELEMETRY_ENABLED: "false"
+```
+
+Run `docker compose up -d` in the deployment directory. Under **Application settings → General → Diagnostics**, each override appears as **Managed by** the corresponding variable. To let administrators change a setting again, remove its override and recreate the container. Stash then uses the saved choice.
+
 ## Put Stash behind HTTPS
 
 A reverse proxy receives requests to a public address such as `https://stash.example.com` and forwards them to Stash. On the Docker host, the proxy can forward to `http://127.0.0.1:6350` with the guide's defaults. On a shared Docker network, it can use the Stash service name and port `6350`.

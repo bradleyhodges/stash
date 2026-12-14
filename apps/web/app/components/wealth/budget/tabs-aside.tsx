@@ -20,6 +20,7 @@ import { Fragment } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
+import { Loading } from "../../loading";
 import { ProgressTrack } from "../shared/visuals";
 import { budgetPlanReviewMessage } from "./balance-status";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
@@ -40,22 +41,33 @@ export const BudgetTabsAside = (): JSX.Element | null => {
 
     if (!plan)
         return error ? null : (
-            <div
-                aria-hidden="true"
-                className="hidden items-center gap-8 py-2 lg:flex"
+            <Loading
+                label="Loading budget allocation…"
+                className="hidden shrink-0 lg:block"
             >
-                <div className="space-y-1">
-                    <div className="h-4 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                <div className="flex items-center gap-4 py-2">
+                    <div className="space-y-0.5">
+                        <p className="text-sm font-medium">Savings target</p>
 
-                    <div className="h-6 w-16 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                        <p className="text-lg font-bold">$1,234.56</p>
+                    </div>
+
+                    <Separator orientation="vertical" className="mx-2 w-0.5!" />
+
+                    <div className="space-y-0.5">
+                        <p className="text-sm font-medium">Allocated</p>
+
+                        <div className="flex items-center gap-6">
+                            <p className="text-lg font-bold">80%</p>
+
+                            <div
+                                skullet-block=""
+                                className="h-2.5 min-w-38 rounded-full xl:min-w-48"
+                            />
+                        </div>
+                    </div>
                 </div>
-
-                <div className="space-y-1">
-                    <div className="h-4 w-20 rounded bg-kumo-tint motion-safe:animate-pulse" />
-
-                    <div className="h-6 w-36 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                </div>
-            </div>
+            </Loading>
         );
 
     // Prefer the open draft so the assessment follows the amounts being edited

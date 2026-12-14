@@ -6,6 +6,7 @@ import {
 } from "@tabler/icons-react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Skeleton } from "skullet/react";
+import { TRANSIENT_SHAPE_ID } from "@/app/components/loading";
 import { money, percent } from "@/lib/wealth/format";
 import {
     type CashBuffer,
@@ -80,7 +81,11 @@ const tileValue = <T,>(
             ? "Not available"
             : ready(source.value);
     return (
-        <Skeleton loading={source.loading} label="Loading value">
+        <Skeleton
+            id={TRANSIENT_SHAPE_ID}
+            loading={source.loading}
+            label="Loading value"
+        >
             {source.loading ? sample : value}
         </Skeleton>
     );
@@ -240,17 +245,47 @@ const cashBufferMetric = (
     };
 };
 
+/** Use the same tiles and typography as the dashboard without mounting a second set of loaders. */
+export const PulseSample = (): ReactElement => (
+    <OverviewMetrics
+        items={[
+            {
+                label: "Spent this month",
+                value: "$1,234",
+                icon: IconTrendingUp,
+                trendDirection: "neutral",
+                detail: "Compared with last month",
+            },
+            {
+                label: "Savings rate",
+                value: "12.3%",
+                icon: IconPigMoney,
+                trendDirection: "neutral",
+                detail: "Average monthly savings",
+            },
+            {
+                label: "Cash buffer",
+                value: "3.0 months",
+                icon: IconSpacingHorizontal,
+                trendDirection: "neutral",
+                detail: "Months of spending",
+            },
+        ]}
+    />
+);
+
+/** Stack the tiles when the available column leaves too little room for an amount. */
 const OverviewMetrics = ({
     items,
     className,
     ...props
 }: ComponentProps<"dl"> & {
     items?: PulseMetric[];
-}) => (
+}): ReactElement => (
     <dl
         className={cn(
             styles.metrics,
-            "flex flex-row items-stretch gap-3",
+            "flex flex-col items-stretch gap-3 @min-[44rem]:flex-row",
             className,
         )}
         {...props}
@@ -258,18 +293,18 @@ const OverviewMetrics = ({
         {items?.map((item) => (
             <div
                 className={cn(
-                    "flex min-w-0 flex-1 flex-row items-center gap-4 rounded-xl bg-accent p-4 lg:p-5",
+                    "flex min-w-0 flex-1 items-center gap-4 rounded-xl bg-accent p-4 @min-[52rem]:p-5",
                     className,
                 )}
                 key={item.label}
             >
                 {item?.icon && (
-                    <div className="flex size-12 items-center justify-center rounded-xl bg-white">
+                    <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white">
                         <item.icon stroke={2} className="size-6" />
                     </div>
                 )}
 
-                <div className="flex flex-col gap-0">
+                <div className="flex min-w-0 flex-col gap-0">
                     {item?.label && (
                         <dt className="relative flex h-full max-h-3 min-h-[unset]! shrink-0 grow-0 flex-row items-center gap-0 overflow-visible text-sm font-normal text-kumo-subtle">
                             {item?.label}

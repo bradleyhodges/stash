@@ -1,6 +1,7 @@
 "use client";
 
 import type { JSX } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { RuleDialog } from "./rule-dialog";
@@ -11,7 +12,13 @@ export const RulesContent = (): JSX.Element => {
     const query = useRules();
     if (!query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading transaction rules…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <RecordsSample />
+            </LoadState>
         );
 
     return (

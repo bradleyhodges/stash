@@ -1,3 +1,4 @@
+import { webcrypto } from "node:crypto";
 import {
     createCredentialRecipient,
     credentialEnvelope,
@@ -5,8 +6,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useIncomeCommand } from "../income/client";
 import { useTransactionCommand } from "../transactions/client";
 import { useBudgetPlanCommand } from "../wealth/budget-plan";
@@ -15,7 +15,9 @@ import { useWealthCommand } from "../wealth/client";
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "fixture-csrf" }),
 }));
-beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));
+
+beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const actions = [
@@ -137,6 +139,9 @@ describe("connected financial cache", () => {
     );
 
     it("submits only a credential envelope for a new restricted Stripe key", async () => {
+        // Use the same Web Crypto implementation for both ends of the exchange
+        vi.stubGlobal("crypto", webcrypto);
+
         const server = await createCredentialRecipient(
             "stripe-connect",
             "f5c6c727-b9f3-4abf-8860-f0c608bd793b",

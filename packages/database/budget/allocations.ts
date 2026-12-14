@@ -35,6 +35,7 @@ const cents = (amount: number): number =>
  * @param accounts - Eligible account records available for links.
  * @param goals - The goals available for allocations.
  * @param incomeAccounts - Receiving account IDs selected on employment and rental records.
+ * @param categories - Current category names for unassigned linked sources.
  *
  * @returns Route-ready entries, savings totals and balances for the budget view.
  */
@@ -45,6 +46,7 @@ export const allocateBudget = (
     accounts: PlanAccount[],
     goals: Goal[],
     incomeAccounts: Record<string, string | null> = {},
+    categories?: AllocationPlan["categories"],
 ): AllocationPlan => {
     const assigned = new Map(assignments.map((row) => [row.sourceKey, row]));
 
@@ -94,7 +96,8 @@ export const allocateBudget = (
             },
             priority: assignment?.priority ?? "flexible",
             category:
-                assignment?.category ?? defaultBudgetCategory(entry.source),
+                assignment?.category ??
+                defaultBudgetCategory(entry.source, categories),
             merchant: assignment?.merchant?.trim() || entry.loan?.lender || "",
             payeeId: assignment?.payeeId ?? null,
             description: assignment?.description ?? "",

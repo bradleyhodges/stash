@@ -70,6 +70,7 @@ export const spending = async (
         | "currency"
         | "observed_at"
     > & {
+        source_transfer: boolean | null;
         redbark_category: {
             name: string | null;
             deleted_at: string | null;
@@ -86,12 +87,14 @@ export const spending = async (
             db,
             sql`
             select t.id,t.user_redbark_id,t.account_id,t.date,t.description,t.merchant_name,t.amount,t.currency,t.observed_at,
-                case when c.id is null then null else json_build_object('name',c.name,'deleted_at',c.deleted_at) end as redbark_category,
+                case when c.id is null then null else json_build_object('name',local.name,'deleted_at',c.deleted_at) end as redbark_category,
+                c.deleted_at is null and c.name ilike '%transfer%' as source_transfer,
                 case when m.id is null then null else json_build_object('merchant_name',m.merchant_name,'identity',m.identity) end as merchant
             from stash.redbark_transaction t
             join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id
             join stash.user_redbark u on u.id=t.user_redbark_id
             left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id
+            left join stash.category local on local.id=c.stash_category_id and local."user"=u."user" and local.parent_id is not null
             left join stash.merchant m on m.id=t.merchant_id
             where a."user"=${user} and u."user"=${user} and a.deleted_at is null and t.deleted_at is null
                 and t.status='posted' and t.amount<0 and t.date>=${addDays(from, -1)} and t.date<${addDays(to, 2)}
@@ -164,7 +167,8 @@ export const spending = async (
         if (
             note?.is_transfer ??
             rule?.is_transfer ??
-            /transfer/i.test(category ?? "")
+            r.source_transfer ??
+            false
         )
             return [];
 

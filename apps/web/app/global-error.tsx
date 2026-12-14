@@ -40,8 +40,8 @@ const GlobalError = ({ error, reset }: GlobalErrorProperties) => {
                             We could not load this page.
                         </h1>
                         <p className="mt-4 text-sm leading-6 text-gray-600">
-                            The issue has been captured for review. Try again
-                            now, or come back shortly if the page keeps failing.
+                            Try again now or come back shortly if the page keeps
+                            failing.
                         </p>
                         {eventId ? (
                             <p className="mt-4 rounded-md bg-gray-50 p-3 font-mono text-xs text-gray-600">

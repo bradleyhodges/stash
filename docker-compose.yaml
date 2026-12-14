@@ -1,5 +1,6 @@
 # Set the four secrets below in .env (use a different random hex value for each).
-# Docker-managed volumes retain all data across image updates and container replacement.
+# Replace the bind mount paths below. When running as a non-root user, grant that user
+# write access to both the data and logs directories before starting Stash.
 services:
     stash:
         image: ghcr.io/bradleyhodges/stash:alpha
@@ -8,12 +9,20 @@ services:
             - "${STASH_WEB_PORT:-6350}:6350"
         stop_grace_period: 30s
         security_opt: ["no-new-privileges:true"]
-        cap_drop: ["ALL"]
         environment:
             STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
             AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
             # Set this to the public origin when users sign in through a custom host or port.
             STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
+            # Leave these unset for administrator control, or set either to false in .env to opt out.
+            STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED:
+            STASH_IS_ANONYMOUS_TELEMETRY_ENABLED:
+            # Leave unset to manage contributions in Application settings. Defaults to on with consent.
+            STASH_MERCHANT_CONTRIBUTIONS_ENABLED:
+            # Catalogue downloads require a trusted signing key.
+            STASH_MERCHANT_CATALOGUE_ENABLED: ${STASH_MERCHANT_CATALOGUE_ENABLED:-false}
+            STASH_MERCHANT_CATALOGUE_KEYS: ${STASH_MERCHANT_CATALOGUE_KEYS:-}
+            MERCHANT_CONTRIBUTION_ORIGIN: ${MERCHANT_CONTRIBUTION_ORIGIN:-}
             STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
             DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
             PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}
@@ -28,8 +37,8 @@ services:
             postgres:
                 condition: service_healthy
         volumes:
-            # Keep the application data tree private to the Stash process account.
             - /path/to/stash/data:/data
+            - /path/to/stash/logs:/logs
         restart: unless-stopped
         networks:
             - stash-network

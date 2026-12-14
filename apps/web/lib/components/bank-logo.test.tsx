@@ -178,24 +178,27 @@ describe("BankLogo", () => {
         );
     });
 
-    it("reverses the fallback order when the source is preferred", async () => {
+    it("tries Brandfetch before Icon Horse when the preferred source fails", async () => {
         await renderLogo(false);
 
         expect(image().getAttribute("src")).toBe(
             "/_core/logos?domain=example.com.au",
         );
-        await failCurrentImage();
 
+        await failCurrentImage();
         expect(image().getAttribute("src")).toBe(
             "https://assets.bank.example.com.au/logo.png",
         );
-        await failCurrentImage();
-        expect(image().getAttribute("src")).toBe(
-            "https://icon.horse/icon/example.com.au",
-        );
+
+        // Preferring the original image leaves the external providers in priority order
         await failCurrentImage();
         expect(image().getAttribute("src")).toBe(
             "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id",
+        );
+
+        await failCurrentImage();
+        expect(image().getAttribute("src")).toBe(
+            "https://icon.horse/icon/example.com.au",
         );
     });
 

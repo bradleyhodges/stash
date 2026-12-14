@@ -5,9 +5,11 @@ import { Progress } from "@repo/design-system/components/progress";
 import { useTickingLabel } from "@repo/design-system/components/time/use-ticking-label";
 import { financialQuarterAt } from "@repo/shared/wealth/financial-calendar";
 import type { JSX } from "react";
+import { Loading } from "@/app/components/loading";
 import type { useCalendarPreferences } from "@/lib/wealth/calendar-preferences";
 import { InfoPopover } from "../shared/info-popover";
 import { TextLink } from "../shared/text-link";
+import { QuarterSample } from "./sample";
 
 const QUARTER_DATE_FORMATTER = new Intl.DateTimeFormat("en-AU", {
     timeZone: "UTC",
@@ -96,9 +98,9 @@ export const DaysInQuarter = ({
                     </Button>
                 </div>
             ) : !current ? (
-                <p role="status" className="py-6 text-sm text-kumo-subtle">
-                    Loading your calendar…
-                </p>
+                <Loading label="Loading your calendar…">
+                    <QuarterSample />
+                </Loading>
             ) : null}
 
             {current && (

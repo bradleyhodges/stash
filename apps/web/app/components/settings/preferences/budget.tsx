@@ -8,6 +8,7 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import type { BudgetEditorState } from "@repo/shared/budget/editor-types";
 import { type ReactElement, useState } from "react";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+import { FieldSample, ToggleSample } from "../../loading/fields";
 import { ListSelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
 import { ToggleRow } from "../shared/toggle-row";
@@ -61,7 +62,17 @@ export const BudgetPreferences = (): ReactElement => {
 
     if (!query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading budget preferences…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <ToggleSample label="Show category totals" />
+                <ToggleSample label="Show cents" />
+                <div className="max-w-sm">
+                    <FieldSample label="Default income plan" />
+                </div>
+            </LoadState>
         );
 
     return (

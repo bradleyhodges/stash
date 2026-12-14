@@ -3,7 +3,6 @@ import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-
 import { BillsCalendar } from "../../app/components/wealth/bills/calendar";
 import { BillsPaymentDialog } from "../../app/components/wealth/bills/payment-dialog";
 import { calendarWeek } from "../income/calendar";
@@ -115,13 +114,15 @@ async function renderDialog(
 
 it("opens occurrence details from either calendar layout without navigating", async () => {
     const onSelect = vi.fn();
+    const start = new Date(2026, 9, 1, 12);
+
+    // Anchor the grid to the occurrence month regardless of the test runner's date
     await act(async () =>
         root.render(
             <BillsCalendar
                 title="October 2026"
-                prefix="2026-10"
-                days={31}
-                week={calendarWeek(0, 4)}
+                start={start}
+                week={calendarWeek(0, start.getDay())}
                 occurrences={[occurrence]}
                 onPrevious={vi.fn()}
                 onCurrent={vi.fn()}
@@ -130,16 +131,62 @@ it("opens occurrence details from either calendar layout without navigating", as
             />,
         ),
     );
+
+    // Both the month grid and the compact list should open the same dated payment
     const buttons = container.querySelectorAll<HTMLButtonElement>(
         'button[aria-haspopup="dialog"]',
     );
     expect(buttons).toHaveLength(2);
+    expect(
+        [...buttons].filter((node) => node.closest('[role="gridcell"]')),
+    ).toHaveLength(1);
+
     for (const node of buttons) {
+        expect(node.getAttribute("aria-label")).toContain("15 Oct 2026");
+        onSelect.mockClear();
+
         await act(async () => node.click());
-        expect(onSelect).toHaveBeenLastCalledWith(occurrence);
+
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(occurrence);
         expect(location.pathname).toBe("/bills");
     }
+
     expect(container.querySelectorAll("a")).toHaveLength(0);
+});
+
+it("opens a fifth payment from the desktop calendar overflow menu", async () => {
+    const onSelect = vi.fn();
+    const start = new Date(2026, 9, 1, 12);
+    const payments = Array.from({ length: 5 }, (_, index) => ({
+        ...occurrence,
+        id: `payment-${index}`,
+        entry: { ...occurrence.entry, name: `Bill ${index + 1}` },
+    }));
+
+    await act(async () =>
+        root.render(
+            <BillsCalendar
+                title="October 2026"
+                start={start}
+                week={calendarWeek(0, start.getDay())}
+                occurrences={payments}
+                onPrevious={vi.fn()}
+                onCurrent={vi.fn()}
+                onNext={vi.fn()}
+                onSelect={onSelect}
+            />,
+        ),
+    );
+
+    // Select the overflow item from the portal, independently of the mobile payment list
+    expect(container.querySelector('[role="grid"]')?.textContent).not.toContain(
+        "Bill 5",
+    );
+    await act(async () => button("+1 more").click());
+    const item = document.querySelector<HTMLElement>('[role="menuitem"]');
+    expect(item?.textContent).toContain("Bill 5");
+    await act(async () => item?.click());
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(payments[4]);
 });
 
 it("uses current source details and defaults reminders off without implying payment", async () => {

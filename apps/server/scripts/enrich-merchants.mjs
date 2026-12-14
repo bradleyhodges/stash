@@ -76,7 +76,7 @@ try {
         if (rulesOnly) {
             const result = await store.call("match_rules", { limit: 200 });
             console.log(JSON.stringify({ round, ...result }));
-            if (!result.remaining) break;
+            if (!result.remaining || result.processed === 0) break;
             continue;
         }
         const filtered = {

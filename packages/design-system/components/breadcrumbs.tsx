@@ -15,7 +15,6 @@ import { cn } from "../lib/utils";
 import { useLinkComponent } from "../lib/utils/link-provider";
 import { resolveVariant } from "../lib/utils/resolve-variant";
 import { Button } from "./button";
-import { SkeletonLine } from "./skeleton-line";
 
 /** Breadcrumbs size variant definitions. */
 const KUMO_BREADCRUMBS_VARIANTS = {
@@ -86,36 +85,23 @@ const Link = ({
 };
 
 interface BreadcrumbsCurrentProps {
-    loading?: boolean;
     icon?: React.ReactNode;
 }
 
-function Current({
+/** Keep the current page semantics while the caller resolves its label. */
+const Current = ({
     children,
     icon,
-    loading,
-}: PropsWithChildren<BreadcrumbsCurrentProps>) {
-    if (loading) {
-        return (
-            <div className="flex w-31.25 min-w-0 items-center gap-1">
-                {icon && (
-                    <span className="flex shrink-0 items-center">{icon}</span>
-                )}
-                <SkeletonLine />
-            </div>
-        );
-    }
+}: PropsWithChildren<BreadcrumbsCurrentProps>): ReactElement => (
+    <div
+        className="flex max-w-full min-w-0 items-center gap-1 font-medium"
+        aria-current="page"
+    >
+        {icon && <span className="flex shrink-0 items-center">{icon}</span>}
 
-    return (
-        <div
-            className="flex max-w-full min-w-0 items-center gap-1 font-medium"
-            aria-current="page"
-        >
-            {icon && <span className="flex shrink-0 items-center">{icon}</span>}
-            <span className="truncate">{children}</span>
-        </div>
-    );
-}
+        <span className="truncate">{children}</span>
+    </div>
+);
 
 function Separator() {
     return (

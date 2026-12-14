@@ -11,36 +11,6 @@
  * @import "@cloudflare/kumo/styles/tailwind";
  */
 
-/* Skeleton loading animation */
-@keyframes skeleton {
-    0% {
-        background-position: 200% 0;
-    }
-    100% {
-        background-position: -200% 0;
-    }
-}
-
-.skeleton {
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(0, 0, 0, 0.05) 50%,
-        transparent 100%
-    );
-    background-size: 200% 100%;
-    animation: skeleton 1.5s ease-in-out infinite;
-}
-
-[data-mode="dark"] .skeleton {
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.05) 50%,
-        transparent 100%
-    );
-}
-
 /* Refresh animation for RefreshButton */
 @keyframes refresh {
     from {

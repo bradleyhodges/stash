@@ -1,5 +1,4 @@
 import { randomUUID, webcrypto } from "node:crypto";
-
 import {
     createRecoveryStartRecipient,
     recoveryStartEnvelope,
@@ -7,12 +6,12 @@ import {
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-
 import { SetupForm } from "@/app/(routes)/(unauthenticated)/setup/form";
 import {
     RestoreProStep,
     RestoreUploadStep,
 } from "@/app/components/setup/restore-step";
+import { setRemoteHttpOrigin } from "./remote-http";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => {
@@ -165,7 +164,8 @@ it.each([
 ])(
     "keeps $source recovery inputs off the remote HTTP page",
     async ({ step }) => {
-        vi.stubGlobal("location", new URL("http://stash.example.test"));
+        setRemoteHttpOrigin();
+
         const fetcher = vi.fn(async (url: string) =>
             url === "/_core/setup/status"
                 ? response(open)

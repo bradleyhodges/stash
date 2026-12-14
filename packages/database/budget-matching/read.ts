@@ -22,6 +22,7 @@ import {
     type Transaction as SqlTransaction,
 } from "../transaction";
 import { applyRules } from "../transactions/classification";
+import { resolveBankTransactionIdentities } from "../transactions/identity";
 import { readRuleConditions } from "../transactions/rule-conditions";
 import { currencyMinorUnitFactor } from "./currency";
 import { transactionIdentityInput } from "./inputs";
@@ -161,14 +162,18 @@ export const readBillCharges = async (
     user: string,
     selection: {
         identities: TransactionIdentity[];
+        requireAll?: boolean;
         includeTransfers?: boolean;
     },
 ): Promise<Transaction[]> => {
     const classifiers = await readClassifiers(sql, user);
+    const resolved = await resolveBankTransactionIdentities(
+        sql,
+        user,
+        selection.identities,
+    );
     const identities = [
-        ...new Map(
-            selection.identities.map((i) => [billTransactionKey(i), i]),
-        ).values(),
+        ...new Map(resolved.map((i) => [billTransactionKey(i), i])).values(),
     ];
 
     const rows: ChargeRow[] = [];
@@ -182,6 +187,13 @@ export const readBillCharges = async (
         });
         rows.push(...page);
     }
+
+    // A stale editor can send two references that now identify a single payment
+    if (selection.requireAll && rows.length !== identities.length)
+        throw new DomainError(
+            "Choose available booked payments in one currency",
+            400,
+        );
 
     // Resolve both legs even when the caller only selected the outgoing transaction
     const days = selection.includeTransfers
@@ -620,7 +632,7 @@ const readChargePage = async (
             coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,
             t.merchant_id,t.amount,t.currency,t.status,
             coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,
-            coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,
+            coalesce(n.category,local.name,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,
             n.transaction_id is not null as manual,
             coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer
         from stash.redbark_transaction t
@@ -631,6 +643,7 @@ const readChargePage = async (
             and n.user_redbark_id=t.user_redbark_id and n.account_id=t.account_id and n.transaction_id=t.id
         left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id
             and c.id=t.category_id and c.deleted_at is null
+        left join stash.category local on local.id=c.stash_category_id and local."user"=u."user" and local.parent_id is not null
         left join stash.merchant m on m.id=t.merchant_id
         where t.deleted_at is null and lower(t.status) in ('posted','booked')
             ${outgoingOnly ? sql`and t.amount<0` : sql``}

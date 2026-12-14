@@ -75,9 +75,8 @@ export const PortalRouteError = ({
                         </h1>
 
                         <p className="mt-3 max-w-xl text-sm leading-6 text-kumo-subtle">
-                            We have captured the error for review. Try again
-                            now; if it keeps failing, the reference below will
-                            help support trace the issue.
+                            Try again. If the problem continues, include any
+                            error reference when you contact support.
                         </p>
 
                         {reference ? (

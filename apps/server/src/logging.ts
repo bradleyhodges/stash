@@ -4,6 +4,7 @@ import {
 } from "@repo/observability/log-record";
 import { coreApplicationLogger } from "@repo/observability/server";
 import type { FastifyRequest } from "fastify";
+import { captureCoreIssue } from "./reporting.js";
 
 /** Preserve administrator diagnostics in the same bounded stream consumed by Settings. */
 export const reportCoreFailure = (
@@ -13,6 +14,14 @@ export const reportCoreFailure = (
     details: LogDetails = {},
     level: "warn" | "error" = "error",
 ): void => {
+    // Connectivity, readiness and provider warnings remain administrator diagnostics
+    if (
+        level === "error" &&
+        operation !== "core_dependency" &&
+        operation !== "next_proxy"
+    )
+        captureCoreIssue(error);
+
     coreApplicationLogger()[level](event, {
         ...safeErrorDetails(error),
         ...details,

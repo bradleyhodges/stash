@@ -89,18 +89,9 @@ beforeEach(() => {
         removeEventListener: vi.fn(),
         dispatchEvent: () => true,
     }));
-    // jsdom cannot measure containers; supply a stable viewport to ResponsiveContainer.
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 640,
-        bottom: 256,
-        width: 640,
-        height: 256,
-        toJSON: () => ({}),
-    });
+    // Recharts measures the content box using layout dimensions unavailable in jsdom
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(640);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(256);
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);

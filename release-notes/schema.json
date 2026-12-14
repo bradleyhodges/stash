@@ -1,0 +1,154 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Stash release notes",
+    "description": "Release notes for one base version of Stash, shared by the GitHub release, changelog and What's New dialog.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["version", "published", "changes"],
+    "properties": {
+        "$schema": {
+            "description": "Path to the JSON schema for editor validation and completion.",
+            "type": "string",
+            "minLength": 1,
+            "default": "./schema.json"
+        },
+        "version": {
+            "description": "Base version matching the filename. Omit the leading v and any prerelease suffix.",
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+            "examples": ["1.2.0", "1.2.1"]
+        },
+        "published": {
+            "description": "Leave false during development. The release workflow sets this to true and adds the date when it publishes the image.",
+            "type": "boolean",
+            "default": false
+        },
+        "date": {
+            "description": "UTC publication date in YYYY-MM-DD format. Omit this field from drafts.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "examples": ["2026-12-09"]
+        },
+        "headline": {
+            "description": "Summary shown beside the version. Required when publishing a stable x.y.0 tag from 1.0.0 onwards. Omit for patches.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "examples": ["Encrypted backups and faster transaction searches"]
+        },
+        "upgradeWarning": {
+            "description": "Important action or compatibility warning shown before the highlights and changes.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "examples": ["Create an encrypted backup before upgrading."]
+        },
+        "highlights": {
+            "description": "One to four changes to feature in detail. Required when publishing a stable x.y.0 tag from 1.0.0 onwards. Omit for patches.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": { "$ref": "#/definitions/highlight" }
+        },
+        "changes": {
+            "description": "Changes grouped by type in the order given within each group. Include at least one change before release.",
+            "type": "array",
+            "items": { "$ref": "#/definitions/change" }
+        }
+    },
+    "allOf": [
+        {
+            "if": {
+                "properties": { "published": { "const": true } },
+                "required": ["published"]
+            },
+            "then": {
+                "required": ["date"],
+                "properties": {
+                    "date": true,
+                    "changes": { "type": "array", "minItems": 1 }
+                }
+            },
+            "else": { "properties": { "date": false } }
+        },
+        {
+            "if": {
+                "properties": {
+                    "version": { "type": "string", "pattern": "\\.0+$" }
+                }
+            },
+            "else": {
+                "properties": {
+                    "headline": false,
+                    "highlights": false
+                }
+            }
+        }
+    ],
+    "definitions": {
+        "docs": {
+            "description": "Link to the Stash documentation or the Stash GitHub repository.",
+            "type": "string",
+            "pattern": "^https://(docs\\.usestash\\.net/|github\\.com/bradleyhodges/stash/)",
+            "examples": [
+                "https://docs.usestash.net/features/backups",
+                "https://github.com/bradleyhodges/stash/issues/123"
+            ]
+        },
+        "highlight": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "body"],
+            "properties": {
+                "title": {
+                    "description": "Short heading for the featured change.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "examples": ["Encrypted backups"]
+                },
+                "body": {
+                    "description": "Explain what changed, who benefits and how to use it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "examples": [
+                        "You can now encrypt a backup before downloading it. Keep the recovery key somewhere safe so you can restore your data."
+                    ]
+                },
+                "docs": { "$ref": "#/definitions/docs" }
+            }
+        },
+        "change": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "text"],
+            "properties": {
+                "type": {
+                    "description": "Section for this entry, in display order.",
+                    "type": "string",
+                    "enum": ["new", "improved", "fix", "security", "note"]
+                },
+                "text": {
+                    "description": "Describe one change on a single line without a trailing full stop. Add links and references separately.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\n]*[^.\\n]$",
+                    "examples": ["Search transactions by payee"]
+                },
+                "refs": {
+                    "description": "Up to three GitHub issue or pull request numbers, each prefixed with #.",
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                        "type": "string",
+                        "pattern": "^#[0-9]+$",
+                        "examples": ["#123"]
+                    }
+                },
+                "docs": { "$ref": "#/definitions/docs" }
+            }
+        }
+    }
+}

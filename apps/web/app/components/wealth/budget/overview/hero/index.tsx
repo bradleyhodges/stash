@@ -74,7 +74,7 @@ export const BudgetOverviewHero = ({
                     </div>
 
                     <div className="flex flex-col gap-3">
-                        <p className="mt-2 text-[clamp(2rem,3.65vw,2.7rem)] font-bold tracking-tight">
+                        <p className="mt-2 font-flex text-[clamp(2rem,3.65vw,2.7rem)] font-[630] tracking-tight">
                             {money(amountLeft, currency)}
                         </p>
 
@@ -92,13 +92,13 @@ export const BudgetOverviewHero = ({
             <div className="border-t border-kumo-line p-4 px-6 pt-3.5 pb-4 text-sm text-zinc-600">
                 <div className="flex items-center justify-between gap-2">
                     <span>
-                        <b className="text-base text-neutral-900">
+                        <b className="font-flex text-base text-neutral-900">
                             {money(spent, currency)}
                         </b>{" "}
                         spent
                     </span>
                     <span>
-                        <b className="text-base text-neutral-900">
+                        <b className="font-flex text-base text-neutral-900">
                             {money(budgeted, currency)}
                         </b>{" "}
                         budgeted

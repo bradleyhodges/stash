@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { transactionDescription } from "../../app/components/wealth/transactions/description";
 import {
     initialTransactionFilters,
     transactionFilterUrl,
-} from "../../app/components/wealth/transactions/filter-state";
+} from "../../app/components/wealth/transactions/filters/state";
+import { transactionDescription } from "../../app/components/wealth/transactions/table/merchant";
 
 afterEach(() => vi.useRealTimers());
 

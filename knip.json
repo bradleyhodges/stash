@@ -78,6 +78,7 @@
         "@ui-sdk/core",
         "@ui-sdk/react"
     ],
+    "ignoreUnresolved": ["apps/server.bin/sentry"],
     "ignoreWorkspaces": [
         "apps/docs!",
         "docker",
@@ -121,7 +122,8 @@
                 "src/**/*.{ts,tsx}!",
                 "scripts/**/*.mjs",
                 "tests/**/*.{ts,mjs}"
-            ]
+            ],
+            "ignoreDependencies": ["sentry"]
         },
         "apps/web": {
             "entry": [

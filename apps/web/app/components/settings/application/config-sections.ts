@@ -131,6 +131,31 @@ export const CONFIG_SECTIONS: Record<
                     kind: "toggle",
                     hint: "Use the shared logo cache. Non-Pro installations also contribute website domains and hashed brand names. Transaction details and credentials are never shared.",
                 },
+                {
+                    key: "merchant_contributions_enabled",
+                    label: "Allow merchant contributions",
+                    kind: "toggle",
+                    hint: "Let users search online for merchants and places and report missing merchants. Sharing a transaction example requires consent. Turning this off pauses queued reports and withdrawals.",
+                },
+            ],
+        },
+        {
+            title: "Diagnostics",
+            description:
+                "Official Stash builds send diagnostics to Sentry for the web app and core service.",
+            fields: [
+                {
+                    key: "is_automatic_issue_reporting_enabled",
+                    label: "Automatically report issues",
+                    kind: "toggle",
+                    hint: "Send unexpected application errors and their stack traces to help us fix bugs.",
+                },
+                {
+                    key: "is_anonymous_telemetry_enabled",
+                    label: "Share anonymous telemetry",
+                    kind: "toggle",
+                    hint: "Share sampled performance traces, CPU profiles and application metrics to help us find slow operations.",
+                },
             ],
         },
     ],

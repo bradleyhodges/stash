@@ -177,9 +177,10 @@ export function resolveColors(
         series[key] = slots;
     }
 
+    // Read each token immediately, even when reduced-motion CSS forces a short transition duration
     const probe = document.createElement("span");
     probe.style.cssText =
-        "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+        "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;transition-property:none;";
     container.appendChild(probe);
     const readToken = (className: string) => {
         probe.className = className;

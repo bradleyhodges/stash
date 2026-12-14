@@ -1,0 +1,195 @@
+"use client";
+
+import type { SliderRootCommitEventDetails } from "@base-ui/react/slider";
+import { IconVolume, IconVolume3 } from "@tabler/icons-react";
+import { cn } from "cn";
+import { Fragment, useId } from "react";
+import { setSoundEnabled, setSoundVolume } from "../sounds";
+import { useSoundSettings } from "../sounds/use-sound-settings";
+import { Label } from "./label";
+import { Slider } from "./slider";
+import { Switch } from "./switch";
+
+type SoundControlsProps<T extends React.ElementType | undefined> = {
+    as?: T;
+    switchProps?: Omit<
+        React.ComponentProps<typeof Switch>,
+        "id" | "aria-controls"
+    >;
+    sliderProps?: Omit<
+        React.ComponentProps<typeof Slider>,
+        "id" | "aria-labelledby"
+    >;
+    onSoundEnabledChange: (enabled: boolean) => void;
+    onSoundVolumeChange: (volume: number) => void;
+    classNames?: {
+        container?: string;
+        switch?: {
+            container?: string;
+            input?: string;
+            label?: string;
+        };
+        slider?: {
+            container?: string;
+            label?: {
+                container?: string;
+                label?: string;
+                output?: string;
+            };
+            input?: {
+                container?: string;
+                slider?: string;
+                icons?: {
+                    volumeMin?: string;
+                    volumeMax?: string;
+                };
+            };
+        };
+    };
+} & React.ComponentProps<T extends React.ElementType ? T : typeof Fragment>;
+
+/** Keeps the mute switch and volume percentage in sync with the shared player. */
+export const SoundControls = <T extends React.ElementType>({
+    as = "div",
+    onSoundEnabledChange,
+    onSoundVolumeChange,
+    switchProps,
+    sliderProps,
+    ...props
+}: SoundControlsProps<T>): React.ReactElement => {
+    const { enabled, volume } = useSoundSettings();
+    const volumePercent = Math.round(volume * 100);
+    const switchId = useId();
+    const sliderId = useId();
+
+    /**
+     * Handles the change event from the checkbox
+     *
+     * @param checked - The checked state of the checkbox
+     */
+    const handleSoundEnabledChange = (checked: boolean) => {
+        setSoundEnabled(checked);
+        onSoundEnabledChange(checked);
+    };
+
+    /**
+     * Handles the change event from the range input
+     *
+     * @param value - The value from the range input
+     */
+    const handleSoundVolumeChange = (
+        value: number | readonly number[],
+        _eventDetails: SliderRootCommitEventDetails,
+    ) => {
+        // The slider displays a percentage while the player accepts a gain from 0 to 1
+        const gain = (typeof value === "number" ? value : value[0]) / 100;
+
+        setSoundVolume(gain);
+        onSoundVolumeChange(gain);
+    };
+
+    const Component = as ?? Fragment;
+    const containerProps =
+        as === "div"
+            ? {
+                  ...props,
+                  role: "group",
+                  "aria-labelledby": switchId,
+                  className: cn(props.classNames?.container, "space-y-4"),
+              }
+            : { ...props };
+
+    return (
+        <Component {...containerProps}>
+            <div
+                className={cn(
+                    "flex items-center space-x-2",
+                    props.classNames?.switch?.container,
+                )}
+            >
+                <Switch
+                    checked={enabled}
+                    onCheckedChange={handleSoundEnabledChange}
+                    className={props.classNames?.switch?.input}
+                    {...switchProps}
+                    id={switchId}
+                    aria-controls={sliderId}
+                />
+                <Label
+                    htmlFor={switchId}
+                    className={props.classNames?.switch?.label}
+                >
+                    UI sounds
+                </Label>
+            </div>
+
+            <div
+                className={cn("space-y-3", props.classNames?.slider?.container)}
+            >
+                <div
+                    className={cn(
+                        "flex items-center justify-between gap-2",
+                        props.classNames?.slider?.label?.container,
+                    )}
+                >
+                    <Label
+                        id={`${sliderId}-label`}
+                        className={cn(
+                            "leading-6",
+                            props.classNames?.slider?.label?.label,
+                        )}
+                        htmlFor={sliderId}
+                    >
+                        Volume
+                    </Label>
+
+                    <output
+                        htmlFor={sliderId}
+                        aria-live="off"
+                        className={cn(
+                            "text-sm font-medium tabular-nums",
+                            props.classNames?.slider?.label?.output,
+                        )}
+                    >
+                        {volumePercent}%
+                    </output>
+                </div>
+
+                <div
+                    className={cn(
+                        "flex items-center gap-2",
+                        props.classNames?.slider?.input?.container,
+                    )}
+                >
+                    <IconVolume3
+                        stroke={2}
+                        aria-hidden="true"
+                        className={cn(
+                            "size-4 shrink-0 opacity-60",
+                            props.classNames?.slider?.input?.icons?.volumeMin,
+                        )}
+                    />
+                    <Slider
+                        onValueChange={handleSoundVolumeChange}
+                        value={[volumePercent]}
+                        min={0}
+                        max={100}
+                        step={1}
+                        disabled={!enabled}
+                        className={props.classNames?.slider?.input?.slider}
+                        {...sliderProps}
+                        id={sliderId}
+                        aria-labelledby={`${sliderId}-label`}
+                    />
+                    <IconVolume
+                        aria-hidden="true"
+                        className={cn(
+                            "size-4 shrink-0 opacity-60",
+                            props.classNames?.slider?.input?.icons?.volumeMax,
+                        )}
+                    />
+                </div>
+            </div>
+        </Component>
+    );
+};

@@ -6,6 +6,7 @@ import {
     useSaveWealthPreferences,
     useWealthPreferences,
 } from "@/lib/wealth/preferences";
+import { ToggleSample } from "../../loading/fields";
 import { LoadState } from "../../wealth/shared/load-state";
 import { ToggleRow } from "../shared/toggle-row";
 
@@ -42,7 +43,13 @@ export const LoanProjectionPreferences = (): ReactElement => {
 
     if (!query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading loan projection preferences…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <ToggleSample label="Use historical rate scenarios" />
+            </LoadState>
         );
 
     return (

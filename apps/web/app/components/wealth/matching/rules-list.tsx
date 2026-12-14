@@ -5,6 +5,7 @@ import { Button } from "@repo/design-system/components/button";
 import type { BillMatchingRule } from "@repo/shared/budget-matching/types";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import type { JSX } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import {
     useBillMatchingCommand,
     useBillMatchingRules,
@@ -24,12 +25,15 @@ export const BillMatchingRulesList = (): JSX.Element => {
     if (!query.data || !budget.data)
         return (
             <LoadState
+                label="Loading matching rules…"
                 error={query.error ?? budget.error}
                 retry={() => {
                     void query.refetch();
                     void budget.refetch();
                 }}
-            />
+            >
+                <RecordsSample />
+            </LoadState>
         );
     const sources = budget.data.entries
         .filter(

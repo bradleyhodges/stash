@@ -3,6 +3,7 @@
 import { Button } from "@repo/design-system/components/button";
 import type { ReactElement } from "react";
 import { type ReactNode, useState } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import { useIncomeReceipts } from "@/lib/income/client";
 import {
     filterReceipts,
@@ -128,9 +129,12 @@ export const Receipts = ({
 
                 {!query.data ? (
                     <LoadState
+                        label="Loading income receipts…"
                         error={query.error}
                         retry={() => void query.refetch()}
-                    />
+                    >
+                        <RecordsSample />
+                    </LoadState>
                 ) : (
                     <>
                         {(provider === "stripe" || bankView === "receipts") && (

@@ -2,10 +2,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { TransactionDateFilter } from "../../app/components/wealth/transactions/date-filter";
-import { initialTransactionFilters } from "../../app/components/wealth/transactions/filter-state";
 import { TransactionFilters } from "../../app/components/wealth/transactions/filters";
-import { TransactionSelectionFilter } from "../../app/components/wealth/transactions/selection-filter";
+import { TransactionDateFilter } from "../../app/components/wealth/transactions/filters/date-filter";
+import { TransactionSelectionFilter } from "../../app/components/wealth/transactions/filters/selection-filter";
+import { initialTransactionFilters } from "../../app/components/wealth/transactions/filters/state";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },

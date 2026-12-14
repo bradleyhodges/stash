@@ -2,6 +2,7 @@
 
 import { type JSX, lazy, Suspense } from "react";
 import type { LoanPerformance } from "@/lib/wealth/liability-performance";
+import { ChartLoading } from "../../loading";
 import { MetricsItem, MetricsItemTitle } from "../shared/metrics";
 
 const LoanPaydownPlot = lazy(() =>
@@ -16,9 +17,7 @@ const LoanBreakdownPlot = lazy(() =>
     })),
 );
 
-const CHART_PLACEHOLDER = (
-    <div className="h-full w-full rounded-lg bg-kumo-tint/40" />
-);
+const CHART_PLACEHOLDER = <ChartLoading className="size-full" />;
 
 /**
  * Keeps repayment help and empty states available while loading the plot

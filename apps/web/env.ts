@@ -3,13 +3,12 @@ import process from "node:process";
 import { keys as auth } from "@repo/auth/keys";
 import { keys as database } from "@repo/database/keys";
 import { keys as nextConfig } from "@repo/next-config/keys";
-import { keys as observability } from "@repo/observability/keys";
 import { keys as security } from "@repo/security/keys";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
 export const env = createEnv({
-    extends: [nextConfig(), auth(), database(), observability(), security()],
+    extends: [nextConfig(), auth(), database(), security()],
     server: {
         // SECRET_XERO_API_SECRET: z.string(),
         // SECRET_XERO_API_TENANT_ID: z.string(),

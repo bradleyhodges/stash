@@ -48,6 +48,7 @@ export const BackupsPanel = (): ReactElement => {
     const download = useRecoveryDownload();
     const [blocked, setBlocked] = useState(false);
     const [dirty, setDirty] = useState(false);
+    const [confirmedKeyId, setConfirmedKeyId] = useState<string | null>(null);
     const [message, setMessage] = useState("");
 
     const query = useBackups(!blocked);
@@ -146,7 +147,7 @@ export const BackupsPanel = (): ReactElement => {
         setMessage("");
 
         try {
-            const _keyId = await task.run(async (signal: AbortSignal) => {
+            const keyId = await task.run(async (signal: AbortSignal) => {
                 // Require a secure browser origin before preparing the key exchange
                 if (!isSecureRecoveryOrigin(location.origin))
                     throw new ServiceRequestError(
@@ -207,6 +208,8 @@ export const BackupsPanel = (): ReactElement => {
                 return key.id;
             });
 
+            // Keep only the identifier of the key successfully handed to the browser
+            setConfirmedKeyId(keyId);
             setMessage(
                 "Recovery key download started. Store it separately from your backups and keep it for every archive encrypted with this key.",
             );
@@ -255,6 +258,11 @@ export const BackupsPanel = (): ReactElement => {
         );
 
     const settings = query.data.settings;
+    // A replacement key requires a fresh confirmation before encrypted runs can start
+    const keyConfirmed =
+        !settings.recoveryKeyUnavailable &&
+        confirmedKeyId !== null &&
+        confirmedKeyId === settings.recoveryKeyId;
 
     return (
         <BackupPanelLayout
@@ -264,14 +272,7 @@ export const BackupsPanel = (): ReactElement => {
             <div className="lg:w-9/12">
                 <ServiceFeedback error={task.error} message={message} />
 
-                <BackupJobControls
-                    query={jobs}
-                    keyReady={!settings.encryption}
-                    keyUnavailable={settings.recoveryKeyUnavailable}
-                    dirty={dirty}
-                    busy={busy}
-                    command={mutation.mutateAsync}
-                />
+                <BackupJobControls query={jobs} busy={busy} />
 
                 <BackupArchives records={query.data.backups} />
             </div>
@@ -296,7 +297,7 @@ export const BackupsPanel = (): ReactElement => {
 
                 <BackupScheduleSummary
                     query={jobs}
-                    keyReady={!settings.encryption}
+                    keyReady={!settings.encryption || keyConfirmed}
                     dirty={dirty}
                     busy={busy}
                     command={mutation.mutateAsync}
@@ -312,7 +313,22 @@ export const BackupsPanel = (): ReactElement => {
                             settings={settings}
                             busy={busy}
                             download={downloadRecoveryKey}
+                            confirmed={keyConfirmed}
+                            onConfirm={(checked) =>
+                                setConfirmedKeyId(
+                                    checked ? settings.recoveryKeyId : null,
+                                )
+                            }
                         />
+
+                        <Button
+                            className="mt-2 w-full justify-center"
+                            variant="ghost"
+                            disabled={busy || query.isFetching}
+                            onClick={() => void query.refetch()}
+                        >
+                            Refresh backups
+                        </Button>
                     </LayerCard.Primary>
                 </LayerCard>
             </div>

@@ -26,7 +26,7 @@ export const BudgetOverviewIncomePlan = ({
                     Monthly income plan
                 </SectionTitle>
 
-                <span className="block text-2xl font-bold">
+                <span className="block font-flex text-2xl font-bold">
                     {money(income, currency)}
                 </span>
 
@@ -96,7 +96,7 @@ const IncomePlanLegend = ({
 
             <span
                 className={cn(
-                    "truncate font-medium",
+                    "truncate font-flex font-medium",
                     label === "Unallocated" ? "text-green-600" : "",
                 )}
             >

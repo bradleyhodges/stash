@@ -158,7 +158,16 @@ jobs:
         if: ${{ !inputs.preview }}
         env:
           GH_TOKEN: ${{ github.token }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          STASH_SENTRY_APP_DSN: ${{ secrets.STASH_SENTRY_APP_DSN }}
+          STASH_SENTRY_CORE_DSN: ${{ secrets.STASH_SENTRY_CORE_DSN }}
         run: |
+          for key in SENTRY_AUTH_TOKEN STASH_SENTRY_APP_DSN STASH_SENTRY_CORE_DSN; do
+            if [ -z "${!key}" ]; then
+              echo "::error::Missing Actions secret $key"
+              exit 1
+            fi
+          done
           gh auth setup-git --hostname github.com
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

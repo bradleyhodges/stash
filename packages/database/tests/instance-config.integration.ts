@@ -43,7 +43,9 @@ test("instance configuration protects credentials and serializes administrator c
         const {
             getInstanceConfig,
             getStoredInstanceConfig,
+            readDiagnosticSettings,
             readInstanceConfig,
+            readMerchantContributionsEnabled,
             saveInstanceConfig,
             invalidateInstanceConfig,
             InstanceConfigError,
@@ -403,6 +405,164 @@ test("instance configuration protects credentials and serializes administrator c
                     hasStatus(400),
                 );
                 assert.equal((await getInstanceConfig()).country, "AU");
+            },
+        );
+        await context.test(
+            "merchant sharing follows administrator edits and explicit deployment overrides",
+            async () => {
+                const initial = await readInstanceConfig("config-admin");
+                assert.equal(
+                    initial.values.merchant_contributions_enabled,
+                    true,
+                );
+                assert.equal(
+                    initial.overrides.merchant_contributions_enabled,
+                    false,
+                );
+                const disable = {
+                    version: initial.version,
+                    values: { merchant_contributions_enabled: false },
+                };
+                await assert.rejects(
+                    saveInstanceConfig("config-user", disable),
+                    hasStatus(403),
+                );
+                await saveInstanceConfig("config-admin", disable);
+                assert.equal(await readMerchantContributionsEnabled(), false);
+                const saved = await readInstanceConfig("config-admin");
+                assert.equal(
+                    saved.values.merchant_contributions_enabled,
+                    false,
+                );
+                assert.equal(
+                    saved.values.is_logo_contribution_enabled,
+                    initial.values.is_logo_contribution_enabled,
+                );
+
+                // An explicit deployment value locks the switch without overwriting the saved choice
+                const key = configEnvironmentName(
+                    "merchant_contributions_enabled",
+                );
+                assert.equal(key, "STASH_MERCHANT_CONTRIBUTIONS_ENABLED");
+                process.env[key] = "true";
+                try {
+                    const managed = await readInstanceConfig("config-admin");
+                    assert.equal(
+                        managed.values.merchant_contributions_enabled,
+                        true,
+                    );
+                    assert.equal(
+                        managed.overrides.merchant_contributions_enabled,
+                        true,
+                    );
+                    assert.equal(
+                        await readMerchantContributionsEnabled(),
+                        true,
+                    );
+                    await assert.rejects(
+                        saveInstanceConfig("config-admin", {
+                            ...disable,
+                            version: saved.version,
+                        }),
+                        hasStatus(409),
+                    );
+                } finally {
+                    delete process.env[key];
+                }
+                assert.equal(await readMerchantContributionsEnabled(), false);
+
+                // Simulate another process changing the setting after the worker has cached it
+                assert.equal(
+                    (await getInstanceConfig()).merchant_contributions_enabled,
+                    false,
+                );
+                await sql`update stash.instance_config set merchant_contributions_enabled=true`;
+                assert.equal(await readMerchantContributionsEnabled(), true);
+                assert.equal(
+                    await readMerchantContributionsEnabled({ [key]: "false" }),
+                    false,
+                );
+                await assert.rejects(
+                    readMerchantContributionsEnabled({ [key]: "maybe" }),
+                    hasStatus(503),
+                );
+            },
+        );
+        await context.test(
+            "diagnostic delivery bypasses cached preferences after a remote opt-out",
+            async () => {
+                assert.equal(
+                    (await getInstanceConfig()).is_anonymous_telemetry_enabled,
+                    true,
+                );
+
+                // Simulate a commit by the web process while core still holds an older snapshot
+                await database?.query(
+                    "update stash.instance_config set is_anonymous_telemetry_enabled=false",
+                );
+                assert.deepEqual(await readDiagnosticSettings(), {
+                    is_automatic_issue_reporting_enabled: true,
+                    is_anonymous_telemetry_enabled: false,
+                });
+            },
+        );
+        await context.test(
+            "diagnostic reads apply only strict reporting overrides when the saved resolver is disabled",
+            async () => {
+                // Empty DNS overrides are valid because the saved instance uses the system resolver
+                await sql`update stash.instance_config set is_network_use_custom_dns_resolver=false`;
+                const overrides = {
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_PRIMARY: "",
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV4_SECONDARY: "",
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_PRIMARY: "",
+                    STASH_NETWORK_CUSTOM_DNS_RESOLVER_IPV6_SECONDARY: "",
+                    STASH_IS_AUTOMATIC_ISSUE_REPORTING_ENABLED: "false",
+                    STASH_IS_ANONYMOUS_TELEMETRY_ENABLED: "true",
+                };
+                Object.assign(process.env, overrides);
+
+                try {
+                    const { values } = await readInstanceConfig("config-admin");
+                    assert.equal(
+                        values.is_network_use_custom_dns_resolver,
+                        false,
+                    );
+                    assert.deepEqual(await readDiagnosticSettings(), {
+                        is_automatic_issue_reporting_enabled: false,
+                        is_anonymous_telemetry_enabled: true,
+                    });
+
+                    // An ambiguous switch must never grant permission to send
+                    process.env.STASH_IS_ANONYMOUS_TELEMETRY_ENABLED = "yes";
+                    await assert.rejects(
+                        readDiagnosticSettings(),
+                        hasStatus(503),
+                    );
+                } finally {
+                    for (const name of Object.keys(overrides))
+                        delete process.env[name];
+                }
+            },
+        );
+
+        await context.test(
+            "the reporting deadline cancels a blocked policy query and later reads can recover",
+            async () => {
+                // Simulate a migration holding the settings table while diagnostics starts up
+                await sql.begin(async (connection) => {
+                    await connection`lock table stash.instance_config in access exclusive mode`;
+                    await assert.rejects(
+                        readDiagnosticSettings(AbortSignal.timeout(100)),
+                        { code: "57014" },
+                    );
+                });
+
+                // The cancelled operation must not poison the shared connection pool
+                assert.equal(
+                    (await readDiagnosticSettings())
+                        .is_automatic_issue_reporting_enabled,
+                    true,
+                );
             },
         );
     } finally {

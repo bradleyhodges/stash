@@ -11,9 +11,8 @@ import { calendarWeek } from "@/lib/income/calendar";
 import { useIncome } from "@/lib/income/client";
 import { useSuggestions } from "@/lib/transactions/client";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
-import { money } from "@/lib/wealth/format";
 import { LoadState } from "../shared/load-state";
-import { Metrics } from "../shared/metrics";
+import { Metrics, MetricsItem, MetricsItemTitle } from "../shared/metrics";
 import { Notice } from "../shared/notice";
 import { TextLink } from "../shared/text-link";
 import { BillsCalendar } from "./calendar";
@@ -64,10 +63,31 @@ export const BillsController = ({
     );
     const occurrences = planOccurrences(calendarEntries, from, to);
     const title = MONTH_FORMATTER.format(new Date(Date.UTC(year, month, 1)));
+
     if (!query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading bills and payments…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <div className="space-y-6">
+                    <div skullet-block="" className="h-200 rounded-lg" />
+
+                    <Metrics>
+                        <MetricsItem className="col-span-2 space-y-3">
+                            <MetricsItemTitle label="Monthly cash flow" />
+                            <dd
+                                skullet-block=""
+                                className="h-56 rounded-lg sm:h-64"
+                            />
+                        </MetricsItem>
+                    </Metrics>
+                </div>
+            </LoadState>
         );
+
+    // Only warn about incomplete entries the user chose to show this month
     const missingSchedules = calendarCoverage(
         { ...query.data, entries: calendarEntries },
         from,
@@ -79,12 +99,6 @@ export const BillsController = ({
 
     return (
         <>
-            <BillsCashflowChart
-                entries={calendarEntries}
-                asOf={query.data.asOf}
-                currency={query.data.currency}
-            />
-
             {income.error && (
                 <Notice>
                     Your calendar preference could not be loaded. The week is
@@ -101,65 +115,22 @@ export const BillsController = ({
 
             {missingSchedules > 0 && (
                 <Notice>
-                    {missingSchedules} income or repayment schedules need a date
-                    or amount. Calendar totals include only dated payments.
-                    Review missing details in{" "}
-                    <TextLink href="/budget">Budget</TextLink>.
+                    {missingSchedules}{" "}
+                    {missingSchedules === 1
+                        ? "payment schedule needs"
+                        : "payment schedules need"}{" "}
+                    a date or amount. Only dated payments appear here.{" "}
+                    <TextLink href="/budget">
+                        Review missing details in Budget
+                    </TextLink>
+                    .
                 </Notice>
             )}
 
-            <Metrics
-                items={[
-                    {
-                        label: "Dated outgoings",
-                        value: money(
-                            occurrences
-                                .filter(
-                                    (row) =>
-                                        row.entry.direction === "expense" &&
-                                        row.entry.currency ===
-                                            query.data.currency,
-                                )
-                                .reduce(
-                                    (sum, row) => sum + row.entry.amount,
-                                    0,
-                                ),
-                            query.data.currency,
-                        ),
-                        detail: `${title} · ${query.data.currency}`,
-                    },
-                    {
-                        label: "Dated income",
-                        value: money(
-                            occurrences
-                                .filter(
-                                    (row) =>
-                                        row.entry.direction === "income" &&
-                                        row.entry.currency ===
-                                            query.data.currency,
-                                )
-                                .reduce(
-                                    (sum, row) => sum + row.entry.amount,
-                                    0,
-                                ),
-                            query.data.currency,
-                        ),
-                        detail: `${title} · ${query.data.currency}`,
-                    },
-                    {
-                        label: "Scheduled payments",
-                        value: occurrences.length,
-                        detail: "All currencies · linked sources and budget",
-                        help: `Planned dates are not payment confirmations. The calendar brings together employment, rent, loan repayments and budget schedules. Totals include dated ${query.data.currency} payments only. Monthly budget averages can differ because the number of payments in a month varies.`,
-                    },
-                ]}
-            />
-
             <BillsCalendar
                 title={title}
-                prefix={prefix}
-                days={days}
                 week={week}
+                start={start}
                 occurrences={occurrences}
                 onPrevious={() => setOffset((value) => value - 1)}
                 onCurrent={() => setOffset(0)}
@@ -184,6 +155,12 @@ export const BillsController = ({
             <BillsSuggestions
                 query={suggestions}
                 heading={suggestionsHeading}
+            />
+
+            <BillsCashflowChart
+                entries={calendarEntries}
+                asOf={query.data.asOf}
+                currency={query.data.currency}
             />
         </>
     );

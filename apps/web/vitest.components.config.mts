@@ -20,6 +20,8 @@ export default defineConfig({
     },
     test: {
         environment: "jsdom",
+        // Reuse jsdom workers here while the Next.js server tests run in separate processes
+        pool: "vmThreads",
         setupFiles: ["./lib/components/setup.ts"],
         include: ["lib/components/*.test.tsx"],
     },

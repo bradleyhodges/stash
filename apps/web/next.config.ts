@@ -1,13 +1,14 @@
 import path from "node:path";
 
 import { config } from "@repo/next-config";
-import { withLogging } from "@repo/observability/next-config";
 import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-const nextConfig: NextConfig = withLogging({
+const nextConfig: NextConfig = {
     ...config,
+    // The release builder uploads and removes the browser maps before packaging
+    productionBrowserSourceMaps: process.env.STASH_RELEASE_MAPS === "1",
     distDir: process.env.STASH_NEXT_DIST_DIR || ".next",
     typescript: { ignoreBuildErrors: false },
     serverExternalPackages: [
@@ -65,6 +66,6 @@ const nextConfig: NextConfig = withLogging({
     outputFileTracingRoot: path.resolve(__dirname, "../.."),
     poweredByHeader: false,
     compress: true,
-});
+};
 
 export default nextConfig;

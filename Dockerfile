@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Must match packageManager in package.json.
 # renovate: datasource=npm depName=pnpm versioning=npm
@@ -15,7 +15,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm's install script is what puts its native binary in place. corepack never runs it,
 # and npm 12 blocks it unless allowed, so both leave pnpm's shebang-less fallback shim instead.
-ARG PNPM_VERSION
+ARG PNPM_VERSION=12.25.1
 RUN npm install -g --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 
 # Copy source code and install dependencies
@@ -28,7 +28,8 @@ RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
 RUN pnpm turbo run build --filter=@repo/shared
 
 FROM dependencies AS builder
-ARG APP_COMMIT=0e473405
+ARG STASH_RELEASE_MAPS=0
+ARG APP_COMMIT=29af1c89
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Public URLs are resolved at runtime. Build credentials are inert and never enter the image configuration.
@@ -38,6 +39,8 @@ RUN STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000
     AUTH_SECRET=build-only-not-a-deployment-secret-000000 \
     DATABASE_URL=postgresql://build:build@127.0.0.1:1/build \
     pnpm --filter web exec next build
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN,required=false \
+    if [ "$STASH_RELEASE_MAPS" = 1 ]; then node scripts/release/sourcemaps.mjs; fi
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store
 
@@ -46,7 +49,8 @@ WORKDIR /app
 
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
 # no root is required for installation.
-ARG TAILSCALE_VERSION=1.104.4
+# renovate: datasource=deb depName=tailscale
+ARG TAILSCALE_VERSION=1.106.4
 RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -91,7 +95,7 @@ COPY --from=builder --chown=node:node /app/apps/web/public /app/apps/web/public
 COPY --from=builder --chown=node:node /core/dist /app/apps/server/dist
 COPY --from=builder --chown=node:node /core/node_modules /app/apps/server/node_modules
 COPY --from=builder --chown=node:node /core/package.json /app/apps/server/package.json
-COPY --chown=node:node docker/core-supervisor.mjs docker/healthcheck.mjs /app/docker/
+COPY --chown=node:node docker/core-supervisor.mjs docker/diagnostics.mjs docker/healthcheck.mjs /app/docker/
 COPY docker/postgresql-openssl.cnf /app/docker/
 
 # Copy the database initialization script
@@ -102,15 +106,22 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh
 
 # Create data directories and set ownership
-RUN mkdir -p /data/storage /data/application /data/backups \
-    && chown -R node:node /data
+RUN mkdir -p /data /data/storage /data/application /data/backups \
+    && chown -R node:node /data \
+    && install -d -m 0700 -o node -g node /logs
 
 # Build arguments for version info
-ARG APP_VERSION=0.8.1
+ARG APP_VERSION=0.9.0
 ARG APP_TAG=alpha
-ARG APP_COMMIT=0e473405
-ARG APP_BUILD_DATE=2026-12-03
-ARG CACHE_BUST=1796299929
+ARG APP_COMMIT=29af1c89
+ARG APP_BUILD_DATE=2026-12-14
+ARG CACHE_BUST=1797247140
+
+# Bind public ingestion keys to the exact JavaScript shipped by the official release
+ARG STASH_RELEASE_MAPS=0
+RUN --mount=type=secret,id=STASH_SENTRY_APP_DSN,env=STASH_SENTRY_APP_DSN \
+    --mount=type=secret,id=STASH_SENTRY_CORE_DSN,env=STASH_SENTRY_CORE_DSN \
+    if [ "$STASH_RELEASE_MAPS" = 1 ]; then node docker/diagnostics.mjs; fi
 
 # Write build info to JSON file
 RUN printf '{"version":"%s","tag":"%s","commit":"%s","buildDate":"%s"}\n' \
@@ -134,17 +145,21 @@ ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
     APP_TAG=${APP_TAG} \
     APP_COMMIT=${APP_COMMIT} \
-    APP_BUILD_DATE=${APP_BUILD_DATE}
-
-# Set user and port
-USER node
+    APP_BUILD_DATE=${APP_BUILD_DATE} \
+    SENTRY_RELEASE=${APP_VERSION}-${APP_TAG} \
+    SENTRY_ENVIRONMENT=production
 
 # Expose only the core port
 EXPOSE 6350
 
 # Set stop signal and healthcheck
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD ["node", "/app/docker/healthcheck.mjs"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD if [ "$(id -u)" = "0" ]; then \
+            exec gosu node:node node /app/docker/healthcheck.mjs; \
+        else \
+            exec node /app/docker/healthcheck.mjs; \
+        fi
 
 # OCI image labels for container registries and tools like Renovate
 LABEL org.opencontainers.image.source="https://github.com/bradleyhodges/stash" \

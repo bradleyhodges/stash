@@ -64,15 +64,28 @@ export const releaseHighlightSchema = z.strictObject({
 
 export type ReleaseHighlight = z.infer<typeof releaseHighlightSchema>;
 
+const releaseNotesBaseSchema = z.strictObject({
+    $schema: z.string().min(1).optional(),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    headline: z.string().min(1).max(80).optional(),
+    upgradeWarning: z.string().min(1).max(160).optional(),
+    highlights: z.array(releaseHighlightSchema).min(1).max(4).optional(),
+});
+
 export const releaseNotesFileSchema = z
-    .strictObject({
-        version: z.string().regex(/^\d+\.\d+\.\d+$/),
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        headline: z.string().min(1).max(80).optional(),
-        upgradeWarning: z.string().min(1).max(160).optional(),
-        highlights: z.array(releaseHighlightSchema).min(1).max(4).optional(),
-        changes: z.array(releaseChangeSchema).min(1),
-    })
+    .discriminatedUnion("published", [
+        // Authors can start an undated draft before recording the first change
+        releaseNotesBaseSchema.extend({
+            published: z.literal(false),
+            date: z.never().optional(),
+            changes: z.array(releaseChangeSchema),
+        }),
+        releaseNotesBaseSchema.extend({
+            published: z.literal(true),
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            changes: z.array(releaseChangeSchema).min(1),
+        }),
+    ])
     .superRefine((file, ctx) => {
         // Reserve headlines and highlights for the x.y.0 notes in each release series
         if (parseVersion(file.version).patch <= 0) return;
@@ -94,6 +107,23 @@ export const releaseNotesFileSchema = z
 
 export type ReleaseNotesFile = z.infer<typeof releaseNotesFileSchema>;
 
+/** Read the original 0.8.2 archive without rewriting it or making published optional for new files. */
+export const parseStoredReleaseNotes = (
+    raw: unknown,
+): z.ZodSafeParseResult<ReleaseNotesFile> => {
+    // The first alpha shipped with a date before the publication flag existed
+    if (
+        raw !== null &&
+        typeof raw === "object" &&
+        "version" in raw &&
+        raw.version === "0.8.2" &&
+        !("published" in raw)
+    )
+        return releaseNotesFileSchema.safeParse({ ...raw, published: true });
+
+    return releaseNotesFileSchema.safeParse(raw);
+};
+
 /**
  * Checks that the release notes match the tag and include any required stable-release highlights.
  *
@@ -114,6 +144,10 @@ export const releaseTagIssues = (
 
         return issues;
     }
+
+    // Reject unfinished drafts before the workflow builds an image
+    if (!file.changes.length)
+        issues.push(`tagging v${file.version} needs at least one change`);
 
     // Require headline and highlight content when promoting a stable x.y.0 release
     if (!isPrerelease(tag) && isMinorRelease(file.version)) {

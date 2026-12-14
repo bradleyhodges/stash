@@ -4,6 +4,7 @@ import { type Icon, IconRefresh } from "@tabler/icons-react";
 import type * as React from "react";
 import { cn } from "../lib/utils";
 import { useLinkComponent } from "../lib/utils/link-provider";
+import type { SoundHandler } from "../sounds";
 import {
     buttonVariants,
     type KumoButtonSize,
@@ -59,7 +60,10 @@ type IconOnlyButtonProps = ButtonBaseProps & {
     "aria-label": string;
 };
 
-export type ButtonProps = ButtonWithTextProps | IconOnlyButtonProps;
+export type ButtonProps = (ButtonWithTextProps | IconOnlyButtonProps) & {
+    onClickSound?: SoundHandler;
+    onFocusSound?: SoundHandler;
+};
 
 /**
  * LinkButton component props — renders an anchor styled as a button.
@@ -104,6 +108,10 @@ export const Button = ({
     icon: IconComponent,
     title,
     ref,
+    onClick,
+    onClickSound,
+    onFocus,
+    onFocusSound,
     ...props
 }: ButtonProps & {
     ref?: React.Ref<HTMLButtonElement>;
@@ -136,6 +144,14 @@ export const Button = ({
             }
             type={type ?? "button"}
             {...restProps}
+            onClick={(event) => {
+                onClick?.(event);
+                if (!event.defaultPrevented) onClickSound?.();
+            }}
+            onFocus={(event) => {
+                onFocus?.(event);
+                if (!event.defaultPrevented) onFocusSound?.();
+            }}
         >
             {loading ? (
                 <Spinner size={size === "lg" ? 16 : 14} />

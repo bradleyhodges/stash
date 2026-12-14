@@ -2906,6 +2906,7 @@ export interface Database {
                     date: string | null;
                     deleted_at: string | null;
                     description: string | null;
+                    duplicate_of_id: string | null;
                     extended_description: string | null;
                     id: string;
                     merchant_category_code: string | null;
@@ -2930,6 +2931,7 @@ export interface Database {
                     date?: string | null;
                     deleted_at?: string | null;
                     description?: string | null;
+                    duplicate_of_id?: string | null;
                     extended_description?: string | null;
                     id?: string;
                     merchant_category_code?: string | null;
@@ -2954,6 +2956,7 @@ export interface Database {
                     date?: string | null;
                     deleted_at?: string | null;
                     description?: string | null;
+                    duplicate_of_id?: string | null;
                     extended_description?: string | null;
                     id?: string;
                     merchant_category_code?: string | null;
@@ -2970,6 +2973,13 @@ export interface Database {
                     user_redbark_id?: string;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "redbark_transaction_duplicate_owner_fk";
+                        columns: ["user_redbark_id", "duplicate_of_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_transaction";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
                     {
                         foreignKeyName: "redbark_transaction_merchant_id_fkey";
                         columns: ["merchant_id"];
