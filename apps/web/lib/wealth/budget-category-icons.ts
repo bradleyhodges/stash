@@ -1,6 +1,5 @@
 import "server-only";
 
-import { budgetCategoryCatalogue } from "@repo/database/budget/categories";
 import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { readTransactionCategories } from "@repo/database/transactions/categories";
 import { icons } from "@tabler/icons-react";
@@ -35,7 +34,7 @@ export async function readBudgetCategoryIcons(
     const rows = await readTransactionCategories(user, db, signal);
     const result = new Map<string, { icon: ReactNode; color: string | null }>();
 
-    for (const row of budgetCategoryCatalogue(rows)) {
+    for (const row of rows) {
         const svg = renderCategoryIcon(row.tablerIcon ?? null, row.colour);
         if (svg) result.set(row.name, { icon: svg, color: row.colour });
     }

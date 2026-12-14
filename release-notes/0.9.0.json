@@ -137,6 +137,10 @@
         {
             "type": "improved",
             "text": "See placeholders that match each section as it loads and keep reading transactions while they refresh"
+        },
+        {
+            "type": "improved",
+            "text": "Use the same 30 presets and synced Redbark categories in budgets, transaction rules, reviews and insights"
         }
     ]
 }

@@ -50,14 +50,7 @@ describe("budget category icons", () => {
         const db = {} as DatabaseClient;
         const icons = await readBudgetCategoryIcons("owner", undefined, db);
         expect(catalogue).toHaveBeenCalledWith("owner", db, undefined);
-        expect(Object.keys(icons)).toEqual([
-            "Business",
-            "Hobbies",
-            "Subscriptions",
-            "Treats and wants",
-            "Car",
-            "Insurance",
-        ]);
+        expect(Object.keys(icons)).toEqual(["Car", "Insurance"]);
         expect(renderToStaticMarkup(icons.Car.icon)).toContain(
             "tabler-icon-car",
         );

@@ -2579,9 +2579,55 @@ export const redbark_balanceInStash = stash.table.withRLS(
     ],
 );
 
+/** A null parent identifies a group. Each owner's leaves share one name namespace. */
+export const categoryInStash = stash.table.withRLS(
+    "category",
+    {
+        id: text().default(sql`stash.generate_ulid(NULL::text)`).primaryKey(),
+        user: text()
+            .notNull()
+            .references(() => userInStash.id, { onDelete: "cascade" }),
+        parent_id: text(),
+        name: text().notNull(),
+        position: integer().notNull(),
+        colour: text(),
+        icon: text(),
+        tabler_icon: text(),
+        preset: text(),
+        customised: boolean().default(false).notNull(),
+    },
+    (table) => [
+        unique("category_user_id_key").on(table.user, table.id),
+        unique("category_user_preset_key").on(table.user, table.preset),
+        foreignKey({
+            columns: [table.user, table.parent_id],
+            foreignColumns: [table.user, table.id],
+            name: "category_user_parent_id_fkey",
+        }),
+        uniqueIndex("category_owner_name").on(
+            table.user,
+            sql`(parent_id is null)`,
+            sql`stash.category_key(name)`,
+        ),
+        index("category_children").on(
+            table.user,
+            table.parent_id,
+            table.position,
+        ),
+        check(
+            "category_name_check",
+            sql`length(name) between 1 and 100 and btrim(name) <> ''`,
+        ),
+        check("category_position_check", sql`position >= 0`),
+    ],
+);
+
 export const redbark_categoryInStash = stash.table.withRLS(
     "redbark_category",
     {
+        stash_category_id: text().references(() => categoryInStash.id, {
+            onDelete: "set null",
+        }),
         user_redbark_id: text()
             .notNull()
             .references(() => user_redbarkInStash.id, { onDelete: "cascade" }),
@@ -2615,6 +2661,7 @@ export const redbark_categoryInStash = stash.table.withRLS(
             foreignColumns: [table.user_redbark_id, table.id],
             name: "redbark_category_user_redbark_id_parent_id_fkey",
         }),
+        index("redbark_category_stash_idx").on(table.stash_category_id),
         index("redbark_category_parent_idx").using(
             "btree",
             table.user_redbark_id.asc().nullsLast(),

@@ -115,9 +115,34 @@ describe.skipIf(!integration)("native transaction read integration", () => {
             transaction_rule: rules,
             redbark_transaction: feed,
             transaction_annotation: annotations,
+            category: [
+                {
+                    id: "fixture-group",
+                    name: "Other",
+                    user: "owner",
+                    position: 1,
+                },
+                ...[...categories, ...catalogueCategories]
+                    .filter((row) => !row.archived && !row.deleted_at)
+                    .map((row) => ({
+                        ...row,
+                        user:
+                            row.user_redbark_id === "01ARZ3NDEKTSV4RRFFQ69G5FA1"
+                                ? "owner"
+                                : "other",
+                        parent_id:
+                            row.parent_id ??
+                            (catalogueCategories.includes(row)
+                                ? null
+                                : "fixture-group"),
+                        colour: row.color,
+                        position: 0,
+                    })),
+            ],
             redbark_category: [...categories, ...catalogueCategories].map(
                 (row) => ({
                     archived: false,
+                    stash_category_id: row.id,
                     parent_id: null,
                     source_parent_id: null,
                     position: 0,

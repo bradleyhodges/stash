@@ -108,6 +108,7 @@ const migrations = [
         "../drizzle/bootstrap/0032-community-merchant-services.sql",
         import.meta.url,
     ),
+    new URL("../drizzle/bootstrap/0033-categories.sql", import.meta.url),
 ];
 const legacyLedgerLength = migrations.findIndex((url) =>
     url.pathname.endsWith(`/${sha512LedgerMigration}`),

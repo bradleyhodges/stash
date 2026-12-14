@@ -38,7 +38,11 @@ export async function commitPage(
     // A duplicate provider ID in a page must not produce a partial projection.
     if (new Set(rows.map((r) => r.resource_id)).size !== rows.length)
         throw new DomainError("Duplicate Redbark page identity");
-    if (task.kind === "transaction" && rows.length)
+    // Category sync can rename assigned labels, so serialize it with owner edits too
+    if (
+        (task.kind === "transaction" || task.kind === "category") &&
+        rows.length
+    )
         await lockRedbarkOwners(sql, cycle.source_account_id);
     if (rows.length)
         await sql`insert into stash.redbark_resource ${sql(rows)} on conflict(source_account_id,kind,scope_id,resource_id) do update set payload=excluded.payload,seen_cycle=excluded.seen_cycle,observed_at=now(),deleted_at=null,changed_at=case when redbark_resource.payload is distinct from excluded.payload then now() else redbark_resource.changed_at end`;

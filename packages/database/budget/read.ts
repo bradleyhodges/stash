@@ -11,7 +11,6 @@ import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Transaction } from "../transaction";
 import { liabilityDto } from "../wealth/read";
 import { allocateBudget } from "./allocations";
-import { budgetCategoryCatalogue } from "./categories";
 import { composeBudgetPlan } from "./compose";
 import { readBudgetEditor } from "./editor-read";
 import { loanPayoffDetails } from "./loan-payoff";
@@ -210,10 +209,11 @@ const readBudgetPlanInSnapshot = async (
             targetDate: g.target_date,
         })),
         incomeAccounts,
+        categories,
     );
 
     allocated.editor = editor;
-    allocated.categories = budgetCategoryCatalogue(categories);
+    allocated.categories = categories;
 
     for (const entry of allocated.entries) {
         // Expose the next due date while retaining the saved anchor for edits and calendar history

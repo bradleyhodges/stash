@@ -180,18 +180,6 @@ type FeedRow = {
     category_id: string | null;
 };
 
-interface CategoryAppearance {
-    name: string | null;
-    colour: string | null;
-    icon: string | null;
-}
-
-function present(value: string | null) {
-    const trimmed = value?.trim();
-
-    return trimmed ? trimmed : null;
-}
-
 const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
 
@@ -254,8 +242,22 @@ async function shape(
             | "is_transfer"
         >
     >();
-    const categories = new Map<string, CategoryAppearance>();
-    const categoriesByName = new Map<string, CategoryAppearance>();
+    // Every provider alias, manual assignment and rule uses the same local appearance
+    const byId = new Map(
+        ctx.categories.map((category) => [category.id, category]),
+    );
+    const byName = new Map(
+        ctx.categories.map((category) => [
+            category.name.toLowerCase(),
+            category,
+        ]),
+    );
+    const links = new Map(
+        ctx.categoryRows.map((row) => [
+            JSON.stringify([row.user_redbark_id, row.id]),
+            row,
+        ]),
+    );
     const merchants = new Map<string, MerchantDetails>();
     const lookups: (() => Promise<void>)[] = [];
     const annotationGroups = new Map<
@@ -314,24 +316,6 @@ async function shape(
             });
         }
     }
-    for (const row of ctx.categoryRows) {
-        const appearance = {
-            name: row.name,
-            colour: present(row.color),
-            icon: present(row.icon),
-        };
-        categories.set(
-            JSON.stringify([row.user_redbark_id, row.id]),
-            appearance,
-        );
-        if (!row.name) continue;
-        const nameKey = JSON.stringify([
-            row.user_redbark_id,
-            row.name.toLocaleLowerCase("en-AU"),
-        ]);
-        if (!categoriesByName.has(nameKey))
-            categoriesByName.set(nameKey, appearance);
-    }
     for (const ids of lookupBatches(
         rows.flatMap((row) => (row.merchant_id ? [row.merchant_id] : [])),
     )) {
@@ -368,23 +352,14 @@ async function shape(
         const annotation = annotations.get(
             JSON.stringify([row.user_redbark_id, row.account_id, row.id]),
         );
-        const bank = categories.get(
+        const link = links.get(
             JSON.stringify([row.user_redbark_id, row.category_id]),
         );
-        const named = (name: string) =>
-            ctx.categories.find(
-                (category) =>
-                    category.name.toLocaleLowerCase("en-AU") ===
-                    name.toLocaleLowerCase("en-AU"),
-            ) ??
-            categoriesByName.get(
-                JSON.stringify([
-                    row.user_redbark_id,
-                    name.toLocaleLowerCase("en-AU"),
-                ]),
-            );
+        const bank = link && byId.get(link.categoryId);
         const category = annotation?.category ?? bank?.name ?? "Uncategorised";
-        const appearance = annotation ? named(category) : bank;
+        const appearance = annotation
+            ? byName.get(category.toLowerCase())
+            : bank;
         const shaped = applyRules(
             {
                 id: row.id,
@@ -425,14 +400,13 @@ async function shape(
                 note: annotation?.note ?? "",
                 budgetItemId: annotation?.budget_id ?? null,
                 isTransfer:
-                    annotation?.is_transfer ??
-                    /transfer/i.test(bank?.name ?? ""),
+                    annotation?.is_transfer ?? link?.isTransfer ?? false,
                 categorisedBy: annotation ? "you" : "bank",
             },
             ctx.rules,
         );
         if (shaped.categorisedBy !== "rule") return shaped;
-        const ruleAppearance = named(shaped.category);
+        const ruleAppearance = byName.get(shaped.category.toLowerCase());
 
         return {
             ...shaped,

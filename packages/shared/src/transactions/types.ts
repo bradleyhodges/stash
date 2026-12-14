@@ -96,7 +96,7 @@ export interface TransactionState {
     /** Pagination counts a confirmed transfer pair as one entry. */
     totalEntries?: number;
 }
-/** Selectable category from an owned, active Redbark connection. */
+/** One selectable category in the owner’s catalogue. */
 export interface TransactionCategory {
     id: string;
     name: string;
@@ -104,6 +104,7 @@ export interface TransactionCategory {
     colour: string | null;
     icon: string | null;
     tablerIcon?: string | null;
+    preset?: string | null;
 }
 export interface SuggestionState {
     suggestions: RecurringSuggestion[];

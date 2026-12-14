@@ -14,128 +14,55 @@ import {
     MAX_BUDGET_ITEM_ORDER,
 } from "@repo/shared/transactions/category-limits";
 import { readTransactionCategories } from "../transactions/categories";
-import type { Database } from "../types/supabase";
 
-type Row = Pick<
-    Database["public"]["Tables"]["redbark_category"]["Row"],
-    | "id"
-    | "user_redbark_id"
-    | "name"
-    | "parent_id"
-    | "source_parent_id"
-    | "position"
-    | "color"
-    | "icon"
-    | "tabler_icon"
-    | "archived"
-    | "changed_at"
-    | "deleted_at"
-> & { user_redbark: { user: string } };
-const row = (id: string, name: string, extra: Partial<Row> = {}): Row => ({
-    id,
-    name,
-    user_redbark_id: "connection",
-    parent_id: null,
-    source_parent_id: null,
-    position: 0,
-    color: null,
-    icon: null,
-    tabler_icon: null,
-    archived: false,
-    changed_at: "2026-10-12T00:00:00Z",
-    deleted_at: null,
-    user_redbark: { user: "owner" },
-    ...extra,
-});
-async function client(rows: Row[], error = false) {
-    return nativeTableFixture(
-        { redbark_category: rows },
-        error ? "redbark_category" : undefined,
-    );
-}
-
-test("reads every page before resolving parents and keeps exact labels without inherited Tabler icons", async () => {
-    const fixture = await client([
-        row("group", "Food", {
-            changed_at: "2020-01-01T00:00:00Z",
-            tabler_icon: "IconBowl",
-            color: "#abc",
-            position: 4,
-        }),
-        ...Array.from({ length: 501 }, (_, i) =>
-            row(`leaf-${String(i).padStart(3, "0")}`, `Category ${i}`, {
-                parent_id: "group",
-                position: i,
-            }),
-        ),
-        row("padded", " Padded label ", {
-            parent_id: "group",
-            tabler_icon: "IconCar",
-            position: 502,
-        }),
-    ]);
+test("pages the owner's complete catalogue and excludes groups and foreign rows", async () => {
+    const group = {
+        id: "group",
+        name: "Food",
+        user: "owner",
+        position: 0,
+        colour: "#abc",
+    };
+    const fixture = await nativeTableFixture({
+        category: [
+            group,
+            ...Array.from({ length: 501 }, (_, position) => ({
+                id: String(position),
+                user: "owner",
+                parent_id: group.id,
+                name: `Category ${position}`,
+                position,
+            })),
+            {
+                id: "other",
+                name: "Private",
+                user: "other",
+                parent_id: group.id,
+            },
+            {
+                id: "missing",
+                name: "Orphan",
+                user: "owner",
+                parent_id: "absent",
+            },
+        ],
+    });
     const categories = await readTransactionCategories("owner", fixture.db);
-    assert.equal(categories.length, 502);
+
+    assert.equal(categories.length, 501);
     assert.equal(fixture.calls.length, 2);
     assert.equal(categories[0].group, "Food");
     assert.equal(categories[0].colour, "#abc");
-    assert.equal(categories[0].tablerIcon, null);
-    assert.equal(categories.at(-1)?.name, " Padded label ");
-    assert.equal(categories.at(-1)?.tablerIcon, "IconCar");
+    assert.equal(categories.at(-1)?.name, "Category 500");
 });
 
-test("excludes foreign, archived, deleted and malformed trees and deduplicates newest exact names", async () => {
-    const fixture = await client([
-        row("root", "Old group", { user_redbark_id: "old", position: 2 }),
-        row("leaf", "Duplicate", {
-            user_redbark_id: "old",
-            parent_id: "root",
-            tabler_icon: "IconOld",
-            changed_at: "2026-10-01T00:00:00Z",
-        }),
-        row("root", "Current group", { position: 1 }),
-        row("leaf", "Duplicate", { parent_id: "root", tabler_icon: "IconCar" }),
-        row("standalone", "Standalone"),
-        row("foreign", "Foreign", { user_redbark: { user: "other" } }),
-        row("deleted", "Deleted", { deleted_at: "2026-10-01" }),
-        row("archived", "Archived", { archived: true }),
-        row("archived-child", "Archived parent child", {
-            parent_id: "archived",
-        }),
-        row("deleted-child", "Deleted parent child", { parent_id: "deleted" }),
-        row("missing", "Unresolved", { source_parent_id: "unobserved" }),
-        row("cycle-a", "Cycle A", { parent_id: "cycle-b" }),
-        row("cycle-b", "Cycle B", { parent_id: "cycle-a" }),
-        row("cycle-leaf", "Cyclic ancestry", { parent_id: "cycle-a" }),
-        row("blank", " "),
-        row("blank-child", "Unnamed parent", { parent_id: "blank" }),
-        row("nested", "Nested group", { parent_id: "root" }),
-        row("nested-leaf", "Nested child", { parent_id: "nested" }),
-        row("wrong-connection", "Foreign parent", { parent_id: "old-only" }),
-        row("old-only", "Other connection parent", {
-            user_redbark_id: "old",
-            archived: true,
-        }),
-    ]);
-    const categories = await readTransactionCategories("owner", fixture.db);
-    assert.deepEqual(
-        categories.map((c) => c.name),
-        ["Standalone", "Duplicate", "Nested child"],
-    );
-    const duplicate = categories.find((c) => c.name === "Duplicate");
-    assert.equal(duplicate?.id, "leaf");
-    assert.equal(duplicate?.group, "Current group");
-    assert.equal(duplicate?.tablerIcon, "IconCar");
-});
+test("never reintroduces removed presets and surfaces catalogue failures", async () => {
+    const empty = await nativeTableFixture();
+    assert.deepEqual(await readTransactionCategories("owner", empty.db), []);
 
-test("returns an empty live catalogue and surfaces failures without a static fallback", async () => {
-    assert.deepEqual(
-        await readTransactionCategories("owner", await (await client([])).db),
-        [],
-    );
+    const failed = await nativeTableFixture({}, "category");
     await assert.rejects(
-        async () =>
-            readTransactionCategories("owner", (await client([], true)).db),
+        readTransactionCategories("owner", failed.db),
         /database_XX000/,
     );
 });
