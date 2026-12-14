@@ -153,11 +153,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: pnpm release --dry-run
 
+      - name: Generate stashrelease token
+        if: ${{ !inputs.preview }}
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.STASHRELEASE_APP_ID }}
+          private-key: ${{ secrets.STASHRELEASE_PRIVATE_KEY }}
+
       - name: Build and push the release image and Git tag
         id: publish
         if: ${{ !inputs.preview }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           STASH_SENTRY_APP_DSN: ${{ secrets.STASH_SENTRY_APP_DSN }}
           STASH_SENTRY_CORE_DSN: ${{ secrets.STASH_SENTRY_CORE_DSN }}
@@ -169,8 +177,8 @@ jobs:
             fi
           done
           gh auth setup-git --hostname github.com
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'stashrelease[bot]'
+          git config user.email '${{ secrets.STASHRELEASE_APP_ID }}+stashrelease[bot]@users.noreply.github.com'
           pnpm release --no-dry-run
 
   create-release:
@@ -224,9 +232,16 @@ jobs:
           node-version: ${{ env.RELEASE_NODE_VERSION }}
           package-manager-cache: false
 
+      - name: Generate stashrelease token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.STASHRELEASE_APP_ID }}
+          private-key: ${{ secrets.STASHRELEASE_PRIVATE_KEY }}
+
       - name: Update supported versions on stable
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         shell: bash
         run: |
           node .github/scripts/sync-supported-versions.mjs
@@ -235,8 +250,8 @@ jobs:
           fi
 
           gh auth setup-git --hostname github.com
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'stashrelease[bot]'
+          git config user.email '${{ secrets.STASHRELEASE_APP_ID }}+stashrelease[bot]@users.noreply.github.com'
           git commit -m 'docs: sync supported security versions [skip ci]' \
             -m 'Align the support table with the latest published Stash release.' -- SECURITY.md
           git push origin HEAD:refs/heads/stable
