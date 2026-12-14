@@ -131,6 +131,7 @@ Stash runs in a Docker container and needs a PostgreSQL database to store its da
             condition: service_healthy
         volumes:
           - ./data/stash:/data
+          - ./logs:/logs
         restart: unless-stopped
         networks:
             - stash-network

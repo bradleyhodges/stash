@@ -35,8 +35,8 @@ services:
             postgres:
                 condition: service_healthy
         volumes:
-            # Keep the application data tree private to the Stash process account.
             - /path/to/stash/data:/data
+            - /path/to/stash/logs:/logs
         restart: unless-stopped
         networks:
             - stash-network
