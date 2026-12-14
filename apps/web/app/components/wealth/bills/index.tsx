@@ -1,9 +1,6 @@
 "use client";
 
-import {
-    calendarCoverage,
-    planOccurrences,
-} from "@repo/database/budget/schedule";
+import { planOccurrences } from "@repo/database/budget/schedule";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
@@ -11,11 +8,9 @@ import { calendarWeek } from "@/lib/income/calendar";
 import { useIncome } from "@/lib/income/client";
 import { useSuggestions } from "@/lib/transactions/client";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
-import { money } from "@/lib/wealth/format";
 import { LoadState } from "../shared/load-state";
 import { Metrics, MetricsItem, MetricsItemTitle } from "../shared/metrics";
 import { Notice } from "../shared/notice";
-import { TextLink } from "../shared/text-link";
 import { BillsCalendar } from "./calendar";
 import { BillsCashflowChart } from "./cashflow-chart";
 import { BillsPaymentDialog } from "./payment-dialog";
@@ -64,6 +59,7 @@ export const BillsController = ({
     );
     const occurrences = planOccurrences(calendarEntries, from, to);
     const title = MONTH_FORMATTER.format(new Date(Date.UTC(year, month, 1)));
+
     if (!query.data)
         return (
             <LoadState
@@ -72,6 +68,8 @@ export const BillsController = ({
                 retry={() => void query.refetch()}
             >
                 <div className="space-y-6">
+                    <div skullet-block="" className="h-200 rounded-lg" />
+
                     <Metrics>
                         <MetricsItem className="col-span-2 space-y-3">
                             <MetricsItemTitle label="Monthly cash flow" />
@@ -81,48 +79,16 @@ export const BillsController = ({
                             />
                         </MetricsItem>
                     </Metrics>
-
-                    <Metrics
-                        items={[
-                            {
-                                label: "Dated outgoings",
-                                value: "$1,234",
-                                detail: "Current month",
-                            },
-                            {
-                                label: "Dated income",
-                                value: "$5,000",
-                                detail: "Current month",
-                            },
-                            {
-                                label: "Scheduled payments",
-                                value: "12",
-                                detail: "All currencies",
-                            },
-                        ]}
-                    />
-
-                    <div skullet-block="" className="h-72 rounded-lg" />
                 </div>
             </LoadState>
         );
-    const missingSchedules = calendarCoverage(
-        { ...query.data, entries: calendarEntries },
-        from,
-        to,
-    ).length;
+
     const selectedEntry =
         selected &&
         query.data.entries.find((entry) => entry.id === selected.entry.id);
 
     return (
         <>
-            <BillsCashflowChart
-                entries={calendarEntries}
-                asOf={query.data.asOf}
-                currency={query.data.currency}
-            />
-
             {income.error && (
                 <Notice>
                     Your calendar preference could not be loaded. The week is
@@ -137,67 +103,10 @@ export const BillsController = ({
                 </Notice>
             )}
 
-            {missingSchedules > 0 && (
-                <Notice>
-                    {missingSchedules} income or repayment schedules need a date
-                    or amount. Calendar totals include only dated payments.
-                    Review missing details in{" "}
-                    <TextLink href="/budget">Budget</TextLink>.
-                </Notice>
-            )}
-
-            <Metrics
-                items={[
-                    {
-                        label: "Dated outgoings",
-                        value: money(
-                            occurrences
-                                .filter(
-                                    (row) =>
-                                        row.entry.direction === "expense" &&
-                                        row.entry.currency ===
-                                            query.data.currency,
-                                )
-                                .reduce(
-                                    (sum, row) => sum + row.entry.amount,
-                                    0,
-                                ),
-                            query.data.currency,
-                        ),
-                        detail: `${title} · ${query.data.currency}`,
-                    },
-                    {
-                        label: "Dated income",
-                        value: money(
-                            occurrences
-                                .filter(
-                                    (row) =>
-                                        row.entry.direction === "income" &&
-                                        row.entry.currency ===
-                                            query.data.currency,
-                                )
-                                .reduce(
-                                    (sum, row) => sum + row.entry.amount,
-                                    0,
-                                ),
-                            query.data.currency,
-                        ),
-                        detail: `${title} · ${query.data.currency}`,
-                    },
-                    {
-                        label: "Scheduled payments",
-                        value: occurrences.length,
-                        detail: "All currencies · linked sources and budget",
-                        help: `Planned dates are not payment confirmations. The calendar brings together employment, rent, loan repayments and budget schedules. Totals include dated ${query.data.currency} payments only. Monthly budget averages can differ because the number of payments in a month varies.`,
-                    },
-                ]}
-            />
-
             <BillsCalendar
                 title={title}
-                prefix={prefix}
-                days={days}
                 week={week}
+                start={start}
                 occurrences={occurrences}
                 onPrevious={() => setOffset((value) => value - 1)}
                 onCurrent={() => setOffset(0)}
@@ -222,6 +131,12 @@ export const BillsController = ({
             <BillsSuggestions
                 query={suggestions}
                 heading={suggestionsHeading}
+            />
+
+            <BillsCashflowChart
+                entries={calendarEntries}
+                asOf={query.data.asOf}
+                currency={query.data.currency}
             />
         </>
     );
