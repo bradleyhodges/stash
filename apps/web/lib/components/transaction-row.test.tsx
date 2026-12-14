@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { OverviewRecentTransactionsRow } from "../../app/components/wealth/overview/recent-transactions/row";
-import { TransactionRow } from "../../app/components/wealth/transactions/row";
+import { TransactionRow } from "../../app/components/wealth/transactions/table/row";
 import type { Transaction } from "../transactions/types";
 
 vi.mock("@/lib/transactions/client", () => ({
