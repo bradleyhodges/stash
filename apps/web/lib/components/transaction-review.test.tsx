@@ -126,14 +126,15 @@ function element<T extends HTMLElement>(
 
     return found;
 }
-function button(scope: ParentNode, text: string) {
+/** Match the accessible label when a responsive button includes both mobile and desktop text. */
+const button = (scope: ParentNode, text: string): HTMLButtonElement => {
     const found = Array.from(scope.querySelectorAll("button")).find(
-        (b) => b.textContent?.trim() === text,
+        (b) => (b.getAttribute("aria-label") ?? b.textContent?.trim()) === text,
     );
     if (!found) throw new Error(`Missing button ${text}`);
 
     return found;
-}
+};
 async function open(row = transaction, catalogue = categories) {
     await act(async () =>
         root.render(

@@ -10,6 +10,7 @@ import type {
 } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "../../shared/bank-logo";
+import { CategoryIcon } from "../../shared/category-icon";
 import { ReviewTransaction } from "../review-dialog";
 import { TransactionMerchantCell } from "./merchant";
 
@@ -93,13 +94,12 @@ export const TransactionRow = ({
                 data-slot="category-cell"
             >
                 <Badge className="gap-1.5 bg-muted text-foreground">
-                    {row.categoryColour && (
-                        <span
-                            aria-hidden="true"
-                            className="size-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: row.categoryColour }}
-                        />
-                    )}
+                    <CategoryIcon
+                        category={{
+                            icon: row.categoryIcon,
+                            colour: row.categoryColour,
+                        }}
+                    />
 
                     {row.transfer || row.isTransfer ? "Transfer" : row.category}
                 </Badge>

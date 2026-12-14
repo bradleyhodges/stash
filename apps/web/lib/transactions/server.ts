@@ -396,7 +396,8 @@ async function shape(
                 status: row.status ?? "unknown",
                 category,
                 categoryColour: appearance?.colour ?? null,
-                categoryIcon: appearance?.icon ?? null,
+                categoryIcon:
+                    appearance?.tablerIcon ?? appearance?.icon ?? null,
                 note: annotation?.note ?? "",
                 budgetItemId: annotation?.budget_id ?? null,
                 isTransfer:
@@ -411,7 +412,8 @@ async function shape(
         return {
             ...shaped,
             categoryColour: ruleAppearance?.colour ?? null,
-            categoryIcon: ruleAppearance?.icon ?? null,
+            categoryIcon:
+                ruleAppearance?.tablerIcon ?? ruleAppearance?.icon ?? null,
         };
     });
 }

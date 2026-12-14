@@ -12,6 +12,7 @@ import {
 import type { JSX } from "react";
 import type { TransactionCategory } from "@/lib/transactions/types";
 import { Field } from "../../forms/field";
+import { CategoryIcon } from "../../shared/category-icon";
 
 /**
  * Groups category choices and retains a saved value after it stops being offered for new
@@ -112,6 +113,11 @@ export const TransactionCategoryField = ({
                                         value={category.name}
                                         className="*:[span]:last:gap- relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center"
                                     >
+                                        <CategoryIcon
+                                            category={category}
+                                            className="mr-2"
+                                        />
+
                                         {category.name}
                                     </SelectItem>
                                 ))}

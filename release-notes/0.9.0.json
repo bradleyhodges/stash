@@ -141,6 +141,10 @@
         {
             "type": "improved",
             "text": "Use the same 30 presets and synced Redbark categories in budgets, transaction rules, reviews and insights"
+        },
+        {
+            "type": "new",
+            "text": "Add, organise and merge categories, choose icons and manage Redbark links in Preferences → Categories"
         }
     ]
 }

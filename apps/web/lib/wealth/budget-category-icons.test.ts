@@ -44,13 +44,17 @@ describe("budget category icons", () => {
         catalogue.mockResolvedValue([
             { name: "Car", tablerIcon: "IconCar" },
             { name: "Insurance", tablerIcon: "IconUmbrella" },
+            { name: "Workshop", tablerIcon: null, icon: "🔧" },
             { name: "Missing", tablerIcon: null },
             { name: "Invalid", tablerIcon: "not-an-icon" },
         ]);
         const db = {} as DatabaseClient;
         const icons = await readBudgetCategoryIcons("owner", undefined, db);
         expect(catalogue).toHaveBeenCalledWith("owner", db, undefined);
-        expect(Object.keys(icons)).toEqual(["Car", "Insurance"]);
+        expect(Object.keys(icons)).toEqual(["Car", "Insurance", "Workshop"]);
+        expect(renderToStaticMarkup(icons.Workshop.icon)).toBe(
+            '<span aria-hidden="true">🔧</span>',
+        );
         expect(renderToStaticMarkup(icons.Car.icon)).toContain(
             "tabler-icon-car",
         );

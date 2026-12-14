@@ -12,6 +12,7 @@ import type {
     TransactionCategory,
     TransactionRule,
 } from "@/lib/transactions/types";
+import { CategoryIcon } from "../shared/category-icon";
 import { Status } from "../shared/status";
 import { DeleteRule } from "./delete-rule";
 import { RuleDialog } from "./rule-dialog";
@@ -58,7 +59,15 @@ export const RulesTable = ({
                     </TableCell>
 
                     <TableCell>
-                        {rule.isTransfer ? "Transfer" : rule.category}
+                        <span className="inline-flex items-center gap-1.5">
+                            <CategoryIcon
+                                category={categories.find(
+                                    (item) => item.name === rule.category,
+                                )}
+                            />
+
+                            {rule.isTransfer ? "Transfer" : rule.category}
+                        </span>
                     </TableCell>
 
                     <TableCell>
