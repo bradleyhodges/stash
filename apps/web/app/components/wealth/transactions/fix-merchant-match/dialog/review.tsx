@@ -39,6 +39,10 @@ export const MerchantReview = ({
     onReview: (ids: string[]) => void;
 }): JSX.Element => {
     const group = useId();
+    const candidates = preview?.reviewableTransactions ?? [];
+    const visible = similar
+        ? candidates.filter((row) => !row.automatic)
+        : candidates;
 
     return (
         <>
@@ -75,64 +79,74 @@ export const MerchantReview = ({
                     <Checkbox
                         id={group}
                         checked={similar}
-                        onCheckedChange={(checked) =>
-                            onSimilar(checked === true)
-                        }
+                        onCheckedChange={(checked) => {
+                            // Drop individual approvals that the bulk action now covers
+                            if (checked)
+                                onReview(
+                                    candidates
+                                        .filter(
+                                            (row) =>
+                                                !row.automatic &&
+                                                reviewed.includes(row.id),
+                                        )
+                                        .map((row) => row.id),
+                                );
+
+                            onSimilar(checked === true);
+                        }}
                     />
                     Also update {preview.similarCount} similar transactions on
                     this account
                 </label>
             )}
 
-            {reporting &&
-                preview &&
-                preview.reviewableTransactions.length > 0 && (
-                    <fieldset className="space-y-1 rounded-lg border border-kumo-line px-3 pb-3">
-                        <legend className="px-1 text-sm font-medium">
-                            Review similar transactions
-                        </legend>
+            {reporting && visible.length > 0 && (
+                <fieldset className="space-y-1 rounded-lg border border-kumo-line px-3 pb-3">
+                    <legend className="px-1 text-sm font-medium">
+                        Review similar transactions
+                    </legend>
 
-                        <p className="text-xs text-muted-foreground">
-                            Choose any other transactions that belong to this
-                            merchant.
-                        </p>
+                    <p className="text-xs text-muted-foreground">
+                        Choose any other transactions that belong to this
+                        merchant.
+                    </p>
 
-                        {preview.reviewableTransactions.map((other) => (
-                            <label
-                                key={other.id}
-                                htmlFor={`${group}-${other.id}`}
-                                className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-kumo-line py-2 last:border-0"
-                            >
-                                <Checkbox
-                                    id={`${group}-${other.id}`}
-                                    checked={reviewed.includes(other.id)}
-                                    onCheckedChange={(checked) =>
-                                        onReview(
-                                            checked === true
-                                                ? [...reviewed, other.id]
-                                                : reviewed.filter(
-                                                      (id) => id !== other.id,
-                                                  ),
-                                        )
-                                    }
-                                />
+                    {visible.map((other) => (
+                        <label
+                            key={other.id}
+                            htmlFor={`${group}-${other.id}`}
+                            className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-kumo-line py-2 last:border-0"
+                        >
+                            <Checkbox
+                                id={`${group}-${other.id}`}
+                                checked={reviewed.includes(other.id)}
+                                onCheckedChange={(checked) =>
+                                    onReview(
+                                        checked === true
+                                            ? [...reviewed, other.id]
+                                            : reviewed.filter(
+                                                  (id) => id !== other.id,
+                                              ),
+                                    )
+                                }
+                            />
 
-                                <span className="min-w-0">
-                                    <span className="block wrap-break-word">
-                                        {other.currentMerchant ||
-                                            other.merchantName ||
-                                            other.description}
-                                    </span>
-
-                                    <span className="block truncate text-xs text-muted-foreground">
-                                        {dateLabel(other.date)} ·{" "}
-                                        {other.description}
-                                    </span>
+                            <span className="min-w-0">
+                                <span className="block wrap-break-word">
+                                    {other.currentMerchant ||
+                                        other.merchantName ||
+                                        other.description}
                                 </span>
-                            </label>
-                        ))}
-                    </fieldset>
-                )}
+
+                                <span className="block truncate text-xs text-muted-foreground">
+                                    {dateLabel(other.date)} ·{" "}
+                                    {other.description}
+                                </span>
+                            </span>
+                        </label>
+                    ))}
+                </fieldset>
+            )}
         </>
     );
 };

@@ -12,7 +12,7 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { type JSX, useId, useState } from "react";
+import { type JSX, useEffect, useId, useState } from "react";
 import { Field } from "@/app/components/wealth/forms/field";
 import { useCsrf } from "@/app/context/csrf-provider";
 import {
@@ -64,7 +64,7 @@ export const MerchantLogoField = ({
             handleDragOver,
             handleDrop,
             openFileDialog,
-            removeFile,
+            clearFiles,
             getInputProps,
         },
     ] = useFileUpload({
@@ -93,8 +93,24 @@ export const MerchantLogoField = ({
             onChange({ file, type });
         },
     });
-    const previewUrl = files[0]?.preview || null;
-    const _fileName = files[0]?.file.name || null;
+
+    // Returning from review remounts the upload hook with an empty file list
+    const retained = value?.file !== files[0]?.file ? value?.file : undefined;
+    const [preview, setPreview] = useState<{ file: File; url: string }>();
+    useEffect(() => {
+        if (!retained) return;
+
+        // Only own the fallback URL. The upload hook releases previews it created
+        const url = URL.createObjectURL(retained);
+        setPreview({ file: retained, url });
+
+        return () => URL.revokeObjectURL(url);
+    }, [retained]);
+    const previewUrl = retained
+        ? preview?.file === retained
+            ? preview.url
+            : undefined
+        : files[0]?.preview;
 
     return (
         <div className="space-y-3">
@@ -135,7 +151,7 @@ export const MerchantLogoField = ({
                                             {/** biome-ignore lint/performance/noImgElement: This would not be an appropriate place to use Next/Image */}
                                             <img
                                                 alt={
-                                                    files[0]?.file?.name ||
+                                                    value.file.name ||
                                                     "Uploaded image"
                                                 }
                                                 className="mx-auto max-h-full rounded object-contain"
@@ -150,9 +166,7 @@ export const MerchantLogoField = ({
                                                 <button
                                                     aria-label="Remove image"
                                                     className="z-50 flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white transition-all outline-none hover:bg-black/80 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                                    onClick={() =>
-                                                        removeFile(files[0]?.id)
-                                                    }
+                                                    onClick={clearFiles}
                                                     type="button"
                                                 >
                                                     <IconX

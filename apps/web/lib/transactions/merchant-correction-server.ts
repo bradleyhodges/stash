@@ -192,6 +192,8 @@ export const normalizeMerchantLogo = async (
 
 /** Map a verified report or advertised merchant into the local identity representation. */
 export const correctionMerchant = (target: {
+    locality?: string;
+    kind?: MerchantCorrectionIdentity["kind"];
     name: string;
     domain?: string;
     description?: string;
@@ -201,6 +203,8 @@ export const correctionMerchant = (target: {
     id?: string;
 }): MerchantCorrectionIdentity => ({
     name: target.name,
+    locality: target.locality,
+    kind: target.kind,
     domain: target.domain,
     description: target.description,
     helpUrl: target.helpUrl,

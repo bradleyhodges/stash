@@ -434,6 +434,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0032-community-merchant-services.sql",
                 "0033-categories.sql",
                 "0034-merchant-contributions-setting.sql",
+                "0035-redbark-corrections.sql",
             ],
         );
         const budgetReference = await database.query(`

@@ -59,6 +59,8 @@ export interface MerchantCorrectionIdentity {
     description?: string | null;
     domain?: string | null;
     helpUrl?: string | null;
+    locality?: string | null;
+    kind?: "business" | "branch" | "brand" | null;
     location?: MerchantCorrectionLocation | null;
     brandName?: string | null;
     remoteId?: string | null;
@@ -70,6 +72,7 @@ export interface MerchantCorrectionCommand extends TransactionIdentity {
     merchant: MerchantCorrectionIdentity;
     applyToSimilar: boolean;
     reviewedTransactionIds?: string[];
+    reviewedTransactionVersions?: Record<string, string>;
 }
 
 export interface MerchantCorrectionSample {
@@ -120,7 +123,15 @@ interface CorrectionRecord {
     undone_at: Date | null;
 }
 
+interface CorrectionReceipt {
+    merchantId: string;
+    similarCount: number;
+    correctionId: string;
+}
+
 interface ReviewedCandidate {
+    automatic: boolean;
+    version: string;
     id: string;
     description: string;
     merchantName: string | null;
@@ -146,6 +157,7 @@ export const previewMerchantCorrection = async (
     transaction: MerchantCorrectionSample;
     similarCount: number;
     activeCorrection: { id: string; requestId: string } | null;
+    latestContributionRequestId: string | null;
     reviewableTransactions: ReviewedCandidate[];
 }> =>
     inTransaction(async (sql) => {
@@ -157,6 +169,15 @@ export const previewMerchantCorrection = async (
                   >`select id,request_id as "requestId"
                 from stash.merchant_correction where id=${source.correction_id} and owner_id=${user} and undone_at is null`
                 : [];
+        // An undo only affects the local decision. Keep its report accessible across account relinks
+        const [latest] = await sql<{ request_id: string }[]>`
+            select c.request_id from stash.merchant_correction c
+            join stash.merchant_contribution_outbox o on o.id=c.request_id and o.owner_id=c.owner_id
+            cross join lateral stash.resolve_bank_transaction(c.owner_id,c.connection_id,c.account_id,c.transaction_id) r
+            where c.owner_id=${user} and r.connection_id=${source.connectionId}
+                and r.account_id=${source.accountId} and r.transaction_id=${source.transactionId}
+            order by c.created_at desc,c.id desc limit 1`;
+
         const pattern = correctionPattern(source, merchantName);
         // Preview only corrections the caller can apply and only the selected account
         const automatic =
@@ -170,19 +191,70 @@ export const previewMerchantCorrection = async (
         const signature = correctionSignature(source);
         const reviewableTransactions = signature
             ? await sql<ReviewedCandidate[]>`select t.id,
+            ${reviewVersion(sql)} as version,
+            ${automatic ? sql`(${automaticMatchPredicate(sql, automatic)})` : sql`false`} as automatic,
             t.description,t.merchant_name as "merchantName",m.identity->>'brand' as "currentMerchant",t.date
             from stash.redbark_transaction t left join stash.merchant m on m.id=t.merchant_id
             where ${accountMatchPredicate(sql, source, signature)}
-                ${automatic ? sql`and not (${automaticMatchPredicate(sql, automatic)})` : sql``}
-            order by t.date desc nulls last,t.id limit ${MANUAL_REVIEW_LIMIT}`
+            order by automatic,t.date desc nulls last,t.id limit ${MANUAL_REVIEW_LIMIT}`
             : [];
 
         return {
             transaction: sample(source),
             similarCount: count?.total ?? 0,
             activeCorrection: activeCorrection ?? null,
+            latestContributionRequestId: latest?.request_id ?? null,
             reviewableTransactions,
         };
+    }, "repeatable read");
+
+/** Check the owner and canonical transaction before returning a previously committed result. */
+const findCorrectionRequest = async (
+    sql: Transaction,
+    user: string,
+    source: TransactionIdentity,
+    requestId: string,
+): Promise<CorrectionReceipt | null> => {
+    const [previousRequest] = await sql<CorrectionRecord[]>`
+    select id,merchant_id,connection_id,account_id,transaction_id,similar_count,undone_at
+    from stash.merchant_correction where owner_id=${user} and request_id=${requestId}`;
+    if (!previousRequest) return null;
+
+    const [original] = await resolveBankTransactionIdentities(sql, user, [
+        {
+            connectionId: previousRequest.connection_id,
+            accountId: previousRequest.account_id,
+            transactionId: previousRequest.transaction_id,
+        },
+    ]);
+    if (
+        original?.connectionId !== source.connectionId ||
+        original.accountId !== source.accountId ||
+        original.transactionId !== source.transactionId ||
+        previousRequest.undone_at
+    )
+        throw new DomainError(
+            "This correction request has already been used",
+            409,
+        );
+
+    return {
+        merchantId: previousRequest.merchant_id,
+        similarCount: previousRequest.similar_count,
+        correctionId: previousRequest.id,
+    };
+};
+
+/** Confirm eligibility and recover a lost response before looking up mutable catalogue data. */
+export const readMerchantCorrectionRequest = async (
+    user: string,
+    identity: TransactionIdentity,
+    requestId: string,
+): Promise<CorrectionReceipt | null> =>
+    inTransaction(async (sql) => {
+        const source = await requireSource(sql, user, identity);
+
+        return findCorrectionRequest(sql, user, source, requireUuid(requestId));
     }, "repeatable read");
 
 /**
@@ -197,49 +269,20 @@ export const saveMerchantCorrection = async (
     user: string,
     command: MerchantCorrectionCommand,
     prepareContribution?: PrepareMerchantContribution,
-): Promise<{
-    merchantId: string;
-    similarCount: number;
-    correctionId: string;
-}> =>
+): Promise<CorrectionReceipt> =>
     inTransaction(async (sql) => {
         const requestId = requireUuid(command.requestId);
 
         // Reconcile bank aliases and serialize local changes under the same owner lock as sync
         await lockOwner(sql, user);
         const source = await requireSource(sql, user, command, true);
-        const [previousRequest] = await sql<CorrectionRecord[]>`
-            select id,merchant_id,connection_id,account_id,transaction_id,similar_count,undone_at
-            from stash.merchant_correction where owner_id=${user} and request_id=${requestId}`;
-        if (previousRequest) {
-            const [original] = await resolveBankTransactionIdentities(
-                sql,
-                user,
-                [
-                    {
-                        connectionId: previousRequest.connection_id,
-                        accountId: previousRequest.account_id,
-                        transactionId: previousRequest.transaction_id,
-                    },
-                ],
-            );
-            if (
-                original?.connectionId !== source.connectionId ||
-                original.accountId !== source.accountId ||
-                original.transactionId !== source.transactionId ||
-                previousRequest.undone_at
-            )
-                throw new DomainError(
-                    "This correction request has already been used",
-                    409,
-                );
-
-            return {
-                merchantId: previousRequest.merchant_id,
-                similarCount: previousRequest.similar_count,
-                correctionId: previousRequest.id,
-            };
-        }
+        const previous = await findCorrectionRequest(
+            sql,
+            user,
+            source,
+            requestId,
+        );
+        if (previous) return previous;
 
         // Reuse only a locally owned identity. Keep hosted identity mapping private to this owner
         const merchant = await materializeMerchant(sql, user, command.merchant);
@@ -277,6 +320,7 @@ export const saveMerchantCorrection = async (
             correction.id,
             merchant.id,
             command.reviewedTransactionIds ?? [],
+            command.reviewedTransactionVersions ?? {},
         );
         const automaticCount = pattern
             ? await applySimilarBatch(
@@ -343,8 +387,15 @@ export const undoMerchantCorrection = async (
             where owner_id=${user} and id=${id}`;
         const [previous] = correction.previous_correction_id
             ? await sql<{ id: string; merchant_id: string }[]>`
-                select id,merchant_id from stash.merchant_correction
-                where owner_id=${user} and id=${correction.previous_correction_id} and undone_at is null`
+                with recursive history as (
+                    select id,merchant_id,previous_correction_id,undone_at
+                    from stash.merchant_correction where owner_id=${user} and id=${correction.previous_correction_id}
+                    union
+                    select c.id,c.merchant_id,c.previous_correction_id,c.undone_at
+                    from history h join stash.merchant_correction c on c.id=h.previous_correction_id
+                    where h.undone_at is not null and c.owner_id=${user}
+                )
+                select id,merchant_id from history where undone_at is null`
             : [];
         const [resolved] = await resolveBankTransactionIdentities(sql, user, [
             {
@@ -428,11 +479,14 @@ const findLocalCorrections = async (
             domain: string | null;
             help: string | null;
             brand_name: string | null;
+            locality: string | null;
+            kind: MerchantCorrectionIdentity["kind"];
             coordinates: MerchantCorrectionLocation | null;
             hosted_id: string | null;
         }[]
     >`select m.id,m.merchant_name as name,m.identity->>'description' as description,
             m.identity->>'domain' as domain,m.identity->>'help' as help,m.identity->>'brand_name' as brand_name,
+            m.identity->>'locality' as locality,m.identity->>'kind' as kind,
             m.identity->'coordinates' as coordinates,l.hosted_id
             from stash.merchant_local_identity l join stash.merchant m on m.id=l.merchant_id
             where l.owner_id=${user} and ${filter}
@@ -445,6 +499,8 @@ const findLocalCorrections = async (
         domain: row.domain,
         helpUrl: row.help,
         brandName: row.brand_name,
+        locality: row.locality,
+        kind: row.kind,
         location: row.coordinates,
         remoteId: row.hosted_id,
     }));
@@ -731,6 +787,13 @@ const automaticMatchPredicate = (
         stash.merchant_correction_label(t.merchant_name) is not distinct from ${pattern.rawName})
     and not exists (select 1 from stash.merchant m where m.id=t.merchant_id and m.identity is not null)`;
 
+/** Bind the user's selection to the displayed bank details and effective merchant at preview time. */
+const reviewVersion = (
+    sql: Transaction,
+) => sql`encode(sha256(convert_to(jsonb_build_array(
+    t.id,t.description,t.merchant_name,t.date,t.merchant_id,m.identity->>'brand',t.amount,t.currency
+)::text,'UTF8')),'hex')`;
+
 /** Applies individual, explicitly reviewed rows still eligible under the current account signature. */
 const applyReviewedCorrections = async (
     sql: Transaction,
@@ -738,6 +801,7 @@ const applyReviewedCorrections = async (
     correctionId: string,
     merchantId: string,
     selected: string[],
+    versions: Record<string, string>,
 ): Promise<number> => {
     if (!selected.length) return 0;
     const ids = [...new Set(selected)].sort();
@@ -750,15 +814,20 @@ const applyReviewedCorrections = async (
         throw new DomainError("Review the selected transactions again", 400);
 
     // Do not silently redirect a transaction whose details or manual choice changed after preview
-    const rows = await sql`with reviewed as (
-        select t.id from stash.redbark_transaction t
+    const rows = await sql<{ id: string; version: string }[]>`with reviewed as (
+        select t.id,${reviewVersion(sql)} as version from stash.redbark_transaction t
+        left join stash.merchant m on m.id=t.merchant_id
         where ${accountMatchPredicate(sql, source, signature)} and t.id in ${sql(ids)}
         order by t.id for update of t
     )
     update stash.redbark_transaction t set merchant_id=${merchantId},merchant_correction_id=${correctionId},
         merchant_correction_manual=true,merchant_rule_id=null,merchant_rule_version=null
-    from reviewed r where t.id=r.id returning t.id`;
-    if (rows.length !== ids.length)
+    from reviewed r where t.id=r.id and t.user_redbark_id=${source.connectionId} and t.account_id=${source.accountId}
+    returning t.id,r.version`;
+    if (
+        rows.length !== ids.length ||
+        rows.some((row) => row.version !== versions[row.id])
+    )
         throw new DomainError("Review the selected transactions again", 409);
 
     return rows.length;
@@ -828,6 +897,8 @@ const materializeMerchant = async (
     // Store only display-safe URL metadata. The address is never fetched by this operation
     const identity = {
         brand: name,
+        locality: merchant.locality?.trim().slice(0, 256) || null,
+        kind: merchant.kind ?? null,
         brand_name: merchant.brandName?.trim().slice(0, 256) || null,
         domain: merchantDomain(merchant.domain),
         help: merchantWebsite(merchant.helpUrl),

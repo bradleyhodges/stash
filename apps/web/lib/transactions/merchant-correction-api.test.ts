@@ -9,6 +9,8 @@ const mocked = vi.hoisted(() => ({
     sharing: vi.fn(),
     place: vi.fn(),
     preview: vi.fn(),
+    replay: vi.fn(),
+    local: vi.fn(),
     save: vi.fn(),
     enqueue: vi.fn(),
     lookup: vi.fn(),
@@ -30,10 +32,11 @@ vi.mock("@repo/database/instance-config", () => ({
 }));
 vi.mock("@repo/database/merchants/corrections", () => ({
     previewMerchantCorrection: mocked.preview,
+    readMerchantCorrectionRequest: mocked.replay,
     saveMerchantCorrection: mocked.save,
     saveMerchantCorrectionLogo: mocked.saveLogo,
     readLocalMerchantCorrection: mocked.stored,
-    searchLocalMerchantCorrections: vi.fn(async () => []),
+    searchLocalMerchantCorrections: mocked.local,
     undoMerchantCorrection: vi.fn(async () => undefined),
 }));
 vi.mock("@repo/database/merchants/catalogue", () => ({
@@ -99,6 +102,8 @@ const post = (
 beforeEach(() => {
     vi.clearAllMocks();
     mocked.sharing.mockResolvedValue(true);
+    mocked.replay.mockResolvedValue(null);
+    mocked.local.mockResolvedValue([]);
     vi.stubEnv("AUTH_SECRET", "example-signing-secret-do-not-use-1234");
     mocked.user.mockResolvedValue(USER);
     mocked.preview.mockResolvedValue({
@@ -128,6 +133,72 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("transaction merchant corrections", () => {
+    it("returns an owned receipt before sharing policy and hosted lookup on retry", async () => {
+        mocked.replay.mockResolvedValue({
+            correctionId: CORRECTION_ID,
+            similarCount: 3,
+            merchantId: MERCHANT_ID,
+        });
+        mocked.status.mockResolvedValueOnce({ state: "sent" });
+        mocked.sharing.mockResolvedValue(false);
+
+        const response = await post({
+            action: "apply",
+            ...IDENTITY,
+            requestId: REQUEST_ID,
+            target: { source: "community", id: CATALOGUE_ENTRY.id },
+            applyToSimilar: false,
+            consent: { version: 1, preview: "a".repeat(64) },
+        });
+
+        expect(await response.json()).toEqual({
+            correctionId: CORRECTION_ID,
+            requestId: REQUEST_ID,
+            similarCount: 3,
+            contributionQueued: true,
+        });
+        expect(mocked.replay).toHaveBeenCalledWith(
+            USER,
+            expect.objectContaining({
+                transactionId: MERCHANT_ID,
+            }),
+            REQUEST_ID,
+        );
+        expect(mocked.lookup).not.toHaveBeenCalled();
+        expect(mocked.sharing).not.toHaveBeenCalled();
+        expect(mocked.save).not.toHaveBeenCalled();
+    });
+
+    it("keeps linked brands selectable as parents and shows branch locality without a pin", async () => {
+        mocked.local.mockResolvedValue([
+            {
+                merchantId: MERCHANT_ID,
+                name: "Birch",
+                remoteId: "birch",
+                kind: "brand",
+            },
+            {
+                merchantId: "00000000000000000000000004",
+                name: "Birch",
+                kind: "branch",
+                locality: "Perth",
+            },
+        ]);
+        const brand = { id: "birch", name: "Birch", kind: "brand" };
+        mocked.lookup.mockResolvedValue([brand]);
+        mocked.search.mockResolvedValue([brand]);
+
+        const response = await post({ action: "search", query: "Birch" });
+        expect((await response.json()).merchants).toEqual([
+            { ...brand, source: "community" },
+            expect.objectContaining({
+                source: "local",
+                kind: "branch",
+                locality: "Perth",
+            }),
+        ]);
+    });
+
     it("prefers a published merchant over its bundled copy while keeping other locations", async () => {
         const published = {
             ...CATALOGUE_ENTRY,

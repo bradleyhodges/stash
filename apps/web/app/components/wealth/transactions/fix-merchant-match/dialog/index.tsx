@@ -38,7 +38,6 @@ import type {
     CorrectionSelection,
     MerchantCorrectionDeliveryQuery,
     MerchantCorrectionPreviewQuery,
-    ReviewedTransactionIds,
     SetConsentTokenCallback,
 } from "./types";
 
@@ -71,7 +70,7 @@ export const MerchantCorrection = ({
         SetConsentTokenCallback,
     ] = useState<string>();
     const [similar, setSimilar] = useState(false);
-    const [reviewed, setReviewed] = useState<ReviewedTransactionIds>([]);
+    const [reviewed, setReviewed] = useState<Record<string, string>>({});
     const [result, setResult] = useState<MerchantCorrectionResult>();
     const [undone, setUndone] = useState(false);
     const [pending, setPending] = useState(false);
@@ -109,10 +108,11 @@ export const MerchantCorrection = ({
     const active: MerchantCorrectionPreview["activeCorrection"] | null =
         preview.data?.activeCorrection ?? null;
     const correctionId = result?.correctionId ?? active?.id;
-    const contributionId = result?.requestId ?? active?.requestId;
-    const lookupDelivery = Boolean(
-        contributionId && (result?.contributionQueued ?? active),
-    );
+
+    // A local undo leaves the owner's contribution available for cancellation or withdrawal
+    const contributionId = result?.contributionQueued
+        ? result.requestId
+        : preview.data?.latestContributionRequestId;
     const delivery: MerchantCorrectionDeliveryQuery = useQuery({
         queryKey: ["merchant-correction-delivery", contributionId],
         queryFn: ({ signal }) => {
@@ -124,7 +124,7 @@ export const MerchantCorrection = ({
                 signal,
             );
         },
-        enabled: lookupDelivery,
+        enabled: Boolean(contributionId),
         refetchInterval: (query) =>
             query.state.data &&
             ["queued", "sending"].includes(query.state.data.state)
@@ -147,9 +147,30 @@ export const MerchantCorrection = ({
         setSelected(choice);
         setConsentToken(undefined);
         setSimilar(false);
-        setReviewed([]);
+        setReviewed({});
         request.current = null;
         openStep("confirm");
+    };
+
+    // A refreshed or automatically matched row must never inherit an earlier manual approval
+    const candidates = preview.data?.reviewableTransactions ?? [];
+    const reviewedIds = candidates
+        .filter(
+            (row) =>
+                (!similar || !row.automatic) &&
+                reviewed[row.id] === row.version,
+        )
+        .map((row) => row.id);
+
+    /** Bind each selection to the version visible when the user checked the row. */
+    const review = (ids: string[]): void => {
+        setReviewed(
+            Object.fromEntries(
+                candidates
+                    .filter((row) => ids.includes(row.id))
+                    .map(({ id, version }) => [id, version]),
+            ),
+        );
     };
 
     /** Update financial views without clearing any unsaved category and note fields. */
@@ -198,7 +219,14 @@ export const MerchantCorrection = ({
         if (sharedReport && !consent) return;
 
         // Preserve the request key on a retry of the same reviewed choices
-        const settings = JSON.stringify([consent, similar, reviewed]);
+        const reviewedTransactionVersions = Object.fromEntries(
+            reviewedIds.map((id) => [id, reviewed[id]]),
+        );
+        const settings = JSON.stringify([
+            consent,
+            similar,
+            reviewedTransactionVersions,
+        ]);
         if (request.current?.settings !== settings)
             request.current = { settings, id: crypto.randomUUID() };
         const requestId = request.current.id;
@@ -216,7 +244,10 @@ export const MerchantCorrection = ({
                             target: selected.target,
                             applyToSimilar: sharedReport && similar,
                             reviewedTransactionIds: sharedReport
-                                ? reviewed
+                                ? reviewedIds
+                                : undefined,
+                            reviewedTransactionVersions: sharedReport
+                                ? reviewedTransactionVersions
                                 : undefined,
                             consent,
                             logo:
@@ -231,6 +262,8 @@ export const MerchantCorrection = ({
                     error.status === 409
                 ) {
                     setConsentToken(undefined);
+                    setReviewed({});
+                    setSimilar(false);
                     void preview.refetch();
                 }
 
@@ -248,11 +281,15 @@ export const MerchantCorrection = ({
     const manage = async (
         action: "undo" | "cancel" | "withdraw",
     ): Promise<void> => {
-        if (!correctionId || !contributionId) return;
-        const command: MerchantCorrectionCommand =
-            action === "undo"
-                ? { action, correctionId }
-                : { action, requestId: contributionId };
+        // Local corrections and hosted contributions have independent lifetimes
+        let command: MerchantCorrectionCommand;
+        if (action === "undo") {
+            if (!correctionId) return;
+            command = { action, correctionId };
+        } else {
+            if (!contributionId) return;
+            command = { action, requestId: contributionId };
+        }
 
         await mutate(async () => {
             await requestMerchantCorrection(csrfToken, command);
@@ -370,16 +407,16 @@ export const MerchantCorrection = ({
                                 <MerchantCorrectionConfirmStep
                                     transaction={transaction}
                                     selected={selected}
-                                    logo={logo}
+                                    logo={sharedReport ? logo : undefined}
                                     sharingEnabled={sharingEnabled}
                                     share={share}
                                     similar={similar}
-                                    reviewed={reviewed}
+                                    reviewed={reviewedIds}
                                     preview={preview}
                                     sharedReport={sharedReport}
                                     setConsentToken={setConsentToken}
                                     setSimilar={setSimilar}
-                                    setReviewed={setReviewed}
+                                    setReviewed={review}
                                     exampleToken={exampleToken}
                                 />
                             )}

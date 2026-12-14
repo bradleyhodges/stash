@@ -556,6 +556,14 @@ test("catalogue matching runs before any paid work and reports its own coverage"
     const store = {
         async call(action) {
             actions.push(action);
+            // A short correction page can have more work. Stop when the next page is locked
+            if (action === "match_rules" && actions.length > 1)
+                return {
+                    processed: 0,
+                    matched: 0,
+                    ambiguous: 0,
+                    remaining: true,
+                };
             if (action === "match_rules")
                 return {
                     processed: 3,
@@ -573,7 +581,11 @@ test("catalogue matching runs before any paid work and reports its own coverage"
         async () => assert.fail("No provider request"),
     );
     const result = await enrich(store, providers, signal);
-    assert.equal(actions[0], "match_rules");
+    assert.deepEqual(actions.slice(0, 3), [
+        "match_rules",
+        "match_rules",
+        "claim",
+    ]);
     assert.equal(result.rulesMatched, 2);
     assert.equal(result.rulesAmbiguous, 1);
     assert.equal(result.rulesRemaining, true);

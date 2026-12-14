@@ -13,6 +13,7 @@ import {
     type MerchantCorrectionIdentity,
     previewMerchantCorrection,
     readLocalMerchantCorrection,
+    readMerchantCorrectionRequest,
     saveMerchantCorrection,
     saveMerchantCorrectionLogo,
     searchLocalMerchantCorrections,
@@ -81,6 +82,9 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
 
         // Recheck the instance setting even when an open dialog holds an earlier consent preview
         const command = parsed.data;
+        if (command.action === "apply")
+            return reply(await apply(user, command, request.signal));
+
         const sharing = await readMerchantContributionsEnabled();
 
         switch (command.action) {
@@ -107,6 +111,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                     transaction,
                     similarCount,
                     activeCorrection,
+                    latestContributionRequestId,
                     reviewableTransactions,
                 } = await previewMerchantCorrection(
                     user,
@@ -121,6 +126,7 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                         ? correctionExample(transaction, user, identity)
                         : null,
                     activeCorrection,
+                    latestContributionRequestId,
                     reviewableTransactions: reviewableTransactions.map(
                         (transaction) => ({
                             ...transaction,
@@ -129,10 +135,6 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
                     ),
                 });
             }
-            case "apply":
-                return reply(
-                    await apply(user, command, sharing, request.signal),
-                );
             case "undo":
                 await undoMerchantCorrection(user, command.correctionId);
 
@@ -230,9 +232,9 @@ const search = async (
                 source: "local",
                 id: toPublicId("merchant", entry.merchantId),
                 name: entry.name,
-                kind: entry.brandName ? "branch" : "business",
+                kind: entry.kind ?? (entry.brandName ? "branch" : "business"),
                 brandName: entry.brandName ?? undefined,
-                locality: entry.location?.label ?? undefined,
+                locality: entry.locality ?? entry.location?.label ?? undefined,
                 domain: entry.domain ?? undefined,
                 remoteId: entry.remoteId ?? undefined,
             });
@@ -249,7 +251,22 @@ const search = async (
                     if (published.has(identity)) continue;
                 } else if (!entry.pending) published.add(identity);
             }
-            if (known.has(entry.id)) continue;
+            // A linked brand still needs its canonical ID when selecting a parent for a new branch
+            if (known.has(entry.id)) {
+                if (
+                    entry.kind === "brand" &&
+                    !("localOnly" in entry && entry.localOnly)
+                ) {
+                    const local = merchants.findIndex(
+                        (item) =>
+                            item.source === "local" &&
+                            item.remoteId === entry.id,
+                    );
+                    if (local >= 0)
+                        merchants[local] = { ...entry, source: "community" };
+                }
+                continue;
+            }
             known.add(entry.id);
             merchants.push({ ...entry, source: "community" });
         }
@@ -265,7 +282,6 @@ const search = async (
 const apply = async (
     user: string,
     command: Extract<MerchantCorrectionCommand, { action: "apply" }>,
-    sharing: boolean,
     signal: AbortSignal,
 ): Promise<{
     correctionId: string;
@@ -274,6 +290,17 @@ const apply = async (
     requestId: string;
 }> => {
     const { target, consent, logo, requestId } = command;
+    const identity = correctionIdentity(command);
+
+    // Replaying an authorised receipt neither reopens consent nor contacts the hosted service
+    const previous = await readMerchantCorrectionRequest(
+        user,
+        identity,
+        requestId,
+    );
+    if (previous) return correctionResponse(user, requestId, previous);
+
+    const sharing = await readMerchantContributionsEnabled();
     const isReport = target.source === "new";
     if (isReport && !consent)
         throw new WealthAccessError(
@@ -294,11 +321,6 @@ const apply = async (
             "An existing merchant selection only updates this transaction.",
         );
 
-    const identity = correctionIdentity(command);
-
-    // Confirm transaction eligibility before resolving a public match or decoding a logo
-    await previewMerchantCorrection(user, identity);
-
     const { merchant, reportTarget } = await resolveTarget(
         user,
         target,
@@ -317,6 +339,11 @@ const apply = async (
             requestId,
             merchant,
             applyToSimilar: command.applyToSimilar,
+            reviewedTransactionVersions: Object.fromEntries(
+                Object.entries(command.reviewedTransactionVersions ?? {}).map(
+                    ([id, version]) => [fromPublicId("txn", id), version],
+                ),
+            ),
             reviewedTransactionIds: command.reviewedTransactionIds?.map((id) =>
                 fromPublicId("txn", id),
             ),
@@ -359,6 +386,15 @@ const apply = async (
             : undefined,
     );
 
+    return correctionResponse(user, requestId, correction);
+};
+
+/** Use the same saved outcome for the original request and any authorised retry. */
+const correctionResponse = async (
+    user: string,
+    requestId: string,
+    correction: Awaited<ReturnType<typeof saveMerchantCorrection>>,
+) => {
     const contribution = await readMerchantContributionStatus(user, requestId);
 
     return {

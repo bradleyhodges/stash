@@ -156,6 +156,9 @@ export const merchantCorrectionCommand = z.discriminatedUnion("action", [
         requestId: z.uuid(),
         target: targetSelection,
         applyToSimilar: z.boolean(),
+        reviewedTransactionVersions: z
+            .record(publicIdSchema("txn"), z.string().regex(/^[a-f0-9]{64}$/))
+            .optional(),
         reviewedTransactionIds: z
             .array(publicIdSchema("txn"))
             .max(20)
@@ -209,7 +212,10 @@ export type MerchantCorrectionPreview = {
     similarCount: number;
     sharingAvailable: boolean;
     activeCorrection: { id: string; requestId: string } | null;
+    latestContributionRequestId: string | null;
     reviewableTransactions: {
+        version: string;
+        automatic: boolean;
         id: string;
         description: string;
         merchantName: string | null;
@@ -238,4 +244,5 @@ export type MerchantContributionDelivery = {
     operation: "submit" | "withdraw";
     attempts: number;
     errorCode: string | null;
+    canWithdraw?: boolean;
 };

@@ -84,8 +84,26 @@ export const merchantInTransaction = async (
 ): Promise<unknown> => {
     if (c.action === "match_rules") {
         // Apply accepted same-account corrections before the catalogue or provider fallback
-        await applyPendingMerchantCorrections(sql);
-        return applyMerchantRules(sql, c.limit);
+        const corrected = await applyPendingMerchantCorrections(sql);
+
+        // Another page or a locked correction must keep catalogue rules away from eligible rows
+        const [backlog] = await sql`select 1 from stash.merchant_correction
+            where needs_backfill and undone_at is null limit 1`;
+        if (backlog)
+            return {
+                processed: corrected,
+                matched: corrected,
+                ambiguous: 0,
+                remaining: true,
+            };
+
+        const rules = await applyMerchantRules(sql, c.limit);
+
+        return {
+            ...rules,
+            processed: rules.processed + corrected,
+            matched: rules.matched + corrected,
+        };
     }
     if (c.action === "claim") return claimMerchant(sql, owner, c);
     if (c.action === "prepare_backfill") return prepareBackfill(sql);

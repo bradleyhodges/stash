@@ -1,11 +1,5 @@
 import assert from "node:assert/strict";
-import {
-    createHash,
-    generateKeyPairSync,
-    randomBytes,
-    randomUUID,
-    sign,
-} from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { test } from "node:test";
 import { rules as bundledRules } from "@repo/txn-merchant";
 import { icons as bundledIcons } from "@repo/txn-merchant/icons";
@@ -24,9 +18,9 @@ import {
     readMerchantContributionStatus,
     withdrawMerchantContribution,
 } from "../merchants/contributions";
-import { closeDatabase, inTransaction } from "../transaction";
+import { inTransaction } from "../transaction";
+import { prepareMerchantDatabase } from "./merchant-fixture";
 
-const fixtureName = "merchant_community_test";
 const keys = generateKeyPairSync("ed25519");
 const verifier = {
     test: keys.publicKey
@@ -150,24 +144,12 @@ test("accepts a signed manifest carrying all 512 permitted artifact references",
     );
 });
 
-test("activates complete signed catalogues and retries explicitly consented contributions", async () => {
-    const url = new URL(
-        process.env.DATABASE_URL ?? "postgres://missing.invalid",
-    );
-    assert.ok(
-        ["localhost", "127.0.0.1"].includes(url.hostname) &&
-            url.pathname === `/${fixtureName}`,
-        `Migrate a disposable local ${fixtureName} database first`,
-    );
+test("activates complete signed catalogues and retries explicitly consented contributions", async (context) => {
+    await prepareMerchantDatabase(context);
     process.env.STASH_MERCHANT_CATALOGUE_ENABLED = "true";
-    process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 
-    try {
-        await catalogueLifecycle();
-        await deliveryLifecycle();
-    } finally {
-        await closeDatabase();
-    }
+    await catalogueLifecycle();
+    await deliveryLifecycle();
 });
 
 /** Exercises cross-artifact links, conditional fetch, a corrupt update, and Pro fallback. */
@@ -279,6 +261,28 @@ const catalogueLifecycle = async (): Promise<void> => {
     );
     active = await inTransaction(readActiveMerchantCatalogue);
     assert.equal(active?.channel, "pro");
+    // Cancellation after the response must preserve the current lease
+    const cancelled = new AbortController();
+    await assert.rejects(
+        synchronizeMerchantCatalogue(
+            {
+                ...transport("pro"),
+                manifest: async () => {
+                    cancelled.abort();
+
+                    return new Response(null, { status: 403 });
+                },
+            },
+            verifier,
+            cancelled.signal,
+        ),
+        { name: "AbortError" },
+    );
+    assert.equal(
+        (await inTransaction(readActiveMerchantCatalogue))?.channel,
+        "pro",
+    );
+
     status = 403;
     assert.equal(
         await synchronizeMerchantCatalogue(transport("pro"), verifier, signal),
@@ -381,6 +385,7 @@ const deliveryLifecycle = async (): Promise<void> => {
         return Response.json({
             merchantId,
             receipt: "receipt-for-test-contribution",
+            logoBase64: "aGVsbG8=",
         });
     };
     assert.equal(
@@ -399,6 +404,11 @@ const deliveryLifecycle = async (): Promise<void> => {
     assert.equal(
         (await readMerchantContributionStatus(ownerId, idempotencyKey))?.state,
         "sent",
+    );
+    assert.equal(
+        (await readMerchantContributionStatus(ownerId, idempotencyKey))
+            ?.canWithdraw,
+        true,
     );
     assert.equal(
         await withdrawMerchantContribution(ownerId, idempotencyKey),

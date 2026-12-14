@@ -77,7 +77,7 @@ export const restoreRedbarkDuplicates = async (
     sourceAccountId: string,
 ): Promise<void> => {
     // Recover only relationships already established by the import's stronger identity check
-    await sql`
+    const promotions = await sql<{ promoted: boolean }[]>`
         with available as materialized (
             select distinct on (canonical.id) link."user", canonical.user_redbark_id,
                 canonical.id as old_id, alias.id as new_id
@@ -95,5 +95,9 @@ export const restoreRedbarkDuplicates = async (
                 and canonical.duplicate_of_id is null
             order by canonical.id, a.created_at desc, alias.id desc
         )
-        select stash.merge_merchant_corrected_redbark_transaction("user",user_redbark_id,old_id,new_id) from available`;
+        select stash.promote_redbark_transaction("user",user_redbark_id,old_id,new_id) as promoted from available`;
+
+    // A changed relationship must roll back retirement so a later sync can retry it
+    if (promotions.some((row) => !row.promoted))
+        throw new Error("Unable to restore a live Redbark transaction");
 };

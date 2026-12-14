@@ -221,6 +221,7 @@ export const synchronizeMerchantCatalogue = async (
     keys: Readonly<Record<string, string>>,
     signal: AbortSignal,
 ): Promise<"current" | "updated" | "ineligible"> => {
+    signal.throwIfAborted();
     const previous = await inTransaction(async (sql) => {
         const [row] = await sql<
             Snapshot[]
@@ -231,16 +232,17 @@ export const synchronizeMerchantCatalogue = async (
 
     // An explicit denial drops the Pro lease, while interrupted requests preserve it
     const response = await transport.manifest(previous?.etag ?? null, signal);
+    signal.throwIfAborted();
     if (transport.channel === "pro" && [401, 403].includes(response.status)) {
         await response.body?.cancel();
-        await suspendMerchantProCatalogue();
+        await suspendMerchantProCatalogue(signal);
         return "ineligible";
     }
 
     const renewal =
         transport.channel === "pro" ? catalogueAccessUntil(response) : null;
     if (response.status === 304 && previous) {
-        await renewCatalogueAccess(previous, renewal);
+        await renewCatalogueAccess(previous, renewal, signal);
         return "current";
     }
 
@@ -264,7 +266,7 @@ export const synchronizeMerchantCatalogue = async (
     if (previous && manifest.sequence === Number(previous.sequence)) {
         if (previous.manifest_sha256 !== digest)
             throw new Error("Merchant catalogue sequence was reused");
-        await renewCatalogueAccess(previous, renewal);
+        await renewCatalogueAccess(previous, renewal, signal);
         return "current";
     }
 
@@ -279,15 +281,27 @@ export const synchronizeMerchantCatalogue = async (
     }
 
     const etag = response.headers.get("etag")?.slice(0, 256) ?? null;
-    return (await activateCatalogue(manifest, digest, etag, renewal, data))
+    return (await activateCatalogue(
+        manifest,
+        digest,
+        etag,
+        renewal,
+        data,
+        signal,
+    ))
         ? "updated"
         : "current";
 };
 
 /** Revokes eligibility for future Pro matching while retaining historical merchant artwork. */
-export const suspendMerchantProCatalogue = async (): Promise<void> =>
+export const suspendMerchantProCatalogue = async (
+    signal?: AbortSignal,
+): Promise<void> =>
     inTransaction(async (sql) => {
+        await sql`select pg_advisory_xact_lock(782341, 32)`;
+        signal?.throwIfAborted();
         await sql`update stash.merchant_catalogue_snapshot set access_until = null where channel = 'pro' and access_until is not null`;
+        signal?.throwIfAborted();
     });
 
 /** Queues the first stale Pro sync after activation using the existing durable scheduler. */
@@ -328,12 +342,17 @@ export const refreshActiveCatalogueMetadata = async (): Promise<void> =>
 const renewCatalogueAccess = async (
     snapshot: Snapshot,
     accessUntil: string | null,
+    signal: AbortSignal,
 ): Promise<void> => {
     if (snapshot.channel !== "pro" || !accessUntil) return;
 
     await inTransaction(async (sql) => {
+        await sql`select pg_advisory_xact_lock(782341, 32)`;
+        signal.throwIfAborted();
+
         await sql`update stash.merchant_catalogue_snapshot set access_until = ${accessUntil}
             where channel = 'pro' and manifest_sha256 = ${snapshot.manifest_sha256}`;
+        signal.throwIfAborted();
     });
 };
 
@@ -456,10 +475,13 @@ const activateCatalogue = async (
     etag: string | null,
     accessUntil: string | null,
     data: ReleaseData,
+    signal: AbortSignal,
 ): Promise<boolean> =>
     inTransaction(async (sql) => {
         // Process transitions serially, including competing public and Pro reference updates
         await sql`select pg_advisory_xact_lock(782341, 32)`;
+        signal.throwIfAborted();
+
         const version = hashBytes(
             "sha256",
             Buffer.from(`${manifest.channel}\0${manifest.matchingVersion}`),
@@ -474,6 +496,7 @@ const activateCatalogue = async (
             etag = excluded.etag, access_until = excluded.access_until, merchants = excluded.merchants,
             rules = excluded.rules, updated_at = now()
         where stash.merchant_catalogue_snapshot.sequence < excluded.sequence returning channel`;
+        signal.throwIfAborted();
         if (!rows.length) return false;
 
         await sql`insert into stash.merchant_catalogue_generation (matching_version, channel)
@@ -496,6 +519,8 @@ const activateCatalogue = async (
         await sql`delete from stash.merchant_catalogue_logo l where not exists (
         select 1 from stash.merchant_catalogue_logo_reference r where r.sha256 = l.sha256
     )`;
+
+        signal.throwIfAborted();
 
         return true;
     });

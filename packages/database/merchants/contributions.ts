@@ -56,6 +56,7 @@ export type MerchantContributionStatus = {
     operation: Operation;
     attempts: number;
     errorCode: string | null;
+    canWithdraw: boolean;
 };
 
 type JobClaim = {
@@ -122,7 +123,8 @@ export const readMerchantContributionStatus = async (
     inTransaction(async (sql) => {
         const [row] = await sql<
             MerchantContributionStatus[]
-        >`select id, state, operation, attempts, error_code as "errorCode"
+        >`select id, state, operation, attempts, error_code as "errorCode",
+            receipt_ciphertext is not null and state in ('sent','failed') as "canWithdraw"
         from stash.merchant_contribution_outbox where id = ${requestId} and owner_id = ${ownerId}`;
 
         return row ?? null;
@@ -318,7 +320,19 @@ const completeContribution = async (
 
         const bytes = Buffer.from(result.logoBase64, "base64");
         const sha512 = createHash("sha512").update(bytes).digest("hex");
-        await saveMerchantCorrectionLogo(sql, { ...identity, bytes, sha512 });
+        // Roll back only optional artwork if its contents or storage fail validation
+        try {
+            await sql.savepoint((artwork) =>
+                saveMerchantCorrectionLogo(artwork, {
+                    ...identity,
+                    bytes,
+                    sha512,
+                }),
+            );
+        } catch {
+            // The receipt is still needed to withdraw the accepted contribution
+            return;
+        }
     });
 };
 

@@ -162,6 +162,7 @@ export const readBillCharges = async (
     user: string,
     selection: {
         identities: TransactionIdentity[];
+        requireAll?: boolean;
         includeTransfers?: boolean;
     },
 ): Promise<Transaction[]> => {
@@ -186,6 +187,13 @@ export const readBillCharges = async (
         });
         rows.push(...page);
     }
+
+    // A stale editor can send two references that now identify a single payment
+    if (selection.requireAll && rows.length !== identities.length)
+        throw new DomainError(
+            "Choose available booked payments in one currency",
+            400,
+        );
 
     // Resolve both legs even when the caller only selected the outgoing transaction
     const days = selection.includeTransfers
@@ -624,7 +632,7 @@ const readChargePage = async (
             coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,
             t.merchant_id,t.amount,t.currency,t.status,
             coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,
-            coalesce(n.category,local.name,'Uncategorised') as category,coalesce(n.note,'') as note,
+            coalesce(n.category,local.name,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,
             n.transaction_id is not null as manual,
             coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer
         from stash.redbark_transaction t

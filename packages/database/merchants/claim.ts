@@ -31,11 +31,8 @@ export const claimMerchant = async (
     owner: string,
     c: Extract<MerchantCommand, { action: "claim" }>,
 ): Promise<ClaimedMerchant | null> => {
-    const versions = sql(
-        acceptedCatalogueVersions(
-            (await resolveMerchantCatalogue(sql)).version,
-        ),
-    );
+    const catalogue = await resolveMerchantCatalogue(sql);
+    const versions = sql(acceptedCatalogueVersions(catalogue.version));
 
     // Reopen due work and remove expired artwork in limited batches
     await sql`update stash.merchant_enrichment_job set state='pending',stage='identify',research_attempt=0,attempts=0,owner=null,lease_until=null,updated_at=now() where merchant_id in (select q.merchant_id from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where x.identity is null and q.state='idle' and q.available_at<=now() order by q.available_at limit 500 for update of q skip locked)`;
@@ -56,7 +53,10 @@ export const claimMerchant = async (
             and t.merchant_correction_id is null)
         and not exists(select 1 from stash.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null
             and t.merchant_correction_id is null
-            and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions}))
+            and (t.merchant_rule_version is null or t.merchant_rule_version not in ${versions})
+            and not (q.stage='logo' and ${catalogue.channel !== "pro"} and t.merchant_rule_id is not null
+                and exists (select 1 from stash.merchant_catalogue_generation g
+                    where g.matching_version=t.merchant_rule_version and g.channel='pro')))
         and (x.identity->>'source' is distinct from 'txn_merchant' or (q.stage='logo' and x.identity->>'domain' is not null))
         order by case q.stage when 'logo' then 0 when 'fallback' then 1 else 2 end,(x.merchant_name is null),q.available_at,q.merchant_id for update of q skip locked limit 1`;
     if (!job) return null;

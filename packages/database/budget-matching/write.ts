@@ -85,9 +85,9 @@ export const writeBillMatchingInTransaction = async (
         const rows = await readBillCharges(sql, user, {
             identities: command.transactionIds,
             includeTransfers: true,
+            requireAll: true,
         });
         if (
-            rows.length !== command.transactionIds.length ||
             rows.some((r) => !isBillPayment(r)) ||
             new Set(rows.map((r) => r.currency)).size !== 1
         )

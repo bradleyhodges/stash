@@ -331,7 +331,7 @@ const drainCatalogueBacklog = async (
         summary.ambiguous += batch.ambiguous;
         summary.remaining = batch.remaining;
         summary.version = batch.version;
-        if (!batch.remaining || batch.processed < RULES_PER_BATCH) break;
+        if (!batch.remaining || batch.processed === 0) break;
     }
 
     return summary;
