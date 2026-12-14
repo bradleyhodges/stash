@@ -12,12 +12,14 @@ import {
 import dynamic from "next/dynamic";
 import { type JSX, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
-import { MerchantCorrectionAction } from "./fix-match/trigger";
+import { MerchantCorrectionAction } from "../../fix-merchant-match/trigger";
 import { MerchantLogo } from "./logo";
 
 const LocationMap = dynamic(
     () =>
-        import("./fix-match/dialog/map").then(({ LocationMap }) => LocationMap),
+        import("../../fix-merchant-match/dialog/map").then(
+            ({ LocationMap }) => LocationMap,
+        ),
     { ssr: false, loading: () => <p role="status">Loading map…</p> },
 );
 

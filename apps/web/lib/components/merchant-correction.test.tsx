@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { MerchantCorrection } from "@/app/components/wealth/transactions/table/merchant/fix-match/dialog";
+import { MerchantCorrection } from "@/app/components/wealth/transactions/fix-merchant-match/dialog";
 import {
     type MerchantLogoDraft,
     MerchantLogoField,
     readMerchantLogo,
-} from "@/app/components/wealth/transactions/table/merchant/fix-match/dialog/assets";
+} from "@/app/components/wealth/transactions/fix-merchant-match/dialog/assets";
 import { CsrfProvider } from "@/app/context/csrf-provider";
 import type { Transaction } from "../transactions/types";
 

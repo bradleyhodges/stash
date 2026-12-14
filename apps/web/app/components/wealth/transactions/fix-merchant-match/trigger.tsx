@@ -2,13 +2,9 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconBuildingStore } from "@tabler/icons-react";
-import dynamic from "next/dynamic";
 import { type JSX, useRef, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
-
-const MerchantCorrection = dynamic(() =>
-    import("./dialog").then(({ MerchantCorrection }) => MerchantCorrection),
-);
+import { MerchantCorrection } from "./dialog";
 
 /** Shares a lazy correction dialog between the merchant details and transaction editor. */
 export const MerchantCorrectionAction = ({

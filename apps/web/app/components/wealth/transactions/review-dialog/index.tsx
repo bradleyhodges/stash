@@ -30,7 +30,7 @@ import { FormGrid } from "../../forms/form-layout";
 import { fieldText } from "../../forms/values";
 import { TransactionBillLink } from "../../matching/transaction-link";
 import { RuleDialog } from "../../rules/rule-dialog";
-import { MerchantCorrectionAction } from "../table/merchant/fix-match/trigger";
+import { MerchantCorrectionAction } from "../fix-merchant-match/trigger";
 import { MerchantLogo } from "../table/merchant/logo";
 import { BudgetItemField } from "./budget-item-field";
 import { TransactionCategoryField } from "./category-field";
