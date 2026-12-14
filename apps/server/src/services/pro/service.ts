@@ -495,6 +495,7 @@ export const createProService = (options: ProServiceOptions): ProService => {
                         error instanceof ProError &&
                         [
                             "invalid_credentials",
+                            "invalid_license",
                             "license_revoked",
                             "not_found",
                         ].includes(error.code)
