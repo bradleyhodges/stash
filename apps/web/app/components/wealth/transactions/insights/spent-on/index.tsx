@@ -6,6 +6,7 @@ import { type JSX, useMemo } from "react";
 import { spendingColours } from "@/lib/transactions/insight-colours";
 import { money } from "@/lib/wealth/format";
 import { SpendingRing } from "./charts";
+import { SpentOnViewAll } from "./view-all";
 
 export type SpendingRow = {
     id: string;
@@ -93,6 +94,13 @@ export const FlowSpending = ({
                 <p className="py-16 text-center text-sm text-kumo-subtle">
                     No spending in this selection.
                 </p>
+            )}
+
+            {!measuring && flow.categories.length > rows.length && (
+                <SpentOnViewAll
+                    categories={flow.categories}
+                    currency={flow.currency}
+                />
             )}
         </div>
     );

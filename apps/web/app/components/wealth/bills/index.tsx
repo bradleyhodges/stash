@@ -1,6 +1,9 @@
 "use client";
 
-import { planOccurrences } from "@repo/database/budget/schedule";
+import {
+    calendarCoverage,
+    planOccurrences,
+} from "@repo/database/budget/schedule";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import type { JSX } from "react";
 import { type ReactNode, useState } from "react";
@@ -11,6 +14,7 @@ import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { LoadState } from "../shared/load-state";
 import { Metrics, MetricsItem, MetricsItemTitle } from "../shared/metrics";
 import { Notice } from "../shared/notice";
+import { TextLink } from "../shared/text-link";
 import { BillsCalendar } from "./calendar";
 import { BillsCashflowChart } from "./cashflow-chart";
 import { BillsPaymentDialog } from "./payment-dialog";
@@ -83,6 +87,12 @@ export const BillsController = ({
             </LoadState>
         );
 
+    // Only warn about incomplete entries the user chose to show this month
+    const missingSchedules = calendarCoverage(
+        { ...query.data, entries: calendarEntries },
+        from,
+        to,
+    ).length;
     const selectedEntry =
         selected &&
         query.data.entries.find((entry) => entry.id === selected.entry.id);
@@ -100,6 +110,20 @@ export const BillsController = ({
                 <Notice>
                     The plan could not be refreshed. Dates below use the last
                     loaded plan.
+                </Notice>
+            )}
+
+            {missingSchedules > 0 && (
+                <Notice>
+                    {missingSchedules}{" "}
+                    {missingSchedules === 1
+                        ? "payment schedule needs"
+                        : "payment schedules need"}{" "}
+                    a date or amount. Only dated payments appear here.{" "}
+                    <TextLink href="/budget">
+                        Review missing details in Budget
+                    </TextLink>
+                    .
                 </Notice>
             )}
 

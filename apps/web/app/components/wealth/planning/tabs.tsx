@@ -1,9 +1,8 @@
 "use client";
 
 import { Tabs } from "@repo/design-system/components/tabs";
-import { type JSX, lazy, type ReactNode, useState } from "react";
-import { SkeletonSuspense } from "skullet/react";
-import { TRANSIENT_SHAPE_ID } from "@/app/components/loading";
+import { type JSX, lazy, type ReactNode, Suspense, useState } from "react";
+import { Loading } from "@/app/components/loading";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { ViewTabsPanel } from "../shared/view-tabs";
 import { CalculatorSample } from "./sample";
@@ -49,25 +48,29 @@ export const PlanningTabs = ({
 
             <ViewTabsPanel value="fire" keepMounted>
                 {visited.has("fire") && (
-                    <SkeletonSuspense
-                        id={TRANSIENT_SHAPE_ID}
-                        label="Loading financial independence calculator…"
-                        skeleton={<CalculatorSample calculator="fire" />}
+                    <Suspense
+                        fallback={
+                            <Loading label="Loading financial independence calculator…">
+                                <CalculatorSample calculator="fire" />
+                            </Loading>
+                        }
                     >
                         <FireSection />
-                    </SkeletonSuspense>
+                    </Suspense>
                 )}
             </ViewTabsPanel>
 
             <ViewTabsPanel value="loan" keepMounted>
                 {visited.has("loan") && (
-                    <SkeletonSuspense
-                        id={TRANSIENT_SHAPE_ID}
-                        label="Loading loan payoff calculator…"
-                        skeleton={<CalculatorSample calculator="loan" />}
+                    <Suspense
+                        fallback={
+                            <Loading label="Loading loan payoff calculator…">
+                                <CalculatorSample calculator="loan" />
+                            </Loading>
+                        }
                     >
                         <LoanSection />
-                    </SkeletonSuspense>
+                    </Suspense>
                 )}
             </ViewTabsPanel>
         </Tabs>

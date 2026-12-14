@@ -16,17 +16,15 @@ const SCHEDULES = [
 
 // Annual expenses are due in full in October, unlike their monthly budget averages
 const BUDGETS = SCHEDULES.flatMap((schedule, index) =>
-    (["income", "expense"] as const).map(
-        (direction, slot): Budget => ({
-            id: `budget_01M4QMYT73B7FANB0FQAXJ26${index}${slot}`,
-            name: `${schedule.currency} ${direction}`,
-            direction,
-            amount: schedule[direction],
-            currency: schedule.currency,
-            frequency: direction === "income" ? "month" : "year",
-            nextDue: schedule.nextDue,
-        }),
-    ),
+    (["income", "expense"] as const).map<Budget>((direction, slot) => ({
+        id: `budget_01M4QMYT73B7FANB0FQAXJ26${index}${slot}`,
+        name: `${schedule.currency} ${direction}`,
+        direction,
+        amount: schedule[direction],
+        currency: schedule.currency,
+        frequency: direction === "income" ? "month" : "year",
+        nextDue: schedule.nextDue,
+    })),
 );
 
 let plan: AllocationPlan;
@@ -52,6 +50,65 @@ vi.mock(
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+it("explains why a repayment is missing even when another dated payment is visible", async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 12));
+    plan = allocateBudget(
+        composeBudgetPlan(
+            {
+                budgets: [BUDGETS[0]],
+                employments: [],
+                rentals: [],
+                liabilities: [
+                    {
+                        id: "liability_01M4QMYT73B7FANB0FQAXJ2610",
+                        name: "Car loan",
+                        type: "vehicle",
+                        currency: "AUD",
+                        startBalance: 5000,
+                        currentBalance: 4000,
+                        effectiveBalance: 4000,
+                        interestRate: 5,
+                        minimumPayment: 200,
+                        nextPaymentDate: null,
+                        frequency: "month",
+                        balanceSource: "manual",
+                        linkedAccountId: null,
+                        bankObservedAt: null,
+                        bankFreshness: null,
+                    },
+                ],
+            },
+            "2026-10-14",
+        ),
+        [],
+        [],
+        [],
+        [],
+    );
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+        await act(async () =>
+            root.render(
+                <BillsController suggestionsHeading={<h2>Suggestions</h2>} />,
+            ),
+        );
+
+        expect(container.querySelector('[role="grid"]')?.textContent).toContain(
+            "AUD income",
+        );
+        expect(container.textContent).toContain(
+            "1 payment schedule needs a date or amount",
+        );
+        expect(
+            container.querySelector('a[href="/budget"]')?.textContent,
+        ).toContain("Review missing details");
+    } finally {
+        await act(async () => root.unmount());
+    }
 });
 
 it.each(SCHEDULES)(

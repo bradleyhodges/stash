@@ -7,11 +7,13 @@ import {
 } from "@tabler/icons-react";
 import type { JSX } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { flowExclusions } from "../coverage";
 import { TotalsBarChart } from "./bar-chart";
 
 /** Use the same responsive totals and allocation bar for the sample and live report. */
 export const FlowTotals = ({ flow }: { flow: CashFlow }): JSX.Element => {
-    const coverage = flow.coverage;
+    // The allocation track represents one income total. A shortfall already has its own figure
+    const showAllocation = flow.inflow > 0 && flow.net >= 0;
     const totals: FlowTotal[] = [
         {
             id: "inflow",
@@ -27,7 +29,7 @@ export const FlowTotals = ({ flow }: { flow: CashFlow }): JSX.Element => {
             value: flow.outflow,
             colour: "text-foreground",
             detail: "Spending · transfers excluded",
-            percentage: flow.outflow / flow.inflow,
+            percentage: showAllocation ? flow.outflow / flow.inflow : 0,
             icon: IconArrowUpRight,
         },
         {
@@ -42,7 +44,7 @@ export const FlowTotals = ({ flow }: { flow: CashFlow }): JSX.Element => {
                 flow.net < 0
                     ? "Outgoings exceeded incoming funds"
                     : "Incoming funds less outgoings",
-            percentage: Math.abs(flow.net) / flow.inflow,
+            percentage: showAllocation ? flow.net / flow.inflow : 0,
             icon: IconPigMoney,
         },
     ];
@@ -82,44 +84,14 @@ export const FlowTotals = ({ flow }: { flow: CashFlow }): JSX.Element => {
                     })}
                 </dl>
 
-                <TotalsBarChart totals={totals} currency={flow.currency} />
+                {showAllocation && (
+                    <TotalsBarChart totals={totals} currency={flow.currency} />
+                )}
 
                 <p className="mt-4 px-4 pb-3 text-xxs tracking-normal text-kumo-subtle">
                     Based on {flow.count.toLocaleString()} transactions from{" "}
-                    {dateLabel(flow.from)} – {dateLabel(flow.to)}.
-                    {(coverage.transfers > 0 ||
-                        coverage.ignored > 0 ||
-                        coverage.unavailable > 0 ||
-                        coverage.excludedCurrencyCount > 0) && (
-                        <>
-                            {" "}
-                            Does not include{" "}
-                            {[
-                                coverage.transfers
-                                    ? `${coverage.transfers} transfers`
-                                    : "",
-                                coverage.ignored
-                                    ? `${coverage.ignored} ignored receipts`
-                                    : "",
-                                coverage.unavailable
-                                    ? `${coverage.unavailable} unavailable amounts`
-                                    : "",
-                                coverage.excludedCurrencyCount
-                                    ? `${coverage.excludedCurrencyCount} transactions in ${coverage.excludedCurrencies.join(", ")}`
-                                    : "",
-                            ]
-                                .filter(Boolean)
-                                .map((item, index, array) => {
-                                    // Add an " and" to the last item
-                                    return array.length > 1 &&
-                                        index === array.length - 1
-                                        ? ` and ${item}`
-                                        : item;
-                                })
-                                .join(",")}
-                            .
-                        </>
-                    )}
+                    {dateLabel(flow.from)} – {dateLabel(flow.to)}.{" "}
+                    {flowExclusions(flow.coverage)}
                 </p>
             </div>
         </div>

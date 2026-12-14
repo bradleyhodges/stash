@@ -32,6 +32,7 @@ export const TransactionRow = ({
                 "group/row text-body target:bg-info-soft relative min-h-(--row-h,3rem) scroll-mt-6 items-center border-b border-b-kumo-line/60 px-4.5 py-4 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:px-4 xl:py-1",
                 "xl:*:col-span-auto! xl:*:row-span-auto! grid grid-cols-(--cols) gap-x-4 xl:gap-6 xl:*:col-start-auto! xl:*:col-end-auto! xl:*:row-start-auto! xl:*:row-end-auto! xl:*:block!",
                 "data-[transfer-direction=incoming]:bg-kumo-tint xl:data-[transfer-direction=incoming]:bg-transparent",
+                "max-xl:has-[[data-slot=review-cell]_button:focus-visible]:pr-16",
             )}
             data-pending={row.status === "pending"}
             data-transfer={row.transfer ? "true" : "false"}
@@ -144,7 +145,7 @@ export const TransactionRow = ({
                     <ReviewTransaction
                         categories={categories}
                         transaction={row}
-                        triggerClassName="size-full absolute opacity-0 top-0 left-0 right-0 bottom-0 z-1 xl:opacity-100 xl:size-10 xl:relative xl:top-[unset] xl:left-[unset] xl:right-[unset] xl:bottom-[unset]"
+                        triggerClassName="absolute inset-0 z-1 size-full opacity-0 max-xl:focus-visible:inset-auto max-xl:focus-visible:top-1/2 max-xl:focus-visible:right-3 max-xl:focus-visible:z-3 max-xl:focus-visible:size-10 max-xl:focus-visible:-translate-y-1/2 max-xl:focus-visible:bg-kumo-base focus-visible:opacity-100 xl:relative xl:inset-auto xl:size-10 xl:opacity-100"
                     />
                 ) : (
                     <span

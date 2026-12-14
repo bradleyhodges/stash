@@ -144,9 +144,72 @@ describe("cash-flow chart states", () => {
             expect(container.textContent).toContain(
                 `Only posted ${currency} activity`,
             );
+            expect(container.textContent).toContain("4 transactions in EUR");
+            expect(container.textContent).toContain("2 transfers");
             expect(container.querySelector("[data-chart]")).toBeNull();
         },
     );
+    it.each([0, 50])(
+        "keeps the shortfall but hides the allocation bar with %i incoming",
+        async (inflow) => {
+            mocks.flow.mockReturnValue({
+                data: { ...flow, inflow, outflow: 100, net: inflow - 100 },
+            });
+            await act(async () =>
+                root.render(<TransactionInsights filters={filters} />),
+            );
+
+            expect(container.textContent).toContain("Cash-flow shortfall");
+            expect(container.querySelectorAll("dl dd")[2]?.textContent).toBe(
+                money(100 - inflow, flow.currency),
+            );
+            expect(container.querySelector('i[style*="width"]')).toBeNull();
+        },
+    );
+
+    it("keeps the grouped legend and exposes the full breakdown and trend on demand", async () => {
+        const categories = Array.from({ length: 7 }, (_, index) => ({
+            name: `Category ${index + 1}`,
+            amount: 10 - index,
+            count: 1,
+        }));
+        mocks.flow.mockReturnValue({
+            data: { ...flow, categories, outflow: 49, net: 51 },
+        });
+        await act(async () =>
+            root.render(<TransactionInsights filters={filters} />),
+        );
+
+        // Check the summary independently of the hidden disclosure content
+        expect(container.querySelector("ol")?.textContent).toContain(
+            "Remaining categories",
+        );
+        expect(container.querySelector("ol")?.textContent).not.toContain(
+            "Category 7",
+        );
+        expect(container.querySelectorAll("i[style*='width']")).toHaveLength(2);
+        const triggers = [
+            ...container.querySelectorAll<HTMLButtonElement>("button"),
+        ];
+        const all = triggers.find(
+            (button) => button.textContent === "View all 7 categories",
+        );
+        const trend = triggers.find(
+            (button) => button.textContent === "Cash flow over time",
+        );
+        await act(async () => all?.click());
+        expect(all?.getAttribute("aria-expanded")).toBe("true");
+        expect(
+            container.querySelector('[data-slot="collapsible-content"] dl')
+                ?.textContent,
+        ).toContain("Category 7$4.00");
+
+        expect(container.querySelectorAll("[data-chart]")).toHaveLength(1);
+        await act(async () => trend?.click());
+        expect(container.textContent).toContain("Daily totals");
+        expect(container.querySelectorAll("[data-chart]")).toHaveLength(2);
+    });
+
     it("keeps cached figures visible while reporting a failed refresh", async () => {
         mocks.flow.mockReturnValue({
             data: flow,

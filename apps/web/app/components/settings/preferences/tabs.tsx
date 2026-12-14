@@ -61,7 +61,7 @@ export const PreferenceTabs = ({
                 ))}
             </TabsList>
 
-            <TabsContent value="general" className="w-full min-w-0">
+            <TabsContent value="general" className="w-full min-w-0" keepMounted>
                 {children}
             </TabsContent>
 

@@ -2,6 +2,12 @@
 import type { planOccurrences } from "@repo/database/budget/schedule";
 import dayjs from "@repo/dayjs";
 import { Button } from "@repo/design-system/components/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@repo/design-system/components/dropdown-menu";
 import type { PlanOccurrence } from "@repo/shared/budget/types";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import cn from "cnfast";
@@ -10,6 +16,8 @@ import type { calendarWeek } from "@/lib/income/calendar";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { today } from "../forms/values";
 import { EmptyState } from "../shared/empty-state";
+
+const VISIBLE_PAYMENTS = 4;
 
 export const BillsCalendar = ({
     title,
@@ -196,7 +204,7 @@ export const BillsCalendar = ({
                                         {/* Occurrences */}
                                         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden px-1 pt-1.5">
                                             {day.occurrences
-                                                ?.slice(0, 4)
+                                                .slice(0, VISIBLE_PAYMENTS)
                                                 .map((row) => (
                                                     <button
                                                         key={row.id}
@@ -240,23 +248,24 @@ export const BillsCalendar = ({
                                                         </span>
                                                     </button>
                                                 ))}
-
-                                            {day.occurrences?.length > 4 && (
-                                                <span className="px-1.5 text-[11px] text-muted-foreground">
-                                                    +
-                                                    {day.occurrences?.length -
-                                                        4}{" "}
-                                                    more
-                                                </span>
-                                            )}
                                         </div>
 
-                                        {/* Day number */}
+                                        {/* Keep the overflow action outside the clipped payment list */}
                                         <div className="flex items-center justify-end gap-1 px-2 pb-1.5">
+                                            {day.occurrences.length >
+                                                VISIBLE_PAYMENTS && (
+                                                <MorePayments
+                                                    payments={day.occurrences.slice(
+                                                        VISIBLE_PAYMENTS,
+                                                    )}
+                                                    onSelect={onSelect}
+                                                />
+                                            )}
+
                                             <span
                                                 data-slot="calendar-month-day-number"
                                                 className={cn(
-                                                    "flex size-5 items-center justify-center rounded-full text-xs font-medium",
+                                                    "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-medium",
                                                     !day.currentMonth
                                                         ? "text-muted-foreground"
                                                         : day.date.isSame(
@@ -320,3 +329,41 @@ export const BillsCalendar = ({
         </div>
     );
 };
+
+/** Keep the monthly grid compact while allowing every payment to open its details. */
+const MorePayments = ({
+    payments,
+    onSelect,
+}: {
+    payments: PlanOccurrence[];
+    onSelect: (occurrence: PlanOccurrence) => void;
+}): JSX.Element => (
+    <DropdownMenu>
+        <DropdownMenuTrigger
+            className="mr-auto min-h-6 min-w-6 cursor-pointer truncate rounded-sm text-left text-xs text-kumo-link hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            aria-label={`View ${payments.length} more ${payments.length === 1 ? "payment" : "payments"} on ${dateLabel(payments[0].date)}`}
+        >
+            +{payments.length} more
+        </DropdownMenuTrigger>
+
+        <DropdownMenuContent className="w-64">
+            {payments.map((row) => (
+                <DropdownMenuItem
+                    key={row.id}
+                    aria-haspopup="dialog"
+                    className="justify-between"
+                    onClick={() => onSelect(row)}
+                >
+                    <span className="min-w-0 wrap-anywhere">
+                        {row.entry.name}
+                    </span>
+
+                    <span className="shrink-0 font-flex">
+                        {row.entry.direction === "income" ? "+" : ""}
+                        {money(row.entry.amount, row.entry.currency)}
+                    </span>
+                </DropdownMenuItem>
+            ))}
+        </DropdownMenuContent>
+    </DropdownMenu>
+);

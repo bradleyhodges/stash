@@ -41,7 +41,10 @@ export const OverviewRecentTransactionsRow = ({
                 )}
             </span>
 
-            <TransactionMerchantCell transaction={row} />
+            <TransactionMerchantCell
+                transaction={row}
+                className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-col xl:col-span-1 xl:col-start-auto xl:row-start-auto"
+            />
 
             <span
                 className="col-start-1 row-start-2 truncate text-xs text-kumo-subtle xl:col-start-auto xl:row-start-auto xl:text-base"

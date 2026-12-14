@@ -5,12 +5,18 @@ import {
     cashFlowFilters,
     MAX_CASH_FLOW_DAYS,
 } from "@repo/database/transactions/cash-flow";
-import { IconBomb } from "@tabler/icons-react";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
+import { IconBomb, IconChevronDown } from "@tabler/icons-react";
 import type { JSX } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 import { EmptyState } from "../../shared/empty-state";
 import { LoadState, RefreshNotice } from "../../shared/load-state";
 import { FlowCoverage } from "./coverage";
+import { FlowTrend } from "./spent-on/trend";
 import { FlowSummary } from "./summary";
 
 /**
@@ -76,6 +82,20 @@ export const TransactionInsights = ({
             ) : (
                 <div className="space-y-5" key={JSON.stringify(filters)}>
                     <FlowSummary flow={flow} />
+
+                    <Collapsible>
+                        <CollapsibleTrigger className="group flex min-h-10 cursor-pointer items-center gap-2 rounded-sm text-sm font-medium text-kumo-link hover:underline focus-visible:outline-2 focus-visible:outline-primary">
+                            Cash flow over time
+                            <IconChevronDown
+                                aria-hidden="true"
+                                className="size-4 group-aria-expanded:rotate-180"
+                            />
+                        </CollapsibleTrigger>
+
+                        <CollapsibleContent className="pt-3">
+                            <FlowTrend flow={flow} />
+                        </CollapsibleContent>
+                    </Collapsible>
 
                     <FlowCoverage flow={flow} />
                 </div>

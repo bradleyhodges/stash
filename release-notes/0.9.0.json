@@ -177,6 +177,18 @@
         {
             "type": "fix",
             "text": "Keep bill suggestions available when a bank reconnect merges two selected payments"
+        },
+        {
+            "type": "fix",
+            "text": "Open all payments on busy calendar days and see which payments still need a date or amount"
+        },
+        {
+            "type": "fix",
+            "text": "Keep unsaved calendar changes when switching preference tabs"
+        },
+        {
+            "type": "fix",
+            "text": "View cash flow trends, all spending categories and excluded transactions, including months with no income"
         }
     ]
 }

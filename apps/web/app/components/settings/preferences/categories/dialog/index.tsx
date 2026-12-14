@@ -45,10 +45,7 @@ export const CategoryDialog = ({
                 ? existing.icon
                 : null,
         tablerIcon: existing?.tablerIcon ?? null,
-        colour:
-            existing?.colour && /^#[0-9a-f]{6}$/i.test(existing.colour)
-                ? existing.colour
-                : null,
+        colour: editorColour(existing?.colour),
     });
     const [parent, setParent] = useState(parentId);
     const [destination, setDestination] = useState<string | null>(null);
@@ -124,7 +121,8 @@ export const CategoryDialog = ({
     }
 
     const inherited =
-        groups.find((row) => row.id === parent)?.colour ?? "#114df7";
+        editorColour(groups.find((row) => row.id === parent)?.colour) ??
+        "#114df7";
 
     return (
         <EntryDialog
@@ -213,4 +211,13 @@ export const CategoryDialog = ({
             </div>
         </EntryDialog>
     );
+};
+
+/** Expand short imported hex values to the six digits accepted by the save command. */
+const editorColour = (colour?: string | null): string | null => {
+    if (!colour) return null;
+    if (/^#[0-9a-f]{6}$/i.test(colour)) return colour;
+    if (!/^#[0-9a-f]{3}$/i.test(colour)) return null;
+
+    return colour.replace(/[0-9a-f]/gi, "$&$&");
 };
