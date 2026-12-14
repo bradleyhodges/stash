@@ -26,7 +26,7 @@ import {
     type MerchantPlace,
     merchantLocation,
 } from "@/lib/transactions/merchant-correction";
-import { requestMerchantCorrection } from "./client";
+import { requestMerchantCorrection } from "@/lib/transactions/request-merchant-correction";
 
 const LocationMap = dynamic(
     () => import("./map").then(({ LocationMap }) => LocationMap),

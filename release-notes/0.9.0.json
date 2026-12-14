@@ -129,6 +129,10 @@
             "type": "note",
             "text": "Updated @hookform/resolvers to 7.0.12 for form validation and tailwind-merge to 3.7.3 for styling",
             "refs": ["#112"]
+        },
+        {
+            "type": "fix",
+            "text": "Fix a missing merchant correction component that prevented the dashboard and Transactions from loading"
         }
     ]
 }

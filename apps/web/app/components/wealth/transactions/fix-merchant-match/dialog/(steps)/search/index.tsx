@@ -11,7 +11,7 @@ import type { CorrectionSearchResult } from "@/lib/transactions/merchant-correct
 import { MERCHANT_SEARCH_MAX_LENGTH } from "@/lib/transactions/merchant-correction";
 import { requestMerchantCorrection } from "@/lib/transactions/request-merchant-correction";
 import { ContributionStatus } from "../../contribution-status";
-import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "../../index";
+import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "../../step";
 import type { MerchantCorrectionSharedClientProps } from "../../types";
 import { MerchantCorrectionSearchResults } from "./results";
 

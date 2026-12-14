@@ -11,13 +11,7 @@ import {
 } from "@repo/design-system/components/dialog";
 import { IconBuildingStorePin } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-    AnimatePresence,
-    domMax,
-    LazyMotion,
-    type MotionProps,
-    m,
-} from "motion/react";
+import { AnimatePresence, domMax, LazyMotion, m } from "motion/react";
 import { useRouter } from "next/navigation";
 import { type JSX, type RefObject, useId, useRef, useState } from "react";
 import { useCsrf } from "@/app/context/csrf-provider";
@@ -39,6 +33,7 @@ import { MerchantCorrectionConfirmStep } from "./(steps)/confirm";
 import { MerchantCorrectionReportForm } from "./(steps)/report";
 import { MerchantCorrectionSearchStep } from "./(steps)/search";
 import { type MerchantLogoDraft, readMerchantLogo } from "./assets";
+import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "./step";
 import type {
     CorrectionSelection,
     MerchantCorrectionDeliveryQuery,
@@ -48,14 +43,6 @@ import type {
 } from "./types";
 
 type Step = "search" | "report" | "confirm" | "complete";
-
-export const STEP_ANIMATE_CONFIG: MotionProps = {
-    initial: { scale: 0.98, opacity: 0, height: "auto" },
-    animate: { scale: 1, opacity: 1, height: "auto" },
-    exit: { scale: 0.98, opacity: 0, height: "auto" },
-    transition: { duration: 0.1, ease: "easeInOut" },
-};
-export const STEP_CLASSNAME = "space-y-4 px-5 py-4 sm:px-6";
 
 /** Searches, reviews consent and persists a merchant change in one focused dialog. */
 export const MerchantCorrection = ({

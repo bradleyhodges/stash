@@ -1,7 +1,7 @@
 import { m } from "motion/react";
 import type { MerchantCorrectionResult } from "@/lib/transactions/merchant-correction";
 import { ContributionStatus } from "../../contribution-status";
-import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "../../index";
+import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "../../step";
 import type { MerchantCorrectionSharedClientProps } from "../../types";
 import { MerchantCard } from "../confirm/merchant-card";
 

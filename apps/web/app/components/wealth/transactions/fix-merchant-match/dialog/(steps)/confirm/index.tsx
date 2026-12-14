@@ -1,8 +1,8 @@
 "use client";
 
 import { m } from "motion/react";
-import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "../../index";
 import { MerchantReview } from "../../review";
+import { STEP_ANIMATE_CONFIG, STEP_CLASSNAME } from "../../step";
 import type {
     MerchantCorrectionPreviewQuery,
     MerchantCorrectionSharedClientProps,
