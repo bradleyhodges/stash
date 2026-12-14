@@ -215,11 +215,33 @@ export const searchLocalMerchantCatalogue = async (
         .slice(0, maximum);
 };
 
+/** Fence every eligibility write against scheduler turnover after waiting for the catalogue lock. */
+const lockCatalogueChange = async (
+    sql: Transaction,
+    signal?: AbortSignal,
+    runId?: string,
+): Promise<void> => {
+    await sql`select pg_advisory_xact_lock(782341, 32)`;
+    signal?.throwIfAborted();
+    if (!runId) return;
+
+    // Keep the lease until commit so a successor cannot revoke access between validation and renewal
+    const [lease] = await sql`select l.run_id from stash.job_lease l
+        join stash.job_run r on r.id=l.run_id and r.lease_token=l.token
+        where l.run_id=${runId} and l.concurrency_group='merchant-catalogue'
+            and r.job_id='merchant-catalogue' and r.status='running'
+            and r.cancel_requested_at is null and l.expires_at>clock_timestamp()
+        for share of l,r`;
+    if (!lease) throw new Error("Merchant catalogue lease lost");
+    signal?.throwIfAborted();
+};
+
 /** Downloads and atomically activates a signed release, retaining the previous data on failure. */
 export const synchronizeMerchantCatalogue = async (
     transport: CatalogueTransport,
     keys: Readonly<Record<string, string>>,
     signal: AbortSignal,
+    runId?: string,
 ): Promise<"current" | "updated" | "ineligible"> => {
     signal.throwIfAborted();
     const previous = await inTransaction(async (sql) => {
@@ -235,14 +257,14 @@ export const synchronizeMerchantCatalogue = async (
     signal.throwIfAborted();
     if (transport.channel === "pro" && [401, 403].includes(response.status)) {
         await response.body?.cancel();
-        await suspendMerchantProCatalogue(signal);
+        await suspendMerchantProCatalogue(signal, runId);
         return "ineligible";
     }
 
     const renewal =
         transport.channel === "pro" ? catalogueAccessUntil(response) : null;
     if (response.status === 304 && previous) {
-        await renewCatalogueAccess(previous, renewal, signal);
+        await renewCatalogueAccess(previous, renewal, signal, runId);
         return "current";
     }
 
@@ -266,7 +288,7 @@ export const synchronizeMerchantCatalogue = async (
     if (previous && manifest.sequence === Number(previous.sequence)) {
         if (previous.manifest_sha256 !== digest)
             throw new Error("Merchant catalogue sequence was reused");
-        await renewCatalogueAccess(previous, renewal, signal);
+        await renewCatalogueAccess(previous, renewal, signal, runId);
         return "current";
     }
 
@@ -288,6 +310,7 @@ export const synchronizeMerchantCatalogue = async (
         renewal,
         data,
         signal,
+        runId,
     ))
         ? "updated"
         : "current";
@@ -296,10 +319,10 @@ export const synchronizeMerchantCatalogue = async (
 /** Revokes eligibility for future Pro matching while retaining historical merchant artwork. */
 export const suspendMerchantProCatalogue = async (
     signal?: AbortSignal,
+    runId?: string,
 ): Promise<void> =>
     inTransaction(async (sql) => {
-        await sql`select pg_advisory_xact_lock(782341, 32)`;
-        signal?.throwIfAborted();
+        await lockCatalogueChange(sql, signal, runId);
         await sql`update stash.merchant_catalogue_snapshot set access_until = null where channel = 'pro' and access_until is not null`;
         signal?.throwIfAborted();
     });
@@ -343,12 +366,12 @@ const renewCatalogueAccess = async (
     snapshot: Snapshot,
     accessUntil: string | null,
     signal: AbortSignal,
+    runId?: string,
 ): Promise<void> => {
     if (snapshot.channel !== "pro" || !accessUntil) return;
 
     await inTransaction(async (sql) => {
-        await sql`select pg_advisory_xact_lock(782341, 32)`;
-        signal.throwIfAborted();
+        await lockCatalogueChange(sql, signal, runId);
 
         await sql`update stash.merchant_catalogue_snapshot set access_until = ${accessUntil}
             where channel = 'pro' and manifest_sha256 = ${snapshot.manifest_sha256}`;
@@ -476,11 +499,11 @@ const activateCatalogue = async (
     accessUntil: string | null,
     data: ReleaseData,
     signal: AbortSignal,
+    runId?: string,
 ): Promise<boolean> =>
     inTransaction(async (sql) => {
         // Process transitions serially, including competing public and Pro reference updates
-        await sql`select pg_advisory_xact_lock(782341, 32)`;
-        signal.throwIfAborted();
+        await lockCatalogueChange(sql, signal, runId);
 
         const version = hashBytes(
             "sha256",

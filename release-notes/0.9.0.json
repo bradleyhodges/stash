@@ -201,6 +201,10 @@
         {
             "type": "fix",
             "text": "Choose category colours with the keyboard and keep the selected colour when editing a name"
+        },
+        {
+            "type": "fix",
+            "text": "Stop cancelled or superseded catalogue updates from changing which merchants can be matched with Stash Pro"
         }
     ]
 }

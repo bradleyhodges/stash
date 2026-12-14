@@ -283,10 +283,52 @@ const catalogueLifecycle = async (): Promise<void> => {
         "pro",
     );
 
-    status = 403;
-    assert.equal(
-        await synchronizeMerchantCatalogue(transport("pro"), verifier, signal),
-        "ineligible",
+    // Simulate an older conditional response arriving after its successor has processed a denial
+    const startRun = async (): Promise<string> =>
+        inTransaction(async (sql) => {
+            await sql`insert into stash.job_schedule (id,schedule,timezone,next_run_at)
+            values ('merchant-catalogue','0 0 * * *','UTC',now()) on conflict do nothing`;
+            const [run] =
+                await sql`insert into stash.job_run (job_id,concurrency_group,trigger,status,lease_token)
+            values ('merchant-catalogue','merchant-catalogue','manual','running',gen_random_uuid())
+            returning id,lease_token`;
+            await sql`insert into stash.job_lease (concurrency_group,run_id,owner,token,expires_at)
+            values ('merchant-catalogue',${run.id},gen_random_uuid(),${run.lease_token},now()+interval '1 minute')`;
+
+            return run.id;
+        });
+    const stale = await startRun();
+    status = 304;
+    await assert.rejects(
+        synchronizeMerchantCatalogue(
+            {
+                ...transport("pro"),
+                manifest: async (etag) => {
+                    const renewal = await transport("pro").manifest(etag);
+                    await inTransaction(async (sql) => {
+                        await sql`delete from stash.job_lease where run_id=${stale}`;
+                        await sql`update stash.job_run set status='interrupted',finished_at=now() where id=${stale}`;
+                    });
+                    const successor = await startRun();
+                    status = 403;
+                    assert.equal(
+                        await synchronizeMerchantCatalogue(
+                            transport("pro"),
+                            verifier,
+                            signal,
+                            successor,
+                        ),
+                        "ineligible",
+                    );
+
+                    return renewal;
+                },
+            },
+            verifier,
+            signal,
+            stale,
+        ),
+        /catalogue lease lost/,
     );
     assert.equal(
         (await inTransaction(readActiveMerchantCatalogue))?.channel,

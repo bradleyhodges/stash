@@ -88,7 +88,7 @@ export const createMerchantCommunityJobs = (
         group: "merchant-catalogue",
         timeoutMs: 240_000,
         enabled: true,
-        run: async ({ signal }) => {
+        run: async ({ signal, runId }) => {
             if (env.STASH_MERCHANT_CATALOGUE_ENABLED !== "true")
                 return { status: "skipped" };
 
@@ -118,6 +118,7 @@ export const createMerchantCommunityJobs = (
                     },
                     keys.data,
                     signal,
+                    runId,
                 ),
                 synchronizeMerchantCatalogue(
                     {
@@ -129,6 +130,7 @@ export const createMerchantCommunityJobs = (
                     },
                     keys.data,
                     signal,
+                    runId,
                 ),
             ]);
 

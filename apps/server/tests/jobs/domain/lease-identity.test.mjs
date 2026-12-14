@@ -28,7 +28,7 @@ mock.module(moduleUrl("database/transaction.ts"), {
         inTransaction: async (work) =>
             work(async (strings, owner) => {
                 if (
-                    /from stash\.merchant_correction c where c\.needs_backfill/.test(
+                    /from stash\.merchant_correction(?: c)?\s+where (?:c\.)?needs_backfill/.test(
                         strings.join("?"),
                     )
                 )
