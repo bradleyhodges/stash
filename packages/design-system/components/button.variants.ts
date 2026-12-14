@@ -19,20 +19,28 @@ const KUMO_BUTTON_VARIANTS = {
     },
     size: {
         xs: {
-            classes: "h-5 gap-1 rounded-sm px-1.5 text-xs",
+            classes: "h-5 gap-1 rounded-xl px-1.5 text-xs",
             description: "Extra small button for compact UIs",
         },
         sm: {
-            classes: "h-6.5 gap-1 rounded-md px-2 text-xs",
+            classes: "h-6.5 gap-1 rounded-xl px-2 text-xs",
             description: "Small button for secondary actions",
         },
         base: {
-            classes: "h-9 gap-1.5 rounded-lg px-3 text-base",
+            classes: "h-9 gap-1.5 rounded-xl px-3 text-base",
             description: "Default button size",
         },
         lg: {
-            classes: "h-10 gap-2 rounded-lg px-4 text-base",
+            classes: "h-10 gap-2 rounded-xl px-4 text-base",
             description: "Large button for primary CTAs",
+        },
+        icon: {
+            classes: "size-9 gap-1.5 rounded-xl text-base",
+            description: "Icon button size",
+        },
+        "icon-sm": {
+            classes: "size-6.5 gap-1.5 rounded-xl text-xs",
+            description: "Icon button size",
         },
     },
     compactSize: {
