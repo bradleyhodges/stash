@@ -33,6 +33,5 @@ export default defineConfig({
             "app/api/auth/*/route.test.mts",
             "lib/{auth,wealth,transactions,finance,income,notifications,instance-config}/*.test.ts",
         ],
-        pool: "vmThreads",
     },
 });

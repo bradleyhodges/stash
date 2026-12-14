@@ -1,5 +1,4 @@
 import { randomUUID, webcrypto } from "node:crypto";
-
 import {
     createCredentialRecipient,
     createRecoveryKeySender,
@@ -14,6 +13,7 @@ import { InstanceBrand } from "@/app/components/layout/instance-brand";
 import { BackupsPanel } from "@/app/components/settings/application/backups";
 import { ProPanel } from "@/app/components/settings/application/pro";
 import { instanceEntitlementsQueryKey } from "@/lib/instance-services/entitlements";
+import { setRemoteHttpOrigin } from "./remote-http";
 
 // Vite loads SVGs as URLs; Next supplies their intrinsic dimensions at build time.
 vi.mock("next/image", () => ({
@@ -435,7 +435,8 @@ it("retains a masked activation draft after CSRF failure and removes it when acc
 });
 
 it("shows Pro status without a product key input on remote HTTP", async () => {
-    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    setRemoteHttpOrigin();
+
     const request = vi.fn(async (_url: string) => response(REVOKED_PRO_STATUS));
     vi.stubGlobal("fetch", request);
     await render(<ProPanel />);
@@ -451,7 +452,8 @@ it("shows Pro status without a product key input on remote HTTP", async () => {
 });
 
 it("explains how to download a recovery key when Stash is open over remote HTTP", async () => {
-    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    setRemoteHttpOrigin();
+
     const request = vi.fn(async (url: string) =>
         response(
             url.endsWith("/pro")

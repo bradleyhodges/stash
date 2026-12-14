@@ -1,5 +1,4 @@
 import { randomUUID, webcrypto } from "node:crypto";
-
 import {
     createCredentialRecipient,
     setupCredentialEnvelope,
@@ -10,7 +9,6 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useFormContext } from "react-hook-form";
 import { afterEach, expect, it, vi } from "vitest";
-
 import { FinishStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/finish";
 import { ProgressStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/progress";
 import { RedBarkStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/redbark";
@@ -18,6 +16,7 @@ import { ServicesModeStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)
 import { SetupForm } from "@/app/(routes)/(unauthenticated)/setup/form";
 import { SetupAccessGate } from "@/app/components/setup/access-gate";
 import { useSetupStore } from "@/app/state/setup";
+import { setRemoteHttpOrigin } from "./remote-http";
 
 const { signIn, replace } = vi.hoisted(() => ({
     signIn: vi.fn(),
@@ -347,7 +346,8 @@ it("keeps the created account usable when Pro activation needs attention", async
 });
 
 it("keeps manual setup available when the browser is open over remote HTTP", async () => {
-    vi.stubGlobal("location", new URL("http://stash.example.test"));
+    setRemoteHttpOrigin();
+
     vi.stubGlobal("fetch", async () => response(open));
     await render(
         <SetupForm>
