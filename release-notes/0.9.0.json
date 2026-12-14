@@ -1,7 +1,8 @@
 {
     "$schema": "./schema.json",
     "version": "0.9.0",
-    "published": false,
+    "published": true,
+    "date": "2026-12-14",
     "headline": "A clearer view of cash flow and more control over merchant matches",
     "upgradeWarning": "Official Docker images now send error reports and performance data to Sentry by default on upgrade. To opt out before startup, see the instructions below.",
     "highlights": [
@@ -29,7 +30,9 @@
         {
             "type": "new",
             "text": "Search for a merchant by name, brand or location and undo a correction if you choose the wrong match",
-            "refs": ["#123"]
+            "refs": [
+                "#123"
+            ]
         },
         {
             "type": "new",
@@ -50,7 +53,9 @@
         {
             "type": "new",
             "text": "Choose independently whether your instance sends error reports or performance telemetry to Sentry",
-            "refs": ["#120"],
+            "refs": [
+                "#120"
+            ],
             "docs": "https://docs.usestash.net/operations/instance-settings#diagnostics"
         },
         {
@@ -128,7 +133,9 @@
         {
             "type": "note",
             "text": "Updated @hookform/resolvers to 7.0.12 for form validation and tailwind-merge to 3.7.3 for styling",
-            "refs": ["#112"]
+            "refs": [
+                "#112"
+            ]
         },
         {
             "type": "improved",
