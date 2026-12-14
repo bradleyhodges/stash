@@ -6,36 +6,12 @@ import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
 import { Skeleton } from "skullet/react";
+import { TRANSIENT_SHAPE_ID } from "@/app/components/loading";
 import { useTransactions } from "@/lib/transactions/client";
-import type { Transaction } from "@/lib/transactions/types";
 import { EmptyState } from "../../shared/empty-state";
 import { LoadState, RefreshNotice } from "../../shared/load-state";
+import { TRANSACTION_SAMPLE } from "../../transactions/table/sample";
 import { OverviewRecentTransactionsTable } from "./table";
-
-// Synthetic records measure the real table on the first visit without loading artwork.
-const sampleRows: Transaction[] = [
-    "Groceries",
-    "Utility payment",
-    "Salary deposit",
-].map((description) => ({
-    id: description,
-    connectionId: "sample",
-    accountId: "sample",
-    accountName: "Everyday account",
-    date: "2000-01-15",
-    description,
-    merchant: "",
-    merchantId: null,
-    amount: 123.45,
-    currency: "AUD",
-    status: "posted",
-    category: "",
-    categoryColour: null,
-    categoryIcon: null,
-    note: "",
-    isTransfer: false,
-    categorisedBy: "bank",
-}));
 
 type RecentTransactionsQuery = ReturnType<typeof useTransactions>;
 
@@ -102,8 +78,9 @@ export const OverviewRecentTransactions = ({
             )}
 
             <Skeleton
+                id={TRANSIENT_SHAPE_ID}
                 data={rows}
-                sample={sampleRows}
+                sample={TRANSACTION_SAMPLE}
                 label="Loading recent transactions"
                 error={
                     !rows &&

@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@repo/design-system/lib/utils";
 import { useSearchParams } from "next/navigation";
 import { type JSX, useMemo } from "react";
 import { useTransactions } from "@/lib/transactions/client";
@@ -14,7 +13,7 @@ import {
     HelpCalloutTitle,
     HelpCalloutTrigger,
 } from "../shared/help-callout";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import {
     Section,
     SectionContent,
@@ -38,12 +37,18 @@ export const TransactionsPage = (): JSX.Element => {
         () => initialTransactionFilters(new URLSearchParams(queryString)),
         [queryString],
     );
-    const applyFilters = (next: TransactionFilterState) => {
+
+    /** Apply the new selection without remounting the controls or replacing the page shell. */
+    const applyFilters = (next: TransactionFilterState): void => {
         // Next synchronizes useSearchParams with native history without a server-page request.
         window.history.replaceState(null, "", transactionFilterUrl(next));
     };
+
     const query = useTransactions(filters);
-    const data = useMemo(() => query.data, [query.data]);
+    const data = query.data;
+
+    // Only a previous filter's results are stale enough to block review actions
+    const changingFilters = query.isPlaceholderData;
 
     return (
         <>
@@ -89,12 +94,22 @@ export const TransactionsPage = (): JSX.Element => {
                             </HelpCallout>
                         </div>
                     </div>
+
+                    {data && query.isFetching && (
+                        <span
+                            role="status"
+                            className={
+                                changingFilters
+                                    ? "text-xs text-kumo-subtle"
+                                    : "sr-only"
+                            }
+                        >
+                            Updating transactions…
+                        </span>
+                    )}
                 </SectionHeader>
 
-                <SectionContent
-                    className="space-y-0 p-0!"
-                    aria-busy={query.isFetching}
-                >
+                <SectionContent className="space-y-0 p-0!">
                     <TransactionFilters
                         value={filters}
                         data={data}
@@ -102,25 +117,27 @@ export const TransactionsPage = (): JSX.Element => {
                         busy={query.isFetching}
                     />
 
-                    <div
-                        className={cn(
-                            "bg-kumo-tint/50 transition-all duration-150",
-                            query.isFetching &&
-                                "pointer-events-none animate-pulse opacity-50",
-                        )}
-                    >
-                        {data && query.error && (
-                            <LoadState
-                                error={query.error}
-                                retry={() => void query.refetch()}
-                            />
-                        )}
+                    {data && query.error && (
+                        <RefreshNotice
+                            error={query.error}
+                            isFetching={query.isFetching}
+                            retry={() => void query.refetch()}
+                        />
+                    )}
 
+                    <div
+                        className="bg-kumo-tint/50 transition-opacity duration-150 inert:opacity-60"
+                        aria-busy={data ? query.isFetching : undefined}
+                        inert={changingFilters}
+                    >
                         {!data ? (
                             <LoadState
+                                label="Loading transactions…"
                                 error={query.error}
                                 retry={() => void query.refetch()}
-                            />
+                            >
+                                <TransactionsTable sample />
+                            </LoadState>
                         ) : (
                             <>
                                 {data.transactions.length ? (

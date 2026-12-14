@@ -17,7 +17,6 @@ import {
     it,
     vi,
 } from "vitest";
-
 import { AccountsGlance } from "../../app/components/wealth/overview/accounts-glance";
 import { OverviewActions } from "../../app/components/wealth/overview/actions";
 import { OverviewNotice } from "../../app/components/wealth/overview/data-notice";
@@ -544,11 +543,9 @@ describe("overview dashboard", () => {
             to: "2026-11-12",
         });
         expect(mocks.calendar).toHaveBeenCalled();
-        expect(
-            container.querySelector(
-                '[aria-label="Loading financial information"]',
-            ),
-        ).not.toBeNull();
+        expect(container.querySelector("[skullet-status]")?.textContent).toBe(
+            "Loading dashboard",
+        );
         expect(container.textContent).not.toContain("Recent transactions");
     });
 

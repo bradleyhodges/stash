@@ -9,6 +9,7 @@ import type { JSX } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { TotalsBarChart } from "./bar-chart";
 
+/** Use the same responsive totals and allocation bar for the sample and live report. */
 export const FlowTotals = ({ flow }: { flow: CashFlow }): JSX.Element => {
     const coverage = flow.coverage;
     const totals: FlowTotal[] = [
@@ -48,7 +49,7 @@ export const FlowTotals = ({ flow }: { flow: CashFlow }): JSX.Element => {
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-kumo-line bg-white">
+            <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-kumo-line bg-kumo-base">
                 <dl className="grid grid-cols-1 divide-y divide-kumo-line border-b border-kumo-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                     {totals.map((item) => {
                         const IconComponent = item.icon;

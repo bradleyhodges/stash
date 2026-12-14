@@ -39,7 +39,7 @@ export const TransactionFilters = ({
         onChange({ ...value, ...next, page: 1 });
 
     return (
-        <div className="flex flex-col gap-3 rounded-t-lg bg-white p-2 sm:p-3 lg:flex-row lg:flex-wrap lg:items-end lg:gap-4">
+        <div className="flex flex-col gap-3 rounded-t-lg bg-kumo-base p-2 sm:p-3 lg:flex-row lg:flex-wrap lg:items-end lg:gap-4">
             <div className="flex min-w-0 flex-1 basis-full flex-col flex-wrap gap-1.5 sm:grid sm:grid-cols-3 sm:grid-rows-2 lg:flex lg:flex-row xl:basis-auto">
                 <TransactionSearch
                     key={`${value.search}:${searchReset}`}
@@ -101,14 +101,6 @@ export const TransactionFilters = ({
             </div>
 
             <div className="flex min-h-8 items-center gap-2 text-sm text-muted-foreground lg:flex-wrap lg:justify-between lg:gap-3 lg:border-l lg:border-l-kumo-line lg:pl-4">
-                {/* <span role="status">
-                    {busy
-                        ? "Updating transactions…"
-                        : data
-                          ? `${data.total.toLocaleString("en-AU")} matching transactions`
-                          : "Loading transactions…"}
-                </span> */}
-
                 {(value.accounts.length > 0 ||
                     value.categories.length > 0 ||
                     value.search ||
@@ -129,7 +121,7 @@ export const TransactionFilters = ({
                                 preset: undefined,
                             });
                         }}
-                        className="max-w-[unset] min-w-0 grow bg-white text-base font-semibold data-placeholder:text-muted-foreground lg:w-auto lg:grow-0"
+                        className="max-w-[unset] min-w-0 grow bg-kumo-base text-base font-semibold data-placeholder:text-muted-foreground lg:w-auto lg:grow-0"
                     >
                         Clear filters
                     </Button>

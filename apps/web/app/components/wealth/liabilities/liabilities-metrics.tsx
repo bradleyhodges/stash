@@ -7,6 +7,7 @@ import { useInstanceIdentity } from "@/app/context/instance-config";
 import { money, percent } from "@/lib/wealth/format";
 import type { LoanPerformance } from "@/lib/wealth/liability-performance";
 import { useLiabilityPerformance } from "@/lib/wealth/use-liability-performance";
+import { Loading } from "../../loading";
 import { SelectField } from "../forms/select-field";
 import { RefreshNotice } from "../shared/load-state";
 import {
@@ -35,28 +36,47 @@ export const LiabilityMetrics = (): React.JSX.Element => {
         () => data?.loans.filter((loan) => loan.currency === currency) ?? [],
         [data, currency],
     );
-    if (!data)
+
+    if (!data && query.error)
         return (
             <div
                 className="rounded-lg border border-kumo-line p-5"
-                role={query.error ? "alert" : "status"}
+                role="alert"
             >
                 <p className="text-sm text-kumo-subtle">
-                    {query.error?.message ??
-                        "Loading loan history and forecasts…"}
+                    {query.error.message}
                 </p>
 
-                {query.error && (
-                    <Button
-                        className="mt-3"
-                        variant="secondary"
-                        onClick={() => void query.refetch()}
-                    >
-                        Retry loan forecasts
-                    </Button>
-                )}
+                <Button
+                    className="mt-3"
+                    variant="secondary"
+                    onClick={() => void query.refetch()}
+                >
+                    Retry loan forecasts
+                </Button>
             </div>
         );
+
+    if (!data)
+        return (
+            <Loading label="Loading loan history and forecasts…">
+                <Metrics className="grid grid-cols-1 items-stretch lg:grid lg:grid-cols-3">
+                    <LoanBalanceMetrics loans={[]} currency={currency} />
+
+                    {["Payoff estimate", "Balance history"].map((label) => (
+                        <MetricsItem
+                            key={label}
+                            className="col-span-1! space-y-3"
+                        >
+                            <MetricsItemTitle label={label} />
+
+                            <dd skullet-block="" className="h-40 rounded-lg" />
+                        </MetricsItem>
+                    ))}
+                </Metrics>
+            </Loading>
+        );
+
     if (!data.loans.length)
         return (
             <>

@@ -6,6 +6,7 @@ import {
     SectionHeader,
 } from "../../wealth/shared/section";
 import { TextLink } from "../../wealth/shared/text-link";
+import { WorkspaceContainer } from "../../wealth/shared/workspace-container";
 import { CHANNEL_DETAILS } from "../shared/channel-details";
 import { SectionHeading } from "../shared/section-heading";
 import { ApplicationContent } from "./content";
@@ -88,7 +89,17 @@ export const ApplicationPage = (): ReactElement => {
         // ),
     };
 
-    return <ApplicationContent sections={sections} />;
+    return (
+        <>
+            <WorkspaceContainer className="py-6 lg:py-12 lg:pb-12">
+                <h1 className="flex items-center gap-2.5 text-2xl leading-tight font-bold tracking-tight">
+                    Application settings
+                </h1>
+            </WorkspaceContainer>
+
+            <ApplicationContent sections={sections} />
+        </>
+    );
 };
 
 const heading = (label: string, explanation: string): ReactElement => (

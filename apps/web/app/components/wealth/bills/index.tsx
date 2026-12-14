@@ -13,7 +13,7 @@ import { useSuggestions } from "@/lib/transactions/client";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
 import { LoadState } from "../shared/load-state";
-import { Metrics } from "../shared/metrics";
+import { Metrics, MetricsItem, MetricsItemTitle } from "../shared/metrics";
 import { Notice } from "../shared/notice";
 import { TextLink } from "../shared/text-link";
 import { BillsCalendar } from "./calendar";
@@ -66,7 +66,45 @@ export const BillsController = ({
     const title = MONTH_FORMATTER.format(new Date(Date.UTC(year, month, 1)));
     if (!query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading bills and payments…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <div className="space-y-6">
+                    <Metrics>
+                        <MetricsItem className="col-span-2 space-y-3">
+                            <MetricsItemTitle label="Monthly cash flow" />
+                            <dd
+                                skullet-block=""
+                                className="h-56 rounded-lg sm:h-64"
+                            />
+                        </MetricsItem>
+                    </Metrics>
+
+                    <Metrics
+                        items={[
+                            {
+                                label: "Dated outgoings",
+                                value: "$1,234",
+                                detail: "Current month",
+                            },
+                            {
+                                label: "Dated income",
+                                value: "$5,000",
+                                detail: "Current month",
+                            },
+                            {
+                                label: "Scheduled payments",
+                                value: "12",
+                                detail: "All currencies",
+                            },
+                        ]}
+                    />
+
+                    <div skullet-block="" className="h-72 rounded-lg" />
+                </div>
+            </LoadState>
         );
     const missingSchedules = calendarCoverage(
         { ...query.data, entries: calendarEntries },

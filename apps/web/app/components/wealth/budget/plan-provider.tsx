@@ -497,15 +497,20 @@ export const useBudgetPagePlan = (): ReturnType<typeof useBudgetPlan> => {
     return query;
 };
 
+/** Keep the selected tab's layout in place until the shared plan has loaded. */
 export const BudgetPlanContent = ({
     children,
+    fallback,
 }: {
     children: ReactNode;
+    fallback: JSX.Element;
 }): JSX.Element => {
     const query = useBudgetPagePlan();
     if (!query.data)
-        return (
+        return query.error ? (
             <LoadState error={query.error} retry={() => void query.refetch()} />
+        ) : (
+            fallback
         );
 
     return (

@@ -6,7 +6,9 @@ import type { ReactElement } from "react";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useNotificationSettings } from "@/lib/notifications/client";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+import { ToggleSample } from "../../loading/fields";
 import { RefreshNotice } from "../../wealth/shared/load-state";
+import { SettingsLoading } from "../shared/settings-loading";
 import { PreferencesForm } from "./preferences";
 import type { NotificationSections } from "./sections";
 
@@ -28,7 +30,15 @@ export const NotificationsContent = ({
     });
 
     if (query.isPending)
-        return <p role="status">Loading your notification settings…</p>;
+        return (
+            <SettingsLoading
+                label="Loading your notification settings…"
+                tabs={channels}
+            >
+                <ToggleSample label="Email notifications" />
+                <ToggleSample label="Monthly digest" />
+            </SettingsLoading>
+        );
 
     // Revocation invalidates the draft even if the last successful response is still cached
     if (!query.data || settingsAccessDenied(query.error))

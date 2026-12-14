@@ -3,6 +3,8 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/button";
 import type { ReactElement, ReactNode } from "react";
+import { Loading } from "@/app/components/loading";
+import { RecordsSample } from "@/app/components/loading/records";
 import { useIncome } from "@/lib/income/client";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
@@ -59,6 +61,30 @@ export const IncomeContent = ({
             ? state.pagination[COLLECTION_BY_SECTION[section]]
             : null;
 
+    // The count strip stays above the tabs even when the selected income page is pending
+    const metrics = (
+        <Metrics
+            items={[
+                {
+                    label: "Employment records",
+                    value: state?.pagination.employments.total ?? 12,
+                    detail: "Salary and pay-cycle settings",
+                },
+                {
+                    label: "Rental agreements",
+                    value: state?.pagination.rentals.total ?? 12,
+                    detail: "Expected rent from linked properties",
+                },
+                {
+                    label: "Matching rules",
+                    value: state?.pagination.rules.total ?? 12,
+                    detail: "Manage automatic payment attribution",
+                    help: "Rules identify the employment or rental agreement a receipt belongs to. When more than one rule matches, the receipt needs review. Manual assignments take precedence.",
+                },
+            ]}
+        />
+    );
+
     return (
         <>
             {missingRecord && (
@@ -78,28 +104,13 @@ export const IncomeContent = ({
                 </Notice>
             )}
 
-            {state && (
-                <Metrics
-                    items={[
-                        {
-                            label: "Employment records",
-                            value: state.pagination.employments.total,
-                            detail: "Salary and pay-cycle settings",
-                        },
-                        {
-                            label: "Rental agreements",
-                            value: state.pagination.rentals.total,
-                            detail: "Expected rent from linked properties",
-                        },
-                        {
-                            label: "Matching rules",
-                            value: state.pagination.rules.total,
-                            detail: "Manage automatic payment attribution",
-                            help: "Rules identify the employment or rental agreement a receipt belongs to. When more than one rule matches, the receipt needs review. Manual assignments take precedence.",
-                        },
-                    ]}
-                />
-            )}
+            {state
+                ? metrics
+                : !query.error && (
+                      <Loading label="Loading income totals…">
+                          {metrics}
+                      </Loading>
+                  )}
 
             <Tabs
                 value={section}
@@ -180,9 +191,12 @@ export const IncomeContent = ({
                 >
                     {!state ? (
                         <LoadState
+                            label="Loading income…"
                             error={query.error}
                             retry={() => void query.refetch()}
-                        />
+                        >
+                            <RecordsSample />
+                        </LoadState>
                     ) : (
                         <>
                             <IncomeSectionContent

@@ -133,6 +133,10 @@
         {
             "type": "fix",
             "text": "Fix a missing merchant correction component that prevented the dashboard and Transactions from loading"
+        },
+        {
+            "type": "improved",
+            "text": "See placeholders that match each section as it loads and keep reading transactions while they refresh"
         }
     ]
 }

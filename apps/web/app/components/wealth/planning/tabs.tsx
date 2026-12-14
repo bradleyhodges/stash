@@ -1,10 +1,12 @@
 "use client";
 
-import { Spinner } from "@repo/design-system/components/spinner";
 import { Tabs } from "@repo/design-system/components/tabs";
-import { type JSX, lazy, type ReactNode, Suspense, useState } from "react";
+import { type JSX, lazy, type ReactNode, useState } from "react";
+import { SkeletonSuspense } from "skullet/react";
+import { TRANSIENT_SHAPE_ID } from "@/app/components/loading";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { ViewTabsPanel } from "../shared/view-tabs";
+import { CalculatorSample } from "./sample";
 
 const PLANNING_TABS = ["tax", "fire", "loan"] as const;
 
@@ -15,17 +17,6 @@ const FireSection = lazy(async () => ({
 const LoanSection = lazy(async () => ({
     default: (await import("./loan")).LoanSection,
 }));
-
-const PANEL_LOADING = (
-    <div
-        className="flex min-h-40 items-center justify-center gap-2 text-sm"
-        role="status"
-    >
-        <Spinner aria-hidden="true" size={16} />
-
-        <span>Loading planning tool…</span>
-    </div>
-);
 
 type PlanningTab = (typeof PLANNING_TABS)[number];
 
@@ -58,17 +49,25 @@ export const PlanningTabs = ({
 
             <ViewTabsPanel value="fire" keepMounted>
                 {visited.has("fire") && (
-                    <Suspense fallback={PANEL_LOADING}>
+                    <SkeletonSuspense
+                        id={TRANSIENT_SHAPE_ID}
+                        label="Loading financial independence calculator…"
+                        skeleton={<CalculatorSample calculator="fire" />}
+                    >
                         <FireSection />
-                    </Suspense>
+                    </SkeletonSuspense>
                 )}
             </ViewTabsPanel>
 
             <ViewTabsPanel value="loan" keepMounted>
                 {visited.has("loan") && (
-                    <Suspense fallback={PANEL_LOADING}>
+                    <SkeletonSuspense
+                        id={TRANSIENT_SHAPE_ID}
+                        label="Loading loan payoff calculator…"
+                        skeleton={<CalculatorSample calculator="loan" />}
+                    >
                         <LoanSection />
-                    </Suspense>
+                    </SkeletonSuspense>
                 )}
             </ViewTabsPanel>
         </Tabs>

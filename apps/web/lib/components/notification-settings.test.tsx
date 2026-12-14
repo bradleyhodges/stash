@@ -22,7 +22,6 @@ import {
     it,
     vi,
 } from "vitest";
-
 import { ApplicationPage } from "../../app/components/settings/application";
 import { DigestPreview } from "../../app/components/settings/digest/preview";
 import { NotificationsPage } from "../../app/components/settings/notifications";
@@ -454,6 +453,24 @@ describe("notification preferences", () => {
 });
 
 describe("application settings", () => {
+    it("retains the heading without mounting administrative controls while configuration loads", async () => {
+        api.config.mockReturnValue({ isPending: true });
+        await render(<ApplicationPage />);
+
+        expect(container.querySelector("h1")?.textContent).toBe(
+            "Application settings",
+        );
+        expect(container.querySelector("[skullet-status]")?.textContent).toBe(
+            "Loading application settings…",
+        );
+        expect(
+            container.querySelector(
+                '[inert][aria-hidden="true"] [skullet-block]',
+            ),
+        ).not.toBeNull();
+        expect(container.querySelector("form")).toBeNull();
+    });
+
     it("registers separate service tabs without rendering a legacy product-key field", async () => {
         await render(<ApplicationPage />);
         expect(button("Backups")).toBeTruthy();

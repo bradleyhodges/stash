@@ -10,6 +10,7 @@ import {
     useCalendarPreferences,
     useSaveCalendarPreferences,
 } from "@/lib/wealth/calendar-preferences";
+import { FieldSample, FieldsSample } from "../../loading/fields";
 import {
     SelectField,
     TimezoneSelectField,
@@ -50,7 +51,21 @@ export const CalendarPreferences = (): ReactElement => {
 
     if (!current || !query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading calendar preferences…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <div className="grid gap-4">
+                    <div className="space-y-1 text-sm">
+                        <p className="font-medium">Financial year</p>
+                        <p>Start of the financial year and quarters</p>
+                    </div>
+                    <FieldsSample labels={["Start month", "Start day"]} />
+                    <FieldSample label="Calendar time zone" />
+                    <div skullet-block="" className="h-9 w-24 rounded-lg" />
+                </div>
+            </LoadState>
         );
 
     const dirty =

@@ -2,6 +2,7 @@
 
 import { type ReactElement, useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
+import { FieldSample } from "../../loading/fields";
 import { SelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
 
@@ -16,7 +17,15 @@ export const WeekPreference = (): ReactElement => {
     const [error, setError] = useState<string | null>(null);
     if (!query.data)
         return (
-            <LoadState error={query.error} retry={() => void query.refetch()} />
+            <LoadState
+                label="Loading week preference…"
+                error={query.error}
+                retry={() => void query.refetch()}
+            >
+                <div className="max-w-sm">
+                    <FieldSample label="Week starts on" />
+                </div>
+            </LoadState>
         );
 
     return (

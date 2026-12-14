@@ -1,7 +1,6 @@
 import { Button } from "@repo/design-system/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { parseTemporal } from "@repo/design-system/lib/time";
-import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import type { CSSProperties, ReactElement } from "react";
 import type { useJobs } from "@/lib/jobs/client";
@@ -122,14 +121,11 @@ export const RunHistoryTable = ({
     schedules,
     busy,
     cancel,
-    isFirstLoad,
 }: {
     runs: JobRun[];
     schedules: JobSchedule[];
     busy: boolean;
     cancel?: (run: JobRun) => void;
-    pending?: boolean;
-    isFirstLoad?: boolean;
 }): ReactElement => {
     // Runs that have yet to start are ordered by the time they were requested
     const orderedRuns = runs
@@ -150,10 +146,7 @@ export const RunHistoryTable = ({
     return (
         <div
             data-slot="table"
-            className={cn(
-                "mt-4 w-full rounded-[calc(var(--radius)+5px)] border border-kumo-line bg-surface-secondary [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]",
-                isFirstLoad && "animate-pulse opacity-50",
-            )}
+            className="mt-4 w-full rounded-[calc(var(--radius)+5px)] border border-kumo-line bg-surface-secondary [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
             style={
                 {
                     "--cols-wide":

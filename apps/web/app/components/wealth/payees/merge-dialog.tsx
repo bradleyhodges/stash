@@ -86,9 +86,12 @@ export const MergePayeeDialog = ({ payee }: { payee: Payee }): ReactElement => {
 
             {!query.data || query.error ? (
                 <LoadState
+                    label="Loading matching payees…"
                     error={query.error}
                     retry={() => void query.refetch()}
-                />
+                >
+                    <p className="text-sm">Matching payees</p>
+                </LoadState>
             ) : !choices.length ? (
                 <p className="text-sm text-kumo-subtle">
                     No other active payees match. Try a different name, or

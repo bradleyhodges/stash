@@ -1,8 +1,9 @@
 import type { JSX } from "react";
+import { Loading } from "@/app/components/loading";
 import { IconRadar } from "@/app/components/svg/icon-radar";
 import type { Insight } from "@/lib/wealth/overview";
 import { InfoPopover } from "../../shared/info-popover";
-import { PanelSkeleton } from "../panel-state";
+import { InsightsSample } from "../sample";
 import { InsightsList } from "./list";
 
 /**
@@ -26,13 +27,11 @@ export const InsightsPanel = ({
             </InfoPopover>
         </div>
 
-        <div className="flex-1 rounded-xl bg-white">
+        <div className="flex-1 rounded-xl bg-kumo-base">
             {insights === null ? (
-                <PanelSkeleton
-                    label="Looking for insights"
-                    rows={4}
-                    className="p-4 sm:p-5"
-                />
+                <Loading label="Looking for insights">
+                    <InsightsSample />
+                </Loading>
             ) : insights.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-1.5 px-8 py-7 text-center">
                     <IconRadar className="size-8" aria-hidden="true" />

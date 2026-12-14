@@ -18,7 +18,9 @@ vi.mock("../../app/components/wealth/transactions/insights", () => ({
     TransactionInsights: () => null,
 }));
 vi.mock("../../app/components/wealth/transactions/table", () => ({
-    TransactionsTable: () => null,
+    TransactionsTable: ({ sample }: { sample?: boolean }) => (
+        <span data-testid={sample ? "sample" : "results"} />
+    ),
 }));
 vi.mock("../../app/components/wealth/transactions/pagination", () => ({
     TransactionPagination: () => null,
@@ -85,6 +87,60 @@ it("applies external URL changes to the query and controls without remounting th
         expect.objectContaining({ search: "first", page: 1 }),
     );
 });
+it("keeps cached transactions usable unless they belong to a previous filter", async () => {
+    mocks.query.mockReturnValue({ isFetching: true });
+    await render();
+    expect(
+        container.querySelector(
+            '[inert][aria-hidden="true"] [data-testid="sample"]',
+        ),
+    ).not.toBeNull();
+    expect(container.querySelector("[skullet-status]")?.textContent).toBe(
+        "Loading transactions…",
+    );
+
+    // The filter controls stay active while the previous page is visible
+    const updating = {
+        data: {
+            transactions: [{ id: "record" }],
+            page: 1,
+            limit: 50,
+            total: 1,
+        },
+        isFetching: true,
+    };
+    mocks.query.mockReturnValue({ ...updating, isPlaceholderData: true });
+    await render();
+    expect(
+        container.querySelector('[inert] [data-testid="results"]'),
+    ).not.toBeNull();
+    expect(
+        container.querySelector('[inert] [data-testid="filters"]'),
+    ).toBeNull();
+    expect(container.querySelector("[skullet-status]")).toBeNull();
+
+    // A refresh of the same results never locks the row or mounts a new skeleton
+    mocks.query.mockReturnValue({ ...updating, isPlaceholderData: false });
+    await render();
+    expect(
+        container.querySelector('[data-testid="results"]')?.closest("[inert]"),
+    ).toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        "Updating transactions",
+    );
+
+    mocks.query.mockReturnValue({
+        ...updating,
+        isFetching: false,
+        error: new Error("Offline"),
+    });
+    await render();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "last loaded information",
+    );
+    expect(container.querySelector('[data-testid="results"]')).not.toBeNull();
+});
+
 it("updates client filter history without a server-component navigation", async () => {
     const history = vi
         .spyOn(window.history, "replaceState")

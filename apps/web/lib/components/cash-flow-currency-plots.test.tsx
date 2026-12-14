@@ -20,7 +20,7 @@ type TooltipOptions = {
 
 // Exercise both real chart formatters without requiring a canvas layout in jsdom
 vi.mock(
-    "../../app/components/wealth/transactions/insights/charts",
+    "../../app/components/wealth/transactions/insights/spent-on/charts",
     async () => ({
         SpendingRing: (
             await import(

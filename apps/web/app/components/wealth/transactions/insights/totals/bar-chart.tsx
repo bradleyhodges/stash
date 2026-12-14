@@ -41,6 +41,7 @@ export const TotalsBarChart = ({
     return (
         <div className="flex w-full flex-col gap-6 px-5 pt-6">
             <div
+                skullet-block=""
                 className={cn(
                     "group/bar relative w-full overflow-hidden rounded-full bg-green-600 p-0.75 dark:bg-emerald-600",
                     hoveredItem &&

@@ -8,11 +8,13 @@ import dayjs from "@repo/dayjs";
 import { Button } from "@repo/design-system/components/button";
 import type { ComponentProps, JSX } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
+import { Loading } from "../../../loading";
 import { RefreshNotice } from "../../shared/load-state";
 import { Notice } from "../../shared/notice";
 import { SectionTitle } from "../../shared/section";
 import { TextLink } from "../../shared/text-link";
 import { useBudgetPagePlan } from "../plan-provider";
+import { SpendingSample } from "../sample";
 import { BudgetOverviewHero } from "./hero";
 import { BudgetOverviewIncomePlan } from "./income-plan";
 import { BudgetPayday } from "./payday";
@@ -120,23 +122,25 @@ const SpendingHero = ({
     pending: boolean;
     retry: () => void;
 }): JSX.Element => {
+    // Keep a cached report visible while it refreshes
+    if (!report && pending)
+        return (
+            <Loading label="Loading this month's spending…">
+                <SpendingSample />
+            </Loading>
+        );
+
     if (!report)
         return (
             <div
                 className="flex h-62.5 flex-col items-start justify-center gap-3 rounded-xl border border-kumo-line bg-kumo-tint/40 p-6 text-sm"
-                role={pending ? "status" : "alert"}
+                role="alert"
             >
-                <p>
-                    {pending
-                        ? "Loading this month's spending…"
-                        : "This month's spending couldn't be loaded."}
-                </p>
+                <p>This month's spending couldn't be loaded.</p>
 
-                {!pending && (
-                    <Button size="sm" onClick={retry}>
-                        Retry spending
-                    </Button>
-                )}
+                <Button size="sm" onClick={retry}>
+                    Retry spending
+                </Button>
             </div>
         );
 

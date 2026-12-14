@@ -13,12 +13,13 @@ import { BankLogo } from "../../shared/bank-logo";
 import { ReviewTransaction } from "../review-dialog";
 import { TransactionMerchantCell } from "./merchant";
 
+/** Keep field placement aligned with the wide table header. Samples omit review controls. */
 export const TransactionRow = ({
     transaction: row,
     categories,
 }: {
     transaction: Transaction;
-    categories: TransactionCategory[];
+    categories?: TransactionCategory[];
 }): JSX.Element => {
     const isDebitAmount = (row.amount ?? 0) < 0;
     const isZeroAmount = (row.amount ?? 0) === 0;
@@ -27,9 +28,9 @@ export const TransactionRow = ({
         <div
             id={row.anchorId}
             className={cn(
-                "group/row text-body target:bg-info-soft relative min-h-(--row-h,3rem) scroll-mt-6 items-center border-b border-b-kumo-line/60 px-4.5 py-4 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 lg:px-4 lg:py-1",
-                "lg:*:col-span-auto! lg:*:row-span-auto! grid grid-cols-(--cols) gap-x-4 lg:gap-6 lg:*:col-start-auto! lg:*:col-end-auto! lg:*:row-start-auto! lg:*:row-end-auto! lg:*:block!",
-                "data-[transfer-direction=incoming]:bg-kumo-tint lg:data-[transfer-direction=incoming]:bg-transparent",
+                "group/row text-body target:bg-info-soft relative min-h-(--row-h,3rem) scroll-mt-6 items-center border-b border-b-kumo-line/60 px-4.5 py-4 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:px-4 xl:py-1",
+                "xl:*:col-span-auto! xl:*:row-span-auto! grid grid-cols-(--cols) gap-x-4 xl:gap-6 xl:*:col-start-auto! xl:*:col-end-auto! xl:*:row-start-auto! xl:*:row-end-auto! xl:*:block!",
+                "data-[transfer-direction=incoming]:bg-kumo-tint xl:data-[transfer-direction=incoming]:bg-transparent",
             )}
             data-pending={row.status === "pending"}
             data-transfer={row.transfer ? "true" : "false"}
@@ -38,7 +39,7 @@ export const TransactionRow = ({
         >
             {/** Date */}
             <span
-                className="col-start-1 row-start-1 -mt-1 mb-1.5 text-xs text-kumo-subtle group-data-[pending=true]/row:hidden lg:mt-0 lg:mb-0 lg:text-base lg:group-data-[pending=true]/row:block"
+                className="col-start-1 row-start-1 -mt-1 mb-1.5 text-xs text-kumo-subtle group-data-[pending=true]/row:hidden xl:mt-0 xl:mb-0 xl:text-base xl:group-data-[pending=true]/row:block"
                 data-slot="date-cell"
             >
                 {row.status !== "pending" ? (
@@ -60,12 +61,12 @@ export const TransactionRow = ({
             {/** Merchant/bank name and transaction description */}
             <TransactionMerchantCell
                 transaction={row}
-                className="relative z-2 col-span-2 col-start-1 row-start-2 -ml-1 flex min-w-0 flex-col group-data-[pending=true]/row:row-start-1 group-data-[transfer-direction=incoming]/row:row-start-1 group-data-[transfer-direction=incoming]/row:pl-3 lg:ml-0 lg:pl-0"
+                className="relative z-2 col-span-2 col-start-1 row-start-2 -ml-1 flex min-w-0 flex-col group-data-[pending=true]/row:row-start-1 group-data-[transfer-direction=incoming]/row:row-start-1 group-data-[transfer-direction=incoming]/row:pl-3 xl:ml-0 xl:pl-0"
             />
 
             {/** Account */}
             <span
-                className="col-start-1 row-start-3 hidden truncate text-xs text-kumo-subtle group-data-[pending=false]/row:row-start-2 lg:block lg:text-base"
+                className="col-start-1 row-start-3 hidden truncate text-xs text-kumo-subtle group-data-[pending=false]/row:row-start-2 xl:block xl:text-base"
                 data-slot="account-cell"
             >
                 <Link
@@ -88,7 +89,7 @@ export const TransactionRow = ({
 
             {/** Category */}
             <span
-                className="col-span-1 col-start-1 row-start-3 -ml-1 hidden group-data-[pending=false]/row:row-start-2 lg:col-end-auto lg:ml-0 lg:block"
+                className="col-span-1 col-start-1 row-start-3 -ml-1 hidden group-data-[pending=false]/row:row-start-2 xl:col-end-auto xl:ml-0 xl:block"
                 data-slot="category-cell"
             >
                 <Badge className="gap-1.5 bg-muted text-foreground">
@@ -107,7 +108,7 @@ export const TransactionRow = ({
             {/** Debit amount */}
             <span
                 className={cn(
-                    "col-span-1 col-start-3 row-start-1 hidden text-right font-flex font-medium group-data-[pending=false]/row:row-span-2 group-data-[type=debit]/row:block lg:row-span-1 lg:row-end-auto lg:block lg:text-left",
+                    "col-span-1 col-start-3 row-start-1 hidden text-right font-flex font-medium group-data-[pending=false]/row:row-span-2 group-data-[type=debit]/row:block xl:row-span-1 xl:row-end-auto xl:block xl:text-left",
                     isZeroAmount
                         ? "text-kumo-subtle/40"
                         : isDebitAmount
@@ -122,7 +123,7 @@ export const TransactionRow = ({
             {/** Credit amount */}
             <span
                 className={cn(
-                    "col-span-1 col-start-3 row-start-1 hidden text-right font-flex font-medium group-data-[pending=false]/row:row-span-2 group-data-[transfer-direction=incoming]/row:row-start-1 group-data-[type=credit]/row:block lg:row-span-1 lg:text-left",
+                    "col-span-1 col-start-3 row-start-1 hidden text-right font-flex font-medium group-data-[pending=false]/row:row-span-2 group-data-[transfer-direction=incoming]/row:row-start-1 group-data-[type=credit]/row:block xl:row-span-1 xl:text-left",
                     isZeroAmount
                         ? "text-kumo-subtle"
                         : !isDebitAmount
@@ -136,14 +137,21 @@ export const TransactionRow = ({
 
             {/** Review */}
             <span
-                className="col-start-1 row-start-1 lg:row-span-1"
+                className="col-start-1 row-start-1 xl:row-span-1"
                 data-slot="review-cell"
             >
-                <ReviewTransaction
-                    categories={categories}
-                    transaction={row}
-                    triggerClassName="size-full absolute opacity-0 top-0 left-0 right-0 bottom-0 z-1 lg:opacity-100 lg:size-10 lg:relative lg:top-[unset] lg:left-[unset] lg:right-[unset] lg:bottom-[unset]"
-                />
+                {categories ? (
+                    <ReviewTransaction
+                        categories={categories}
+                        transaction={row}
+                        triggerClassName="size-full absolute opacity-0 top-0 left-0 right-0 bottom-0 z-1 xl:opacity-100 xl:size-10 xl:relative xl:top-[unset] xl:left-[unset] xl:right-[unset] xl:bottom-[unset]"
+                    />
+                ) : (
+                    <span
+                        skullet-block=""
+                        className="hidden size-8 rounded-lg xl:block"
+                    />
+                )}
             </span>
         </div>
     );

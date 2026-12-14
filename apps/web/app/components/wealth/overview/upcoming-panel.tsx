@@ -7,6 +7,7 @@ import { IconArrowRight } from "@tabler/icons-react";
 import Link from "next/link";
 import type { JSX } from "react";
 import { Fragment } from "react";
+import { Loading } from "@/app/components/loading";
 import { money } from "@/lib/wealth/format";
 import type { UpcomingPayments } from "@/lib/wealth/overview";
 import { EmptyState } from "../shared/empty-state";
@@ -14,7 +15,7 @@ import { InfoPopover } from "../shared/info-popover";
 import { TextLink } from "../shared/text-link";
 import styles from "../shared/visuals.module.css";
 import { relativeDay } from "./dates";
-import { PanelError, PanelSkeleton } from "./panel-state";
+import { PanelError } from "./panel-state";
 
 /** Enough rows to cover a typical fortnight without crowding the column. */
 const VISIBLE_OCCURRENCES = 8;
@@ -179,7 +180,32 @@ export const UpcomingPanel = ({
             retrying={retrying}
         />
     ) : (
-        <PanelSkeleton label="Loading upcoming payments" rows={4} />
+        <Loading label="Loading upcoming payments">
+            <div className="grid grid-cols-2 gap-4 px-3 py-3 text-center">
+                {["Going out", "Coming in"].map((label) => (
+                    <div key={label}>
+                        <p className="text-sm">{label}</p>
+
+                        <p className="mt-0.5 text-lg font-semibold">$1,234</p>
+                    </div>
+                ))}
+            </div>
+
+            <div className="space-y-3 p-3">
+                {["Housing", "Utilities", "Insurance"].map((name) => (
+                    <div key={name} className="flex items-center gap-2 text-sm">
+                        <div
+                            skullet-block=""
+                            className="size-11 shrink-0 rounded-lg"
+                        />
+
+                        <span className="flex-1">{name}</span>
+
+                        <span>$123.45</span>
+                    </div>
+                ))}
+            </div>
+        </Loading>
     );
 
     return (

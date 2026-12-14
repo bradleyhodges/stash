@@ -15,7 +15,13 @@ export type SpendingRow = {
 };
 
 /** Keep the chart and legend in sync when smaller categories are grouped together. */
-export const FlowSpending = ({ flow }: { flow: CashFlow }): JSX.Element => {
+export const FlowSpending = ({
+    flow,
+    measuring = false,
+}: {
+    flow: CashFlow;
+    measuring?: boolean;
+}): JSX.Element => {
     // Assign a safe identifier and colour by rank, independent of the original bank label
     const rows = useMemo<SpendingRow[]>(
         () =>
@@ -36,11 +42,18 @@ export const FlowSpending = ({ flow }: { flow: CashFlow }): JSX.Element => {
 
             {flow.outflow > 0 ? (
                 <div className="mt-5 flex flex-col items-center gap-5 @sm:flex-row @sm:gap-3 @md:gap-5">
-                    <SpendingRing
-                        currency={flow.currency}
-                        rows={rows}
-                        total={flow.outflow}
-                    />
+                    {measuring ? (
+                        <div
+                            skullet-block=""
+                            className="size-44 shrink-0 rounded-full"
+                        />
+                    ) : (
+                        <SpendingRing
+                            currency={flow.currency}
+                            rows={rows}
+                            total={flow.outflow}
+                        />
+                    )}
 
                     <ol className="w-full min-w-0 flex-1 space-y-3">
                         {rows.map((row) => (

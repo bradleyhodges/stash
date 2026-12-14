@@ -4,6 +4,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconArrowUpRight } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
+import { Loading } from "@/app/components/loading";
 import { money } from "@/lib/wealth/format";
 import {
     type CategoryRow,
@@ -16,7 +17,7 @@ import {
 import { EmptyState } from "../shared/empty-state";
 import { InfoPopover } from "../shared/info-popover";
 import { PacePlot } from "./charts";
-import { PanelError, PanelSkeleton } from "./panel-state";
+import { PanelError } from "./panel-state";
 
 /**
  * This month's spending: its pace against last month and each category against a typical month.
@@ -44,7 +45,32 @@ export const SpendingPanel = ({
 }: SpendingPanelProps): ReactElement => {
     // Choose the body for the loading, failed, empty and ready states.
     const body = loading ? (
-        <PanelSkeleton label="Loading this month's spending" rows={4} />
+        <Loading label="Loading this month's spending">
+            <div className="grid gap-1 rounded-2xl bg-accent p-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                <div className="space-y-5 p-5">
+                    <p className="text-xl font-semibold">$1,234 spent</p>
+
+                    <div skullet-block="" className="h-52 rounded-xl" />
+                </div>
+
+                <div className="space-y-5 rounded-xl bg-kumo-base p-5">
+                    <p className="text-lg font-bold">By category</p>
+
+                    {["Groceries", "Transport", "Bills", "Shopping"].map(
+                        (name) => (
+                            <div key={name} className="space-y-2 text-sm">
+                                <p>{name}</p>
+
+                                <div
+                                    skullet-block=""
+                                    className="h-2 rounded-full"
+                                />
+                            </div>
+                        ),
+                    )}
+                </div>
+            </div>
+        </Loading>
     ) : error ? (
         <PanelError
             message="This month's bank activity could not be loaded. Saved balances above are unaffected."

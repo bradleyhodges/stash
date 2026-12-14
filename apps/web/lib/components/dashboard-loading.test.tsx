@@ -2,8 +2,7 @@ import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-
-import { PortalRouteLoading } from "../../app/components/loading/portal-route-loading";
+import DashboardLoading from "../../app/(routes)/(authenticated)/dashboard/loading";
 import {
     OverviewRecentTransactions,
     useOverviewRecentTransactions,
@@ -18,9 +17,7 @@ const RecentTransactions = (): ReactElement => (
 
 it("server-renders one dashboard status and keeps the sample out of the accessibility tree", () => {
     const container = document.createElement("div");
-    container.innerHTML = renderToString(
-        <PortalRouteLoading density="compact" />,
-    );
+    container.innerHTML = renderToString(<DashboardLoading />);
 
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
     expect(container.querySelector("[skullet-status]")?.textContent).toBe(
@@ -38,6 +35,12 @@ it("reveals recent transactions, retains cached rows on refresh and allows retry
     document.body.append(container);
     const root = createRoot(container);
     const refetch = vi.fn();
+
+    // Give the loaded pane browser-like dimensions so Skullet's persistence check runs in jsdom
+    const height = vi
+        .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+        .mockReturnValue(100);
+    localStorage.removeItem("skullet:shapes");
 
     /**
      * Renders the panel with a specific state of the recent transaction query.
@@ -82,6 +85,7 @@ it("reveals recent transactions, retains cached rows on refresh and allows retry
             ],
         };
         await render(data);
+        expect(localStorage.getItem("skullet:shapes")).toBeNull();
         expect(container.querySelector('[aria-busy="true"]')).toBeNull();
         expect(
             container.querySelector('[data-slot="transaction-title"]')
@@ -110,6 +114,7 @@ it("reveals recent transactions, retains cached rows on refresh and allows retry
         expect(refetch).toHaveBeenCalledOnce();
     } finally {
         await act(async () => root.unmount());
+        height.mockRestore();
         container.remove();
     }
 });

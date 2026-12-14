@@ -2,12 +2,13 @@
 
 import type { PayeeListInput } from "@repo/shared/payees/schemas";
 import { type ReactElement, useState } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import { usePayeeSearch, usePayees } from "@/lib/wealth/payees";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
 import { DeletePayeeDialog, PayeeDialog, PayeeStatusDialog } from "./dialog";
 import { MergePayeeDialog } from "./merge-dialog";
@@ -60,17 +61,19 @@ export const PayeesContent = (): ReactElement => {
 
             {!query.data ? (
                 <LoadState
+                    label="Loading payees…"
                     error={query.error}
                     retry={() => void query.refetch()}
-                />
+                >
+                    <RecordsSample />
+                </LoadState>
             ) : (
                 <>
-                    {query.error && (
-                        <LoadState
-                            error={query.error}
-                            retry={() => void query.refetch()}
-                        />
-                    )}
+                    <RefreshNotice
+                        error={query.error}
+                        isFetching={query.isFetching}
+                        retry={() => void query.refetch()}
+                    />
 
                     <Section>
                         <SectionContent className="p-0!">

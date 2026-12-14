@@ -1,6 +1,7 @@
 "use client";
 
 import type { JSX, ReactNode } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { LiabilityMetrics } from "./liabilities-metrics";
 import { useLiabilities } from "./liabilities-provider";
@@ -22,9 +23,12 @@ export const LiabilitiesContent = ({
 
             {!data ? (
                 <LoadState
+                    label="Loading liabilities…"
                     error={query.error}
                     retry={() => void query.refetch()}
-                />
+                >
+                    <RecordsSample />
+                </LoadState>
             ) : (
                 <>
                     <RefreshNotice

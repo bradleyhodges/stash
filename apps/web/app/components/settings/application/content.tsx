@@ -2,15 +2,17 @@
 
 import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
 import { Button } from "@repo/design-system/components/button";
-import { Spinner } from "@repo/design-system/components/spinner";
 import { type ReactElement, useState } from "react";
 import { useInstanceConfig } from "@/lib/instance-config/client";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useApplicationSettings } from "@/lib/notifications/client";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+import { FieldsSample } from "../../loading/fields";
 import { RefreshNotice } from "../../wealth/shared/load-state";
+import { WorkspaceContainer } from "../../wealth/shared/workspace-container";
+import { SettingsLoading } from "../shared/settings-loading";
 import type { ApplicationSections } from "./sections";
-import { SettingsForm } from "./tabs";
+import { APPLICATION_TABS, SettingsForm } from "./tabs";
 
 /**
  * Resolves the active settings tab from the URL and loads the two sources required by the
@@ -25,19 +27,7 @@ export const ApplicationContent = ({
 }): ReactElement => {
     const [page, setPage] = useState(1);
     const [tab, setTab] = useUrlTab({
-        values: [
-            "general",
-            "integrations",
-            "network",
-            "providers",
-            "jobs",
-            "backups",
-            "pro",
-            "users",
-            "activity",
-            "logs",
-            "about",
-        ],
+        values: APPLICATION_TABS.map(({ value }) => value),
         defaultValue: "general",
         queryKey: "tab",
     });
@@ -52,15 +42,21 @@ export const ApplicationContent = ({
 
     if (query.isPending || config.isPending)
         return (
-            <div className="flex size-full items-center justify-center">
-                <p role="status" className="flex flex-col items-center gap-3">
-                    <Spinner className="size-8 text-gray-500" weight={2} />
-
-                    <span className="text-base font-medium text-gray-500">
-                        Loading application settings…
-                    </span>
-                </p>
-            </div>
+            <WorkspaceContainer className="pt-0!">
+                <SettingsLoading
+                    label="Loading application settings…"
+                    tabs={APPLICATION_TABS.map(({ label }) => label)}
+                >
+                    <FieldsSample
+                        labels={[
+                            "Application name",
+                            "Application URL",
+                            "Date format",
+                            "Time format",
+                        ]}
+                    />
+                </SettingsLoading>
+            </WorkspaceContainer>
         );
 
     // Discard access to cached administrator data if either endpoint revokes access

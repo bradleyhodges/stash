@@ -1,9 +1,11 @@
-import { Spinner } from "@repo/design-system/components/spinner";
 import { createPrivateMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import { type ReactElement, Suspense } from "react";
+import { Loading } from "@/app/components/loading";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { TransactionsPage } from "@/app/components/wealth/transactions";
+import { FlowSummary } from "@/app/components/wealth/transactions/insights/summary";
+import { TransactionsTable } from "@/app/components/wealth/transactions/table";
 
 export const metadata: Metadata = createPrivateMetadata({
     title: "Transactions",
@@ -11,23 +13,21 @@ export const metadata: Metadata = createPrivateMetadata({
 
 /** Keep the workspace on the server while the filters and insights follow the browser URL. */
 const Page = (): ReactElement => (
-    <Suspense
-        fallback={
-            <p
-                className="flex min-h-64 w-full flex-col items-center justify-center gap-3 p-8"
-                role="status"
-            >
-                <Spinner className="size-4 text-primary" />
-                <span className="text-sm font-medium text-kumo-subtle">
-                    Loading transactions…
-                </span>
-            </p>
-        }
-    >
-        <Workspace title="Transactions">
+    <Workspace title="Transactions">
+        <Suspense
+            fallback={
+                <Loading label="Loading transactions…">
+                    <div className="space-y-6">
+                        <FlowSummary sample />
+
+                        <TransactionsTable sample />
+                    </div>
+                </Loading>
+            }
+        >
             <TransactionsPage />
-        </Workspace>
-    </Suspense>
+        </Suspense>
+    </Workspace>
 );
 
 export default Page;

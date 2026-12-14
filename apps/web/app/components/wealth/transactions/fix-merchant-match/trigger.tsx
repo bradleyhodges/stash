@@ -2,9 +2,20 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconBuildingStore } from "@tabler/icons-react";
-import { type JSX, useRef, useState } from "react";
+import {
+    type JSX,
+    lazy,
+    Suspense,
+    useRef,
+    useState,
+    useTransition,
+} from "react";
 import type { Transaction } from "@/lib/transactions/types";
-import { MerchantCorrection } from "./dialog";
+
+// Keep the report form, uploads and validation out of both transaction table layouts.
+const MerchantCorrection = lazy(async () => ({
+    default: (await import("./dialog")).MerchantCorrection,
+}));
 
 /** Shares a lazy correction dialog between the merchant details and transaction editor. */
 export const MerchantCorrectionAction = ({
@@ -14,6 +25,7 @@ export const MerchantCorrectionAction = ({
 }): JSX.Element => {
     const [open, setOpen] = useState(false);
     const action = useRef<HTMLButtonElement>(null);
+    const [opening, startOpening] = useTransition();
 
     return (
         <>
@@ -23,7 +35,8 @@ export const MerchantCorrectionAction = ({
                 variant={transaction.merchant ? "ghost" : "tertiary"}
                 className="hover:bg-primary/10 hover:text-primary hover:ring-primary/40"
                 icon={IconBuildingStore}
-                onClick={() => setOpen(true)}
+                loading={opening}
+                onClick={() => startOpening(() => setOpen(true))}
                 id="merchant"
             >
                 {transaction.merchantDetails
@@ -31,13 +44,19 @@ export const MerchantCorrectionAction = ({
                     : "Find or report a merchant"}
             </Button>
 
-            {open && (
-                <MerchantCorrection
-                    transaction={transaction}
-                    finalFocus={action}
-                    onClose={() => setOpen(false)}
-                />
-            )}
+            <Suspense
+                fallback={
+                    <span role="status">Opening merchant correction…</span>
+                }
+            >
+                {open && (
+                    <MerchantCorrection
+                        transaction={transaction}
+                        finalFocus={action}
+                        onClose={() => setOpen(false)}
+                    />
+                )}
+            </Suspense>
         </>
     );
 };

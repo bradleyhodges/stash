@@ -110,9 +110,12 @@ export const BudgetDialog = ({
         >
             {budget && !plan.data && (
                 <LoadState
+                    label="Loading budget details…"
                     error={plan.error}
                     retry={() => void plan.refetch()}
-                />
+                >
+                    <p className="text-sm">Budget details</p>
+                </LoadState>
             )}
 
             <Field

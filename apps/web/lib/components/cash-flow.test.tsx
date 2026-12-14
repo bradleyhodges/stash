@@ -13,7 +13,6 @@ import {
     it,
     vi,
 } from "vitest";
-
 import { TransactionInsights } from "../../app/components/wealth/transactions/insights";
 import { money } from "../wealth/format";
 
@@ -76,6 +75,29 @@ afterEach(async () => {
     container.remove();
 });
 describe("cash-flow chart states", () => {
+    it("measures the first report without starting the chart renderer", async () => {
+        mocks.flow.mockReturnValue({ isFetching: true });
+        await act(async () =>
+            root.render(<TransactionInsights filters={filters} />),
+        );
+
+        expect(container.querySelector("[skullet-status]")?.textContent).toBe(
+            "Loading cash flow…",
+        );
+        expect(
+            container.querySelector('[inert][aria-hidden="true"] dl'),
+        ).not.toBeNull();
+        expect(container.querySelector("[data-chart]")).toBeNull();
+
+        mocks.flow.mockReturnValue({ data: flow, isFetching: true });
+        await act(async () =>
+            root.render(<TransactionInsights filters={filters} />),
+        );
+
+        expect(container.querySelector("[skullet-status]")).toBeNull();
+        expect(container.querySelector("[data-chart]")).not.toBeNull();
+    });
+
     it.each(["AUD", "NZD", "USD"])(
         "formats %s amounts and coverage consistently in the transactions report",
         async (currency) => {

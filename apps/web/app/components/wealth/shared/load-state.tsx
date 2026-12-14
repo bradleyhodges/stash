@@ -2,9 +2,10 @@
 
 import { Button } from "@repo/design-system/components/button";
 import { IconRefresh } from "@tabler/icons-react";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
+import { Loading } from "../../loading";
+import { WorkspaceSample } from "../../loading/records";
 import { Notice } from "./notice";
-import { WorkspaceSkeleton } from "./workspace-skeleton";
 
 /** A failed background refresh must remain visible without discarding usable cached records. */
 export const RefreshNotice = ({
@@ -41,12 +42,17 @@ export const RefreshNotice = ({
     );
 };
 
+/** Show a retry on first-load failure, or measure the nearest panel's sample while waiting. */
 export const LoadState = ({
     error,
     retry,
+    label = "Loading your financial information…",
+    children,
 }: {
     error?: Error | null;
     retry: () => void;
+    label?: string;
+    children?: ReactNode;
 }): JSX.Element => {
     if (error)
         return (
@@ -65,5 +71,5 @@ export const LoadState = ({
             </div>
         );
 
-    return <WorkspaceSkeleton />;
+    return <Loading label={label}>{children ?? <WorkspaceSample />}</Loading>;
 };

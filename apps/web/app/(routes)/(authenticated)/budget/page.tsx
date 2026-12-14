@@ -6,12 +6,15 @@ import {
 import { createPrivateMetadata } from "@repo/seo/metadata";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
 import type { Metadata } from "next";
+import type { ReactElement } from "react";
+import { Loading } from "@/app/components/loading";
 import { BudgetItemsPanel } from "@/app/components/wealth/budget/items";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
     BudgetPlanContent,
     BudgetPlanProvider,
 } from "@/app/components/wealth/budget/plan-provider";
+import { BudgetOverviewSample } from "@/app/components/wealth/budget/sample";
 import { BudgetTabsAside } from "@/app/components/wealth/budget/tabs-aside";
 import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
@@ -20,7 +23,8 @@ import { requireWealthUser } from "@/lib/wealth/server";
 
 export const metadata: Metadata = createPrivateMetadata({ title: "Budget" });
 
-export default async function Page() {
+/** Share the authorised category icons across tabs while the selected plan loads. */
+const Page = async (): Promise<ReactElement> => {
     const categoryIcons = await readBudgetCategoryIcons(
         await requireWealthUser(),
     );
@@ -60,7 +64,13 @@ export default async function Page() {
                     </div>
 
                     <TabsContent value="overview" className="p-0">
-                        <BudgetPlanContent>
+                        <BudgetPlanContent
+                            fallback={
+                                <Loading label="Loading budget overview…">
+                                    <BudgetOverviewSample />
+                                </Loading>
+                            }
+                        >
                             <BudgetOverview categoryIcons={categoryIcons} />
                         </BudgetPlanContent>
                     </TabsContent>
@@ -70,4 +80,6 @@ export default async function Page() {
             </Workspace>
         </BudgetPlanProvider>
     );
-}
+};
+
+export default Page;

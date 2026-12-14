@@ -9,11 +9,9 @@ import { IconBomb } from "@tabler/icons-react";
 import type { JSX } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 import { EmptyState } from "../../shared/empty-state";
-import { RefreshNotice } from "../../shared/load-state";
+import { LoadState, RefreshNotice } from "../../shared/load-state";
 import { FlowCoverage } from "./coverage";
-import { FlowLoadState } from "./load-state";
-import { FlowSpending } from "./spent-on";
-import { FlowTotals } from "./totals";
+import { FlowSummary } from "./summary";
 
 /**
  * Validates the active transaction filters and renders cash-flow results only when the
@@ -59,10 +57,13 @@ export const TransactionInsights = ({
             )}
 
             {!flow ? (
-                <FlowLoadState
+                <LoadState
+                    label="Loading cash flow…"
                     error={query.error}
                     retry={() => void query.refetch()}
-                />
+                >
+                    <FlowSummary sample />
+                </LoadState>
             ) : !flow.count ? (
                 <>
                     <EmptyState
@@ -74,11 +75,7 @@ export const TransactionInsights = ({
                 </>
             ) : (
                 <div className="space-y-5" key={JSON.stringify(filters)}>
-                    <div className="grid items-start gap-6 lg:gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
-                        <FlowTotals flow={flow} />
-
-                        <FlowSpending flow={flow} />
-                    </div>
+                    <FlowSummary flow={flow} />
 
                     <FlowCoverage flow={flow} />
                 </div>

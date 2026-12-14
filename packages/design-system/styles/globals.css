@@ -102,7 +102,6 @@
     --max-w-vw: 100vw;
 
     /* Existing animations. */
-    --animate-skeleton: skeleton 2s -1s infinite linear;
     --animate-smooth-ping: smooth-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
     --animate-pulse-shadow: pulse-shadow var(--duration) ease-out infinite;
     --animate-shake: shake 0.4s ease-in-out;
@@ -111,12 +110,6 @@
     --animate-accordion-up: accordion-up 0.2s ease-out;
     --animate-spinner-part: spinner-part 2s linear infinite;
     --animate-spinner-line: spinner-line 1.5s ease-in-out infinite;
-
-    @keyframes skeleton {
-        to {
-            background-position: -200% 0;
-        }
-    }
 
     @keyframes smooth-ping {
         90%,

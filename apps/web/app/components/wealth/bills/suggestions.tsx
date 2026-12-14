@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from "react";
+import { RecordsSample } from "@/app/components/loading/records";
 import type { useSuggestions } from "@/lib/transactions/client";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { AccountLabel } from "../shared/account-label";
@@ -20,9 +21,12 @@ export const BillsSuggestions = ({
         <SectionContent>
             {!query.data ? (
                 <LoadState
+                    label="Loading bill suggestions…"
                     error={query.error}
                     retry={() => void query.refetch()}
-                />
+                >
+                    <RecordsSample />
+                </LoadState>
             ) : (
                 <>
                     {query.data.suggestions.length ? (
