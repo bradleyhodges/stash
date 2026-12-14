@@ -78,6 +78,7 @@
         "@ui-sdk/core",
         "@ui-sdk/react"
     ],
+    "ignoreUnresolved": ["apps/server.bin/sentry"],
     "ignoreWorkspaces": [
         "apps/docs!",
         "docker",
@@ -121,7 +122,8 @@
                 "src/**/*.{ts,tsx}!",
                 "scripts/**/*.mjs",
                 "tests/**/*.{ts,mjs}"
-            ]
+            ],
+            "ignoreDependencies": ["sentry"]
         },
         "apps/web": {
             "entry": [
@@ -153,8 +155,7 @@
                 "lib/*.{ts,tsx}",
                 "lib/**/*.{ts,tsx}",
                 "providers/*.{ts,tsx}"
-            ],
-            "ignore": ["sounds/picker.html"]
+            ]
         },
         "packages/auth": {
             "entry": ["tests/*.test.{cjs,ts}"]
