@@ -1,5 +1,26 @@
-import { type IconLibraryName, iconLibraries } from "shadcn/icons";
+import {
+    type IconLibraryName,
+    iconLibraries,
+    parseImportTemplate,
+} from "shadcn/icons";
 
+const PLACEHOLDER = /<IconPlaceholder\b([\s\S]*?)\/>/g;
+const SELECTOR = /\s+(\w+)\s*=\s*(['"])([A-Za-z_]\w*)\2/g;
+const NAMED_IMPORT =
+    /^[ \t]*import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["'];?/gm;
+const IMPORT_LINE =
+    /^[ \t]*import\s+(?:(?:[\w$*, \t]+)?(?:\{[^}]*\})?\s*from\s*)?["'][^"']+["'][^\r\n]*/gm;
+
+/**
+ * Converts self-closing registry placeholders with quoted icon names into JSX.
+ * Other props, including JSX expressions and spreads, retain their source text.
+ * Import cleanup is limited to plain named imports in the generated preview.
+ *
+ * @param code - Registry source with one import declaration per line.
+ * @param libraryName - Icon library selected for the preview.
+ *
+ * @returns The converted source, leaving unsupported placeholders intact.
+ */
 export const transformIcons = (
     code: string,
     libraryName: IconLibraryName,
@@ -7,177 +28,127 @@ export const transformIcons = (
     const library = iconLibraries[libraryName];
     if (!library) return code;
 
-    const iconPlaceholderRegex = /<IconPlaceholder\s+([^>]+)\/>/g;
     const usedIcons = new Set<string>();
     const replacedIcons = new Set<string>();
 
-    let transformedCode = code.replace(
-        iconPlaceholderRegex,
-        (match, attrs: string) => {
-            const attributes: Record<string, string> = {};
-            const attrRegex =
-                /([a-zA-Z0-9-]+)="([^"]+)"|([a-zA-Z0-9-]+)={([^}]+)}/gi;
-            let iconName = "";
-            const currentReplacedIcons: string[] = [];
+    // Remove only the library selectors of placeholders we can actually convert
+    let preview = code.replace(PLACEHOLDER, (match, attrs: string) => {
+        const selectors = new Map<string, string>();
+        const props = attrs.replace(
+            SELECTOR,
+            (attr, key: string, _, name: string) => {
+                if (!Object.hasOwn(iconLibraries, key)) return attr;
 
-            for (const attrMatch of attrs.matchAll(attrRegex)) {
-                const name = attrMatch[1] || attrMatch[3];
-                const value = attrMatch[2] || attrMatch[4];
+                selectors.set(key, name);
+                return "";
+            },
+        );
 
-                if (name === libraryName) {
-                    iconName = value;
-                } else if (["tabler"].includes(name)) {
-                    currentReplacedIcons.push(value);
-                } else {
-                    attributes[name] = value;
-                }
-            }
+        const name = selectors.get(libraryName);
+        if (!name) return match;
 
-            if (!iconName) return match;
+        usedIcons.add(name);
 
-            usedIcons.add(iconName);
-            for (const icon of currentReplacedIcons) {
-                replacedIcons.add(icon);
-            }
+        const tabler = selectors.get("tabler");
+        if (tabler && libraryName !== "tabler") replacedIcons.add(tabler);
 
-            const otherAttrs = Object.entries(attributes)
-                .map(([name, value]) => `${name}="${value}"`)
-                .join(" ");
+        // A caller-supplied stroke overrides the default on some library templates
+        const usage = library.usage.replaceAll("ICON", name);
+        const element = /\bstrokeWidth\s*=/.test(props)
+            ? usage.replace(" strokeWidth={2}", "")
+            : usage;
 
-            let usage = library.usage.replace(/ICON/g, iconName);
-            if (otherAttrs) {
-                if (usage.includes("/>")) {
-                    usage = usage.replace(/\/>/, ` ${otherAttrs} />`);
-                } else if (usage.includes(">")) {
-                    usage = usage.replace(/>/, ` ${otherAttrs}>`);
-                }
-            }
+        return element.replace(/\s*\/>$/, () =>
+            props.trim() ? ` ${props.trim()} />` : " />",
+        );
+    });
 
-            return usage;
-        },
-    );
+    if (!usedIcons.size) return code;
 
-    // Remove imports of replaced icons if they are no longer used
-    if (replacedIcons.size > 0) {
-        for (const icon of replacedIcons) {
-            // Check if the icon is still used in the code (not as part of an import)
-            // This is a simple check: look for the icon name not followed by " from" or in an import block
-            const isUsed = new RegExp(
-                `(?<!import\\s+\\{.*)\\b${icon}\\b(?!.*from\\s+['"])`,
-                "s",
-            ).test(transformedCode);
+    // Count references outside imports so other JSX and unconverted placeholders keep their bindings
+    const references = new Set(preview.replace(IMPORT_LINE, "").match(/\w+/g));
+    if (!references.has("IconPlaceholder"))
+        preview = removeNamedImport(preview, "IconPlaceholder");
 
-            if (!isUsed) {
-                // Remove from named imports: { ..., Icon, ... } -> { ..., ... }
-                // 1. { Icon } -> removed completely if it was the only one
-                // 2. { Icon, Other } -> { Other }
-                // 3. { Other, Icon } -> { Other }
-
-                // This is tricky with regex, let's do a multi-step approach
-                const importRegex = new RegExp(
-                    `import\\s+{[^}]*\\b${icon}\\b[^}]*}\\s+from\\s+['"][^'"]+['"];?\\n?`,
-                    "g",
-                );
-                transformedCode = transformedCode.replace(
-                    importRegex,
-                    (match) => {
-                        // Extract the part inside { }
-                        const namedMatch = match.match(/{([^}]+)}/);
-                        if (!namedMatch) return match;
-
-                        const names = namedMatch[1]
-                            .split(",")
-                            .map((n) => n.trim())
-                            .filter((n) => n !== icon && n !== "");
-                        if (names.length === 0) {
-                            return ""; // Remove whole line
-                        }
-                        return match.replace(
-                            namedMatch[1],
-                            ` ${names.join(", ")} `,
-                        );
-                    },
-                );
-            }
-        }
-    }
-
-    if (usedIcons.size > 0) {
-        // Remove IconPlaceholder import only when preview code actually converted
-        // placeholders into concrete icons. Raw registry source remains unchanged.
-        transformedCode = removeNamedImport(transformedCode, "IconPlaceholder");
-
-        const iconsArray = Array.from(usedIcons).sort();
-        const iconsList = iconsArray.join(", ");
-
-        // Use the import template from libraries.ts
-        const importStatement = `${library.import.replace(/ICON/g, iconsList)}\n`;
-
-        // Insert imports after the last existing import, or after "use client", or at the top
-        const lastImportIndex = transformedCode.lastIndexOf("import ");
-        const useClientIndex = transformedCode.indexOf('"use client"');
-        const useClientSingleIndex = transformedCode.indexOf("'use client'");
-
-        if (lastImportIndex !== -1) {
-            // Find the end of the import statement (it might be multi-line)
-            const searchSpace = transformedCode.slice(lastImportIndex);
-            const importEndMatch = searchSpace.match(
-                /from\s+["'][^"']+["'];?\n?|import\s+["'][^"']+["'];?\n?/,
+    for (const icon of replacedIcons)
+        if (!references.has(icon))
+            preview = removeNamedImport(
+                preview,
+                icon,
+                iconLibraries.tabler.export,
             );
 
-            const endOfLastImport = importEndMatch
-                ? lastImportIndex +
-                  importEndMatch.index! +
-                  importEndMatch[0].length
-                : transformedCode.indexOf("\n", lastImportIndex) + 1;
+    // Honour the library's template, including any supporting component imports
+    const imports: string[] = [];
+    for (const { moduleSpecifier, namedImports } of parseImportTemplate(
+        library.import,
+    )) {
+        const existing = new Set<string>();
 
-            transformedCode =
-                transformedCode.slice(0, endOfLastImport) +
-                importStatement +
-                transformedCode.slice(endOfLastImport);
-        } else if (useClientIndex !== -1 || useClientSingleIndex !== -1) {
-            const index =
-                useClientIndex !== -1 ? useClientIndex : useClientSingleIndex;
-            const endOfUseClient = transformedCode.indexOf("\n", index) + 1;
-            transformedCode =
-                transformedCode.slice(0, endOfUseClient) +
-                "\n" +
-                importStatement +
-                transformedCode.slice(endOfUseClient);
-        } else {
-            transformedCode = importStatement + transformedCode;
+        for (const [, names, source] of preview.matchAll(NAMED_IMPORT)) {
+            if (source !== moduleSpecifier) continue;
+
+            for (const name of names.split(",")) existing.add(name.trim());
         }
+
+        const missing = namedImports
+            .flatMap((name) =>
+                name === "ICON" ? [...usedIcons].sort() : [name],
+            )
+            .filter((name) => !existing.has(name));
+
+        if (missing.length)
+            imports.push(
+                `import { ${missing.join(", ")} } from '${moduleSpecifier}'`,
+            );
     }
 
-    // Final cleanup: remove triple newlines and trim
-    return `${transformedCode.replace(/\n{3,}/g, "\n\n").trim()}\n`;
+    // Include trailing comments in the preceding line before inserting any new declarations
+    if (imports.length) {
+        const last =
+            [...preview.matchAll(IMPORT_LINE)].at(-1) ??
+            /^["']use client["'][^\r\n]*/m.exec(preview);
+        const offset = last ? last.index + last[0].length : 0;
+
+        preview = [
+            preview.slice(0, offset),
+            ...imports,
+            preview.slice(offset).trimStart(),
+        ]
+            .filter(Boolean)
+            .join("\n");
+    }
+
+    return `${preview.trim()}\n`;
 };
 
-function removeNamedImport(code: string, identifier: string) {
-    const importRegex = new RegExp(
-        `import\\s+{[^}]*\\b${identifier}\\b[^}]*}\\s+from\\s+['"][^'"]+['"];?\\n?`,
-        "g",
-    );
+/**
+ * Removes an unaliased named binding once the caller has ruled out remaining uses.
+ * Other specifiers, including aliases, stay attached to their original module.
+ *
+ * @param code - Preview source containing plain named imports.
+ * @param identifier - Local name known to be unused.
+ * @param moduleName - Optional restriction to the originating icon library.
+ *
+ * @returns Source without the binding or its now-empty declaration.
+ */
+const removeNamedImport = (
+    code: string,
+    identifier: string,
+    moduleName?: string,
+): string =>
+    code.replace(NAMED_IMPORT, (match, names: string, source: string) => {
+        if (moduleName && source !== moduleName) return match;
 
-    return code.replace(importRegex, (match) => {
-        const namedMatch = match.match(/{([^}]+)}/);
-        if (!namedMatch) {
-            return match;
-        }
-
-        const names = namedMatch[1]
+        const bindings = names
             .split(",")
             .map((name) => name.trim())
-            .filter((name) => {
-                return (
-                    name !== identifier && !name.startsWith(`${identifier} as `)
-                );
-            });
+            .filter(Boolean);
+        if (!bindings.includes(identifier)) return match;
 
-        if (names.length === 0) {
-            return "";
-        }
+        const remaining = bindings.filter((name) => name !== identifier);
 
-        return match.replace(namedMatch[1], ` ${names.join(", ")} `);
+        return remaining.length
+            ? match.replace(names, ` ${remaining.join(", ")} `)
+            : "";
     });
-}

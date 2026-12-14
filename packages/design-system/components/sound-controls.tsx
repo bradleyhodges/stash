@@ -3,7 +3,7 @@
 import type { SliderRootCommitEventDetails } from "@base-ui/react/slider";
 import { IconVolume, IconVolume3 } from "@tabler/icons-react";
 import { cn } from "cn";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId } from "react";
 import { setSoundEnabled, setSoundVolume } from "../sounds";
 import { useSoundSettings } from "../sounds/use-sound-settings";
 import { Label } from "./label";
@@ -48,6 +48,7 @@ type SoundControlsProps<T extends React.ElementType | undefined> = {
     };
 } & React.ComponentProps<T extends React.ElementType ? T : typeof Fragment>;
 
+/** Keeps the mute switch and volume percentage in sync with the shared player. */
 export const SoundControls = <T extends React.ElementType>({
     as = "div",
     onSoundEnabledChange,
@@ -55,9 +56,9 @@ export const SoundControls = <T extends React.ElementType>({
     switchProps,
     sliderProps,
     ...props
-}: SoundControlsProps<T>) => {
+}: SoundControlsProps<T>): React.ReactElement => {
     const { enabled, volume } = useSoundSettings();
-    const [volumeValue, setVolumeValue] = useState(volume);
+    const volumePercent = Math.round(volume * 100);
     const switchId = useId();
     const sliderId = useId();
 
@@ -67,10 +68,7 @@ export const SoundControls = <T extends React.ElementType>({
      * @param checked - The checked state of the checkbox
      */
     const handleSoundEnabledChange = (checked: boolean) => {
-        // Prevent the default behavior of the checkbox
         setSoundEnabled(checked);
-
-        // Call the onSoundEnabledChange callback
         onSoundEnabledChange(checked);
     };
 
@@ -83,15 +81,11 @@ export const SoundControls = <T extends React.ElementType>({
         value: number | readonly number[],
         _eventDetails: SliderRootCommitEventDetails,
     ) => {
-        // Get the volume value
-        const volume = typeof value === "number" ? value : value[0];
+        // The slider displays a percentage while the player accepts a gain from 0 to 1
+        const gain = (typeof value === "number" ? value : value[0]) / 100;
 
-        // Set the volume value in the state and the sound volume
-        setVolumeValue(volume);
-        setSoundVolume(volume / 100);
-
-        // Call the onSoundVolumeChange callback
-        onSoundVolumeChange(volume / 100);
+        setSoundVolume(gain);
+        onSoundVolumeChange(gain);
     };
 
     const Component = as ?? Fragment;
@@ -157,7 +151,7 @@ export const SoundControls = <T extends React.ElementType>({
                             props.classNames?.slider?.label?.output,
                         )}
                     >
-                        {volumeValue}
+                        {volumePercent}%
                     </output>
                 </div>
 
@@ -177,7 +171,7 @@ export const SoundControls = <T extends React.ElementType>({
                     />
                     <Slider
                         onValueChange={handleSoundVolumeChange}
-                        value={[Math.round(volumeValue * 100)]}
+                        value={[volumePercent]}
                         min={0}
                         max={100}
                         step={1}

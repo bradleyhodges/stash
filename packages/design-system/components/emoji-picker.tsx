@@ -1863,10 +1863,13 @@ export function EmojiPicker(props: EmojiPickerProps) {
         resetRef.current = () => commitValues(initialValues);
     });
 
-    /* Listens on the field's own root and asks for its form at reset time, so a
-     `form` attribute is honoured. The restore waits a task, like a native
-     reset's default action, because any listener may still cancel it. */
+    // Keep the native reset target independent of the current submission value
     const hasField = !!name || required;
+    const fieldValue = values.join(",");
+    const fieldDefault =
+        props.value === undefined ? initialValues.join(",") : fieldValue;
+
+    // Native reset restores the field immediately. Sync the picker after all listeners can cancel
     useEffect(() => {
         const root = fieldRef.current?.getRootNode();
         if (!root) return;
@@ -1900,6 +1903,8 @@ export function EmojiPicker(props: EmojiPickerProps) {
                 <input
                     ref={(node) => {
                         fieldRef.current = node;
+                        if (node) node.value = fieldValue;
+
                         assignRef(inputRef, node);
                     }}
                     type="text"
@@ -1907,8 +1912,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
                     form={form}
                     required={required}
                     disabled={disabled}
-                    value={values.join(",")}
-                    onChange={() => {}}
+                    defaultValue={fieldDefault}
                     tabIndex={-1}
                     aria-hidden="true"
                     data-slot="emoji-picker-field"
@@ -2112,8 +2116,8 @@ export function EmojiPickerTrigger({
         );
 
     return (
-        <PopoverTrigger>
-            <Button {...buttonProps}>{content}</Button>
+        <PopoverTrigger id={context.id} render={<Button {...buttonProps} />}>
+            {content}
         </PopoverTrigger>
     );
 }
@@ -2158,24 +2162,12 @@ export function EmojiPickerContent({
     ...props
 }: EmojiPickerContentProps) {
     const context = useEmojiPickerContext("EmojiPickerContent");
-    /* Radix takes the open and close focus targets through its auto-focus
-     events, prevented when the picker moves focus itself. */
-    const focusProps = {
-        onOpenAutoFocus: (event: Event) => {
-            const target = openFocusTarget(context);
-            if (target === true) return;
-            event.preventDefault();
-            target.focus({ preventScroll: true });
-        },
-        onCloseAutoFocus: (event: Event) => {
-            if (!returnFocus?.current) return;
-            event.preventDefault();
-            returnFocus.current.focus();
-        },
-    };
+
     return (
         <PopoverContent
             align={align}
+            initialFocus={() => openFocusTarget(context)}
+            finalFocus={returnFocus}
             aria-labelledby={context.labelledBy}
             aria-label={
                 context.labelledBy
@@ -2216,7 +2208,6 @@ export function EmojiPickerContent({
                     last?.focus();
                 }
             }}
-            {...focusProps}
             {...props}
         >
             <SurfaceContext.Provider value="popup">
@@ -2493,11 +2484,10 @@ export function EmojiPickerSkinTone({
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger>
-                <Button {...buttonProps}>
-                    <ToneGlyph tone={tone} />
-                </Button>
+            <DropdownMenuTrigger render={<Button {...buttonProps} />}>
+                <ToneGlyph tone={tone} />
             </DropdownMenuTrigger>
+
             <DropdownMenuContent align="end" className="min-w-40">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>{labels.skinTone}</DropdownMenuLabel>
@@ -2968,10 +2958,10 @@ export function EmojiPickerList({
                                                                 at,
                                                             )}
                                                             role="option"
+                                                            tabIndex={-1}
                                                             aria-label={functions.formatLabel(
                                                                 emoji.label,
                                                             )}
-                                                            tabIndex={0}
                                                             aria-selected={
                                                                 context.valueMode
                                                                     ? isSelected

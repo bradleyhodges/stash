@@ -45,7 +45,7 @@ export const getSoundSettings = (): SoundSettings => {
 export const setSoundEnabled = (enabled: boolean): void => {
     if (typeof window === "undefined" || typeof enabled !== "boolean") return;
 
-    update({ ...getSoundSettings(), enabled }, true);
+    saveSettings({ enabled });
 };
 
 /**
@@ -56,10 +56,7 @@ export const setSoundEnabled = (enabled: boolean): void => {
 export const setSoundVolume = (volume: number): void => {
     if (typeof window === "undefined" || !Number.isFinite(volume)) return;
 
-    update(
-        { ...getSoundSettings(), volume: Math.max(0, Math.min(1, volume)) },
-        true,
-    );
+    saveSettings({ volume: Math.max(0, Math.min(1, volume)) });
 };
 
 /**
@@ -76,7 +73,7 @@ export const subscribeSoundSettings = (notify: () => void): (() => void) => {
         window.addEventListener("storage", onStorage);
 
         // Refresh from other tabs unless this tab has unsaved preferences
-        if (current && !memoryOnly) update(readSettings(), false);
+        if (current && !memoryOnly) update(readSettings());
     }
 
     subscribers.add(notify);
@@ -93,7 +90,7 @@ export const subscribeSoundSettings = (notify: () => void): (() => void) => {
 /**
  * Validates each stored preference independently to preserve valid fields.
  *
- * @returns A frozen snapshot or the defaults if storage is unavailable.
+ * @returns A frozen snapshot or the last available settings if storage is blocked.
  */
 const readSettings = (): SoundSettings => {
     try {
@@ -121,31 +118,28 @@ const readSettings = (): SoundSettings => {
     } catch (error) {
         // Report the failure category without exposing malformed storage contents
         console.debug(
-            "Using default sound settings.",
+            "Could not read sound settings.",
             error instanceof Error ? error.name : "Unknown storage error",
         );
 
-        return DEFAULT_SETTINGS;
+        return current ?? DEFAULT_SETTINGS;
     }
 };
 
 /**
- * Publishes a new snapshot only when a preference has changed.
+ * Merges a local edit with preferences written before the latest storage event.
  *
- * @param next - The validated settings to share with subscribers.
- * @param persist - True for local changes and false for updates from other tabs.
+ * @param change - The preference that the user adjusted in this tab.
  */
-const update = (next: SoundSettings, persist: boolean): void => {
-    const previous = getSoundSettings();
-    if (previous.enabled === next.enabled && previous.volume === next.volume)
-        return;
+const saveSettings = (change: Partial<SoundSettings>): void => {
+    // A blocked write leaves this tab's only up-to-date copy in memory
+    const latest = memoryOnly ? getSoundSettings() : readSettings();
+    const next = { ...latest, ...change };
 
-    // Keep the new preference available even when the browser blocks the write
-    current = Object.freeze(next);
-
-    if (persist) {
+    // Compare against storage even when the requested value matches this tab's cache
+    if (latest.enabled !== next.enabled || latest.volume !== next.volume) {
         try {
-            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
             memoryOnly = false;
         } catch (error) {
             memoryOnly = true;
@@ -153,7 +147,21 @@ const update = (next: SoundSettings, persist: boolean): void => {
         }
     }
 
+    update(next);
+};
+
+/**
+ * Publishes a new snapshot only when a preference has changed.
+ *
+ * @param next - The validated settings to share with subscribers.
+ */
+const update = (next: SoundSettings): void => {
+    if (current?.enabled === next.enabled && current.volume === next.volume)
+        return;
+
     // Notify the player and controls after the new snapshot is ready to read
+    current = Object.freeze(next);
+
     for (const notify of subscribers) notify();
 };
 
@@ -165,5 +173,5 @@ const update = (next: SoundSettings, persist: boolean): void => {
 const onStorage = (event: StorageEvent): void => {
     if (event.key !== STORAGE_KEY && event.key !== null) return;
 
-    update(readSettings(), false);
+    if (!memoryOnly) update(readSettings());
 };

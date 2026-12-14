@@ -624,8 +624,11 @@ function readChannels(
         };
     }
     if (name === "color") {
+        // Only registered colour spaces have a decoder for these channels
+        if (parts.length !== 4 || !Object.hasOwn(RGB_SPACES, parts[0]))
+            return null;
+
         const target = RGB_SPACES[parts[0]];
-        if (!target || parts.length !== 4) return null;
         const values = parts.slice(1).map((part) => readNumber(part, 1));
         if (values.some((value) => value === null)) return null;
         const channels = values as Triple;
@@ -748,8 +751,10 @@ export function formatColor(
     format: ColorPickerFormat,
 ): string {
     const alpha = clamp(color.alpha, 0, 1);
-    /* Decided on the rounded alpha, so 0.996 writes no "/ 1" tail. */
-    const tail = fixed(alpha, 2) !== "1" ? ` / ${fixed(alpha, 2)}` : "";
+
+    // Three decimal places distinguish every eight-bit alpha value
+    const tail = alpha === 1 ? "" : ` / ${fixed(alpha, 3)}`;
+
     if (format === "hex" || format === "rgb") {
         const rgb = toRgb(color).map((channel) =>
             Math.round(clamp(channel, 0, 255)),
@@ -1343,10 +1348,15 @@ export function ColorPicker({
         resetRef.current = () => context.change(parseColor(initialValue));
     });
 
-    /* Listens on the field's own root and asks for its form at reset time, so a
-     `form` attribute is honoured. The restore waits a task, like a native
-     reset's default action, because any listener may still cancel it. */
+    // Keep the native reset target independent of the current submission value
     const hasField = !!name || required;
+    const fieldValue = color ? formatColor(color, format) : "";
+    const fieldDefault =
+        value === undefined && editable
+            ? (canonical(initialValue) ?? "")
+            : fieldValue;
+
+    // Native reset restores the field immediately. Sync the picker after all listeners can cancel
     useEffect(() => {
         const root = fieldRef.current?.getRootNode();
         if (!root) return;
@@ -1386,6 +1396,8 @@ export function ColorPicker({
                 <input
                     ref={(node) => {
                         fieldRef.current = node;
+                        if (node) node.value = fieldValue;
+
                         assignRef(inputRef, node);
                     }}
                     type="text"
@@ -1393,8 +1405,7 @@ export function ColorPicker({
                     form={form}
                     required={required && !readOnly}
                     disabled={disabled}
-                    value={color ? formatColor(color, format) : ""}
-                    onChange={() => {}}
+                    defaultValue={fieldDefault}
                     tabIndex={-1}
                     aria-hidden="true"
                     data-slot="color-picker-field"
@@ -2883,6 +2894,7 @@ export function ColorPickerSwatches({
     children,
     onKeyDown,
     onFocus,
+    onMouseDown,
     ...props
 }: ColorPickerSwatchesProps) {
     const context = useColorPickerContext("ColorPickerSwatches");
@@ -2918,18 +2930,28 @@ export function ColorPickerSwatches({
                 onFocus={(event) => {
                     onFocus?.(event);
                     if (event.target !== event.currentTarget) return;
-                    const found = activeId
-                        ? event.currentTarget.ownerDocument.getElementById(
-                              activeId,
-                          )
-                        : null;
-                    if (!found) {
-                        const selected =
-                            event.currentTarget.querySelector<HTMLElement>(
-                                `${OPTION_SELECTOR}[aria-selected="true"]`,
-                            );
-                        setActiveId(selected?.id ?? null);
-                    }
+
+                    // Each entry starts at the selected colour or the first enabled option
+                    const list = options();
+                    const selected = list.find(
+                        (option) =>
+                            option.getAttribute("aria-selected") === "true",
+                    );
+
+                    setActiveId((selected ?? list[0])?.id ?? null);
+                }}
+                onMouseDown={(event) => {
+                    onMouseDown?.(event);
+                    if (
+                        event.defaultPrevented ||
+                        context.disabled ||
+                        event.button !== 0
+                    )
+                        return;
+
+                    // Keep arrow navigation on the listbox after a pointer selection
+                    event.preventDefault();
+                    event.currentTarget.focus({ preventScroll: true });
                 }}
                 onKeyDown={(event) => {
                     onKeyDown?.(event);
@@ -3031,10 +3053,11 @@ export function ColorPickerSwatchItem({
     const inactive = disabled || !color;
 
     return (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: The reui component does not support key events.
+        // biome-ignore lint/a11y/useKeyWithClickEvents: The listbox handles selection via aria-activedescendant.
         <div
             id={id}
             role="option"
+            tabIndex={-1}
             aria-selected={selected}
             aria-disabled={inactive || undefined}
             aria-label={
@@ -3064,7 +3087,6 @@ export function ColorPickerSwatchItem({
                 swatches.setActiveId(id);
                 context.change(color);
             }}
-            tabIndex={0}
             {...props}
         >
             {selected && <IconCheck aria-hidden="true" />}

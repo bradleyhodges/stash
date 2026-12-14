@@ -60,6 +60,10 @@ export const schedule = (
     const baseTime = startTime ?? context.currentTime;
 
     for (const note of notes) {
+        // Web Audio converts peaks to float32 and rejects zero in exponential ramps
+        const peak = Math.fround(note.gain * gain);
+        if (peak <= 0) continue;
+
         // Convert the preset's millisecond offsets to absolute audio clock times
         const start = baseTime + (note.at ?? 0) / 1000;
         const duration = note.ms / 1000;
@@ -67,7 +71,6 @@ export const schedule = (
 
         // Leave at least 40% of the note for the decay back to silence
         const envelope = context.createGain();
-        const peak = note.gain * gain;
         const attack = Math.min((note.atk ?? 4) / 1000, duration * 0.6);
 
         envelope.gain.setValueAtTime(FLOOR, start);

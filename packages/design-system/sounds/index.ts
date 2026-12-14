@@ -15,6 +15,7 @@ export { SOUND_NAMES as soundNames, SOUNDS as sounds };
 
 const MAX_VOICES = 8;
 const MAX_DELAY_MS = 300;
+const MAX_WAKE_MS = 1000;
 const DEFAULT_GAP_MS = 24;
 const MAX_GAIN = 3;
 
@@ -288,7 +289,7 @@ const wake = async (active: Player): Promise<void> => {
 
     active.wakingFromGesture = gesture;
 
-    // Some browsers leave resume pending indefinitely when playback is blocked
+    // Bound the device wait separately so replacement cues retain their own freshness check
     const timer = window.setTimeout(() => {
         if (player !== active || active.wakeTimer !== timer) return;
 
@@ -296,7 +297,7 @@ const wake = async (active: Player): Promise<void> => {
         active.wakeTimer = undefined;
 
         if (active.context.state !== "running") disposeSounds();
-    }, MAX_DELAY_MS);
+    }, MAX_WAKE_MS);
 
     active.wakeTimer = timer;
 
@@ -341,12 +342,6 @@ const play = (active: Player, cue: Cue): void => {
     const last = active.lastPlayed.get(cue.name);
     if (last !== undefined && now - last < cue.gap) return;
 
-    // Set iteration follows insertion order, so the oldest voice fades first
-    if (active.voices.size >= MAX_VOICES) {
-        const oldest = active.voices.values().next().value;
-        if (oldest) stopVoice(active, oldest);
-    }
-
     // Route every layer through one bus so the whole cue can fade together
     const { context } = active;
     const bus = context.createGain();
@@ -360,6 +355,18 @@ const play = (active: Player, cue: Cue): void => {
         cue.pitch,
         cue.gain,
     );
+
+    // Silent layers must neither displace another voice nor suppress a subsequent cue
+    if (sources.length === 0) {
+        bus.disconnect();
+        return;
+    }
+
+    // Set iteration follows insertion order, so the oldest voice fades first
+    if (active.voices.size >= MAX_VOICES) {
+        const oldest = active.voices.values().next().value;
+        if (oldest) stopVoice(active, oldest);
+    }
 
     // Count a play only after the sources have been scheduled successfully
     const voice: Voice = { bus, sources };

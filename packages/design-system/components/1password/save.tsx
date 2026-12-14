@@ -1,7 +1,8 @@
 "use client";
 
-import type { SaveRequest } from "@1password/save-button";
+import type { OPItemType, SaveRequest } from "@1password/save-button";
 import { useEffect, useState } from "react";
+import type {} from "./onepassword";
 
 export interface SaveField {
     autocomplete: string;
@@ -9,7 +10,7 @@ export interface SaveField {
 }
 
 export interface SaveIn1PasswordButtonProps {
-    type: "login" | "credit-card" | "crypto-wallet";
+    type: OPItemType;
     saveRequest: SaveRequest;
     theme?: "light" | "dark";
     color?: "blue" | "black" | "white";
@@ -17,6 +18,13 @@ export interface SaveIn1PasswordButtonProps {
     lang?: string;
 }
 
+interface PreparedButton {
+    request: SaveRequest;
+    value?: string;
+    activate?: () => void;
+}
+
+/** Mounts a fresh vendor button for each request and activates it after it connects. */
 export const SaveIn1PasswordButton = ({
     type,
     saveRequest,
@@ -25,52 +33,48 @@ export const SaveIn1PasswordButton = ({
     padding = "normal",
     lang,
 }: SaveIn1PasswordButtonProps): React.ReactNode => {
-    const [encodedValue, setEncodedValue] = useState<string | undefined>(
-        undefined,
-    );
+    const [button, setButton] = useState<PreparedButton>();
 
     useEffect(() => {
-        // Set the component as mounted on first render
         let isMounted = true;
 
-        /**
-         * Initialises the 1Password save button.
-         *
-         * @returns {Promise<void>}
-         */
-        const initButton = async (): Promise<void> => {
-            // Dynamically import on the client to avoid Next.js SSR issues
-            const { encodeOPSaveRequest, activateOPButton } = await import(
-                "@1password/save-button"
-            );
+        // Register the browser-only element before exposing the request to it
+        void import("@1password/save-button")
+            .then(({ encodeOPSaveRequest, activateOPButton }) => {
+                if (!isMounted) return;
 
-            // If the component is unmounted, do not proceed
-            if (!isMounted) return;
+                setButton({
+                    request: saveRequest,
+                    value: encodeOPSaveRequest(saveRequest),
+                    activate: activateOPButton,
+                });
+            })
+            .catch(() => {
+                // Report the failure without logging any part of the save request
+                if (isMounted) setButton({ request: saveRequest });
+            });
 
-            // Encode the save request
-            const encoded = encodeOPSaveRequest(saveRequest);
-            setEncodedValue(encoded);
-
-            // Required for SPAs / Next.js client routing so the 1Password extension enables the button
-            requestAnimationFrame(() => activateOPButton());
-        };
-
-        // Initialise the 1Password save button
-        initButton();
-
-        // Set the component as unmounted on unmount
         return () => {
             isMounted = false;
         };
     }, [saveRequest]);
 
-    // If the encoded value is not set, do not render the component
-    if (!encodedValue) return null;
+    // The extension scans the DOM when notified, so wait for the element to commit
+    useEffect(() => {
+        if (button?.request === saveRequest && button.value)
+            button.activate?.();
+    }, [button, saveRequest, type]);
+
+    // The vendor reads the request only when connected. Retire the old element while preparing its replacement
+    if (button?.request !== saveRequest) return null;
+    if (!button.value)
+        return <span role="status">Save in 1Password is unavailable.</span>;
 
     return (
         <onepassword-save-button
+            key={type}
             data-onepassword-type={type}
-            value={encodedValue}
+            value={button.value}
             data-theme={theme}
             class={color === "blue" ? undefined : color}
             padding={padding}

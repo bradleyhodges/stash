@@ -120,6 +120,8 @@ export interface KumoButtonVariantsProps {
      * - `"sm"` — Small for secondary actions
      * - `"base"` — Default size
      * - `"lg"` — Large for primary CTAs
+     * - `"icon"` — Standard icon button
+     * - `"icon-sm"` — Compact icon button
      * @default "base"
      */
     size?: KumoButtonSize;
@@ -142,7 +144,11 @@ export const buttonVariants = ({
     size = KUMO_BUTTON_DEFAULT_VARIANTS.size,
     shape = KUMO_BUTTON_DEFAULT_VARIANTS.shape,
 }: KumoButtonVariantsProps = {}): string => {
-    const isCompactShape = shape === "square" || shape === "circle";
+    // Icon sizes already set both dimensions, including on square and circle buttons
+    const needsCompactSize =
+        (shape === "square" || shape === "circle") &&
+        size !== "icon" &&
+        size !== "icon-sm";
 
     return cn(
         // Apply shared layout and focus styles before the selected variants
@@ -166,7 +172,7 @@ export const buttonVariants = ({
             shape,
             KUMO_BUTTON_DEFAULT_VARIANTS.shape,
         ).classes,
-        isCompactShape &&
+        needsCompactSize &&
             resolveVariant(
                 KUMO_BUTTON_VARIANTS.compactSize,
                 size,

@@ -1,93 +1,50 @@
 "use client";
 
-import {
-    createReactComponent,
-    type IconNode,
-    type IconProps,
-    type TablerIcon,
-} from "@tabler/icons-react";
+import type { IconNode, IconProps, TablerIcon } from "@tabler/icons-react";
+import dynamicImports from "@tabler/icons-react/dynamic-imports";
 import { type JSX, Suspense, use } from "react";
 
-type IconModule = Record<string, unknown>;
+// Match the component names in registry examples to Tabler's kebab-case module keys
+const TABLER_LOADERS = new Map(
+    Object.entries(dynamicImports).map(([name, load]) => {
+        const component = name
+            .split("-")
+            .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+            .join("");
 
-const iconPromiseCaches = new Map<
-    string,
-    Map<string, Promise<TablerIcon | null>>
->();
-
-const getCache = (libraryName: string) => {
-    let cache = iconPromiseCaches.get(libraryName);
-    if (!cache) {
-        cache = new Map();
-        iconPromiseCaches.set(libraryName, cache);
-    }
-    return cache;
-};
+        return [`Icon${component}`, load];
+    }),
+);
 
 export const isIconNode = (data: unknown): data is IconNode => {
     return Array.isArray(data);
 };
 
-const resolveIcon = (name: string, raw: unknown): TablerIcon | null => {
-    if (!raw) return null;
+type LoaderProps = { name: string } & IconProps;
 
-    if (isIconNode(raw)) {
-        return createReactComponent("outline", name, name, raw);
-    }
-
-    if (typeof raw === "function" || typeof raw === "object") {
-        return raw as TablerIcon;
-    }
-
-    return null;
-};
-
+/** Creates a Suspense loader for registry icons backed by installed modules. */
 export const createIconLoader = (
     libraryName: string,
-): (({
-    name,
-    stroke,
-    ...props
-}: { name: string } & IconProps) => JSX.Element | null) => {
-    const cache = getCache(libraryName);
+): ((props: LoaderProps) => JSX.Element | null) => {
+    const cache = new Map<string, Promise<TablerIcon | null>>();
 
-    function loadIcon(name: string): Promise<TablerIcon | null> {
-        const existing = cache.get(name);
-        if (existing) return existing;
+    return ({ name, stroke = 2, size = 24, ...props }) => {
+        // Unknown names never become import paths
+        const load =
+            libraryName === "tabler" ? TABLER_LOADERS.get(name) : undefined;
+        if (!load) return null;
 
-        // 1. Prefer per-icon module path if your build splits icons into ./__library__/IconName
-        // 2. Fall back to ./__library__ if using a single generated dictionary
-        const promise = import(`./__${libraryName}__/${name}`)
-            .then((mod: IconModule) =>
-                resolveIcon(name, mod.default ?? mod[name]),
-            )
-            .catch(() =>
-                import(`./__${libraryName}__`)
-                    .then((mod: IconModule) => resolveIcon(name, mod[name]))
-                    .catch(() => null),
-            );
-
-        cache.set(name, promise);
-        return promise;
-    }
-
-    const IconInner = ({
-        name,
-        stroke = 2,
-        ...props
-    }: { name: string } & IconProps) => {
-        const IconComponent = use(loadIcon(name));
-        if (!IconComponent) return null;
-        return <IconComponent stroke={stroke} {...props} />;
-    };
-
-    const IconLoader = ({
-        name,
-        stroke = 2,
-        size = 24,
-        ...props
-    }: { name: string } & IconProps) => {
-        if (!name) return null;
+        // Reuse the same promise across suspended renders of one icon
+        let icon = cache.get(name);
+        if (!icon) {
+            icon = load()
+                .then((module) => module.default)
+                .catch((error) => {
+                    console.debug("Could not load the requested icon.", error);
+                    return null;
+                });
+            cache.set(name, icon);
+        }
 
         return (
             <Suspense
@@ -103,10 +60,18 @@ export const createIconLoader = (
                     />
                 }
             >
-                <IconInner name={name} stroke={stroke} size={size} {...props} />
+                <IconInner icon={icon} stroke={stroke} size={size} {...props} />
             </Suspense>
         );
     };
+};
 
-    return IconLoader;
+/** Suspends within the size-preserving fallback while the requested module loads. */
+const IconInner = ({
+    icon,
+    ...props
+}: { icon: Promise<TablerIcon | null> } & IconProps): JSX.Element | null => {
+    const IconComponent = use(icon);
+
+    return IconComponent ? <IconComponent {...props} /> : null;
 };

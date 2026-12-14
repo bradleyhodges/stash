@@ -4,6 +4,7 @@
     "private": true,
     "scripts": {
         "build": "node scripts/generate-fonts-css.mjs",
+        "build:sound-picker": "node scripts/generate-sound-picker.mjs",
         "dev:fonts": "node --watch-path=fonts scripts/generate-fonts-css.mjs",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "test": "vitest run",
