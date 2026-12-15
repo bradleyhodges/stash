@@ -107,6 +107,16 @@
             "trailingCommas": "all"
         }
     },
+    "overrides": [
+        {
+            "includes": ["release-notes/0.9.0.json"],
+            "json": {
+                "formatter": {
+                    "expand": "always"
+                }
+            }
+        }
+    ],
     "files": {
         "ignoreUnknown": true,
         "includes": [
