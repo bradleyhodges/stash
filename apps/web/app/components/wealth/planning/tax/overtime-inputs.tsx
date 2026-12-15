@@ -1,6 +1,7 @@
 import { Button } from "@repo/design-system/components/button";
 import type { JSX } from "react";
 import type { OvertimeIncome } from "@/lib/finance/tax-planning";
+import { randomUUID } from "@/lib/random-uuid";
 import { FormGrid } from "../../forms/form-layout";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
@@ -90,7 +91,7 @@ export const TaxOvertimeInputs = ({
                     update("overtime", [
                         ...input.overtime,
                         {
-                            id: crypto.randomUUID(),
+                            id: randomUUID(),
                             hours: 0,
                             hourlyRate: 0,
                             weeks: input.weeksPerYear,

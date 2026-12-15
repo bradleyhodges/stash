@@ -21,6 +21,7 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
+import { randomUUID } from "@/lib/random-uuid";
 import {
     applyBudgetBulkAction,
     type BudgetBulkAction,
@@ -375,7 +376,7 @@ const useBudgetEditSession = (
             // Reuse the request identity when retrying the same payload
             const body = JSON.stringify(payload);
             if (request.current?.body !== body)
-                request.current = { body, id: crypto.randomUUID() };
+                request.current = { body, id: randomUUID() };
             setSaving(true);
             setError(null);
             try {
@@ -444,7 +445,7 @@ const useBudgetEditSession = (
             try {
                 const promise = saveCommand({
                     action: "preferences.save",
-                    requestId: crypto.randomUUID(),
+                    requestId: randomUUID(),
                     visibleColumns: next,
                 });
                 toast.promise(promise, {

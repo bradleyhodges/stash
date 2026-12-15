@@ -1,6 +1,7 @@
 import { Button } from "@repo/design-system/components/button";
 import type { JSX } from "react";
 import type { FamilyBenefitChild } from "@/lib/finance/family-benefits";
+import { randomUUID } from "@/lib/random-uuid";
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { PlanningCheck } from "../fields/check";
@@ -167,7 +168,7 @@ export const FamilyChildren = ({
                     update("children", [
                         ...household.children,
                         {
-                            id: crypto.randomUUID(),
+                            id: randomUUID(),
                             age: 0,
                             carePercent: 100,
                             maintenanceAction: "not-required",
@@ -273,7 +274,7 @@ export const FamilyMaintenance = ({
                     update("maintenanceCases", [
                         ...(household.maintenanceCases ?? []),
                         {
-                            id: crypto.randomUUID(),
+                            id: randomUUID(),
                             annualAmount: 0,
                             recipient: "self",
                         },

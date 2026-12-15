@@ -11,6 +11,7 @@ import { isSortable } from "@dnd-kit/react/sortable";
 import { MAX_RULE_CONDITIONS } from "@repo/database/transactions/rule-conditions";
 import type { JSX } from "react";
 import { useEffect, useId, useRef } from "react";
+import { randomUUID } from "@/lib/random-uuid";
 import {
     conditionGroups,
     moveRuleCondition,
@@ -76,7 +77,7 @@ export const RuleConditionEditor = ({
     const add = (index: number): void => {
         if (rows.length >= MAX_RULE_CONDITIONS) return;
         const row: RuleConditionRow = {
-            id: crypto.randomUUID(),
+            id: randomUUID(),
             phrase: "",
             join: "AND",
         };

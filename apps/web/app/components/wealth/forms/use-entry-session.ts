@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
+import { randomUUID } from "@/lib/random-uuid";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
 import {
     createFormChangeTracker,
@@ -106,7 +107,7 @@ export const useEntrySession = ({
 
         dismissed.current = false;
         sessionCurrency.current = defaultCurrency;
-        requestId.current = crypto.randomUUID();
+        requestId.current = randomUUID();
         submittedSnapshot.current = null;
         onOpen?.();
 
@@ -222,7 +223,7 @@ export const useEntrySession = ({
                 (submittedSnapshot.current !== null &&
                     submittedSnapshot.current !== snapshot)
             )
-                requestId.current = crypto.randomUUID();
+                requestId.current = randomUUID();
             submittedSnapshot.current = snapshot;
             const submissionId = requestId.current;
             const ownsSubmission = () =>

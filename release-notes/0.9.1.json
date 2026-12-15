@@ -1,0 +1,192 @@
+{
+    "$schema": "./schema.json",
+    "version": "0.9.1",
+    "published": false,
+    "upgradeWarning": "Official Docker images now send error reports and performance data to Sentry by default on upgrade. To opt out before startup, see the instructions below.",
+    "changes": [
+        {
+            "type": "new",
+            "text": "Search for a merchant by name, brand or location and undo a correction if you choose the wrong match",
+            "refs": ["#123"]
+        },
+        {
+            "type": "new",
+            "text": "Report a missing business or branch with an optional logo or map pin"
+        },
+        {
+            "type": "new",
+            "text": "Choose which similar transactions on the same account to update when reporting a merchant"
+        },
+        {
+            "type": "new",
+            "text": "Track a merchant report, cancel it before the first delivery attempt or withdraw a submitted example"
+        },
+        {
+            "type": "new",
+            "text": "Configure daily updates for signed merchant catalogues, including matching rules, business details and logos"
+        },
+        {
+            "type": "new",
+            "text": "Choose independently whether your instance sends error reports or performance telemetry to Sentry",
+            "refs": ["#120"],
+            "docs": "https://docs.usestash.net/operations/instance-settings#diagnostics"
+        },
+        {
+            "type": "improved",
+            "text": "Compare cash flow and spending by category side by side on the redesigned Transactions page"
+        },
+        {
+            "type": "improved",
+            "text": "See the count and total of credits unmatched to employment or rent and jump straight to income matching"
+        },
+        {
+            "type": "improved",
+            "text": "Tap a transaction row to review it on mobile and use more compact filter and export controls"
+        },
+        {
+            "type": "improved",
+            "text": "Read amounts more easily with updated typography across Transactions, Budget and the net worth overview"
+        },
+        {
+            "type": "improved",
+            "text": "Match transactions faster when searching large merchant catalogues"
+        },
+        {
+            "type": "improved",
+            "text": "Keep existing merchant logos when a catalogue update omits artwork for the same business"
+        },
+        {
+            "type": "improved",
+            "text": "Retry queued merchant reports automatically when the daily limit resets"
+        },
+        {
+            "type": "improved",
+            "text": "See which Redbark job starts an import and which one resumes unfinished work in Application settings → Jobs"
+        },
+        {
+            "type": "improved",
+            "text": "Keep using Stash while backups wait for running imports to finish"
+        },
+        {
+            "type": "improved",
+            "text": "Refresh the backup list without reloading the settings page"
+        },
+        {
+            "type": "fix",
+            "text": "Prevent confirmed duplicate transactions from being counted twice after reconnecting a Redbark account"
+        },
+        {
+            "type": "fix",
+            "text": "Keep saved transaction links working after Stash merges duplicate bank records"
+        },
+        {
+            "type": "fix",
+            "text": "Resume long Redbark imports from the last saved page instead of losing progress at the job time limit"
+        },
+        {
+            "type": "fix",
+            "text": "Show bank history as up to date when transaction imports succeed but other Redbark tasks fail"
+        },
+        {
+            "type": "fix",
+            "text": "Keep your filters and place in the transaction list when opening and closing a review"
+        },
+        {
+            "type": "fix",
+            "text": "Preserve chart background and grid colours when reduced motion is enabled"
+        },
+        {
+            "type": "security",
+            "text": "Download the current recovery key or confirm you have saved it before starting an encrypted backup manually"
+        },
+        {
+            "type": "note",
+            "text": "Daily merchant report limits are 12 attempts per public IP address or 50 per verified Stash Pro instance"
+        },
+        {
+            "type": "note",
+            "text": "Updated @hookform/resolvers to 7.0.12 for form validation and tailwind-merge to 3.7.3 for styling",
+            "refs": ["#112"]
+        },
+        {
+            "type": "improved",
+            "text": "See placeholders that match each section as it loads and keep reading transactions while they refresh"
+        },
+        {
+            "type": "improved",
+            "text": "Use the same 30 presets and synced Redbark categories in budgets, transaction rules, reviews and insights"
+        },
+        {
+            "type": "new",
+            "text": "Add, organise and merge categories, choose icons and manage Redbark links in Preferences → Categories"
+        },
+        {
+            "type": "new",
+            "text": "Turn merchant contributions on or off for everyone in Application settings → General"
+        },
+        {
+            "type": "fix",
+            "text": "The browser favicon and iOS Web App icon now display the colour variant of the Stash icon"
+        },
+        {
+            "type": "improved",
+            "text": "Redesigned the Bills calendar to make it easier to see your upcoming income and spending"
+        },
+        {
+            "type": "fix",
+            "text": "Run Docker health checks as a non-root user and initialise writable log directories on startup"
+        },
+        {
+            "type": "fix",
+            "text": "Recheck your diagnostics choices before sending and resume reporting after a temporary connection failure"
+        },
+        {
+            "type": "fix",
+            "text": "Keep the latest merchant choice and a visible transaction when a reconnected bank retires the original account"
+        },
+        {
+            "type": "fix",
+            "text": "Retry failed withdrawals and keep access to merchant reports after undoing a local correction"
+        },
+        {
+            "type": "fix",
+            "text": "Check selected transactions for bank changes before applying a merchant correction"
+        },
+        {
+            "type": "fix",
+            "text": "Keep bill suggestions available when a bank reconnect merges two selected payments"
+        },
+        {
+            "type": "fix",
+            "text": "Open all payments on busy calendar days and see which payments still need a date or amount"
+        },
+        {
+            "type": "fix",
+            "text": "Keep unsaved calendar changes when switching preference tabs"
+        },
+        {
+            "type": "fix",
+            "text": "View cash flow trends, all spending categories and excluded transactions, including months with no income"
+        },
+        {
+            "type": "fix",
+            "text": "Keep accented and standalone categories distinct and preserve historical bank labels and transfer exclusions"
+        },
+        {
+            "type": "fix",
+            "text": "Use your renamed category for new loan repayments and leave them uncategorised if you removed the preset"
+        },
+        {
+            "type": "fix",
+            "text": "Choose category colours with the keyboard and keep the selected colour when editing a name"
+        },
+        {
+            "type": "fix",
+            "text": "Stop cancelled or superseded catalogue updates from changing which merchants can be matched with Stash Pro"
+        },
+        {
+            "type": "fix",
+            "text": "Fixed an issue where, if Stash was accessed over an insecure connection (HTTP), root portal components didn't appear"
+        }
+    ]
+}

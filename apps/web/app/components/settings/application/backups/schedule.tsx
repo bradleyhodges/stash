@@ -19,6 +19,7 @@ import { type ReactElement, useRef, useState } from "react";
 import type { useJobs } from "@/lib/jobs/client";
 import { type JobSchedule, jobRequestError } from "@/lib/jobs/model";
 import { SettingsRequestError } from "@/lib/notifications/settings-response";
+import { randomUUID } from "@/lib/random-uuid";
 import { JobScheduleDialog } from "../jobs/schedules/dialog";
 
 type BackupScheduleSummaryProps = {
@@ -55,7 +56,7 @@ export const BackupScheduleSummary = ({
         inFlight.current = true;
         setError("");
         setMessage("");
-        const requestId = retryId ?? crypto.randomUUID();
+        const requestId = retryId ?? randomUUID();
 
         try {
             await command({ action: "run", jobId: "backups", requestId });

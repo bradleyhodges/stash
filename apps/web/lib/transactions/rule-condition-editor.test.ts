@@ -1,5 +1,4 @@
-import { describe, expect, it } from "vitest";
-
+import { describe, expect, it, vi } from "vitest";
 import {
     conditionGroups,
     moveRuleCondition,
@@ -8,6 +7,25 @@ import {
 } from "./rule-conditions";
 
 describe("condition editor groups", () => {
+    it("keeps duplicate phrases independently editable without crypto.randomUUID", ({
+        onTestFinished,
+    }) => {
+        vi.stubGlobal("crypto", {
+            getRandomValues: crypto.getRandomValues.bind(crypto),
+        });
+        onTestFinished(() => {
+            vi.unstubAllGlobals();
+        });
+
+        const rows = ruleConditionRows({
+            pattern: "Rent",
+            conditions: [["Rent"], ["Rent"]],
+        });
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0].id).not.toBe(rows[1].id);
+    });
+
     it("keeps alternative groups separate when removing their first phrase", () => {
         const rows = ruleConditionRows({
             pattern: "Alpha",

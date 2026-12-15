@@ -2,6 +2,7 @@
 
 import { type ReactElement, useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
+import { randomUUID } from "@/lib/random-uuid";
 import { FieldSample } from "../../loading/fields";
 import { SelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
@@ -42,7 +43,7 @@ export const WeekPreference = (): ReactElement => {
                         await save({
                             action: "preference.weekStart",
                             startOfWeek,
-                            requestId: crypto.randomUUID(),
+                            requestId: randomUUID(),
                         });
                     } catch (failure) {
                         setError(

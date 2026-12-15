@@ -29,7 +29,7 @@ RUN pnpm turbo run build --filter=@repo/shared
 
 FROM dependencies AS builder
 ARG STASH_RELEASE_MAPS=0
-ARG APP_COMMIT=29af1c89
+ARG APP_COMMIT=b1211275
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Public URLs are resolved at runtime. Build credentials are inert and never enter the image configuration.
@@ -111,11 +111,11 @@ RUN mkdir -p /data /data/storage /data/application /data/backups \
     && install -d -m 0700 -o node -g node /logs
 
 # Build arguments for version info
-ARG APP_VERSION=0.9.0
+ARG APP_VERSION=0.9.1
 ARG APP_TAG=alpha
-ARG APP_COMMIT=29af1c89
-ARG APP_BUILD_DATE=2026-12-14
-ARG CACHE_BUST=1797247140
+ARG APP_COMMIT=b1211275
+ARG APP_BUILD_DATE=2026-12-15
+ARG CACHE_BUST=1797299777
 
 # Bind public ingestion keys to the exact JavaScript shipped by the official release
 ARG STASH_RELEASE_MAPS=0

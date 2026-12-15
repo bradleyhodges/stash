@@ -13,6 +13,7 @@ import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+import { randomUUID } from "@/lib/random-uuid";
 import styles from "../../../wealth/shared/workspace-motion.module.css";
 import {
     ConfigSectionContent,
@@ -205,7 +206,7 @@ export const JobsPanel = (): ReactElement => {
                         void command({
                             action: "run",
                             jobId,
-                            requestId: crypto.randomUUID(),
+                            requestId: randomUUID(),
                         });
                     }}
                     edit={setEditing}
@@ -220,7 +221,7 @@ export const JobsPanel = (): ReactElement => {
                         void command({
                             action: "cancel",
                             runId: run.id,
-                            requestId: crypto.randomUUID(),
+                            requestId: randomUUID(),
                         });
                     }}
                     newer={() =>

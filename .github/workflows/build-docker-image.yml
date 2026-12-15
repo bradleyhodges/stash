@@ -25,9 +25,11 @@ jobs:
       - run: docker build --build-arg APP_COMMIT="$GITHUB_SHA" --tag stash:ci .
       - name: Verify runtime files in the production image
         run: |
-          docker run --rm --entrypoint sh stash:ci -ec '
+          # Keep the entrypoint so it prepares storage and drops privileges before the checks.
+          docker run --rm stash:ci sh -exc '
             test "$(id -u)" -ne 0
             test -w /data/storage
+            test -w /logs
             test -x /entrypoint.sh
             test -s /app/apps/web/server.js
             test -d /app/apps/server/dist

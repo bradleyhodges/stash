@@ -15,6 +15,7 @@ import { AnimatePresence, domMax, LazyMotion, m } from "motion/react";
 import { useRouter } from "next/navigation";
 import { type JSX, type RefObject, useId, useRef, useState } from "react";
 import { useCsrf } from "@/app/context/csrf-provider";
+import { randomUUID } from "@/lib/random-uuid";
 import type {
     MerchantContributionDelivery,
     MerchantCorrectionCommand,
@@ -228,7 +229,7 @@ export const MerchantCorrection = ({
             reviewedTransactionVersions,
         ]);
         if (request.current?.settings !== settings)
-            request.current = { settings, id: crypto.randomUUID() };
+            request.current = { settings, id: randomUUID() };
         const requestId = request.current.id;
 
         await mutate(async () => {

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { useInstanceIdentity } from "@/app/context/instance-config";
 import { projectFire } from "@/lib/finance/fire";
 import { boundedInteger, boundedNumber } from "@/lib/finance/validation";
+import { randomUUID } from "@/lib/random-uuid";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
 import {
@@ -168,7 +169,7 @@ export const useFireScenario = (): FireScenario => {
         // Use a new request identity only after the assumptions have changed
         const body = JSON.stringify(settings);
         if (request.current?.body !== body)
-            request.current = { body, id: crypto.randomUUID() };
+            request.current = { body, id: randomUUID() };
         setPending(true);
         setSaveError(null);
         setSaveMessage("");

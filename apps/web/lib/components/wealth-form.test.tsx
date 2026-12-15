@@ -11,7 +11,7 @@ import {
     it,
     vi,
 } from "vitest";
-
+import { z } from "zod";
 import { AssetCard } from "../../app/components/wealth/assets/asset-card";
 import { AssetLoanSelector } from "../../app/components/wealth/assets/asset-loan-links";
 import { formSnapshot } from "../../app/components/wealth/forms/discard-feedback";
@@ -166,6 +166,41 @@ const Amount = ({ value }: { value: string }) => {
 };
 
 describe("guided wealth forms", () => {
+    it("opens from a trigger and renews the request ID after edits on plain HTTP", async ({
+        onTestFinished,
+    }) => {
+        // Plain HTTP exposes random bytes but omits the secure-context UUID method
+        const originalCrypto = globalThis.crypto;
+        vi.stubGlobal("crypto", {
+            getRandomValues:
+                originalCrypto.getRandomValues.bind(originalCrypto),
+        });
+        onTestFinished(() => {
+            vi.stubGlobal("crypto", originalCrypto);
+        });
+
+        const save = vi.fn().mockRejectedValueOnce(new Error("Try again"));
+        await act(async () =>
+            root.render(
+                <EntryDialog title="Add account" onSubmit={save}>
+                    <input name="name" defaultValue="Cash" />
+                </EntryDialog>,
+            ),
+        );
+
+        // Exercise the same open handler as a click in the running application
+        await act(async () => element('[data-slot="dialog-trigger"]').click());
+        const form = element<HTMLFormElement>('[role="dialog"] form');
+        await act(async () => form.requestSubmit());
+        const firstId = z.uuidv4().parse(save.mock.calls[0][1]);
+
+        // A changed payload needs a fresh key even when the first save failed
+        element<HTMLInputElement>('input[name="name"]').value = "Savings";
+        await act(async () => form.requestSubmit());
+        const secondId = z.uuidv4().parse(save.mock.calls[1][1]);
+        expect(secondId).not.toBe(firstId);
+    });
+
     it("clears an invalid date error as soon as the completed date is valid", async () => {
         const save = vi.fn();
         await act(async () =>
