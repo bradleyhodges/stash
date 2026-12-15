@@ -1,6 +1,6 @@
 import { arrayMove } from "@dnd-kit/helpers";
 import { readRuleConditions } from "@repo/database/transactions/rule-conditions";
-
+import { randomUUID } from "@/lib/random-uuid";
 import type { TransactionRule } from "./types";
 
 export interface RuleConditionRow {
@@ -19,7 +19,7 @@ export function ruleConditionRows(
 
     return (groups.length ? groups : [[""]]).flatMap((group, groupIndex) =>
         group.map((phrase, index) => ({
-            id: crypto.randomUUID(),
+            id: randomUUID(),
             phrase,
             join:
                 groupIndex > 0 && index === 0

@@ -7,6 +7,7 @@ import {
 import { Spinner } from "@repo/design-system/components/spinner";
 import type { BudgetEditorState } from "@repo/shared/budget/editor-types";
 import { type ReactElement, useState } from "react";
+import { randomUUID } from "@/lib/random-uuid";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { FieldSample, ToggleSample } from "../../loading/fields";
 import { ListSelectField } from "../../wealth/forms/select-field";
@@ -45,7 +46,7 @@ export const BudgetPreferences = (): ReactElement => {
         try {
             await save({
                 action: "preferences.save",
-                requestId: crypto.randomUUID(),
+                requestId: randomUUID(),
                 [key]: value,
             });
             setSaved(true);

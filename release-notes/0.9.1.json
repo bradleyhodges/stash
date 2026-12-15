@@ -1,0 +1,11 @@
+{
+    "$schema": "./schema.json",
+    "version": "0.9.1",
+    "published": false,
+    "changes": [
+        {
+            "type": "fix",
+            "text": "You can open menus and dialogs and save forms when accessing Stash over HTTP on your local network"
+        }
+    ]
+}
