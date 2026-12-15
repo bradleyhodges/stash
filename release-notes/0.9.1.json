@@ -183,6 +183,10 @@
         {
             "type": "fix",
             "text": "Stop cancelled or superseded catalogue updates from changing which merchants can be matched with Stash Pro"
+        },
+        {
+            "type": "fix",
+            "text": "Fixed an issue where, if Stash was accessed over an insecure connection (HTTP), root portal components didn't appear"
         }
     ]
 }
