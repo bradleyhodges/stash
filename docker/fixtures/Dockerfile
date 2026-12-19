@@ -5,7 +5,7 @@
 ARG PNPM_VERSION=12.25.1
 
 # Stash All-in-One (AIO) image
-FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS dependencies
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS dependencies
 
 WORKDIR /app
 
@@ -44,7 +44,7 @@ RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN,required=fals
 RUN --mount=type=cache,id=stash-pnpm,target=/pnpm/store \
     pnpm --filter server --prod deploy /core --store-dir /pnpm/store
 
-FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS runtime
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS runtime
 WORKDIR /app
 
 # Install PostgreSQL 18 client and Tailscale from their official repositories. Tailscale installs in userspace networking, so
